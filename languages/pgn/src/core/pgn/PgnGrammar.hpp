@@ -27,10 +27,13 @@ struct Pgn : cursiv::GrammarSpec {
                       lit<"\""> + many((lit<"\\"> + any) | cr<R"(^\\"\r\n)">) +
                       lit<"\"">)> {};
   struct INTEGER : terminal<!(lit<"0000"> + !d) + some(d)> {};
-  struct DOTS : rule<some(lit<".">)> {};
+  // DOTS takes every dot, and dots after a number belong to that number.
+  struct DOTS : rule<some(lit<".">) + !lit<".">> {};
   struct SYMBOL : terminal<cr<"a-zA-Z0-9"> + many(cr<"a-zA-Z0-9_+#=:-">)> {};
+  // A word of digits only is an INTEGER, never a SAN.
   struct SAN : terminal<lit<"0000"> | lit<"--"> | lit<"@@@@"> |
-                        (cr<"a-zA-Z0-9"> + many(cr<"a-zA-Z0-9_+#=:@-">))> {};
+                        (!(some(d) + !cr<"a-zA-Z0-9_+#=:@-">) +
+                         cr<"a-zA-Z0-9"> + many(cr<"a-zA-Z0-9_+#=:@-">))> {};
   inline static constexpr auto nag_value =
       [](std::string_view text) -> std::string_view {
     if (text.starts_with('$')) return text.substr(1);
@@ -51,7 +54,7 @@ struct Pgn : cursiv::GrammarSpec {
              assign<&ast::TagPair::value>(ref<STRING>) + lit<"]">> {};
   struct MoveNumber
       : rule<(assign<&ast::MoveNumber::number>(ref<INTEGER>) +
-              option(assign<&ast::MoveNumber::dots>(ref<DOTS>))) |
+              (assign<&ast::MoveNumber::dots>(ref<DOTS>) | !lit<".">)) |
              assign<&ast::MoveNumber::dots>(ref<DOTS>)> {};
   struct SanMove : rule<assign<&ast::SanMove::san>(ref<SAN>)> {};
   struct Nag : rule<assign<&ast::Nag::number>(ref<NAG>)> {};

@@ -83,6 +83,55 @@ static int audit_regression() {
       std::fprintf(stderr, "python: native-valid control diagnosed: %s\n", source);
       return 1;
     }
+  // A `#` that starts a chunk of an f-string or t-string is text; inside a
+  // replacement field it still starts a comment.
+  for (const auto *source : {
+           "x=f'#'\n", "x=t'#'\n", "x=rf'#'\n", "x=f\"\"\"#\"\"\"\n",
+           "x=f'{a}#{b}'\n", "x=f'{a:#x}'\n", "x=f'{a!r:#}'\n",
+           "x=f'{a:{b}#}'\n", "x=f'''{a # c\n}'''\n",
+           "x=f'''{ a # c\n!r # d\n:>4}'''\n", "x=f'{ a = !r : } '\n"}) {
+    const auto r = language.language.parser->parse(source);
+    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty()) {
+      std::fprintf(stderr, "python: f-string refused: %s\n", source);
+      return 1;
+    }
+  }
+  // A line that starts inside an interpolated string does not end a block.
+  for (const auto *source : {
+           "if 1:\n    x = f\"a\\\n{b}\"\n    y = 1\nz = 1\n",
+           "if 1:\n    x = f'{a}\\\n{b}'\n    y = 1\nz = 1\n",
+           "if 1:\n    x = f\"\"\"a\n{b}\n\"\"\"\n    y = 1\nz = 1\n",
+           "if 1:\n    x = f\"\"\"{a}\n  # {b}\n#\n\"\"\"\n    y = 1\nz = 1\n",
+           "if 1:\n    x = f'''\n{b} c\n'''\n    y = 1\nz = 1\n",
+           "if 1:\n    x = t\"\"\"{b}\n\"\"\"\n    y = 1\nz = 1\n",
+           "if 1:\n    x = rf'''a\n{b:{c}}\n{d!r}'''\n    y = 1\nz = 1\n",
+           "if 1:\n    x = Rt\"\"\"\n\"\"\"\n    y = 1\nz = 1\n"}) {
+    const auto r = language.language.parser->parse(source);
+    const auto *m = r.valueAs<python::ast::Module>();
+    const auto *block = m && m->body.size() == 2
+                            ? cursiv::ast_cast<python::ast::IfStmt>(m->body[0])
+                            : nullptr;
+    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
+        !block || block->body.size() != 2) {
+      std::fprintf(stderr, "python: block left inside a string: %s\n", source);
+      return 1;
+    }
+  }
+  {
+    const auto r = language.language.parser->parse("x=f'# {a:#x} #'\n");
+    const python::ast::IStr *str = nullptr;
+    for (const auto *node : r.nodes())
+      if (const auto *p = cursiv::ast_cast<python::ast::IStr>(node)) str = p;
+    if (!str || str->parts.size() != 3) return 1;
+    const auto *head = std::get_if<std::string_view>(&str->parts[0]);
+    const auto *field = std::get_if<python::ast::ReplField *>(&str->parts[1]);
+    const auto *tail = std::get_if<std::string_view>(&str->parts[2]);
+    if (!head || *head != "# " || !tail || *tail != " #" || !field ||
+        (*field)->formatSpec.size() != 1)
+      return 1;
+    const auto *spec = std::get_if<std::string_view>(&(*field)->formatSpec[0]);
+    if (!spec || *spec != "#x") return 1;
+  }
   {
     const auto r = language.language.parser->parse(
         "def f(a, /, b=1, *args: *tuple[int, ...], c, d=2, **kw,): pass\n");

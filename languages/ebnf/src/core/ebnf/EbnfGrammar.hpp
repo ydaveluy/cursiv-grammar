@@ -14,6 +14,20 @@ struct Ebnf : cursiv::GrammarSpec {
   // space -- a one-letter name and a run of words are both representable.
   struct ID : terminal<cr<"A-Za-z"> + many(cr<"A-Za-z0-9 -">)> {};
 
+  // `<name>` is one token (blanks allowed inside) valued by its name; the text
+  // after it tells a rule's left side (`::=` follows) from a reference.
+  static constexpr auto idName = [](std::string_view text) {
+    text.remove_prefix(text.find_first_not_of(" \t\r\n", 1));
+    return text.substr(0, text.find_first_of("\t\r\n>"));
+  };
+  static constexpr auto bracketedId =
+      lit<"<"> + many(cr<R"( \t\r\n)">) + cr<"A-Za-z"> +
+      many(cr<"A-Za-z0-9 -">) + many(cr<R"( \t\r\n)">) + lit<">">;
+  static constexpr auto beforeDefinition =
+      many(cr<R"( \t\r\n)">) + lit<"::=">;
+  struct RULE_ID : terminal<as<idName>(bracketedId + &beforeDefinition)> {};
+  struct REF_ID : terminal<as<idName>(bracketedId + !beforeDefinition)> {};
+
   struct Optional;
   struct ZeroOrMore;
   struct OneOrMore;
@@ -47,11 +61,12 @@ struct Ebnf : cursiv::GrammarSpec {
 
   struct Text : rule<assign<&ast::Text::value>(ref<ID>)> {};
 
-  struct Id
-      : rule<lit<"<"> + assign<&ast::Id::name>(ref<ID>) + lit<">">> {};
+  struct Id : rule<assign<&ast::Id::name>(ref<REF_ID>)> {};
+
+  struct RuleId : rule<assign<&ast::Id::name>(ref<RULE_ID>)> {};
 
   struct Rule
-      : rule<assign<&ast::Rule::lhs>(ref<Id>) + lit<"::="> +
+      : rule<assign<&ast::Rule::lhs>(ref<RuleId>) + lit<"::="> +
              some(append<&ast::Rule::alternatives>(ref<Alternative>),
                   lit<"|">)> {};
 

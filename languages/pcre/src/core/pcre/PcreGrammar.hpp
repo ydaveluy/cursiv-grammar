@@ -86,6 +86,7 @@ struct Pcre : cursiv::GrammarSpec {
   template <unsigned Mode, unsigned Newline> struct ModeGroup;
   template <unsigned Mode, unsigned Newline> struct ModeAlternation;
   template <unsigned First, unsigned Last, unsigned Newline> struct ModeSequence;
+  template <unsigned Mode, unsigned Last, unsigned Newline> struct ModeBranches;
   template <unsigned Mode, unsigned Newline> struct SequenceFrom;
   template <unsigned From, unsigned To, unsigned Newline> struct ModeTransition;
 
@@ -139,34 +140,6 @@ struct Pcre : cursiv::GrammarSpec {
       many(ref<PatternSpaceTerm> | ref<HashCommentTerm<N>>);
   struct ExtendedPlainCharTerm
       : terminal<cr<R"(^\\.^$()[?*+{|#\x09-\x0d \u0085\u200e\u200f\u2028\u2029)">> {};
-
-  // Paths through a three-state graph, written as EBNF in the caller's
-  // construction context. Edges consume input. Eliminate the third state,
-  // then use the two-state paths; no recursive AST tail or flattening pass.
-  template <unsigned First, unsigned Last, class Edges>
-  static constexpr auto mode_path = [] {
-    constexpr unsigned other = First == Last ? (First + 1) % 3 : Last;
-    constexpr unsigned via = 3 - First - other;
-    constexpr auto stay_first = ::pcre::choice_fragment(Edges::template edge<First, First>,
-        ::pcre::sequence_fragment(Edges::template edge<First, via>, many(Edges::template edge<via, via>),
-             Edges::template edge<via, First>));
-    constexpr auto stay_other = ::pcre::choice_fragment(Edges::template edge<other, other>,
-        ::pcre::sequence_fragment(Edges::template edge<other, via>, many(Edges::template edge<via, via>),
-             Edges::template edge<via, other>));
-    constexpr auto outward = ::pcre::choice_fragment(Edges::template edge<First, other>,
-        ::pcre::sequence_fragment(Edges::template edge<First, via>, many(Edges::template edge<via, via>),
-             Edges::template edge<via, other>));
-    constexpr auto inward = ::pcre::choice_fragment(Edges::template edge<other, First>,
-        ::pcre::sequence_fragment(Edges::template edge<other, via>, many(Edges::template edge<via, via>),
-             Edges::template edge<via, First>));
-    if constexpr (First == Last)
-      return many(::pcre::choice_fragment(stay_first,
-          ::pcre::sequence_fragment(outward, many(stay_other), inward)));
-    else
-      return ::pcre::sequence_fragment(many(stay_first), outward,
-          many(::pcre::choice_fragment(stay_other,
-              ::pcre::sequence_fragment(inward, many(stay_first), outward))));
-  }();
 
   struct CommentTerm
       : terminal<as<comment_text>(lit<"(?#"> + many(cr<"^)">) + lit<")">)> {};
@@ -378,35 +351,49 @@ struct Pcre : cursiv::GrammarSpec {
       ((many(append<&ast::Sequence::items>(ref<QuotedChar> + !QuoteStop)) +
         append<&ast::Sequence::items>(ref<QuotedEnd<Mode, N>>)) |
        QuoteStop);
-  template <unsigned N> struct SequenceEdges {
-    template <unsigned From, unsigned To> static constexpr auto edge = [] {
-      constexpr auto change = append<&ast::Sequence::items>(ref<ModeTransition<From, To, N>>);
-      if constexpr (From != To) return change;
-      else {
-        constexpr auto item = ::pcre::choice_fragment(mode_quoted<From, N>,
-            append<&ast::Sequence::items>(::pcre::choice_fragment(ref<ModeElement<From, N>>, Annotation)), change);
-        if constexpr (From == 0) return item;
-        else return ::pcre::choice_fragment(item, ref<PatternSpaceTerm>, ref<HashCommentTerm<N>>);
-      }
-    }();
-  };
+  // What a sequence reads in mode `Mode` without leaving it.
+  template <unsigned Mode, unsigned N> static constexpr auto mode_item = [] {
+    constexpr auto item = ::pcre::choice_fragment(mode_quoted<Mode, N>,
+        append<&ast::Sequence::items>(::pcre::choice_fragment(ref<ModeElement<Mode, N>>, Annotation)),
+        append<&ast::Sequence::items>(ref<ModeTransition<Mode, Mode, N>>));
+    if constexpr (Mode == 0) return item;
+    else return ::pcre::choice_fragment(item, ref<PatternSpaceTerm>, ref<HashCommentTerm<N>>);
+  }();
+  // A sequence begun in mode `First` that is in mode `Last` at its end: its
+  // items so far, then one more of mode `Last` or the option setting that
+  // enters it.
+  template <unsigned First, unsigned Last, unsigned N> static constexpr auto mode_sequence = [] {
+    constexpr unsigned a = (Last + 1) % 3, b = (Last + 2) % 3;
+    constexpr auto more = ::pcre::choice_fragment(
+        ::pcre::sequence_fragment(ref<ModeSequence<First, Last, N>>, mode_item<Last, N>),
+        ::pcre::sequence_fragment(ref<ModeSequence<First, a, N>>,
+                                  append<&ast::Sequence::items>(ref<ModeTransition<a, Last, N>>)),
+        ::pcre::sequence_fragment(ref<ModeSequence<First, b, N>>,
+                                  append<&ast::Sequence::items>(ref<ModeTransition<b, Last, N>>)));
+    if constexpr (First == Last) return ::pcre::choice_fragment(create<ast::Sequence>, more);
+    else return more;
+  }();
   template <unsigned First, unsigned Last, unsigned N> struct ModeSequence
-      : rule<create<ast::Sequence> + mode_path<First, Last, SequenceEdges<N>>> {};
+      : rule<mode_sequence<First, Last, N>> {};
   template <unsigned Mode, unsigned N> struct SequenceFrom
       : rule<ref<ModeSequence<Mode, 0, N>> | ref<ModeSequence<Mode, 1, N>> |
              ref<ModeSequence<Mode, 2, N>>> {};
-  template <unsigned N> struct AlternationEdges {
-    template <unsigned From, unsigned To> static constexpr auto edge =
-        ::pcre::sequence_fragment(append<&ast::Alternation::branches>(ref<ModeSequence<From, To, N>>), lit<"|">);
-  };
+  // After the branches that end in mode `From`, a `|` and the branch that
+  // begins in that mode.
+  template <unsigned From, unsigned Mode, unsigned Last, unsigned N>
+  static constexpr auto next_branch =
+      ::pcre::sequence_fragment(ref<ModeBranches<Mode, From, N>>, lit<"|">,
+                                append<&ast::Alternation::branches>(ref<ModeSequence<From, Last, N>>));
+  // The branches of an alternation begun in mode `Mode`, the last of which
+  // ends in mode `Last`.
+  template <unsigned Mode, unsigned Last, unsigned N> struct ModeBranches
+      : rule<::pcre::choice_fragment(
+            append<&ast::Alternation::branches>(ref<ModeSequence<Mode, Last, N>>),
+            ::pcre::choice_fragment(next_branch<0, Mode, Last, N>, next_branch<1, Mode, Last, N>,
+                                    next_branch<2, Mode, Last, N>))> {};
   template <unsigned Mode, unsigned N> struct ModeAlternation
-      : rule<create<ast::Alternation> +
-             ((mode_path<Mode, 0, AlternationEdges<N>> +
-               append<&ast::Alternation::branches>(ref<SequenceFrom<0, N>>)) |
-              (mode_path<Mode, 1, AlternationEdges<N>> +
-               append<&ast::Alternation::branches>(ref<SequenceFrom<1, N>>)) |
-              (mode_path<Mode, 2, AlternationEdges<N>> +
-               append<&ast::Alternation::branches>(ref<SequenceFrom<2, N>>)))> {};
+      : rule<ref<ModeBranches<Mode, 0, N>> | ref<ModeBranches<Mode, 1, N>> |
+             ref<ModeBranches<Mode, 2, N>>> {};
   struct Alternation : rule<ref<ModeAlternation<0, 0>>> {};
 
   static constexpr auto GroupHead =

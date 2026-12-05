@@ -355,9 +355,8 @@ struct Rexx : cursiv::GrammarSpec {
   struct Include
       : rule<assign<&ast::IncludeStmt::text>(ref<STMT_INCLUDE>)> {};
 
-  // A block: instructions, labels, includes and separators, freely mixed --
-  // used for the top-level program and every do_/select_ body alike.
-  struct BlockBody;
+  // The body of a do_ or an otherwise_; BlockBody below is the program.
+  struct NestedBlock;
 
   // ---- do_ / if_ / select_ ----
   struct DoClause
@@ -381,7 +380,7 @@ struct Rexx : cursiv::GrammarSpec {
   struct DoStmt
       : rule<create<ast::DoStmt>(
             KWD_DO + option(DoRep) + option(DoCond) + some(Delim) +
-            assign<&ast::DoStmt::body>(ref<BlockBody>) + KWD_END +
+            assign<&ast::DoStmt::body>(ref<NestedBlock>) + KWD_END +
             option(assign<&ast::DoStmt::endName>(ref<VAR_SYMBOL> |
                                                   ref<SPECIAL_VAR>)))> {};
 
@@ -408,7 +407,7 @@ struct Rexx : cursiv::GrammarSpec {
                  many(Delim)) +
             option(flag<&ast::SelectStmt::hasOtherwise>(KWD_OTHERWISE) +
                    many(Delim) +
-                   assign<&ast::SelectStmt::otherwiseBody>(ref<BlockBody>)) +
+                   assign<&ast::SelectStmt::otherwiseBody>(ref<NestedBlock>)) +
             KWD_END)> {};
 
   // ---- keyword_instruction ----
@@ -424,11 +423,9 @@ struct Rexx : cursiv::GrammarSpec {
 
   struct ArgStmt
       : rule<create<ast::ArgStmt>(
-            KWD_ARG +
-            option(append<&ast::ArgStmt::templates>(ref<TemplateSlot>) +
-                   many(ref<COMMA> +
-                        append<&ast::ArgStmt::templates>(ref<TemplateSlot>))))> {
-  };
+            KWD_ARG + append<&ast::ArgStmt::templates>(ref<TemplateSlot>) +
+            many(ref<COMMA> +
+                 append<&ast::ArgStmt::templates>(ref<TemplateSlot>)))> {};
 
   static constexpr auto CallArgs = ArgListInto<&ast::CallStmt::args>;
   struct CallStmt
@@ -509,9 +506,9 @@ struct Rexx : cursiv::GrammarSpec {
              (assign<&ast::ParseStmt::source>(as<ast::ParseSource::Var>(KWD_VAR)) +
               assign<&ast::ParseStmt::varName>(ref<VAR_SYMBOL> |
                                                 ref<SPECIAL_VAR>))) +
-            option(append<&ast::ParseStmt::templates>(ref<TemplateSlot>) +
-                   many(ref<COMMA> + append<&ast::ParseStmt::templates>(
-                                         ref<TemplateSlot>))))> {};
+            append<&ast::ParseStmt::templates>(ref<TemplateSlot>) +
+            many(ref<COMMA> +
+                 append<&ast::ParseStmt::templates>(ref<TemplateSlot>)))> {};
 
   struct ProcedureStmt
       : rule<create<ast::ProcedureStmt>(
@@ -522,10 +519,9 @@ struct Rexx : cursiv::GrammarSpec {
 
   struct PullStmt
       : rule<create<ast::PullStmt>(
-            KWD_PULL +
-            option(append<&ast::PullStmt::templates>(ref<TemplateSlot>) +
-                   many(ref<COMMA> + append<&ast::PullStmt::templates>(
-                                         ref<TemplateSlot>))))> {};
+            KWD_PULL + append<&ast::PullStmt::templates>(ref<TemplateSlot>) +
+            many(ref<COMMA> +
+                 append<&ast::PullStmt::templates>(ref<TemplateSlot>)))> {};
 
   struct PushStmt
       : rule<create<ast::PushStmt>(
@@ -590,11 +586,15 @@ struct Rexx : cursiv::GrammarSpec {
              ref<Assignment> | ref<KeywordInstruction> |
              ref<CommandStmt>> {};
 
+  // Instructions, labels and includes, freely mixed with separators.
+  static constexpr auto BlockItem = append<&ast::Block::body>(ref<Label>) |
+                                    append<&ast::Block::body>(ref<Include>) |
+                                    append<&ast::Block::body>(ref<Instruction>);
   struct BlockBody
-      : rule<create<ast::Block>(
-            many(Delim | append<&ast::Block::body>(ref<Label>) |
-                 append<&ast::Block::body>(ref<Include>) |
-                 append<&ast::Block::body>(ref<Instruction>)))> {};
+      : rule<create<ast::Block>(many(Delim | BlockItem))> {};
+  // A body starts at its first item: the header takes the delimiters before it.
+  struct NestedBlock
+      : rule<create<ast::Block>(many(BlockItem + option(some(Delim))))> {};
 
   using entry = BlockBody;
   using ignored = list<WS, COMMENT, CONTINUATION>;

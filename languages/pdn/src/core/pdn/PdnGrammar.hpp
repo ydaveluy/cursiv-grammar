@@ -66,11 +66,17 @@ struct Pdn : cursiv::GrammarSpec {
              lit<")">> {};
   struct Item : rule<ref<Ply> | ref<Variation> | ref<Comment> |
                          ref<Setup> | ref<Nag>> {};
-  struct Game : rule<create<ast::Game> +
-                         ((some(append<&ast::Game::tags>(ref<Tag>)) +
-                           many(append<&ast::Game::items>(ref<Item>))) |
-                          some(append<&ast::Game::items>(ref<Item>))) +
-                         many(append<&ast::Game::results>(outcome))> {};
+  // A game takes every tag and item it can: the next game starts where they
+  // stop. `item_start` lists the tokens that begin an Item.
+  static constexpr auto item_start =
+      ref<NUMBER> | ref<SQUARE> | ref<ALPHAMOVE> | lit<"..."> | lit<"("> |
+      ref<COMMENT> | ref<SETUP> | ref<NAG>;
+  struct Game
+      : rule<create<ast::Game> +
+             ((some(append<&ast::Game::tags>(ref<Tag>)) + !lit<"["> +
+               many(append<&ast::Game::items>(ref<Item>)) + !item_start) |
+              (some(append<&ast::Game::items>(ref<Item>)) + !item_start)) +
+             many(append<&ast::Game::results>(outcome))> {};
   struct Document
       : rule<create<ast::Document> +
              many(append<&ast::Document::games>(ref<Game>))> {};

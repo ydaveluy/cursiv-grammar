@@ -164,7 +164,8 @@ struct Teal : cursiv::GrammarSpec {
   // `partype`: an optional name ahead of a required type.
   struct Partype
       : rule<create<ast::Param>(
-            option(assign<&ast::Param::name>(ref<ID>) + lit<":">) +
+            (assign<&ast::Param::name>(ref<ID>) + lit<":"> +
+             assign<&ast::Param::type>(ref<Typ>)) |
             assign<&ast::Param::type>(ref<Typ>))> {};
 
   // `parname`: a required name, optionally typed.
@@ -267,21 +268,24 @@ struct Teal : cursiv::GrammarSpec {
   // A name or a parenthesized expression, followed by any run of suffixes:
   // the shape settles once a suffix is fully seen, so no lookahead has to
   // guess it upfront.
-  struct PrefixExpr
-      : rule<(create<ast::NameExpr>(assign<&ast::NameExpr::name>(ref<ID>))  //
-              | create<ast::ParenExpr>(
-                    lit<"("> + assign<&ast::ParenExpr::inner>(ref<Expression>) +
-                    lit<")">)) +
-             many(nest<ast::IndexExpr, &ast::IndexExpr::object>(
-                      lit<"["> + assign<&ast::IndexExpr::index>(ref<Expression>) +
-                      lit<"]">)  //
-                  | nest<ast::FieldExpr, &ast::FieldExpr::object>(
-                        lit<"."> + assign<&ast::FieldExpr::field>(ref<ID>))  //
-                  | nest<ast::CallExpr, &ast::CallExpr::callee>(ArgsBody)  //
-                  | nest<ast::MethodCallExpr, &ast::MethodCallExpr::object>(
-                        lit<":"> +
-                        assign<&ast::MethodCallExpr::method>(ref<ID>) +
-                        ArgsBody))> {};
+  static constexpr auto prefix_expr =
+      (create<ast::NameExpr>(assign<&ast::NameExpr::name>(ref<ID>))  //
+       | create<ast::ParenExpr>(
+             lit<"("> + assign<&ast::ParenExpr::inner>(ref<Expression>) +
+             lit<")">)) +
+      many(nest<ast::IndexExpr, &ast::IndexExpr::object>(
+               lit<"["> + assign<&ast::IndexExpr::index>(ref<Expression>) +
+               lit<"]">)  //
+           | nest<ast::FieldExpr, &ast::FieldExpr::object>(
+                 lit<"."> + assign<&ast::FieldExpr::field>(ref<ID>))  //
+           | nest<ast::CallExpr, &ast::CallExpr::callee>(ArgsBody)  //
+           | nest<ast::MethodCallExpr, &ast::MethodCallExpr::object>(
+                 lit<":"> + assign<&ast::MethodCallExpr::method>(ref<ID>) +
+                 ArgsBody));
+  struct PrefixExpr : rule<prefix_expr> {};
+
+  // A statement's own prefix expression: a following `(` is always a call.
+  struct StatPrefixExpr : rule<prefix_expr + !lit<"(">> {};
 
   struct Field
       : rule<create<ast::TableField>(
@@ -376,12 +380,12 @@ struct Teal : cursiv::GrammarSpec {
 
   struct ExprStat
       : rule<create<ast::AssignStat>(
-                 some(append<&ast::AssignStat::targets>(ref<PrefixExpr>), lit<",">) +
+                 some(append<&ast::AssignStat::targets>(ref<StatPrefixExpr>), lit<",">) +
                  lit<"="> +
                  some(append<&ast::AssignStat::values>(ref<Expression>),
                       lit<",">))  //
              | create<ast::CallStat>(
-                   assign<&ast::CallStat::call>(ref<PrefixExpr>))> {};
+                   assign<&ast::CallStat::call>(ref<StatPrefixExpr>))> {};
 
   struct IfClause
       : rule<create<ast::IfClause>(
@@ -427,12 +431,6 @@ struct Teal : cursiv::GrammarSpec {
             kw<"local"> + kw<"function"> +
             assign<&ast::LocalFuncStat::name>(ref<ID>) +
             assign<&ast::LocalFuncStat::body>(ref<FuncBody>))> {};
-
-  struct GlobalFuncStat
-      : rule<create<ast::GlobalFuncStat>(
-            ref<ContextWord<"global">> + kw<"function"> +
-            assign<&ast::GlobalFuncStat::name>(ref<ID>) +
-            assign<&ast::GlobalFuncStat::body>(ref<FuncBody>))> {};
 
   struct LocalNewTypeStat
       : rule<create<ast::LocalNewTypeStat>(
@@ -504,7 +502,6 @@ struct Teal : cursiv::GrammarSpec {
              | ref<LocalFuncStat>       //
              | ref<LocalNewTypeStat>    //
              | ref<LocalAttrAssignStat>  //
-             | ref<GlobalFuncStat>      //
              | ref<GlobalAssignStat>    //
              | ref<GlobalAttrStat>      //
              | ref<GlobalAttrAssignStat>> {};

@@ -311,25 +311,29 @@ struct Python : cursiv::GrammarSpec {
       ref<std::conditional_t<Raw, RawMidSQ3, MidSQ3>> |
       ref<std::conditional_t<Raw, RawMidDQ3, MidDQ3>>;
 
+  // A field reads blanks and comments as code does, up to its format spec.
   template <bool Raw>
   struct ReplacementFieldRule
-      : rule<create<ast::ReplField>(
+      : rule<create<ast::ReplField>(skip(
+            ignore<WS>, hide<COMMENT>,
             lit<"{"> + assign<&ast::ReplField::value>(ref<AnnotatedRhs>) +
-            option(flag<&ast::ReplField::debug>(lit<"=">)) +
-            option(tight(lit<"!"> +
-                assign<&ast::ReplField::conversion>(ref<CONVERSION>))) +
-            option(lit<":"> +
-                   many(append<&ast::ReplField::formatSpec>(replPart<Raw>))) +
-            lit<"}">)> {};
+                option(flag<&ast::ReplField::debug>(lit<"=">)) +
+                option(tight(lit<"!"> + assign<&ast::ReplField::conversion>(
+                                            ref<CONVERSION>))) +
+                (tight(lit<":"> +
+                       many(append<&ast::ReplField::formatSpec>(replPart<Raw>)) +
+                       lit<"}">) |
+                 lit<"}">)))> {};
 
+  // Between its quotes a string has no blanks or comments of its own.
   template <auto Start, auto RawStart, class Mid, class RawMid, auto End>
-  static constexpr auto interpolatedString =
+  static constexpr auto interpolatedString = tight(
       ((Start +
         many(append<&ast::IStr::parts>(ref<ReplacementField> | ref<Mid>))) |
        (flag<&ast::IStr::isRaw>(RawStart) +
         many(append<&ast::IStr::parts>(ref<ReplacementFieldRule<true>> |
                                        ref<RawMid>)))) +
-      End;
+      End);
 
   struct FStringSQ1 : rule<interpolatedString<ref<FStartSQ1>, ref<RawFStartSQ1>,
                                               MidSQ1, RawMidSQ1, lit<"'">>> {};

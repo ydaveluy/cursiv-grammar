@@ -249,11 +249,12 @@ struct Restructuredtext : cursiv::GrammarSpec {
       some(append<&ast::Comment::bodyLines>(ref<REST_OF_LINE>) | ref<EOL> |
            ref<BLANK> | ref<RawNest>) +
       ref<DEDENT>;
+  static constexpr auto directive_name = some(cr<"a-zA-Z0-9_-">) + lit<"::">;
   // A comment's text and the line break after it, then its body: indented
   // right below, or past a blank line. An empty comment takes only the lines
   // right below it. A comment ending the input has no line break.
   struct DIRECTIVE_HEADER
-      : terminal<some(cr<"a-zA-Z0-9_-">) + lit<"::"> + many(cr<R"(^\r\n)">)> {};
+      : terminal<directive_name + many(cr<R"(^\r\n)">)> {};
   struct DirectiveBody : rule<create<ast::DirectiveBody>(
                                  ref<INDENT> +
                                  many(append<&ast::DirectiveBody::entries>(
@@ -274,9 +275,9 @@ struct Restructuredtext : cursiv::GrammarSpec {
       ((lit<"`"> + some(escaped | (!lit<"`"> + any)) + lit<"`">) |
        some(escaped | cr<R"(^:\r\n)">)) + lit<":">;
   struct TARGET_NAME : terminal<as<target_name>(target_name_body)> {};
-  // Exclude target headers in the comment token itself. A parser guard
-  // cannot make a shorter target-label token beat a full comment line.
-  struct COMMENT_TEXT : terminal<!target_name_body +
+  // Exclude target and directive headers in the comment token itself. A
+  // parser guard cannot make a shorter token beat a full comment line.
+  struct COMMENT_TEXT : terminal<!target_name_body + !directive_name +
       cr<R"(^ \t\r\n)"> + many(cr<R"(^\r\n)">)> {};
   struct ANONYMOUS_TARGET : terminal<lit<"__:">> {};
   static constexpr auto target_header = ref<COMMENT_MARK> +
@@ -314,7 +315,7 @@ struct Restructuredtext : cursiv::GrammarSpec {
   struct TRANSITION_ADORN
       : terminal<adornment4 + many(cr<R"( \t)">) + (line_break | eof)> {};
   struct Transition
-      : rule<create<ast::Transition> + &ref<TRANSITION_ADORN> + ref<ADORN>> {};
+      : rule<create<ast::Transition> + ref<TRANSITION_ADORN>> {};
 
   // A block quote or a transition opens only after a blank line, and a
   // blank line or the end follows a transition.
@@ -397,14 +398,16 @@ struct Restructuredtext : cursiv::GrammarSpec {
              option(ref<EOL> | ref<BLANK>)> {};
   struct ItemOnly : rule<text_line<&ast::Paragraph::spans>> {};
   // An item's body goes on indented: in the block its continued text opens,
-  // past a blank line, or right below a marker alone on its line.
+  // or in the one indented block that follows a blank line or a marker alone
+  // on its line, which is never a quote of its own.
   template <auto Body>
   static constexpr auto item_rest =
       (append<Body>(ref<ItemText>) + many(unit<Body>) +
        option(last<Body>) + ref<DEDENT>) |
       append<Body>(ref<ItemLine>) |
-      (append<Body>(ref<ItemOnly>) + ref<BLANK> + option(suite<Body>)) |
-      ((ref<EOL> | ref<BLANK>) + option(suite<Body>));
+      (append<Body>(ref<ItemOnly>) + ref<BLANK> + option(suite<Body>) +
+       !ref<INDENT>) |
+      ((ref<EOL> | ref<BLANK>) + option(suite<Body>) + !ref<INDENT>);
 
   // A bullet alone on its line lexes as the plain run a paragraph would open
   // on: the item wins because it precedes the paragraph.
@@ -431,10 +434,12 @@ struct Restructuredtext : cursiv::GrammarSpec {
                          item_rest<&ast::FieldItem::body>> {};
   struct LastField : rule<assign<&ast::FieldItem::name>(ref<FIELD_MARK>) +
       option(append<&ast::FieldItem::body>(ref<ItemOnly>)) + eof> {};
+  // A list takes every field mark that follows it.
   struct FieldList : rule<
-      (some(append<&ast::FieldList::fields>(ref<FieldItem>)) +
-       option(append<&ast::FieldList::fields>(ref<LastField>))) |
-      append<&ast::FieldList::fields>(ref<LastField>)> {};
+      ((some(append<&ast::FieldList::fields>(ref<FieldItem>)) +
+        option(append<&ast::FieldList::fields>(ref<LastField>))) |
+       append<&ast::FieldList::fields>(ref<LastField>)) +
+      !ref<FIELD_MARK>> {};
 
   // Title and underline only: see ast.hpp for how a section's own trailing
   // content is grouped from the flat list this produces. An overlined title
@@ -442,8 +447,8 @@ struct Restructuredtext : cursiv::GrammarSpec {
   struct Section
       : rule<((ref<ADORN> + ref<INDENT> + text_line<&ast::Section::title> +
                ref<EOL> + ref<DEDENT>) |
-              (option(ref<ADORN>) + text_line<&ast::Section::title> +
-               ref<EOL>)) +
+              (ref<ADORN> + text_line<&ast::Section::title> + ref<EOL>) |
+              (text_line<&ast::Section::title> + ref<EOL>)) +
              assign<&ast::Section::underline>(ref<TITLE_ADORN>)> {};
 
   // The document may open on a block quote or a transition. The section comes

@@ -8,7 +8,10 @@ struct Pbm : cursiv::GrammarSpec {
   struct OTHER_MAGIC : terminal<lit<"P"> + cr<"0235-9">> {};
   struct NUMBER : terminal<some(cr<"0-9">)> {};
   struct SPACE : terminal<some(cr<R"( \t\r\n)">)> {};
-  struct FRAME_SPACE : terminal<some(cr<R"( \t\r\n\f\v)">)> {};
+  // Blanks that include a form feed or a vertical tab, which SPACE cannot read.
+  struct FRAME_SPACE
+      : terminal<many(cr<R"( \t\r\n)">) + cr<R"(\f\v)"> +
+                 many(cr<R"( \t\r\n\f\v)">)> {};
   struct COMMENT : terminal<lit<"#"> + many(cr<R"(^\r\n)">) + cr<R"(\r\n)">> {};
   struct SEPARATOR : terminal<ref<COMMENT> | byte> {};
   struct RASTER : terminal<some(byte)> {};

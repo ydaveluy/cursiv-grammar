@@ -12,17 +12,28 @@ struct Lucene : cursiv::GrammarSpec {
   static constexpr auto TermPart = TermStart | cr<"+-">;
   static constexpr auto decimal = some(d) + option(lit<"."> + some(d));
   struct NUMBER : terminal<decimal + !TermPart> {};
+  static constexpr auto OperatorNext = option(ref<WS>) + cr<":=<>">;
+  // FIELD is a WORD before a field operator; a WORD never is.
   struct FIELD : terminal<!(decimal + !TermPart) + !lit<"fn:"> +
-                          TermStart + many(TermPart)> {};
-  struct WORD : terminal<!lit<"fn:"> + TermStart + many(TermPart)> {};
+                          TermStart + many(TermPart) + &OperatorNext> {};
+  struct WORD : terminal<!lit<"fn:"> + TermStart + many(TermPart) +
+                         !(TermPart | OperatorNext)> {};
   struct QUOTED
       : terminal<lit<"\""> + many(cr<R"(^"\\)"> | Escaped) + lit<"\"">> {};
   struct REGEX
       : terminal<lit<"/"> + many(lit<"\\/"> | cr<"^/">) + lit<"/">> {};
   struct BOOST : rule<lit<"^"> + ref<NUMBER>> {};
-  struct FUZZY : rule<lit<"~"> + option(ref<NUMBER>)> {};
+  static constexpr auto NumberNext = option(ref<WS>) + ref<NUMBER>;
+  // A number after "~" is its similarity or slop, never a term.
+  struct FUZZY : rule<(lit<"~", &NumberNext> + ref<NUMBER>) |
+                      lit<"~", !NumberNext>> {};
   static constexpr auto RangeChar = cr<"^ ]}">;
-  struct RANGE_GOOP : terminal<some(RangeChar)> {};
+  // A run of RangeChar that RANGE_QUOTED reads whole is not RANGE_GOOP.
+  static constexpr auto QuotedRun =
+      lit<"\""> +
+      some(lit<"\\\""> | cr<R"(^"\\ ]})"> | (lit<"\\"> + &cr<R"(^" ]})">)) +
+      lit<"\""> + !RangeChar;
+  struct RANGE_GOOP : terminal<!QuotedRun + some(RangeChar)> {};
   struct RANGE_QUOTED
       : terminal<lit<"\""> + some(lit<"\\\""> | cr<R"(^")">) + lit<"\"">> {
   };
@@ -82,7 +93,7 @@ struct Lucene : cursiv::GrammarSpec {
        (assign<&ast::IntervalExpr::function>(lit<"wildcard">) +
         lit<"("> + intervalText + option(intervalNumber) + lit<")">) |
        (assign<&ast::IntervalExpr::function>(lit<"fuzzyterm"> | lit<"fuzzyTerm">) +
-        lit<"("> + intervalText + option(intervalNumber) + option(intervalNumber) + lit<")">)))> {};
+        lit<"("> + intervalText + option(intervalNumber + option(intervalNumber)) + lit<")">)))> {};
   struct Query;
   struct Group : rule<lit<"("> + assign<&ast::GroupingExpr::query>(ref<Query>) +
                       lit<")"> +

@@ -108,7 +108,8 @@ struct Stringtemplate : cursiv::GrammarSpec {
 
   static constexpr auto Reserved = kw<"if"> | kw<"elseif"> | kw<"else"> |
       kw<"endif"> | kw<"super"> | kw<"true"> | kw<"false">;
-  static constexpr auto IdBody = some(cr<"a-zA-Z0-9_-">);
+  static constexpr auto nameChar = cr<"a-zA-Z0-9_-">;
+  static constexpr auto IdBody = some(nameChar);
   struct ID : terminal<!Reserved + IdBody> {};
   // Native subtemplate parameters are scanned directly as IDs, even keywords.
   struct PARAM_ID : terminal<IdBody> {};
@@ -200,27 +201,39 @@ struct Stringtemplate : cursiv::GrammarSpec {
                           (SP + kw<"false">))) |
                         ref<SubTemplateExpr> | ref<ListExpr>> {};
 
-  struct QualifiedName : rule<option(SP + lit<"/">) + SP + ref<ID> +
-                              many(SP + lit<"/"> + SP + ref<ID>)> {};
+  // A builtin name: one of the builtin words, only where a `(` follows.
+  static constexpr auto builtinGuard =
+      !nameChar + &(many(ref<TMPL_COMMENT> | ref<LINE_BREAK>) +
+                    option(ref<WS>) +
+                    many(ref<TMPL_COMMENT> | ref<LINE_BREAK>) + lit<"(">);
+  static constexpr auto BuiltinWord =
+      lit<"first", builtinGuard> | lit<"last", builtinGuard> |
+      lit<"rest", builtinGuard> | lit<"trunc", builtinGuard> |
+      lit<"strip", builtinGuard> | lit<"trim", builtinGuard> |
+      lit<"length", builtinGuard> | lit<"strlen", builtinGuard> |
+      lit<"reverse", builtinGuard>;
 
-  // Only the lookahead uses keywords. The call itself still reads the same
-  // QualifiedName/ID, and longer identifiers keep the ordinary argument list.
-  static constexpr auto BuiltinHead =
-      SP + (kw<"first"> | kw<"last"> | kw<"rest"> | kw<"trunc"> |
-            kw<"strip"> | kw<"trim"> | kw<"length"> | kw<"strlen"> |
-            kw<"reverse">) + SP + lit<"(">;
+  template <bool Builtin>
+  struct QualifiedName
+      : rule<[] {
+          if constexpr (Builtin)
+            return SP + BuiltinWord;
+          else
+            return SP + ((lit<"/"> + SP + ref<ID>) | ref<ID>) +
+                   many(SP + lit<"/"> + SP + ref<ID>);
+        }()> {};
 
   // Native builtins take expr?, including a complete zipped map expression
   // as one argument. Preserve the public ArgList/Arg/CallExpr representation.
   struct BuiltinArg : rule<assign<&ast::Arg::value>(ref<MapExpr>)> {};
   struct BuiltinArgs : rule<append<&ast::ArgList::items>(ref<BuiltinArg>)> {};
-  template <class Arguments>
+  template <bool Builtin, class Arguments>
   static constexpr auto callBody =
-      assign<&ast::CallExpr::name>(ref<QualifiedName>) +
+      assign<&ast::CallExpr::name>(ref<QualifiedName<Builtin>>) +
       (SP + lit<"(">) + option(assign<&ast::CallExpr::args>(ref<Arguments>)) +
       (SP + lit<")">);
-  struct CallExpr : rule<(&BuiltinHead + callBody<BuiltinArgs>) |
-                         (!BuiltinHead + callBody<ArgList>)> {};
+  struct CallExpr : rule<callBody<true, BuiltinArgs> |
+                         callBody<false, ArgList>> {};
 
   struct SuperCallExpr
       : rule<(SP + kw<"super">)+(SP + lit<".">)+(
@@ -328,7 +341,7 @@ struct Stringtemplate : cursiv::GrammarSpec {
             many(append<&ast::Template::elements>(ref<Element<false>>)))> {
   };
 
-  static constexpr auto word_boundary = cr<"a-zA-Z0-9_-">;
+  static constexpr auto word_boundary = nameChar;
   using entry = Template;
   using ignored = list<>;
   using hidden = list<TMPL_COMMENT, LINE_BREAK>;

@@ -177,10 +177,9 @@ struct Orwell : cursiv::GrammarSpec {
   struct VarRef
       : rule<assign<&ast::VarRef::name>(ref<ID>)> {};
 
+  // `(+)` and `(1 +)`; `(+ 1)` is a PrefixTerm.
   struct Section
-      : rule<create<ast::Section>(
-                 assign<&ast::Section::op>(ref<Op>) +
-                 option(assign<&ast::Section::rightOperand>(ref<Term1>)))  //
+      : rule<create<ast::Section>(assign<&ast::Section::op>(ref<Op>))  //
              | create<ast::Section>(
                    assign<&ast::Section::leftOperand>(ref<Term1>) +
                    assign<&ast::Section::op>(ref<Op>))> {};
@@ -288,11 +287,10 @@ struct Orwell : cursiv::GrammarSpec {
                  assign<&ast::TypeList::element>(ref<Type>)) +
              lit<"]">> {};
 
+  // `(+)` and `(a +)`; `(+ a)` is a TypePrefix.
   struct TySection
       : rule<create<ast::TypeSection>(
-                 assign<&ast::TypeSection::op>(ref<Op>) +
-                 option(assign<&ast::TypeSection::rightOperand>(
-                     ref<TyTerm1>)))  //
+                 assign<&ast::TypeSection::op>(ref<Op>))  //
              | create<ast::TypeSection>(
                    assign<&ast::TypeSection::leftOperand>(ref<TyTerm1>) +
                    assign<&ast::TypeSection::op>(ref<Op>))> {};
@@ -333,11 +331,9 @@ struct Orwell : cursiv::GrammarSpec {
   // `tylhs` reuses the type node family: `tyvar infix tyvar` and
   // `prefix tyvar` are a TypeBinary/TypePrefix of two TypeNames, and
   // `tylhs1` is a TyLhs1.
+  // `(+)` and `(a +)`; `(+ a)` is a TypePrefix.
   struct TyLhsSection
       : rule<create<ast::TypeSection>(assign<&ast::TypeSection::op>(ref<Op>))  //
-             | create<ast::TypeSection>(
-                   assign<&ast::TypeSection::op>(ref<Op>) +
-                   assign<&ast::TypeSection::rightOperand>(ref<TypeName>))  //
              | create<ast::TypeSection>(
                    assign<&ast::TypeSection::leftOperand>(ref<TypeName>) +
                    assign<&ast::TypeSection::op>(ref<Op>))> {};

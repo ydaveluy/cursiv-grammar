@@ -835,9 +835,7 @@ struct Gql : cursiv::GrammarSpec {
   struct LetVarDef
       : rule<(assign<&ast::LetVarDef::name>(RegularIdentifier) +
               option(Typed + assign<&ast::LetVarDef::type>(ref<TypeRef>)) +
-              lit<"="> + assign<&ast::LetVarDef::value>(ref<Expression>)) |
-             (assign<&ast::LetVarDef::name>(RegularIdentifier) + lit<"="> +
-              assign<&ast::LetVarDef::value>(ref<Expression>))> {};
+              lit<"="> + assign<&ast::LetVarDef::value>(ref<Expression>))> {};
   static constexpr auto LetVarDefList =
       some(append<&ast::LetExpr::defs>(ref<LetVarDef>), lit<",">);
   struct LetExpr
@@ -1010,8 +1008,8 @@ struct Gql : cursiv::GrammarSpec {
 
   // ---- graph/binding-table expressions -------------------------------------
 
+  // The leading `name.` segments of an object path; there may be none.
   static constexpr auto CatalogSegments =
-      append<&ast::CatalogRef::segments>(Name) + lit<"."> +
       many(append<&ast::CatalogRef::segments>(Name) + lit<".">);
   // A schema path's directories are `/`-separated, the trailing schema name
   // bare -- unlike an object path's `.`-separated, all-trailing segments.
@@ -1037,10 +1035,9 @@ struct Gql : cursiv::GrammarSpec {
              (assign<&ast::CatalogRef::delimitedName>(ref<DOUBLE_QUOTED> |
                                                       ref<ACCENT_QUOTED>)) |
              (assign<&ast::CatalogRef::schema>(ref<SchemaRef>) +
-              option(lit<"/">) + option(CatalogSegments) +
+              option(lit<"/">) + CatalogSegments +
               append<&ast::CatalogRef::segments>(Name)) |
-             (option(CatalogSegments) +
-              append<&ast::CatalogRef::segments>(Name))> {};
+             (CatalogSegments + append<&ast::CatalogRef::segments>(Name))> {};
 
   struct GraphExpr
       : rule<(flag<&ast::GraphExpr::current>(
@@ -1634,15 +1631,13 @@ struct Gql : cursiv::GrammarSpec {
               option(option(Typed) + assign<&ast::VarDef::type>(ref<TypeRef>)) +
               lit<"="> + assign<&ast::VarDef::valueInit>(ref<Expression>))> {};
 
-  static constexpr auto StatementAlt =
-      ref<CompositeQuery> | ref<LinearStatement>;
+  // A statement is always a composite query, even with no operation.
   struct NextStatement
       : rule<ikw<"NEXT"> +
              option(assign<&ast::Statement::precedingYield>(ref<YieldClause>)) +
-             (create<ast::CompositeQuery>(CompositeQueryBody) |
-              create<ast::LinearStatement>(LinearStatementBody))> {};
+             create<ast::CompositeQuery>(CompositeQueryBody)> {};
   struct StatementBlock
-      : rule<append<&ast::StatementBlock::statements>(StatementAlt) +
+      : rule<append<&ast::StatementBlock::statements>(ref<CompositeQuery>) +
              many(append<&ast::StatementBlock::statements>(
                  ref<NextStatement>))> {};
 
