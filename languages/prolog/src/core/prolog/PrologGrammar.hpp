@@ -30,7 +30,8 @@ struct Prolog : cursiv::GrammarSpec {
                  lit<"*/">> {};
   struct NAME : terminal<NameStart + many(IdContinue)> {};
   struct VARIABLE : terminal<VariableStart + many(IdContinue)> {};
-  struct GRAPHIC : terminal<some(Graphic)> {};
+  // A graphic token never starts with a comment opener.
+  struct GRAPHIC : terminal<!lit<"/*"> + some(Graphic)> {};
   struct FULLSTOP : terminal<lit<".", (Layout | lit<"%"> | eof)>> {};
   struct DOT_OP : terminal<lit<".", !(Layout | lit<"%"> | eof | Graphic)>> {};
   template <cursiv::str S> struct GraphicOp : terminal<lit<S, !Graphic>> {};

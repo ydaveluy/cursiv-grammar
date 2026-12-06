@@ -242,6 +242,31 @@ void check_argument_lists(const rexx::ast::Block& doc) {
   if (stmt_args(4) != 2) fail("`call g ,2` does not hold two slots");
 }
 
+// A long line reads in time linear in its length: a sign after an operand
+// adds, and a clause that starts with a term needs a delimiter before it.
+// `say a say b` stays two clauses.
+void check_long_lines(const rexx::ast::Block& doc, int terms) {
+  if (doc.body.size() != 4) {
+    fail("the long lines document does not hold four statements");
+    return;
+  }
+  const auto* const say = as<rexx::ast::SayStmt>(doc.body[0]);
+  const auto* const sum = as<rexx::ast::Assignment>(doc.body[1]);
+  int concats = 0;
+  for (const auto* c = say != nullptr ? as<rexx::ast::Concat>(say->value) : nullptr;
+       c != nullptr && c->blank; c = as<rexx::ast::Concat>(c->left))
+    ++concats;
+  int adds = 0;
+  for (const auto* b = sum != nullptr ? as<rexx::ast::BinExpr>(sum->value) : nullptr;
+       b != nullptr; b = as<rexx::ast::BinExpr>(b->left))
+    ++adds;
+  if (concats != terms - 1) fail("a long say_ is not one chain of blank concatenations");
+  if (adds != terms - 1) fail("a long sum is not one chain of additions");
+  if (as<rexx::ast::SayStmt>(doc.body[2]) == nullptr ||
+      as<rexx::ast::SayStmt>(doc.body[3]) == nullptr)
+    fail("`say a say b` is not two say_ clauses");
+}
+
 }  // namespace
 
 static int audit_regression() {
@@ -323,6 +348,19 @@ int main() {
     const auto result = parse_clean(language, "argument lists", text);
     const auto* doc = result ? result->valueAs<rexx::ast::Block>() : nullptr;
     if (doc != nullptr) check_argument_lists(*doc);
+  }
+  {
+    constexpr int kTerms = 1000;
+    std::string say = "say v0";
+    std::string sum = "x = w0";
+    for (int i = 1; i < kTerms; ++i) {
+      say += " v" + std::to_string(i);
+      sum += " + w" + std::to_string(i);
+    }
+    const std::string text = say + "\n" + sum + "\nsay a say b\n";
+    const auto result = parse_clean(language, "long lines", text);
+    const auto* doc = result ? result->valueAs<rexx::ast::Block>() : nullptr;
+    if (doc != nullptr) check_long_lines(*doc, kTerms);
   }
 
   if (g_failures != 0) {

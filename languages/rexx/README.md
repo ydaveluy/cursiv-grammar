@@ -55,9 +55,11 @@ end
 ```
 
 A clause is a label, an assignment, a keyword instruction (`DO`, `IF`,
-`SAY`, `PARSE`, ...) or a bare expression sent as a command; `"a" "b"`,
-`"a"||"b"` and `"a"b` are three different concatenations, told apart by the
-blank between the operands, an explicit `||`, or its absence.
+`SAY`, `PARSE`, ...) or a bare expression sent as a command. An assignment or
+a command never follows another instruction on the same line without a `;`.
+`"a" "b"`, `"a"||"b"` and `"a"b` are three different concatenations, told
+apart by the blank between the operands, an explicit `||`, or its absence. A
+sign after an operand is an operator: `a -1` subtracts.
 
 ## The command line
 

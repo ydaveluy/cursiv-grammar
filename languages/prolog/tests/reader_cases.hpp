@@ -41,6 +41,9 @@ next').)PL9"},
   {"comments-valid", R"PL9(a /* nested /* c */ d */ . b.%line
 c. /*end*/
 )PL9"},
+  {"comments-graphic", R"PL9(/**/ a. /*****/
+b. /**//*x*/ c. /*-*/
+)PL9"},
   {"character-extra", R"PL9(f(0'\c,0'\e,0'\s,0'',-0'λ).)PL9"},
   {"nil-vs-atom", R"PL9(f([], '[]', '', 'a', a).)PL9"},
   {"float-underflow", R"PL9(f(1e-999).)PL9"},

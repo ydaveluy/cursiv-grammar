@@ -266,7 +266,8 @@ struct Rexx : cursiv::GrammarSpec {
                      left(ref<PLUS> | ref<MINUS>))> {};
 
   // concatenation: the operator is not a token in two of its three
-  // readings, so it is not spelled as an `infix<>` level.
+  // readings, so it is not spelled as an `infix<>` level. A sign after an
+  // operand is an additive operator, never the start of the next operand.
   static constexpr auto GapEdgeBlank =
       gap::is(Blank + many(any)) | gap::is(many(any) + Blank);
   struct Concatenation
@@ -275,6 +276,7 @@ struct Rexx : cursiv::GrammarSpec {
                  (flag<&ast::Concat::explicitOp>(ref<CONCAT>) +
                   assign<&ast::Concat::right>(ref<SumLevel>)) |
                  ((flag<&ast::Concat::blank>(GapEdgeBlank) | !GapEdgeBlank) +
+                  !(ref<PLUS> | ref<MINUS>) +
                   assign<&ast::Concat::right>(ref<SumLevel>))))> {};
 
   static constexpr auto CompareOp =
@@ -581,20 +583,24 @@ struct Rexx : cursiv::GrammarSpec {
              ref<SignalStmt> | ref<TraceStmt> | ref<UpperStmt>> {
   };
 
+  static constexpr auto Keyed =
+      ref<DoStmt> | ref<IfStmt> | ref<SelectStmt> | ref<KeywordInstruction>;
   struct Instruction
-      : rule<ref<DoStmt> | ref<IfStmt> | ref<SelectStmt> |
-             ref<Assignment> | ref<KeywordInstruction> |
-             ref<CommandStmt>> {};
+      : rule<Keyed | ref<Assignment> | ref<CommandStmt>> {};
 
-  // Instructions, labels and includes, freely mixed with separators.
-  static constexpr auto BlockItem = append<&ast::Block::body>(ref<Label>) |
-                                    append<&ast::Block::body>(ref<Include>) |
-                                    append<&ast::Block::body>(ref<Instruction>);
-  struct BlockBody
-      : rule<create<ast::Block>(many(Delim | BlockItem))> {};
+  // A clause that starts with a term follows a delimiter, a label or an
+  // include: right after another clause, the term would go on with it. A
+  // clause that starts with a keyword may follow directly.
+  static constexpr auto Opener = append<&ast::Block::body>(ref<Label>) |
+                                 append<&ast::Block::body>(ref<Include>);
+  static constexpr auto Clauses = append<&ast::Block::body>(ref<Instruction>) +
+                                  many(append<&ast::Block::body>(Keyed));
+  static constexpr auto BlockItems =
+      option((Clauses | (Opener + option(Clauses))) +
+             many((Delim | Opener) + option(Clauses)));
+  struct BlockBody : rule<create<ast::Block>(many(Delim) + BlockItems)> {};
   // A body starts at its first item: the header takes the delimiters before it.
-  struct NestedBlock
-      : rule<create<ast::Block>(many(BlockItem + option(some(Delim))))> {};
+  struct NestedBlock : rule<create<ast::Block>(BlockItems)> {};
 
   using entry = BlockBody;
   using ignored = list<WS, COMMENT, CONTINUATION>;
