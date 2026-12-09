@@ -507,8 +507,8 @@ struct DoWhileExpr : cursiv::Extends<Expr> {
   Expr* cond;
 };
 
-// `Type?::name`, `Type::class`, `this::class`.
 struct CallableReferenceExpr : cursiv::Extends<Expr> {
+  Expr* receiver;
   Type* receiverType;
   boolean isThisReceiver;
   boolean safe;

@@ -6,7 +6,7 @@
 namespace rfc3080 {
 
 struct Rfc3080 : cursiv::GrammarSpec {
-  struct SP : terminal<some(cr<R"( \t\v\f)">)> {};
+  struct SP : terminal<lit<" ">> {};
   struct NUMBER : terminal<option(cr<"+-">) + some(d)> {};
   struct MSG : terminal<as<ast::Kind::Msg>(kw<"MSG">)> {};
   struct RPY : terminal<as<ast::Kind::Rpy>(kw<"RPY">)> {};
@@ -21,14 +21,13 @@ struct Rfc3080 : cursiv::GrammarSpec {
                                                      lit<"END\r\n"> + eof)> {};
 
   struct Frame : rule<create<ast::Frame>(
-      option(ref<SP>) +
       assign<&ast::Frame::kind>(ref<MSG> | ref<RPY> | ref<ANS> | ref<ERR> | ref<NUL>) + ref<SP> +
       assign<&ast::Frame::channel>(ref<NUMBER>) + ref<SP> +
       assign<&ast::Frame::msgno>(ref<NUMBER>) + ref<SP> +
       assign<&ast::Frame::more>(as<false>(lit<".">) | as<true>(lit<"*">)) + ref<SP> +
       assign<&ast::Frame::seqno>(ref<NUMBER>) + ref<SP> +
       assign<&ast::Frame::size>(ref<NUMBER>) +
-      option(ref<SP> + assign<&ast::Frame::ansno>(ref<NUMBER>)) + option(ref<SP>) +
+      option(ref<SP> + assign<&ast::Frame::ansno>(ref<NUMBER>)) +
       assign<&ast::Frame::payload>(ref<PAYLOAD_TRAILER>))> {};
 
   using entry = Frame;

@@ -51,7 +51,10 @@ inline constexpr auto string_text = [](std::string_view text) -> std::string {
 };
 
 struct Sparql : cursiv::GrammarSpec {
-  struct LINE_COMMENT : terminal<lit<"#"> + many(cr<R"(^\r\n)">)> {};
+  static constexpr auto source_char = cr<R"(\u{0}-\u{10ffff})">;
+  template <auto Excluded>
+  static constexpr auto source_except = !Excluded + source_char;
+  struct LINE_COMMENT : terminal<lit<"#"> + many(source_except<cr<R"(\r\n)">>)> {};
   struct WS : terminal<some(cr<R"( \t\n\r)">)> {};
 
   // `a` (rdf:type) alone stays case-sensitive; every other keyword below
@@ -109,10 +112,10 @@ struct Sparql : cursiv::GrammarSpec {
 
   struct STRING_LITERAL1
       : terminal<as<string_text>(
-            lit<"'"> + many(echar | cr<R"(^'\\\n\r)">) + lit<"'">)> {};
+            lit<"'"> + many(echar | source_except<cr<R"('\\\n\r)">>) + lit<"'">)> {};
   struct STRING_LITERAL2
       : terminal<as<string_text>(
-            lit<"\""> + many(echar | cr<R"(^"\\\n\r)">) + lit<"\"">)> {
+            lit<"\""> + many(echar | source_except<cr<R"("\\\n\r)">>) + lit<"\"">)> {
   };
 
   // A triple-quoted string excludes its own quote character and `\`; a
@@ -120,16 +123,16 @@ struct Sparql : cursiv::GrammarSpec {
   struct STRING_LITERAL_LONG1
       : terminal<as<string_text>(lit<"'''"> +
                                  many(option(lit<"''"> | lit<"'">) +
-                                      (echar | cr<R"(^'\\)">)) +
+                                      (echar | source_except<cr<R"('\\)">>)) +
                                  lit<"'''">)> {};
   struct STRING_LITERAL_LONG2
       : terminal<as<string_text>(lit<"\"\"\""> +
                                  many(option(lit<"\"\""> | lit<"\"">) +
-                                      (echar | cr<R"(^"\\)">)) +
+                                      (echar | source_except<cr<R"("\\)">>)) +
                                  lit<"\"\"\"">)> {};
 
   struct IRI_REF
-      : terminal<as<iri_text>(lit<"<"> + many(cr<R"(^\x00- <>"{}|^`\\)">) +
+      : terminal<as<iri_text>(lit<"<"> + many(source_except<cr<R"(\x00- <>"{}|^`\\)">>) +
                               lit<">">)> {};
 
   // Only PN_CHARS may abut a keyword: '.', ':', '?' and '$' stay outside so

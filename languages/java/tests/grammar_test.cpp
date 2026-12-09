@@ -9,6 +9,7 @@
 #include <string>
 
 #include "cursiv/parser/Parser.hpp"
+#include "cursiv/ValidationHelper.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "java/CoreServices.hpp"
@@ -247,6 +248,18 @@ int main() {
                                                 java::JavaSharedCoreServices,
                                                 java::install_core_module>();
   if (!java_native_followup::run(language)) return 1;
+
+  {
+    const auto valid = cursiv::test::validationHelper(
+        language.language, "class T { void f(T this) {} static void g(int x) {} }");
+    const auto invalid = cursiv::test::validationHelper(
+        language.language, "class T { static void f(T this) {} }");
+    if (!valid.diagnostics.empty() || invalid.diagnostics.size() != 1 ||
+        !invalid.diagnostics.front().code ||
+        !invalid.diagnostics.front().code->isString() ||
+        invalid.diagnostics.front().code->string() != "java.static-receiver")
+      return fail("receiver parameter in a static method");
+  }
 
   if (!java_literal_dimension_cases(*language.language.parser)) return 1;
 

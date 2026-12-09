@@ -79,7 +79,7 @@ struct TypeScriptLexical : cursiv::GrammarSpec {
       kw<"namespace"> | kw<"abstract"> | kw<"module"> | kw<"get"> |
       kw<"set"> | kw<"readonly"> | kw<"is"> | kw<"declare"> | kw<"asserts"> |
       kw<"infer"> | kw<"satisfies"> | kw<"global"> | kw<"override"> |
-      kw<"accessor"> | kw<"out"> | kw<"using">;
+      kw<"accessor"> | kw<"out"> | kw<"using"> | kw<"defer">;
   static constexpr auto ContextualKeyword = ContextualKeywordWithoutYield | kw<"yield">;
   static constexpr auto AllKeywords = StrictReserved | ContextualKeyword;
 
@@ -105,9 +105,9 @@ struct TypeScriptLexical : cursiv::GrammarSpec {
       : rule<(ref<RawId> | AllKeywords) +
              many(lit<"."> + (ref<RawId> | AllKeywords))> {};
 
-  // The first word of a type name is never `this`: that is the `this` type.
+  // `this` and `unique` at the start introduce dedicated type forms.
   struct TypeRefName
-      : rule<(ref<RawId> | StrictReservedButThis | ContextualKeyword) +
+      : rule<!kw<"unique"> + (ref<RawId> | StrictReservedButThis | ContextualKeyword) +
              many(lit<"."> + (ref<RawId> | AllKeywords))> {};
 
   // -- Literals ---- A digit separator stands only between two digits; a dot
@@ -387,11 +387,12 @@ struct TypeScriptContext : TypeScriptLexical {
 
   struct PredefinedType
       : rule<create<ast::PredefinedType>(
-            option(flag<&ast::PredefinedType::unique>(kw<"unique">)) +
+            (option(flag<&ast::PredefinedType::unique>(kw<"unique">)) +
+             assign<&ast::PredefinedType::name>(kw<"symbol">)) |
             assign<&ast::PredefinedType::name>(
                 kw<"any"> | kw<"number"> | ref<NUMBER> | ref<BIGINT> |
                 ref<NEGATIVE_LITERAL> | kw<"boolean"> | kw<"true"> | kw<"false"> |
-                kw<"string"> | ref<STRING> | kw<"symbol"> | kw<"never"> |
+                kw<"string"> | ref<STRING> | kw<"never"> |
                 kw<"undefined"> | kw<"object"> | kw<"void"> | kw<"null">))> {};
 
   struct TypeReference
@@ -703,13 +704,13 @@ struct TypeScriptContext : TypeScriptLexical {
       lit<")">;
 
   struct MemberOnlyExpr
-      : rule<(ref<PrimaryExpr> | ref<NewExpr_>) + many(MemberTail)> {};
+      : rule<(ref<PrimaryExpr> | ref<NewExpr_>) + many(!OptionalChain + MemberTail)> {};
 
   struct NewExpr_
       : rule<create<ast::NewExpr>(
             kw<"new"> + assign<&ast::NewExpr::callee>(ref<MemberOnlyExpr>) +
             option(TypeArgsClauseFor<&ast::NewExpr::typeArgs>) +
-            option(NewArguments))> {};
+            (NewArguments | !(lit<"("> | OptionalChain)))> {};
 
   static constexpr auto PostfixTail =
       MemberTail |
@@ -1550,18 +1551,18 @@ struct TypeScriptContext : TypeScriptLexical {
   struct ImportStatement
       : rule<create<ast::ImportStmt>(
             kw<"import"> +
-            option(flag<&ast::ImportStmt::isTypeOnly>(kw<"type"> +
-                                                           !kw<"from">)) +
-            ((((append<&ast::ImportStmt::specifiers>(ref<ImportDefault>) +
-               option(lit<","> +
-                      (append<&ast::ImportStmt::specifiers>(ref<ImportNamespace>) |
-                       ImportNamedList))) |
-              append<&ast::ImportStmt::specifiers>(ref<ImportNamespace>) |
-              ImportNamedList) +
-              kw<"from"> + assign<&ast::ImportStmt::source>(ref<STRING>) +
-              ImportAttributesFor<&ast::ImportStmt::attributes> + Eos)  //
-             | (assign<&ast::ImportStmt::source>(ref<STRING>) +
-                ImportAttributesFor<&ast::ImportStmt::attributes> + Eos)))> {};
+            option(((flag<&ast::ImportStmt::isDeferred>(kw<"defer">) +
+                     append<&ast::ImportStmt::specifiers>(ref<ImportNamespace>)) |
+                    (option(flag<&ast::ImportStmt::isTypeOnly>(kw<"type"> + !kw<"from">)) +
+                     ((append<&ast::ImportStmt::specifiers>(ref<ImportDefault>) +
+                       option(lit<","> +
+                              (append<&ast::ImportStmt::specifiers>(ref<ImportNamespace>) |
+                               ImportNamedList))) |
+                      append<&ast::ImportStmt::specifiers>(ref<ImportNamespace>) |
+                      ImportNamedList))) +
+                   kw<"from">) +
+            assign<&ast::ImportStmt::source>(ref<STRING>) +
+            ImportAttributesFor<&ast::ImportStmt::attributes> + Eos)> {};
 
   struct ImportEqualsStatement
       : rule<create<ast::ImportEqualsDecl>(

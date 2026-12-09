@@ -70,12 +70,18 @@ inline bool native_regressions(const auto& services) {
           c.message);
   }
   for (std::string text : {
+           "a\r\n =\r\n (\r\n  \"x\"\r\n )\r\n",
            "a = \"x\" ; comment\r\n  \"y\"\r\n",
            "a = \"x\"\r\n / \"y\"\r\n",
            "a = %xFF-00\r\n", "a = \"\" <>\r\n",
            "a = 123456789012345678901234567890\"x\"\r\n"})
     check(cursiv::test::validationHelper(services, text).diagnostics.empty(),
           "valid source retains native semantics");
+  for (std::string_view text : {"a\r\n= \"x\"\r\n", "a =\r\n\"x\"\r\n",
+                                "a = (\r\n\"x\")\r\n", "a = [\"x\"\r\n]\r\n"}) {
+    const auto checked = cursiv::test::validationHelper(services, std::string(text));
+    check(!checked.diagnostics.empty(), "a continued definition needs indentation");
+  }
   const std::string bad = "a = 3*2\"x\"\r\n";
   const auto precise = cursiv::test::validationHelper(services, bad);
   check(precise.diagnostics.size() == 1 && precise.diagnostics[0].range.begin == bad.find('2') &&

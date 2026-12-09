@@ -14,7 +14,8 @@ inline constexpr auto decimal_index = [](std::string_view text)
 };
 struct HeredocTag {};
 struct Terraform : cursiv::GrammarSpec {
-  struct WS : terminal<some(cr<R"( \t\r\n)">)> {};
+  static constexpr auto Whitespace = cr<R"( \t\n)"> | lit<"\r\n">;
+  struct WS : terminal<some(Whitespace)> {};
   struct LINE_COMMENT : terminal<(lit<"#"> | lit<"//">)+many(cr<R"(^\n)">)> {
   };
   struct BLOCK_COMMENT : terminal<through(lit<"/*">, lit<"*/">)> {};
@@ -36,9 +37,9 @@ struct Terraform : cursiv::GrammarSpec {
                            option(cr<"eE"> + option(cr<"+-">) + some(d))> {};
   static constexpr auto Escaped = lit<"\\"> + any;
   struct INTERP_OPEN
-      : terminal<as<trim_open>(lit<"${"> + option(lit<"~">) + many(s))> {};
+      : terminal<as<trim_open>(lit<"${"> + option(lit<"~">) + many(Whitespace))> {};
   struct DIRECTIVE_OPEN
-      : terminal<as<trim_open>(lit<"%{"> + option(lit<"~">) + many(s))> {};
+      : terminal<as<trim_open>(lit<"%{"> + option(lit<"~">) + many(Whitespace))> {};
   struct STRING_TEXT
       : terminal<some(Escaped | (lit<"$${"> | lit<"%%{">) |
                       (lit<"$", !lit<"{">>) | (lit<"%", !lit<"{">>) |
@@ -111,18 +112,16 @@ struct Terraform : cursiv::GrammarSpec {
                        lit<"}">)> {};
   struct Interpolation
       : rule<create<ast::Interpolation>(
-            assign<&ast::Interpolation::trimLeft>(ref<INTERP_OPEN>) +
             skip(ignore<WS>, hide<LINE_COMMENT, BLOCK_COMMENT>,
-
+                 assign<&ast::Interpolation::trimLeft>(ref<INTERP_OPEN>) +
                  assign<&ast::Interpolation::value>(ref<Expression>) +
                      option(
                          flag<&ast::Interpolation::trimRight>(lit<"~">)) +
                      lit<"}">))> {};
   struct Directive
       : rule<create<ast::TemplateDirective>(
-            assign<&ast::TemplateDirective::trimLeft>(ref<DIRECTIVE_OPEN>) +
             skip(ignore<WS>, hide<LINE_COMMENT, BLOCK_COMMENT>,
-
+                 assign<&ast::TemplateDirective::trimLeft>(ref<DIRECTIVE_OPEN>) +
                  ((assign<&ast::TemplateDirective::name>(ref<FOR>) +
                    some(append<&ast::TemplateDirective::variables>(Name),
                         lit<",">) +
@@ -136,12 +135,12 @@ struct Terraform : cursiv::GrammarSpec {
                      lit<"}">))> {};
   struct String
       : rule<create<ast::StringLit>(
-            lit<"\""> +
-            tight(many(append<&ast::StringLit::parts>(create<ast::TemplateText>(
-                          assign<&ast::TemplateText::raw>(ref<STRING_TEXT>))) |
-                      append<&ast::StringLit::parts>(ref<Interpolation> |
-                                                     ref<Directive>)) +
-                     lit<"\"">))> {};
+            tight(lit<"\""> +
+                  many(append<&ast::StringLit::parts>(create<ast::TemplateText>(
+                           assign<&ast::TemplateText::raw>(ref<STRING_TEXT>))) |
+                       append<&ast::StringLit::parts>(ref<Interpolation> |
+                                                      ref<Directive>)) +
+                  lit<"\"">))> {};
   struct Primary
       : rule<create<ast::ParenthesizedExpr>(
                  lit<"("> +

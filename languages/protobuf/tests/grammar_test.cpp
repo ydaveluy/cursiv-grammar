@@ -17,6 +17,12 @@
 
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
+#include "cursiv/utils/UriUtils.hpp"
+#include "cursiv/workspace/DocumentFactory.hpp"
+#include "cursiv/workspace/Documents.hpp"
+#include "cursiv/workspace/MemoryFileSystemProvider.hpp"
+#include "cursiv/workspace/WorkspaceLock.hpp"
+#include "cursiv/workspace/WorkspaceManager.hpp"
 #include "cursiv/Check.hpp"
 #include "protobuf/generated/Protobuf/Module.hpp"
 #include "cursiv/ValidationHelper.hpp"
@@ -312,6 +318,68 @@ void corpus() {
   CHECK(clean_count == 29);
 }
 
+void imported_extension_ranges() {
+  const auto rootUri = cursiv::pathToFileUri("protobuf-test-workspace");
+  const auto baseUri = rootUri + "/types/base.proto";
+  const auto directUri = rootUri + "/client/direct.proto";
+  const auto publicUri = rootUri + "/client/public.proto";
+  const auto privateUri = rootUri + "/client/private.proto";
+  const std::string_view changedBase[] = {baseUri};
+  constexpr auto base = "package kit; message Box { message Item { extensions 100 to 110; } }";
+  auto disk = std::make_unique<cursiv::MemoryFileSystemProvider>();
+  auto& files = *disk;
+  files.addFile(baseUri, base);
+  files.addFile(rootUri + "/types/public.proto", R"(import public "types/base.proto";)");
+  files.addFile(rootUri + "/types/private.proto", R"(import "types/base.proto";)");
+  files.addFile(directUri, R"(package kit; import "types/base.proto";
+    extend Box.Item { optional int32 extra = 111; })");
+  files.addFile(publicUri, R"(import "types/public.proto";
+    extend .kit.Box.Item { optional int32 edge = 110; optional int32 extra = 111; })");
+  files.addFile(privateUri, R"(import "types/private.proto";
+    extend .kit.Box.Item { optional int32 extra = 111; })");
+  const auto language =
+      cursiv::createLanguage<protobuf::ProtobufCoreServices,
+                             protobuf::ProtobufSharedCoreServices,
+                             protobuf::install_core_module>(std::move(disk));
+  auto& shared = *language.shared;
+  const cursiv::WorkspaceFolder root{rootUri, "schema"};
+  shared.workspaceManager->initializeWorkspace(std::span(&root, 1));
+
+  const auto rangeErrors = [&](std::string_view uri) -> std::size_t {
+    const auto document = shared.documents->getDocument(uri);
+    CHECK(document != nullptr);
+    if (!document) return 0;
+    return std::ranges::count_if(document->diagnostics, [](const auto& diagnostic) {
+      return diagnostic.code == "protobuf.extension-range";
+    });
+  };
+  CHECK(rangeErrors(directUri) == 1);
+  CHECK(rangeErrors(publicUri) == 1);
+  CHECK(rangeErrors(privateUri) == 0);
+
+  const auto target = shared.documents->getDocument(baseUri);
+  CHECK(target != nullptr);
+  if (!target) return;
+  shared.workspaceLock->write([&](const cursiv::CancellationToken& token) {
+    target->isOpen = true;
+    shared.documentFactory->attachTextDocument(
+        *target, cursiv::TextDocument::create(
+                     baseUri, "protobuf", 2,
+                     "package kit; message Box { message Item { extensions 100 to 111; } }"));
+    shared.documentBuilder->update(changedBase, {}, token);
+  });
+  CHECK(rangeErrors(directUri) == 0);
+  CHECK(rangeErrors(publicUri) == 0);
+
+  files.erase(baseUri);
+  shared.documentBuilder->update({}, changedBase);
+  CHECK(rangeErrors(publicUri) == 0);
+  files.addFile(baseUri, base);
+  shared.documentBuilder->update(changedBase, {});
+  CHECK(rangeErrors(directUri) == 1);
+  CHECK(rangeErrors(publicUri) == 1);
+}
+
 } // namespace
 
 static int audit_regression() {
@@ -367,6 +435,7 @@ int main() {
   field_option_unescape();
   literal_and_aggregate_values();
   integer_constant_range();
+  imported_extension_ranges();
   corpus();
   return cursiv::test::report("protobuf_grammar_test");
 }

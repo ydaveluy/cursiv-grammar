@@ -5,7 +5,7 @@ endif()
 
 # The grammar itself: every example parses, and each builds a Document.
 add_executable(xml_grammar_test grammar_test.cpp)
-target_link_libraries(xml_grammar_test PRIVATE xmlCore)
+target_link_libraries(xml_grammar_test PRIVATE xmlCore cursiv::test)
 target_compile_definitions(xml_grammar_test PRIVATE
     CURSIV_EXAMPLE_DIR="${PROJECT_SOURCE_DIR}"
     CURSIV_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}")

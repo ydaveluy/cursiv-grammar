@@ -457,10 +457,10 @@ struct Arden : cursiv::GrammarSpec {
                  | create<ast::FuncApply>(
                        assign<&ast::FuncApply::func>(ref<AtLeastOp> | ref<AtMostOp>) +
                        assign<&ast::FuncApply::operand>(ref<ExprList>) +
-                       option(ikw<"of">) +
-                       option(option(flag<&ast::FuncApply::flag>(
-                                  ikw<"istrue"> | ikw<"aretrue">)) +
-                              ikw<"from">) +
+                       (ikw<"of"> |
+                        (option(flag<&ast::FuncApply::flag>(
+                             ikw<"istrue"> | ikw<"aretrue">)) +
+                         ikw<"from">)) +
                        assign<&ast::FuncApply::from>(ref<ExprFunction>))
                  //
                  | create<ast::FuncApply>(

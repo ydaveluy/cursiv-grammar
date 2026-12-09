@@ -114,6 +114,46 @@ int main() {
       return fail("a::b on consecutive lines", "two callable reference statements");
   }
   const bool candidatesOk = collection_candidates(*language.language.parser);
+  {
+    const auto parsed = language.language.parser->parse(
+        "class A { fun run() {} }\nfun factory() = A()\n"
+        "val reference = factory()::run\n");
+    const auto bound = std::ranges::any_of(parsed.nodes(), [](const auto* node) {
+      const auto* reference = cursiv::ast_cast<kotlin::ast::CallableReferenceExpr>(node);
+      return reference && reference->name == "run" &&
+             cursiv::ast_cast<kotlin::ast::CallExpr>(reference->receiver);
+    });
+    if (!parsed.accepted || parsed.cst().recovered() ||
+        !parsed.diagnostics.empty() || !bound)
+      return fail("factory()::run", "callable reference must hold its call receiver");
+  }
+  for (const auto source : {"val n = 1L; val m = 0x1uL; val b = 0b1U;",
+                            "fun f(x: Int) { when (x) { 1, 2, -> Unit; else -> Unit } }"}) {
+    const auto parsed = language.language.parser->parse(source);
+    if (!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty())
+      return fail(source, "valid Kotlin syntax rejected");
+  }
+  for (const auto source : {"val n = 1l", "val n = 0x1ul", "val n = 0b1l"}) {
+    const auto parsed = language.language.parser->parse(source);
+    if (parsed.accepted && !parsed.cst().recovered() && parsed.diagnostics.empty())
+      return fail(source, "lowercase long suffix accepted");
+  }
+  for (const auto source : {"val n = 0; val x = 1__2L; val b = 0b0_1U; val h = 0x00_FF;",
+                            "val n = 01.2_3e-0_1; val x = .1_2F; val f = 01_2f;",
+                            "val n = 1._foo()"}) {
+    const auto parsed = language.language.parser->parse(source);
+    if (!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty())
+      return fail(source, "valid digit sequence or member access rejected");
+  }
+  for (const auto source : {"val n = 00", "val n = 0_1U", "val n = 1_",
+                            "val n = 1_L", "val n = 1_.0", "val n = 1.0_e1",
+                            "val n = 1e_1", "val n = 1e1_", "val n = 1_f",
+                            "val n = 0x_FF", "val n = 0xFF_", "val n = 0b_1",
+                            "val n = 0b1_U"}) {
+    const auto parsed = language.language.parser->parse(source);
+    if (parsed.accepted && !parsed.cst().recovered() && parsed.diagnostics.empty())
+      return fail(source, "invalid digit sequence accepted");
+  }
   if (!kotlin_destructuring::run(language.language)) return 1;
 
   if (!kotlin_audit::modern_cases(*language.language.parser))

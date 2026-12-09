@@ -27,7 +27,7 @@ inline constexpr auto undouble = [](std::string_view t) -> std::string {
 
 struct Csv : cursiv::GrammarSpec {
   struct EOL : terminal<lit<"\r\n"> | cr<R"(\r\n)">> {};
-  struct TEXT : terminal<!lit<"\""> + some(cr<R"(^,\n\r)">)> {};
+  struct TEXT : terminal<some(cr<R"(^,"\n\r)">)> {};
 
   struct STRING
       : terminal<as<undouble>(lit<"\""> + many(lit<"\"\""> | cr<R"(^")">) +

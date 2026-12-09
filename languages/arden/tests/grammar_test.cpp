@@ -471,6 +471,14 @@ int main() {
     if (duration_from == nullptr ||
         duration_from->op != arden::ast::CompareOp::from_rel)
       return fail("3 days from t is not the time comparison");
+
+    // AT LEAST and AT MOST name their list with OF or FROM.
+    if (as<arden::ast::FuncApply>(probe("at least 2 from (a, b)")) == nullptr ||
+        as<arden::ast::FuncApply>(probe("at most 2 aretrue from (a, b)")) == nullptr ||
+        as<arden::ast::FuncApply>(probe("at least 2 of (a, b)")) == nullptr)
+      return fail("at least/at most does not read its list");
+    if (probe("at least 2 (a, b)") != nullptr)
+      return fail("at least reads a list without of or from");
   }
 
   std::puts("arden: every example parses");

@@ -1,9 +1,19 @@
 #include "protobuf/validation/ProtobufValidator.hpp"
+#include "cursiv/utils/UriUtils.hpp"
 #include "cursiv/validation/ValidationRegistry.hpp"
+#include "cursiv/workspace/Document.hpp"
+#include "cursiv/workspace/DocumentFactory.hpp"
+#include "cursiv/workspace/Documents.hpp"
+#include "cursiv/workspace/FileSystemProvider.hpp"
+#include "cursiv/workspace/WorkspaceManager.hpp"
 #include "protobuf/CoreServices.hpp"
 #include "protobuf/Numbers.hpp"
+#include <algorithm>
+#include <filesystem>
 #include <memory>
+#include <ranges>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 #include <unordered_set>
@@ -210,12 +220,207 @@ bool reservedNumber(const auto& declarations,std::int64_t value,std::int64_t max
   }
   return false;
 }
+
+std::string messageScope(const cursiv::AstNode* owner, std::string_view package) {
+  std::vector<std::string_view> names;
+  for (; owner; owner = owner->parent)
+    if (const auto* message = cursiv::ast_cast<ast::MessageDef>(owner))
+      names.emplace_back(message->name);
+  std::string scope(package);
+  for (auto name = names.rbegin(); name != names.rend(); ++name) {
+    if (!scope.empty()) scope += '.';
+    scope += *name;
+  }
+  return scope;
 }
-void ProtobufValidator::checkDocument(const ast::Document& node,cursiv::ValidationAcceptor& accept) const {
+
+std::string_view packageOf(const ast::Document& node) {
+  return node.packages.empty() ? std::string_view{} : node.packages.front()->name;
+}
+
+bool validImportPath(std::string_view path) {
+  if (path.empty() || path.find('\\') != std::string_view::npos ||
+      path.find('\0') != std::string_view::npos ||
+      std::filesystem::path(path).has_root_path())
+    return false;
+  for (const auto part : path | std::views::split('/')) {
+    const std::string_view segment(part.begin(), part.end());
+    if (segment.empty() || segment == "." || segment == "..") return false;
+  }
+  return true;
+}
+
+} // namespace
+
+ProtobufValidator::ProtobufValidator(const cursiv::CoreServices& coreServices)
+    : cursiv::DefaultCoreService(coreServices) {
+  if (shared.documentBuilder) shared.documentBuilder->addDocumentUpdateListener(*this);
+}
+
+ProtobufValidator::~ProtobufValidator() noexcept {
+  if (shared.documentBuilder) shared.documentBuilder->removeDocumentUpdateListener(*this);
+}
+
+void ProtobufValidator::onUpdate(std::span<const std::string_view> changed,
+                                 std::span<const std::string_view> deleted) {
+  std::unordered_set<std::string_view> updated(changed.begin(), changed.end());
+  updated.insert(deleted.begin(), deleted.end());
+  if (updated.empty()) return;
+
+  std::vector<cursiv::DocumentId> affected;
+  {
+    const std::scoped_lock lock(_importsMutex);
+    for (const auto& [id, imports] : _imports)
+      if (std::ranges::any_of(imports, [&](const auto& uri) { return updated.contains(uri); }))
+        affected.push_back(id);
+  }
+  for (const auto id : affected)
+    if (const auto document = shared.documents->getDocument(id);
+        document && document->state.load() == cursiv::DocumentState::Validated)
+      shared.documentBuilder->resetToState(*document, cursiv::DocumentState::IndexedReferences);
+}
+
+void ProtobufValidator::onReset(const cursiv::Document& document,
+                                cursiv::DocumentState state) {
+  if (state >= cursiv::DocumentState::Parsed || document.language != &services) return;
+  const std::scoped_lock lock(_importsMutex);
+  _imports.erase(document.id);
+}
+
+void ProtobufValidator::checkExtensionRanges(const ast::Document& node,
+                                            cursiv::ValidationAcceptor& accept,
+                                            const cursiv::CancellationToken& token) const {
+  const auto& document = accept.document();
+  std::vector<const ast::ExtendDef*> extensions;
+  for (const auto* child : document.parseResult.nodes())
+    if (const auto* extension = cursiv::ast_cast<ast::ExtendDef>(child))
+      extensions.push_back(extension);
+  if (extensions.empty()) return;
+
+  std::unordered_map<std::string, const cursiv::AstNode*> symbols;
+  const auto qualify = [](std::string_view scope, std::string_view name) {
+    if (scope.empty()) return std::string(name);
+    std::string path(scope);
+    path += '.';
+    path += name;
+    return path;
+  };
+  const auto index = [&](const ast::Document& root, const cursiv::Document& source) {
+    const auto package = packageOf(root);
+    for (auto prefix = package; !prefix.empty();) {
+      symbols.try_emplace(std::string(prefix), nullptr);
+      const auto dot = prefix.rfind('.');
+      prefix = dot == std::string_view::npos ? std::string_view{} : prefix.substr(0, dot);
+    }
+    for (const auto* child : source.parseResult.nodes()) {
+      if (const auto* message = cursiv::ast_cast<ast::MessageDef>(child))
+        symbols.emplace(qualify(messageScope(child->parent, package), message->name), message);
+      else if (const auto* enumeration = cursiv::ast_cast<ast::EnumDef>(child))
+        symbols.emplace(qualify(messageScope(child->parent, package), enumeration->name), enumeration);
+      else if (const auto* service = cursiv::ast_cast<ast::ServiceDef>(child))
+        symbols.emplace(qualify(package, service->name), service);
+    }
+  };
+  index(node, document);
+
+  // Keep the parsed documents alive while their declarations are in the index.
+  std::vector<std::shared_ptr<cursiv::Document>> imported;
+  if (!node.imports.empty()) {
+    std::vector<std::filesystem::path> roots;
+    for (const auto& folder : shared.workspaceManager->workspaceFolders())
+      if (const auto path = cursiv::fileUriToPath(folder.uri)) roots.emplace_back(*path);
+    if (roots.empty())
+      if (const auto path = cursiv::fileUriToPath(document.uri))
+        roots.push_back(std::filesystem::path(*path).parent_path());
+
+    std::unordered_set<std::string_view> visited;
+    std::unordered_set<std::string> candidates;
+    std::vector<const ast::Import*> pending(node.imports.begin(), node.imports.end());
+    for (std::size_t next = 0; next < pending.size(); ++next) {
+      cursiv::throwIfCancelled(token);
+      const std::string_view path = pending[next]->path;
+      if (!visited.insert(path).second || !validImportPath(path)) continue;
+      for (const auto& root : roots) {
+        const auto uri = cursiv::pathToFileUri((root / std::filesystem::path(path)).string());
+        if (uri == document.uri) break;
+        candidates.insert(uri);
+        auto source = shared.documents->getDocument(uri);
+        if (!source) {
+          std::string text;
+          try {
+            text = shared.fileSystemProvider->readFile(uri);
+          } catch (const cursiv::FileSystemError&) {
+            continue;
+          }
+          source = shared.documentFactory->fromTextDocument(
+              cursiv::TextDocument::create(uri, services.languageMetaData.languageId,
+                                           0, std::move(text)), token);
+        }
+        const auto* target = source->parseResult.valueAs<ast::Document>();
+        if (target && source->parseResult.accepted && !source->parseRecovered()) {
+          index(*target, *source);
+          for (const auto* dependency : target->imports)
+            if (dependency->isPublic) pending.push_back(dependency);
+        }
+        imported.push_back(std::move(source));
+        break;
+      }
+    }
+    if (document.id != cursiv::kNoDocument && !candidates.empty()) {
+      const std::scoped_lock lock(_importsMutex);
+      _imports.insert_or_assign(document.id, std::move(candidates));
+    }
+  }
+
+  const auto resolve = [&](const ast::ExtendDef& extension) -> const ast::MessageDef* {
+    const auto findMessage = [&](std::string name) -> const ast::MessageDef* {
+      const auto found = symbols.find(name);
+      return found == symbols.end() ? nullptr : cursiv::ast_cast<ast::MessageDef>(found->second);
+    };
+    if (extension.target.starts_with('.'))
+      return findMessage(std::string(extension.target.substr(1)));
+    const auto firstPart = extension.target.substr(0, extension.target.find('.'));
+    const auto scope = messageScope(extension.parent, packageOf(node));
+    auto prefix = std::string_view(scope);
+    for (;;) {
+      const auto found = symbols.find(qualify(prefix, firstPart));
+      if (found != symbols.end()) {
+        if (firstPart != extension.target)
+          return findMessage(qualify(prefix, extension.target));
+        if (const auto* message = cursiv::ast_cast<ast::MessageDef>(found->second))
+          return message;
+        if (cursiv::ast_cast<ast::EnumDef>(found->second)) return nullptr;
+      }
+      if (prefix.empty()) return nullptr;
+      const auto dot = prefix.rfind('.');
+      prefix = dot == std::string_view::npos ? std::string_view{} : prefix.substr(0, dot);
+    }
+  };
+  for (const auto* extension : extensions) {
+    cursiv::throwIfCancelled(token);
+    const auto* message = resolve(*extension);
+    if (!message) continue;
+    const auto max = messageSet(*message) ? INT32_MAX - 1 : 536870911;
+    const auto check = [&](const auto& fieldNode) {
+      const auto number = integer_value(fieldNode.number);
+      if (number && !reservedNumber(message->extensions, *number, max))
+        accept.error(fieldNode, "The extendee has no extension range for this field number.",
+                     "protobuf.extension-range")
+            .range(accept.propertySpan(fieldNode, "number", 0)
+                       .value_or(accept.spanOf(fieldNode)));
+    };
+    for (const auto* fieldNode : extension->fields) check(*fieldNode);
+    for (const auto* group : extension->groups) check(*group);
+  }
+}
+void ProtobufValidator::checkDocument(const ast::Document& node,
+                                     cursiv::ValidationAcceptor& accept,
+                                     const cursiv::CancellationToken& token) const {
   if(node.syntax!="proto3"&&node.syntax!="proto2")
     accept.error(node,"Unrecognized Protobuf syntax identifier.","protobuf.syntax").property<&ast::Document::syntax>();
   for(std::size_t i=1;i<node.packages.size();++i)
     accept.error(*node.packages[i],"A file can have only one package declaration.","protobuf.package");
+  checkExtensionRanges(node, accept, token);
 }
 void ProtobufValidator::checkMessage(const ast::MessageDef& node,cursiv::ValidationAcceptor& accept) const {
   std::unordered_set<std::string> names;
@@ -253,6 +458,9 @@ void ProtobufValidator::checkMessage(const ast::MessageDef& node,cursiv::Validat
   for(const auto* field:node.mapFields)add(*field,field->name,field->number);
   for(const auto* group:node.groups)addGroup(group);
   for(const auto* oneof:node.oneofs) {
+    if (!names.insert(std::string(oneof->name)).second)
+      accept.error(*oneof, "Duplicate oneof or field name.", "protobuf.duplicate-field")
+          .property<&ast::Oneof::name>();
     for(const auto* field:oneof->fields)add(*field,field->name,field->number);
     for(const auto* group:oneof->groups)addGroup(group);
   }

@@ -40,6 +40,8 @@ template <class Language> bool modern_cases(const Language &language) {
       {"octal-brace-one.pcre", R"PC(\o{7})PC"},
       {"code-spaces.pcre", R"PC(\x{ 41 }\o{	101 })PC"},
       {"named-code.pcre", R"PC((*UTF)\N{U+41})PC"},
+      {"unicode-code-bound.pcre", R"PC((*UCP)(*UTF)\x{10ffff}[\o{400}])PC"},
+      {"byte-code-bound.pcre", R"PC(\x{ff}[\o{377}])PC"},
       {"open-quote.pcre", R"PC(\Qabc)PC"},
       {"quoted-quantifier.pcre", R"PC(\Qab\E+)PC"},
       {"class-quoted-range.pcre", R"PC([\Qab\E-z])PC"},
@@ -381,6 +383,13 @@ template <class Language> bool modern_cases(const Language &language) {
   validate("[[:bogus:]]", "pcre.posix-name", "bogus");
   validate("\\q", "pcre.escape", "\\q");
   validate("\\o{8}", "pcre.escape", "\\o{8}");
+  validate("\\N{U+41}", "pcre.escape", "\\N{U+41}");
+  validate("(*UTF)\\x{d800}", "pcre.escape", "\\x{d800}");
+  validate("(*UTF)\\x{110000}", "pcre.escape", "\\x{110000}");
+  validate(R"PC(\k<missing>)PC", "pcre.unknown-group", "missing");
+  validate(R"PC((?P>missing))PC", "pcre.unknown-group", "missing");
+  validate("(?<=a+)b", "pcre.lookbehind-width", "a+");
+  validate("(?<!a|(?:b{2,}))c", "pcre.lookbehind-width", "a|");
   validate("(?<1bad>a)", "pcre.group-name", "1bad");
   validate("(*UTF)(?<١>a)", "pcre.group-name", "١");
   validate("[\\R]", "pcre.class-escape", "\\R");

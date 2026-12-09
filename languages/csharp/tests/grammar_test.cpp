@@ -145,6 +145,18 @@ int main() {
   }
   {
     const auto result = language.language.parser->parse(
+        R"CS(class C { char a = 'é', b = '\uD800', c = '\U00000061'; string s = "😀\U0001F600"; })CS");
+    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty())
+      return fail("UTF-16 character and supplementary string literals");
+  }
+  for (const auto source : {"class C { char c = '😀'; }",
+                            R"CS(class C { char c = '\U0001F600'; })CS"}) {
+    const auto result = language.language.parser->parse(source);
+    if (result.accepted && !result.cst().recovered() && result.diagnostics.empty())
+      return fail("supplementary character accepted in a char literal");
+  }
+  {
+    const auto result = language.language.parser->parse(
         R"CS(class C { string value = """"""; })CS");
     if (result.accepted && !result.cst().recovered() && result.diagnostics.empty())
       return fail("a quote-only run is not an empty raw string");

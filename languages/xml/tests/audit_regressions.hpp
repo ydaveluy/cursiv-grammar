@@ -3,6 +3,7 @@
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/Document.hpp"
+#include "cursiv/workspace/DocumentFactory.hpp"
 #include "xml/CoreServices.hpp"
 #include "xml/ast.hpp"
 #include "xml/generated/Xml/Module.hpp"
@@ -110,18 +111,32 @@ inline bool run() {
            {"<?xml encoding='UTF-8'?><a/>", "xml.declaration-order"},
            {"<?xml version='1.0' version='1.0'?><a/>", "xml.declaration-order"},
            {"<?xml version='1.0' standalone='maybe'?><a/>", "xml.declaration-value"},
-           {"<?xml version='1.0' encoding='8bit'?><a/>", "xml.declaration-value"}}) {
-    cursiv::Document document(
-        cursiv::TextDocument::create("memory:xml", "xml", 0, source));
-    document.language = &language.language;
-    document.parseResult = language.language.parser->parse(document.textDocument().getText());
+           {"<?xml version='1.0' encoding='8bit'?><a/>", "xml.declaration-value"},
+           {"<a><b>&unknown;</b></a>", "xml.undeclared-entity"},
+           {"<a x='&unknown;'/>", "xml.undeclared-entity"},
+           {"<!DOCTYPE a [<!-- <!ENTITY fake 'x'> -->]><a>&fake;</a>", "xml.undeclared-entity"},
+           {"<?xml version='1.0' standalone='yes'?><!DOCTYPE a SYSTEM 'local.dtd'><a>&unknown;</a>",
+            "xml.undeclared-entity"}}) {
+    const auto document = language.shared->documentFactory->fromString(source, "file:///audit.xml");
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document, diagnostics);
+    language.language.documentValidator->validateDocument(*document, diagnostics);
     bool found = false;
     for (const auto& diagnostic : diagnostics)
       found |= diagnostic.code && diagnostic.code->isString() &&
                diagnostic.code->string() == code;
     check(found, "XML well-formedness constraints are diagnosed during validation");
+  }
+  for (const char* source : {
+           "<a x='&amp;'>&lt;<![CDATA[&unknown;]]></a>",
+           "<!DOCTYPE a [<!ENTITY é 'ok'>]><a x='&é;'>&é;</a>",
+           "<!DOCTYPE a SYSTEM 'local.dtd'><a>&possiblyExternal;</a>",
+           "<!DOCTYPE a [<!ENTITY % defs SYSTEM 'local.dtd'>%defs;]><a>&possiblyExternal;</a>"}) {
+    const auto document = language.shared->documentFactory->fromString(source, "file:///audit.xml");
+    std::vector<cursiv::Diagnostic> diagnostics;
+    language.language.documentValidator->validateDocument(*document, diagnostics);
+    check(document->parseResult.accepted && !document->parseResult.cst().recovered() &&
+              document->parseResult.diagnostics.empty() && diagnostics.empty(),
+          "XML accepts known entities and leaves external subsets unexpanded");
   }
 
   return ok;

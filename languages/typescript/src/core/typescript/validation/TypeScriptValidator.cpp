@@ -1,5 +1,6 @@
 #include "typescript/validation/TypeScriptValidator.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <memory>
 #include <string_view>
@@ -251,15 +252,19 @@ void TypeScriptValidator::checkResources(
     return;
   }
   if (!contextFound && program) {
-    for (const auto* statement : program->body) {
-      const auto* alias = cursiv::ast_cast<ast::ImportEqualsDecl>(statement);
-      asyncContext |= cursiv::ast_cast<ast::ImportStmt>(statement) != nullptr ||
-          cursiv::ast_cast<ast::ExportStmt>(statement) != nullptr || (alias && !alias->source.empty());
-    }
-    if (const auto* document = declaration.getDocument())
-      for (const auto* node : document->parseResult.nodes())
-        if (const auto* meta = cursiv::ast_cast<ast::MetaProperty>(node))
-          asyncContext |= meta->meta == "import" && meta->property == "meta";
+    const auto& document = accept.document();
+    asyncContext = _module.get(document.id, [&] {
+      return std::ranges::any_of(program->body, [](const auto* statement) {
+               const auto* alias = cursiv::ast_cast<ast::ImportEqualsDecl>(statement);
+               return cursiv::ast_cast<ast::ImportStmt>(statement) ||
+                      cursiv::ast_cast<ast::ExportStmt>(statement) ||
+                      (alias && !alias->source.empty());
+             }) ||
+             std::ranges::any_of(document.parseResult.nodes(), [](const auto* node) {
+               const auto* meta = cursiv::ast_cast<ast::MetaProperty>(node);
+               return meta && meta->meta == "import" && meta->property == "meta";
+             });
+    });
   }
   const auto* forOf = cursiv::ast_cast<ast::ForOfStmt>(declaration.parent);
   const auto* forIn = cursiv::ast_cast<ast::ForInStmt>(declaration.parent);

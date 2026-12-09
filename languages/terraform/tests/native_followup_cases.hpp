@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdio>
+#include <string>
 #include <string_view>
 #include <unordered_set>
 #include "cursiv/syntax-tree/AstReflection.hpp"
@@ -66,11 +67,24 @@ TAG-name
     for (const auto& d : v.diagnostics) code |= d.code == c.code;
     check(v.document->parseResult.accepted && !v.document->parseResult.cst().recovered() && code, c.code);
   }
-  for (const auto source : {"a=1 # comment\nb=2", "single {a=1}", "empty {}", "a={x=1\ny=2}", "a={(for)=1}"}) {
+  // A string may begin like a comment.
+  for (const std::string_view body : {"#ff0000", "//host"}) {
+    const std::string source = "a=\"" + std::string(body) + "\"";
+    const auto result = language.language.parser->parse(source);
+    bool kept = false;
+    for (const auto* node : result.nodes())
+      if (const auto* p = cursiv::ast_cast<a::TemplateText>(node)) kept = p->raw == body;
+    check(result.accepted && !result.cst().recovered() && result.diagnostics.empty() && kept,
+          source.c_str());
+  }
+  for (const auto source : {"a=1 # comment\nb=2", "single {a=1}", "empty {}", "a={x=1\ny=2}", "a={(for)=1}",
+                            "a =\t1\r\nb = 2\r\n", "a=\"${\r\n1}\"",
+                            "a={\"#k\"=1}", "a=\"${ /* c */ x}\"", "a=\"%{ /* c */ if x}y%{endif}\""}) {
     const auto v = cursiv::test::validationHelper(language.language, source);
     check(v.document->parseResult.accepted && !v.document->parseResult.cst().recovered() && v.diagnostics.empty(), source);
   }
-  for (const auto bad : {"a=f(xs...,)", "a=rows.0.5", "a=rows.1e2", "a=[for,x]", "a={for=1}", "a=<<!BAD\nx\n!BAD\n"}) {
+  for (const auto bad : {"a=f(xs...,)", "a=rows.0.5", "a=rows.1e2", "a=[for,x]", "a={for=1}", "a=<<!BAD\nx\n!BAD\n",
+                         "a =\r1\n", "a=\"${\r1}\"", "a=\"%{\rif true}x%{endif}\""}) {
     const auto result = language.language.parser->parse(bad);
     check(!result.accepted || result.cst().recovered() || !result.diagnostics.empty(), bad);
   }

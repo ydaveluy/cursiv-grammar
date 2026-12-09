@@ -51,6 +51,20 @@ int main() {
                               turtle::TurtleSharedCoreServices,
                               turtle::install_core_module>();
 
+  for (const char* source : {"<urn:s> <urn:p> \"\xff\" .",
+                             "<urn:\xed\xa0\x80> <urn:p> <urn:o> .",
+                             "# \xff\n<urn:s> <urn:p> <urn:o> ."}) {
+    const auto parsed = language.language.parser->parse(source);
+    if (parsed.accepted && !parsed.cst().recovered() && parsed.diagnostics.empty())
+      return fail("malformed UTF-8 was accepted");
+  }
+  {
+    const auto parsed = language.language.parser->parse(
+        "# café\n<urn:λ> <urn:p> \"\"\"emoji 😀\"\"\" .");
+    if (!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty())
+      return fail("valid Unicode text was rejected");
+  }
+
   bool saw_features = false;
 
   for (const char *const name : kExamples) {

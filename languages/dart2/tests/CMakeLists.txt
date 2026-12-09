@@ -10,6 +10,7 @@ target_compile_definitions(dart2_grammar_test PRIVATE
     CURSIV_EXAMPLE_DIR="${PROJECT_SOURCE_DIR}/example"
     CURSIV_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 add_test(NAME dart2_grammar_test COMMAND dart2_grammar_test)
+set_tests_properties(dart2_grammar_test PROPERTIES TIMEOUT 60)
 
 # ...and the command line reads one of them.
 if(TARGET dart2_cli)

@@ -12,6 +12,7 @@
 #include "cursiv/syntax-tree/Cst.hpp"
 #include "cursiv/syntax-tree/CstNode.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
+#include "cursiv/workspace/Document.hpp"
 #include "cursiv/Check.hpp"
 #include "lua/ast.hpp"
 #include "lua/CoreServices.hpp"
@@ -251,6 +252,30 @@ void native_reader_constraints() {
   const auto* value = assignment && assignment->values.size() == 1
       ? as<ast::StringExpr>(assignment->values[0]) : nullptr;
   CHECK(value && value->longForm && value->value == R"(\q)");
+
+  for (const auto source : {"goto done\nlocal a\n::done::\nprint(a)",
+                            "do goto done end\nlocal a\n::done::\nprint(a)",
+                            "goto done\nlocal function f() end\n::done::\nf()",
+                            "repeat goto done; local a; ::done:: until a"}) {
+    const auto v = cursiv::test::validationHelper(services(), source);
+    CHECK(v.document->parseResult.accepted && !v.document->parseResult.cst().recovered());
+    CHECK(v.diagnostics.size() == 1 && v.diagnostics[0].code == "lua.goto-scope");
+  }
+  for (const auto source : {"goto done\nlocal a\n::done::;\n::tail::",
+                            "local a\ndo goto done end\n::done::\nprint(a)",
+                            "::again::\nlocal a\ngoto again",
+                            "do ::label:: end; do ::label:: end",
+                            "do goto done; ::done:: end\nlocal a\n::done::\nprint(a)"})
+    CHECK(cursiv::test::validationHelper(services(), source).diagnostics.empty());
+  for (const auto source : {"goto absent", "goto inner; do ::inner:: end",
+                            "local function f() goto label end\n::label::"}) {
+    const auto v = cursiv::test::validationHelper(services(), source);
+    CHECK(v.diagnostics.size() == 1 && v.diagnostics[0].code == "lua.goto-label");
+  }
+  for (const auto source : {"::label::; ::label::", "::label::; do ::label:: end"}) {
+    const auto v = cursiv::test::validationHelper(services(), source);
+    CHECK(v.diagnostics.size() == 1 && v.diagnostics[0].code == "lua.duplicate-label");
+  }
 }
 
 }  // namespace

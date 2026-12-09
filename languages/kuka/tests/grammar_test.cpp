@@ -10,6 +10,8 @@
 #include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -59,6 +61,13 @@ int main() {
       kuka::KukaCoreServices, kuka::KukaSharedCoreServices,
       kuka::install_core_module>();
   const cursiv::Parser& parser = *language.language.parser;
+  // Inputs found by fuzzing that once broke the parser.
+  for (const auto& file :
+       std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
+    cursiv::test::expectValidTree(
+        parser,
+        cursiv::test::readFile(file.path().string()),
+        file.path().filename().string());
 
   {
     const auto r = parser.parse("DEF p()\nx=TRUE\ny=false\nFOR i=1 TO 2\n\nx=1\nENDFOR\nEND\n");

@@ -18,6 +18,8 @@ class XmlValidator final : public cursiv::DefaultCoreService {
                              cursiv::ValidationAcceptor& accept) const;
   void checkDeclaration(const ast::Declaration& declaration,
                         cursiv::ValidationAcceptor& accept) const;
+  void checkEntityReferences(const ast::Document& document,
+                             cursiv::ValidationAcceptor& accept) const;
 };
 
 struct XmlCoreServices;

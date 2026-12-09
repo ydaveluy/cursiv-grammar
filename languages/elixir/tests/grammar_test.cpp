@@ -52,6 +52,18 @@ int main() {
   if (!elixir_audit::modern_cases(language)) return 1;
   if (!elixir_heredoc_lines::run(language.language)) return 1;
   if (elixir::tests::audit_regressions(*language.language.parser)) return 1;
+  for (const char* source : {"case x do\n 1 -> foo()\n bar()\n 2 -> baz()\nend",
+                             "if x do\n foo()\n bar()\nend"}) {
+    const auto result = language.language.parser->parse(source);
+    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty())
+      return fail("do block", source);
+  }
+  {
+    const auto result = language.language.parser->parse(
+        "case x do\n foo()\n 1 -> 2\nend");
+    if (result.accepted && !result.cst().recovered() && result.diagnostics.empty())
+      return fail("do block", "an unattached expression preceded a clause");
+  }
   for (const std::string_view text : {std::string_view{R"(def join(a, b \\ nil))"}, std::string_view{"&+/2"}}) {
     const auto result = language.language.parser->parse(text);
     if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty())

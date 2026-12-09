@@ -185,6 +185,12 @@ int literal_regressions(const cursiv::Parser& parser) {
     if (!value || value->text != literal)
       return fail(text, "expected the complete literal without recovery");
   }
+  for (const std::string_view literal : {"b'é'", "b'\t'", "b\"é\""}) {
+    const std::string text = "fn main() { let _ = " + std::string(literal) + "; }";
+    const auto result = parser.parse(text);
+    if (result.accepted && !result.cst().recovered() && result.diagnostics.empty())
+      return fail(text, "invalid unescaped character in a byte literal");
+  }
   for (const std::string_view space :
        {"\t", "\v", "\f", "\u0085", "\u200e", "\u200f", "\u2028", "\u2029"}) {
     const std::string text = "fn" + std::string(space) + "main(){}";

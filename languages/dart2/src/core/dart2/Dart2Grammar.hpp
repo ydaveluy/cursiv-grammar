@@ -127,7 +127,16 @@ struct Dart2 : cursiv::GrammarSpec {
 
   // -- strings ---- Text tokens include whitespace, so string content never
   // depends on the language's whitespace skipper. Raw literals are opaque.
-  static constexpr auto EscapeSeq = lit<"\\"> + cr<R"(^\r\n)">;
+  static constexpr auto EscapeHex = cr<"0-9a-fA-F">;
+  static constexpr auto EscapeSeq =
+      lit<"\\"> +
+      ((lit<"x"> + repeat<2>(EscapeHex)) |
+       (lit<"u"> + (repeat<4>(EscapeHex) |
+                    (lit<"{"> +
+                     ((option(lit<"0">) + repeat<1,5>(EscapeHex)) |
+                      (lit<"10"> + repeat<4>(EscapeHex))) +
+                     lit<"}">))) |
+       cr<R"(^xu\r\n)">);
   static constexpr auto BareNameStart = cr<"a-zA-Z_">;
   static constexpr auto LiteralDollar = lit<"$", !(lit<"{"> | BareNameStart)>;
   struct DQText
@@ -604,19 +613,16 @@ struct Dart2 : cursiv::GrammarSpec {
              | ref<AwaitExpr_>  //
              | ref<PostfixExpression>> {};
 
-  // -- binary ladder below relational/equality ---- `>>` and `>>>` are two or
-  // three separate `>` tokens, kept apart so a single `>` stays free to close
-  // a nested generic; wrapped here so a multi-token spelling can sit in one
-  // infix level.
-  struct Shr3Op : rule<lit<">"> + lit<">"> + lit<">">> {};
-  struct Shr2Op : rule<lit<">"> + lit<">">> {};
+  // -- binary ladder below relational/equality ----
+  static constexpr auto ShiftOp_ =
+      lit<">>>"> | lit<">>"> | lit<"<<", !lit<"=">>;
 
   struct BitwiseOrLevel
       : infix<UnaryExpression, ast::BinaryExpr,
               levels(left(lit<"*", !lit<"=">> | lit<"/", !lit<"=">> |
                           lit<"~/", !lit<"=">> | lit<"%", !lit<"=">>),
                      left(lit<"+", !cr<"+=">> | lit<"-", !cr<"-=">>),
-                     left(ref<Shr3Op> | ref<Shr2Op> | lit<"<<", !lit<"=">>),
+                     left(ShiftOp_),
                      left(lit<"&", !cr<"&=">>), left(lit<"^", !lit<"=">>),
                      left(lit<"|", !cr<"|=">>))> {};
 
@@ -665,11 +671,8 @@ struct Dart2 : cursiv::GrammarSpec {
                      ref<AssignExpression>))  //
              | ref<IfNullOrLower>> {};
 
-  struct Shr3AssignOp : rule<lit<">"> + lit<">"> + lit<">"> + lit<"=">> {};
-  struct Shr2AssignOp : rule<lit<">"> + lit<">"> + lit<"=">> {};
-
   struct AssignOp_
-      : rule<ref<Shr3AssignOp> | ref<Shr2AssignOp> | lit<"=", !cr<"=>">> |
+      : rule<lit<">>>="> | lit<">>="> | lit<"=", !cr<"=>">> |
              lit<"*="> | lit<"/="> | lit<"~/="> | lit<"%="> | lit<"+="> |
              lit<"-="> | lit<"<<="> | lit<"&="> | lit<"^="> | lit<"|="> |
              lit<"?" "?=">> {};
@@ -1102,7 +1105,7 @@ struct Dart2 : cursiv::GrammarSpec {
       assign<&ast::MethodDecl::kind>(as<ast::MemberKind::setter>(ref<K_SET>)) +
       assign<&ast::MethodDecl::name>(ref<IdentName>) +
       assign<&ast::MethodDecl::params>(ref<ParamList>);
-  // A multi-token spelling (`[]`, `[]=`, `>>`, `>>>`, `>=`) needs its own
+  // A multi-token spelling (`[]`, `[]=`, `>=`) needs its own
   // named rule: fed inline to `assign<>`, the same text crashes the
   // generated parser.
   struct IndexOpTok : rule<lit<"["> + lit<"]">> {};
@@ -1114,10 +1117,10 @@ struct Dart2 : cursiv::GrammarSpec {
       assign<&ast::MethodDecl::name>(
           lit<"=="> | lit<"~/", !lit<"=">> | lit<"~"> | lit<"*", !lit<"=">> |
           lit<"/", !lit<"=">> | lit<"%", !lit<"=">> | lit<"+", !cr<"+=">> |
-          lit<"-", !cr<"-=">> | lit<"<<", !lit<"=">> | ref<Shr3Op> |
-          ref<Shr2Op> | lit<"&", !cr<"&=">> | lit<"^", !lit<"=">> |
-          lit<"|", !cr<"|=">> | ref<GeOp> | lit<">"> | lit<"<="> |
-          lit<"<", !cr<"<=">> | ref<IndexEqOpTok> | ref<IndexOpTok>) +
+          lit<"-", !cr<"-=">> | ShiftOp_ | lit<"&", !cr<"&=">> |
+          lit<"^", !lit<"=">> | lit<"|", !cr<"|=">> | ref<GeOp> | lit<">"> |
+          lit<"<="> | lit<"<", !cr<"<=">> | ref<IndexEqOpTok> |
+          ref<IndexOpTok>) +
       assign<&ast::MethodDecl::params>(ref<ParamList>);
   static constexpr auto FunctionSig_ =
       option(assign<&ast::MethodDecl::returnType>(ref<Type_>)) +

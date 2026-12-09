@@ -239,7 +239,10 @@ struct Haskell : cursiv::GrammarSpec {
   static constexpr auto whereDecls =
       kw<"where"> + (declBlock<BodyPtr> | &(some(ref<NEWLINE>) + !indent) | eof);
   template <auto BodyPtr>
-  static constexpr auto stmtBlock = genericBlock<BodyPtr, ref<DoStmt_>>;
+  static constexpr auto stmtBlock = bracedItems<BodyPtr, ref<DoStmt_>> |
+      indented<layoutItems<BodyPtr, ref<DoStmt_>>> |
+      (inlineItems<BodyPtr, ref<DoStmt_>> +
+       option(indented<layoutItems<BodyPtr, ref<DoStmt_>>>));
   template <auto BodyPtr>
   static constexpr auto altBlock = genericBlock<BodyPtr, ref<CaseAlt_>>;
 

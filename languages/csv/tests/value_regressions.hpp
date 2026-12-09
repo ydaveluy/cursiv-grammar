@@ -14,8 +14,7 @@ struct Case {
 inline int run(const auto &language) {
   int failures = 0;
   const Case cases[] = {
-      {"quote_in_unquoted", "a\"b,c\n", {{"a\"b", "c"}}},
-      {"space_then_quote", " a\"b,\"c\"\n", {{" a\"b", "c"}}},
+      {"quoted_leading_space", "\" a\"\"b\",c\n", {{" a\"b", "c"}}},
       {"embedded_nul", std::string_view("a\0b,c\n", 6), {{std::string("a\0b", 3), "c"}}},
       {"empty", "", {}},
       {"one_field", "alpha", {{"alpha"}}},
@@ -83,6 +82,13 @@ inline int run(const auto &language) {
     if (!good) {
       std::fprintf(stderr, "csv exact rows/values/parents/validation: %s\n",
                    c.name);
+      ++failures;
+    }
+  }
+  for (const std::string_view text : {"a\"b,c\n", " a\"b,\"c\"\n"}) {
+    const auto r = language.language.parser->parse(text);
+    if (r.accepted && !r.cst().recovered() && r.diagnostics.empty()) {
+      std::fputs("csv: quotes need a quoted field\n", stderr);
       ++failures;
     }
   }

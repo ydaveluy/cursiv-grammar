@@ -10,6 +10,8 @@
 
 #include "clojure/CoreServices.hpp"
 #include "clojure/ast.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -207,6 +209,13 @@ int main() {
       cursiv::createLanguage<clojure::ClojureCoreServices,
                               clojure::ClojureSharedCoreServices,
                               clojure::install_core_module>();
+  // Inputs found by fuzzing that once broke the parser.
+  for (const auto& file :
+       std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
+    cursiv::test::expectValidTree(
+        *language.language.parser,
+        cursiv::test::readFile(file.path().string()),
+        file.path().filename().string());
   if (reader_values(*language.language.parser) || native_reader(language.language))
     return 1;
 

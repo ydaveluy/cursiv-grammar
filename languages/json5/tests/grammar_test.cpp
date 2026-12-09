@@ -92,6 +92,15 @@ bool decoded_values(const cursiv::Parser &parser) {
         parsed.diagnostics.empty())
       return false;
   }
+  for (const std::string_view source : {"'\xff'", "\"\xed\xa0\x80\"", "'\\\xff'",
+                                       "/*\xff*/null", "//\xff\nnull"}) {
+    const auto parsed = parser.parse(source);
+    if (parsed.accepted && !parsed.cst().recovered() && parsed.diagnostics.empty())
+      return false;
+  }
+  const auto utf8 = parser.parse("/* 😀 */{'é':'😀  '}// café");
+  if (!utf8.accepted || utf8.cst().recovered() || !utf8.diagnostics.empty())
+    return false;
   // ES5 IdentifierPart includes Mn/Mc and Nd, but not Me or No.
   for (const std::string_view source : {"{á:1}", "{aा:1}", "{a١:1}",
                                        R"({\u0041\u0301:1})"}) {

@@ -1,11 +1,14 @@
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "audit_regressions.hpp"
+#include <filesystem>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -40,6 +43,20 @@ int main() {
       cursiv::createLanguage<turtledoc::TurtleDocCoreServices,
                               turtledoc::TurtleDocSharedCoreServices,
                               turtledoc::install_core_module>();
+  for (const char* source : {"<urn:s> <urn:p> '\xff' .",
+                             "<urn:\xed\xa0\x80> <urn:p> <urn:o> .",
+                             "# \xff\n<urn:s> <urn:p> <urn:o> ."}) {
+    const auto parsed = language.language.parser->parse(source);
+    if (parsed.accepted && !parsed.cst().recovered() && parsed.diagnostics.empty())
+      return fail("malformed UTF-8 was accepted");
+  }
+  // Inputs found by fuzzing that once broke the parser.
+  for (const auto& file :
+       std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
+    cursiv::test::expectValidTree(
+        *language.language.parser,
+        cursiv::test::readFile(file.path().string()),
+        file.path().filename().string());
 
   const char *const kDocs[] = {"directives.ttl", "features.ttl"};
   bool saw_features = false;

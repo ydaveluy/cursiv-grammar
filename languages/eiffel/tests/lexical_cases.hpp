@@ -31,6 +31,18 @@ inline bool parents(const cursiv::AstReflection& reflection,
   return okay && seen.size() == parsed.nodes().size();
 }
 inline bool run(const cursiv::Parser& parser, const cursiv::AstReflection& reflection) {
+  for (const char* source : {"class EnD end", "class CURRENT end",
+                             "class C feature ReSuLt: STRING end"}) {
+    const auto parsed = parser.parse(source);
+    if (parsed.accepted && !parsed.cst().recovered() && parsed.diagnostics.empty())
+      return fail("reserved name accepted as an identifier", source);
+  }
+  {
+    constexpr auto source = "class ENDING feature result_value: STRING end";
+    const auto parsed = parser.parse(source);
+    if (!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty())
+      return fail("identifier starts with a reserved word", source);
+  }
   struct Positive { const char* literal; const char* type; };
   const Positive valid[] = {
       {"1__234", "INTEGER"}, {"0b10__01", "INTEGER"}, {"0c7_7", "INTEGER"},

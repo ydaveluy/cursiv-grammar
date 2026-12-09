@@ -138,6 +138,21 @@ int main() {
       return fail("<native>","class alias, relation, raw body lines or note AST lost");
   }
 
+  {
+    // A dotted line is a relation unless an associative class follows it.
+    const auto r=language.language.parser->parse(
+      "@startuml\nA . B\nA .. B\nA . A : x\nA . (B,C)\n(B,C) .. A\n@enduml");
+    const auto* p=r.valueAs<plantuml::ast::Document>();
+    if(!r.accepted||r.cst().recovered()||!r.diagnostics.empty()||!p||p->elements.size()!=5)
+      return fail("<native>","dotted relations rejected");
+    for(std::size_t i=0;i<5;++i) {
+      const auto* rel=cursiv::ast_cast<plantuml::ast::Association>(p->elements[i]);
+      const auto* link=cursiv::ast_cast<plantuml::ast::AssociativeClass>(p->elements[i]);
+      if(i<3?!rel||rel->op!=(i==1?"..":"."):!link||link->targetFirst!=(i==3))
+        return fail("<native>","dotted relation AST");
+    }
+  }
+
   std::puts("plantuml: every example parses");
   return 0;
 }

@@ -130,7 +130,8 @@ inline constexpr auto null_value = [](std::string_view) {
 struct Graphql : cursiv::GrammarSpec {
   struct WS : terminal<some(cr<R"( \t\n\r)">)> {};
   struct COMMA : terminal<lit<",">> {};
-  struct LineComment : terminal<lit<"#"> + many(cr<R"(^\r\n)">)> {};
+  struct LineComment
+      : terminal<lit<"#"> + many(cr<R"(\x00-\x09\x0b-\x0c\x0e-\u{10ffff})">)> {};
   struct Bom : terminal<lit<"\xEF\xBB\xBF">> {};
 
   static constexpr auto NameBody = cr<"_A-Za-z"> + many(cr<"_0-9A-Za-z">);
@@ -140,11 +141,11 @@ struct Graphql : cursiv::GrammarSpec {
       lit<"\\"> +
       (cr<R"("\\/bfnrt)"> | (lit<"u"> + (repeat<4>(cr<"0-9a-fA-F">) |
                       (lit<"{"> + repeat<1, 8>(cr<"0-9a-fA-F">) + lit<"}">))));
+  static constexpr auto StringCharacter = cr<R"(\x00-\x09\x0b-\x0c\x0e-\x21\x23-\x5b\x5d-\u{10ffff})">;
   struct STRING
-      : terminal<as<unquote1>(
-            lit<"\""> + many(StringEscape | cr<R"(^"\\\r\n)">) + lit<"\"">)> {};
+      : terminal<as<unquote1>(lit<"\""> + many(StringEscape | StringCharacter) + lit<"\"">)> {};
   static constexpr auto BlockUnit =
-      option(lit<"\"\""> | lit<"\"">) + (lit<R"(\""")"> | cr<R"(^")">);
+      option(lit<"\"\""> | lit<"\"">) + (lit<R"(\""")"> | cr<R"(\x00-\x21\x23-\u{10ffff})">);
   struct BLOCK_STRING : terminal<as<unquote3>(lit<"\"\"\""> + many(BlockUnit) +
                                               lit<"\"\"\"">)> {};
 

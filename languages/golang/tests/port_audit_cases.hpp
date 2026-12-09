@@ -26,11 +26,28 @@ inline bool run(const cursiv::Parser& parser) {
            "package p\ntype struct int\n", "package p\nvar _ = '\\'\n",
            "package p\nvar _ = '\\\"'\n", "package p\nvar _ = \"\\'\"\n",
            "package p\nvar _ = '\\400'\n", "package p\nvar _ = \"\\777\"\n",
-           "package p\nvar _ = '\\uD800'\n", "package p\nvar _ = \"\\U00110000\"\n"}) {
+           "package p\nvar _ = '\\uD800'\n", "package p\nvar _ = \"\\U00110000\"\n",
+           "package p\nvar _ = 0x1._2p0\n", "package p\nvar _ = 0X._2P0i\n",
+           "package p\nvar _ = 0x1.Foo\n", "package p\nvar _ = 0b1.foo\n",
+           "package p\nvar _ = s[1::3]\n",
+           "package p\nfunc f(){ for a,b,c := range xs {} }\n",
+           "package p\nfunc f(){ for a,b,c = range xs {} }\n",
+           "package p\nfunc f(){ if true\n {} }\n",
+           "package p\nfunc f(){ if ready() /*\n*/ {} }\n",
+           "package p\nfunc f(){ for range xs\n {} }\n",
+           "package p\nfunc f(){ for\n ready()\n {} }\n",
+           "package p\nfunc f(){ for i:=0; i<10; i++\n {} }\n"}) {
     const auto r = parser.parse(source);
     check(!r.accepted || r.cst().recovered() || !r.diagnostics.empty(),
-          "reserved keywords and native-invalid rune/string escapes are refused");
+          source);
   }
+  file(parser.parse("package p\nvar _, _, _ = 0x_1.p0, 0x.1_2p0, 0x_1.2_3p0i\n"));
+  file(parser.parse("package p\nvar _, _ = 0x1 .foo, (0x1).foo\n"));
+  file(parser.parse("package p\nvar _, _, _ = s[:], s[1:2], s[:2:3]\n"));
+  file(parser.parse("package p\nfunc f(){ if\n ready() {}\n"
+                    "for k,v := range xs {_,_=k,v}\n"
+                    "for\n {}\nfor i:=0; i<10;\n {}\n"
+                    "switch ready()\n {default:}\n}\n"));
   {
     const auto r = parser.parse(R"GO(package p
 var runeValue = '\U0010FFFF'

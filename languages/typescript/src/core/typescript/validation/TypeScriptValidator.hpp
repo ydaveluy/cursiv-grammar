@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cursiv/services/DefaultCoreService.hpp"
+#include "cursiv/utils/DocumentCache.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
 #include "typescript/ast.hpp"
 
@@ -21,6 +22,9 @@ class TypeScriptValidator final : public cursiv::DefaultCoreService {
   void checkContinue(const ast::ContinueStmt&, cursiv::ValidationAcceptor&) const;
   void checkImportBinding(const ast::ImportSpecifier&, cursiv::ValidationAcceptor&) const;
   void checkImportEquals(const ast::ImportEqualsDecl&, cursiv::ValidationAcceptor&) const;
+
+ private:
+  cursiv::DocumentCache<bool> _module{shared};
 };
 
 struct TypeScriptCoreServices;

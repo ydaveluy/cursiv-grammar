@@ -139,24 +139,27 @@ struct Json5 : cursiv::GrammarSpec {
   static constexpr auto newline5 = lit<"\r\n"> | lit<"\r"> | lit<"\n"> |
                                    lit<"\xe2\x80\xa8"> | lit<"\xe2\x80\xa9">;
 
-  struct SL_COMMENT : terminal<lit<"//"> + many(cr<R"(^\r\n  )">)> {};
-  struct ML_COMMENT : terminal<through(lit<"/*">, lit<"*/">)> {};
+  static constexpr auto source_char = cr<R"(\u{0}-\u{10ffff})">;
+  struct SL_COMMENT
+      : terminal<lit<"//"> + many(!cr<R"(\r\n  )"> + source_char)> {};
+  struct ML_COMMENT
+      : terminal<lit<"/*"> + many(!lit<"*/"> + source_char) + lit<"*/">> {};
 
   static constexpr auto hexd = cr<"0-9a-fA-F">;
   static constexpr auto unicode_seq = lit<"u"> + repeat<4>(hexd);
 
-  // A backslash escape: a line continuation, `\uXXXX`, a single-char escape,
-  // `\xNN`, `\0` not followed by a digit, or -- the fallback the grammar
-  // names -- any other byte, taken as itself.
+  // A backslash may also quote a source character outside the escape syntax.
   static constexpr auto escape5 =
       lit<"\\"> + (newline5 | unicode_seq | cr<R"('"\\/bfnrtv)"> |
                    (lit<"x"> + repeat<2>(hexd)) | (lit<"0"> + !d) |
-                   cr<R"(^'"\\bfnrtv0-9xu\r\n)">);
+                   (!cr<R"('"\\bfnrtv0-9xu\r\n  )"> + source_char));
 
   struct STRING
       : terminal<as<unquote>(
-            (lit<"\""> + many(escape5 | cr<R"(^"\\\r\n)">) + lit<"\"">) |
-            (lit<"'"> + many(escape5 | cr<R"(^'\\\r\n)">) + lit<"'">))> {};
+            (lit<"\""> + many(escape5 | (!cr<R"("\\\r\n)"> + source_char)) +
+             lit<"\"">) |
+            (lit<"'"> + many(escape5 | (!cr<R"('\r\n\\)"> + source_char)) +
+             lit<"'">))> {};
 
   static constexpr auto identifier_start_char = uc::L | uc::Nl | cr<"$_">;
   static constexpr auto identifier_part_char =

@@ -74,28 +74,39 @@ bool valid_date_time(const ast::DateTime &value) {
     return n;
   };
   const bool date = value.kind != ast::DateTimeKind::LocalTime;
+  unsigned day = 0, monthEnd = 0;
   if (date) {
-    const unsigned year = number(0, 4), month = number(5, 2),
-                   day = number(8, 2);
+    const unsigned year = number(0, 4), month = number(5, 2);
+    day = number(8, 2);
     if (month < 1 || month > 12 || day < 1)
       return false;
     static constexpr unsigned days[] = {31, 28, 31, 30, 31, 30,
                                         31, 31, 30, 31, 30, 31};
     const bool leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
-    if (day > days[month - 1] + (month == 2 && leap))
+    monthEnd = days[month - 1] + (month == 2 && leap);
+    if (day > monthEnd)
       return false;
     if (value.kind == ast::DateTimeKind::LocalDate)
       return true;
   }
   const std::size_t time = date ? 11 : 0;
-  if (number(time, 2) > 23 || number(time + 3, 2) > 59 ||
-      number(time + 6, 2) > 59)
+  const unsigned hour = number(time, 2), minute = number(time + 3, 2),
+                 second = number(time + 6, 2);
+  if (hour > 23 || minute > 59 || second > 60)
     return false;
   if (value.kind != ast::DateTimeKind::OffsetDateTime)
     return true;
   const auto offset = text.find_first_of("+-", time + 8);
-  return offset == std::string_view::npos ||
-         (number(offset + 1, 2) <= 23 && number(offset + 4, 2) <= 59);
+  int utc = static_cast<int>(hour * 60 + minute);
+  if (offset != std::string_view::npos) {
+    const unsigned hours = number(offset + 1, 2), minutes = number(offset + 4, 2);
+    if (hours > 23 || minutes > 59) return false;
+    const int shift = static_cast<int>(hours * 60 + minutes);
+    utc += text[offset] == '-' ? shift : -shift;
+  }
+  // An inserted second belongs to the last minute of a UTC month.
+  return second < 60 || (utc == 1439 && day == monthEnd) ||
+         (utc == -1 && day == 1);
 }
 void scalar(const cursiv::AstNode &owner, const ast::Val &value,
             std::string_view property, std::size_t index,

@@ -2,10 +2,12 @@
 #include <cstdio>
 #include <string>
 #include "cursiv/parser/Parser.hpp"
+#include "cursiv/ValidationHelper.hpp"
 #include "haskell/ast.hpp"
 
 namespace haskell_native_followup {
-inline bool run(const cursiv::Parser& parser) {
+inline bool run(const cursiv::CoreServices& language) {
+  const cursiv::Parser& parser = *language.parser;
   bool ok = true;
   const auto check = [&](bool value, const char* message) {
     if (!value) { std::fprintf(stderr, "haskell native: %s\n", message); ok = false; }
@@ -25,6 +27,25 @@ inline bool run(const cursiv::Parser& parser) {
     const auto result = parser.parse(source);
     check(result.accepted && !result.cst().recovered() && result.diagnostics.empty() && result.value,
           "report lexical form, builtin type constructor or qualified/backtick section");
+  }
+  {
+    const auto result = parser.parse("f = do putStrLn \"a\"\n       putStrLn \"b\"\ng = 1\n");
+    const auto* mod = result.valueAs<haskell::ast::Module>();
+    bool twoStatements = false;
+    for (const auto* node : result.nodes())
+      if (const auto* expr = cursiv::ast_cast<haskell::ast::DoExpr>(node))
+        twoStatements = expr->stmts.size() == 2;
+    check(result.accepted && !result.cst().recovered() && result.diagnostics.empty() &&
+              mod && mod->decls.size() == 2 && twoStatements, "inline do layout");
+    for (const char* source : {"f = do putStrLn \"a\"\n       putStrLn \"b\"\n",
+                               "f = do\tputStrLn \"a\"\n        putStrLn \"b\"\n",
+                               "f = do { putStrLn \"a\";\n putStrLn \"b\" }\n"}) {
+      const auto validation = cursiv::test::validationHelper(language, source);
+      check(validation.diagnostics.empty(), "valid do layout");
+    }
+    const auto validation = cursiv::test::validationHelper(
+        language, "f = do putStrLn \"a\"\n      putStrLn \"b\"\n");
+    check(!validation.diagnostics.empty(), "misaligned do layout");
   }
   {
     const auto result = parser.parse(

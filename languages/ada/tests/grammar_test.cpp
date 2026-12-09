@@ -61,6 +61,20 @@ int main() {
       ada::AdaSharedCoreServices,
       ada::install_core_module>();
 
+  for (const char* source : {
+           "procedure P is begin case True is when True ! False => null; end case; end P;",
+           "procedure P is begin X := 1.0E-1; X := 16#1.F#E-1; X := 1E+1; end P;"}) {
+    const auto result = language.language.parser->parse(source);
+    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty())
+      return fail("(numeric literals and choice separator)", source);
+  }
+  for (const char* source : {"procedure P is begin X := 1E-1; end P;",
+                             "procedure P is begin X := 16#1#E-1; end P;"}) {
+    const auto result = language.language.parser->parse(source);
+    if (result.accepted && !result.cst().recovered() && result.diagnostics.empty())
+      return fail("(integer exponent)", source);
+  }
+
   // RM 2.1/2.2: separator spaces and format effectors are Unicode-aware;
   // every format effector other than HT ends a comment.
   for (const char* ending : {"\v", "\f", "\xc2\x85", "\xe2\x80\xa8",

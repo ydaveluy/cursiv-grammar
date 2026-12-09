@@ -25,8 +25,8 @@ struct Http : cursiv::GrammarSpec {
   struct METHOD : terminal<some(tchar)> {};
   struct FIELD_NAME : terminal<some(tchar)> {};
 
-  struct VERSION : terminal<some(d) + lit<"."> + some(d)> {};
-  struct STATUS : terminal<some(d)> {};
+  struct VERSION : terminal<d + lit<"."> + d> {};
+  struct STATUS : terminal<repeat<3>(d)> {};
   struct REASON : terminal<some(cr<R"(^\r\n)">)> {};
 
   // origin-form: absolute-path ('?' query)?, kept as one span -- the

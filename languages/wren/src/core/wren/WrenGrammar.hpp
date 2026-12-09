@@ -121,9 +121,9 @@ struct Wren : cursiv::GrammarSpec {
   struct StringInterpolation : rule<create<ast::StringInterpolation>(
       skip(ignore<WS>, hide<SL_COMMENT, ML_COMMENT>, lit<"%("> + NLs +
       assign<&ast::StringInterpolation::expression>(ref<Expression>) + NLs + lit<")">))> {};
-  struct StringExpr : rule<create<ast::StringExpr>(
-      (flag<&ast::StringExpr::raw>(lit<"\"\"\"">) + tight(append<&ast::StringExpr::parts>(ref<RawText>))) |
-      (lit<"\""> + tight(many(append<&ast::StringExpr::parts>(ref<StringTextRule> | ref<StringInterpolation>)) +
+  struct StringExpr : rule<create<ast::StringExpr>(tight(
+      (flag<&ast::StringExpr::raw>(lit<"\"\"\"">) + append<&ast::StringExpr::parts>(ref<RawText>)) |
+      (lit<"\""> + many(append<&ast::StringExpr::parts>(ref<StringTextRule> | ref<StringInterpolation>)) +
           lit<"\"">)))> {};
   struct NameExpr : rule<create<ast::NameExpr>(
       assign<&ast::NameExpr::name>(ref<ID> | kw<"this"> | kw<"super">))> {};

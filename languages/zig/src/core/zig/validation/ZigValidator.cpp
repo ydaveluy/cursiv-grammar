@@ -7,7 +7,9 @@
 #include <utility>
 #include <vector>
 
+#include "cursiv/grammar/Grammar.hpp"
 #include "cursiv/validation/ValidationRegistry.hpp"
+#include "cursiv/workspace/Document.hpp"
 #include "zig/CoreServices.hpp"
 #include "zig/Literal.hpp"
 
@@ -84,6 +86,28 @@ void ZigValidator::checkNumber(const ast::NumberLiteral& number,
     accept.error(number, error, "zig.number").property<&ast::NumberLiteral::text>();
 }
 
+void ZigValidator::checkDocComments(const ast::ContainerMembers& members,
+                                    cursiv::ValidationAcceptor& accept) const {
+  const auto* document = cursiv::ast_cast<cursiv::Document>(members.parent);
+  if (!document) return;
+  const auto& cst = document->parseResult.cst();
+  const auto* grammar = cst.grammar();
+  if (!grammar) return;
+
+  const auto source = cst.text();
+  cursiv::TextOffset previousEnd = 0;
+  cst.visitLeaves([&](const cursiv::CstLeaf& leaf) {
+    if (leaf.end <= leaf.begin) return;
+    if (previousEnd != 0 && grammar->recordRule(cst[leaf.id]) == "DocComment" &&
+        source.substr(previousEnd, leaf.begin - previousEnd).find('\n') ==
+            std::string_view::npos)
+      accept.error(cursiv::TextRange{leaf.begin, leaf.end},
+                   "A documentation comment must start on a new line.",
+                   "zig.doc-comment-line");
+    previousEnd = leaf.end;
+  });
+}
+
 void ZigValidator::checkFieldOrder(const ast::ContainerMembers& members,
                                    cursiv::ValidationAcceptor& accept) const {
   bool sawField = false;
@@ -155,6 +179,7 @@ void register_validation_checks(ZigCoreServices& services) {
           &V::checkUniqueContainerFields>(validator),
        cursiv::ValidationRegistry::makeValidationCheck<&V::checkFieldOrder>(validator),
        cursiv::ValidationRegistry::makeValidationCheck<&V::checkNumber>(validator),
+       cursiv::ValidationRegistry::makeValidationCheck<&V::checkDocComments>(validator),
        cursiv::ValidationRegistry::makeValidationCheck<&V::checkModifier>(validator)});
 }
 

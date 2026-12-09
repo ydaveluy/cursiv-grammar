@@ -99,7 +99,7 @@ struct Php : cursiv::GrammarSpec {
   struct HTML_BRIDGE;
   struct HTML_ECHO_BRIDGE;
   static constexpr auto SEMI =
-      implied(lit<";">, &(ref<PHP_CLOSE> | ref<HTML_BRIDGE> | ref<HTML_ECHO_BRIDGE>) | eof);
+      implied(lit<";">, &(ref<PHP_CLOSE> | ref<HTML_BRIDGE> | ref<HTML_ECHO_BRIDGE>));
 
   struct Name
       : rule<(flag<&ast::Name::nsRelative>(ikw<"namespace"> + lit<"\\">) |

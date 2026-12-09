@@ -2,6 +2,7 @@
 // so the documents under tests/ exercise represented syntax and AST values.
 // Native comparison evidence and coverage limits live in the audit report.
 
+#include <filesystem>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -10,6 +11,8 @@
 #include <variant>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -56,6 +59,13 @@ int main() {
   const auto language = cursiv::createLanguage<
       plucid::PlucidCoreServices, plucid::PlucidSharedCoreServices,
       plucid::install_core_module>();
+  // Inputs found by fuzzing that once broke the parser.
+  for (const auto& file :
+       std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
+    cursiv::test::expectValidTree(
+        *language.language.parser,
+        cursiv::test::readFile(file.path().string()),
+        file.path().filename().string());
   for(const auto source:{"~5", "a ^ b", "'plain string'", "filter(a,b,c)", "substr(x,y,z)",
       "if p then a elseif q then b elseif r then c else d fi", "case x of 1:2; default:3; end",
       "x where // comment\n x=1; end"}) {

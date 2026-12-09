@@ -92,8 +92,11 @@ inline constexpr auto blank_label = [](std::string_view t) {
 };
 
 struct TurtleDoc : cursiv::GrammarSpec {
+  static constexpr auto source_char = cr<R"(\u{0}-\u{10ffff})">;
+  template <auto Excluded>
+  static constexpr auto source_except = !Excluded + source_char;
   struct WS : terminal<some(cr<R"( \t\r\n\f)">)> {};
-  struct LC : terminal<lit<"#"> + many(cr<R"(^\r\n)">)> {};
+  struct LC : terminal<lit<"#"> + many(source_except<cr<R"(\r\n)">>)> {};
 
   static constexpr auto hex = cr<"0-9A-Fa-f">;
   static constexpr auto uchar =
@@ -144,29 +147,29 @@ struct TurtleDoc : cursiv::GrammarSpec {
   };
 
   static constexpr auto dquote_short =
-      lit<"\""> + many(echar | uchar | cr<R"(^"\\\r\n)">) + lit<"\"">;
+      lit<"\""> + many(echar | uchar | source_except<cr<R"("\\\r\n)">>) + lit<"\"">;
   struct STRING_QUOTE : terminal<as<string_text>(dquote_short)> {};
 
   static constexpr auto squote_short =
-      lit<"'"> + many(echar | uchar | cr<R"(^'\\\r\n)">) + lit<"'">;
+      lit<"'"> + many(echar | uchar | source_except<cr<R"('\\\r\n)">>) + lit<"'">;
   struct STRING_SINGLE_QUOTE : terminal<as<string_text>(squote_short)> {};
 
   static constexpr auto long_single_inner =
       option(lit<"''"> | lit<"'">) +
-      (echar | uchar | cr<R"(^'\\)">);
+      (echar | uchar | source_except<cr<R"('\\)">>);
   struct STRING_LONG_SINGLE_QUOTE
       : terminal<as<string_text>(lit<"'''"> + many(long_single_inner) +
                                  lit<"'''">)> {};
 
   static constexpr auto long_double_inner =
       option(lit<"\"\""> | lit<"\"">) +
-      (echar | uchar | cr<R"(^"\\)">);
+      (echar | uchar | source_except<cr<R"("\\)">>);
   struct STRING_LONG_QUOTE
       : terminal<as<string_text>(lit<"\"\"\""> + many(long_double_inner) +
                                  lit<"\"\"\"">)> {};
 
   static constexpr auto iriref_body =
-      lit<"<"> + many(uchar | cr<R"(^\x00- <>"{}|`\\^)">) + lit<">">;
+      lit<"<"> + many(uchar | source_except<cr<R"(\x00- <>"{}|`\\^)">>) + lit<">">;
   struct IRIREF : terminal<as<iri_text>(iriref_body)> {};
 
   // Only PN_CHARS/underscore/digits may abut a keyword: '.', ':' and '#'

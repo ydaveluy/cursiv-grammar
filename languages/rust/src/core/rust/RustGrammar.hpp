@@ -83,11 +83,12 @@ struct Rust : cursiv::GrammarSpec {
       (lit<"\\x"> + HEX_DIGIT + HEX_DIGIT) | (lit<"\\"> + cr<R"(nrt\\0'")">);
   struct BYTE_LIT
       : terminal<lit<"b'"> +
-                 (QUOTE_ESCAPE | BYTE_ESCAPE | cr<R"(^'\\)">) +
+                 (BYTE_ESCAPE | (!cr<R"('\x5c\r\n\t)"> + cr<R"(\x00-\x7f)">)) +
                  lit<"'"> + option(SUFFIX)> {};
   struct BYTE_STRING_LIT
       : terminal<lit<"b\""> +
-                 many(QUOTE_ESCAPE | BYTE_ESCAPE | ESC_NEWLINE | cr<R"(^"\\)">) +
+                 many(BYTE_ESCAPE | ESC_NEWLINE |
+                      (!cr<R"("\x5c\r)"> + cr<R"(\x00-\x7f)">)) +
                  lit<"\""> + option(SUFFIX)> {};
   struct RawByteTag {};
   struct RAW_BYTE_STRING_LIT

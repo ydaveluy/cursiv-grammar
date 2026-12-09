@@ -5,9 +5,12 @@
 #include <string>
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include <string_view>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "cursiv/syntax-tree/AstNode.hpp"
+#include "cursiv/text/scalar_at.hpp"
 #include "cursiv/validation/ValidationRegistry.hpp"
 #include "javascript/CoreServices.hpp"
 
@@ -79,6 +82,27 @@ bool legacy_octal(std::string_view text) {
   return text.size() > 1 && text[0] == '0' && text[1] >= '0' && text[1] <= '9';
 }
 
+void checkClassNames(const auto& members, cursiv::ValidationAcceptor& accept) {
+  struct PrivateName {
+    bool isStatic;
+    unsigned accessors;
+  };
+  std::unordered_map<std::string_view, PrivateName> names;
+  for (const auto* member : members) {
+    if (!member || member->computed) continue;
+    const auto* key = cursiv::ast_cast<ast::Ident>(member->key);
+    if (!key || !key->name.starts_with('#')) continue;
+    const unsigned accessors = member->isGetter ? 1u : member->isSetter ? 2u : 3u;
+    const auto [found, inserted] =
+        names.try_emplace(key->name, PrivateName{member->isStatic, accessors});
+    if (!inserted && (found->second.isStatic != member->isStatic ||
+                      (found->second.accessors & accessors)))
+      accept.error(*key, "This private name is already declared in the class.",
+                   "javascript.duplicate-private-name");
+    found->second.accessors |= accessors;
+  }
+}
+
 bool hard_reserved(std::string_view name) {
   constexpr std::string_view words = " break do instanceof typeof case else new var catch finally return void continue for switch while debugger function this with default if throw delete in try class enum extends super const export import null true false ";
   return !name.empty() && words.find(" " + std::string(name) + " ") != words.npos;
@@ -86,15 +110,51 @@ bool hard_reserved(std::string_view name) {
 
 struct EscapeState { bool invalid = false; bool legacy = false; };
 bool hexadecimal(char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'); }
-EscapeState escapes(std::string_view body) {
+EscapeState escapes(std::string_view body, std::u16string* cooked = nullptr) {
   EscapeState state;
+  const auto append = [&](char32_t scalar) {
+    if (!cooked) return;
+    if (scalar > 0xffff) {
+      scalar -= 0x10000;
+      cooked->push_back(static_cast<char16_t>(0xd800 + (scalar >> 10)));
+      cooked->push_back(static_cast<char16_t>(0xdc00 + (scalar & 0x3ff)));
+    } else cooked->push_back(static_cast<char16_t>(scalar));
+  };
+  const auto character = [&](std::size_t& i) {
+    std::size_t width = 0;
+    const auto scalar = cursiv::scalarAt(body.data() + i, body.size() - i, width);
+    if (width > 0) i += width - 1;
+    return scalar;
+  };
   for (std::size_t i = 0; i < body.size(); ++i) {
-    if (body[i] != '\\') continue;
+    if (body[i] != '\\') {
+      if (cooked) append(character(i));
+      continue;
+    }
     if (++i == body.size()) { state.invalid = true; break; }
     const char c = body[i];
     if (c >= '1' && c <= '9') state.legacy = true;
     if (c == '0' && i + 1 < body.size() && body[i + 1] >= '0' && body[i + 1] <= '9') state.legacy = true;
-    if (c != 'u' && c != 'x') continue;
+    if (c != 'u' && c != 'x') {
+      if (!cooked) continue;
+      switch (c) {
+        case '0': append(0); break;
+        case 'b': append('\b'); break;
+        case 'f': append('\f'); break;
+        case 'n': append('\n'); break;
+        case 'r': append('\r'); break;
+        case 't': append('\t'); break;
+        case 'v': append('\v'); break;
+        case '\r':
+          if (i + 1 < body.size() && body[i + 1] == '\n') ++i;
+          break;
+        case '\n': break;
+        default:
+          if (const auto scalar = character(i); scalar != 0x2028 && scalar != 0x2029)
+            append(scalar);
+      }
+      continue;
+    }
     const bool braced = c == 'u' && i + 1 < body.size() && body[i + 1] == '{';
     if (braced) ++i;
     const unsigned limit = c == 'x' ? 2u : 4u;
@@ -108,8 +168,32 @@ EscapeState escapes(std::string_view body) {
     }
     if (!count || (braced ? i + 1 == body.size() || body[i + 1] != '}' : count != limit)) state.invalid = true;
     if (braced && i + 1 < body.size() && body[i + 1] == '}') ++i;
+    append(value);
   }
   return state;
+}
+
+void checkImportAttributes(const auto& attributes, cursiv::ValidationAcceptor& accept) {
+  std::unordered_set<std::u16string> keys;
+  for (const auto* attribute : attributes) {
+    if (!attribute || attribute->key.empty()) continue;
+    auto key = attribute->key;
+    if ((key.starts_with('"') || key.starts_with('\'')) && key.size() >= 2)
+      key = key.substr(1, key.size() - 2);
+    std::u16string cooked;
+    const auto keyEscapes = escapes(key, &cooked);
+    if (keyEscapes.invalid || keyEscapes.legacy)
+      accept.error(*attribute, "Invalid escape in an import attribute name.",
+                   "javascript.import-attribute-escape").template property<&ast::ImportAttribute::key>();
+    else if (!keys.insert(std::move(cooked)).second)
+      accept.error(*attribute, "This import attribute name is already present.",
+                   "javascript.duplicate-import-attribute").template property<&ast::ImportAttribute::key>();
+    if (attribute->value.size() < 2) continue;
+    const auto valueEscapes = escapes(attribute->value.substr(1, attribute->value.size() - 2));
+    if (valueEscapes.invalid || valueEscapes.legacy)
+      accept.error(*attribute, "Invalid escape in an import attribute value.",
+                   "javascript.import-attribute-escape").template property<&ast::ImportAttribute::value>();
+  }
 }
 
 template<class Params>
@@ -148,7 +232,7 @@ void JavaScriptValidator::checkLegacyOctal(
 }
 
 void JavaScriptValidator::checkNames(const ast::Program& program, cursiv::ValidationAcceptor& accept) const {
-  struct Context { bool strict, async, generator, parameter; };
+  struct Context { bool strict, async, generator, parameter, staticBlock = false; };
   struct Visit { const cursiv::AstNode* node; Context context; };
   const bool module = is_module(program);
   std::vector<Visit> pending{{&program, {}}};
@@ -176,11 +260,26 @@ void JavaScriptValidator::checkNames(const ast::Program& program, cursiv::Valida
       children = {binding.strict, f->isAsync, false, false};
     } else if (cursiv::ast_cast<ast::Param>(node)) {
       children.parameter = true;
+    } else if (const auto* member = cursiv::ast_cast<ast::ClassMember>(node);
+               member && member->staticBlock) {
+      children.staticBlock = true;
+    } else if (binding.staticBlock && cursiv::ast_cast<ast::AwaitExpr>(node)) {
+      accept.error(*node, "A class static block cannot await.", "javascript.static-block");
+    } else if (binding.staticBlock && cursiv::ast_cast<ast::ReturnStmt>(node)) {
+      accept.error(*node, "A class static block cannot return.", "javascript.static-block");
     } else if (binding.parameter && cursiv::ast_cast<ast::YieldExpr>(node)) {
       accept.error(*node, "A parameter cannot contain a yield expression.", "javascript.yield-parameter");
     } else if (const auto* n = cursiv::ast_cast<ast::Ident>(node); n && !is_property_name(*n)) name = n->name;
-    else if (const auto* n = cursiv::ast_cast<ast::ClassDecl>(node)) name = n->name;
-    else if (const auto* n = cursiv::ast_cast<ast::ClassExpr>(node)) name = n->name;
+    else if (const auto* n = cursiv::ast_cast<ast::ClassDecl>(node)) {
+      name = n->name;
+      checkClassNames(n->members, accept);
+    } else if (const auto* n = cursiv::ast_cast<ast::ClassExpr>(node)) {
+      name = n->name;
+      checkClassNames(n->members, accept);
+    } else if (const auto* n = cursiv::ast_cast<ast::ImportStmt>(node))
+      checkImportAttributes(n->attributes, accept);
+    else if (const auto* n = cursiv::ast_cast<ast::ExportStmt>(node))
+      checkImportAttributes(n->attributes, accept);
     else if (const auto* n = cursiv::ast_cast<ast::LabeledStmt>(node)) name = n->label;
     else if (const auto* n = cursiv::ast_cast<ast::BreakStmt>(node)) name = n->label;
     else if (const auto* n = cursiv::ast_cast<ast::ContinueStmt>(node)) name = n->label;
@@ -193,7 +292,8 @@ void JavaScriptValidator::checkNames(const ast::Program& program, cursiv::Valida
       }
     }
     if (!name.empty() && (hard_reserved(name) || (binding.strict && strict_only(name)) ||
-        (name == "await" && (module || binding.async)) || (name == "yield" && binding.generator)))
+        (name == "await" && (module || binding.async || binding.staticBlock)) ||
+        (name == "yield" && binding.generator)))
       accept.error(*node, "A reserved word cannot be used as this name.", "javascript.reserved-name");
 
     const auto first = pending.size();

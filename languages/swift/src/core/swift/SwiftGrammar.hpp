@@ -84,37 +84,32 @@ struct Swift : cursiv::GrammarSpec {
   struct ID : terminal<IdentifierWord> {};
 
 
+  static constexpr auto ReservedIdentifierKeyword =
+      kw<"associatedtype"> | kw<"class"> | kw<"deinit"> | kw<"enum"> |
+      kw<"extension"> | kw<"fileprivate"> | kw<"func"> | kw<"import"> |
+      kw<"init"> | kw<"inout"> | kw<"internal"> | kw<"let"> |
+      kw<"operator"> | kw<"private"> | kw<"protocol"> | kw<"public"> |
+      kw<"rethrows"> | kw<"static"> | kw<"struct"> | kw<"subscript"> |
+      kw<"typealias"> | kw<"var"> | kw<"break"> | kw<"case"> |
+      kw<"continue"> | kw<"default"> | kw<"defer"> | kw<"do"> | kw<"else"> |
+      kw<"fallthrough"> | kw<"for"> | kw<"guard"> | kw<"if"> | kw<"in"> |
+      kw<"repeat"> | kw<"return"> | kw<"switch"> | kw<"where"> | kw<"while"> |
+      kw<"as"> | kw<"Any"> | kw<"catch"> | kw<"false"> | kw<"is"> |
+      kw<"nil"> | kw<"super"> | kw<"self"> | kw<"Self"> | kw<"throw"> |
+      kw<"throws"> | kw<"true"> | kw<"try">;
+
   struct Keyword
-      : rule<kw<"associatedtype"> | kw<"class"> | kw<"deinit"> | kw<"enum"> |
-             kw<"extension"> | kw<"fileprivate"> | kw<"func"> | kw<"import"> |
-             kw<"init"> | kw<"inout"> | kw<"internal"> | kw<"let"> |
-             kw<"open"> | kw<"operator"> | kw<"private"> | kw<"protocol"> |
-             kw<"public"> | kw<"rethrows"> | kw<"static"> | kw<"struct"> |
-             kw<"subscript"> | kw<"typealias"> | kw<"var"> | kw<"break"> |
-             kw<"case"> | kw<"continue"> | kw<"default"> | kw<"defer"> |
-             kw<"do"> | kw<"else"> | kw<"fallthrough"> | kw<"for"> |
-             kw<"guard"> | kw<"if"> | kw<"in"> | kw<"repeat"> | kw<"return"> |
-             kw<"switch"> | kw<"where"> | kw<"while"> | kw<"as"> | kw<"Any"> |
-             kw<"catch"> | kw<"false"> | kw<"is"> | kw<"nil"> | kw<"super"> |
-             kw<"self"> | kw<"Self"> | kw<"throw"> | kw<"throws"> |
-             kw<"true"> | kw<"try"> | lit<"_"> | kw<"#available"> |
+      : rule<ReservedIdentifierKeyword | kw<"open"> | lit<"_"> | kw<"#available"> |
              kw<"#colorLiteral"> | kw<"#column"> | kw<"#else"> |
              kw<"#elseif"> | kw<"#endif"> | kw<"#error"> | kw<"#file"> |
              kw<"#fileID"> | kw<"#fileLiteral"> | kw<"#filePath"> |
              kw<"#function"> | kw<"#if"> | kw<"#imageLiteral"> | kw<"#line"> |
              kw<"#selector"> | kw<"#sourceLocation"> | kw<"#warning">> {};
 
-  // The contextual keyword set: each may still name a declaration
-  // everywhere Swift allows it.
-  static constexpr auto ReservedReferenceKeyword =
-      kw<"class"> | kw<"struct"> | kw<"protocol"> | kw<"for"> | kw<"do"> |
-      kw<"guard"> | kw<"while"> | kw<"public"> | kw<"private"> |
-      kw<"internal"> | kw<"as"> | kw<"catch"> | kw<"in"> | kw<"where"> |
-      kw<"default"> | kw<"operator"> | kw<"self"> | kw<"super">;
   struct ESCAPED_ID : terminal<EscapedWord> {};
   static constexpr auto EscapedIdentifier = ref<ESCAPED_ID>;
   static constexpr auto ContextualKeyword =
-      kw<"Self"> | kw<"open"> | kw<"get"> | kw<"set"> |
+      kw<"open"> | kw<"get"> | kw<"set"> |
       kw<"willSet"> | kw<"didSet"> | kw<"associativity"> | kw<"convenience"> |
       kw<"dynamic"> | kw<"final"> | kw<"indirect"> | kw<"infix"> | kw<"lazy"> |
       kw<"left"> | kw<"mutating"> | kw<"none"> | kw<"nonmutating"> |
@@ -133,17 +128,17 @@ struct Swift : cursiv::GrammarSpec {
       kw<"each"> | kw<"copy"> | kw<"consume"> | kw<"borrowing"> | kw<"consuming"> |
       kw<"isolated"> | kw<"nonisolated"> | kw<"distributed"> | kw<"sending">;
   struct Identifier : rule<as<identifier_text>(
-                          ref<ID> | ReservedReferenceKeyword |
+                          ref<ID> | ReservedIdentifierKeyword |
                           ContextualKeyword | EscapedIdentifier | lit<"_">)> {};
 
-  // Reference names exclude only reserved declaration/statement heads.
-  // Argument labels, members and declaration names still use Identifier.
-  struct ReferenceID : terminal<!ReservedReferenceKeyword +
-                                ((IdentifierHead + many(IdentifierChar)) |
-                                 (lit<"$"> + some(IdentifierChar)))> {};
-  struct ReferenceIdentifier
+  // Labels and names after a dot can use bare keywords.
+  struct ReferenceID : terminal<!ReservedIdentifierKeyword + IdentifierWord> {};
+  struct BindingIdentifier
       : rule<as<identifier_text>(ref<ReferenceID> | ContextualKeyword |
-                                 EscapedIdentifier | lit<"_">)> {};
+                                 EscapedIdentifier)> {};
+  struct ReferenceIdentifier
+      : rule<ref<BindingIdentifier> |
+             as<identifier_text>(kw<"Self"> | lit<"_">)> {};
 
   // -- Literals -------------------------------------------------------
 
@@ -279,7 +274,7 @@ struct Swift : cursiv::GrammarSpec {
   struct GenericParam
       : rule<create<ast::GenericParam>(
             option(flag<&ast::GenericParam::isPack>(kw<"each">)) +
-            assign<&ast::GenericParam::name>(ref<Identifier>) +
+            assign<&ast::GenericParam::name>(ref<BindingIdentifier>) +
             option(lit<":"> +
                    assign<&ast::GenericParam::constraint>(ref<Type>)))> {};
   struct GenericParamClause
@@ -436,7 +431,7 @@ struct Swift : cursiv::GrammarSpec {
                  lit<"("> + option(some(append<&ast::TuplePattern::elements>(ref<TupleBindingElement>), lit<",">)) +
                  lit<")"> + option(assign<&ast::TuplePattern::type>(TypeAnnotationType))) |
              create<ast::WildcardPattern>(lit<"_"> + option(assign<&ast::WildcardPattern::type>(TypeAnnotationType))) |
-             create<ast::IdentifierPattern>(assign<&ast::IdentifierPattern::name>(ref<Identifier>) +
+             create<ast::IdentifierPattern>(assign<&ast::IdentifierPattern::name>(ref<BindingIdentifier>) +
                  option(assign<&ast::IdentifierPattern::type>(TypeAnnotationType)))> {};
 
   struct EnumCasePattern
@@ -454,7 +449,7 @@ struct Swift : cursiv::GrammarSpec {
                  kw<"let"> + assign<&ast::BindingPattern::sub>(ref<Pattern>)) |
              ref<EnumCasePattern> |
              create<ast::OptionalPattern>(
-                 assign<&ast::OptionalPattern::name>(ref<Identifier>) + lit<"?">) |
+                 assign<&ast::OptionalPattern::name>(ref<BindingIdentifier>) + lit<"?">) |
              create<ast::IsTypePattern>(
                  kw<"is"> + assign<&ast::IsTypePattern::type>(ref<Type>)) |
              ref<TuplePattern> |
@@ -462,7 +457,7 @@ struct Swift : cursiv::GrammarSpec {
                  lit<"_"> +
                  option(assign<&ast::WildcardPattern::type>(TypeAnnotationType))) |
              create<ast::IdentifierPattern>(
-                 assign<&ast::IdentifierPattern::name>(ref<Identifier>) +
+                 assign<&ast::IdentifierPattern::name>(ref<BindingIdentifier>) +
                  option(assign<&ast::IdentifierPattern::type>(TypeAnnotationType))) |
              create<ast::ExprPattern>(
                  assign<&ast::ExprPattern::expr>(ref<Expression>))> {};
@@ -558,12 +553,12 @@ struct Swift : cursiv::GrammarSpec {
   struct CaptureItem
       : rule<create<ast::CaptureItem>(
             option(assign<&ast::CaptureItem::specifier>(ref<CaptureSpecifier>)) +
-            ((assign<&ast::CaptureItem::name>(ref<Identifier>) +
+            ((assign<&ast::CaptureItem::name>(ref<BindingIdentifier>) +
               option(lit<"="> + assign<&ast::CaptureItem::value>(ref<Expression>))) |
              assign<&ast::CaptureItem::value>(ref<SelfExpr>)))> {};
   struct ClosureParam
       : rule<create<ast::ClosureParam>(
-            option(lit<"_">) + assign<&ast::ClosureParam::name>(ref<Identifier>) +
+            option(lit<"_">) + assign<&ast::ClosureParam::name>(ref<BindingIdentifier>) +
             option(assign<&ast::ClosureParam::type>(TypeAnnotationType) +
                    option(flag<&ast::ClosureParam::variadic>(lit<"...">))))> {
   };
@@ -1078,9 +1073,9 @@ struct Swift : cursiv::GrammarSpec {
             ((option(assign<&ast::Accessor::mutability>(kw<"mutating"> | kw<"nonmutating">)) +
               (assign<&ast::Accessor::kind>(kw<"get">) |
                (assign<&ast::Accessor::kind>(kw<"set">) +
-                option(lit<"("> + assign<&ast::Accessor::parameterName>(ref<Identifier>) + lit<")">)))) |
+                option(lit<"("> + assign<&ast::Accessor::parameterName>(ref<BindingIdentifier>) + lit<")">)))) |
              (assign<&ast::Accessor::kind>(kw<"willSet"> | kw<"didSet">) +
-              option(lit<"("> + assign<&ast::Accessor::parameterName>(ref<Identifier>) + lit<")">))) +
+              option(lit<"("> + assign<&ast::Accessor::parameterName>(ref<BindingIdentifier>) + lit<")">))) +
             Effects<ast::Accessor> +
             option(flag<&ast::Accessor::hasBody>(lit<"{">) +
                    many(append<&ast::Accessor::body>(ref<Statement>)) + lit<"}">))> {};
@@ -1105,7 +1100,7 @@ struct Swift : cursiv::GrammarSpec {
               append<&ast::VariableDecl::bindings>(create<ast::PatternBinding>(
                   assign<&ast::PatternBinding::pattern>(create<
                                                         ast::IdentifierPattern>(
-                      assign<&ast::IdentifierPattern::name>(ref<Identifier>) +
+                      assign<&ast::IdentifierPattern::name>(ref<BindingIdentifier>) +
                       option(assign<&ast::IdentifierPattern::type>(
                           TypeAnnotationType)))) +
                   option(lit<"="> + assign<&ast::PatternBinding::initializer>(
@@ -1121,7 +1116,7 @@ struct Swift : cursiv::GrammarSpec {
             many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
             many(append<&ast::Decl::modifiers>(ref<Modifier_>)) +
             kw<"typealias"> +
-            assign<&ast::TypealiasDecl::name>(ref<Identifier>) +
+            assign<&ast::TypealiasDecl::name>(ref<BindingIdentifier>) +
             option(assign<&ast::TypealiasDecl::generics>(
                 ref<GenericParamClause>)) +
             lit<"="> + assign<&ast::TypealiasDecl::target>(ref<Type>))> {};
@@ -1145,7 +1140,7 @@ struct Swift : cursiv::GrammarSpec {
             many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
             many(append<&ast::Decl::modifiers>(ref<Modifier_>)) +
             kw<"func"> +
-            assign<&ast::FunctionDecl::name>(ref<Identifier> | ref<OPERATOR> |
+            assign<&ast::FunctionDecl::name>(ref<BindingIdentifier> | ref<OPERATOR> |
                                              lit<"="> | lit<"<"> | lit<">">) +
             option(assign<&ast::FunctionDecl::generics>(ref<GenericParamClause>)) +
             lit<"("> +
@@ -1164,7 +1159,7 @@ struct Swift : cursiv::GrammarSpec {
 
   struct EnumCaseElement
       : rule<create<ast::EnumCaseElement>(
-                 assign<&ast::EnumCaseElement::name>(ref<Identifier>) +
+                 assign<&ast::EnumCaseElement::name>(ref<BindingIdentifier>) +
                  option(assign<&ast::EnumCaseElement::associatedValue>(
                             ref<EnumCaseParameterClause>) |
                         (lit<"="> +
@@ -1180,7 +1175,7 @@ struct Swift : cursiv::GrammarSpec {
       : rule<create<ast::EnumDecl>(
             many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
             many(append<&ast::Decl::modifiers>(ref<Modifier_>)) +
-            kw<"enum"> + assign<&ast::EnumDecl::name>(ref<Identifier>) +
+            kw<"enum"> + assign<&ast::EnumDecl::name>(ref<BindingIdentifier>) +
             option(assign<&ast::EnumDecl::generics>(ref<GenericParamClause>)) +
             option(lit<":"> +
                    some(append<&ast::EnumDecl::inheritance>(ref<TypeIdentifier>), lit<",">)) +
@@ -1196,7 +1191,7 @@ struct Swift : cursiv::GrammarSpec {
       : rule<create<ast::StructDecl>(
             many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
             many(append<&ast::Decl::modifiers>(ref<Modifier_>)) +
-            kw<"struct"> + assign<&ast::StructDecl::name>(ref<Identifier>) +
+            kw<"struct"> + assign<&ast::StructDecl::name>(ref<BindingIdentifier>) +
             option(assign<&ast::StructDecl::generics>(ref<GenericParamClause>)) +
             option(lit<":"> +
                    some(append<&ast::StructDecl::inheritance>(ref<TypeIdentifier>), lit<",">)) +
@@ -1212,7 +1207,7 @@ struct Swift : cursiv::GrammarSpec {
       : rule<create<ast::ClassDecl>(
             many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
             many(append<&ast::Decl::modifiers>(ref<Modifier_>)) +
-            kw<"class"> + assign<&ast::ClassDecl::name>(ref<Identifier>) +
+            kw<"class"> + assign<&ast::ClassDecl::name>(ref<BindingIdentifier>) +
             option(assign<&ast::ClassDecl::generics>(ref<GenericParamClause>)) +
             option(lit<":"> +
                    some(append<&ast::ClassDecl::inheritance>(ref<TypeIdentifier>), lit<",">)) +
@@ -1228,7 +1223,7 @@ struct Swift : cursiv::GrammarSpec {
       : rule<create<ast::ActorDecl>(
             many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
             many(append<&ast::Decl::modifiers>(ref<Modifier_>)) +
-            kw<"actor"> + assign<&ast::ActorDecl::name>(ref<Identifier>) +
+            kw<"actor"> + assign<&ast::ActorDecl::name>(ref<BindingIdentifier>) +
             option(assign<&ast::ActorDecl::generics>(ref<GenericParamClause>)) +
             option(lit<":"> + some(append<&ast::ActorDecl::inheritance>(ref<TypeIdentifier>), lit<",">)) +
             option(kw<"where"> + some(append<&ast::ActorDecl::whereClause>(ref<Requirement>), lit<",">)) +
@@ -1239,7 +1234,7 @@ struct Swift : cursiv::GrammarSpec {
             many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
             many(append<&ast::Decl::modifiers>(ref<Modifier_>)) +
             kw<"associatedtype"> +
-            assign<&ast::AssociatedTypeDecl::name>(ref<Identifier>) +
+            assign<&ast::AssociatedTypeDecl::name>(ref<BindingIdentifier>) +
             option(lit<":"> +
                    append<&ast::AssociatedTypeDecl::inheritance>(ref<TypeIdentifier>) +
                    many(lit<"&"> + append<&ast::AssociatedTypeDecl::inheritance>(
@@ -1257,7 +1252,7 @@ struct Swift : cursiv::GrammarSpec {
       : rule<create<ast::ProtocolDecl>(
             many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
             many(append<&ast::Decl::modifiers>(ref<Modifier_>)) +
-            kw<"protocol"> + assign<&ast::ProtocolDecl::name>(ref<Identifier>) +
+            kw<"protocol"> + assign<&ast::ProtocolDecl::name>(ref<BindingIdentifier>) +
             option(lit<":"> + some(append<&ast::ProtocolDecl::inheritance>(ref<TypeIdentifier>), lit<",">)) +
             option(kw<"where"> +
                    some(append<&ast::ProtocolDecl::whereClause>(ref<Requirement>),
@@ -1348,7 +1343,7 @@ struct Swift : cursiv::GrammarSpec {
   struct PrecedenceGroupDecl
       : rule<create<ast::PrecedenceGroupDecl>(
             kw<"precedencegroup"> +
-            assign<&ast::PrecedenceGroupDecl::name>(ref<Identifier>) + lit<"{"> +
+            assign<&ast::PrecedenceGroupDecl::name>(ref<BindingIdentifier>) + lit<"{"> +
             many(PrecedenceGroupAttribute) +
             option(kw<"associativity"> + lit<":"> +
                    assign<&ast::PrecedenceGroupDecl::associativity>(

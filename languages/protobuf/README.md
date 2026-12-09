@@ -49,7 +49,12 @@ The example declares a greeting service using Protocol Buffers.
 ```bash
 ./build/src/protobuf_cli example/helloworld.proto
 ./build/src/protobuf_cli --dump example/helloworld.proto   # the syntax tree
+./build/src/protobuf_cli --root path/to/project path/to/project/client.proto
 ```
+
+Extension-range validation follows direct imports and public re-exports. Import
+paths are relative to the workspace root, or to the checked file's directory
+when the CLI runs without `--root`.
 
 The exit code is the verdict: 0 clean, 1 the document carries an error, 2 the
 command was wrong, 3 something threw.

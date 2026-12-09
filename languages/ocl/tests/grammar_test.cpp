@@ -2,11 +2,14 @@
 // coverage document both parse clean, a few real field values read back,
 // and a malformed invariant carries a diagnostic.
 
+#include <filesystem>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -44,6 +47,13 @@ int main() {
       ocl::OclCoreServices, ocl::OclSharedCoreServices,
       ocl::install_core_module>();
   const cursiv::Parser& parser = *language.language.parser;
+  // Inputs found by fuzzing that once broke the parser.
+  for (const auto& file :
+       std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
+    cursiv::test::expectValidTree(
+        parser,
+        cursiv::test::readFile(file.path().string()),
+        file.path().filename().string());
   if (!ocl_tuple_cases::run(language.language)) return fail("tuple syntax/AST/validation");
   if (!ocl_native_regressions(parser)) return fail("native OCL regression");
 

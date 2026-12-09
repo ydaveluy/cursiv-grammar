@@ -40,14 +40,14 @@ inline bool run() {
            "<script data-x=\"> </script>\">a < b</script>",
            "<script>\"</scriptx>\"; a < b</script>",
            "<script>\"</script-widget>\"; a < b</script>",
-           "<script>a < b</>"})
+           "<script>const text = \"</>\";</script>"})
     raw(source, true);
   for (const char *source : {
            "<StYlE>a::before { content: \"<\"; }</sTyLe>",
            "<style>a<b</style\n>",
            "<style data-x='> </style>'>a<b</style>",
            "<style>\"</stylesheet>\"; a<b</style>",
-           "<style>a<b</>"})
+           "<style>a::before { content: \"</>\"; }</style>"})
     raw(source, false);
 
   for (const char *name : {"scriptable", "script-widget", "stylesheet"}) {

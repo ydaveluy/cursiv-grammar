@@ -18,6 +18,11 @@ struct Abnf : cursiv::GrammarSpec {
                  many(cr<".-"> + some(cr<"0-9a-fA-F">))> {};
   struct ProseValue : terminal<lit<"<"> + many(cr<"^>">) + lit<">">> {};
 
+  static constexpr auto horizontal = cr<R"( \t)">;
+  static constexpr auto continuation =
+      option(lit<";"> + many(cr<R"(^\r\n)">)) + (lit<"\r\n"> | lit<"\n">) + horizontal;
+  static constexpr auto ruleGap = gap::is(many(horizontal | continuation));
+
   struct Element;
   struct Repetition
       : rule<option((option(assign<&ast::Repetition::min>(ref<INT>)) +
@@ -32,14 +37,14 @@ struct Abnf : cursiv::GrammarSpec {
                   lit<"/">)> {};
   struct Element
       : rule<assign<&ast::RuleRef::name>(ref<ID>) |
-             (lit<"("> + assign<&ast::Group::alt>(ref<Alternation>) + lit<")">) |
-             (lit<"["> + assign<&ast::OptionElem::alt>(ref<Alternation>) + lit<"]">) |
+             (lit<"("> + ruleGap + assign<&ast::Group::alt>(ref<Alternation>) + ruleGap + lit<")">) |
+             (lit<"["> + ruleGap + assign<&ast::OptionElem::alt>(ref<Alternation>) + ruleGap + lit<"]">) |
              assign<&ast::CharVal::text>(ref<STRING>) |
              assign<&ast::NumVal::text>(ref<NumberValue>) |
              assign<&ast::ProseVal::text>(ref<ProseValue>)> {};
   struct Rule
-      : rule<assign<&ast::Rule::name>(ref<ID>) +
-             (flag<&ast::Rule::incremental>(lit<"=/">) | lit<"=">) +
+      : rule<assign<&ast::Rule::name>(ref<ID>) + ruleGap +
+             (flag<&ast::Rule::incremental>(lit<"=/">) | lit<"=">) + ruleGap +
              assign<&ast::Rule::elements>(ref<Alternation>)> {};
   struct Rulelist : rule<many(append<&ast::Rulelist::rules>(ref<Rule>))> {};
 

@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -22,8 +24,6 @@ namespace {
 
 namespace ast = lolcode::ast;
 namespace fs = std::filesystem;
-
-int failures = 0;
 
 void check(bool cond, const char *what) {
   if (!cond) {
@@ -355,6 +355,13 @@ int main() {
                                 lolcode::install_core_module>();
     if (!lolcode_switch_cases::run(audit_language.language))
       return 1;
+    // Inputs found by fuzzing that once broke the parser.
+    for (const auto& file :
+         std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
+      cursiv::test::expectValidTree(
+          *audit_language.language.parser,
+          cursiv::test::readFile(file.path().string()),
+          file.path().filename().string());
     const auto audit_result = audit_language.language.parser->parse(
         "HAI\nI HAS A x ITZ I IZ f YR 1 MKAY\nKTHXBYE\n");
     if (!audit_result.accepted || audit_result.cst().recovered() ||

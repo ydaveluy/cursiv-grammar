@@ -1,5 +1,6 @@
 #include "pcre/validation/PcreValidator.hpp"
 
+#include <algorithm>
 #include <memory>
 #include <iterator>
 
@@ -129,9 +130,31 @@ void PcreValidator::checkLiteral(const ast::Literal &node,
   if (text.size() < 2 || text[0] != '\\')
     return;
   bool invalid = false;
-  if (text[1] == 'x' || text[1] == 'o' || text.starts_with("\\N{U+"))
-    invalid = !character(text);
-  else if (text[1] == 'c')
+  const bool namedCode = text.starts_with("\\N{U+");
+  if (text[1] == 'x' || text[1] == 'o' || namedCode) {
+    const auto value = character(text);
+    if (!value) {
+      invalid = true;
+    } else if (namedCode || *value > 0xff) {
+      const auto& document = accept.document();
+      const bool utf = _utfMode.get(document.id, [&] {
+        const auto* root = document.parseResult.valueAs<ast::Pcre>();
+        if (!root || !root->pattern || root->pattern->branches.empty() ||
+            !root->pattern->branches.front())
+          return false;
+        for (const auto* item : root->pattern->branches.front()->items) {
+          const auto* setting = cursiv::ast_cast<ast::OptionSetting>(item);
+          if (!setting) break;
+          if (setting->text == "UTF" || setting->text == "UTF8" ||
+              setting->text == "UTF16" || setting->text == "UTF32")
+            return true;
+        }
+        return false;
+      });
+      invalid = (namedCode && !utf) ||
+                (utf && (*value > 0x10ffff || (*value >= 0xd800 && *value <= 0xdfff)));
+    }
+  } else if (text[1] == 'c')
     invalid = text.size() != 3 || static_cast<unsigned char>(text[2]) >= 128;
   else if ((text[1] >= 'A' && text[1] <= 'Z') ||
            (text[1] >= 'a' && text[1] <= 'z'))
@@ -187,6 +210,70 @@ void PcreValidator::checkPosix(const ast::PosixCharacterClass &node,
                  "pcre.posix-context");
 }
 namespace {
+enum class Width { empty, consuming, unbounded };
+
+bool lookbehind(ast::GroupKind kind) {
+  return kind == ast::GroupKind::lookbehind || kind == ast::GroupKind::neg_lookbehind ||
+         kind == ast::GroupKind::non_atomic_lookbehind;
+}
+
+Width width(const ast::Node* node);
+
+Width width(const ast::Sequence* sequence) {
+  auto result = Width::empty;
+  if (sequence)
+    for (const auto* item : sequence->items) {
+      const auto itemWidth = width(item);
+      if (itemWidth == Width::unbounded) return itemWidth;
+      if (itemWidth == Width::consuming) result = itemWidth;
+    }
+  return result;
+}
+
+Width width(const ast::Alternation* alternation) {
+  auto result = Width::empty;
+  if (alternation)
+    for (const auto* branch : alternation->branches) {
+      const auto branchWidth = width(branch);
+      if (branchWidth == Width::unbounded) return branchWidth;
+      if (branchWidth == Width::consuming) result = branchWidth;
+    }
+  return result;
+}
+
+Width width(const ast::Node* node) {
+  if (const auto* group = cursiv::ast_cast<ast::Group>(node)) {
+    if (lookbehind(group->kind) || group->kind == ast::GroupKind::lookahead ||
+        group->kind == ast::GroupKind::neg_lookahead ||
+        group->kind == ast::GroupKind::non_atomic_lookahead)
+      return Width::empty;
+    return width(group->body);
+  }
+  if (const auto* repeated = cursiv::ast_cast<ast::Quantified>(node)) {
+    if (repeated->kind == ast::QuantifierKind::range &&
+        (repeated->to == 0 || (!repeated->hasComma && repeated->from == 0)))
+      return Width::empty;
+    const auto itemWidth = width(repeated->operand);
+    if (itemWidth == Width::consuming &&
+        (repeated->kind == ast::QuantifierKind::star ||
+         repeated->kind == ast::QuantifierKind::plus ||
+         (repeated->kind == ast::QuantifierKind::range &&
+          repeated->hasComma && !repeated->to)))
+      return Width::unbounded;
+    return itemWidth;
+  }
+  if (const auto* condition = cursiv::ast_cast<ast::ConditionalPattern>(node))
+    return std::max(width(condition->thenBranch), width(condition->elseBranch));
+  if (const auto* type = cursiv::ast_cast<ast::CharacterType>(node))
+    return type->text == "\\X" ? Width::unbounded : Width::consuming;
+  if (cursiv::ast_cast<ast::Literal>(node) ||
+      cursiv::ast_cast<ast::CharacterClass>(node) ||
+      cursiv::ast_cast<ast::ExtendedCharacterClass>(node))
+    return Width::consuming;
+  // References have no local width; this check diagnoses provably unbounded terms.
+  return Width::empty;
+}
+
 bool startsWithDigit(std::string_view text) {
   if (text.empty()) return false;
   const auto lead = static_cast<unsigned char>(text.front());
@@ -199,6 +286,9 @@ bool startsWithDigit(std::string_view text) {
 
 void PcreValidator::checkGroup(const ast::Group &node,
                                cursiv::ValidationAcceptor &accept) const {
+  if (lookbehind(node.kind) && width(node.body) == Width::unbounded)
+    accept.error(node, "The lookbehind must have a finite maximum match length.",
+                 "pcre.lookbehind-width").property<&ast::Group::body>();
   if (node.kind != ast::GroupKind::named_angle &&
       node.kind != ast::GroupKind::named_quote &&
       node.kind != ast::GroupKind::named_python)
@@ -212,6 +302,37 @@ void PcreValidator::checkGroup(const ast::Group &node,
                "pcre.group-name")
         .property<&ast::Group::name>();
 }
+void PcreValidator::checkNamedReference(const ast::Node& node, std::string_view name,
+                                      cursiv::ValidationAcceptor& accept) const {
+  if (name.empty()) return;
+  const auto& document = accept.document();
+  _groupNames.withValue(
+      document.id,
+      [&] {
+        std::unordered_set<std::string_view> names;
+        for (const auto* item : document.parseResult.nodes())
+          if (const auto* group = cursiv::ast_cast<ast::Group>(item);
+              group && !group->name.empty())
+            names.insert(group->name);
+        return names;
+      },
+      [&](const auto& names) {
+        if (!names.contains(name))
+          accept.error(node, "No capturing group has this name.", "pcre.unknown-group")
+              .range(accept.spanOfName(name, node));
+      });
+}
+
+void PcreValidator::checkBackreference(const ast::Backreference& node,
+                                     cursiv::ValidationAcceptor& accept) const {
+  checkNamedReference(node, node.name, accept);
+}
+
+void PcreValidator::checkSubroutine(const ast::SubroutineReference& node,
+                                  cursiv::ValidationAcceptor& accept) const {
+  checkNamedReference(node, node.name, accept);
+}
+
 void PcreValidator::checkCallout(const ast::Callout &node,
                                  cursiv::ValidationAcceptor &accept) const {
   if (node.number && *node.number > 255)
@@ -242,6 +363,10 @@ void register_validation_checks(PcreCoreServices &services) {
        cursiv::ValidationRegistry::makeValidationCheck<&V::checkPosix>(
            *services.validator),
        cursiv::ValidationRegistry::makeValidationCheck<&V::checkGroup>(
+           *services.validator),
+       cursiv::ValidationRegistry::makeValidationCheck<&V::checkBackreference>(
+           *services.validator),
+       cursiv::ValidationRegistry::makeValidationCheck<&V::checkSubroutine>(
            *services.validator),
        cursiv::ValidationRegistry::makeValidationCheck<&V::checkCallout>(
            *services.validator),

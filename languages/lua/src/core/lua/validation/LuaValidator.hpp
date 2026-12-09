@@ -20,6 +20,7 @@ class LuaValidator final : public cursiv::DefaultCoreService {
   void checkLocal(const ast::LocalStat&, cursiv::ValidationAcceptor&) const;
   void checkVararg(const ast::VarargExpr&, cursiv::ValidationAcceptor&) const;
   void checkBreak(const ast::BreakStat&, cursiv::ValidationAcceptor&) const;
+  void checkGotos(const ast::Block&, cursiv::ValidationAcceptor&) const;
   void checkCallStat(const ast::CallStat& stat,
                      cursiv::ValidationAcceptor& accept) const;
 };

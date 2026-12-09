@@ -12,6 +12,7 @@ inline bool run() {
   for (const auto source : {
       "SELECT 1abc;", "SELECT 1e;", "SELECT 0x_FF;", "SELECT 1_;",
       "SELECT 1__2;", "SELECT 1é;", "SELECT 1$;", "SELECT 1e2x;",
+      "SELECT 0x10000000000000000;", "SELECT 0X1_0000_0000_0000_0000;",
       "CREATE TABLE select(x);", "CREATE TABLE returning(x);", "SELECT select;",
       "SELECT 1 SELECT 2;", "CREATE TABLE x(a) CREATE TABLE y(b);"}) {
     const auto r = parser.parse(source);
@@ -39,6 +40,11 @@ inline bool run() {
       !cursiv::ast_cast<sqlite::ast::NumberLit>(core->columns[0]->value) ||
       cursiv::ast_cast<sqlite::ast::NumberLit>(core->columns[0]->value)->value!="1_2") {
     std::fprintf(stderr,"sqlite native: token spellings and explicit alias boundaries retained\n");
+    return false;
+  }
+  const auto hex = parser.parse("SELECT 0xFFFFFFFFFFFFFFFF, 0X0000_0000_FFFF_FFFF_FFFF_FFFF;");
+  if (!hex.accepted || hex.cst().recovered() || !hex.diagnostics.empty()) {
+    std::fprintf(stderr, "sqlite native: hex literals allow leading zeroes beyond the 64-bit limit\n");
     return false;
   }
   const auto joined = parser.parse("SELECT j.a FROM (t1 JOIN t2 USING(a)) AS j;");

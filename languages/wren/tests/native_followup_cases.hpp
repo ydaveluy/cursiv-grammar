@@ -39,6 +39,9 @@ inline bool run() {
       {R"(var s = "\U00110000")", "", false},
       {"var s = \"\"\" \n \"\"\"\n", "", true},
       {"var s = \"\"\" \n \n \"\"\"\n", " ", true},
+      // A string may begin like a comment.
+      {R"(var s = "//host")", "//host", false},
+      {"var s = \"\"\"/*\"\"\" // */\n", "/*", true},
   };
   for (const auto& test : valid) {
     const auto result = parser.parse(test.source);

@@ -45,7 +45,8 @@ struct PlantUML : cursiv::GrammarSpec {
       option(lit<"<|"> | lit<"<<"> | lit<"<"> | lit<">"> | lit<"o"> | lit<"*"> | lit<"^"> | lit<"+">) +
       some(cr<".-">) + option(line_style) + option(direction) + many(cr<".-">) +
       option(lit<"|>"> | lit<">>"> | lit<">"> | lit<"<"> | lit<"o"> | lit<"*"> | lit<"^"> | lit<"+">)> {};
-  struct AssociativeLink : terminal<lit<".."> | lit<".">> {};
+  // A pattern, so that it ties with `Relation` and the parse decides.
+  struct AssociativeLink : terminal<lit<"."> + option(lit<".">)> {};
 
   // A class or enum body is unparsed: a run of raw text per line, and
   // balanced `{...}` regions nested inside. Inside the braces no trivia is

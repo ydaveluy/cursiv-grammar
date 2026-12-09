@@ -1,5 +1,6 @@
 #include "metamath/validation/MetamathValidator.hpp"
 
+#include <algorithm>
 #include <memory>
 #include <string_view>
 #include <unordered_set>
@@ -85,6 +86,8 @@ void MetamathValidator::checkDatabase(
     accept.error(*open, "This scope has no closing marker",
                  "metamath.scope-open");
   const auto text = document->textDocument().getText();
+  std::ranges::sort(filenames, {}, &cursiv::TextRange::begin);
+  auto filename = filenames.begin();
   bool comment = false;
   for (std::size_t i = 0; i < text.size(); ++i) {
     const auto c = static_cast<unsigned char>(text[i]);
@@ -96,13 +99,9 @@ void MetamathValidator::checkDatabase(
                   static_cast<cursiv::TextOffset>(i + 1)});
     if (c != '$' || i + 1 == text.size())
       continue;
-    bool filename = false;
-    for (const auto range : filenames)
-      if (range.begin <= i && i < range.end) {
-        filename = true;
-        break;
-      }
-    if (filename)
+    while (filename != filenames.end() && filename->end <= i)
+      ++filename;
+    if (filename != filenames.end() && filename->begin <= i)
       continue;
     if ((!comment || text[i + 1] == ')') &&
         ((i && !whitespace(static_cast<unsigned char>(text[i - 1]))) ||

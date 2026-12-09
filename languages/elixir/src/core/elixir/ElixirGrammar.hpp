@@ -286,8 +286,8 @@ struct Elixir : cursiv::GrammarSpec {
   static constexpr auto ExpressionBlock = option(Eoe) +
       option(some(append<&ast::Block::body>(ref<Expression>), Eoe) + option(Eoe));
   struct Block : rule<create<ast::Block>(ExpressionBlock)> {};
-  struct ClauseBlock : rule<create<ast::Block>(option(Eoe) +
-      option(some(append<&ast::Block::body>(ref<Clause<ast::ClauseExpr>> | ref<Expression>), Eoe) + option(Eoe)))> {};
+  struct ClauseBlock : rule<ref<Block> | create<ast::Block>(option(Eoe) +
+      some(append<&ast::Block::body>(ref<Clause<ast::ClauseExpr>>), Eoe) + option(Eoe))> {};
   struct AnonFn : rule<ref<FN> + NLs +
       some(append<&ast::AnonFn::clauses>(ref<Clause<ast::AnonFnClause>>), Eoe) + option(Eoe) + ref<END>> {};
   static constexpr auto DotNameTok = KeywordNameTok;

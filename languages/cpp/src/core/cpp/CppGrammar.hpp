@@ -153,6 +153,11 @@ struct Cpp : cursiv::GrammarSpec {
   struct CastExpression;
   struct ConditionalExpression;
   struct ConstantExpression;
+  struct TemplateRelationalExpression;
+  struct TemplateLooseExpression;
+  struct TemplateConditionalExpression;
+  struct TemplatePackExpansion;
+  struct ValueTemplateParam;
   struct CompoundStatement;
   struct Statement;
   struct InitializerClause;
@@ -270,14 +275,32 @@ struct Cpp : cursiv::GrammarSpec {
                                                    ref<DecltypeSpecifier>)> {
   };
 
+  template <class Expr>
+  static constexpr auto TemplateArgument = append<&ast::TemplateId::args>(
+      ref<ExpandedTypeId> | ref<TypeId> | ref<TemplatePackExpansion> |
+      ref<Expr>);
+
+  // A `>` with an operand written after it, read as greater-than.
+  static constexpr auto GreaterThan =
+      Gt +
+      (lit<"("> | lit<"*"> | lit<"&"> | lit<"+"> | lit<"-"> | lit<"++"> |
+       lit<"--">) +
+      (ref<ID> | ref<INT_LIT> | ref<FLOAT_LIT> | ref<CHAR_LIT> |
+       ref<STRING_LIT> | ref<RAW_STRING_LIT> | ref<UD_LIT> | lit<"("> |
+       lit<"::"> | lit<"*"> | lit<"&"> | lit<"+"> | lit<"-"> | lit<"!"> |
+       lit<"~"> | lit<"++"> | lit<"--">);
+
+  // A last argument looser than `<` closes only where `>` is not greater-than.
   struct TemplateId
       : rule<assign<&ast::TemplateId::templateName>(ref<PlainIdent> |
                  ref<OperatorFunctionId> | ref<LiteralOperatorId>) + Lt +
-             option(some(append<&ast::TemplateId::args>(
-                             ref<ExpandedTypeId> | ref<TypeId> |
-                             ref<PackExpansion> | ref<ConstantExpression>),
-                    lit<",">)) +
-             Gt> {};
+             (Gt  //
+              | (many(TemplateArgument<TemplateConditionalExpression> +
+                      lit<",">) +
+                 ((TemplateArgument<TemplateRelationalExpression> + Gt)  //
+                  | (append<&ast::TemplateId::args>(
+                         ref<TemplateLooseExpression>) +
+                     !GreaterThan + Gt))))> {};
 
   struct SimpleTemplateId : rule<ref<TemplateId>> {};
 
@@ -382,6 +405,8 @@ struct Cpp : cursiv::GrammarSpec {
                  option(flag<&ast::Capture::byRef>(lit<"&"> | kw<"bitand">)) +
                  assign<&ast::Capture::name>(ref<ID>) +
                  ((lit<"="> + assign<&ast::Capture::init>(ref<InitializerClause>)) |
+                  (lit<"("> + assign<&ast::Capture::init>(ref<Expression>) +
+                   lit<")">) |
                   assign<&ast::Capture::init>(ref<BracedInitList>)))> {};
   struct Capture : rule<ref<InitCapture> | ref<SimpleCapture>> {};
   // Plain combinators, not rules of their own: each writes straight into
@@ -602,6 +627,68 @@ struct Cpp : cursiv::GrammarSpec {
                      ref<AssignmentExpression>))  //
              | ref<BinaryExpression>> {};
 
+  // A template argument has no `>` or `>>`: `>` closes the list.
+  struct TemplateShiftExpression
+      : infix<CastExpression, ast::BinaryExpr,
+              levels(left(OpPtrMem), left(OpMul), left(OpAdd),
+                     left(ref<OpShl>))> {};
+  struct TemplateRelationalExpression
+      : infix<TemplateShiftExpression, ast::BinaryExpr,
+              left(lit<"<="> | lit<">="> | Lt)> {};
+
+  // The levels above relational each read at least one of their own or a
+  // tighter operator, so that a last argument can tell them apart.
+  template <class Level>
+  struct TemplateOrRelational
+      : rule<ref<Level> | ref<TemplateRelationalExpression>> {};
+  template <class Level, auto Op, class Right>
+  static constexpr auto TemplateBinary = create<ast::BinaryExpr>(
+      assign<&ast::BinaryExpr::left>(ref<TemplateOrRelational<Level>>) +
+      assign<&ast::BinaryExpr::op>(Op) +
+      assign<&ast::BinaryExpr::right>(ref<Right>));
+
+  struct TemplateEquality : rule<TemplateBinary<TemplateEquality, OpEq,
+                                                TemplateRelationalExpression>> {
+  };
+  struct TemplateBitAnd
+      : rule<TemplateBinary<TemplateBitAnd, OpBitAnd,
+                            TemplateOrRelational<TemplateEquality>> |
+             ref<TemplateEquality>> {};
+  struct TemplateBitXor
+      : rule<TemplateBinary<TemplateBitXor, OpBitXor,
+                            TemplateOrRelational<TemplateBitAnd>> |
+             ref<TemplateBitAnd>> {};
+  struct TemplateBitOr
+      : rule<TemplateBinary<TemplateBitOr, OpBitOr,
+                            TemplateOrRelational<TemplateBitXor>> |
+             ref<TemplateBitXor>> {};
+  struct TemplateLogAnd
+      : rule<TemplateBinary<TemplateLogAnd, OpLogAnd,
+                            TemplateOrRelational<TemplateBitOr>> |
+             ref<TemplateBitOr>> {};
+  struct TemplateLogOr
+      : rule<TemplateBinary<TemplateLogOr, OpLogOr,
+                            TemplateOrRelational<TemplateLogAnd>> |
+             ref<TemplateLogAnd>> {};
+
+  struct TemplateLooseExpression
+      : rule<create<ast::CondExpr>(
+                 assign<&ast::CondExpr::cond>(
+                     ref<TemplateOrRelational<TemplateLogOr>>) +
+                 lit<"?"> + assign<&ast::CondExpr::thenValue>(ref<Expression>) +
+                 lit<":"> +
+                 assign<&ast::CondExpr::elseValue>(
+                     ref<TemplateConditionalExpression>))  //
+             | ref<TemplateLogOr>> {};
+  struct TemplateConditionalExpression
+      : rule<ref<TemplateLooseExpression> | ref<TemplateRelationalExpression>> {
+  };
+
+  struct TemplatePackExpansion : rule<create<ast::PackExpansionExpr>(
+                                     assign<&ast::PackExpansionExpr::pattern>(
+                                         ref<TemplateConditionalExpression>) +
+                                     lit<"...">)> {};
+
   static constexpr auto AssignOp =
       lit<"=", !cr<"=">> | lit<"*="> | lit<"/="> | lit<"%="> | lit<"+="> |
       lit<"-="> | lit<">>="> | lit<"<<="> | lit<"&="> | kw<"and_eq"> |
@@ -699,14 +786,16 @@ struct Cpp : cursiv::GrammarSpec {
   struct DeclaratorSuffix
       : rule<ref<ArraySuffix> | ref<ParametersAndQualifiers>> {};
 
-  struct Param : rule<create<ast::Param>(
-                     Attrs<&ast::Param::attributes> +
-                     assign<&ast::Param::specifiers>(ref<DeclSpecifierSeq>) +
-                     option(assign<&ast::Param::declarator>(
-                         ref<Declarator> | ref<UnnamedPackDeclarator> |
-                         ref<AbstractDeclarator>)) +
-                     option(lit<"="> + assign<&ast::Param::defaultValue>(
-                                           ref<InitializerClause>)))> {};
+  template <auto Default>
+  static constexpr auto ParamBody =
+      Attrs<&ast::Param::attributes> +
+      assign<&ast::Param::specifiers>(ref<DeclSpecifierSeq>) +
+      option(assign<&ast::Param::declarator>(ref<Declarator> |
+                                             ref<UnnamedPackDeclarator> |
+                                             ref<AbstractDeclarator>)) +
+      option(lit<"="> + assign<&ast::Param::defaultValue>(Default));
+  struct Param : rule<create<ast::Param>(ParamBody<ref<InitializerClause>>)> {
+  };
 
   static constexpr auto TypeIdBody =
       assign<&ast::TypeId::specifiers>(ref<DeclSpecifierSeq>) +
@@ -1249,8 +1338,15 @@ struct Cpp : cursiv::GrammarSpec {
 
   // -- Templates ------------------------------------------------------
 
+  // `>` closes the parameter list, so a default has none.
+  struct ValueTemplateParam
+      : rule<create<ast::Param>(
+            ParamBody<ref<TemplateConditionalExpression> |
+                      ref<BracedInitList>>)> {};
+
   struct ParamTemplateParam
-      : rule<assign<&ast::ParamTemplateParam::param>(ref<Param>)> {};
+      : rule<assign<&ast::ParamTemplateParam::param>(
+            ref<ValueTemplateParam>)> {};
 
   struct TypeTemplateParam
       : rule<create<ast::TypeTemplateParam>(

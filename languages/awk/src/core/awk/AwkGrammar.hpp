@@ -59,8 +59,12 @@ struct Awk : cursiv::GrammarSpec {
                                     option(lit<"]">) +
                                     many(ESCAPE | ERE_NAMED_CLASS | (!cr<R"(\\]\r\n)"> + any)) +
                                     lit<"]">;
-  struct ERE_BODY : terminal<many(ESCAPE | ERE_CLASS | (!cr<R"(/\\\r\n[)"> + any)) +
-                            lit<"/">> {};
+  static constexpr auto ERE_REPEAT =
+      cr<"*+?"> | (lit<"{"> + some(d) + option(lit<","> + many(d)) + lit<"}">);
+  struct ERE_BODY
+      : terminal<!ERE_REPEAT +
+                 many(ESCAPE | ERE_CLASS | (cr<"(|"> + !ERE_REPEAT) |
+                      (!cr<R"(/\\\r\n[(|)"> + any)) + lit<"/">> {};
   struct ERE : rule<lit<"/"> + tight(ref<ERE_BODY>)> {};
 
   using ignored = list<WS, ESC_NEWLINE>;

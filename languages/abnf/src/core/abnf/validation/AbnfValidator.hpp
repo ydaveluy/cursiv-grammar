@@ -9,6 +9,7 @@ namespace abnf {
 class AbnfValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
+  void checkRulelist(const ast::Rulelist&, cursiv::ValidationAcceptor&) const;
   void checkRule(const ast::Rule&, cursiv::ValidationAcceptor&) const;
   void checkReference(const ast::RuleRef&, cursiv::ValidationAcceptor&) const;
   void checkRepeat(const ast::Repetition&, cursiv::ValidationAcceptor&) const;

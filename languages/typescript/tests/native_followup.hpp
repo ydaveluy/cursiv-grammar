@@ -12,8 +12,38 @@ inline bool run(const cursiv::Parser& parser){
     const bool valid=r.accepted&&!r.cst().recovered()&&r.diagnostics.empty();
     if(!valid){std::fprintf(stderr,"typescript native: source failed: %s\n",source);for(const auto& d:r.diagnostics)std::fprintf(stderr,"  kind=%d begin=%zu end=%zu element=%u\n",int(d.kind),std::size_t(d.begin),std::size_t(d.end),unsigned(d.element));}return valid;
   };
-  for(const auto source:{"type T=A..B;","type T=typeof A..B;","namespace A..B {}","import * from \"mod\";"}){
+  for(const auto source:{"type T=A..B;","type T=typeof A..B;","namespace A..B {}","import * from \"mod\";",
+                         "type T = unique number;", "type T = unique 1;", "type T = unique;",
+                         "new a?.b();", "new a?.[b];", "new a?.();", "import type \"m\";",
+                         "import defer {x} from \"m\";", "import defer * from \"m\";"}){
     const auto r=parser.parse(source);check(!r.accepted||r.cst().recovered()||!r.diagnostics.empty(),source);
+  }
+  {
+    const char* source = "import defer * as lazy from \"m\"; import defer from \"n\"; "
+                         "new A()?.b(); new (a?.b)();";
+    const auto r = parser.parse(source);
+    const auto* root = r.valueAs<ast::Program>();
+    const auto* deferred = root && root->body.size() == 4 ?
+        as<ast::ImportStmt>(root->body[0]) : nullptr;
+    const auto* ordinary = deferred ? as<ast::ImportStmt>(root->body[1]) : nullptr;
+    check(clean(r, source) && deferred && deferred->isDeferred &&
+              deferred->specifiers.size() == 1 && deferred->specifiers[0]->isNamespace &&
+              deferred->specifiers[0]->local == "lazy" && ordinary && !ordinary->isDeferred &&
+              ordinary->specifiers.size() == 1 && ordinary->specifiers[0]->local == "defer",
+          "deferred namespaces remain distinct from default imports named defer");
+  }
+  {
+    const char* source = "type Plain = symbol; declare const x: unique symbol; const unique = 1;";
+    const auto r = parser.parse(source);
+    check(clean(r, source), source);
+    std::size_t symbols = 0;
+    std::size_t uniqueSymbols = 0;
+    for (const auto* node : r.nodes())
+      if (const auto* type = as<ast::PredefinedType>(node); type && type->name == "symbol") {
+        ++symbols;
+        uniqueSymbols += type->unique;
+      }
+    check(symbols == 2 && uniqueSymbols == 1, "symbol ASTs keep their spelling and unique flag");
   }
   {
     const char* source="type T=| A extends B ? C : D; type U=& A extends B ? C : D;";

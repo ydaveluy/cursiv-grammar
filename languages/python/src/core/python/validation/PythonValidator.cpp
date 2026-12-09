@@ -1,7 +1,9 @@
 #include "python/validation/PythonValidator.hpp"
 
+#include <algorithm>
 #include <memory>
 #include <string_view>
+#include <unordered_map>
 #include <unordered_set>
 
 #include "cursiv/validation/ValidationRegistry.hpp"
@@ -167,6 +169,75 @@ void PythonValidator::checkMatchValue(const ast::MatchValue &node, cursiv::Valid
       }
 }
 
+void PythonValidator::checkMatchSequence(const ast::MatchSequence &node, cursiv::ValidationAcceptor &accept) const {
+  bool seenStar = false;
+  for (const auto* item : node.items) {
+    if (const auto* star = cursiv::ast_cast<ast::MatchStar>(item)) {
+      if (seenStar)
+        accept.error(*star, "A sequence pattern can contain only one starred pattern.", "python.pattern");
+      seenStar = true;
+    }
+  }
+}
+
+void PythonValidator::checkMatchCase(const ast::MatchCase& node,
+                                     cursiv::ValidationAcceptor& accept) const {
+  using Bindings = std::unordered_map<std::string_view, const ast::Pattern*>;
+  const auto bind = [&](Bindings& names, std::string_view name, const ast::Pattern& pattern) {
+    if (!name.empty() && !names.try_emplace(name, &pattern).second)
+      accept.error(pattern, "A pattern cannot bind the same name twice.", "python.pattern-binding")
+          .range(accept.spanOfName(name, pattern));
+  };
+  const auto collect = [&](auto&& self, const ast::Pattern* pattern, Bindings& names) -> void {
+    if (const auto* capture = cursiv::ast_cast<ast::MatchCapture>(pattern)) {
+      bind(names, capture->name, *capture);
+    } else if (const auto* star = cursiv::ast_cast<ast::MatchStar>(pattern)) {
+      bind(names, star->name, *star);
+    } else if (const auto* alias = cursiv::ast_cast<ast::MatchAs>(pattern)) {
+      self(self, alias->pattern, names);
+      bind(names, alias->name, *alias);
+    } else if (const auto* sequence = cursiv::ast_cast<ast::MatchSequence>(pattern)) {
+      for (const auto* item : sequence->items) self(self, item, names);
+    } else if (const auto* mapping = cursiv::ast_cast<ast::MatchMapping>(pattern)) {
+      for (const auto* item : mapping->items)
+        if (item) self(self, item->value, names);
+      bind(names, mapping->rest, *mapping);
+    } else if (const auto* cls = cursiv::ast_cast<ast::MatchClass>(pattern)) {
+      for (const auto* item : cls->positional) self(self, item, names);
+      for (const auto* item : cls->keywords)
+        if (item) self(self, item->value, names);
+    } else if (const auto* choices = cursiv::ast_cast<ast::MatchOr>(pattern);
+               choices && !choices->patterns.empty()) {
+      Bindings first;
+      self(self, choices->patterns.front(), first);
+      for (std::size_t i = 1; i < choices->patterns.size(); ++i) {
+        const auto* alternative = choices->patterns[i];
+        if (!alternative) continue;
+        Bindings current;
+        self(self, alternative, current);
+        // Different Unicode spellings can represent the same Python name after NFKC.
+        const auto hasUnicodeDifference = [](const Bindings& from, const Bindings& to) {
+          return std::ranges::any_of(from, [&](const auto& entry) {
+            return !to.contains(entry.first) &&
+                   std::ranges::any_of(entry.first, [](unsigned char ch) { return ch >= 0x80; });
+          });
+        };
+        const bool different = std::ranges::any_of(current, [&](const auto& entry) {
+          return !first.contains(entry.first);
+        });
+        if (current.size() != first.size() ||
+            (different && !hasUnicodeDifference(current, first) &&
+             !hasUnicodeDifference(first, current)))
+          accept.error(*alternative, "All alternatives of an OR pattern must bind the same names.",
+                       "python.pattern-binding");
+      }
+      for (const auto& [name, origin] : first) bind(names, name, *origin);
+    }
+  };
+  Bindings names;
+  collect(collect, node.pattern, names);
+}
+
 void register_validation_checks(PythonCoreServices& services) {
   services.validator = std::make_unique<const PythonValidator>(services);
   using V = PythonValidator;
@@ -185,7 +256,9 @@ void register_validation_checks(PythonCoreServices& services) {
       cursiv::ValidationRegistry::makeValidationCheck<&V::checkTry>(v),
       cursiv::ValidationRegistry::makeValidationCheck<&V::checkCall>(v),
       cursiv::ValidationRegistry::makeValidationCheck<&V::checkExprStmt>(v),
-      cursiv::ValidationRegistry::makeValidationCheck<&V::checkMatchValue>(v)});
+      cursiv::ValidationRegistry::makeValidationCheck<&V::checkMatchValue>(v),
+      cursiv::ValidationRegistry::makeValidationCheck<&V::checkMatchSequence>(v),
+      cursiv::ValidationRegistry::makeValidationCheck<&V::checkMatchCase>(v)});
 }
 
 }  // namespace python

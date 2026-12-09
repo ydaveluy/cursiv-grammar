@@ -87,6 +87,20 @@ directive @custom on | FIELD | QUERY
 
 int main() {
   {
+    const auto language = cursiv::createLanguage<graphql::GraphqlCoreServices,
+        graphql::GraphqlSharedCoreServices, graphql::install_core_module>();
+    const auto& parser = *language.language.parser;
+    for (const std::string_view text : {"{ f(arg: \"\xff\") }", "{ f(arg: \"\"\"\xff\"\"\") }",
+                                       "#\xff\n{ f }"}) {
+      const auto result = parser.parse(text);
+      if (result.accepted && !result.cst().recovered() && result.diagnostics.empty())
+        return fail("GraphQL source contains an invalid UTF-8 byte");
+    }
+    const auto valid = parser.parse("# café\n{ f(arg: \"é\", block: \"\"\"é\"\"\") }");
+    if (!valid.accepted || valid.cst().recovered() || !valid.diagnostics.empty())
+      return fail("GraphQL source contains valid non-ASCII scalars");
+  }
+  {
     const auto audit_language =
         cursiv::createLanguage<graphql::GraphqlCoreServices,
                                 graphql::GraphqlSharedCoreServices,

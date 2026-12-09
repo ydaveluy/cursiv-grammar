@@ -12,6 +12,8 @@
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -45,6 +47,25 @@ int main() {
   const auto language = cursiv::createLanguage<
       solidity::SolidityCoreServices, solidity::SoliditySharedCoreServices,
       solidity::install_core_module>();
+  for (const auto source : {"pragma solidity /* ; */ ^0.8.20; contract C {}",
+                            "pragma solidity ^0.8.20 // ;\n; contract C {}"}) {
+    const auto parsed = language.language.parser->parse(source);
+    const auto* unit = parsed.valueAs<solidity::ast::SourceUnit>();
+    if (!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty() ||
+        !unit || unit->items.size() != 2)
+      return fail("semicolon inside a pragma comment ended the pragma");
+    const auto* pragma = cursiv::ast_cast<solidity::ast::PragmaDirective>(unit->items[0]);
+    if (!pragma || pragma->text.find(';') == std::string_view::npos ||
+        !cursiv::ast_cast<solidity::ast::ContractDefinition>(unit->items[1]))
+      return fail("pragma comment or the following contract was lost");
+  }
+  // Inputs found by fuzzing that once broke the parser.
+  for (const auto& file :
+       std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
+    cursiv::test::expectValidTree(
+        *language.language.parser,
+        cursiv::test::readFile(file.path().string()),
+        file.path().filename().string());
 
   for (const fs::path& path : files) {
     const std::string text = read_file(path);

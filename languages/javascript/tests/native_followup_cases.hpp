@@ -114,7 +114,13 @@ let x=1; x-->0; const n=08; const m=09.5;
   check(clean(arrowResult, "async newline arrow parses") && arrowProgram && arrowProgram->body.size() == 2 && arrow,
         "async initializer and following arrow remain separate");
   for (const auto source : {"#!/usr/bin/env node\nconst x=1;", "--> initial\nconst x=1;", "const x=1;\n --> line\nconst y=2;",
-                            "class C { a\nb }", "import * as local from 'm';", "tag`\\8`;", "class C { static constructor() {} static get constructor() {} }"}) {
+                            "class C { a\nb }", "import * as local from 'm';", "tag`\\8`;", "class C { static constructor() {} static get constructor() {} }",
+                            "const x = (a?.b)`c`;", "const x = a[b?.c]`d`;", "const x = tag`x`?.b;",
+                            "const x = a?.b;\n`c`;", "new A()?.b();", "new (a?.b)();",
+                            "new a[b?.c]();", "new (a?.b).C;",
+                            R"js(import data from "m" with {type:"json", "😀":"yes"};)js",
+                            "class C { get #x(){return 1;} set #x(v){} }",
+                            "class C { static { async function f(){await x; return 1;} } }"}) {
     const auto v = cursiv::test::validationHelper(language.language, source);
     check(clean(v.document->parseResult, source) && v.diagnostics.empty(), source);
   }
@@ -137,6 +143,16 @@ let x=1; x-->0; const n=08; const m=09.5;
       Invalid{"class C { async constructor() {} }", "javascript.constructor"},
       Invalid{"class C { constructor; }", "javascript.constructor"},
       Invalid{"class C { static prototype() {} }", "javascript.static-prototype"},
+      Invalid{"class C { #x; #x; }", "javascript.duplicate-private-name"},
+      Invalid{"const C = class { static get #x(){return 1;} set #x(v){} };",
+              "javascript.duplicate-private-name"},
+      Invalid{"class C { static { await x; } }", "javascript.static-block"},
+      Invalid{"class C { static { return; } }", "javascript.static-block"},
+      Invalid{R"js(import data from "m" with {type:"json", "t\u0079pe":"css"};)js",
+              "javascript.duplicate-import-attribute"},
+      Invalid{R"js(export * from "m" with {"😀":"a", "\uD83D\uDE00":"b"};)js",
+              "javascript.duplicate-import-attribute"},
+      Invalid{R"js(import "m" with {type:"\xGG"};)js", "javascript.import-attribute-escape"},
       Invalid{"import {'x'} from 'm';", "javascript.import-binding"}}) {
     const auto v = cursiv::test::validationHelper(language.language, c.source);
     bool code = false;
@@ -147,7 +163,9 @@ let x=1; x-->0; const n=08; const m=09.5;
                          "\n#!x\nlet a=1;", "\xEF\xBB\xBF#!x\nlet a=1;", "<![CDATA[x]]>",
                          R"js(var \u0030a=1;)js", R"js(var \u0020=1;)js", R"js(var \u{110000}=1;)js",
                          "function f(){new.foo;}", "import.foo;", R"js(function f(){new.\u0074arget;})js", R"js(import.\u006deta;)js",
-                         "const r=/a\u2028b/;", "const r=/[a\u2029]/;"}) {
+                         "const r=/a\u2028b/;", "const r=/[a\u2029]/;",
+                         "const x = a?.b`c`;", "const x = a?.b.c(d)`e${f}`;",
+                         "const x = a?.[b]?.()\n`c`;", "new a?.b();", "new a?.();", "new a?.[b];"}) {
     const auto r = language.language.parser->parse(bad);
     check(!r.accepted || r.cst().recovered() || !r.diagnostics.empty(), bad);
   }

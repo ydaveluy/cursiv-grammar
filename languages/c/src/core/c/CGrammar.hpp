@@ -64,17 +64,16 @@ struct C : cursiv::GrammarSpec {
                  option(INTEGERSUFFIX)> {};
   static constexpr auto EXPONENT = cr<"eE"> + option(cr<"+-">) + DecimalDigits;
   static constexpr auto HexExponent = cr<"pP"> + option(cr<"+-">) + DecimalDigits;
-  struct FLOAT_LIT : terminal<((((DecimalDigits + lit<"."> + option(DecimalDigits)) |
-                                 (lit<"."> + DecimalDigits)) +
-                                option(EXPONENT)) |
-                               (DecimalDigits + EXPONENT) |
-                               (lit<"0"> + cr<"xX"> +
-                                ((HexDigits + option(lit<"."> + option(HexDigits))) |
-                                 (lit<"."> + HexDigits)) +
-                                HexExponent)) +
-                              option(lit<"df"> | lit<"DF"> | lit<"dd"> |
-                                     lit<"DD"> | lit<"dl"> | lit<"DL"> |
-                                     cr<"flFL">)> {};
+  struct FLOAT_LIT
+      : terminal<(((((DecimalDigits + lit<"."> + option(DecimalDigits)) |
+                     (lit<"."> + DecimalDigits)) + option(EXPONENT)) |
+                    (DecimalDigits + EXPONENT)) +
+                   option(lit<"df"> | lit<"DF"> | lit<"dd"> | lit<"DD"> |
+                          lit<"dl"> | lit<"DL"> | cr<"flFL">)) |
+                 (lit<"0"> + cr<"xX"> +
+                  ((HexDigits + option(lit<"."> + option(HexDigits))) |
+                   (lit<"."> + HexDigits)) +
+                  HexExponent + option(cr<"flFL">))> {};
 
   struct CHAR_LIT : terminal<(option(lit<"u8"> | cr<"LuU">) + lit<"'"> +
                               some(ESCAPE | (!cr<R"('\r\n)"> + any)) + lit<"'">)> {};

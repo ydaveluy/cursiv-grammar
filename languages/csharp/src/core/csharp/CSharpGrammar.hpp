@@ -132,8 +132,9 @@ struct CSharp : cursiv::GrammarSpec {
                                   option(cr<"0-9a-fA-F">) +
                                   option(cr<"0-9a-fA-F">) +
                                   option(cr<"0-9a-fA-F">);
-  static constexpr auto UniEsc = (lit<"\\u"> + repeat<4>(cr<"0-9a-fA-F">)) |
-                                  (lit<"\\U"> + repeat<8>(cr<"0-9a-fA-F">));
+  static constexpr auto ShortUniEsc = lit<"\\u"> + repeat<4>(cr<"0-9a-fA-F">);
+  static constexpr auto UniEsc =
+      ShortUniEsc | (lit<"\\U"> + repeat<8>(cr<"0-9a-fA-F">));
   static constexpr auto AnyEsc = UniEsc | HexEsc | SimpleEsc;
 
   static constexpr auto DecRun = many(many(lit<"_">) + cr<"0-9">);
@@ -160,9 +161,12 @@ struct CSharp : cursiv::GrammarSpec {
                  (cr<"0-9"> + DecRun + RealSuffix) |
                  (cr<"0-9"> + DecRun + option(IntSuffix))> {};
 
-  struct CHAR : terminal<lit<"'"> +
-                         (AnyEsc | cr<"^'\\\r\n\u0085\u2028\u2029">)+lit<"'">> {
-  };
+  struct CHAR
+      : terminal<lit<"'"> +
+                 (SimpleEsc | HexEsc | ShortUniEsc |
+                  (lit<"\\U0000"> + repeat<4>(cr<"0-9a-fA-F">)) |
+                  cr<"^'\\\r\n\u0085\u2028\u2029\U00010000-\U0010FFFF">) +
+                 lit<"'">> {};
   struct STRING
       : terminal<lit<"\""> + many(AnyEsc | cr<"^\"\\\r\n\u0085\u2028\u2029">) +
                  lit<"\""> + option(Utf8Suffix)> {};

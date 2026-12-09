@@ -4,6 +4,8 @@
 #include "typedef_cases.hpp"
 #include "enum_cases.hpp"
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "pike/CoreServices.hpp"
@@ -91,6 +93,13 @@ int main() {
 
   if (!pike_typedef::run(language.language)) return 1;
   if (!pike_enum::run(language.language)) return 1;
+  // Inputs found by fuzzing that once broke the parser.
+  for (const auto& file :
+       std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
+    cursiv::test::expectValidTree(
+        *language.language.parser,
+        cursiv::test::readFile(file.path().string()),
+        file.path().filename().string());
 
   int status = 0;
 

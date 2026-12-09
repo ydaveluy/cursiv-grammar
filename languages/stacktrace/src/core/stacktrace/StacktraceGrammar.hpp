@@ -6,29 +6,51 @@
 namespace stacktrace {
 
 struct Stacktrace : cursiv::GrammarSpec {
-  struct HSP : terminal<some(cr<R"( \t\f)">)> {};
+  static constexpr auto horizontal = some(cr<R"( \t\f)">);
+  static constexpr auto javaWord = some(cr<R"(^.()/:@ \t\r\n\f)">);
+  static constexpr auto threadLabel =
+      lit<R"(Exception in thread ")"> + many(cr<R"(^"\r\n)">) + lit<"\"">;
+  static constexpr auto caption = lit<"Caused by:"> | lit<"Suppressed:">;
+  static constexpr auto namePart = javaWord + lit<".">;
+  static constexpr auto originPart = some(cr<R"(^/()\r\n)">) + lit<"/">;
+  static constexpr auto fileName = some(cr<R"(^():\r\n)">);
+  static constexpr auto circularStart = lit<"[CIRCULAR REFERENCE: ">;
+  static constexpr auto lineEnd = &(eol | eof);
+  static constexpr auto exceptionHead = option(threadLabel + horizontal) +
+      many(namePart) + javaWord + &(lit<":"> | eol | eof);
+  static constexpr auto frameLine = lit<"at"> + horizontal +
+      option(originPart + option(originPart | lit<"/">)) +
+      some(namePart) + option(javaWord) + lit<"("> + fileName +
+      option(lit<":"> + some(d)) + lit<")"> + lineEnd;
+  static constexpr auto ellipsisLine = lit<"..."> + horizontal + some(d) +
+      horizontal + lit<"more"> + lineEnd;
+  static constexpr auto nextLine =
+      exceptionHead | (option(horizontal) +
+          (frameLine | ellipsisLine | (caption + horizontal + (circularStart | exceptionHead))));
+  struct HSP : terminal<horizontal> {};
   struct EOL : terminal<eol> {};
-  struct JAVA_WORD : terminal<some(cr<R"(^.()/:@ \t\r\n\f)">)> {};
+  struct JAVA_WORD : terminal<javaWord> {};
   struct NUMBER : terminal<some(d)> {};
   // A named Java class loader may contain horizontal whitespace.
-  struct OriginPart : terminal<some(cr<R"(^/()\r\n)">) + lit<"/">> {};
+  struct OriginPart : terminal<originPart> {};
   struct Origin : rule<as<std::string_view>(
                       ref<OriginPart> + option(ref<OriginPart> | lit<"/">))> {};
-  struct FileName : terminal<some(cr<R"(^():\r\n)">)> {};
+  struct FileName : terminal<fileName> {};
   struct Message : terminal<as<[](std::string_view text) {
     text.remove_prefix(1);
     if (text.starts_with(' ')) text.remove_prefix(1);
     return text;
-  }>(lit<":"> + many(cr<R"(^\r\n)">))> {};
+  }>(lit<":"> + many(cr<R"(^\r\n)">) +
+     many(eol + !nextLine + !eof + many(cr<R"(^\r\n)">)))> {};
   struct Thread : terminal<as<[](std::string_view text) {
     return text.substr(21, text.size() - 22);
-  }>(lit<R"(Exception in thread ")"> + many(cr<R"(^"\r\n)">) + lit<"\"">)> {};
+  }>(threadLabel)> {};
   struct Circular : terminal<as<[](std::string_view text) {
     text.remove_prefix(21);
     if (text.ends_with(']')) text.remove_suffix(1);
     return text;
-  }>(lit<"[CIRCULAR REFERENCE: "> + many(cr<R"(^\r\n)">))> {};
-  struct Caption : terminal<lit<"Caused by:"> | lit<"Suppressed:">> {};
+  }>(circularStart + many(cr<R"(^\r\n)">))> {};
+  struct Caption : terminal<caption> {};
   struct QualifiedClass : rule<some(ref<JAVA_WORD>, lit<".">)> {};
   struct MessageLine
       : rule<option(assign<&ast::MessageLine::thread>(ref<Thread>) + ref<HSP>) +

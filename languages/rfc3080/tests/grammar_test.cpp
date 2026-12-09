@@ -16,6 +16,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <string_view>
 
 #include "cursiv/syntax-tree/AstNode.hpp"
 
@@ -51,6 +52,13 @@ static int audit_regression() {
     std::vector<cursiv::Diagnostic> diagnostics;
     language.language.documentValidator->validateDocument(*doc, diagnostics);
     if (diagnostics.empty()) return 1;
+  }
+  for (const std::string_view text : {"MSG\t0 0 . 0 1\r\nxEND\r\n",
+                                    " MSG 0 0 . 0 1\r\nxEND\r\n",
+                                    "MSG 0 0 . 0 1 \r\nxEND\r\n",
+                                    "MSG  0 0 . 0 1\r\nxEND\r\n"}) {
+    const auto r = language.language.parser->parse(text);
+    if (r.accepted && !r.cst().recovered() && r.diagnostics.empty()) return 1;
   }
   return 0;
 }

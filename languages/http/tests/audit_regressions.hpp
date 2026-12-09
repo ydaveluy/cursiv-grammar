@@ -32,10 +32,11 @@ inline bool run(const cursiv::Parser& parser) {
     const auto* message = result.valueAs<http::ast::Message>();
     check(message && message->status_line && message->status_line->status == "204" && message->status_line->reason.empty() && message->body.empty());
   }
-  {
-    const auto result = parse("GET / HTTP/01.01\r\nHost: a\r\n\r\n");
-    const auto* message = result.valueAs<http::ast::Message>();
-    check(message && message->request_line && message->request_line->version == "01.01" && !message->status_line);
+  for (const std::string_view text : {"GET / HTTP/01.01\r\nHost: a\r\n\r\n",
+                                     "HTTP/1.1 20 OK\r\n\r\n",
+                                     "HTTP/1.1 2000 OK\r\n\r\n"}) {
+    const auto result = parser.parse(text);
+    check(!result.accepted || result.cst().recovered() || !result.diagnostics.empty());
   }
   {
     const auto result = parse("GET /x%2f?a=1 HTTP/1.1\r\nHost: a\r\n\r\n");

@@ -19,6 +19,7 @@ inline bool run(const cookie::CookieCoreServices& services) {
   };
   const std::array cases = {
     Case{"a=b; c=d", {{"a","b"},{"c","d"}}},
+    Case{"a=\"b\"; c=d;", {{"a","b"},{"c","d"}}},
     Case{"a+b=one+two; Path=/x+y; Secure", {{"a+b","one+two"},{"Path","/x+y"},{"Secure",std::nullopt}}},
     Case{"id=; HttpOnly", {{"id",""},{"HttpOnly",std::nullopt}}},
     Case{"id=\"hello; world\"; SameSite=Lax", {{"id","hello; world"},{"SameSite","Lax"}}},
@@ -47,6 +48,11 @@ inline bool run(const cookie::CookieCoreServices& services) {
           pair->parent != doc)
         return false;
     }
+  }
+  for (const char* source : {"a=\"b\"c=d", "a=\"b\" c=d", "id=x; Secure HttpOnly"}) {
+    const auto parsed = services.parser->parse(source);
+    if (parsed.accepted && !parsed.cst().recovered() && parsed.diagnostics.empty())
+      return false;
   }
   for (const auto& test : std::array{
       std::pair{"na/me=1", "cookie.name"},

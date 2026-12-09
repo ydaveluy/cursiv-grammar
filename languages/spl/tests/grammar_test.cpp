@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/Check.hpp"
@@ -202,6 +203,13 @@ void corpus() {
 
 int main() {
   if (!audit_regressions::run()) return 1;
+  // Inputs found by fuzzing that once broke the parser.
+  for (const auto& file :
+       std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
+    cursiv::test::expectValidTree(
+        engine(),
+        cursiv::test::readFile(file.path().string()),
+        file.path().filename().string());
   accepted_texts();
   refused_texts();
   field_values();

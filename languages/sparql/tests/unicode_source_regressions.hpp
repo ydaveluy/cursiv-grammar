@@ -35,6 +35,7 @@ bool run(const Services& services) {
       {"substitution-before-ECHAR", "ASK { <urn:s> <urn:p> \"\\u005Cn\" }", "ASK { <urn:s> <urn:p> \"\\n\" }"},
       {"plain-escaped-backslash", "ASK { <urn:s> <urn:p> \"a\\\\b\" }", "ASK { <urn:s> <urn:p> \"a\\\\b\" }"},
       {"supplementary-bound", "ASK { <urn:s> <urn:p> \"\\U0010FFFF\" }", "ASK { <urn:s> <urn:p> \"􏿿\" }"},
+      {"raw-utf8", "# café\nASK { <urn:λ> <urn:p> \"😀\" }", "# café\nASK { <urn:λ> <urn:p> \"😀\" }"},
   };
   for (const auto& c : positives) {
     const std::string source(c.source);
@@ -84,6 +85,9 @@ bool run(const Services& services) {
       {"IRI-NUL", "ASK { <urn:a\\u0000b> <urn:p> <urn:o> }"},
       {"out-of-range", "ASK { <urn:s> <urn:p> \"\\U00110000\" }"},
       {"surrogate", "ASK { <urn:s> <urn:p> \"\\uD800\" }"},
+      {"invalid-string-octet", "ASK { <urn:s> <urn:p> \"\xff\" }"},
+      {"invalid-iri-octet", "ASK { <urn:\xff> <urn:p> <urn:o> }"},
+      {"invalid-comment-octet", "# \xff\nASK {}"},
   };
   for (const auto& c : negatives) {
     const auto parsed = services.parser->parse(c.source);

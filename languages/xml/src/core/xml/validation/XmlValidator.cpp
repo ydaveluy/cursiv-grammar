@@ -1,10 +1,14 @@
 #include "xml/validation/XmlValidator.hpp"
 
+#include <algorithm>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <unordered_set>
+#include <vector>
 
 #include "cursiv/validation/ValidationRegistry.hpp"
+#include "cursiv/workspace/Document.hpp"
 #include "xml/CoreServices.hpp"
 
 namespace xml {
@@ -63,6 +67,91 @@ void XmlValidator::checkDeclaration(
   }
 }
 
+void XmlValidator::checkEntityReferences(
+    const ast::Document& doc, cursiv::ValidationAcceptor& accept) const {
+  const auto* document = doc.getDocument();
+  if (!document || !doc.root || document->parseResult.cst().recovered()) return;
+  const auto source = document->textDocument().getText();
+  constexpr std::string_view space = " \t\r\n";
+  const auto trim = [&](std::string_view text) {
+    return text.substr(std::min(text.find_first_not_of(space), text.size()));
+  };
+  std::unordered_set<std::string_view> names{"amp", "lt", "gt", "apos", "quot"};
+  bool undeclaredMayBeExternal = false;
+  for (auto dtd : doc.doctypes) {
+    if (!dtd.starts_with("<!DOCTYPE")) continue;
+    dtd = trim(dtd.substr(9));
+    dtd = trim(dtd.substr(std::min(dtd.find_first_of(" \t\r\n[>"), dtd.size())));
+    undeclaredMayBeExternal |= dtd.starts_with("SYSTEM") || dtd.starts_with("PUBLIC");
+    // Keep internal general declarations and notice unexpanded parameter references.
+    while (!dtd.empty()) {
+      const auto skip = [&](std::size_t prefix, std::string_view end) {
+        const auto at = dtd.find(end, prefix);
+        dtd.remove_prefix(at == dtd.npos ? dtd.size() : at + end.size());
+      };
+      if (dtd.starts_with("<!--")) {
+        skip(4, "-->");
+      } else if (dtd.starts_with("<?")) {
+        skip(2, "?>");
+      } else if (dtd.front() == '\'' || dtd.front() == '"') {
+        skip(1, dtd.substr(0, 1));
+      } else if (dtd.starts_with("<!ENTITY") && dtd.size() > 8 &&
+                 space.find(dtd[8]) != space.npos) {
+        dtd = trim(dtd.substr(8));
+        const auto end = dtd.find_first_of(space);
+        if (end != dtd.npos && end != 0 && !dtd.starts_with('%')) {
+          const auto value = trim(dtd.substr(end));
+          if (value.starts_with('\'') || value.starts_with('"') ||
+              value.starts_with("SYSTEM") || value.starts_with("PUBLIC"))
+            names.insert(dtd.substr(0, end));
+        }
+      } else {
+        if (dtd.starts_with('%')) {
+          const auto end = dtd.find_first_of(" \t\r\n;[]<>%'\"", 1);
+          undeclaredMayBeExternal |= end != dtd.npos && end > 1 && dtd[end] == ';';
+        }
+        dtd.remove_prefix(1);
+      }
+    }
+  }
+  if (undeclaredMayBeExternal) {
+    bool standalone = false;
+    if (doc.declaration)
+      for (const auto* attribute : doc.declaration->attributes)
+        standalone |= attribute->name == "standalone" && attribute->value == "yes";
+    if (!standalone) return;
+  }
+
+  const auto check = [&](std::string_view text) {
+    for (auto at = text.find('&'); at != text.npos;) {
+      const auto end = text.find(';', at + 1);
+      if (end == text.npos) break;
+      const auto name = text.substr(at + 1, end - at - 1);
+      if (!name.starts_with('#') && !names.contains(name)) {
+        const auto begin = static_cast<cursiv::TextOffset>(text.data() - source.data() + at);
+        const auto past = static_cast<cursiv::TextOffset>(text.data() - source.data() + end + 1);
+        accept.error(cursiv::TextRange{begin, past}, "Undeclared XML entity.",
+                     "xml.undeclared-entity");
+      }
+      at = text.find('&', end + 1);
+    }
+  };
+  std::vector<const ast::Element*> pending{doc.root};
+  while (!pending.empty()) {
+    const auto* element = pending.back();
+    pending.pop_back();
+    for (const auto* attribute : element->attributes) check(attribute->value);
+    for (const auto& child : element->children) {
+      if (const auto* nested = std::get_if<ast::Element*>(&child)) {
+        if (*nested) pending.push_back(*nested);
+      } else if (const auto text = std::get<std::string_view>(child); text.starts_with('&')) {
+        const auto offset = static_cast<std::size_t>(text.data() - source.data());
+        if (offset < 9 || source.substr(offset - 9, 9) != "<![CDATA[") check(text);
+      }
+    }
+  }
+}
+
 void register_validation_checks(XmlCoreServices& services) {
   using V = XmlValidator;
   services.validator = std::make_unique<const V>(services);
@@ -73,7 +162,9 @@ void register_validation_checks(XmlCoreServices& services) {
        cursiv::ValidationRegistry::makeValidationCheck<
           &V::checkUniqueAttributes>(validator),
        cursiv::ValidationRegistry::makeValidationCheck<
-          &V::checkDeclaration>(validator)});
+          &V::checkDeclaration>(validator),
+       cursiv::ValidationRegistry::makeValidationCheck<
+          &V::checkEntityReferences>(validator)});
 }
 
 }  // namespace xml

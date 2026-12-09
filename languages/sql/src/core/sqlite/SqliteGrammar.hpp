@@ -45,6 +45,17 @@ inline constexpr auto unquote_blob = [](std::string_view t) {
   return t.substr(2, t.size() - 3);
 };
 
+inline constexpr auto numeric_value = [](std::string_view text)
+    -> cursiv::ConversionResult<std::string_view> {
+  if (text.starts_with("0x") || text.starts_with("0X")) {
+    unsigned digits = 0;
+    for (auto i = text.find_first_not_of("0_", 2); i < text.size(); ++i)
+      if (text[i] != '_' && ++digits > 16)
+        return cursiv::ConversionResult<std::string_view>::err("Hexadecimal literal is too large.");
+  }
+  return cursiv::ConversionResult<std::string_view>::ok(text);
+};
+
 struct Sqlite : cursiv::GrammarSpec {
   // -- forward declarations: the expression/select/DDL grammar is one large
   // mutually-recursive tangle (an expr can hold a subquery, a select can hold
@@ -176,7 +187,7 @@ struct Sqlite : cursiv::GrammarSpec {
   static constexpr auto HexDigits =
       some(cr<"0-9A-Fa-f">) + many(lit<"_"> + some(cr<"0-9A-Fa-f">));
   struct NUMERIC_LITERAL
-      : terminal<as<std::string_view>(
+      : terminal<as<numeric_value>(
             ((((Digits + option(lit<"."> + option(Digits))) |
                (lit<"."> + Digits)) +
               option((lit<"e"> | lit<"E">) + option(cr<"+-">) + Digits)) |

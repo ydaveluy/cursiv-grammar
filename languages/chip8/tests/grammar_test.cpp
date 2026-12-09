@@ -1,9 +1,11 @@
 // The chip8 grammar end to end: every example parses clean and builds a
 // Program of Instruction nodes.
 
+#include <filesystem>
 #include <memory>
 #include <string>
 
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
@@ -93,6 +95,13 @@ void jump_register_is_one_token() {
 }  // namespace
 
 int main() {
+  // Inputs found by fuzzing that once broke the parser.
+  for (const auto& file :
+       std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
+    cursiv::test::expectValidTree(
+        engine(),
+        cursiv::test::readFile(file.path().string()),
+        file.path().filename().string());
   every_example_parses_clean();
   every_opcode_is_covered();
   jump_register_is_one_token();

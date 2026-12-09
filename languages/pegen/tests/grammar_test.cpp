@@ -1,12 +1,15 @@
 // The smoke test of the language: parse every document in example/ the way a
 // workspace does, and check each tree.
 
+#include <filesystem>
 #include <cstdio>
 #include "layout_cases.hpp"
 #include <fstream>
 #include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -41,6 +44,13 @@ int main() {
   const auto language = cursiv::createLanguage<
       pegen::PegenCoreServices, pegen::PegenSharedCoreServices,
       pegen::install_core_module>();
+  // Inputs found by fuzzing that once broke the parser.
+  for (const auto& file :
+       std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
+    cursiv::test::expectValidTree(
+        *language.language.parser,
+        cursiv::test::readFile(file.path().string()),
+        file.path().filename().string());
 
   for (const char* path : kExamples) {
     std::ifstream file(path);

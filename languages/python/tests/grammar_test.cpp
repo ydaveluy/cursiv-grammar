@@ -67,7 +67,13 @@ static int audit_regression() {
            "try: pass\nexcept*: pass\n", "try: pass\nexcept: pass\nexcept A: pass\n",
            "f(a=1,a=2)\n", "*a\n", "x=\"\\x1\"\n", "x=\"\\u123\"\n",
            "x=\"\\U00110000\"\n", "match x:\n case f\"hi\": pass\n",
-           "match x:\n case t\"hi\": pass\n"})
+           "match x:\n case t\"hi\": pass\n",
+           "match x:\n case [*a,*b]: pass\n", "match x:\n case (*a,*_): pass\n",
+           "match x:\n case *a,*b: pass\n",
+           "match x:\n case [a]|[b]: pass\n",
+           "match x:\n case [a, a]: pass\n",
+           "match x:\n case {'a': P(a), **a}: pass\n",
+           "match x:\n case [x] as x: pass\n"})
     if (cursiv::test::validationHelper(language.language, source).diagnostics.empty()) {
       std::fprintf(stderr, "python: native-invalid static form undiagnosed: %s\n", source);
       return 1;
@@ -78,6 +84,10 @@ static int audit_regression() {
            "x=b\"a\" br\"b\"\n", "x=\"\\uD800\"\n", "x=\"\\U0010FFFF\"\n",
            "x=\"\\q\"\n", "x=f\"{1+\n2}\"\n", "x=[a:=1]\n",
            "match a:=1:\n case 1: pass\n", "   # c\nx=1\n",
+           "match x:\n case [*a,[*b]]: pass\n", "match x:\n case (1,*_): pass\n",
+           "match x:\n case [a,b]|P(x=b,y=a): pass\n",
+           "match x:\n case ([a]|P(a), [b] as whole): pass\n",
+           "match x:\n case [a]|[𝑎]: pass\n",
            "\n\n# a\n  # b\n\n\t# c\nx=1\n"})
     if (!cursiv::test::validationHelper(language.language, source).diagnostics.empty()) {
       std::fprintf(stderr, "python: native-valid control diagnosed: %s\n", source);

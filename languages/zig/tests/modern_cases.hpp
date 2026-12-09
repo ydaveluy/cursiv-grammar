@@ -178,6 +178,11 @@ const x = 1;
   };
   validate("const T = struct { a: u8, const A = 1; b: u8, };", "zig.field-order", 1);
   validate("const T = enum { x, x };", "zig.duplicate-field", 2);
+  validate("const A = struct {\n a: i32, /// doc\n b: i32,\n};",
+           "zig.doc-comment-line", 1);
+  validate("/// head\nconst A = struct { //! container\n a: i32,\n"
+           " /// field\n b: i32, // ordinary\n};",
+           "zig.doc-comment-line", 0);
   for (auto number : {"0b102", "1__2", "0x_1", "1e+", "01", "0X1"})
     validate("const x = " + std::string(number) + ";", "zig.number", 1);
   for (auto number : {"0", "0xff.p10", "0x1.fp-2", "1.25e+2", "0b10_10"})

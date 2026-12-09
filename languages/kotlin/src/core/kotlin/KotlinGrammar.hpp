@@ -71,13 +71,10 @@ struct Kotlin : cursiv::GrammarSpec {
   // =======
 
   static constexpr auto Letter = uc::L | uc::Nl;
-  // Simplified from the source's underscore-position tracking (an
-  // underscore is accepted anywhere after the first digit, not only between
-  // two digits) and its leading-zero exclusion: both are over-acceptance.
-  // The first character must be a real digit -- `1._foo()` (a member access
-  // starting with `_`) would otherwise lex as `1.` `_` `foo()`, a malformed
-  // float literal `1._` swallowing the `_` a real identifier needed.
-  static constexpr auto Digits = d + many(d | lit<"_">);
+  template <auto Digit>
+  static constexpr auto DigitTail = many(many(lit<"_">) + Digit);
+  static constexpr auto Digits = d + DigitTail<d>;
+  static constexpr auto DecimalInteger = lit<"0"> | (cr<"1-9"> + DigitTail<d>);
   static constexpr auto ExponentPart = cr<"eE"> + option(cr<"+-">) + Digits;
   // A terminal's body reaches the lexer only through literals, ranges,
   // sequences, choices and repetitions -- never a `ref<>` to another
@@ -85,16 +82,20 @@ struct Kotlin : cursiv::GrammarSpec {
   static constexpr auto DoubleBody =
       (option(Digits) + lit<"."> + Digits + option(ExponentPart)) |
       (Digits + ExponentPart);
+  static constexpr auto HexDigit = cr<"0-9a-fA-F">;
+  static constexpr auto BinDigit = cr<"01">;
   static constexpr auto HexBody =
-      lit<"0"> + cr<"xX"> + some(cr<"0-9a-fA-F_">);
-  static constexpr auto BinBody = lit<"0"> + cr<"bB"> + some(cr<"01_">);
+      lit<"0"> + cr<"xX"> + HexDigit + DigitTail<HexDigit>;
+  static constexpr auto BinBody =
+      lit<"0"> + cr<"bB"> + BinDigit + DigitTail<BinDigit>;
 
-  struct DoubleLiteral : terminal<DoubleBody> {};
-  struct FloatLiteral : terminal<(DoubleBody | Digits) + cr<"fF">> {};
-  static constexpr auto IntegerSuffix = option(cr<"uU">) + option(cr<"lL">);
-  struct IntegerLiteral : terminal<Digits + IntegerSuffix> {};
-  struct HexLiteral : terminal<HexBody + IntegerSuffix> {};
-  struct BinLiteral : terminal<BinBody + IntegerSuffix> {};
+  static constexpr auto NumberEnd = !cr<"0-9_">;
+  struct DoubleLiteral : terminal<DoubleBody + NumberEnd> {};
+  struct FloatLiteral : terminal<(DoubleBody | Digits) + cr<"fF"> + NumberEnd> {};
+  static constexpr auto IntegerSuffix = option(cr<"uU">) + option(lit<"L">);
+  struct IntegerLiteral : terminal<DecimalInteger + IntegerSuffix + NumberEnd> {};
+  struct HexLiteral : terminal<HexBody + IntegerSuffix + NumberEnd> {};
+  struct BinLiteral : terminal<BinBody + IntegerSuffix + NumberEnd> {};
   struct BooleanLiteral : terminal<kw<"true"> | kw<"false">> {};
   struct NullLiteral : terminal<kw<"null">> {};
 
@@ -690,6 +691,10 @@ struct Kotlin : cursiv::GrammarSpec {
              ref<WhileExpr> | ref<DoWhileExpr> | ref<ReturnExpr> |
              ref<ThrowExpr>> {};
 
+  static constexpr auto CallableReferenceTarget =
+      flag<&ast::CallableReferenceExpr::isClass>(kw<"class">) |
+      assign<&ast::CallableReferenceExpr::name>(ref<SimpleIdentifier>);
+
   struct CallableReferenceExpr
       : rule<create<ast::CallableReferenceExpr>(
             (option(assign<&ast::CallableReferenceExpr::receiverType>(
@@ -697,14 +702,10 @@ struct Kotlin : cursiv::GrammarSpec {
                     many(lit<"?">)) +
              (flag<&ast::CallableReferenceExpr::safe>(lit<"?::">) |
               lit<"::">) +
-             (flag<&ast::CallableReferenceExpr::isClass>(kw<"class">) |
-              assign<&ast::CallableReferenceExpr::name>(ref<DottedName>))) |
+             CallableReferenceTarget) |
             (flag<&ast::CallableReferenceExpr::isThisReceiver>(
                  kw<"this">) +
-             lit<"::"> +
-             (flag<&ast::CallableReferenceExpr::isClass>(kw<"class">) |
-              assign<&ast::CallableReferenceExpr::name>(
-                  ref<SimpleIdentifier>))))> {};
+             lit<"::"> + CallableReferenceTarget))> {};
 
   static constexpr auto ArgumentsCallBody =
       call_arguments_body<&ast::CallExpr::typeArguments,
@@ -735,7 +736,10 @@ struct Kotlin : cursiv::GrammarSpec {
                        (assign<&ast::MemberExpr::member>(
                             ref<SimpleIdentifier>) |
                         assign<&ast::MemberExpr::memberExpr>(
-                            ref<MemberRhsExpr>)))) +
+                            ref<MemberRhsExpr>))) |
+                   nest<ast::CallableReferenceExpr,
+                        &ast::CallableReferenceExpr::receiver>(
+                       lit<"::"> + CallableReferenceTarget)) +
                   option(LambdasCall)) |
                  nest<ast::CallExpr, &ast::CallExpr::callee>(
                      ArgumentsCallBody))> {};
@@ -816,6 +820,7 @@ struct Kotlin : cursiv::GrammarSpec {
   struct WhenEntryRule
       : rule<create<ast::WhenEntry>(
             (some(append<&ast::WhenEntry::conditions>(ref<WhenConditionExpr>), lit<",">) +
+             option(lit<",">) +
              option(kw<"if"> +
                     assign<&ast::WhenEntry::guard>(ref<Expression>)) +
              lit<"->"> + assign<&ast::WhenEntry::body>(ControlBody) +

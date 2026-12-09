@@ -4,12 +4,15 @@
 // parses clean and builds a Document whose root is an Element. The exit
 // code is the verdict.
 
+#include <filesystem>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -73,6 +76,13 @@ int main() {
       xml::XmlCoreServices, xml::XmlSharedCoreServices,
       xml::install_core_module>();
   if (!xml_dtd_islands::run(*language.language.parser)) return 1;
+  // Inputs found by fuzzing that once broke the parser.
+  for (const auto& file :
+       std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
+    cursiv::test::expectValidTree(
+        *language.language.parser,
+        cursiv::test::readFile(file.path().string()),
+        file.path().filename().string());
 
   bool ok = true;
   for (const char* name : kExamples) {

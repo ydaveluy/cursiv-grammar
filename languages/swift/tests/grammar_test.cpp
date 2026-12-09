@@ -11,6 +11,8 @@
 #include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -116,6 +118,27 @@ int main() {
       swift::SwiftCoreServices,
       swift::SwiftSharedCoreServices,
       swift::install_core_module>();
+  for (const auto source : {"let class = 1", "func return() {}",
+                            "struct while {}", "let (ok, let) = (1, 2)"}) {
+    const auto parsed = language.language.parser->parse(source);
+    if (parsed.accepted && !parsed.cst().recovered() && parsed.diagnostics.empty())
+      return fail(std::string("reserved name accepted in ") + source);
+  }
+  for (const auto source : {"let `class` = 1\nlet value = `class`",
+                            "let actor = 1\nlet value = actor",
+                            "struct Box { let `class`: Int }\nlet x = box.class",
+                            "func f(in x: Int) {}\nf(in: 1)"}) {
+    const auto parsed = language.language.parser->parse(source);
+    if (!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty())
+      return fail(std::string("valid identifier rejected in ") + source);
+  }
+  // Inputs found by fuzzing that once broke the parser.
+  for (const auto& file :
+       std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
+    cursiv::test::expectValidTree(
+        *language.language.parser,
+        cursiv::test::readFile(file.path().string()),
+        file.path().filename().string());
 
   {
     const auto parsed = language.language.parser->parse(

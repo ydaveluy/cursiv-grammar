@@ -33,6 +33,22 @@ int main() {
       cpp::install_core_module>();
   if (!cpp_attribute_cases::run(*language.language.parser)) return 1;
   {
+    const auto result = language.language.parser->parse(
+        "auto x = [v(42), w{43}, u = 44]{ return v + w + u; };");
+    const cpp::ast::LambdaExpr* lambda = nullptr;
+    for (const auto* node : result.nodes())
+      if (const auto* expr = cursiv::ast_cast<cpp::ast::LambdaExpr>(node))
+        lambda = expr;
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty() || !lambda || lambda->captures.size() != 3)
+      return fail("lambda capture initializers did not parse");
+    const auto* capture = lambda->captures[0];
+    const auto* value = cursiv::ast_cast<cpp::ast::IntLit>(capture->init);
+    if (capture->name != "v" || !value || value->text != "42" ||
+        !lambda->captures[1]->init || !lambda->captures[2]->init)
+      return fail("lambda capture initializer AST");
+  }
+  {
     auto checked = cursiv::test::validationHelper(
         language.language, "[[v::tokens(const, class, return, if)]] int n;");
     const bool ok = checked.diagnostics.empty();
@@ -354,6 +370,39 @@ struct A { virtual void f() = 1; };
     if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty())
       return fail("native digraph, attribute or C++14 identifier syntax");
   }
+  const auto templates = [&](std::string_view source) {
+    const auto result = language.language.parser->parse(source);
+    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty())
+      return -1;
+    int count = 0;
+    for (const auto* node : result.nodes())
+      count += cursiv::ast_cast<cpp::ast::TemplateId>(node) != nullptr;
+    return count;
+  };
+  // The first '>' outside brackets closes a template argument list.
+  for (const auto source : {
+           "S<a == b> x;", "S<a != b> x;", "S<a & b> x;", "S<a ^ b> x;", "S<a | b> x;",
+           "S<a && b> x;", "S<a || b> x;", "A<1 xor 2> a;", "S<a && b + 1> x;",
+           "S<c ? 1 : a == b> x;", "void f() { S<a << 1 == b> x; }",
+           "std::vector<std::enable_if_t<a == b>> v;",
+           "bool v = std::integral_constant<bool, a && b>();",
+           "auto v = std::integral_constant<bool, a == b>{};",
+           "template<class T, std::enable_if_t<A<T>::v && B<T>::v>* = nullptr> void f();"})
+    if (templates(source) <= 0) return fail(std::string("template argument: ") + source);
+  // A '>' followed by an operand stays a comparison.
+  for (const auto source : {
+           "bool v = x < 0 || x > (w - 1);", "bool v = x < 0 || x > -1;",
+           "bool v = i < n && j > *p;", "bool v = i < n && j > &k;",
+           "bool v = i < n || j > ++k;", "bool v = x < lo || x > hi;",
+           "void f() { if (x < 0 || x > (w - 1)) {} }"})
+    if (templates(source) != 0) return fail(std::string("comparison: ") + source);
+  // No bare '>' belongs to a template argument or a parameter default.
+  if (templates("void f(vector<A> a, vector <B> b);") != 2)
+    return fail("two parameters with template types");
+  for (const auto source : {"template<bool B = a && b> struct S {};",
+                            "template<int N = a == b> struct S {};",
+                            "template<bool = a || b> struct S;"})
+    if (templates(source) != 0) return fail(std::string("parameter default: ") + source);
 
   std::printf("cpp: %d examples parse\n", seen);
   return 0;

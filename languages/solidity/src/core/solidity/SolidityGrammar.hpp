@@ -148,9 +148,10 @@ struct Solidity : cursiv::GrammarSpec {
   struct UnicodeStringLit;
   struct UncheckedBlock;
 
-  // A pragma's payload is any run of bytes that is not `;`, scanned raw:
-  // solc parses only a subset of it, so this grammar does not either.
-  struct PRAGMA_BODY : terminal<some(cr<"^;">)> {};
+  // Only an unquoted semicolon outside a comment ends the pragma.
+  struct PRAGMA_BODY
+      : terminal<some(ref<SL_COMMENT> | ref<ML_COMMENT> | ref<STRING_LIT> |
+                      (!lit<"//"> + !lit<"/*"> + cr<"^;'\"">))> {};
 
   struct PragmaDirective
       : rule<create<ast::PragmaDirective>(

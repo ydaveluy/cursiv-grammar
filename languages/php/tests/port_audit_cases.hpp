@@ -309,6 +309,14 @@ inline bool run(const cursiv::Parser& parser) {
     check(r.accepted && !r.cst().recovered() && r.diagnostics.empty() && d && d->items.size() == 1 &&
           as<ast::PhpBlock>(d->items[0]), "EOF owns trailing PHP whitespace and comments");
   }
+  for (const auto source : {"<?php echo 1", "<?php echo 1 // comment\n", "<?= 1"}) {
+    const auto r = parser.parse(source);
+    check(!r.accepted || r.cst().recovered() || !r.diagnostics.empty(), source);
+  }
+  for (const auto source : {"<?php echo 1;", "<?php echo 1 ?>", "<?php echo 1 ?>text<?php echo 2;"}) {
+    const auto r = parser.parse(source);
+    check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(), source);
+  }
   {
     const std::string source = "  <?= 1 ?>\n";
     const auto r = parser.parse(source);

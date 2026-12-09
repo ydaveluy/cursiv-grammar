@@ -10,6 +10,20 @@
 namespace audit_regressions {
 inline bool run() {
   auto parser = stacktrace::generated::Stacktrace::createParser();
+  {
+    const auto result = parser->parse(
+        "java.lang.IllegalArgumentException: first line\ncontinuation line\n"
+        "\nat startup\n... no further details\nCaused by: network is unavailable\n"
+        "\tat Demo.main(Demo.java:1)\n"
+        "Caused by: java.io.IOException: inner failure\nmore details\n");
+    const auto* root = result.valueAs<stacktrace::ast::StackTrace>();
+    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty() ||
+        !root || root->messages.size() != 1 || root->frames.size() != 1 ||
+        root->sections.size() != 1 || !root->sections[0]->message ||
+        root->messages[0]->message != "first line\ncontinuation line\n\nat startup\n"
+          "... no further details\nCaused by: network is unavailable" ||
+        root->sections[0]->message->message != "inner failure\nmore details") return false;
+  }
   for (const auto* origin : {"space loader//", "space loader/mod.name@1.0/"}) {
     const std::string source = std::string("java.lang.RuntimeException: message\n\tat ") +
         origin + "demo.Main.run(Main.java:9)\n";

@@ -1,4 +1,4 @@
-// Checks that combine AST fields or validate numeric spelling.
+// Checks that use the parsed tree or source positions.
 #pragma once
 
 #include "cursiv/services/DefaultCoreService.hpp"
@@ -19,6 +19,8 @@ class ZigValidator final : public cursiv::DefaultCoreService {
                      cursiv::ValidationAcceptor& accept) const;
   void checkNumber(const ast::NumberLiteral& number,
                    cursiv::ValidationAcceptor& accept) const;
+  void checkDocComments(const ast::ContainerMembers& members,
+                        cursiv::ValidationAcceptor& accept) const;
 };
 
 struct ZigCoreServices;

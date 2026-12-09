@@ -1,5 +1,6 @@
 #include "java/validation/JavaValidator.hpp"
 
+#include <algorithm>
 #include <memory>
 
 #include "cursiv/validation/ValidationRegistry.hpp"
@@ -21,7 +22,15 @@ void check_params(const Params& params, cursiv::ValidationAcceptor& accept) {
 } // namespace
 
 void JavaValidator::checkMethod(const ast::MethodDecl& n,
-                                cursiv::ValidationAcceptor& a) const { check_params(n.params, a); }
+                                cursiv::ValidationAcceptor& a) const {
+  check_params(n.params, a);
+  if (std::ranges::find(n.modifiers, "static") == n.modifiers.end()) return;
+  for (const auto* parameter : n.params) {
+    if (parameter && parameter->isReceiver)
+      a.error(*parameter, "A static method cannot declare a receiver parameter.",
+              "java.static-receiver");
+  }
+}
 void JavaValidator::checkConstructor(const ast::ConstructorDecl& n,
                                      cursiv::ValidationAcceptor& a) const { check_params(n.params, a); }
 void JavaValidator::checkLambda(const ast::LambdaExpr& n,

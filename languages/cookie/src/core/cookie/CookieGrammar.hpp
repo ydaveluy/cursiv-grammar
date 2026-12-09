@@ -35,7 +35,8 @@ struct Cookie : cursiv::GrammarSpec {
 
   struct Doc
       : rule<create<ast::Document> +
-             many(append<&ast::Document::pairs>(ref<Pair>) + option(lit<";">)) +
+             option(some(append<&ast::Document::pairs>(ref<Pair>), lit<";">) +
+                    option(lit<";">)) +
              eof> {};
 
   using entry = Doc;

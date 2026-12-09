@@ -2,6 +2,7 @@
 // builds a Program.
 
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <sstream>
@@ -9,6 +10,8 @@
 #include <vector>
 
 #include "audit_regressions.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -39,6 +42,13 @@ int main() {
                               datalog::DatalogSharedCoreServices,
                               datalog::install_core_module>();
   if (datalog_regressions(language.language)) return 1;
+  // Inputs found by fuzzing that once broke the parser.
+  for (const auto& file :
+       std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
+    cursiv::test::expectValidTree(
+        *language.language.parser,
+        cursiv::test::readFile(file.path().string()),
+        file.path().filename().string());
 
   for (const std::string& path : split(CURSIV_SAMPLES, ',')) {
     std::ifstream file(path);

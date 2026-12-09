@@ -2,12 +2,14 @@
 // document declares -- object and array separators (comma or newline),
 // unquoted/digit/keyword keys, raw and escaped strings, comments.
 
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <variant>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
@@ -263,6 +265,13 @@ void native_semantics() {
 }  // namespace
 
 int main() {
+  // Inputs found by fuzzing that once broke the parser.
+  for (const auto& file :
+       std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
+    cursiv::test::expectValidTree(
+        engine(),
+        cursiv::test::readFile(file.path().string()),
+        file.path().filename().string());
   corpus_parses_clean();
   basic_document();
   nested_document();

@@ -51,7 +51,13 @@ inline bool run() {
     const char *source;
     std::string_view value;
   };
+  for (const char* source : {"v=\"\xff\"", "v='\xff'", "v=\"\"\"\xff\"\"\"",
+                             "v='''\xed\xa0\x80'''", "v=\"\\\xff\"",
+                             "\"\xff\"=1"})
+    check(!clean(language.language.parser->parse(source)),
+          "malformed UTF-8 is rejected in every string form");
   for (const auto &c : {
+           StringCase{"v = 'café 😀'\n", "café 😀"},
            StringCase{"v = \"a\\nb\\t\\\"\\\\\\b\\f\\r\"\n",
                       std::string_view{"a\nb\t\"\\\b\f\r", 9}}, // basic_escapes
            StringCase{"v = \"\\u0061\\U0001F600\"\n",
@@ -201,12 +207,16 @@ inline bool run() {
   for (const char *source :
        {"a.b=1\na.c=2\n", "[a.b]\nx=1\n[a]\ny=2\n",
         "[[a]]\nx=1\n[a.b]\ny=1\n[[a]]\nx=2\n[a.b]\ny=2\n", "v={a.b=1,a.c=2}\n",
-        "\"a.b\"=1\na.b=2\n", "\"\"=1\n", "true=1\n123=2\n1979-05-27=3\n"}) {
+        "\"a.b\"=1\na.b=2\n", "\"\"=1\n", "true=1\n123=2\n1979-05-27=3\n",
+        "event = 1990-12-31T23:59:60Z\n", "event = 1991-01-01T00:59:60+01:00\n"}) {
     const auto r = language.language.parser->parse(source);
     check(clean(r) && cursiv::test::validationHelper(language.language, source)
                           .diagnostics.empty(),
           "valid dotted/quoted/array-table namespaces");
   }
+  for (const auto* source : {"[ [a]]\nx=1\n", "[[a] ]\nx=1\n"})
+    check(!clean(language.language.parser->parse(source)),
+          "array-table brackets must be adjacent");
   for (const char *source : {"a=1\na=2\n",
                              "a=1\n\"\\u0061\"=2\n",
                              "a=1\na.b=2\n",
@@ -218,6 +228,7 @@ inline bool run() {
                              "v=2023-02-29\n",
                              "v=2024-13-01\n",
                              "v=25:00:00\n",
+                             "v=1990-12-31T23:58:60Z\n",
                              "v=2024-02-29T23:59:59+24:00\n",
                              "v=9223372036854775808\n",
                              "v=0xffff_ffff_ffff_ffff\n",

@@ -66,9 +66,9 @@ struct Html : cursiv::GrammarSpec {
   static constexpr auto StyleOpen =
       lit<"<"> + ikw<"style"> + &RawTagBoundary + RawTagTail;
   static constexpr auto ScriptClose =
-      (lit<"</"> + ikw<"script"> + &RawTagBoundary + RawTagTail) | lit<"</>">;
+      lit<"</"> + ikw<"script"> + &RawTagBoundary + RawTagTail;
   static constexpr auto StyleClose =
-      (lit<"</"> + ikw<"style"> + &RawTagBoundary + RawTagTail) | lit<"</>">;
+      lit<"</"> + ikw<"style"> + &RawTagBoundary + RawTagTail;
   static constexpr auto DoubleScriptOpen = lit<"<"> + ikw<"script"> + &RawTagBoundary;
   static constexpr auto DoubleScriptClose = lit<"</"> + ikw<"script"> + &RawTagBoundary;
   static constexpr auto ScriptText = many(!(ScriptClose | lit<"<!--">) + any);

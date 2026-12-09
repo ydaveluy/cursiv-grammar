@@ -413,14 +413,16 @@ struct JavaScriptSyntax : JavaScriptCommon {
     return ref<SpreadArg> | ref<AssignExpr>;
   }
 
+  template <bool Optional>
   static consteval auto memberTail() {
-    return nest<ast::MemberExpr, &ast::MemberExpr::object>(
-          option(flag<&ast::MemberExpr::optional>(lit<"?.">)) +
-          flag<&ast::MemberExpr::computed>(lit<"[">) +
-          assign<&ast::MemberExpr::property>(ref<Expression>) + lit<"]">) |
-      nest<ast::MemberExpr, &ast::MemberExpr::object>(
-          (flag<&ast::MemberExpr::optional>(lit<"?.">) |
-           lit<".">)+assign<&ast::MemberExpr::property>(ref<MemberName>));
+    constexpr auto computed = flag<&ast::MemberExpr::computed>(lit<"[">) +
+        assign<&ast::MemberExpr::property>(ref<Expression>) + lit<"]">;
+    constexpr auto named = assign<&ast::MemberExpr::property>(ref<MemberName>);
+    if constexpr (Optional)
+      return nest<ast::MemberExpr, &ast::MemberExpr::object>(
+          flag<&ast::MemberExpr::optional>(lit<"?.">) + (computed | named));
+    else
+      return nest<ast::MemberExpr, &ast::MemberExpr::object>(computed | (lit<"."> + named));
   }
 
   static consteval auto callArguments() {
@@ -439,28 +441,36 @@ struct JavaScriptSyntax : JavaScriptCommon {
   }
 
   struct MemberOnlyExpr
-      : rule<(ref<PrimaryExpr> | ref<NewExpr_>)+many(memberTail())> {};
+      : rule<(ref<PrimaryExpr> | ref<NewExpr_>) +
+             many(memberTail<false>())> {};
 
   // A `(` after `new X` is X's arguments, never a call on the bare `new X`.
   struct NewExpr_
       : rule<create<ast::NewExpr>(
             kw<"new"> + assign<&ast::NewExpr::callee>(ref<MemberOnlyExpr>) +
-            (newArguments() | !lit<"(">))> {};
+            (newArguments() | !(lit<"("> | lit<"?.">)))> {};
+
+  static consteval auto optionalTail() {
+    return memberTail<true>() |
+      nest<ast::CallExpr, &ast::CallExpr::callee>(
+          flag<&ast::CallExpr::optional>(lit<"?.">) + callArguments());
+  }
 
   static consteval auto postfixTail() {
-    return memberTail() |
-      nest<ast::CallExpr, &ast::CallExpr::callee>(
-          option(flag<&ast::CallExpr::optional>(lit<"?.">)) +
-          callArguments()) |
-      nest<ast::TemplateLit, &ast::TemplateLit::tag>(templateBody()) |
+    return memberTail<false>() |
+      nest<ast::CallExpr, &ast::CallExpr::callee>(callArguments()) |
       // No line break before a postfix operator: `a \n ++b` is two statements.
       nest<ast::PostfixUpdateExpr, &ast::PostfixUpdateExpr::operand>(
           !LineBreak +
           assign<&ast::PostfixUpdateExpr::op>(lit<"++"> | lit<"--">));
   }
 
+  // An optional chain cannot be a template tag, even across a line break.
   struct PostfixExpr
-      : rule<(ref<PrimaryExpr> | ref<NewExpr_>)+many(postfixTail())> {};
+      : rule<(ref<PrimaryExpr> | ref<NewExpr_>) +
+             many(postfixTail() | nest<ast::TemplateLit, &ast::TemplateLit::tag>(templateBody())) +
+             option(optionalTail() + many(postfixTail() | optionalTail()) +
+                    !(ref<TplNoSub> | ref<TplHead>))> {};
 
   // UpdateExpression: a postfix chain, or prefix `++`/`--` of a full unary
   // expression -- the only unary forms `**` accepts on its left (`++x ** 2`

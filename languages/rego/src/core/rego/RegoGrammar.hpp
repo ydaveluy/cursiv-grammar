@@ -166,8 +166,7 @@ struct Rego : cursiv::GrammarSpec {
       : rule<create<ast::Query> +
              append<&ast::Query::literals>(ref<QueryItem>) +
              many((lit<";"> | gap::line) +
-                  append<&ast::Query::literals>(ref<QueryItem>)) +
-             option(lit<";">)> {};
+                  append<&ast::Query::literals>(ref<QueryItem>))> {};
   struct TopQuery : rule<append<&ast::Query::literals>(ref<QueryItem>) +
                              many(lit<";"> + append<&ast::Query::literals>(
                                                  ref<QueryItem>))> {};

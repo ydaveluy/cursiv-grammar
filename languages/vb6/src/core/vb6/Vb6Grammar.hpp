@@ -167,7 +167,9 @@ struct Vb6 : cursiv::GrammarSpec {
       ref<ID> | SoftKeyword | ref<BracketedName> | ReservedName |
       ikw<"EMPTY">;
 
-  static constexpr auto TypeSuffix = cr<"&@$!#%">;
+  // `!` with a name written against it is a dictionary access.
+  static constexpr auto TypeSuffix =
+      cr<"&@$!#%"> | (gap::none + lit<"!", !(LetterClass | lit<"[">)>);
 
   // -- Literal terminals ----------------------------------------------------
 

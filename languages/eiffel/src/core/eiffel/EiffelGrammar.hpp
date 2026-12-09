@@ -12,7 +12,24 @@ struct Eiffel : cursiv::GrammarSpec {
   struct WS : terminal<some(cr<R"( \t\n\r﻿)">)> {};
   struct COMMENT : terminal<lit<"--"> + many(cr<R"(^\n)">)> {};
 
-  struct ID : terminal<cr<"a-zA-ZÀ-ÿ"> + many(cr<"a-zA-ZÀ-ÿ0-9_">)> {};
+  static constexpr auto ReservedWord =
+      ikw<"across"> | ikw<"agent"> | ikw<"alias"> | ikw<"all"> |
+      ikw<"and"> | ikw<"as"> | ikw<"assign"> | ikw<"attached"> |
+      ikw<"attribute"> | ikw<"check"> | ikw<"class"> | ikw<"convert"> |
+      ikw<"create"> | ikw<"current"> | ikw<"debug"> | ikw<"deferred"> |
+      ikw<"detachable"> | ikw<"do"> | ikw<"else"> | ikw<"elseif"> |
+      ikw<"end"> | ikw<"ensure"> | ikw<"expanded"> | ikw<"export"> |
+      ikw<"external"> | ikw<"false"> | ikw<"feature"> | ikw<"from"> |
+      ikw<"frozen"> | ikw<"if"> | ikw<"implies"> | ikw<"inherit"> |
+      ikw<"inspect"> | ikw<"invariant"> | ikw<"is"> | ikw<"like"> |
+      ikw<"local"> | ikw<"loop"> | ikw<"not"> | ikw<"note"> |
+      ikw<"obsolete"> | ikw<"old"> | ikw<"once"> | ikw<"or"> |
+      ikw<"precursor"> | ikw<"pure"> | ikw<"redefine"> | ikw<"reference"> |
+      ikw<"rename"> | ikw<"require"> | ikw<"rescue"> | ikw<"result"> |
+      ikw<"retry"> | ikw<"select"> | ikw<"separate"> | ikw<"then"> |
+      ikw<"true"> | ikw<"undefine"> | ikw<"unique"> | ikw<"until"> |
+      ikw<"variant"> | ikw<"void"> | ikw<"when"> | ikw<"xor">;
+  struct ID : terminal<!ReservedWord + cr<"a-zA-ZÀ-ÿ"> + many(word_boundary)> {};
   // "tuple" is a soft keyword: spelled once so it stays usable as a name
   // everywhere else (docs/reference/grammar.md, soft keywords).
   struct NAME : rule<ref<ID> | ikw<"tuple">> {};

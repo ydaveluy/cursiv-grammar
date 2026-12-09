@@ -671,6 +671,7 @@ struct ImportAttribute : cursiv::Extends<cursiv::AstNode> {
 
 struct ImportStmt : cursiv::Extends<Stmt> {
   boolean isTypeOnly;  // import type ...
+  boolean isDeferred;  // import defer * as ...
   vector<ImportSpecifier*> specifiers;
   string_view source;
   vector<ImportAttribute*> attributes;

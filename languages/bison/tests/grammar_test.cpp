@@ -13,6 +13,8 @@
 #include "bison/CoreServices.hpp"
 #include "bison/ast.hpp"
 #include "code_audit.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -46,6 +48,13 @@ int main() {
   const auto language = cursiv::createLanguage<bison::BisonCoreServices,
                                                 bison::BisonSharedCoreServices,
                                                 bison::install_core_module>();
+  // Inputs found by fuzzing that once broke the parser.
+  for (const auto& file :
+       std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
+    cursiv::test::expectValidTree(
+        *language.language.parser,
+        cursiv::test::readFile(file.path().string()),
+        file.path().filename().string());
   if (!code_audit::run(language)) return fail("native syntax and AST checks");
   {
     constexpr auto text = R"(%{ namespace example { %}

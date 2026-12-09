@@ -364,13 +364,14 @@ struct Pcre : cursiv::GrammarSpec {
   // enters it.
   template <unsigned First, unsigned Last, unsigned N> static constexpr auto mode_sequence = [] {
     constexpr unsigned a = (Last + 1) % 3, b = (Last + 2) % 3;
+    constexpr auto stable = many(mode_item<Last, N>);
     constexpr auto more = ::pcre::choice_fragment(
-        ::pcre::sequence_fragment(ref<ModeSequence<First, Last, N>>, mode_item<Last, N>),
         ::pcre::sequence_fragment(ref<ModeSequence<First, a, N>>,
-                                  append<&ast::Sequence::items>(ref<ModeTransition<a, Last, N>>)),
+                                  append<&ast::Sequence::items>(ref<ModeTransition<a, Last, N>>), stable),
         ::pcre::sequence_fragment(ref<ModeSequence<First, b, N>>,
-                                  append<&ast::Sequence::items>(ref<ModeTransition<b, Last, N>>)));
-    if constexpr (First == Last) return ::pcre::choice_fragment(create<ast::Sequence>, more);
+                                  append<&ast::Sequence::items>(ref<ModeTransition<b, Last, N>>), stable));
+    if constexpr (First == Last)
+      return ::pcre::choice_fragment(::pcre::sequence_fragment(create<ast::Sequence>, stable), more);
     else return more;
   }();
   template <unsigned First, unsigned Last, unsigned N> struct ModeSequence

@@ -30,6 +30,21 @@ inline bool run(const cursiv::Parser& parser){
  if(!numericLabel||!resumeZero||!resumeLine||!foreign||!redim||!integer||!single||!exponent||!handle||!semicolon||!comma||!defaultMode){
   std::fprintf(stderr,"vb6 documentation AST: label%d resumeZero%d resumeLine%d foreign%d redim%d int%d single%d exponent%d handle%d semi%d comma%d mode%d\n",numericLabel,resumeZero,resumeLine,foreign,redim,integer,single,exponent,handle,semicolon,comma,defaultMode);return false;
  }
+ // A `!` is a type suffix unless a name is written against it.
+ const char* bangs="Sub Test()\nx! = 1\ny = f(x!, a! * 2) & x!\nIf x! Then y = x!.z\n"
+   "For Each v! In c\nNext\ny = rs!field\ny = rs![a b]\nEnd Sub\n";
+ const auto b=parser.parse(bangs);
+ if(!b.accepted||b.cst().recovered()||!b.diagnostics.empty()){
+  std::fprintf(stderr,"vb6: `!` type suffix rejected\n");return false;
+ }
+ int suffixes=0,entries=0;
+ for(const auto* node:b.nodes()){
+  if(const auto* n=cursiv::ast_cast<ast::NameExpr>(node))suffixes+=n->typeChar=="!";
+  if(const auto* n=cursiv::ast_cast<ast::DictionaryAccessExpr>(node))entries+=n->name=="field"||n->name=="[a b]";
+ }
+ if(suffixes!=7||entries!=2){
+  std::fprintf(stderr,"vb6 `!` AST: suffixes%d entries%d\n",suffixes,entries);return false;
+ }
  const auto conditional=parser.parse("Sub Test()\n#If DEBUG Then\nx=1\n#Else\nx=2\n#End If\nEnd Sub\n");
  if(!conditional.accepted||conditional.cst().recovered()||!conditional.diagnostics.empty()){
   std::fprintf(stderr,"vb6: named file-handle terminal stole conditional compilation head\n");return false;

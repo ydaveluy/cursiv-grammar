@@ -123,21 +123,24 @@ struct Toml : cursiv::GrammarSpec {
   static constexpr auto hex_digit = cr<"0-9A-Fa-f">;
   // Escape validity belongs to the runtime checker, which still sees the
   // complete token. The parser only needs to keep escaped delimiters inside.
-  static constexpr auto esc = lit<"\\"> + any;
+  static constexpr auto source_char = cr<R"(\u{0}-\u{10ffff})">;
+  static constexpr auto esc = lit<"\\"> + source_char;
   struct BASIC_STRING
-      : terminal<as<string_value>(lit<"\""> + many(esc | cr<R"(^"\\\n)">) +
+      : terminal<as<string_value>(lit<"\""> + many(esc | (!cr<R"("\\\n)"> + source_char)) +
                                   lit<"\"">)> {};
   struct LITERAL_STRING
-      : terminal<as<string_value>(lit<"'"> + many(cr<R"(^'\n)">) + lit<"'">)> {
+      : terminal<as<string_value>(lit<"'"> + many(!cr<R"('\n)"> + source_char) +
+                                  lit<"'">)> {
   };
   struct ML_BASIC_STRING
       : terminal<as<string_value>(lit<"\"\"\""> +
-                                  many(esc | cr<R"(^"\\)"> |
+                                  many(esc | (!cr<R"("\\)"> + source_char) |
                                        lit<"\"\"", !lit<"\"">> |
                                        lit<"\"", !lit<"\"">>) +
                                   lit<"\"\"\""> + repeat<0, 2>(lit<"\"">))> {};
   struct ML_LITERAL_STRING
-      : terminal<as<string_value>(through(lit<"'''">, lit<"'''">) +
+      : terminal<as<string_value>(lit<"'''"> + many(!lit<"'''"> + source_char) +
+                                  lit<"'''"> +
                                   repeat<0, 2>(lit<"'">))> {};
 
   static constexpr auto zero_prefixable_int = d + many(d | (lit<"_"> + d));
@@ -235,11 +238,9 @@ struct Toml : cursiv::GrammarSpec {
       option(append<&ast::Table::entries>(ref<KeyValue>) + line_end) +
       trailing_comment;
 
-  static constexpr auto array_table_marker = lit<"["> + lit<"[">;
-
   struct TableBlock
-      : rule<((flag<&ast::Table::is_array>(array_table_marker) +
-               assign<&ast::Table::key>(ref<DottedKey>) + lit<"]"> + lit<"]">) |
+      : rule<((flag<&ast::Table::is_array>(lit<"[[">) +
+               assign<&ast::Table::key>(ref<DottedKey>) + lit<"]]">) |
               (lit<"["> + assign<&ast::Table::key>(ref<DottedKey>) +
                lit<"]">)) +
              line_end + trailing_comment + many(ref<NL> + line_body)> {};

@@ -105,6 +105,7 @@ int main() {
     {"division-concat","BEGIN { print 12/3 \" x \" 8/2 }"},
     {"regex-classes","/[/]/ { print /[[:alpha:]]/, /[]a]/ }"},
     {"regex-posix-slash","BEGIN { print /[[:alpha:]/]/, /[[:digit:]/a]/ }"},
+    {"regex-repeat-operand",R"(BEGIN { print /\*/, /[*]/, /(ab){2}|c+/ })"},
     {"regex-typed","BEGIN { r=@/a+b/; print typeof(r) }"},
     {"gnu-builtins","BEGIN { print typeof(1), isarray(a), strtonum(\"0x12\"), gensub(/a/,\"b\",1,\"a\"), systime() }"},
     {"string-escapes","BEGIN { print \"a\\tb\\x41\\101\\\nc\" }"},
@@ -285,6 +286,8 @@ int main() {
           "grouped membership indexes a field and retains the subarray");
   }
   for (const char* invalid : {"BEGIN { print \"x\" /a/ }",
+                             "BEGIN { print /*/ }", "BEGIN { print /a|+/ }",
+                             "BEGIN { print /({2}a)/ }",
                              "BEGIN { r=@ /a/ }",
                              "BEGIN { print 1 > a ? b : c }",
                              "BEGIN { print 1 > x=\"file\" }",

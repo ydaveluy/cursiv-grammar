@@ -73,16 +73,16 @@ struct Golang : cursiv::GrammarSpec {
       cr<"pP"> + option(cr<"+-">) + cr<"0-9"> + Digits;
 
   static constexpr auto IntBody =
-      (lit<"0"> + cr<"xX"> + option(lit<"_">) + cr<"0-9a-fA-F"> + HexDigits) |
-      (lit<"0"> + cr<"bB"> + option(lit<"_">) + cr<"01"> + BinDigits) |
-      (lit<"0"> + cr<"oO"> + option(lit<"_">) + cr<"0-7"> + OctDigits) |
+      (((lit<"0"> + cr<"xX"> + option(lit<"_">) + cr<"0-9a-fA-F"> + HexDigits) |
+        (lit<"0"> + cr<"bB"> + option(lit<"_">) + cr<"01"> + BinDigits) |
+        (lit<"0"> + cr<"oO"> + option(lit<"_">) + cr<"0-7"> + OctDigits)) + !lit<".">) |
       (cr<"1-9"> + Digits) |  //
       (lit<"0"> + OctDigits);
   struct INT_LIT : terminal<IntBody> {};
 
   static constexpr auto HexMantissa =
-      (some(option(lit<"_">) + cr<"0-9a-fA-F">) +
-       option(lit<"."> + HexDigits)) |
+      (option(lit<"_">) + cr<"0-9a-fA-F"> + HexDigits +
+       option(lit<"."> + option(cr<"0-9a-fA-F"> + HexDigits))) |
       (lit<"."> + cr<"0-9a-fA-F"> + HexDigits);
   static constexpr auto FloatBody =
       (cr<"0-9"> + Digits + lit<"."> + option(cr<"0-9"> + Digits) +
@@ -128,6 +128,9 @@ struct Golang : cursiv::GrammarSpec {
   template <auto Ptr, class Expr = Expression>
   static constexpr auto ExprListInto =
       some(append<Ptr>(ref<Expr>), lit<",">);
+  template <auto Ptr, auto Item>
+  static constexpr auto OneOrTwoInto =
+      append<Ptr>(Item) + option(lit<","> + append<Ptr>(Item));
 
   // Go inserts a semicolon after a line's final identifier, literal,
   // break/continue/fallthrough/return, `++`, `--`, `)`, `]` or `}` --
@@ -146,7 +149,8 @@ struct Golang : cursiv::GrammarSpec {
   // all stop at a newline. `implied` only fires where `eos` is written, so
   // these need the guard spelled explicitly.
   static constexpr auto SameLine = !LineBreak;
-  static constexpr auto HeaderSemi = lit<";"> | LineBreak;
+  template <auto Part>
+  static constexpr auto HeaderPart = (Part + (lit<";"> | LineBreak)) | lit<";">;
 
   struct EmptyStmt : rule<create<ast::EmptyStmt>(lit<";">)> {};
 
@@ -413,8 +417,8 @@ struct Golang : cursiv::GrammarSpec {
           lit<"]">) |
       nest<ast::SliceExpr, &ast::SliceExpr::operand>(
           lit<"["> + option(assign<&ast::SliceExpr::low>(ref<Expression>)) +
-          lit<":"> + option(assign<&ast::SliceExpr::high>(ref<Expression>)) +
-          option(lit<":"> + assign<&ast::SliceExpr::max>(ref<Expression>)) +
+          lit<":"> + option(assign<&ast::SliceExpr::high>(ref<Expression>) +
+                            option(lit<":"> + assign<&ast::SliceExpr::max>(ref<Expression>))) +
           lit<"]">) |
       nest<ast::TypeAssertExpr, &ast::TypeAssertExpr::operand>(
           lit<"."> + lit<"("> + assign<&ast::TypeAssertExpr::type>(ref<Type_>) +
@@ -531,33 +535,33 @@ struct Golang : cursiv::GrammarSpec {
   struct IfStmt
       : rule<create<ast::IfStmt>(
             kw<"if"> +
-            ((option(assign<&ast::IfStmt::init>(ref<HeaderSimpleStmt>)) + HeaderSemi +
+            ((HeaderPart<assign<&ast::IfStmt::init>(ref<HeaderSimpleStmt>)> +
               assign<&ast::IfStmt::cond>(ref<HeaderExpression>))  //
              | assign<&ast::IfStmt::cond>(ref<HeaderExpression>)) +
-            assign<&ast::IfStmt::then_>(ref<Block>) +
+            SameLine + assign<&ast::IfStmt::then_>(ref<Block>) +
             option(commit(SameLine + kw<"else">, assign<&ast::IfStmt::else_>(ref<IfStmt> |
                                                  ref<Block>))))> {};
 
   static constexpr auto ForClauseBody =
-      option(assign<&ast::ForStmt::init>(ref<HeaderSimpleStmt>)) + HeaderSemi +
-      option(assign<&ast::ForStmt::cond>(ref<HeaderExpression>)) + HeaderSemi +
-      option(assign<&ast::ForStmt::post>(ref<HeaderSimpleStmt>));
+      HeaderPart<assign<&ast::ForStmt::init>(ref<HeaderSimpleStmt>)> +
+      HeaderPart<assign<&ast::ForStmt::cond>(ref<HeaderExpression>)> +
+      option(assign<&ast::ForStmt::post>(ref<HeaderSimpleStmt>) + SameLine);
 
   static constexpr auto RangeClauseBody =
-      option((ExprListInto<&ast::RangeStmt::lhs, HeaderExpression> + lit<"=">)  //
-             | (IdentListInto<&ast::RangeStmt::declNames> + lit<":=">)) +
+      option((OneOrTwoInto<&ast::RangeStmt::lhs, ref<HeaderExpression>> + lit<"=">)  //
+             | (OneOrTwoInto<&ast::RangeStmt::declNames, ref<ID>> + lit<":=">)) +
       kw<"range"> + assign<&ast::RangeStmt::range>(ref<HeaderExpression>);
 
   struct ForStmt
       : rule<create<ast::RangeStmt>(
-                 kw<"for"> + RangeClauseBody +
+                 kw<"for"> + RangeClauseBody + SameLine +
                  assign<&ast::RangeStmt::body>(ref<Block>))  //
              | create<ast::ForStmt>(
                    kw<"for"> + ForClauseBody +
                    assign<&ast::ForStmt::body>(ref<Block>))  //
              | create<ast::ForStmt>(
                    kw<"for"> +
-                   option(assign<&ast::ForStmt::cond>(ref<HeaderExpression>)) +
+                   option(assign<&ast::ForStmt::cond>(ref<HeaderExpression>) + SameLine) +
                    assign<&ast::ForStmt::body>(ref<Block>))> {};
 
   struct ExprCaseClause
@@ -589,21 +593,17 @@ struct Golang : cursiv::GrammarSpec {
   struct SwitchStmt
       : rule<create<ast::TypeSwitchStmt>(
                  kw<"switch"> +
-                 ((option(assign<&ast::TypeSwitchStmt::init>(ref<HeaderSimpleStmt>)) +
-                   HeaderSemi + TypeSwitchGuardBody)  //
+                 ((HeaderPart<assign<&ast::TypeSwitchStmt::init>(ref<HeaderSimpleStmt>)> +
+                   TypeSwitchGuardBody)  //
                   | TypeSwitchGuardBody) +
-                 lit<"{"> +
+                 SameLine + lit<"{"> +
                  many(append<&ast::TypeSwitchStmt::cases>(
                      ref<TypeCaseClause>)) +
                  lit<"}">)  //
              | create<ast::ExprSwitchStmt>(
                    kw<"switch"> +
-                   option((option(assign<&ast::ExprSwitchStmt::init>(
-                               ref<HeaderSimpleStmt>)) +
-                           HeaderSemi +
-                           option(assign<&ast::ExprSwitchStmt::tag>(
-                               ref<HeaderExpression>)))  //
-                          | assign<&ast::ExprSwitchStmt::tag>(ref<HeaderExpression>)) +
+                   option(HeaderPart<assign<&ast::ExprSwitchStmt::init>(ref<HeaderSimpleStmt>)>) +
+                   option(assign<&ast::ExprSwitchStmt::tag>(ref<HeaderExpression>) + SameLine) +
                    lit<"{"> +
                    many(append<&ast::ExprSwitchStmt::cases>(
                        ref<ExprCaseClause>)) +

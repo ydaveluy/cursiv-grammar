@@ -52,16 +52,16 @@ struct Ada : cursiv::GrammarSpec {
   static constexpr auto EXTENDED_DIGIT = cr<"0-9A-Fa-f">;
   static constexpr auto BASED_NUMERAL =
       EXTENDED_DIGIT + many(option(lit<"_">) + EXTENDED_DIGIT);
-  static constexpr auto EXPONENT = cr<"Ee"> + option(cr<"+-">) + NUMERAL;
+  static constexpr auto EXPONENT = cr<"Ee"> + option(lit<"+">) + NUMERAL;
+  static constexpr auto REAL_EXPONENT = EXPONENT | (cr<"Ee"> + lit<"-"> + NUMERAL);
   static constexpr auto DECIMAL_LITERAL =
-      NUMERAL + option(lit<"."> + NUMERAL) + option(EXPONENT);
+      NUMERAL + ((lit<"."> + NUMERAL + option(REAL_EXPONENT)) | option(EXPONENT));
+  template <auto Delimiter>
+  static constexpr auto BasedDigits = Delimiter + BASED_NUMERAL +
+      ((lit<"."> + BASED_NUMERAL + Delimiter + option(REAL_EXPONENT)) |
+       (Delimiter + option(EXPONENT)));
   static constexpr auto BASED_LITERAL =
-      NUMERAL +
-      ((lit<"#"> + BASED_NUMERAL + option(lit<"."> + BASED_NUMERAL) +
-        lit<"#">) |
-       (lit<":"> + BASED_NUMERAL + option(lit<"."> + BASED_NUMERAL) +
-        lit<":">)) +
-      option(EXPONENT);
+      NUMERAL + (BasedDigits<lit<"#">> | BasedDigits<lit<":">>);
   struct NUMERIC_LITERAL : terminal<BASED_LITERAL | DECIMAL_LITERAL> {};
 
   struct CHARACTER_LITERAL : terminal<lit<"'"> + cr<R"(^\r\n)"> + lit<"'">> {};
@@ -71,6 +71,7 @@ struct Ada : cursiv::GrammarSpec {
 
   struct QualNameRule : rule<some(Id, lit<".">)> {};
   static constexpr auto QualName = ref<QualNameRule>;
+  static constexpr auto ChoiceSeparator = lit<"|"> | lit<"!">;
   static constexpr auto SelectorText =
       ref<ID> | ref<CHARACTER_LITERAL> | ref<STRING_LITERAL>;
 
@@ -306,7 +307,7 @@ struct Ada : cursiv::GrammarSpec {
   static constexpr auto MembershipList =
       some(append<&ast::MembershipExpr::choices>(ref<DiscreteRange> |
                                                   ref<Simple>),
-           lit<"|">);
+           ChoiceSeparator);
 
   struct RaiseExpr
       : rule<create<ast::RaiseExpr>(
@@ -352,7 +353,7 @@ struct Ada : cursiv::GrammarSpec {
             ikw<"when"> +
             some(append<&ast::Choice::tests>(DiscreteChoice |
                                              ref<Others>),
-                 lit<"|">) +
+                 ChoiceSeparator) +
             lit<"=>"> + assign<&ast::Choice::value>(ref<Expression>))> {};
 
   struct CaseExpr
@@ -387,7 +388,7 @@ struct Ada : cursiv::GrammarSpec {
   struct DiscAssoc
       : rule<create<ast::Choice>(
             option(some(append<&ast::Choice::tests>(ref<Selector>),
-                        lit<"|">) +
+                        ChoiceSeparator) +
                    lit<"=>">) +
             assign<&ast::Choice::value>(ref<Expression>))> {};
 
@@ -523,7 +524,7 @@ struct Ada : cursiv::GrammarSpec {
       : rule<create<ast::Choice>(
                  some(append<&ast::Choice::tests>(ref<Selector> |
                                                   ref<Others>),
-                      lit<"|">) +
+                      ChoiceSeparator) +
                  lit<"=>"> +
                  assign<&ast::Choice::value>(ref<Box> | ref<Expression>))  //
              | create<ast::Choice>(
@@ -533,7 +534,7 @@ struct Ada : cursiv::GrammarSpec {
       : rule<create<ast::Choice>(
             some(append<&ast::Choice::tests>(DiscreteChoice |
                                              ref<Others>),
-                 lit<"|">) +
+                 ChoiceSeparator) +
             lit<"=>"> +
             assign<&ast::Choice::value>(ref<Box> | ref<Expression>))> {};
 
@@ -697,7 +698,7 @@ struct Ada : cursiv::GrammarSpec {
             ikw<"when"> +
             some(append<&ast::CaseAlt::choices>(DiscreteChoice |
                                                 ref<Others>),
-                 lit<"|">) +
+                 ChoiceSeparator) +
             lit<"=>"> + some(append<&ast::CaseAlt::body>(ref<Stmt>)))> {};
 
   struct CaseStmt
@@ -844,7 +845,7 @@ struct Ada : cursiv::GrammarSpec {
             option(assign<&ast::ExcHandler::name>(Id) + lit<":">) +
             some(append<&ast::ExcHandler::choices>(ref<NameExpr> |
                                                     ref<Others>),
-                 lit<"|">) +
+                 ChoiceSeparator) +
             lit<"=>"> + some(append<&ast::ExcHandler::body>(ref<Stmt>)))> {};
 
   struct StmtSeq
@@ -1051,7 +1052,7 @@ struct Ada : cursiv::GrammarSpec {
             ikw<"when"> +
             some(append<&ast::Variant::choices>(DiscreteChoice |
                                                 ref<Others>),
-                 lit<"|">) +
+                 ChoiceSeparator) +
             lit<"=>"> +
             (some(append<&ast::Variant::components>(ref<ComponentItem>))  //
              | (many(append<&ast::Variant::components>(ref<ComponentItem>)) +

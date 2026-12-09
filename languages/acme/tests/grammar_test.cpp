@@ -11,6 +11,8 @@
 #include <vector>
 
 #include "cursiv/ValidationHelper.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -112,6 +114,13 @@ int main() {
   const auto language = cursiv::createLanguage<
       acme::AcmeCoreServices, acme::AcmeSharedCoreServices,
       acme::install_core_module>();
+  // Inputs found by fuzzing that once broke the parser.
+  for (const auto& file :
+       std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
+    cursiv::test::expectValidTree(
+        *language.language.parser,
+        cursiv::test::readFile(file.path().string()),
+        file.path().filename().string());
   {
     const auto result = language.language.parser->parse(
         "System Native = { Property scale : Float = 6.023e23; "

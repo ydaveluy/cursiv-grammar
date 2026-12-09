@@ -41,7 +41,7 @@ int main() {
     const auto language = cursiv::createLanguage<haskell::HaskellCoreServices,
         haskell::HaskellSharedCoreServices, haskell::install_core_module>();
     if (!port_audit_cases::run(*language.language.parser) ||
-        !haskell_native_followup::run(*language.language.parser)) return 1;
+        !haskell_native_followup::run(language.language)) return 1;
   }
   {
     const auto audit_language =

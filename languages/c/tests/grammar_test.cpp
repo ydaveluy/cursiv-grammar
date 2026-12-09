@@ -36,6 +36,16 @@ int main() {
   if (!c_attribute_tokens::run(*language.language.parser)) return 1;
 
   if (!c_attribute_cases::run(*language.language.parser)) return 1;
+  for (const auto source : {"double x = 0x1p0f;", "_Decimal32 x = 1.0df;"}) {
+    const auto parsed = language.language.parser->parse(source);
+    if (!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty())
+      return fail(source);
+  }
+  for (const auto source : {"double x = 0x1p0df;", "double x = 0x.1p0DL;"}) {
+    const auto parsed = language.language.parser->parse(source);
+    if (parsed.accepted && !parsed.cst().recovered() && parsed.diagnostics.empty())
+      return fail("decimal floating suffix on a hexadecimal literal");
+  }
   int seen = 0;
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
   for (const std::filesystem::directory_entry& entry :

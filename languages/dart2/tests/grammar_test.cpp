@@ -1,6 +1,7 @@
 
 #include <cstdio>
 
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "dart2/CoreServices.hpp"
@@ -151,6 +152,25 @@ void arrow_body() {
   const auto* const both =
       g != nullptr ? cursiv::ast_cast<ast::BinaryExpr>(g->bodyExpr) : nullptr;
   CHECK(both != nullptr && cursiv::ast_cast<ast::IsTest>(both->left) != nullptr);
+}
+
+void shift_beside_comparison() {
+  // Only an adjacent `>>` shifts; a lone `>` after a looser operand compares.
+  for (const char* op : {"> c", ">= c", ">> c", ">>> c"}) {
+    for (const char* loose : {"a ^ b ", "a | b ", "a & b ", "super ^ this "}) {
+      const std::string source = std::string("var x = ") + loose + op + ";";
+      const auto result = engine().parse(source);
+      CHECK(result.accepted && !result.cst().recovered() && result.diagnostics.empty());
+    }
+  }
+  const auto result = engine().parse("var x = a ^ b > c;");
+  bool comparison = false;
+  for (const auto* node : result.nodes())
+    if (const auto* binary = cursiv::ast_cast<ast::BinaryExpr>(node))
+      comparison |= binary->op == ">" && cursiv::ast_cast<ast::BinaryExpr>(binary->left);
+  CHECK(comparison);
+  const auto spaced = engine().parse("var x = a > > c;");
+  CHECK(!spaced.accepted || spaced.cst().recovered() || !spaced.diagnostics.empty());
 }
 
 void native_assignment_and_arguments() {
@@ -382,6 +402,25 @@ int main() {
     CHECK(dart2_uri_adjacency::run(language.language));
   }
   CHECK(dart2_audit::modern_cases(engine()));
+  for (const auto source : {R"DART(var x = '\x41\u0042\u{10ffff}';)DART",
+                            R"DART(var x = r'\xZZ';)DART",
+                            R"DART(var x = '''\x41''';)DART"}) {
+    const auto parsed = engine().parse(source);
+    CHECK(parsed.accepted && !parsed.cst().recovered() && parsed.diagnostics.empty());
+  }
+  for (const auto source : {R"DART(var x = '\xZZ';)DART",
+                            R"DART(var x = "\u123";)DART",
+                            R"DART(var x = '''\u{110000}''';)DART"}) {
+    const auto parsed = engine().parse(source);
+    CHECK(!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty());
+  }
+  // Inputs found by fuzzing that once broke the parser.
+  for (const auto& file :
+       std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
+    cursiv::test::expectValidTree(
+        engine(),
+        cursiv::test::readFile(file.path().string()),
+        file.path().filename().string());
   if (const int line = audit_regression(); line != 0) {
     std::fprintf(stderr, "audit regression failed at line %d\n", line);
     return 1;
@@ -391,5 +430,6 @@ int main() {
   local_declarations();
   arrow_body();
   native_assignment_and_arguments();
+  shift_beside_comparison();
   return cursiv::test::report("dart2_grammar_test");
 }

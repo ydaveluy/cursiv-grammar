@@ -2,10 +2,13 @@
 // does, read the sample, and check the tree.
 
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -46,6 +49,18 @@ int check(const char* path) {
 }  // namespace
 
 int main() {
+  {
+    const auto language = cursiv::createLanguage<
+        star::StarCoreServices, star::StarSharedCoreServices,
+        star::install_core_module>();
+    // Inputs found by fuzzing that once broke the parser.
+    for (const auto& file :
+         std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
+      cursiv::test::expectValidTree(
+          *language.language.parser,
+          cursiv::test::readFile(file.path().string()),
+          file.path().filename().string());
+  }
   for (const char* const path :
        {CURSIV_EXAMPLE_DIR "/example1.star", CURSIV_EXAMPLE_DIR "/example3.star",
         CURSIV_EXAMPLE_DIR "/example4.star",
