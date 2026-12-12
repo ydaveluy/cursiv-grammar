@@ -1,1 +1,4 @@
+# Google style. Long expressions break before their operators, so each `+`
+# and `|` of a grammar rule starts a line.
 BasedOnStyle: Google
+BreakBeforeBinaryOperators: NonAssignment

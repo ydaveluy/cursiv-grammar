@@ -1,6 +1,6 @@
-// What this language installs over the generated module: what its author
-// writes. Everything the grammar derives -- parser, reflection, metadata -- is
-// in the generated one, and this file is the only place the two meet.
+// Installs the services of the rfc1960 language: first the parser and
+// the other services generated from the grammar, then your own, such as the
+// validation checks.
 
 #include "rfc1960/CoreServices.hpp"
 #include "rfc1960/validation/Rfc1960Validator.hpp"

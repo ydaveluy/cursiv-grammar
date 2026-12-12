@@ -1,7 +1,11 @@
+// The velocity benchmark: it times parsing, document builds and editor
+// features on the given files. Run it with `--help` to list the options.
+
 #include "cursiv/LanguageBench.hpp"
 #include "velocity/LspModule.hpp"
 
 int main(int argc, char** argv) {
   return cursiv::bench::runLanguage<
-      velocity::VelocitySharedServices, velocity::register_lsp_services>(argc, argv);
+      velocity::VelocitySharedServices,
+      velocity::register_lsp_services>(argc, argv);
 }

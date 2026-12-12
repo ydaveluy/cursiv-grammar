@@ -1,5 +1,4 @@
-// What this language owns beyond what every language owns, and the module
-// that fills its container.
+// The services of the aterm language.
 #pragma once
 
 #include <memory>
@@ -8,9 +7,9 @@
 #include "cursiv/services/SharedCoreServices.hpp"
 #include "aterm/validation/AtermValidator.hpp"
 
-// Two containers per language: the shared one holds what is workspace-wide
-// (the document store, the index), the other holds one language's
-// services. Add a service of your own here, filled in `install_core_module`.
+// The shared services belong to the whole workspace, such as its documents.
+// The core services belong to this language. To add a service, declare it in
+// the core services and create it in `install_core_module`.
 
 namespace aterm {
 
@@ -22,8 +21,8 @@ struct AtermCoreServices
 
   using CoreServicesFor::CoreServicesFor;
 
-  // One row per service, for whoever asks what a container holds: the
-  // language's own rows come after the defaults.
+  // Lists the services after the default ones, so that a missing required
+  // service is reported by name. Add a line for each service you add.
   void visitServices(
       cursiv::FunctionRef<void(const cursiv::ServiceSlot&)> yield) const override {
     cursiv::CoreServices::visitServices(yield);
@@ -31,6 +30,7 @@ struct AtermCoreServices
   }
 };
 
+// Installs the services of this language; see CoreModule.cpp.
 void install_core_module(AtermCoreServices& services);
 
 }  // namespace aterm

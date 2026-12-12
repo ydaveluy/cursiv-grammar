@@ -1,6 +1,6 @@
 # Core: the language itself. Generates the parser from the grammar, again when
-# the grammar changes, then builds the services and checks under core/. Every
-# other package links it.
+# it changes, then builds the services and checks under core/. Every other
+# package links it.
 cursiv_generate_language(ID cql3
     GRAMMAR    cql3/Cql3Grammar.hpp
     NAMESPACE  cql3::Cql3

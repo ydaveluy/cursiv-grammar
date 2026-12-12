@@ -15,7 +15,7 @@ else()
 endif()
 FetchContent_MakeAvailable(cursiv)
 
-# FetchContent may use a local override or a shared download directory.
+# WebAssembly (WASI) builds run their tests with Node.js.
 if(CMAKE_SYSTEM_NAME STREQUAL "WASI" AND CURSIV_NODE)
   set(CMAKE_CROSSCOMPILING_EMULATOR ${CURSIV_NODE} --no-warnings
       "${cursiv_SOURCE_DIR}/tools/wasi-run.mjs")

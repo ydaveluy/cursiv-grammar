@@ -1,29 +1,16 @@
 #pragma once
 
-#include <memory>
-#include <string>
-
-#include "cursiv/workspace/FileSystemProvider.hpp"
-#include "ini/generated/INI/Module.hpp"
+#include "cursiv/services/SharedCoreServices.hpp"
 #include "ini/LspServices.hpp"
 
 namespace ini {
 
+// Installs your own editor services, such as a formatter or a hover
+// provider, over the defaults. Add yours in LspModule.cpp.
 void install_lsp_module(IniServices& services);
 
-std::unique_ptr<IniServices> create_lsp_services(
-    IniSharedServices& sharedServices,
-    std::string languageId = std::string(ini::generated::INI::kLanguageId));
-
-// The same one call, one storey up.
-struct IniLanguage {
-  std::unique_ptr<IniSharedServices> shared;
-  IniServices& language;
-};
-
-IniLanguage create_lsp_services(
-    std::unique_ptr<cursiv::FileSystemProvider> files = nullptr);
-
-bool register_lsp_services(cursiv::SharedCoreServices& sharedServices);
+// Adds this language to the workspace of the language server; `main` passes
+// it to the server.
+void register_lsp_services(cursiv::SharedCoreServices& sharedServices);
 
 }  // namespace ini

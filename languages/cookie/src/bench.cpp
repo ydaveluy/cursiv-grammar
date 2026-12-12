@@ -1,7 +1,11 @@
+// The cookie benchmark: it times parsing, document builds and editor
+// features on the given files. Run it with `--help` to list the options.
+
 #include "cursiv/LanguageBench.hpp"
 #include "cookie/LspModule.hpp"
 
 int main(int argc, char** argv) {
   return cursiv::bench::runLanguage<
-      cookie::CookieSharedServices, cookie::register_lsp_services>(argc, argv);
+      cookie::CookieSharedServices,
+      cookie::register_lsp_services>(argc, argv);
 }

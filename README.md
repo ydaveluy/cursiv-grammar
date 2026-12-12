@@ -54,8 +54,10 @@ Every language works the same way; its own README gives its examples.
   and add `-DCMAKE_PREFIX_PATH=/path/to/cursiv-install`. To use a local
   checkout, add `-DCURSIV_SOURCE_DIR=/path/to/cursiv`.
 - Each language has the presets `gcc-release`, `gcc-debug`, `clang-release`,
-  `clang-debug`, `wasi-release` and `wasi-debug`, run from its directory. The
-  WASI presets need wasi-sdk 34 or newer.
+  `clang-debug`, `wasi-release` and `wasi-debug`, run from its directory;
+  `gcc-asan`, `gcc-tsan` and `clang-fuzz` build with sanitizers. The WASI
+  presets need wasi-sdk 35 or newer: `cmake -P tools/fetch-wasi-sdk.cmake`
+  installs it.
 
 ## Use a language in VS Code
 

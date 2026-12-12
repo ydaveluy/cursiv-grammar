@@ -1,32 +1,19 @@
 #include "turtle/LspModule.hpp"
 
-#include <memory>
-#include <utility>
-
-#include "cursiv/services/CoreServices.hpp"
-#include "cursiv/services/ServiceRegistry.hpp"
-#include "cursiv/services/LspServices.hpp"
+#include "cursiv/services/LspLanguage.hpp"
 #include "turtle/CoreServices.hpp"
 
 namespace turtle {
 
-void install_lsp_module(TurtleServices& services) {
-  cursiv::installDefaultLspServices(services);
-}
+void install_lsp_module(TurtleServices& /*services*/) {}
 
-// The three storeys in order: the framework's defaults, the language's
-// core module, then its LSP module. The container is one object -- both
-// bases derive `CoreServices` virtually -- so the providers read what the
-// core module wired.
-bool register_lsp_services(cursiv::SharedCoreServices& sharedServices) {
-  auto& shared =
-      dynamic_cast<TurtleSharedServices&>(sharedServices);
-  auto services = std::make_unique<TurtleServices>(shared);
-  cursiv::installDefaultCoreServices(*services);
-  install_core_module(*services);
-  install_lsp_module(*services);
-  shared.serviceRegistry->registerServices(std::move(services));
-  return true;
+// Creates the services of this language for the language server: the
+// defaults, then the core module, then the LSP module.
+void register_lsp_services(cursiv::SharedCoreServices& sharedServices) {
+  cursiv::registerLspLanguage<TurtleServices,
+                                TurtleSharedServices,
+                                install_core_module, install_lsp_module>(
+      sharedServices);
 }
 
 }  // namespace turtle

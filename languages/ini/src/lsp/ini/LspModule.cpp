@@ -1,48 +1,18 @@
 #include "ini/LspModule.hpp"
 
-#include <memory>
-#include <utility>
-
-#include "cursiv/services/ServiceRegistry.hpp"
-#include "cursiv/services/SharedCoreServices.hpp"
-#include "cursiv/workspace/EmptyFileSystemProvider.hpp"
-#include "cursiv/workspace/FileSystemProvider.hpp"
-#include "cursiv/services/SharedLspServices.hpp"
+#include "cursiv/services/LspLanguage.hpp"
 #include "ini/CoreServices.hpp"
 
 namespace ini {
 
-void install_lsp_module(IniServices& services) {
-  cursiv::installDefaultLspServices(services);
-}
+void install_lsp_module(IniServices& /*services*/) {}
 
-std::unique_ptr<IniServices> create_lsp_services(
-    IniSharedServices& sharedServices, std::string languageId) {
-  auto services = std::make_unique<IniServices>(sharedServices);
-  services->languageMetaData.languageId = std::move(languageId);
-  cursiv::installDefaultCoreServices(*services);
-  install_core_module(*services);
-  install_lsp_module(*services);
-  return services;
-}
-
-IniLanguage create_lsp_services(
-    std::unique_ptr<cursiv::FileSystemProvider> files) {
-  auto shared = std::make_unique<IniSharedServices>();
-  shared->fileSystemProvider =
-      files != nullptr ? std::move(files)
-                       : std::make_unique<cursiv::EmptyFileSystemProvider>();
-  cursiv::installDefaultSharedLspServices(*shared);
-  auto services = create_lsp_services(*shared);
-  IniServices& language = *services;
-  shared->serviceRegistry->registerServices(std::move(services));
-  return {std::move(shared), language};
-}
-
-bool register_lsp_services(cursiv::SharedCoreServices& sharedServices) {
-  sharedServices.serviceRegistry->registerServices(
-      create_lsp_services(dynamic_cast<IniSharedServices&>(sharedServices)));
-  return true;
+// Creates the services of this language for the language server: the
+// defaults, then the core module, then the LSP module.
+void register_lsp_services(cursiv::SharedCoreServices& sharedServices) {
+  cursiv::registerLspLanguage<IniServices, IniSharedServices,
+                              install_core_module, install_lsp_module>(
+      sharedServices);
 }
 
 }  // namespace ini

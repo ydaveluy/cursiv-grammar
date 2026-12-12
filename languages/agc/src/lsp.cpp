@@ -1,5 +1,5 @@
-// The agc language server: one language, the standard transport
-// (stdio -- the editor spawns this binary and speaks the protocol to it).
+// The agc language server. The editor starts it and talks to it
+// over standard input and output.
 
 #include "cursiv/runtime/LanguageServerMain.hpp"
 #include "agc/LspModule.hpp"

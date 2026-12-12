@@ -3,7 +3,7 @@
   "tasks": [
     {
       "label": "build the server and the extension",
-      "detail": "Build haskell_lsp in the active preset's tree, then bundle the TypeScript.",
+      "detail": "Build haskell_lsp with the active CMake preset, then compile the extension.",
       "dependsOrder": "sequence",
       "dependsOn": [
         "build the language server",

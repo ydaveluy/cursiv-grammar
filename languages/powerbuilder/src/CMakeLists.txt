@@ -1,6 +1,6 @@
 # Core: the language itself. Generates the parser from the grammar, again when
-# the grammar changes, then builds the services and checks under core/. Every
-# other package links it.
+# it changes, then builds the services and checks under core/. Every other
+# package links it.
 # The seven PowerScript source-export kinds this grammar reads (window,
 # user object, menu, application, function, structure, query); .srd
 # (DataWindow) is a different grammar, ported separately as powerbuilderdw.

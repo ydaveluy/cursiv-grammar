@@ -1,6 +1,6 @@
 # Core: the language itself. Generates the parser from the grammar, again when
-# the grammar changes, then builds the services and checks under core/. Every
-# other package links it.
+# it changes, then builds the services and checks under core/. Every other
+# package links it.
 cursiv_generate_language(ID edif300
     GRAMMAR    edif300/Edif300Grammar.hpp
     NAMESPACE  edif300::Edif300

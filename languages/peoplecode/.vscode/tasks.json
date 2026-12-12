@@ -3,7 +3,7 @@
   "tasks": [
     {
       "label": "build the server and the extension",
-      "detail": "Build peoplecode_lsp in the active preset's tree, then bundle the TypeScript.",
+      "detail": "Build peoplecode_lsp with the active CMake preset, then compile the extension.",
       "dependsOrder": "sequence",
       "dependsOn": [
         "build the language server",

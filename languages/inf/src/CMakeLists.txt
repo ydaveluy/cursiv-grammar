@@ -1,6 +1,6 @@
 # Core: the language itself. Generates the parser from the grammar, again when
-# the grammar changes, then builds the services and checks under core/. Every
-# other package links it.
+# it changes, then builds the services and checks under core/. Every other
+# package links it.
 cursiv_generate_language(ID inf
     GRAMMAR    inf/InfGrammar.hpp
     NAMESPACE  inf::Inf

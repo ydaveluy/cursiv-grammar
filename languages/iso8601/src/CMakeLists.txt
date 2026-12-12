@@ -1,6 +1,6 @@
 # Core: the language itself. Generates the parser from the grammar, again when
-# the grammar changes, then builds the services and checks under core/. Every
-# other package links it.
+# it changes, then builds the services and checks under core/. Every other
+# package links it.
 cursiv_generate_language(ID iso8601
     GRAMMAR    iso8601/Iso8601Grammar.hpp
     NAMESPACE  iso8601::Iso8601

@@ -1,32 +1,19 @@
 #include "gml/LspModule.hpp"
 
-#include <memory>
-#include <utility>
-
-#include "cursiv/services/CoreServices.hpp"
-#include "cursiv/services/ServiceRegistry.hpp"
-#include "cursiv/services/LspServices.hpp"
+#include "cursiv/services/LspLanguage.hpp"
 #include "gml/CoreServices.hpp"
 
 namespace gml {
 
-void install_lsp_module(GmlServices& services) {
-  cursiv::installDefaultLspServices(services);
-}
+void install_lsp_module(GmlServices& /*services*/) {}
 
-// The three storeys in order: the framework's defaults, the language's
-// core module, then its LSP module. The container is one object -- both
-// bases derive `CoreServices` virtually -- so the providers read what the
-// core module wired.
-bool register_lsp_services(cursiv::SharedCoreServices& sharedServices) {
-  auto& shared =
-      dynamic_cast<GmlSharedServices&>(sharedServices);
-  auto services = std::make_unique<GmlServices>(shared);
-  cursiv::installDefaultCoreServices(*services);
-  install_core_module(*services);
-  install_lsp_module(*services);
-  shared.serviceRegistry->registerServices(std::move(services));
-  return true;
+// Creates the services of this language for the language server: the
+// defaults, then the core module, then the LSP module.
+void register_lsp_services(cursiv::SharedCoreServices& sharedServices) {
+  cursiv::registerLspLanguage<GmlServices,
+                                GmlSharedServices,
+                                install_core_module, install_lsp_module>(
+      sharedServices);
 }
 
 }  // namespace gml

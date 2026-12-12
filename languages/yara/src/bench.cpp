@@ -1,7 +1,11 @@
+// The yara benchmark: it times parsing, document builds and editor
+// features on the given files. Run it with `--help` to list the options.
+
 #include "cursiv/LanguageBench.hpp"
 #include "yara/LspModule.hpp"
 
 int main(int argc, char** argv) {
   return cursiv::bench::runLanguage<
-      yara::YaraSharedServices, yara::register_lsp_services>(argc, argv);
+      yara::YaraSharedServices,
+      yara::register_lsp_services>(argc, argv);
 }

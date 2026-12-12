@@ -1,7 +1,11 @@
+// The trac benchmark: it times parsing, document builds and editor
+// features on the given files. Run it with `--help` to list the options.
+
 #include "cursiv/LanguageBench.hpp"
 #include "trac/LspModule.hpp"
 
 int main(int argc, char** argv) {
   return cursiv::bench::runLanguage<
-      trac::TracSharedServices, trac::register_lsp_services>(argc, argv);
+      trac::TracSharedServices,
+      trac::register_lsp_services>(argc, argv);
 }

@@ -1,9 +1,11 @@
-// The ini language server: one language, the standard transport.
+// The ini language server. The editor starts it and talks to it
+// over standard input and output.
 
 #include "cursiv/runtime/LanguageServerMain.hpp"
 #include "ini/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<ini::IniSharedServices>(
+  return cursiv::runLanguageServerMain<
+      ini::IniSharedServices>(
       argc, argv, "ini-lsp", &ini::register_lsp_services);
 }

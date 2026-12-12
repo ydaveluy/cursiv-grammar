@@ -1,7 +1,11 @@
+// The ron benchmark: it times parsing, document builds and editor
+// features on the given files. Run it with `--help` to list the options.
+
 #include "cursiv/LanguageBench.hpp"
 #include "ron/LspModule.hpp"
 
 int main(int argc, char** argv) {
   return cursiv::bench::runLanguage<
-      ron::RonSharedServices, ron::register_lsp_services>(argc, argv);
+      ron::RonSharedServices,
+      ron::register_lsp_services>(argc, argv);
 }

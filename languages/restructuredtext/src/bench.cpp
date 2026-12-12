@@ -1,7 +1,11 @@
+// The restructuredtext benchmark: it times parsing, document builds and editor
+// features on the given files. Run it with `--help` to list the options.
+
 #include "cursiv/LanguageBench.hpp"
 #include "restructuredtext/LspModule.hpp"
 
 int main(int argc, char** argv) {
   return cursiv::bench::runLanguage<
-      restructuredtext::RestructuredtextSharedServices, restructuredtext::register_lsp_services>(argc, argv);
+      restructuredtext::RestructuredtextSharedServices,
+      restructuredtext::register_lsp_services>(argc, argv);
 }

@@ -1,7 +1,11 @@
+// The evmbytecode benchmark: it times parsing, document builds and editor
+// features on the given files. Run it with `--help` to list the options.
+
 #include "cursiv/LanguageBench.hpp"
 #include "evmbytecode/LspModule.hpp"
 
 int main(int argc, char** argv) {
   return cursiv::bench::runLanguage<
-      evmbytecode::EvmBytecodeSharedServices, evmbytecode::register_lsp_services>(argc, argv);
+      evmbytecode::EvmBytecodeSharedServices,
+      evmbytecode::register_lsp_services>(argc, argv);
 }

@@ -1,6 +1,5 @@
-// The same language one storey up. Both containers derive `CoreServices`
-// virtually, so this holds one of it and the core module wires the same
-// object the LSP providers read.
+// The services of the language server: the core services of the language plus
+// the editor services. To add an editor service, declare it here.
 #pragma once
 
 #include "cursiv/services/LspServicesFor.hpp"

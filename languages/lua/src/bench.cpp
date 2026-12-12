@@ -1,7 +1,11 @@
+// The lua benchmark: it times parsing, document builds and editor
+// features on the given files. Run it with `--help` to list the options.
+
 #include "cursiv/LanguageBench.hpp"
 #include "lua/LspModule.hpp"
 
 int main(int argc, char** argv) {
   return cursiv::bench::runLanguage<
-      lua::LuaSharedServices, lua::register_lsp_services>(argc, argv);
+      lua::LuaSharedServices,
+      lua::register_lsp_services>(argc, argv);
 }

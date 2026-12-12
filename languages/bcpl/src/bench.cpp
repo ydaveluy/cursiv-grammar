@@ -1,7 +1,11 @@
+// The bcpl benchmark: it times parsing, document builds and editor
+// features on the given files. Run it with `--help` to list the options.
+
 #include "cursiv/LanguageBench.hpp"
 #include "bcpl/LspModule.hpp"
 
 int main(int argc, char** argv) {
   return cursiv::bench::runLanguage<
-      bcpl::BcplSharedServices, bcpl::register_lsp_services>(argc, argv);
+      bcpl::BcplSharedServices,
+      bcpl::register_lsp_services>(argc, argv);
 }
