@@ -5,7 +5,6 @@
 #include "mumps/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      mumps::MumpsSharedServices>(
+  return cursiv::runLanguageServerMain<mumps::MumpsSharedServices>(
       argc, argv, "mumps-lsp", &mumps::register_lsp_services);
 }

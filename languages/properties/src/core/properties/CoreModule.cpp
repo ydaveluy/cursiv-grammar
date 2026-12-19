@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "properties/CoreServices.hpp"
-#include "properties/validation/PropertiesValidator.hpp"
 #include "properties/generated/Properties/Module.hpp"
+#include "properties/validation/PropertiesValidator.hpp"
 
 namespace properties {
 

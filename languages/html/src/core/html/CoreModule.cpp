@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "html/CoreServices.hpp"
-#include "html/validation/HtmlValidator.hpp"
 #include "html/generated/Html/Module.hpp"
+#include "html/validation/HtmlValidator.hpp"
 
 namespace html {
 

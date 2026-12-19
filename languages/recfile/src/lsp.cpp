@@ -5,7 +5,6 @@
 #include "recfile/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      recfile::RecfileSharedServices>(
+  return cursiv::runLanguageServerMain<recfile::RecfileSharedServices>(
       argc, argv, "recfile-lsp", &recfile::register_lsp_services);
 }

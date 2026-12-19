@@ -17,17 +17,18 @@ struct Locale : cursiv::Extends<cursiv::AstNode> {
 
 struct Entry : cursiv::Extends<cursiv::AstNode> {
   string_view key;
-  string_view rawValue; // interpret according to the key, not the lexical shape
-  Locale *locale = nullptr;
+  string_view
+      rawValue;  // interpret according to the key, not the lexical shape
+  Locale* locale = nullptr;
 };
 
 struct Group : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  vector<Entry *> entries;
+  vector<Entry*> entries;
 };
 
 struct Document : cursiv::Extends<cursiv::AstNode> {
-  vector<Group *> groups;
+  vector<Group*> groups;
 };
 
-} // namespace desktopentry::ast
+}  // namespace desktopentry::ast

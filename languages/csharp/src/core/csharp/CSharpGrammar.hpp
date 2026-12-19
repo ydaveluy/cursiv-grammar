@@ -42,8 +42,8 @@ struct CSharp : cursiv::GrammarSpec {
 
   // -- Trivia ----
   static constexpr auto LineEnd = cr<"\r\n\u0085\u2028\u2029">;
-  struct WS
-      : terminal<some(cr<" \t\v\f\r\n\u001a\u0085\u2028\u2029\ufeff"> | uc::Zs)> {};
+  struct WS : terminal<some(cr<" \t\v\f\r\n\u001a\u0085\u2028\u2029\ufeff"> |
+                            uc::Zs)> {};
   struct SL_COMMENT : terminal<lit<"//"> + many(~LineEnd)> {};
   struct ML_COMMENT : terminal<through(lit<"/*">, lit<"*/">)> {};
   // Conditional-compilation directives are not evaluated: every directive
@@ -54,7 +54,7 @@ struct CSharp : cursiv::GrammarSpec {
   // more identifier characters, kept raw and never decoded, like every other
   // escape in this port.
   static constexpr auto IdEsc = (lit<"\\u"> + repeat<4>(cr<"0-9a-fA-F">)) |
-                                 (lit<"\\U"> + repeat<8>(cr<"0-9a-fA-F">));
+                                (lit<"\\U"> + repeat<8>(cr<"0-9a-fA-F">));
   // Identifier_Start/Part_Character (spec 6.4.3): letters (L, Nl), then also
   // digits (Nd), connectors (Pc) and marks (Mn, Mc, Cf).
   static constexpr auto word_boundary = uc::L | uc::Nl | uc::Mn | uc::Mc |
@@ -76,21 +76,22 @@ struct CSharp : cursiv::GrammarSpec {
       kw<"finally"> | kw<"fixed"> | kw<"float"> | kw<"for"> | kw<"foreach"> |
       kw<"goto"> | kw<"if"> | kw<"implicit"> | kw<"in"> | kw<"int"> |
       kw<"interface"> | kw<"internal"> | kw<"is"> | kw<"lock"> | kw<"long"> |
-      kw<"namespace"> | kw<"new"> | kw<"null"> | kw<"object"> |
-      kw<"operator"> | kw<"out"> | kw<"override"> | kw<"params"> |
-      kw<"private"> | kw<"protected"> | kw<"public"> | kw<"readonly"> |
-      kw<"ref"> | kw<"return"> | kw<"sbyte"> | kw<"sealed"> | kw<"short"> |
-      kw<"sizeof"> | kw<"stackalloc"> | kw<"static"> | kw<"string"> |
-      kw<"struct"> | kw<"switch"> | kw<"this"> | kw<"throw"> | kw<"true"> |
-      kw<"try"> | kw<"typeof"> | kw<"uint"> | kw<"ulong"> | kw<"unchecked"> |
-      kw<"unsafe"> | kw<"ushort"> | kw<"using"> | kw<"virtual"> |
-      kw<"void"> | kw<"volatile"> | kw<"while"> | kw<"__arglist"> |
-      kw<"__makeref"> | kw<"__reftype"> | kw<"__refvalue">;
+      kw<"namespace"> | kw<"new"> | kw<"null"> | kw<"object"> | kw<"operator"> |
+      kw<"out"> | kw<"override"> | kw<"params"> | kw<"private"> |
+      kw<"protected"> | kw<"public"> | kw<"readonly"> | kw<"ref"> |
+      kw<"return"> | kw<"sbyte"> | kw<"sealed"> | kw<"short"> | kw<"sizeof"> |
+      kw<"stackalloc"> | kw<"static"> | kw<"string"> | kw<"struct"> |
+      kw<"switch"> | kw<"this"> | kw<"throw"> | kw<"true"> | kw<"try"> |
+      kw<"typeof"> | kw<"uint"> | kw<"ulong"> | kw<"unchecked"> | kw<"unsafe"> |
+      kw<"ushort"> | kw<"using"> | kw<"virtual"> | kw<"void"> | kw<"volatile"> |
+      kw<"while"> | kw<"__arglist"> | kw<"__makeref"> | kw<"__reftype"> |
+      kw<"__refvalue">;
 
-  struct ID : terminal<as<strip_at>(
-                  (!ReservedWord + option(lit<"@">) + (uc::L | uc::Nl | cr<"_"> | IdEsc) +
-                   many(uc::L | uc::Nl | uc::Mn | uc::Mc | uc::Nd | uc::Pc |
-                        uc::Cf | cr<"_"> | IdEsc)))> {};
+  struct ID
+      : terminal<as<strip_at>((!ReservedWord + option(lit<"@">) +
+                               (uc::L | uc::Nl | cr<"_"> | IdEsc) +
+                               many(uc::L | uc::Nl | uc::Mn | uc::Mc | uc::Nd |
+                                    uc::Pc | uc::Cf | cr<"_"> | IdEsc)))> {};
 
   // A contextual keyword is spelled with `kw<>` at its own syntax position,
   // and admitted here too: where a state reads both, the keyword takes the
@@ -128,10 +129,9 @@ struct CSharp : cursiv::GrammarSpec {
 
   // -- Literals ----
   static constexpr auto SimpleEsc = lit<"\\"> + cr<R"('"\\0abefnrtv)">;
-  static constexpr auto HexEsc = lit<"\\x"> + cr<"0-9a-fA-F"> +
-                                  option(cr<"0-9a-fA-F">) +
-                                  option(cr<"0-9a-fA-F">) +
-                                  option(cr<"0-9a-fA-F">);
+  static constexpr auto HexEsc =
+      lit<"\\x"> + cr<"0-9a-fA-F"> + option(cr<"0-9a-fA-F">) +
+      option(cr<"0-9a-fA-F">) + option(cr<"0-9a-fA-F">);
   static constexpr auto ShortUniEsc = lit<"\\u"> + repeat<4>(cr<"0-9a-fA-F">);
   static constexpr auto UniEsc =
       ShortUniEsc | (lit<"\\U"> + repeat<8>(cr<"0-9a-fA-F">));
@@ -144,37 +144,39 @@ struct CSharp : cursiv::GrammarSpec {
   static constexpr auto Exponent =
       cr<"eE"> + option(cr<"+-">) + cr<"0-9"> + DecRun;
   static constexpr auto RealSuffix = cr<"FfDdMm">;
-  static constexpr auto IntSuffix = lit<"UL"> | lit<"Ul"> | lit<"uL"> |
-                                     lit<"ul"> | lit<"LU"> | lit<"Lu"> |
-                                     lit<"lU"> | lit<"lu"> | lit<"U"> |
-                                     lit<"u"> | lit<"L"> | lit<"l">;
+  static constexpr auto IntSuffix =
+      lit<"UL"> | lit<"Ul"> | lit<"uL"> | lit<"ul"> | lit<"LU"> | lit<"Lu"> |
+      lit<"lU"> | lit<"lu"> | lit<"U"> | lit<"u"> | lit<"L"> | lit<"l">;
 
   struct NUMBER
       : terminal<(cr<"0-9"> + DecRun + lit<"."> + cr<"0-9"> + DecRun +
                   option(Exponent) + option(RealSuffix)) |
                  (lit<"."> + cr<"0-9"> + DecRun + option(Exponent) +
                   option(RealSuffix)) |
-                 (lit<"0"> + cr<"xX"> + some(HexDigit) +
-                  option(IntSuffix)) |
+                 (lit<"0"> + cr<"xX"> + some(HexDigit) + option(IntSuffix)) |
                  (lit<"0"> + cr<"bB"> + some(BinaryDigit) + option(IntSuffix)) |
                  (cr<"0-9"> + DecRun + Exponent + option(RealSuffix)) |
                  (cr<"0-9"> + DecRun + RealSuffix) |
                  (cr<"0-9"> + DecRun + option(IntSuffix))> {};
 
   struct CHAR
-      : terminal<lit<"'"> +
-                 (SimpleEsc | HexEsc | ShortUniEsc |
-                  (lit<"\\U0000"> + repeat<4>(cr<"0-9a-fA-F">)) |
-                  cr<"^'\\\r\n\u0085\u2028\u2029\U00010000-\U0010FFFF">) +
-                 lit<"'">> {};
+      : terminal<
+            lit<"'"> +
+            (SimpleEsc | HexEsc | ShortUniEsc |
+             (lit<"\\U0000"> + repeat<4>(cr<"0-9a-fA-F">)) |
+             cr<"^'\\\r\n\u0085\u2028\u2029\U00010000-\U0010FFFF">)+lit<"'">> {
+  };
   struct STRING
       : terminal<lit<"\""> + many(AnyEsc | cr<"^\"\\\r\n\u0085\u2028\u2029">) +
                  lit<"\""> + option(Utf8Suffix)> {};
   struct RawDelimiter {};
   struct RAW_STRING
-      : terminal<through(mark<RawDelimiter>(repeat<3, cursiv::GrammarSpec::kUnbounded>(
-                      lit<"\"">)) + !lit<"\"">,
-                  same<RawDelimiter> + !lit<"\"">)+option(Utf8Suffix)> {};
+      : terminal<through(mark<RawDelimiter>(
+                             repeat<3, cursiv::GrammarSpec::kUnbounded>(
+                                 lit<"\"">)) +
+                             !lit<"\"">,
+                         same<RawDelimiter> + !lit<"\"">) +
+                 option(Utf8Suffix)> {};
   struct VERBATIM_STRING
       : terminal<lit<"@\""> + many(lit<"\"\""> | cr<R"(^")">) + lit<"\""> +
                  option(Utf8Suffix)> {};
@@ -199,25 +201,24 @@ struct CSharp : cursiv::GrammarSpec {
             assign<&ast::InterpolationHole::value>(ref<Expression_>) +
             option(lit<","> + assign<&ast::InterpolationHole::alignment>(
                                   ref<Expression_>)) +
-            option(assign<&ast::InterpolationHole::format>(
-                ref<IStrFormat>)))> {};
+            option(assign<&ast::InterpolationHole::format>(ref<IStrFormat>)))> {
+  };
 
   struct VerbatimHole_
       : rule<create<ast::InterpolationHole>(
             assign<&ast::InterpolationHole::value>(ref<Expression_>) +
             option(lit<","> + assign<&ast::InterpolationHole::alignment>(
                                   ref<Expression_>)) +
-            option(assign<&ast::InterpolationHole::format>(
-                ref<IVStrFormat>)))> {};
+            option(
+                assign<&ast::InterpolationHole::format>(ref<IVStrFormat>)))> {};
 
   struct InterpolatedRegularStringExpr
       : rule<create<ast::InterpolatedStringExpr>(
             append<&ast::InterpolatedStringExpr::texts>(ref<IStrOpen>) +
-            many(lit<"{"> +
-                 append<&ast::InterpolatedStringExpr::holes>(
-                     ref<RegularHole_>) +
-                 append<&ast::InterpolatedStringExpr::texts>(
-                     ref<IStrClose>)) +
+            many(
+                lit<"{"> +
+                append<&ast::InterpolatedStringExpr::holes>(ref<RegularHole_>) +
+                append<&ast::InterpolatedStringExpr::texts>(ref<IStrClose>)) +
             lit<"\"">)> {};
 
   struct InterpolatedVerbatimStringExpr
@@ -227,34 +228,30 @@ struct CSharp : cursiv::GrammarSpec {
             many(lit<"{"> +
                  append<&ast::InterpolatedStringExpr::holes>(
                      ref<VerbatimHole_>) +
-                 append<&ast::InterpolatedStringExpr::texts>(
-                     ref<IVStrClose>)) +
+                 append<&ast::InterpolatedStringExpr::texts>(ref<IVStrClose>)) +
             lit<"\"">)> {};
 
-  struct InterpolatedStringExpr_
-      : rule<ref<InterpolatedRegularStringExpr> |
-             ref<InterpolatedVerbatimStringExpr>> {};
+  struct InterpolatedStringExpr_ : rule<ref<InterpolatedRegularStringExpr> |
+                                        ref<InterpolatedVerbatimStringExpr>> {};
 
   // -- Types ----
   struct RankSpecifier_ : rule<lit<"["> + many(lit<",">) + lit<"]">> {};
 
   // One generic argument, named so a generic type's own argument list does
   // not reference its own rule directly.
-  struct TypeArg_
-      : rule<assign<&ast::TypeArg::typeRef>(ref<TypeNode>)> {};
+  struct TypeArg_ : rule<assign<&ast::TypeArg::typeRef>(ref<TypeNode>)> {};
 
   struct TypeSegment_
       : rule<assign<&ast::TypeSegment::name>(ref<Ident> | PredefinedTypeKw |
                                              kw<"dynamic"> | kw<"var"> |
                                              kw<"void">) +
-      option(Lt +
+             option(Lt +
                     many(append<&ast::TypeSegment::arguments>(ref<TypeArg_>),
-                  lit<",">) +
-             Gt)> {};
+                         lit<",">) +
+                    Gt)> {};
 
   static constexpr auto DottedPath =
-      some(append<&ast::Type::segments>(ref<TypeSegment_>),
-                       lit<".">);
+      some(append<&ast::Type::segments>(ref<TypeSegment_>), lit<".">);
 
   struct TupleTypeElement_
       : rule<create<ast::TupleTypeElement>(
@@ -262,8 +259,7 @@ struct CSharp : cursiv::GrammarSpec {
             option(assign<&ast::TupleTypeElement::name>(ref<Ident>)))> {};
 
   static constexpr auto TupleTypeBody =
-      lit<"("> +
-      append<&ast::Type::tupleElements>(ref<TupleTypeElement_>) +
+      lit<"("> + append<&ast::Type::tupleElements>(ref<TupleTypeElement_>) +
       some(lit<","> +
            append<&ast::Type::tupleElements>(ref<TupleTypeElement_>)) +
       lit<")">;
@@ -272,8 +268,7 @@ struct CSharp : cursiv::GrammarSpec {
       : rule<create<ast::Type>(
             option(assign<&ast::Type::alias>(ref<Ident>) + lit<"::">) +
             (DottedPath | TupleTypeBody |
-             (flag<&ast::Type::functionPointer>(kw<"delegate">) +
-              lit<"*"> +
+             (flag<&ast::Type::functionPointer>(kw<"delegate">) + lit<"*"> +
               option(assign<&ast::Type::callingConvention>(kw<"managed"> |
                                                            kw<"unmanaged">) +
                      option(lit<"["> +
@@ -293,8 +288,7 @@ struct CSharp : cursiv::GrammarSpec {
   struct Argument_
       : rule<create<ast::Argument>(
             option(assign<&ast::Argument::name>(ref<Ident>) + lit<":">) +
-            ((assign<&ast::Argument::mode>(kw<"in"> | kw<"ref"> |
-                                            kw<"out">) +
+            ((assign<&ast::Argument::mode>(kw<"in"> | kw<"ref"> | kw<"out">) +
               assign<&ast::Argument::value>(ref<Expression_>)) |
              assign<&ast::Argument::value>(ref<Expression_>)))> {};
 
@@ -308,14 +302,13 @@ struct CSharp : cursiv::GrammarSpec {
   struct Attribute_ : rule<create<ast::Attribute>(AttributeBody)> {};
 
   // Only a global section names these targets, and it must name one.
-  static constexpr auto GlobalTarget = kw<"assembly"> | kw<"module"> |
-                                       kw<"@assembly"> | kw<"@module">;
+  static constexpr auto GlobalTarget =
+      kw<"assembly"> | kw<"module"> | kw<"@assembly"> | kw<"@module">;
 
   struct FirstAttribute_
       : rule<create<ast::Attribute>(
             option(!GlobalTarget +
-                   assign<&ast::Attribute::target>(ref<Ident> |
-                                                     ReservedWord) +
+                   assign<&ast::Attribute::target>(ref<Ident> | ReservedWord) +
                    lit<":">) +
             AttributeBody)> {};
 
@@ -335,8 +328,7 @@ struct CSharp : cursiv::GrammarSpec {
                                           kw<"readonly"> | kw<"scoped">;
 
   struct Param_
-      : rule<create<ast::Param>(
-            flag<&ast::Param::isArglist>(kw<"__arglist">)) |
+      : rule<create<ast::Param>(flag<&ast::Param::isArglist>(kw<"__arglist">)) |
              create<ast::Param>(
                  many(lit<"["> +
                       append<&ast::Param::attributes>(ref<FirstAttribute_>) +
@@ -347,8 +339,8 @@ struct CSharp : cursiv::GrammarSpec {
                  assign<&ast::Param::typeRef>(ref<TypeNode>) +
                  assign<&ast::Param::name>(ref<Ident>) +
                  option(lit<"="> +
-                        assign<&ast::Param::defaultValue>(
-                            ref<Expression_>)))> {};
+                        assign<&ast::Param::defaultValue>(ref<Expression_>)))> {
+  };
 
   struct FunctionPointerParam_
       : rule<create<ast::Param>(
@@ -362,17 +354,17 @@ struct CSharp : cursiv::GrammarSpec {
             assign<&ast::TypeParam::name>(ref<Ident>))> {};
 
   struct ClassConstraint_ : rule<kw<"class"> + option(lit<"?">)> {};
-  struct RefStructConstraint_ : rule<kw<"allows"> + kw<"ref"> + kw<"struct">> {};
+  struct RefStructConstraint_ : rule<kw<"allows"> + kw<"ref"> + kw<"struct">> {
+  };
 
   static constexpr auto ConstraintItem =
       append<&ast::TypeParamConstraintClause::keywordConstraints>(
           ref<ClassConstraint_> | kw<"struct"> | kw<"notnull"> |
           kw<"unmanaged"> | kw<"default"> | ref<RefStructConstraint_>) |
       append<&ast::TypeParamConstraintClause::keywordConstraints>(
-          as<[] { return std::string_view{"new()"}; }>(
-              kw<"new"> + lit<"("> + lit<")">)) |
-      append<&ast::TypeParamConstraintClause::typeConstraints>(
-          ref<TypeNode>);
+          as<[] { return std::string_view{"new()"}; }>(kw<"new"> + lit<"("> +
+                                                       lit<")">)) |
+      append<&ast::TypeParamConstraintClause::typeConstraints>(ref<TypeNode>);
 
   struct TypeParamConstraintClause_
       : rule<create<ast::TypeParamConstraintClause>(
@@ -383,8 +375,7 @@ struct CSharp : cursiv::GrammarSpec {
   struct Declarator_
       : rule<create<ast::Declarator>(
             assign<&ast::Declarator::name>(ref<Ident>) +
-            option(lit<"="> +
-                   option(flag<&ast::Declarator::isRef>(kw<"ref">)) +
+            option(lit<"="> + option(flag<&ast::Declarator::isRef>(kw<"ref">)) +
                    assign<&ast::Declarator::value>(
                        ref<Expression_> | ref<ArrayInitializerExpr_>)))> {};
 
@@ -402,8 +393,7 @@ struct CSharp : cursiv::GrammarSpec {
       : rule<create<ast::ObjectInitMember>(
             (assign<&ast::ObjectInitMember::name>(ref<Ident>) |
              (lit<"["> +
-              some(append<&ast::ObjectInitMember::indexArgs>(
-                       ref<Argument_>),
+              some(append<&ast::ObjectInitMember::indexArgs>(ref<Argument_>),
                    lit<",">) +
               lit<"]">)) +
             lit<"="> + option(flag<&ast::ObjectInitMember::isRef>(kw<"ref">)) +
@@ -424,12 +414,12 @@ struct CSharp : cursiv::GrammarSpec {
       ref<ObjectInitializerExpr_> | ref<ArrayInitializerExpr_>;
 
   // -- Patterns ----
-  struct DiscardPattern_
-      : rule<create<ast::DiscardPattern>(ref<Underscore>)> {};
+  struct DiscardPattern_ : rule<create<ast::DiscardPattern>(ref<Underscore>)> {
+  };
 
   struct SimpleDesignation_
       : rule<create<ast::Designation>(
-            flag<&ast::Designation::discard>(ref<Underscore>)) |
+                 flag<&ast::Designation::discard>(ref<Underscore>)) |
              create<ast::Designation>(
                  assign<&ast::Designation::name>(ref<Ident>))> {};
 
@@ -437,15 +427,14 @@ struct CSharp : cursiv::GrammarSpec {
       : rule<ref<SimpleDesignation_> |
              create<ast::TupleDesignation>(
                  lit<"("> +
-                 option(some(append<&ast::TupleDesignation::items>(
-                                 ref<Designation_>),
-                             lit<",">)) +
+                 option(some(
+                     append<&ast::TupleDesignation::items>(ref<Designation_>),
+                     lit<",">)) +
                  lit<")">)> {};
 
-  struct VarPattern_
-      : rule<create<ast::VarPattern>(
-            kw<"var"> +
-            assign<&ast::VarPattern::designation>(ref<Designation_>))> {};
+  struct VarPattern_ : rule<create<ast::VarPattern>(
+                           kw<"var"> + assign<&ast::VarPattern::designation>(
+                                           ref<Designation_>))> {};
 
   struct DeclarationPattern_
       : rule<create<ast::DeclarationPattern>(
@@ -456,21 +445,20 @@ struct CSharp : cursiv::GrammarSpec {
   struct ConstantPattern_
       : rule<assign<&ast::ConstantPattern::value>(ref<RelationalAndBelow_>)> {};
 
-  struct Subpattern_
-      : rule<create<ast::Subpattern>(
-            option((assign<&ast::Subpattern::name>(ref<Ident>) |
-                    assign<&ast::Subpattern::expression>(
-                        ref<RelationalAndBelow_>)) + lit<":">) +
-            assign<&ast::Subpattern::value>(ref<Pattern_>))> {};
+  struct Subpattern_ : rule<create<ast::Subpattern>(
+                           option((assign<&ast::Subpattern::name>(ref<Ident>) |
+                                   assign<&ast::Subpattern::expression>(
+                                       ref<RelationalAndBelow_>)) +
+                                  lit<":">) +
+                           assign<&ast::Subpattern::value>(ref<Pattern_>))> {};
 
   struct PositionalPattern_
       : rule<create<ast::PositionalPattern>(
-            option(assign<&ast::PositionalPattern::typeRef>(
-                ref<TypeNode>)) +
+            option(assign<&ast::PositionalPattern::typeRef>(ref<TypeNode>)) +
             lit<"("> +
-            option(some(append<&ast::PositionalPattern::items>(
-                            ref<Subpattern_>),
-                        lit<",">)) +
+            option(
+                some(append<&ast::PositionalPattern::items>(ref<Subpattern_>),
+                     lit<",">)) +
             lit<")"> +
             option(lit<"{"> +
                    option(some(append<&ast::PositionalPattern::propertyItems>(
@@ -485,8 +473,7 @@ struct CSharp : cursiv::GrammarSpec {
       : rule<create<ast::PropertyPattern>(
             option(assign<&ast::PropertyPattern::typeRef>(ref<TypeNode>)) +
             lit<"{"> +
-            option(some(append<&ast::PropertyPattern::items>(
-                            ref<Subpattern_>),
+            option(some(append<&ast::PropertyPattern::items>(ref<Subpattern_>),
                         lit<",">) +
                    option(lit<",">)) +
             lit<"}"> +
@@ -536,7 +523,7 @@ struct CSharp : cursiv::GrammarSpec {
       : rule<create<ast::NameExpr>(
             option(assign<&ast::NameExpr::alias>(ref<Ident>) + lit<"::">) +
             assign<&ast::NameExpr::name>(ref<Ident> | PredefinedTypeKw |
-                                          kw<"dynamic">) +
+                                         kw<"dynamic">) +
             option(Lt +
                    some(append<&ast::NameExpr::typeArguments>(ref<TypeNode>),
                         lit<",">) +
@@ -589,8 +576,8 @@ struct CSharp : cursiv::GrammarSpec {
 
   struct MemberDeclarator_
       : rule<create<ast::MemberDeclarator>(
-            assign<&ast::MemberDeclarator::name>(ref<Ident>) + lit<"="> +
-            assign<&ast::MemberDeclarator::value>(ref<Expression_>)) |
+                 assign<&ast::MemberDeclarator::name>(ref<Ident>) + lit<"="> +
+                 assign<&ast::MemberDeclarator::value>(ref<Expression_>)) |
              create<ast::MemberDeclarator>(
                  assign<&ast::MemberDeclarator::value>(ref<Expression_>))> {};
 
@@ -605,17 +592,17 @@ struct CSharp : cursiv::GrammarSpec {
 
   struct ArrayCreationExpr_
       : rule<create<ast::ArrayCreationExpr>(
-            kw<"new"> +
-            assign<&ast::ArrayCreationExpr::elementType>(ref<TypeNode>) +
-            option(lit<"["> +
-                   some(append<&ast::ArrayCreationExpr::sizes>(
-                            ref<Expression_>),
-                        lit<",">) +
-                   lit<"]"> +
-                   many(append<&ast::ArrayCreationExpr::extraRanks>(
-                       ref<RankSpecifier_>))) +
-            option(assign<&ast::ArrayCreationExpr::init>(
-                ref<ArrayInitializerExpr_>))) |
+                 kw<"new"> +
+                 assign<&ast::ArrayCreationExpr::elementType>(ref<TypeNode>) +
+                 option(lit<"["> +
+                        some(append<&ast::ArrayCreationExpr::sizes>(
+                                 ref<Expression_>),
+                             lit<",">) +
+                        lit<"]"> +
+                        many(append<&ast::ArrayCreationExpr::extraRanks>(
+                            ref<RankSpecifier_>))) +
+                 option(assign<&ast::ArrayCreationExpr::init>(
+                     ref<ArrayInitializerExpr_>))) |
              create<ast::ArrayCreationExpr>(
                  kw<"new"> +
                  append<&ast::ArrayCreationExpr::extraRanks>(
@@ -628,16 +615,14 @@ struct CSharp : cursiv::GrammarSpec {
   // comma count (`List<,,>`'s arity, no element types).
   struct DottedNameTail_
       : rule<ref<Ident> + option(Lt + many(lit<",">) + Gt) +
-             many(lit<"."> + ref<Ident> +
-                  option(Lt + many(lit<",">) + Gt))> {};
+             many(lit<"."> + ref<Ident> + option(Lt + many(lit<",">) + Gt))> {};
 
   struct TypeofExpr_
       : rule<create<ast::TypeofExpr>(
             kw<"typeof"> + lit<"("> +
             (flag<&ast::TypeofExpr::isVoid>(kw<"void">) |
              assign<&ast::TypeofExpr::typeRef>(ref<TypeNode>) |
-             assign<&ast::TypeofExpr::unboundText>(
-                 ref<DottedNameTail_>)) +
+             assign<&ast::TypeofExpr::unboundText>(ref<DottedNameTail_>)) +
             lit<")">)> {};
 
   struct SizeofExpr_
@@ -647,9 +632,9 @@ struct CSharp : cursiv::GrammarSpec {
 
   struct CheckedExpr_
       : rule<create<ast::CheckedExpr>(
-            flag<&ast::CheckedExpr::isChecked>(kw<"checked">) +
-            lit<"("> + assign<&ast::CheckedExpr::value>(ref<Expression_>) +
-            lit<")">) |
+                 flag<&ast::CheckedExpr::isChecked>(kw<"checked">) + lit<"("> +
+                 assign<&ast::CheckedExpr::value>(ref<Expression_>) +
+                 lit<")">) |
              create<ast::CheckedExpr>(
                  kw<"unchecked"> + lit<"("> +
                  assign<&ast::CheckedExpr::value>(ref<Expression_>) +
@@ -669,23 +654,24 @@ struct CSharp : cursiv::GrammarSpec {
               create<ast::BaseExpr>(kw<"base">)) +
              many(nest<ast::MemberExpr, &ast::MemberExpr::target>(
                  lit<"."> + assign<&ast::MemberExpr::member>(ref<Ident>) +
-                 option(Lt + some(append<&ast::MemberExpr::typeArguments>(
-                                      ref<TypeNode>), lit<",">) + Gt)))> {};
+                 option(Lt +
+                        some(append<&ast::MemberExpr::typeArguments>(
+                                 ref<TypeNode>),
+                             lit<",">) +
+                        Gt)))> {};
 
   struct NameofExpr_
       : rule<create<ast::NameofExpr>(
             kw<"nameof"> + lit<"("> +
-            (assign<&ast::NameofExpr::text>(
-                 ref<DottedNameTail_> | kw<"this"> | kw<"base"> |
-                 PredefinedTypeKw) |
+            (assign<&ast::NameofExpr::text>(ref<DottedNameTail_> | kw<"this"> |
+                                            kw<"base"> | PredefinedTypeKw) |
              assign<&ast::NameofExpr::target>(ref<NameofEntityExpr_>)) +
             lit<")">)> {};
 
   struct StackallocExpr_
       : rule<create<ast::StackallocExpr>(
             kw<"stackalloc"> +
-            option(assign<&ast::StackallocExpr::elementType>(
-                ref<TypeNode>)) +
+            option(assign<&ast::StackallocExpr::elementType>(ref<TypeNode>)) +
             lit<"["> +
             option(assign<&ast::StackallocExpr::size>(ref<Expression_>)) +
             lit<"]"> +
@@ -694,9 +680,10 @@ struct CSharp : cursiv::GrammarSpec {
 
   struct MsExtensionExpr_
       : rule<create<ast::MsExtensionExpr>(
-            assign<&ast::MsExtensionExpr::kind>(kw<"__makeref">) + lit<"("> +
-            assign<&ast::MsExtensionExpr::arg1>(ref<Expression_>) +
-            lit<")">) |
+                 assign<&ast::MsExtensionExpr::kind>(kw<"__makeref">) +
+                 lit<"("> +
+                 assign<&ast::MsExtensionExpr::arg1>(ref<Expression_>) +
+                 lit<")">) |
              create<ast::MsExtensionExpr>(
                  assign<&ast::MsExtensionExpr::kind>(kw<"__reftype">) +
                  lit<"("> +
@@ -717,8 +704,8 @@ struct CSharp : cursiv::GrammarSpec {
 
   static constexpr auto LambdaSignature =
       (lit<"("> +
-       option(some(append<&ast::LambdaExpr::params>(
-                       ExplicitLambdaParam | ImplicitLambdaParam),
+       option(some(append<&ast::LambdaExpr::params>(ExplicitLambdaParam |
+                                                    ImplicitLambdaParam),
                    lit<",">)) +
        lit<")">) |
       append<&ast::LambdaExpr::params>(ImplicitLambdaParam);
@@ -726,8 +713,8 @@ struct CSharp : cursiv::GrammarSpec {
   struct LambdaExpr_
       : rule<create<ast::LambdaExpr>(
             attributes<&ast::LambdaExpr::attributes> +
-            many(append<&ast::LambdaExpr::modifiers>(
-                kw<"async"> | kw<"static">)) +
+            many(append<&ast::LambdaExpr::modifiers>(kw<"async"> |
+                                                     kw<"static">)) +
             option(option(assign<&ast::LambdaExpr::refKind>(ref<RefKind_>)) +
                    assign<&ast::LambdaExpr::returnType>(ref<TypeNode>)) +
             LambdaSignature + lit<"=>"> +
@@ -738,11 +725,10 @@ struct CSharp : cursiv::GrammarSpec {
 
   struct AnonymousMethodExpr_
       : rule<create<ast::AnonymousMethodExpr>(
-            many(append<&ast::AnonymousMethodExpr::modifiers>(
-                kw<"async"> | kw<"static">)) +
+            many(append<&ast::AnonymousMethodExpr::modifiers>(kw<"async"> |
+                                                              kw<"static">)) +
             kw<"delegate"> +
-            option(flag<&ast::AnonymousMethodExpr::hasParamList>(
-                       lit<"(">) +
+            option(flag<&ast::AnonymousMethodExpr::hasParamList>(lit<"(">) +
                    option(some(append<&ast::AnonymousMethodExpr::params>(
                                    ExplicitLambdaParam),
                                lit<",">)) +
@@ -774,17 +760,15 @@ struct CSharp : cursiv::GrammarSpec {
             option(assign<&ast::QueryClause::typeRef>(ref<TypeNode>)) +
             assign<&ast::QueryClause::name>(ref<Ident>) + kw<"in"> +
             assign<&ast::QueryClause::expr1>(ref<Expression_>) + kw<"on"> +
-            assign<&ast::QueryClause::expr2>(ref<Expression_>) +
-            kw<"equals"> +
+            assign<&ast::QueryClause::expr2>(ref<Expression_>) + kw<"equals"> +
             assign<&ast::QueryClause::expr3>(ref<Expression_>) +
             option(kw<"into"> +
                    assign<&ast::QueryClause::intoName>(ref<Ident>)))> {};
 
-  struct Ordering_
-      : rule<create<ast::Ordering>(
-            assign<&ast::Ordering::key>(ref<Expression_>) +
-            option(assign<&ast::Ordering::direction>(
-                kw<"ascending"> | kw<"descending">)))> {};
+  struct Ordering_ : rule<create<ast::Ordering>(
+                         assign<&ast::Ordering::key>(ref<Expression_>) +
+                         option(assign<&ast::Ordering::direction>(
+                             kw<"ascending"> | kw<"descending">)))> {};
 
   struct OrderbyClause_
       : rule<create<ast::QueryClause>(
@@ -798,12 +782,11 @@ struct CSharp : cursiv::GrammarSpec {
 
   struct SelectOrGroupClause_
       : rule<create<ast::QueryClause>(
-            assign<&ast::QueryClause::kind>(kw<"select">) +
-            assign<&ast::QueryClause::expr1>(ref<Expression_>)) |
+                 assign<&ast::QueryClause::kind>(kw<"select">) +
+                 assign<&ast::QueryClause::expr1>(ref<Expression_>)) |
              create<ast::QueryClause>(
                  assign<&ast::QueryClause::kind>(kw<"group">) +
-                 assign<&ast::QueryClause::expr1>(ref<Expression_>) +
-                 kw<"by"> +
+                 assign<&ast::QueryClause::expr1>(ref<Expression_>) + kw<"by"> +
                  assign<&ast::QueryClause::expr2>(ref<Expression_>))> {};
 
   // A continuation (`into`) opens a new segment in the same flat list
@@ -818,12 +801,12 @@ struct CSharp : cursiv::GrammarSpec {
             append<&ast::QueryExpr::clauses>(ref<FromClause_>) +
             many(append<&ast::QueryExpr::clauses>(ref<QueryBodyClause_>)) +
             append<&ast::QueryExpr::clauses>(ref<SelectOrGroupClause_>) +
-            many(append<&ast::QueryExpr::clauses>(
-                     ref<QueryContinuationMarker_>) +
-                 many(append<&ast::QueryExpr::clauses>(
-                     ref<QueryBodyClause_>)) +
-                 append<&ast::QueryExpr::clauses>(
-                     ref<SelectOrGroupClause_>)))> {};
+            many(
+                append<&ast::QueryExpr::clauses>(
+                    ref<QueryContinuationMarker_>) +
+                many(append<&ast::QueryExpr::clauses>(ref<QueryBodyClause_>)) +
+                append<&ast::QueryExpr::clauses>(ref<SelectOrGroupClause_>)))> {
+  };
 
   // -- Primary head and the iterative postfix chain ----
   struct PrimaryHead_
@@ -896,14 +879,13 @@ struct CSharp : cursiv::GrammarSpec {
   struct CastExpr_
       : rule<create<ast::CastExpr>(
             lit<"("> + assign<&ast::CastExpr::typeRef>(ref<TypeNode>) +
-            lit<")"> +
-            assign<&ast::CastExpr::operand>(ref<UnaryExpr_>))> {};
+            lit<")"> + assign<&ast::CastExpr::operand>(ref<UnaryExpr_>))> {};
 
   // -- Range / switch expression ----
   struct RangeExpr_
       : rule<create<ast::RangeExpr>(
-            assign<&ast::RangeExpr::from>(ref<UnaryExpr_>) + lit<".."> +
-            option(assign<&ast::RangeExpr::to>(ref<UnaryExpr_>))) |
+                 assign<&ast::RangeExpr::from>(ref<UnaryExpr_>) + lit<".."> +
+                 option(assign<&ast::RangeExpr::to>(ref<UnaryExpr_>))) |
              create<ast::RangeExpr>(
                  lit<".."> +
                  option(assign<&ast::RangeExpr::to>(ref<UnaryExpr_>))) |
@@ -914,8 +896,7 @@ struct CSharp : cursiv::GrammarSpec {
             assign<&ast::SwitchArm::pattern>(ref<Pattern_>) +
             option(kw<"when"> +
                    assign<&ast::SwitchArm::guard>(ref<NullCoalesceExpr_>)) +
-            lit<"=>"> +
-            assign<&ast::SwitchArm::result>(ref<Expression_>))> {};
+            lit<"=>"> + assign<&ast::SwitchArm::result>(ref<Expression_>))> {};
 
   struct SwitchExpr_
       : rule<ref<RangeExpr_> +
@@ -937,17 +918,16 @@ struct CSharp : cursiv::GrammarSpec {
   // Keep generic closers as individual tokens while requiring adjacent
   // characters for shift operators.
   struct RightShiftOp_
-      : rule<(Gt + gap::none + Gt + gap::none + Gt) |
-             (Gt + gap::none + Gt)> {};
+      : rule<(Gt + gap::none + Gt + gap::none + Gt) | (Gt + gap::none + Gt)> {};
   struct ShiftOp_ : rule<(Lt + gap::none + Lt) | ref<RightShiftOp_>> {};
 
   static constexpr auto OpRel = lit<"<="> | Gt | lit<">="> | Lt;
 
   // Multiplicative, additive, shift and relational operators.
-  struct RelationalAndBelow_
-      : infix<SwitchExpr_, ast::BinaryExpr,
-              levels(left(OpMul), left(OpAdd), left(ref<ShiftOp_>),
-                     left(OpRel))> {};
+  struct RelationalAndBelow_ : infix<SwitchExpr_, ast::BinaryExpr,
+                                     levels(left(OpMul), left(OpAdd),
+                                            left(ref<ShiftOp_>), left(OpRel))> {
+  };
 
   // `is`/`as` read a type or pattern, not another expression, so they sit
   // outside the infix table; the whole thing is itself a relational
@@ -955,12 +935,12 @@ struct CSharp : cursiv::GrammarSpec {
   // that may be a type or a constant reads as the type, as the spec chooses.
   struct IsAsExpr_
       : rule<create<ast::IsExpr>(
-            assign<&ast::IsExpr::value>(ref<IsAsExpr_>) + kw<"is"> +
-            (assign<&ast::IsExpr::typeRef>(ref<TypeNode>) |
-             assign<&ast::IsExpr::pattern>(ref<Pattern_>))) |
-             create<ast::AsExpr>(
-                 assign<&ast::AsExpr::value>(ref<IsAsExpr_>) + kw<"as"> +
-                 assign<&ast::AsExpr::typeRef>(ref<TypeNode>)) |
+                 assign<&ast::IsExpr::value>(ref<IsAsExpr_>) + kw<"is"> +
+                 (assign<&ast::IsExpr::typeRef>(ref<TypeNode>) |
+                  assign<&ast::IsExpr::pattern>(ref<Pattern_>))) |
+             create<ast::AsExpr>(assign<&ast::AsExpr::value>(ref<IsAsExpr_>) +
+                                 kw<"as"> +
+                                 assign<&ast::AsExpr::typeRef>(ref<TypeNode>)) |
              ref<RelationalAndBelow_>> {};
 
   static constexpr auto OpEq = lit<"=="> | lit<"!=">;
@@ -977,9 +957,9 @@ struct CSharp : cursiv::GrammarSpec {
 
   struct NullCoalesceExpr_
       : rule<create<ast::BinaryExpr>(
-            assign<&ast::BinaryExpr::left>(ref<EqualityAndAbove_>) +
-            assign<&ast::BinaryExpr::op>(lit<"??">) +
-            assign<&ast::BinaryExpr::right>(ref<NullCoalesceExpr_>)) |
+                 assign<&ast::BinaryExpr::left>(ref<EqualityAndAbove_>) +
+                 assign<&ast::BinaryExpr::op>(lit<"??">) +
+                 assign<&ast::BinaryExpr::right>(ref<NullCoalesceExpr_>)) |
              create<ast::ThrowExpr>(
                  kw<"throw"> +
                  assign<&ast::ThrowExpr::value>(ref<NullCoalesceExpr_>)) |
@@ -987,17 +967,16 @@ struct CSharp : cursiv::GrammarSpec {
 
   struct ConditionalExpr_
       : rule<create<ast::ConditionalExpr>(
-            assign<&ast::ConditionalExpr::cond>(ref<NullCoalesceExpr_>) +
-            lit<"?"> +
-            ((assign<&ast::ConditionalExpr::thenValue>(ref<Expression_>) +
-              lit<":"> +
-              assign<&ast::ConditionalExpr::elseValue>(ref<Expression_>)) |
-             (flag<&ast::ConditionalExpr::refThen>(kw<"ref">) +
-              assign<&ast::ConditionalExpr::thenValue>(ref<Expression_>) +
-              lit<":"> +
-              flag<&ast::ConditionalExpr::refElse>(kw<"ref">) +
-              assign<&ast::ConditionalExpr::elseValue>(
-                  ref<Expression_>)))) |
+                 assign<&ast::ConditionalExpr::cond>(ref<NullCoalesceExpr_>) +
+                 lit<"?"> +
+                 ((assign<&ast::ConditionalExpr::thenValue>(ref<Expression_>) +
+                   lit<":"> +
+                   assign<&ast::ConditionalExpr::elseValue>(ref<Expression_>)) |
+                  (flag<&ast::ConditionalExpr::refThen>(kw<"ref">) +
+                   assign<&ast::ConditionalExpr::thenValue>(ref<Expression_>) +
+                   lit<":"> + flag<&ast::ConditionalExpr::refElse>(kw<"ref">) +
+                   assign<&ast::ConditionalExpr::elseValue>(
+                       ref<Expression_>)))) |
              ref<NullCoalesceExpr_>> {};
 
   struct DeclarationExpr_
@@ -1006,13 +985,14 @@ struct CSharp : cursiv::GrammarSpec {
             assign<&ast::DeclarationExpr::typeRef>(ref<TypeNode>) +
             assign<&ast::DeclarationExpr::name>(ref<Ident>))> {};
 
-  struct NonAssignmentExpr_
-      : rule<ref<DeclarationExpr_> | ref<QueryExpr_> | ref<LambdaExpr_> |
-             ref<ConditionalExpr_>> {};
+  struct NonAssignmentExpr_ : rule<ref<DeclarationExpr_> | ref<QueryExpr_> |
+                                   ref<LambdaExpr_> | ref<ConditionalExpr_>> {};
 
-  static constexpr auto CompoundAssignOp =
-      lit<"+="> | lit<"-="> | lit<"*="> | lit<"/="> | lit<"%="> |
-      lit<"&="> | lit<"|="> | lit<"^="> | lit<"<<="> | lit<"?" "?=">;
+  static constexpr auto CompoundAssignOp = lit<"+="> | lit<"-="> | lit<"*="> |
+                                           lit<"/="> | lit<"%="> | lit<"&="> |
+                                           lit<"|="> | lit<"^="> | lit<"<<="> |
+                                           lit<"?"
+                                               "?=">;
   struct RightShiftAssignOp_
       : rule<(Gt + gap::none + Gt + gap::none + lit<">=">) |
              (Gt + gap::none + lit<">=">)> {};
@@ -1020,7 +1000,8 @@ struct CSharp : cursiv::GrammarSpec {
   struct DeconstructionTarget_
       : rule<create<ast::DeconstructionExpr>(
             kw<"var"> + &lit<"("> +
-            assign<&ast::DeconstructionExpr::designation>(ref<Designation_>))> {};
+            assign<&ast::DeconstructionExpr::designation>(ref<Designation_>))> {
+  };
 
   struct DeconstructingAssignment_
       : rule<create<ast::AssignExpr>(
@@ -1029,15 +1010,16 @@ struct CSharp : cursiv::GrammarSpec {
             assign<&ast::AssignExpr::value>(ref<Expression_>))> {};
 
   struct Expression_
-      : rule<ref<DeconstructingAssignment_> | create<ast::AssignExpr>(
-            assign<&ast::AssignExpr::target>(ref<NonAssignmentExpr_>) +
-            ((assign<&ast::AssignExpr::op>(lit<"=">) +
-              option(flag<&ast::AssignExpr::refValue>(kw<"ref">)) +
-              assign<&ast::AssignExpr::value>(ref<Expression_>)) |
-             (assign<&ast::AssignExpr::op>(CompoundAssignOp) +
-              assign<&ast::AssignExpr::value>(ref<Expression_>)) |
-             (assign<&ast::AssignExpr::op>(ref<RightShiftAssignOp_>) +
-              assign<&ast::AssignExpr::value>(ref<Expression_>)))) |
+      : rule<ref<DeconstructingAssignment_> |
+             create<ast::AssignExpr>(
+                 assign<&ast::AssignExpr::target>(ref<NonAssignmentExpr_>) +
+                 ((assign<&ast::AssignExpr::op>(lit<"=">) +
+                   option(flag<&ast::AssignExpr::refValue>(kw<"ref">)) +
+                   assign<&ast::AssignExpr::value>(ref<Expression_>)) |
+                  (assign<&ast::AssignExpr::op>(CompoundAssignOp) +
+                   assign<&ast::AssignExpr::value>(ref<Expression_>)) |
+                  (assign<&ast::AssignExpr::op>(ref<RightShiftAssignOp_>) +
+                   assign<&ast::AssignExpr::value>(ref<Expression_>)))) |
              ref<NonAssignmentExpr_>> {};
 
   // -- Statements ----
@@ -1048,8 +1030,7 @@ struct CSharp : cursiv::GrammarSpec {
   // Shared with `UsingStmt_`'s resource clause, which is not `;`-terminated.
   static constexpr auto LocalVarDeclBody =
       option(flag<&ast::LocalVarDeclStmt::scoped>(kw<"scoped">)) +
-      option(assign<&ast::LocalVarDeclStmt::refKind>(
-          ref<RefKind_>)) +
+      option(assign<&ast::LocalVarDeclStmt::refKind>(ref<RefKind_>)) +
       VarOrType +
       some(append<&ast::LocalVarDeclStmt::declarators>(ref<Declarator_>),
            lit<",">);
@@ -1066,9 +1047,9 @@ struct CSharp : cursiv::GrammarSpec {
       : rule<create<ast::LocalConstDeclStmt>(
             kw<"const"> +
             assign<&ast::LocalConstDeclStmt::typeRef>(ref<TypeNode>) +
-            some(append<&ast::LocalConstDeclStmt::declarators>(
-                     ref<Declarator_>),
-                 lit<",">) +
+            some(
+                append<&ast::LocalConstDeclStmt::declarators>(ref<Declarator_>),
+                lit<",">) +
             lit<";">)> {};
 
   static constexpr auto LocalFunctionModifierKw =
@@ -1079,11 +1060,10 @@ struct CSharp : cursiv::GrammarSpec {
             attributes<&ast::LocalFunctionDeclStmt::attributes> +
             many(append<&ast::LocalFunctionDeclStmt::modifiers>(
                 LocalFunctionModifierKw)) +
-            option(assign<&ast::LocalFunctionDeclStmt::refKind>(
-                ref<RefKind_>)) +
+            option(
+                assign<&ast::LocalFunctionDeclStmt::refKind>(ref<RefKind_>)) +
             (flag<&ast::LocalFunctionDeclStmt::isVoid>(kw<"void">) |
-             assign<&ast::LocalFunctionDeclStmt::returnType>(
-                 ref<TypeNode>)) +
+             assign<&ast::LocalFunctionDeclStmt::returnType>(ref<TypeNode>)) +
             assign<&ast::LocalFunctionDeclStmt::name>(ref<Ident>) +
             option(Lt +
                    some(append<&ast::LocalFunctionDeclStmt::typeParams>(
@@ -1091,19 +1071,18 @@ struct CSharp : cursiv::GrammarSpec {
                         lit<",">) +
                    Gt) +
             lit<"("> +
-            option(some(append<&ast::LocalFunctionDeclStmt::params>(
-                            ref<Param_>),
-                        lit<",">)) +
+            option(
+                some(append<&ast::LocalFunctionDeclStmt::params>(ref<Param_>),
+                     lit<",">)) +
             lit<")"> +
             many(append<&ast::LocalFunctionDeclStmt::constraints>(
                 ref<TypeParamConstraintClause_>)) +
             (assign<&ast::LocalFunctionDeclStmt::body>(ref<Block_>) |
              (lit<"=>"> +
-              option(flag<&ast::LocalFunctionDeclStmt::isRefBody>(
-                  kw<"ref">)) +
-              assign<&ast::LocalFunctionDeclStmt::exprBody>(
-                  ref<Expression_>) +
-              lit<";">) | lit<";">))> {};
+              option(flag<&ast::LocalFunctionDeclStmt::isRefBody>(kw<"ref">)) +
+              assign<&ast::LocalFunctionDeclStmt::exprBody>(ref<Expression_>) +
+              lit<";">) |
+             lit<";">))> {};
 
   struct UsingDeclStmt_
       : rule<create<ast::UsingDeclStmt>(
@@ -1114,8 +1093,7 @@ struct CSharp : cursiv::GrammarSpec {
             some(append<&ast::UsingDeclStmt::declarators>(ref<Declarator_>),
                  lit<",">) +
             lit<";"> +
-            many(append<&ast::UsingDeclStmt::statements>(
-                ref<Statement_>)))> {};
+            many(append<&ast::UsingDeclStmt::statements>(ref<Statement_>)))> {};
 
   struct DeclarationStmt_
       : rule<ref<LocalVarDeclStmt_> | ref<LocalConstDeclStmt_> |
@@ -1134,27 +1112,26 @@ struct CSharp : cursiv::GrammarSpec {
 
   struct IfStmt_
       : rule<create<ast::IfStmt>(
-            kw<"if"> + lit<"("> +
-            assign<&ast::IfStmt::cond>(ref<Expression_>) + lit<")"> +
-            assign<&ast::IfStmt::thenBranch>(ref<Statement_>) +
-            option(commit(kw<"else">, assign<&ast::IfStmt::elseBranch>(ref<Statement_>))))> {};
+            kw<"if"> + lit<"("> + assign<&ast::IfStmt::cond>(ref<Expression_>) +
+            lit<")"> + assign<&ast::IfStmt::thenBranch>(ref<Statement_>) +
+            option(commit(kw<"else">, assign<&ast::IfStmt::elseBranch>(
+                                          ref<Statement_>))))> {};
 
   struct SwitchLabel_
-      : rule<create<ast::SwitchLabel>(
-            kw<"case"> + assign<&ast::SwitchLabel::pattern>(ref<Pattern_>) +
-            option(kw<"when"> +
-                   assign<&ast::SwitchLabel::guard>(
-                       ref<NullCoalesceExpr_>)) +
-            lit<":">) |
-             create<ast::SwitchLabel>(
-                 flag<&ast::SwitchLabel::isDefault>(kw<"default">) +
-                 lit<":">)> {};
+      : rule<
+            create<ast::SwitchLabel>(
+                kw<"case"> + assign<&ast::SwitchLabel::pattern>(ref<Pattern_>) +
+                option(kw<"when"> + assign<&ast::SwitchLabel::guard>(
+                                        ref<NullCoalesceExpr_>)) +
+                lit<":">) |
+            create<ast::SwitchLabel>(
+                flag<&ast::SwitchLabel::isDefault>(kw<"default">) + lit<":">)> {
+  };
 
   struct SwitchSection_
       : rule<create<ast::SwitchSection>(
             some(append<&ast::SwitchSection::labels>(ref<SwitchLabel_>)) +
-            some(append<&ast::SwitchSection::statements>(
-                ref<Statement_>)))> {};
+            some(append<&ast::SwitchSection::statements>(ref<Statement_>)))> {};
 
   struct SwitchStmt_
       : rule<create<ast::SwitchStmt>(
@@ -1172,27 +1149,23 @@ struct CSharp : cursiv::GrammarSpec {
             assign<&ast::WhileStmt::cond>(ref<Expression_>) + lit<")"> +
             assign<&ast::WhileStmt::body>(ref<Statement_>))> {};
 
-  struct DoStmt_
-      : rule<create<ast::DoStmt>(
-            kw<"do"> + assign<&ast::DoStmt::body>(ref<Statement_>) +
-            kw<"while"> + lit<"("> +
-            assign<&ast::DoStmt::cond>(ref<Expression_>) + lit<")"> +
-            lit<";">)> {};
+  struct DoStmt_ : rule<create<ast::DoStmt>(
+                       kw<"do"> + assign<&ast::DoStmt::body>(ref<Statement_>) +
+                       kw<"while"> + lit<"("> +
+                       assign<&ast::DoStmt::cond>(ref<Expression_>) + lit<")"> +
+                       lit<";">)> {};
 
   struct ForStmt_
       : rule<create<ast::ForStmt>(
             kw<"for"> + lit<"("> +
-            option(assign<&ast::ForStmt::initDecl>(
-                       ref<NonRefLocalVarDecl_>) |
+            option(assign<&ast::ForStmt::initDecl>(ref<NonRefLocalVarDecl_>) |
                    some(append<&ast::ForStmt::initExprs>(ref<Expression_>),
                         lit<",">)) +
-            lit<";"> +
-            option(assign<&ast::ForStmt::cond>(ref<Expression_>)) +
+            lit<";"> + option(assign<&ast::ForStmt::cond>(ref<Expression_>)) +
             lit<";"> +
             option(some(append<&ast::ForStmt::iterators>(ref<Expression_>),
                         lit<",">)) +
-            lit<")"> +
-            assign<&ast::ForStmt::body>(ref<Statement_>))> {};
+            lit<")"> + assign<&ast::ForStmt::body>(ref<Statement_>))> {};
 
   struct ForeachStmt_
       : rule<create<ast::ForeachStmt>(
@@ -1204,34 +1177,30 @@ struct CSharp : cursiv::GrammarSpec {
                assign<&ast::ForeachStmt::typeRef>(ref<TypeNode>)) +
               (assign<&ast::ForeachStmt::name>(ref<Ident>) |
                assign<&ast::ForeachStmt::deconstruct>(ref<Designation_>))) |
-             assign<&ast::ForeachStmt::deconstructExpression>(ref<TupleExpr_>)) +
-            kw<"in"> +
-            assign<&ast::ForeachStmt::collection>(ref<Expression_>) +
-            lit<")"> +
-            assign<&ast::ForeachStmt::body>(ref<Statement_>))> {};
+             assign<&ast::ForeachStmt::deconstructExpression>(
+                 ref<TupleExpr_>)) +
+            kw<"in"> + assign<&ast::ForeachStmt::collection>(ref<Expression_>) +
+            lit<")"> + assign<&ast::ForeachStmt::body>(ref<Statement_>))> {};
 
-  struct BreakStmt_
-      : rule<create<ast::BreakStmt>(kw<"break"> + lit<";">)> {};
+  struct BreakStmt_ : rule<create<ast::BreakStmt>(kw<"break"> + lit<";">)> {};
   struct ContinueStmt_
       : rule<create<ast::ContinueStmt>(kw<"continue"> + lit<";">)> {};
 
   struct GotoStmt_
-      : rule<create<ast::GotoStmt>(
-            kw<"goto"> + assign<&ast::GotoStmt::label>(ref<Ident>) +
-            lit<";">) |
+      : rule<create<ast::GotoStmt>(kw<"goto"> +
+                                   assign<&ast::GotoStmt::label>(ref<Ident>) +
+                                   lit<";">) |
              create<ast::GotoStmt>(
                  kw<"goto"> + kw<"case"> +
                  assign<&ast::GotoStmt::caseValue>(ref<Expression_>) +
                  lit<";">) |
              create<ast::GotoStmt>(
-                 kw<"goto"> +
-                 flag<&ast::GotoStmt::isDefault>(kw<"default">) +
+                 kw<"goto"> + flag<&ast::GotoStmt::isDefault>(kw<"default">) +
                  lit<";">)> {};
 
   struct ReturnStmt_
       : rule<create<ast::ReturnStmt>(
-            kw<"return"> +
-            option(flag<&ast::ReturnStmt::isRef>(kw<"ref">)) +
+            kw<"return"> + option(flag<&ast::ReturnStmt::isRef>(kw<"ref">)) +
             option(assign<&ast::ReturnStmt::value>(ref<Expression_>)) +
             lit<";">)> {};
 
@@ -1255,10 +1224,10 @@ struct CSharp : cursiv::GrammarSpec {
 
   struct TryStmt_
       : rule<create<ast::TryStmt>(
-            kw<"try"> + assign<&ast::TryStmt::block>(ref<Block_>) +
-            some(append<&ast::TryStmt::catches>(ref<CatchClause_>)) +
-            option(kw<"finally"> +
-                   assign<&ast::TryStmt::finallyBlock>(ref<Block_>))) |
+                 kw<"try"> + assign<&ast::TryStmt::block>(ref<Block_>) +
+                 some(append<&ast::TryStmt::catches>(ref<CatchClause_>)) +
+                 option(kw<"finally"> +
+                        assign<&ast::TryStmt::finallyBlock>(ref<Block_>))) |
              create<ast::TryStmt>(
                  kw<"try"> + assign<&ast::TryStmt::block>(ref<Block_>) +
                  kw<"finally"> +
@@ -1266,8 +1235,8 @@ struct CSharp : cursiv::GrammarSpec {
 
   struct CheckedStmt_
       : rule<create<ast::CheckedStmt>(
-            flag<&ast::CheckedStmt::isChecked>(kw<"checked">) +
-            assign<&ast::CheckedStmt::body>(ref<Block_>)) |
+                 flag<&ast::CheckedStmt::isChecked>(kw<"checked">) +
+                 assign<&ast::CheckedStmt::body>(ref<Block_>)) |
              create<ast::CheckedStmt>(
                  kw<"unchecked"> +
                  assign<&ast::CheckedStmt::body>(ref<Block_>))> {};
@@ -1280,21 +1249,18 @@ struct CSharp : cursiv::GrammarSpec {
 
   struct UsingStmt_
       : rule<create<ast::UsingStmt>(
-            option(flag<&ast::UsingStmt::isAwait>(kw<"await">)) +
-            kw<"using"> + lit<"("> +
-            (assign<&ast::UsingStmt::resourceDecl>(
-                 ref<NonRefLocalVarDecl_>) |
+            option(flag<&ast::UsingStmt::isAwait>(kw<"await">)) + kw<"using"> +
+            lit<"("> +
+            (assign<&ast::UsingStmt::resourceDecl>(ref<NonRefLocalVarDecl_>) |
              assign<&ast::UsingStmt::resourceExpr>(ref<Expression_>)) +
-            lit<")"> +
-            assign<&ast::UsingStmt::body>(ref<Statement_>))> {};
+            lit<")"> + assign<&ast::UsingStmt::body>(ref<Statement_>))> {};
 
   struct YieldStmt_
       : rule<create<ast::YieldStmt>(
-            kw<"yield"> + kw<"return"> +
-            assign<&ast::YieldStmt::value>(ref<Expression_>) + lit<";">) |
+                 kw<"yield"> + kw<"return"> +
+                 assign<&ast::YieldStmt::value>(ref<Expression_>) + lit<";">) |
              create<ast::YieldStmt>(
-                 kw<"yield"> +
-                 flag<&ast::YieldStmt::isBreak>(kw<"break">) +
+                 kw<"yield"> + flag<&ast::YieldStmt::isBreak>(kw<"break">) +
                  lit<";">)> {};
 
   struct UnsafeStmt_
@@ -1307,21 +1273,19 @@ struct CSharp : cursiv::GrammarSpec {
             assign<&ast::FixedStmt::typeRef>(ref<TypeNode>) +
             some(append<&ast::FixedStmt::declarators>(ref<Declarator_>),
                  lit<",">) +
-            lit<")"> +
-            assign<&ast::FixedStmt::body>(ref<Statement_>))> {};
+            lit<")"> + assign<&ast::FixedStmt::body>(ref<Statement_>))> {};
 
   struct EmbeddedStatement_
-      : rule<ref<Block_> | ref<EmptyStmt_> | ref<IfStmt_> |
-             ref<SwitchStmt_> | ref<WhileStmt_> | ref<DoStmt_> |
-             ref<ForStmt_> | ref<ForeachStmt_> | ref<BreakStmt_> |
-             ref<ContinueStmt_> | ref<GotoStmt_> | ref<ReturnStmt_> |
-             ref<ThrowStmt_> | ref<TryStmt_> | ref<CheckedStmt_> |
-             ref<LockStmt_> | ref<UsingStmt_> | ref<YieldStmt_> |
-             ref<UnsafeStmt_> | ref<FixedStmt_> | ref<ExprStmt_>> {};
+      : rule<ref<Block_> | ref<EmptyStmt_> | ref<IfStmt_> | ref<SwitchStmt_> |
+             ref<WhileStmt_> | ref<DoStmt_> | ref<ForStmt_> |
+             ref<ForeachStmt_> | ref<BreakStmt_> | ref<ContinueStmt_> |
+             ref<GotoStmt_> | ref<ReturnStmt_> | ref<ThrowStmt_> |
+             ref<TryStmt_> | ref<CheckedStmt_> | ref<LockStmt_> |
+             ref<UsingStmt_> | ref<YieldStmt_> | ref<UnsafeStmt_> |
+             ref<FixedStmt_> | ref<ExprStmt_>> {};
 
-  struct Statement_
-      : rule<ref<LabeledStmt_> | ref<DeclarationStmt_> |
-             ref<EmbeddedStatement_>> {};
+  struct Statement_ : rule<ref<LabeledStmt_> | ref<DeclarationStmt_> |
+                           ref<EmbeddedStatement_>> {};
 
   struct Block_
       : rule<create<ast::Block>(
@@ -1375,7 +1339,8 @@ struct CSharp : cursiv::GrammarSpec {
               option(lit<"="> +
                      assign<&ast::PropertyDecl::initializer>(ref<Expression_>) +
                      lit<";">)) |
-             (lit<"=>"> + option(flag<&ast::PropertyDecl::isRefBody>(kw<"ref">)) +
+             (lit<"=>"> +
+              option(flag<&ast::PropertyDecl::isRefBody>(kw<"ref">)) +
               assign<&ast::PropertyDecl::exprBody>(ref<Expression_>) +
               lit<";">)))> {};
 
@@ -1393,7 +1358,8 @@ struct CSharp : cursiv::GrammarSpec {
             ((lit<"{"> +
               some(append<&ast::IndexerDecl::accessors>(ref<Accessor_>)) +
               lit<"}">) |
-             (lit<"=>"> + option(flag<&ast::IndexerDecl::isRefBody>(kw<"ref">)) +
+             (lit<"=>"> +
+              option(flag<&ast::IndexerDecl::isRefBody>(kw<"ref">)) +
               assign<&ast::IndexerDecl::exprBody>(ref<Expression_>) +
               lit<";">)))> {};
 
@@ -1432,19 +1398,17 @@ struct CSharp : cursiv::GrammarSpec {
             many(append<&ast::MethodDecl::constraints>(
                 ref<TypeParamConstraintClause_>)) +
             (assign<&ast::MethodDecl::body>(ref<Block_>) |
-             (lit<"=>"> +
-              option(flag<&ast::MethodDecl::isRefBody>(kw<"ref">)) +
+             (lit<"=>"> + option(flag<&ast::MethodDecl::isRefBody>(kw<"ref">)) +
               assign<&ast::MethodDecl::exprBody>(ref<Expression_>) + lit<";">) |
              lit<";">))> {};
 
-  static constexpr auto OverloadableUnaryOp = lit<"+"> | lit<"-"> |
-                                               lit<"!"> | lit<"~"> |
-                                               lit<"++"> | lit<"--"> |
-                                               kw<"true"> | kw<"false">;
+  static constexpr auto OverloadableUnaryOp = lit<"+"> | lit<"-"> | lit<"!"> |
+                                              lit<"~"> | lit<"++"> | lit<"--"> |
+                                              kw<"true"> | kw<"false">;
   static constexpr auto OverloadableBinaryOp =
       lit<"+"> | lit<"-"> | lit<"*"> | lit<"/"> | lit<"%"> | lit<"&"> |
-      lit<"|"> | lit<"^"> | lit<"<<"> | ref<RightShiftOp_> |
-      lit<"=="> | lit<"!="> | Gt | Lt | lit<">="> | lit<"<=">;
+      lit<"|"> | lit<"^"> | lit<"<<"> | ref<RightShiftOp_> | lit<"=="> |
+      lit<"!="> | Gt | Lt | lit<">="> | lit<"<=">;
 
   struct OperatorDecl_
       : rule<create<ast::OperatorDecl>(
@@ -1453,9 +1417,9 @@ struct CSharp : cursiv::GrammarSpec {
             ((assign<&ast::OperatorDecl::returnType>(ref<TypeNode>) +
               kw<"operator"> +
               option(flag<&ast::OperatorDecl::isChecked>(kw<"checked">)) +
-              assign<&ast::OperatorDecl::op>(OverloadableBinaryOp |
-                  OverloadableUnaryOp | CompoundAssignOp |
-                  ref<RightShiftAssignOp_>)) |
+              assign<&ast::OperatorDecl::op>(
+                  OverloadableBinaryOp | OverloadableUnaryOp |
+                  CompoundAssignOp | ref<RightShiftAssignOp_>)) |
              (assign<&ast::OperatorDecl::opKind>(kw<"implicit"> |
                                                  kw<"explicit">) +
               kw<"operator"> +
@@ -1522,8 +1486,7 @@ struct CSharp : cursiv::GrammarSpec {
   struct FixedBufferDeclarator_
       : rule<create<ast::Declarator>(
             assign<&ast::Declarator::name>(ref<Ident>) + lit<"["> +
-            assign<&ast::Declarator::value>(ref<Expression_>) +
-            lit<"]">)> {};
+            assign<&ast::Declarator::value>(ref<Expression_>) + lit<"]">)> {};
 
   struct FixedSizeBufferDecl_
       : rule<create<ast::FixedSizeBufferDecl>(
@@ -1573,8 +1536,7 @@ struct CSharp : cursiv::GrammarSpec {
             many(append<&ast::StructDecl::modifiers>(ModifierKw)) +
             option(append<&ast::StructDecl::modifiers>(kw<"ref">)) +
             (kw<"struct"> |
-             (flag<&ast::StructDecl::isRecord>(kw<"record">) +
-              kw<"struct">)) +
+             (flag<&ast::StructDecl::isRecord>(kw<"record">) + kw<"struct">)) +
             assign<&ast::StructDecl::name>(ref<Ident>) +
             option(Lt +
                    some(append<&ast::StructDecl::typeParams>(ref<TypeParam_>),
@@ -1617,7 +1579,8 @@ struct CSharp : cursiv::GrammarSpec {
                 ref<TypeParamConstraintClause_>)) +
             ((lit<"{"> +
               many(append<&ast::InterfaceDecl::members>(ref<Member_>)) +
-              lit<"}"> + option(lit<";">)) | lit<";">))> {};
+              lit<"}"> + option(lit<";">)) |
+             lit<";">))> {};
 
   struct EnumMember_ : rule<create<ast::EnumMember>(
                            attributes<&ast::EnumMember::attributes> +
@@ -1633,8 +1596,10 @@ struct CSharp : cursiv::GrammarSpec {
             option(lit<":"> + assign<&ast::EnumDecl::baseType>(ref<TypeNode>)) +
             ((lit<"{"> +
               option(some(append<&ast::EnumDecl::members>(ref<EnumMember_>),
-                          lit<",">) + option(lit<",">)) +
-              lit<"}"> + option(lit<";">)) | lit<";">))> {};
+                          lit<",">) +
+                     option(lit<",">)) +
+              lit<"}"> + option(lit<";">)) |
+             lit<";">))> {};
 
   struct DelegateDecl_
       : rule<create<ast::DelegateDecl>(
@@ -1690,11 +1655,11 @@ struct CSharp : cursiv::GrammarSpec {
   struct Member_
       : rule<ref<NamespaceDecl_> | ref<ClassDecl_> | ref<StructDecl_> |
              ref<InterfaceDecl_> | ref<EnumDecl_> | ref<DelegateDecl_> |
-             ref<ConstDecl_> | ref<FixedSizeBufferDecl_> |
-             ref<EventDecl_> | ref<IndexerDecl_> | ref<OperatorDecl_> |
+             ref<ConstDecl_> | ref<FixedSizeBufferDecl_> | ref<EventDecl_> |
+             ref<IndexerDecl_> | ref<OperatorDecl_> |
              ref<StaticConstructorDecl_> | ref<FinalizerDecl_> |
-             ref<ConstructorDecl_> | ref<PropertyDecl_> |
-             ref<MethodDecl_> | ref<FieldDecl_>> {};
+             ref<ConstructorDecl_> | ref<PropertyDecl_> | ref<MethodDecl_> |
+             ref<FieldDecl_>> {};
 
   // -- Compilation unit ----
   struct CompilationUnit_

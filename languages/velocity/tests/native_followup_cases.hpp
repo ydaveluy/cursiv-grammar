@@ -3,12 +3,18 @@
 #include <exception>
 #include <string_view>
 #include <unordered_set>
+
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "velocity/ast.hpp"
 
 namespace velocity_followup {
-template <class Language> bool run(const Language& language) {
-  struct Case { const char* name; std::string_view source; bool accepted; };
+template <class Language>
+bool run(const Language& language) {
+  struct Case {
+    const char* name;
+    std::string_view source;
+    bool accepted;
+  };
   const Case cases[] = {
       {"empty", R"VTL()VTL", true},
       {"punctuation", R"VTL(hi () [] . > <)VTL", true},
@@ -24,9 +30,11 @@ template <class Language> bool run(const Language& language) {
       {"null", R"VTL(#set($x=null))VTL", false},
       {"id-expr", R"VTL(#set($x=foo))VTL", false},
       {"formal-quiet", R"VTL($!{foo.bar})VTL", true},
-      {"simple-refs", R"VTL(Hello $name ${customer.address} $map[1] $f(1,2))VTL", true},
+      {"simple-refs",
+       R"VTL(Hello $name ${customer.address} $map[1] $f(1,2))VTL", true},
       {"comment", R"VTL(a## hi
-b#* multi *#c)VTL", true},
+b#* multi *#c)VTL",
+       true},
       {"raw-block", R"VTL(#[[$x #end]]#)VTL", true},
       {"escape", R"VTL(\$x \#if(true))VTL", true},
       {"if", R"VTL(#if(true)a#elseif(false)b#else c#end)VTL", true},
@@ -37,7 +45,8 @@ b#* multi *#c)VTL", true},
       {"single-string", R"VTL(#set($s='a''b'))VTL", true},
       {"backslash-string", R"VTL(#set($s="a\"b"))VTL", false},
       {"string-newline", R"VTL(#set($s="a
-b"))VTL", true},
+b"))VTL",
+       true},
       {"map", R"VTL(#set($m={"a":1,"b":2}))VTL", true},
       {"range", R"VTL(#set($r=[1..3]))VTL", true},
       {"list", R"VTL(#set($r=[1,2,3]))VTL", true},
@@ -64,7 +73,8 @@ b"))VTL", true},
       {"dollar-adjacent", R"VTL($?#?)VTL", true},
       {"hash-unclosed", R"VTL(#if)VTL", false},
       {"hash-newline", R"VTL(#
-)VTL", true},
+)VTL",
+       true},
       {"plain-closers", R"VTL() ])VTL", true},
       {"stop-empty", R"VTL(#stop())VTL", true},
       {"stop-two", R"VTL(#stop(1,2))VTL", false},
@@ -88,21 +98,31 @@ b"))VTL", true},
   bool ok = true;
   for (const auto& test : cases) {
     try {
-      const auto result = language.language.parser->parse(test.source);
-      const bool clean = result.accepted && !result.cst().recovered() && result.diagnostics.empty() && result.value;
+      const auto result =
+          language.language.parser->parse(test.source, cursiv::kNoCancel);
+      const bool clean = result.accepted && !result.cst().recovered() &&
+                         result.diagnostics.empty() && result.value;
       if (clean != test.accepted) {
-        std::fprintf(stderr, "velocity native: %s expected=%d accepted=%d recovered=%d diagnostics=%zu\n", test.name, test.accepted, result.accepted, result.cst().recovered(), result.diagnostics.size());
+        std::fprintf(stderr,
+                     "velocity native: %s expected=%d accepted=%d recovered=%d "
+                     "diagnostics=%zu\n",
+                     test.name, test.accepted, result.accepted,
+                     result.cst().recovered(), result.diagnostics.size());
         ok = false;
       }
     } catch (const std::exception& error) {
-      std::fprintf(stderr, "velocity native: %s threw %s\n", test.name, error.what());
+      std::fprintf(stderr, "velocity native: %s threw %s\n", test.name,
+                   error.what());
       ok = false;
     }
   }
-  const std::string_view source = R"VTL(#set($x=${y|2}) #if(true)yes#end #stop("done") #break($foreach) #macro(m $a=1)$a#end #set($r=[-1..3]))VTL";
-  const auto result = language.language.parser->parse(source);
+  const std::string_view source =
+      R"VTL(#set($x=${y|2}) #if(true)yes#end #stop("done") #break($foreach) #macro(m $a=1)$a#end #set($r=[-1..3]))VTL";
+  const auto result =
+      language.language.parser->parse(source, cursiv::kNoCancel);
   namespace ast = velocity::ast;
-  bool formal = false, macro = false, stop = false, breaker = false, boolean = false, range = false;
+  bool formal = false, macro = false, stop = false, breaker = false,
+       boolean = false, range = false;
   for (const auto* node : result.nodes()) {
     if (const auto* d = cursiv::ast_cast<ast::DefaultExpr>(node)) {
       const auto* number = cursiv::ast_cast<ast::IntLit>(d->fallback);
@@ -119,45 +139,61 @@ b"))VTL", true},
       const auto* v = cursiv::ast_cast<ast::VariableRef>(d->argument);
       breaker |= v && v->name == "foreach";
     }
-    if (const auto* b = cursiv::ast_cast<ast::BoolLit>(node)) boolean |= b->value;
-    if (const auto* b = cursiv::ast_cast<ast::BinaryExpr>(node); b && b->op == ast::Operator::range) {
+    if (const auto* b = cursiv::ast_cast<ast::BoolLit>(node))
+      boolean |= b->value;
+    if (const auto* b = cursiv::ast_cast<ast::BinaryExpr>(node);
+        b && b->op == ast::Operator::range) {
       const auto* u = cursiv::ast_cast<ast::UnaryExpr>(b->left);
       const auto* lo = u ? cursiv::ast_cast<ast::IntLit>(u->operand) : nullptr;
       const auto* hi = cursiv::ast_cast<ast::IntLit>(b->right);
-      range |= u && u->op == ast::Operator::negate && lo && lo->value == 1 && hi && hi->value == 3;
+      range |= u && u->op == ast::Operator::negate && lo && lo->value == 1 &&
+               hi && hi->value == 3;
     }
   }
   std::unordered_set<const cursiv::AstNode*> seen;
   bool owned = true;
   auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
-    if (!seen.insert(&node).second) { owned = false; return; }
-    language.language.astReflection->visitProperties(node,
-        [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-          owned &= child.parent == &node && result.cst().contains(node.cstNodeId, child.cstNodeId);
+    if (!seen.insert(&node).second) {
+      owned = false;
+      return;
+    }
+    language.language.astReflection->visitProperties(
+        node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
+          owned &= child.parent == &node &&
+                   result.cst().contains(node.cstNodeId, child.cstNodeId);
           self(self, child);
         });
   };
   if (result.value) walk(walk, *result.value);
-  if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty() ||
-      !formal || !macro || !stop || !breaker || !boolean || !range || !owned || seen.size() != result.nodes().size()) {
-    std::fprintf(stderr, "velocity native: values/ownership formal=%d macro=%d stop=%d break=%d bool=%d range=%d owned=%d\n", formal, macro, stop, breaker, boolean, range, owned);
+  if (!result.accepted || result.cst().recovered() ||
+      !result.diagnostics.empty() || !formal || !macro || !stop || !breaker ||
+      !boolean || !range || !owned || seen.size() != result.nodes().size()) {
+    std::fprintf(stderr,
+                 "velocity native: values/ownership formal=%d macro=%d stop=%d "
+                 "break=%d bool=%d range=%d owned=%d\n",
+                 formal, macro, stop, breaker, boolean, range, owned);
     ok = false;
   }
   {
-    const auto quotes = language.language.parser->parse(R"VTL(#set($a='$x') #set($b="$x"))VTL");
+    const auto quotes = language.language.parser->parse(
+        R"VTL(#set($a='$x') #set($b="$x"))VTL", cursiv::kNoCancel);
     bool single = false, doubleQuote = false;
     for (const auto* node : quotes.nodes())
-      if (const auto* text = cursiv::ast_cast<ast::StringLit>(node); text && text->value == "$x") {
+      if (const auto* text = cursiv::ast_cast<ast::StringLit>(node);
+          text && text->value == "$x") {
         single |= !text->doubleQuoted;
         doubleQuote |= text->doubleQuoted;
       }
-    if (!quotes.accepted || quotes.cst().recovered() || !quotes.diagnostics.empty() || !single || !doubleQuote) {
-      std::fprintf(stderr, "velocity native: quote distinction lost from AST\n");
+    if (!quotes.accepted || quotes.cst().recovered() ||
+        !quotes.diagnostics.empty() || !single || !doubleQuote) {
+      std::fprintf(stderr,
+                   "velocity native: quote distinction lost from AST\n");
       ok = false;
     }
   }
   for (const bool method : {false, true}) {
-    const auto call = language.language.parser->parse(method ? "$obj.f(1,2)" : "$f(1,2)");
+    const auto call = language.language.parser->parse(
+        method ? "$obj.f(1,2)" : "$f(1,2)", cursiv::kNoCancel);
     unsigned calls = 0;
     bool shape = !method;
     for (const auto* node : call.nodes())
@@ -166,11 +202,21 @@ b"))VTL", true},
         const auto* property = cursiv::ast_cast<ast::PropertyAccess>(c->object);
         shape |= property && property->name == "f" && c->args.size() == 2;
       }
-    if (!call.accepted || call.cst().recovered() || !call.diagnostics.empty() || calls != unsigned(method) || !shape) {
-      std::fprintf(stderr, "velocity native: bare reference vs method call AST method=%d calls=%u shape=%d accepted=%d recovered=%d diagnostics=%zu\n", method, calls, shape, call.accepted, call.cst().recovered(), call.diagnostics.size());
+    if (!call.accepted || call.cst().recovered() || !call.diagnostics.empty() ||
+        calls != unsigned(method) || !shape) {
+      std::fprintf(
+          stderr,
+          "velocity native: bare reference vs method call AST method=%d "
+          "calls=%u shape=%d accepted=%d recovered=%d diagnostics=%zu\n",
+          method, calls, shape, call.accepted, call.cst().recovered(),
+          call.diagnostics.size());
       for (const auto* node : call.nodes()) {
-        if (const auto* v = cursiv::ast_cast<ast::VariableRef>(node)) std::fprintf(stderr, "variable=%.*s\n", int(v->name.size()), v->name.data());
-        if (const auto* v = cursiv::ast_cast<ast::PropertyAccess>(node)) std::fprintf(stderr, "property=%.*s\n", int(v->name.size()), v->name.data());
+        if (const auto* v = cursiv::ast_cast<ast::VariableRef>(node))
+          std::fprintf(stderr, "variable=%.*s\n", int(v->name.size()),
+                       v->name.data());
+        if (const auto* v = cursiv::ast_cast<ast::PropertyAccess>(node))
+          std::fprintf(stderr, "property=%.*s\n", int(v->name.size()),
+                       v->name.data());
       }
       ok = false;
     }

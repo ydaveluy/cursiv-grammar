@@ -34,7 +34,7 @@ struct InterfaceMember;
 struct UsesProvides : cursiv::Extends<cursiv::AstNode> {
   boolean isProvides;
   vector<InterfaceRef*> interfaces;
-  vector<InterfaceMember*> members; // Bare command/event declarations.
+  vector<InterfaceMember*> members;  // Bare command/event declarations.
 };
 
 // A `command`/`event` declaration inside a top-level `interface` block.
@@ -46,7 +46,7 @@ struct InterfaceMember : cursiv::Extends<cursiv::AstNode> {
 
 struct InterfaceDecl : cursiv::Extends<Component> {
   string_view name;
-  vector<string_view> typeParameters; // Each name and its optional attributes.
+  vector<string_view> typeParameters;  // Each name and its optional attributes.
   string_view attributes;
   vector<InterfaceMember*> members;
 };
@@ -101,7 +101,8 @@ struct EnumStat : cursiv::Extends<Stat> {
   vector<Expr*> items;
 };
 
-// `call`/`signal`: `call Timer0.startPeriodic(250);`, `signal RadioSend.ready();`.
+// `call`/`signal`: `call Timer0.startPeriodic(250);`, `signal
+// RadioSend.ready();`.
 struct CallStat : cursiv::Extends<Stat> {
   boolean isSignal;
   string_view target;

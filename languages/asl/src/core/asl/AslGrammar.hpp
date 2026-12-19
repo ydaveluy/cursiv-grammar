@@ -11,29 +11,27 @@
 
 namespace asl {
 
-inline constexpr auto unescape_string =
-    [](std::string_view t) -> std::string {
+inline constexpr auto unescape_string = [](std::string_view t) -> std::string {
   const std::string_view body = t.substr(1, t.size() - 2);
-  if (body.find('\\') == std::string_view::npos)
-    return std::string(body);
+  if (body.find('\\') == std::string_view::npos) return std::string(body);
   std::string out;
   out.reserve(body.size());
   for (std::size_t i = 0; i < body.size(); ++i) {
     if (body[i] == '\\' && i + 1 < body.size()) {
       ++i;
       switch (body[i]) {
-      case 'r':
-        out += '\r';
-        break;
-      case 'n':
-        out += '\n';
-        break;
-      case 't':
-        out += '\t';
-        break;
-      default:
-        out += body[i];
-        break;
+        case 'r':
+          out += '\r';
+          break;
+        case 'n':
+          out += '\n';
+          break;
+        case 't':
+          out += '\t';
+          break;
+        default:
+          out += body[i];
+          break;
       }
     } else {
       out += body[i];
@@ -96,11 +94,16 @@ struct Asl : cursiv::GrammarSpec {
 
   // Operators: one token per meaning, so a reader compares `op`, never text.
 
-  static constexpr auto EqualityOp =
-      as<ast::CompareOp::eq>(lit<"=">) | as<ast::CompareOp::neq>(lit<"!=">) | as<ast::CompareOp::eq>(kw<"equals">) | as<ast::CompareOp::neq>(kw<"not-equals">);
+  static constexpr auto EqualityOp = as<ast::CompareOp::eq>(lit<"=">) |
+                                     as<ast::CompareOp::neq>(lit<"!=">) |
+                                     as<ast::CompareOp::eq>(kw<"equals">) |
+                                     as<ast::CompareOp::neq>(kw<"not-equals">);
   static constexpr auto LogicalOperatorOp =
-      EqualityOp | as<ast::CompareOp::lte>(lit<"<=">) | as<ast::CompareOp::gte>(lit<">=">) | as<ast::CompareOp::lt>(lit<"<">) | as<ast::CompareOp::gt>(lit<">">) |
-      as<ast::CompareOp::lt>(kw<"less-than">) | as<ast::CompareOp::gt>(kw<"greater-than">);
+      EqualityOp | as<ast::CompareOp::lte>(lit<"<=">) |
+      as<ast::CompareOp::gte>(lit<">=">) | as<ast::CompareOp::lt>(lit<"<">) |
+      as<ast::CompareOp::gt>(lit<">">) |
+      as<ast::CompareOp::lt>(kw<"less-than">) |
+      as<ast::CompareOp::gt>(kw<"greater-than">);
 
   // Forward declarations: the grammar is mutually recursive throughout
   // (a statement's body holds statements; an expression holds expressions).
@@ -177,11 +180,10 @@ struct Asl : cursiv::GrammarSpec {
 
   // Values.
   struct PlainVariable : rule<assign<&ast::VariableRef::name>(ref<VAR_ID>)> {};
-  struct VariableOrThis
-      : rule<assign<&ast::VariableRef::name>(ref<VAR_ID>) |
-             flag<&ast::VariableRef::is_this>(kw<"this">)> {};
+  struct VariableOrThis : rule<assign<&ast::VariableRef::name>(ref<VAR_ID>) |
+                               flag<&ast::VariableRef::is_this>(kw<"this">)> {};
   struct AttributeRef : rule<assign<&ast::AttributeRef::name>(
-                                ref<ATTR_ID> | ref<INSTANCE_ID_KW>)> {};
+                            ref<ATTR_ID> | ref<INSTANCE_ID_KW>)> {};
   struct ObjectAttribute
       : rule<create<ast::ObjectAttribute>(
             (assign<&ast::ObjectAttribute::base>(ref<VAR_ID>) |
@@ -197,8 +199,8 @@ struct Asl : cursiv::GrammarSpec {
       : rule<create<ast::SetVariable>(
             lit<"{"> + assign<&ast::SetVariable::name>(ref<VAR_ID>) +
             lit<"}">)> {};
-  struct UndefinedValue
-      : rule<create<ast::UndefinedValue> + kw<"UNDEFINED">> {};
+  struct UndefinedValue : rule<create<ast::UndefinedValue> + kw<"UNDEFINED">> {
+  };
   struct CurrentDateValue
       : rule<create<ast::CurrentDateValue> + kw<"current-date">> {};
   struct CurrentTimeValue
@@ -233,9 +235,9 @@ struct Asl : cursiv::GrammarSpec {
             assign<&ast::RelationshipRoleSpec::number>(ref<R_NUMBER>) +
             lit<"."> + assign<&ast::RelationshipRoleSpec::role>(ref<STRING>))> {
   };
-  struct RelationshipSpec
-      : rule<ref<QualifiedRelationshipSpec> |
-             ref<RelationshipRoleSpec> | ref<RNumberSpec>> {};
+  struct RelationshipSpec : rule<ref<QualifiedRelationshipSpec> |
+                                 ref<RelationshipRoleSpec> | ref<RNumberSpec>> {
+  };
 
   static constexpr auto QualifiedOrRoleSpec =
       ref<QualifiedRelationshipSpec> | ref<RelationshipRoleSpec>;
@@ -252,7 +254,8 @@ struct Asl : cursiv::GrammarSpec {
                              ref<VariableOrThis> | ref<Constant>> {};
 
   static constexpr auto AnyArithOp =
-      as<ast::ArithOp::add>(lit<"+">) | as<ast::ArithOp::subtract>(lit<"-">) | as<ast::ArithOp::multiply>(lit<"*">) | as<ast::ArithOp::divide>(lit<"/">);
+      as<ast::ArithOp::add>(lit<"+">) | as<ast::ArithOp::subtract>(lit<"-">) |
+      as<ast::ArithOp::multiply>(lit<"*">) | as<ast::ArithOp::divide>(lit<"/">);
 
   struct ArithmeticExpr
       : rule<create<ast::ArithmeticExpr>(
@@ -260,22 +263,21 @@ struct Asl : cursiv::GrammarSpec {
                  assign<&ast::ArithmeticExpr::op>(AnyArithOp) +
                  assign<&ast::ArithmeticExpr::right>(ref<ArithOperand> |
                                                      ref<ArithmeticExpr>)) |
-             (lit<"("> + ref<ArithmeticExpr> + lit<")">) |
-             ref<CountOf>> {};
+             (lit<"("> + ref<ArithmeticExpr> + lit<")">) | ref<CountOf>> {};
 
   // ASL has three near-identical operand shapes (one adds `this`, one a
   // narrower `countof`, one a bare set/struct); one dispatcher accepts
   // their union.
-  struct Operand : rule<ref<ArithmeticExpr> | ref<CountOf> |
-                        ref<ObjectAttribute> | ref<SetVariable> |
-                        ref<VariableOrThis> | ref<Constant>> {};
+  struct Operand
+      : rule<ref<ArithmeticExpr> | ref<CountOf> | ref<ObjectAttribute> |
+             ref<SetVariable> | ref<VariableOrThis> | ref<Constant>> {};
 
   static constexpr auto AssignTarget =
       ref<ObjectAttribute> | ref<PlainVariable>;
-  static constexpr auto AnyValue =
-      ref<ArithmeticExpr> | ref<CurrentDateValue> |
-      ref<CurrentTimeValue> | ref<CountOf> | ref<ObjectAttribute> |
-      ref<VariableOrThis> | ref<Constant> | ref<UndefinedValue>;
+  static constexpr auto AnyValue = ref<ArithmeticExpr> | ref<CurrentDateValue> |
+                                   ref<CurrentTimeValue> | ref<CountOf> |
+                                   ref<ObjectAttribute> | ref<VariableOrThis> |
+                                   ref<Constant> | ref<UndefinedValue>;
 
   // Conditions.
   struct SimpleConditionInner
@@ -286,19 +288,18 @@ struct Asl : cursiv::GrammarSpec {
                  assign<&ast::Comparison::op>(LogicalOperatorOp) +
                  assign<&ast::Comparison::right>(ref<Operand> |
                                                  ref<UndefinedValue>))> {};
-  struct SimpleCondition
-      : rule<(lit<"("> + ref<LogicalCondition> + lit<")">) |
-             ref<SimpleConditionInner>> {};
+  struct SimpleCondition : rule<(lit<"("> + ref<LogicalCondition> + lit<")">) |
+                                ref<SimpleConditionInner>> {};
   struct MaybeNotSimple
       : rule<create<ast::LogicalNot>(
                  (kw<"not"> | lit<"!">)+assign<&ast::LogicalNot::operand>(
                      ref<MaybeNotSimple>)) |
              ref<SimpleCondition>> {};
   static constexpr auto AnyLogicalOp =
-      as<ast::LogicalOp::and_>(kw<"and">) | as<ast::LogicalOp::or_>(kw<"or">) | as<ast::LogicalOp::and_>(lit<"&">) | as<ast::LogicalOp::or_>(lit<"|">);
+      as<ast::LogicalOp::and_>(kw<"and">) | as<ast::LogicalOp::or_>(kw<"or">) |
+      as<ast::LogicalOp::and_>(lit<"&">) | as<ast::LogicalOp::or_>(lit<"|">);
   struct LogicalCondition
-      : infix<MaybeNotSimple, ast::LogicalCombine,
-              left(AnyLogicalOp)> {};
+      : infix<MaybeNotSimple, ast::LogicalCombine, left(AnyLogicalOp)> {};
 
   static constexpr auto ObjCondRHS = ref<ObjectAttribute> |
                                      ref<VariableOrThis> | ref<Constant> |
@@ -315,9 +316,9 @@ struct Asl : cursiv::GrammarSpec {
                  assign<&ast::Comparison::left>(ref<AttributeRef>) +
                  assign<&ast::Comparison::op>(LogicalOperatorOp) +
                  assign<&ast::Comparison::right>(ObjCondRHS))> {};
-  struct ObjectCondition
-      : infix<ObjectComparison, ast::LogicalCombine,
-              (left(as<ast::LogicalOp::and_>(lit<"&">) | as<ast::LogicalOp::or_>(lit<"|">)))> {};
+  struct ObjectCondition : infix<ObjectComparison, ast::LogicalCombine,
+                                 (left(as<ast::LogicalOp::and_>(lit<"&">) |
+                                       as<ast::LogicalOp::or_>(lit<"|">)))> {};
 
   struct StructComparison
       : rule<create<ast::Comparison>(
@@ -325,8 +326,7 @@ struct Asl : cursiv::GrammarSpec {
             assign<&ast::Comparison::op>(LogicalOperatorOp) +
             assign<&ast::Comparison::right>(ref<Operand>))> {};
   struct StructCondition
-      : infix<StructComparison, ast::LogicalCombine,
-              (left(AnyLogicalOp))> {};
+      : infix<StructComparison, ast::LogicalCombine, (left(AnyLogicalOp))> {};
 
   // Statements.
   struct Assignment
@@ -359,8 +359,7 @@ struct Asl : cursiv::GrammarSpec {
       : rule<create<ast::FindInstanceStatement>(
             assign<&ast::FindInstanceStatement::variable>(ref<VAR_ID>) +
             lit<"="> +
-            (flag<&ast::FindInstanceStatement::find_only>(
-                 kw<"find-only">) |
+            (flag<&ast::FindInstanceStatement::find_only>(kw<"find-only">) |
              kw<"find-one">)+(assign<&ast::FindInstanceStatement::
                                          object_name>(ref<OBJECT_ID>) |
                               assign<&ast::FindInstanceStatement::source>(
@@ -373,20 +372,18 @@ struct Asl : cursiv::GrammarSpec {
             assign<&ast::FindSetStatement::target>(ref<SetVariable>) +
             lit<"="> +
             ((((kw<"find"> +
-               assign<&ast::FindSetStatement::object_name>(ref<OBJECT_ID>)) |
-              (option(kw<"find">) +
-               assign<&ast::FindSetStatement::source>(ref<SetVariable>))) +
-                 kw<"where"> +
-                 assign<&ast::FindSetStatement::where>(
-                     ref<ObjectCondition>)) |
+                assign<&ast::FindSetStatement::object_name>(ref<OBJECT_ID>)) |
+               (option(kw<"find">) +
+                assign<&ast::FindSetStatement::source>(ref<SetVariable>))) +
+              kw<"where"> +
+              assign<&ast::FindSetStatement::where>(ref<ObjectCondition>)) |
              (flag<&ast::FindSetStatement::find_all>(kw<"find-all">) +
               assign<&ast::FindSetStatement::object_name>(ref<OBJECT_ID>))) +
-            option(
-                (flag<&ast::FindSetStatement::reverse_ordered>(
-                     kw<"reverse ordered by">) |
-                 flag<&ast::FindSetStatement::ordered>(kw<"ordered by">)) +
-                assign<&ast::FindSetStatement::order_by>(
-                    ref<ATTR_ID> | ref<INSTANCE_ID_KW>)))> {};
+            option((flag<&ast::FindSetStatement::reverse_ordered>(
+                        kw<"reverse ordered by">) |
+                    flag<&ast::FindSetStatement::ordered>(kw<"ordered by">)) +
+                   assign<&ast::FindSetStatement::order_by>(
+                       ref<ATTR_ID> | ref<INSTANCE_ID_KW>)))> {};
 
   struct RelationshipNavigation
       : rule<create<ast::RelationshipNavigation>(
@@ -454,9 +451,8 @@ struct Asl : cursiv::GrammarSpec {
 
   static constexpr auto OutputParam =
       ref<ObjectAttribute> | ref<SetVariable> | ref<VariableOrThis>;
-  static constexpr auto InputParam = ref<ObjectAttribute> |
-                                     ref<SetVariable> | ref<Constant> |
-                                     ref<VariableOrThis>;
+  static constexpr auto InputParam = ref<ObjectAttribute> | ref<SetVariable> |
+                                     ref<Constant> | ref<VariableOrThis>;
 
   struct OperationInvocation
       : rule<create<ast::OperationInvocation>(
@@ -531,33 +527,32 @@ struct Asl : cursiv::GrammarSpec {
             lit<")"> + lit<";"> + kw<"to"> +
             assign<&ast::SetRecurringTimer::timer_id>(TimerIdOperand))> {};
 
-  struct TimerReset
-      : rule<create<ast::TimerReset>(
-            kw<"%generate"> + kw<"TIM2:Reset_Timer"> + lit<"("> + lit<")"> +
-            lit<";"> + kw<"to"> +
-            assign<&ast::TimerReset::timer_id>(TimerIdOperand))> {};
+  struct TimerReset : rule<create<ast::TimerReset>(
+                          kw<"%generate"> + kw<"TIM2:Reset_Timer"> + lit<"("> +
+                          lit<")"> + lit<";"> + kw<"to"> +
+                          assign<&ast::TimerReset::timer_id>(TimerIdOperand))> {
+  };
 
   struct UniqueSet
       : rule<create<ast::UniqueSet>(
             assign<&ast::UniqueSet::target>(ref<SetVariable>) + lit<"="> +
-            kw<"unique"> +
-            assign<&ast::UniqueSet::source>(ref<SetVariable>))> {};
+            kw<"unique"> + assign<&ast::UniqueSet::source>(ref<SetVariable>))> {
+  };
 
   struct SetCombination
       : rule<create<ast::SetCombination>(
-            assign<&ast::SetCombination::target>(ref<SetVariable>) +
-            lit<"="> +
-            assign<&ast::SetCombination::op>(as<ast::SetCombineOp::union_of>(kw<"union-of">) |
-                                             as<ast::SetCombineOp::disunion_of>(kw<"disunion-of">) |
-                                             as<ast::SetCombineOp::intersection_of>(kw<"intersection-of">)) +
+            assign<&ast::SetCombination::target>(ref<SetVariable>) + lit<"="> +
+            assign<&ast::SetCombination::op>(
+                as<ast::SetCombineOp::union_of>(kw<"union-of">) |
+                as<ast::SetCombineOp::disunion_of>(kw<"disunion-of">) |
+                as<ast::SetCombineOp::intersection_of>(kw<"intersection-of">)) +
             assign<&ast::SetCombination::a>(ref<SetVariable>) + kw<"and"> +
             assign<&ast::SetCombination::b>(ref<SetVariable>))> {};
 
   struct SetDifference
       : rule<create<ast::SetDifference>(
-            assign<&ast::SetDifference::target>(ref<SetVariable>) +
-            lit<"="> + assign<&ast::SetDifference::a>(ref<SetVariable>) +
-            kw<"not-in"> +
+            assign<&ast::SetDifference::target>(ref<SetVariable>) + lit<"="> +
+            assign<&ast::SetDifference::a>(ref<SetVariable>) + kw<"not-in"> +
             assign<&ast::SetDifference::b>(ref<SetVariable>))> {};
 
   struct StructMember
@@ -567,29 +562,25 @@ struct Asl : cursiv::GrammarSpec {
 
   struct StructType
       : rule<(ref<ATTR_ID> + lit<"."> + ref<VAR_ID>) | ref<VAR_ID>> {};
-  struct UserDefinedType : rule<ref<OBJECT_ID> + lit<"."> + ref<ATTR_ID>> {
-  };
+  struct UserDefinedType : rule<ref<OBJECT_ID> + lit<"."> + ref<ATTR_ID>> {};
   struct MemberType : rule<kw<"Integer"> | kw<"Real"> | kw<"Boolean"> |
-                               kw<"Text"> | kw<"Date"> | kw<"Time_of_Day"> |
-                               ref<StructType> | ref<UserDefinedType>> {
-  };
+                           kw<"Text"> | kw<"Date"> | kw<"Time_of_Day"> |
+                           ref<StructType> | ref<UserDefinedType>> {};
 
   struct StructDefinition
       : rule<create<ast::StructDefinition>(
             kw<"define"> + kw<"structure"> +
             assign<&ast::StructDefinition::name>(ref<StructType>) +
             ref<NEWLINE> +
-            some(
-                append<&ast::StructDefinition::members>(ref<StructMember>) +
-                ref<NEWLINE>) +
+            some(append<&ast::StructDefinition::members>(ref<StructMember>) +
+                 ref<NEWLINE>) +
             kw<"enddefine">)> {};
 
   struct StructInstantiation
       : rule<create<ast::StructInstantiation>(
             assign<&ast::StructInstantiation::target>(ref<SetVariable>) +
             kw<"is"> +
-            assign<&ast::StructInstantiation::type_name>(
-                ref<StructType>))> {};
+            assign<&ast::StructInstantiation::type_name>(ref<StructType>))> {};
 
   struct StructAssembly
       : rule<create<ast::StructAssembly>(
@@ -597,11 +588,10 @@ struct Asl : cursiv::GrammarSpec {
             some(append<&ast::StructAssembly::values>(ref<Operand>), lit<",">) +
             lit<"]"> + kw<"to"> +
             assign<&ast::StructAssembly::target>(ref<SetVariable>) +
-            option(
-                (flag<&ast::StructAssembly::reverse_ordered>(
-                     kw<"reverse ordered by">) |
-                 flag<&ast::StructAssembly::ordered>(kw<"ordered by">)) +
-                assign<&ast::StructAssembly::order_by>(ref<VAR_ID>)))> {};
+            option((flag<&ast::StructAssembly::reverse_ordered>(
+                        kw<"reverse ordered by">) |
+                    flag<&ast::StructAssembly::ordered>(kw<"ordered by">)) +
+                   assign<&ast::StructAssembly::order_by>(ref<VAR_ID>)))> {};
 
   struct ForLoopVar
       : rule<(flag<&ast::ForLoopVar::is_set>(lit<"{">) +
@@ -611,22 +601,20 @@ struct Asl : cursiv::GrammarSpec {
   struct BreakStatement
       : rule<create<ast::BreakStatement>(
             (kw<"break"> |
-             (kw<"breakif"> + assign<&ast::BreakStatement::condition>(
-                                  ref<LogicalCondition>))) +
+             (kw<"breakif"> +
+              assign<&ast::BreakStatement::condition>(ref<LogicalCondition>))) +
             ref<NEWLINE>)> {};
 
   struct StructForLoop
       : rule<create<ast::StructForLoop>(
             kw<"for"> + lit<"["> +
-            some(append<&ast::StructForLoop::vars>(ref<ForLoopVar>),
-                 lit<",">) +
+            some(append<&ast::StructForLoop::vars>(ref<ForLoopVar>), lit<",">) +
             lit<"]"> + kw<"in"> +
-            assign<&ast::StructForLoop::source>(ref<SetVariable>) +
-            kw<"do"> + ref<NEWLINE> +
+            assign<&ast::StructForLoop::source>(ref<SetVariable>) + kw<"do"> +
+            ref<NEWLINE> +
             many(append<&ast::StructForLoop::body>(ref<Statement>)) +
-            option(
-                append<&ast::StructForLoop::body>(ref<BreakStatement>) +
-                many(append<&ast::StructForLoop::body>(ref<Statement>))) +
+            option(append<&ast::StructForLoop::body>(ref<BreakStatement>) +
+                   many(append<&ast::StructForLoop::body>(ref<Statement>))) +
             kw<"endfor">)> {};
 
   struct OrderStruct
@@ -640,10 +628,8 @@ struct Asl : cursiv::GrammarSpec {
 
   struct StructSubset
       : rule<create<ast::StructSubset>(
-            assign<&ast::StructSubset::target>(ref<SetVariable>) +
-            lit<"="> +
-            assign<&ast::StructSubset::source>(ref<SetVariable>) +
-            kw<"where"> +
+            assign<&ast::StructSubset::target>(ref<SetVariable>) + lit<"="> +
+            assign<&ast::StructSubset::source>(ref<SetVariable>) + kw<"where"> +
             assign<&ast::StructSubset::where>(ref<StructCondition>))> {};
 
   struct CaseClause
@@ -659,11 +645,10 @@ struct Asl : cursiv::GrammarSpec {
                                                   ref<PlainVariable>) +
             ref<NEWLINE> +
             some(append<&ast::SwitchStatement::cases>(ref<CaseClause>)) +
-            option(
-                flag<&ast::SwitchStatement::has_default>(kw<"default">) +
-                ref<NEWLINE> +
-                some(append<&ast::SwitchStatement::default_body>(
-                    ref<Statement>))) +
+            option(flag<&ast::SwitchStatement::has_default>(kw<"default">) +
+                   ref<NEWLINE> +
+                   some(append<&ast::SwitchStatement::default_body>(
+                       ref<Statement>))) +
             kw<"endswitch">)> {};
 
   struct IfStatement
@@ -676,8 +661,7 @@ struct Asl : cursiv::GrammarSpec {
             some(append<&ast::IfStatement::then_body>(ref<Statement>)) +
             option(flag<&ast::IfStatement::has_else>(kw<"else">) +
                    ref<NEWLINE> +
-                   some(append<&ast::IfStatement::else_body>(
-                       ref<Statement>))) +
+                   some(append<&ast::IfStatement::else_body>(ref<Statement>))) +
             kw<"endif">)> {};
 
   struct ForLoop
@@ -703,32 +687,27 @@ struct Asl : cursiv::GrammarSpec {
       : rule<assign<&ast::NativeStatement::text>(ref<NATIVE_LANGUAGE>)> {};
 
   struct StatementDispatch
-      : rule<ref<NativeStatement> | ref<Assignment> |
-             ref<CreateStatement> | ref<DeleteStatement> |
-             ref<FindInstanceStatement> | ref<FindSetStatement> |
-             ref<RelationshipNavigation> |
-             ref<AssociativeRelationshipNavigation> |
-             ref<RelationshipLink> | ref<RelationshipUnlink> |
-             ref<EventGeneration> | ref<OperationInvocation> |
-             ref<TimerCreation> | ref<TimerDeletion> |
-             ref<SetRelativeTimer> | ref<SetAbsoluteTimer> |
-             ref<SetRecurringTimer> | ref<TimerReset> |
-             ref<UniqueSet> | ref<SetCombination> |
-             ref<SetDifference> | ref<StructDefinition> |
-             ref<StructInstantiation> | ref<StructAssembly> |
-             ref<StructForLoop> | ref<OrderStruct> |
-             ref<StructSubset> | ref<SwitchStatement> |
-             ref<IfStatement> | ref<ForLoop> | ref<LoopStatement>> {
-  };
+      : rule<ref<NativeStatement> | ref<Assignment> | ref<CreateStatement> |
+             ref<DeleteStatement> | ref<FindInstanceStatement> |
+             ref<FindSetStatement> | ref<RelationshipNavigation> |
+             ref<AssociativeRelationshipNavigation> | ref<RelationshipLink> |
+             ref<RelationshipUnlink> | ref<EventGeneration> |
+             ref<OperationInvocation> | ref<TimerCreation> |
+             ref<TimerDeletion> | ref<SetRelativeTimer> |
+             ref<SetAbsoluteTimer> | ref<SetRecurringTimer> | ref<TimerReset> |
+             ref<UniqueSet> | ref<SetCombination> | ref<SetDifference> |
+             ref<StructDefinition> | ref<StructInstantiation> |
+             ref<StructAssembly> | ref<StructForLoop> | ref<OrderStruct> |
+             ref<StructSubset> | ref<SwitchStatement> | ref<IfStatement> |
+             ref<ForLoop> | ref<LoopStatement>> {};
 
   struct Statement : rule<ref<StatementDispatch> + ref<NEWLINE>> {};
 
-  struct Model
-      : rule<create<ast::Model> +
-             some(append<&ast::Model::statements>(ref<Statement>))> {};
+  struct Model : rule<create<ast::Model> +
+                      some(append<&ast::Model::statements>(ref<Statement>))> {};
 
   using entry = Model;
   using ignored = list<WHITESPACE, COMMENT, CONTINUATION>;
 };
 
-} // namespace asl
+}  // namespace asl

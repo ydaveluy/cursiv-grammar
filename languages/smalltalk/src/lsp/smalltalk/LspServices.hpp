@@ -9,7 +9,7 @@
 namespace smalltalk {
 
 struct SmalltalkSharedServices : SmalltalkSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                 cursiv::SharedLspServices {};
 
 struct SmalltalkServices final
     : cursiv::LspServicesFor<SmalltalkCoreServices, SmalltalkSharedServices> {

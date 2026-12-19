@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "spl/CoreServices.hpp"
-#include "spl/validation/SplValidator.hpp"
 #include "spl/generated/Spl/Module.hpp"
+#include "spl/validation/SplValidator.hpp"
 
 namespace spl {
 

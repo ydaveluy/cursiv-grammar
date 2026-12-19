@@ -5,7 +5,6 @@
 #include "webidl/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      webidl::WebidlSharedServices>(
+  return cursiv::runLanguageServerMain<webidl::WebidlSharedServices>(
       argc, argv, "webidl-lsp", &webidl::register_lsp_services);
 }

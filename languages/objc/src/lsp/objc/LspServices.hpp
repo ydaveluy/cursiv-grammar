@@ -9,7 +9,7 @@
 namespace objc {
 
 struct ObjcSharedServices : ObjcSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct ObjcServices final
     : cursiv::LspServicesFor<ObjcCoreServices, ObjcSharedServices> {

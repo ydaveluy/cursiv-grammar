@@ -1,18 +1,19 @@
 #pragma once
+#include <cstdio>
+#include <string>
+
 #include "cursiv/parser/Parser.hpp"
 #include "solidity/ast.hpp"
 #include "solidity/generated/Solidity/Module.hpp"
-#include <cstdio>
-#include <string>
 namespace audit_regressions {
-template <class T> T *as(cursiv::AstNode *p) {
-  return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T *>(p)
-                                                  : nullptr;
+template <class T>
+T* as(cursiv::AstNode* p) {
+  return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T*>(p) : nullptr;
 }
 inline bool run() {
   auto parser = solidity::generated::Solidity::createParser();
   bool ok = true;
-  auto check = [&](bool value, const char *message) {
+  auto check = [&](bool value, const char* message) {
     if (!value) {
       std::fprintf(stderr, "audit regression: %s\n", message);
       ok = false;
@@ -20,14 +21,15 @@ inline bool run() {
   };
   namespace ast = solidity::ast;
   auto r = parser->parse(
-      "contract C { function f() public { (uint a,,uint b) = g(); } }");
+      "contract C { function f() public { (uint a,,uint b) = g(); } }",
+      cursiv::kNoCancel);
   check(r.accepted && !r.cst().recovered(), "typed destructuring with elision");
-  auto *u = as<ast::SourceUnit>(r.value);
-  auto *c = u && !u->items.empty() ? as<ast::ContractDefinition>(u->items[0])
+  auto* u = as<ast::SourceUnit>(r.value);
+  auto* c = u && !u->items.empty() ? as<ast::ContractDefinition>(u->items[0])
                                    : nullptr;
-  auto *f =
+  auto* f =
       c && !c->body.empty() ? as<ast::FunctionDefinition>(c->body[0]) : nullptr;
-  auto *d = f && f->body && !as<ast::Block>(f->body)->statements.empty()
+  auto* d = f && f->body && !as<ast::Block>(f->body)->statements.empty()
                 ? as<ast::VariableDeclarationStatement>(
                       as<ast::Block>(f->body)->statements[0])
                 : nullptr;
@@ -36,4 +38,4 @@ inline bool run() {
         "tuple positions remain stable");
   return ok;
 }
-} // namespace audit_regressions
+}  // namespace audit_regressions

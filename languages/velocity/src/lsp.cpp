@@ -5,7 +5,6 @@
 #include "velocity/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      velocity::VelocitySharedServices>(
+  return cursiv::runLanguageServerMain<velocity::VelocitySharedServices>(
       argc, argv, "velocity-lsp", &velocity::register_lsp_services);
 }

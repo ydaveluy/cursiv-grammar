@@ -9,7 +9,7 @@
 namespace iso8601 {
 
 struct Iso8601SharedServices : Iso8601SharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                               cursiv::SharedLspServices {};
 
 struct Iso8601Services final
     : cursiv::LspServicesFor<Iso8601CoreServices, Iso8601SharedServices> {

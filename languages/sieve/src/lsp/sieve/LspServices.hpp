@@ -9,7 +9,7 @@
 namespace sieve {
 
 struct SieveSharedServices : SieveSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct SieveServices final
     : cursiv::LspServicesFor<SieveCoreServices, SieveSharedServices> {

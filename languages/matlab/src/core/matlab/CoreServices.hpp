@@ -15,16 +15,15 @@ namespace matlab {
 
 struct MatlabSharedCoreServices : virtual cursiv::SharedCoreServices {};
 
-struct MatlabCoreServices
-    : cursiv::CoreServicesFor<MatlabSharedCoreServices> {
+struct MatlabCoreServices : cursiv::CoreServicesFor<MatlabSharedCoreServices> {
   std::unique_ptr<const MatlabValidator> validator;
 
   using CoreServicesFor::CoreServicesFor;
 
   // Lists the services after the default ones, so that a missing required
   // service is reported by name. Add a line for each service you add.
-  void visitServices(
-      cursiv::FunctionRef<void(const cursiv::ServiceSlot&)> yield) const override {
+  void visitServices(cursiv::FunctionRef<void(const cursiv::ServiceSlot&)>
+                         yield) const override {
     cursiv::CoreServices::visitServices(yield);
     yield({"validator", true, validator != nullptr});
   }

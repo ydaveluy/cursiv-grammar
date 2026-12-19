@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "iso8601/CoreServices.hpp"
-#include "iso8601/validation/Iso8601Validator.hpp"
 #include "iso8601/generated/Iso8601/Module.hpp"
+#include "iso8601/validation/Iso8601Validator.hpp"
 
 namespace iso8601 {
 

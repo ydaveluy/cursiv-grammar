@@ -5,7 +5,6 @@
 #include "xsdregex/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      xsdregex::XsdRegexSharedServices>(
+  return cursiv::runLanguageServerMain<xsdregex::XsdRegexSharedServices>(
       argc, argv, "xsdregex-lsp", &xsdregex::register_lsp_services);
 }

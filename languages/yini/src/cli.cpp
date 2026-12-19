@@ -3,16 +3,16 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
+
 #include "cursiv/services/CoreLanguage.hpp"
 #include "yini/CoreServices.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
     &cursiv::registerLanguage<yini::YiniCoreServices,
-                           yini::YiniSharedCoreServices,
-                           yini::install_core_module>;
+                              yini::YiniSharedCoreServices,
+                              yini::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<yini::YiniSharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<yini::YiniSharedCoreServices>(argc, argv, kRegister);
 }

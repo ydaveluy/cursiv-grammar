@@ -9,7 +9,8 @@
 
 namespace odin::ast {
 
-inline bool has_tag(const std::vector<std::string_view>& tags, std::string_view wanted) {
+inline bool has_tag(const std::vector<std::string_view>& tags,
+                    std::string_view wanted) {
   for (const auto tag : tags)
     if (tag == wanted) return true;
   return false;
@@ -86,7 +87,7 @@ struct MultiPointerType : cursiv::Extends<Type> {
 };
 
 struct ArrayType : cursiv::Extends<Type> {
-  Expr* size;         // the fixed-length form
+  Expr* size;           // the fixed-length form
   string_view polyDim;  // `[$N]T`; empty when not polymorphic
   boolean inferred;     // `[?]T`
   Type* elem;
@@ -113,13 +114,13 @@ struct ReturnParam : cursiv::Extends<cursiv::AstNode> {
 
 struct Param : cursiv::Extends<cursiv::AstNode> {
   vector<string_view> names;  // empty for an unnamed parameter
-  boolean isPoly;              // `$name` rather than a plain name
+  boolean isPoly;             // `$name` rather than a plain name
   boolean usingParam;
-  boolean variadic;            // `..type`
+  boolean variadic;  // `..type`
   Type* type;
-  Type* specialization;        // a poly parameter's `/type`
+  Type* specialization;  // a poly parameter's `/type`
   Expr* defaultValue;
-  boolean inferredDefault;     // `name := expr`, type omitted
+  boolean inferredDefault;  // `name := expr`, type omitted
 };
 
 struct ProcType : cursiv::Extends<Type> {
@@ -190,7 +191,7 @@ struct RangeExpr : cursiv::Extends<Expr> {
 
 struct BitSetType : cursiv::Extends<Type> {
   std::variant<Expr*, Type*> elem;  // a RangeExpr (as Expr) or an enum type
-  Type* word;                        // optional `; type` backing word
+  Type* word;                       // optional `; type` backing word
 };
 
 struct BitFieldEntry : cursiv::Extends<cursiv::AstNode> {
@@ -212,7 +213,7 @@ struct MatrixType : cursiv::Extends<Type> {
 };
 
 struct SoaArrayType : cursiv::Extends<Type> {
-  Expr* size;       // null for the dynamic/slice forms
+  Expr* size;        // null for the dynamic/slice forms
   boolean inferred;  // `#soa[?]T`
   boolean dynamic;   // `#soa[dynamic]T`
   Type* elem;
@@ -302,11 +303,11 @@ struct IfStmt : cursiv::Extends<Stmt> {
 // the one that leaves `names` non-empty; the other three forms never touch
 // it.
 struct ForStmt : cursiv::Extends<Stmt> {
-  string_view directive;  // "#reverse", "#unroll", or empty
-  Stmt* init;              // the C-style clause's init
-  Expr* cond;               // the C-style or while-condition form
-  Stmt* post;               // the C-style clause's post
-  boolean byRef;             // a leading `&` on the range form's value name
+  string_view directive;      // "#reverse", "#unroll", or empty
+  Stmt* init;                 // the C-style clause's init
+  Expr* cond;                 // the C-style or while-condition form
+  Stmt* post;                 // the C-style clause's post
+  boolean byRef;              // a leading `&` on the range form's value name
   vector<string_view> names;  // range-loop names, value[, index]
   Expr* rangeValue;           // the `in` operand -- a RangeExpr or a plain expr
   Block* body;
@@ -336,8 +337,8 @@ struct TypeSwitchStmt : cursiv::Extends<Stmt> {
 struct WhenStmt : cursiv::Extends<Stmt> {
   Expr* cond;
   vector<Stmt*> body;
-  WhenStmt* elseWhen;       // `else when ...`
-  vector<Stmt*> elseBody;    // a plain `else { ... }`; empty when absent
+  WhenStmt* elseWhen;      // `else when ...`
+  vector<Stmt*> elseBody;  // a plain `else { ... }`; empty when absent
 };
 
 struct ReturnStmt : cursiv::Extends<Stmt> {
@@ -460,7 +461,7 @@ struct SliceExpr : cursiv::Extends<Expr> {
 struct CallArg : cursiv::Extends<cursiv::AstNode> {
   string_view name;  // set for a named argument
   Expr* value;
-  boolean spread;     // `..expr`
+  boolean spread;  // `..expr`
 };
 
 struct CallExpr : cursiv::Extends<Expr> {

@@ -65,10 +65,8 @@ void RomannumeralsValidator::checkCanonical(
 void register_validation_checks(RomannumeralsCoreServices& services) {
   using V = RomannumeralsValidator;
   services.validator = std::make_unique<const V>(services);
-  const auto& validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkCanonical>(
-          validator)});
+  services.validationRegistry->registerChecks<&V::checkCanonical>(
+      *services.validator);
 }
 
 }  // namespace romannumerals

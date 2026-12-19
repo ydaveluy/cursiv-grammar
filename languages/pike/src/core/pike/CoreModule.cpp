@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "pike/CoreServices.hpp"
-#include "pike/validation/PikeValidator.hpp"
 #include "pike/generated/Pike/Module.hpp"
+#include "pike/validation/PikeValidator.hpp"
 
 namespace pike {
 

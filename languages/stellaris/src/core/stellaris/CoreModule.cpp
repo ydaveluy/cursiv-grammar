@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "stellaris/CoreServices.hpp"
-#include "stellaris/validation/StellarisValidator.hpp"
 #include "stellaris/generated/Stellaris/Module.hpp"
+#include "stellaris/validation/StellarisValidator.hpp"
 
 namespace stellaris {
 

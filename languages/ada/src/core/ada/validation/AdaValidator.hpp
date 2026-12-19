@@ -10,8 +10,8 @@ namespace ada {
 class AdaValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkLogicalChain(const ast::BinaryExpr &,
-                         cursiv::ValidationAcceptor &) const;
+  void checkLogicalChain(const ast::BinaryExpr&,
+                         cursiv::ValidationAcceptor&) const;
 };
 
 struct AdaCoreServices;

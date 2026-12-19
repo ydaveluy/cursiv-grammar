@@ -12,7 +12,6 @@ struct Microc : cursiv::GrammarSpec {
   struct ID : terminal<some(cr<"a-z">)> {};
   struct INT : terminal<some(d)> {};
 
-
   struct Statement;
   struct Expr;
 
@@ -31,16 +30,16 @@ struct Microc : cursiv::GrammarSpec {
 
   // At most one comparison: `a<b<c` is not in the language.
   struct Test
-      : rule<create<ast::BinaryExpr>(assign<&ast::BinaryExpr::left>(ref<Sum>) +
-                                     assign<&ast::BinaryExpr::op>(as<ast::BinOp::less>(lit<"<">)) +
-                                     assign<&ast::BinaryExpr::right>(ref<Sum>))  //
+      : rule<create<ast::BinaryExpr>(
+                 assign<&ast::BinaryExpr::left>(ref<Sum>) +
+                 assign<&ast::BinaryExpr::op>(as<ast::BinOp::less>(lit<"<">)) +
+                 assign<&ast::BinaryExpr::right>(ref<Sum>))  //
              | ref<Sum>> {};
 
-  struct Expr
-      : rule<create<ast::Assign>(
-                 assign<&ast::Assign::target>(ref<Ident>) + lit<"="> +
-                 assign<&ast::Assign::value>(ref<Expr>))  //
-             | ref<Test>> {};
+  struct Expr : rule<create<ast::Assign>(
+                         assign<&ast::Assign::target>(ref<Ident>) + lit<"="> +
+                         assign<&ast::Assign::value>(ref<Expr>))  //
+                     | ref<Test>> {};
 
   struct ExpressionStatement
       : rule<assign<&ast::ExprStmt::value>(ref<Expr>) + lit<";">> {};
@@ -52,13 +51,14 @@ struct Microc : cursiv::GrammarSpec {
   struct IfStatement
       : rule<kw<"if"> + lit<"("> + assign<&ast::If::cond>(ref<Expr>) +
              lit<")"> + assign<&ast::If::thenBranch>(ref<Statement>) +
-             option(commit(kw<"else">, assign<&ast::If::elseBranch>(ref<Statement>)))> {};
+             option(commit(kw<"else">,
+                           assign<&ast::If::elseBranch>(ref<Statement>)))> {};
 
   struct WhileStatement
       : rule<kw<"while"> + lit<"("> + assign<&ast::While::cond>(ref<Expr>) +
              lit<")"> + assign<&ast::While::body>(ref<Statement>)> {};
 
-  struct Statement : rule<ref<IfStatement>      //
+  struct Statement : rule<ref<IfStatement>       //
                           | ref<WhileStatement>  //
                           | ref<BlockStatement>  //
                           | ref<ExpressionStatement>> {};

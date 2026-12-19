@@ -19,10 +19,10 @@ namespace {
 
 namespace fs = std::filesystem;
 
-bool checkFile(const cursiv::CoreLanguage<propcalc::PropcalcCoreServices,
-                                          propcalc::PropcalcSharedCoreServices>&
-                   language,
-               const fs::path& path) {
+bool checkFile(
+    const cursiv::CoreLanguage<propcalc::PropcalcCoreServices,
+                               propcalc::PropcalcSharedCoreServices>& language,
+    const fs::path& path) {
   std::ifstream file(path);
   if (!file) {
     std::fprintf(stderr, "propcalc: %s is not readable\n", path.c_str());
@@ -31,7 +31,8 @@ bool checkFile(const cursiv::CoreLanguage<propcalc::PropcalcCoreServices,
   const std::string text((std::istreambuf_iterator<char>(file)),
                          std::istreambuf_iterator<char>());
 
-  const cursiv::ParseResult result = language.language.parser->parse(text);
+  const cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   if (result.cst().recovered()) {
     std::fprintf(stderr, "propcalc: %s does not parse clean\n", path.c_str());
     return false;
@@ -58,20 +59,19 @@ bool checkEmptyOperands(const Language& language) {
   using propcalc::ast::Proposition;
   const cursiv::Parser& parser = *language.language.parser;
 
-  const cursiv::ParseResult bare = parser.parse("|-");
+  const cursiv::ParseResult bare = parser.parse("|-", cursiv::kNoCancel);
   const Proposition* const sequent = bare.valueAs<Proposition>();
-  if (!bare.accepted || bare.cst().recovered() || sequent == nullptr || sequent->premises == nullptr ||
-      sequent->conclusion == nullptr ||
+  if (!bare.accepted || bare.cst().recovered() || sequent == nullptr ||
+      sequent->premises == nullptr || sequent->conclusion == nullptr ||
       !isEmptyVariable(sequent->premises) ||
       !isEmptyVariable(sequent->conclusion)) {
     std::fprintf(stderr, "propcalc: `|-` lost its empty operands\n");
     return false;
   }
 
-  const cursiv::ParseResult negated = parser.parse("! |- p");
+  const cursiv::ParseResult negated = parser.parse("! |- p", cursiv::kNoCancel);
   const Proposition* const negation = negated.valueAs<Proposition>();
-  const auto* const not_ =
-      negation == nullptr ? nullptr : negation->premises;
+  const auto* const not_ = negation == nullptr ? nullptr : negation->premises;
   if (!negated.accepted || negated.cst().recovered() || not_ == nullptr ||
       not_->type != &cursiv::kAstTypeTag<propcalc::ast::Negation> ||
       !isEmptyVariable(
@@ -80,10 +80,12 @@ bool checkEmptyOperands(const Language& language) {
     return false;
   }
 
-  const cursiv::ParseResult chain = parser.parse("p ^ |- q");
+  const cursiv::ParseResult chain = parser.parse("p ^ |- q", cursiv::kNoCancel);
   const Proposition* const open = chain.valueAs<Proposition>();
-  const auto* binary = open ? cursiv::ast_cast<propcalc::ast::Binary>(open->premises) : nullptr;
-  if (!chain.accepted || chain.cst().recovered() || !binary || binary->op != propcalc::ast::Connective::conjunction ||
+  const auto* binary =
+      open ? cursiv::ast_cast<propcalc::ast::Binary>(open->premises) : nullptr;
+  if (!chain.accepted || chain.cst().recovered() || !binary ||
+      binary->op != propcalc::ast::Connective::conjunction ||
       !isEmptyVariable(binary->right)) {
     std::fprintf(stderr, "propcalc: `p ^` lost its empty operand\n");
     return false;
@@ -95,9 +97,10 @@ bool checkEmptyOperands(const Language& language) {
 
 int main() {
   if (!audit_regressions::run()) return 1;
-  const auto language = cursiv::createLanguage<
-      propcalc::PropcalcCoreServices, propcalc::PropcalcSharedCoreServices,
-      propcalc::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<propcalc::PropcalcCoreServices,
+                             propcalc::PropcalcSharedCoreServices,
+                             propcalc::install_core_module>();
 
   std::vector<fs::path> files;
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
@@ -111,8 +114,7 @@ int main() {
   }
 
   bool ok = checkEmptyOperands(language);
-  for (const fs::path& path : files)
-    ok = checkFile(language, path) && ok;
+  for (const fs::path& path : files) ok = checkFile(language, path) && ok;
   if (!ok) return 1;
 
   std::printf("propcalc: %zu examples parse\n", files.size());

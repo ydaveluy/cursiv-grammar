@@ -47,7 +47,7 @@ int main() {
   if (!audit_regressions::run()) return 1;
   const auto language =
       cursiv::createLanguage<wat::WatCoreServices, wat::WatSharedCoreServices,
-                              wat::install_core_module>();
+                             wat::install_core_module>();
   if (!wat_gc_audit::run(language)) return 1;
 
   if (!wat_audit::modern_cases(language)) return 1;
@@ -57,7 +57,7 @@ int main() {
   if (corpusText.empty()) return fail("shared1.wat: empty or unreadable");
 
   const cursiv::ParseResult corpus =
-      language.language.parser->parse(corpusText);
+      language.language.parser->parse(corpusText, cursiv::kNoCancel);
   if (corpus.cst().recovered())
     return fail("shared1.wat: does not parse clean");
   if (!corpus.diagnostics.empty()) return fail("shared1.wat: has diagnostics");
@@ -107,7 +107,8 @@ int main() {
   const std::string instrText =
       read_file(std::string(CURSIV_TEST_DIR) + "/instructions.wat");
   if (instrText.empty()) return fail("instructions.wat: empty or unreadable");
-  const cursiv::ParseResult instr = language.language.parser->parse(instrText);
+  const cursiv::ParseResult instr =
+      language.language.parser->parse(instrText, cursiv::kNoCancel);
   if (instr.cst().recovered())
     return fail("instructions.wat: does not parse clean");
   if (!instr.diagnostics.empty())
@@ -165,7 +166,7 @@ int main() {
   const std::string headerlessText =
       read_file(std::string(CURSIV_TEST_DIR) + "/headerless.wat");
   const cursiv::ParseResult headerless =
-      language.language.parser->parse(headerlessText);
+      language.language.parser->parse(headerlessText, cursiv::kNoCancel);
   if (headerless.cst().recovered() || !headerless.diagnostics.empty())
     return fail("headerless.wat: does not parse clean");
   const ast::Script* const headerlessScript = as<ast::Script>(headerless.value);
@@ -175,7 +176,8 @@ int main() {
 
   const std::string scriptText =
       read_file(std::string(CURSIV_TEST_DIR) + "/script.wat");
-  const cursiv::ParseResult scr = language.language.parser->parse(scriptText);
+  const cursiv::ParseResult scr =
+      language.language.parser->parse(scriptText, cursiv::kNoCancel);
   if (scr.cst().recovered() || !scr.diagnostics.empty())
     return fail("script.wat: does not parse clean");
   const ast::Script* const scrRoot = as<ast::Script>(scr.value);
@@ -202,7 +204,8 @@ int main() {
   if (!sawBinQuote) return fail("script.wat: no binary/quote module found");
 
   const std::string_view bad = "(module (func $f)";
-  const cursiv::ParseResult badResult = language.language.parser->parse(bad);
+  const cursiv::ParseResult badResult =
+      language.language.parser->parse(bad, cursiv::kNoCancel);
   if (!badResult.cst().recovered())
     return fail("the unbalanced document should not parse clean");
 

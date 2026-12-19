@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "hypertalk/CoreServices.hpp"
-#include "hypertalk/validation/HypertalkValidator.hpp"
 #include "hypertalk/generated/Hypertalk/Module.hpp"
+#include "hypertalk/validation/HypertalkValidator.hpp"
 
 namespace hypertalk {
 

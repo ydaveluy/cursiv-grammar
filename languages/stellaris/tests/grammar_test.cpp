@@ -27,32 +27,35 @@ int fail(const std::string& what) {
 
 std::string read_file(const std::filesystem::path& path) {
   std::ifstream file(path);
-  return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+  return {std::istreambuf_iterator<char>(file),
+          std::istreambuf_iterator<char>()};
 }
 
 }  // namespace
 
 int main() {
   if (!audit_regressions::run()) return 1;
-  const auto language = cursiv::createLanguage<
-      stellaris::StellarisCoreServices, stellaris::StellarisSharedCoreServices,
-      stellaris::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<stellaris::StellarisCoreServices,
+                             stellaris::StellarisSharedCoreServices,
+                             stellaris::install_core_module>();
 
   if (!native_regressions::run(language.language, *language.shared)) return 1;
-  if (!parameter_regressions::run(language.language, *language.shared)) return 1;
+  if (!parameter_regressions::run(language.language, *language.shared))
+    return 1;
 
   std::vector<std::filesystem::path> files;
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
     for (const auto& entry : std::filesystem::directory_iterator(dir))
-      if (entry.is_regular_file() &&
-          entry.path().extension() == ".stellaris")
+      if (entry.is_regular_file() && entry.path().extension() == ".stellaris")
         files.push_back(entry.path());
   std::sort(files.begin(), files.end());
   if (files.empty()) return fail("no example files found");
 
   for (const std::filesystem::path& path : files) {
     const std::string text = read_file(path);
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(path.filename().string() + ": did not parse clean");
 

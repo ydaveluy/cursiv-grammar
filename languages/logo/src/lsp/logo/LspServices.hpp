@@ -9,7 +9,7 @@
 namespace logo {
 
 struct LogoSharedServices : LogoSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct LogoServices final
     : cursiv::LspServicesFor<LogoCoreServices, LogoSharedServices> {

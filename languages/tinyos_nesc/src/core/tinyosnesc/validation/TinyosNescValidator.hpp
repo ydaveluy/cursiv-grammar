@@ -11,7 +11,8 @@ class TinyosNescValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
   void checkModule(const ast::Module&, cursiv::ValidationAcceptor&) const;
-  void checkConfiguration(const ast::Configuration&, cursiv::ValidationAcceptor&) const;
+  void checkConfiguration(const ast::Configuration&,
+                          cursiv::ValidationAcceptor&) const;
   void checkDocument(const ast::Document&, cursiv::ValidationAcceptor&) const;
 };
 

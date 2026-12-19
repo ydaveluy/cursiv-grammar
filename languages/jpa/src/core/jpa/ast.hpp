@@ -129,7 +129,7 @@ struct LikeExpr : cursiv::Extends<Expr> {
   boolean negated;
   Expr* operand;
   Expr* pattern;
-  Expr* escape; // Single-character literal or character-valued parameter.
+  Expr* escape;  // Single-character literal or character-valued parameter.
 };
 struct InExpr : cursiv::Extends<Expr> {
   boolean negated;

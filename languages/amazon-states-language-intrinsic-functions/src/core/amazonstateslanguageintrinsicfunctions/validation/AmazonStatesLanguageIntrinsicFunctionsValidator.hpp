@@ -2,9 +2,9 @@
 // the fixed arity of its intrinsic, per the States Language spec.
 #pragma once
 
+#include "amazonstateslanguageintrinsicfunctions/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "amazonstateslanguageintrinsicfunctions/ast.hpp"
 
 namespace amazonstateslanguageintrinsicfunctions {
 

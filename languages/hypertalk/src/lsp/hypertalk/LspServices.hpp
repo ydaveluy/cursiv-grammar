@@ -9,7 +9,7 @@
 namespace hypertalk {
 
 struct HypertalkSharedServices : HypertalkSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                 cursiv::SharedLspServices {};
 
 struct HypertalkServices final
     : cursiv::LspServicesFor<HypertalkCoreServices, HypertalkSharedServices> {

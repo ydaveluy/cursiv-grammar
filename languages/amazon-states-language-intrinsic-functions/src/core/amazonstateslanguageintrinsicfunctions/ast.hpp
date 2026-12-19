@@ -67,7 +67,7 @@ struct VariableArg : cursiv::Extends<Arg> {
 
 struct FuncCall : cursiv::Extends<Arg> {
   Function function;
-  vector<Arg *> args;
+  vector<Arg*> args;
 };
 
-} // namespace amazonstateslanguageintrinsicfunctions::ast
+}  // namespace amazonstateslanguageintrinsicfunctions::ast

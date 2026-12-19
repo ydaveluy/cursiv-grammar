@@ -1,9 +1,9 @@
 // The checks of this language: none yet, syntax is all this port judges.
 #pragma once
 
+#include "bicep/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "bicep/ast.hpp"
 
 namespace bicep {
 

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "jam/CoreServices.hpp"
-#include "jam/validation/JamValidator.hpp"
 #include "jam/generated/Jam/Module.hpp"
+#include "jam/validation/JamValidator.hpp"
 
 namespace jam {
 

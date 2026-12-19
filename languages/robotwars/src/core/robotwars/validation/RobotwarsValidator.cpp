@@ -11,25 +11,33 @@
 
 namespace robotwars {
 
-void RobotwarsValidator::checkNumber(
-    const ast::NumberLit& number, cursiv::ValidationAcceptor& accept) const {
+void RobotwarsValidator::checkNumber(const ast::NumberLit& number,
+                                     cursiv::ValidationAcceptor& accept) const {
   if (number.value > 1024)
-    accept.error(number, "RobotWar literals must be between -1024 and +1024.",
-                 "robotwars.number-range").property<&ast::NumberLit::value>();
+    accept
+        .error(number, "RobotWar literals must be between -1024 and +1024.",
+               "robotwars.number-range")
+        .property<&ast::NumberLit::value>();
 }
 
-void RobotwarsValidator::checkLabel(
-    const ast::Label& label, cursiv::ValidationAcceptor& accept) const {
+void RobotwarsValidator::checkLabel(const ast::Label& label,
+                                    cursiv::ValidationAcceptor& accept) const {
   if (label.name.size() >= 32)
-    accept.error(label, "RobotWar labels must have fewer than 32 characters.",
-                 "robotwars.label-length").property<&ast::Label::name>();
+    accept
+        .error(label, "RobotWar labels must have fewer than 32 characters.",
+               "robotwars.label-length")
+        .property<&ast::Label::name>();
   std::string name(label.name);
-  for (char& c : name) if (c >= 'a' && c <= 'z') c -= 'a' - 'A';
-  for (const std::string_view reserved : {"TO", "IF", "GOTO", "GOSUB", "ENDSUB", "AIM",
-      "SHOT", "RADAR", "DAMAGE", "SPEEDX", "SPEEDY", "RANDOM", "INDEX", "DATA"}) {
+  for (char& c : name)
+    if (c >= 'a' && c <= 'z') c -= 'a' - 'A';
+  for (const std::string_view reserved :
+       {"TO", "IF", "GOTO", "GOSUB", "ENDSUB", "AIM", "SHOT", "RADAR", "DAMAGE",
+        "SPEEDX", "SPEEDY", "RANDOM", "INDEX", "DATA"}) {
     if (name == reserved) {
-      accept.error(label, "RobotWar labels cannot be register or command names.",
-                   "robotwars.label-reserved").property<&ast::Label::name>();
+      accept
+          .error(label, "RobotWar labels cannot be register or command names.",
+                 "robotwars.label-reserved")
+          .property<&ast::Label::name>();
       break;
     }
   }
@@ -57,12 +65,9 @@ void RobotwarsValidator::checkUniqueLabels(
 void register_validation_checks(RobotwarsCoreServices& services) {
   using V = RobotwarsValidator;
   services.validator = std::make_unique<const V>(services);
-  const V& validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkNumber>(validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkLabel>(validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkUniqueLabels>(
-          validator)});
+  services.validationRegistry
+      ->registerChecks<&V::checkNumber, &V::checkLabel, &V::checkUniqueLabels>(
+          *services.validator);
 }
 
 }  // namespace robotwars

@@ -12,13 +12,44 @@ namespace hypertalk::ast {
 struct Expr : cursiv::Extends<cursiv::AstNode> {};
 
 enum class NamedLitKind : std::uint8_t {
-  Empty, Pi, Quote, ReturnChar, Space, Tab, Formfeed, Linefeed, Comma, Colon,
-  Zero, One, Two, Three, Four, Five, Six, Seven, Eight, Nine, Ten,
-  CommandKey, OptionKey, ShiftKey,
-  MouseUp, MouseDown,
-  NumberType, IntegerType, PointType, RectType, DateType, LogicalType,
-  FindWord, FindChars, FindWhole, FindString,
-  True, False,
+  Empty,
+  Pi,
+  Quote,
+  ReturnChar,
+  Space,
+  Tab,
+  Formfeed,
+  Linefeed,
+  Comma,
+  Colon,
+  Zero,
+  One,
+  Two,
+  Three,
+  Four,
+  Five,
+  Six,
+  Seven,
+  Eight,
+  Nine,
+  Ten,
+  CommandKey,
+  OptionKey,
+  ShiftKey,
+  MouseUp,
+  MouseDown,
+  NumberType,
+  IntegerType,
+  PointType,
+  RectType,
+  DateType,
+  LogicalType,
+  FindWord,
+  FindChars,
+  FindWhole,
+  FindString,
+  True,
+  False,
 };
 
 struct NumberLit : cursiv::Extends<Expr> {
@@ -55,8 +86,19 @@ struct PropertyRef : cursiv::Extends<Expr> {
 };
 
 enum class Ordinal : std::uint8_t {
-  First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth, Ninth, Tenth,
-  Mid, Last, Any,
+  First,
+  Second,
+  Third,
+  Fourth,
+  Fifth,
+  Sixth,
+  Seventh,
+  Eighth,
+  Ninth,
+  Tenth,
+  Mid,
+  Last,
+  Any,
 };
 
 struct MenuRef : cursiv::Extends<Expr> {
@@ -158,10 +200,32 @@ struct UnaryExpr : cursiv::Extends<Expr> {
 };
 
 enum class BinOp : std::uint8_t {
-  Exponent, Multiply, Divide, IntegerDivide, Modulo, Add, Subtract, ConcatSpace, Concat,
-  GreaterEq, LessEq, Less, Greater, Contains,
-  IsIn, IsNotIn, IsA, IsNotA, IsWithin, IsNotWithin, IsEqual, IsNotEqual,
-  Equal, NotEqual, LogicalAnd, LogicalOr,
+  Exponent,
+  Multiply,
+  Divide,
+  IntegerDivide,
+  Modulo,
+  Add,
+  Subtract,
+  ConcatSpace,
+  Concat,
+  GreaterEq,
+  LessEq,
+  Less,
+  Greater,
+  Contains,
+  IsIn,
+  IsNotIn,
+  IsA,
+  IsNotA,
+  IsWithin,
+  IsNotWithin,
+  IsEqual,
+  IsNotEqual,
+  Equal,
+  NotEqual,
+  LogicalAnd,
+  LogicalOr,
 };
 
 struct BinaryExpr : cursiv::Extends<Expr> {
@@ -171,7 +235,14 @@ struct BinaryExpr : cursiv::Extends<Expr> {
 };
 
 enum class ToolKind : std::uint8_t {
-  Text, Select, Field, Button, Line, Polygon, Rect, Spray,
+  Text,
+  Select,
+  Field,
+  Button,
+  Line,
+  Polygon,
+  Rect,
+  Spray,
 };
 
 struct ToolExpr : cursiv::Extends<cursiv::AstNode> {
@@ -180,11 +251,36 @@ struct ToolExpr : cursiv::Extends<cursiv::AstNode> {
 };
 
 enum class EffectKind : std::uint8_t {
-  Dissolve, BarnDoorOpen, BarnDoorClose, Checkerboard, IrisOpen, IrisClose,
-  Plain, PushUp, PushDown, PushLeft, PushRight, ScrollDown, ScrollUp,
-  ScrollLeft, ScrollRight, ShrinkToTop, ShrinkToCenter, ShrinkToBottom,
-  StretchFromTop, StretchFromCenter, StretchFromBottom, VenetianBlinds,
-  WipeUp, WipeDown, WipeLeft, WipeRight, ZoomIn, ZoomOut, ZoomOpen, ZoomClose,
+  Dissolve,
+  BarnDoorOpen,
+  BarnDoorClose,
+  Checkerboard,
+  IrisOpen,
+  IrisClose,
+  Plain,
+  PushUp,
+  PushDown,
+  PushLeft,
+  PushRight,
+  ScrollDown,
+  ScrollUp,
+  ScrollLeft,
+  ScrollRight,
+  ShrinkToTop,
+  ShrinkToCenter,
+  ShrinkToBottom,
+  StretchFromTop,
+  StretchFromCenter,
+  StretchFromBottom,
+  VenetianBlinds,
+  WipeUp,
+  WipeDown,
+  WipeLeft,
+  WipeRight,
+  ZoomIn,
+  ZoomOut,
+  ZoomOpen,
+  ZoomClose,
 };
 enum class SpeedKind : std::uint8_t { Fast, Slow, VeryFast, VerySlow };
 enum class ImageKind : std::uint8_t { Black, Card, Gray, Inverse, White };
@@ -250,14 +346,14 @@ struct IfStmt : cursiv::Extends<Stmt> {
 // duration loop, `loopVar` a counted range, `count`/`hasTimes` a plain
 // count, and none of those a bare `forever`.
 struct RepeatStmt : cursiv::Extends<Stmt> {
-  Expr* count;           // Count
-  boolean hasTimes;       // Count: trailing `times` written
-  Expr* cond;             // Until / While
-  boolean isWhile;        // Duration: false is `until`, true is `while`
-  string_view loopVar;    // With
-  Expr* rangeStart;       // With
-  Expr* rangeEnd;         // With
-  boolean downTo;         // With: `down to` rather than `to`
+  Expr* count;          // Count
+  boolean hasTimes;     // Count: trailing `times` written
+  Expr* cond;           // Until / While
+  boolean isWhile;      // Duration: false is `until`, true is `while`
+  string_view loopVar;  // With
+  Expr* rangeStart;     // With
+  Expr* rangeEnd;       // With
+  boolean downTo;       // With: `down to` rather than `to`
   vector<Stmt*> body;
 };
 
@@ -434,7 +530,15 @@ struct SelectCmd : cursiv::Extends<Stmt> {
   Expr* target;
 };
 
-enum class PropValueKw : std::uint8_t { Plain, Menu, Bottom, Left, Right, Top, Center };
+enum class PropValueKw : std::uint8_t {
+  Plain,
+  Menu,
+  Bottom,
+  Left,
+  Right,
+  Top,
+  Center
+};
 
 struct PropertyValue : cursiv::Extends<cursiv::AstNode> {
   optional<PropValueKw> kw;
@@ -467,7 +571,12 @@ struct ShowHideCmd : cursiv::Extends<Stmt> {
   Expr* target;
 };
 
-enum class SortStyleKind : std::uint8_t { Text, Numeric, International, Datetime };
+enum class SortStyleKind : std::uint8_t {
+  Text,
+  Numeric,
+  International,
+  Datetime
+};
 enum class Ordering : std::uint8_t { Ascending, Descending };
 
 // `cards` covers both the `sort ... cards` and the bare `sort stack` forms
@@ -510,7 +619,7 @@ struct WaitCmd : cursiv::Extends<Stmt> {
 struct WriteFileCmd : cursiv::Extends<Stmt> {
   Expr* text;
   Expr* file;
-  Expr* atExpr;  // set for `at expr`
+  Expr* atExpr;   // set for `at expr`
   boolean atEof;  // set for `at eof` / `at end`
 };
 

@@ -5,7 +5,6 @@
 #include "pf/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      pf::PfSharedServices>(
+  return cursiv::runLanguageServerMain<pf::PfSharedServices>(
       argc, argv, "pf-lsp", &pf::register_lsp_services);
 }

@@ -7,14 +7,14 @@
 namespace dice {
 
 class DiceValidator final : public cursiv::DefaultCoreService {
-public:
+ public:
   using cursiv::DefaultCoreService::DefaultCoreService;
 
-  void checkDivision(const ast::BinaryNotation &,
-                     cursiv::ValidationAcceptor &) const;
+  void checkDivision(const ast::BinaryNotation&,
+                     cursiv::ValidationAcceptor&) const;
 };
 
 struct DiceCoreServices;
-void register_validation_checks(DiceCoreServices &services);
+void register_validation_checks(DiceCoreServices& services);
 
-} // namespace dice
+}  // namespace dice

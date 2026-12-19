@@ -1,18 +1,19 @@
 #pragma once
+#include <cstdio>
+#include <string>
+
 #include "cursiv/parser/Parser.hpp"
 #include "tinyosnesc/ast.hpp"
 #include "tinyosnesc/generated/TinyosNesc/Module.hpp"
-#include <cstdio>
-#include <string>
 namespace audit_regressions {
-template <class T> T *as(cursiv::AstNode *p) {
-  return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T *>(p)
-                                                  : nullptr;
+template <class T>
+T* as(cursiv::AstNode* p) {
+  return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T*>(p) : nullptr;
 }
 inline bool run() {
   auto parser = tinyosnesc::generated::TinyosNesc::createParser();
   bool ok = true;
-  auto check = [&](bool value, const char *message) {
+  auto check = [&](bool value, const char* message) {
     if (!value) {
       std::fprintf(stderr, "audit regression: %s\n", message);
       ok = false;
@@ -21,13 +22,14 @@ inline bool run() {
   namespace ast = tinyosnesc::ast;
   auto r = parser->parse(
       "generic configuration C(typedef T, int n) {} implementation {}\ngeneric "
-      "module M(typedef T) {} implementation {}");
+      "module M(typedef T) {} implementation {}",
+      cursiv::kNoCancel);
   check(r.accepted && !r.cst().recovered(), "generic component parameters");
-  auto *d = as<ast::Document>(r.value);
-  auto *c = d && d->components.size() == 2
+  auto* d = as<ast::Document>(r.value);
+  auto* c = d && d->components.size() == 2
                 ? as<ast::Configuration>(d->components[0])
                 : nullptr;
-  auto *m = d && d->components.size() == 2 ? as<ast::Module>(d->components[1])
+  auto* m = d && d->components.size() == 2 ? as<ast::Module>(d->components[1])
                                            : nullptr;
   check(c && c->hasParameters &&
             c->parameters.find("n") != std::string_view::npos && m &&
@@ -36,4 +38,4 @@ inline bool run() {
         "both parameter clauses retained");
   return ok;
 }
-} // namespace audit_regressions
+}  // namespace audit_regressions

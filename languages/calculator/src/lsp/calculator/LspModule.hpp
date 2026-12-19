@@ -1,7 +1,7 @@
 #pragma once
 
-#include "cursiv/services/SharedCoreServices.hpp"
 #include "calculator/LspServices.hpp"
+#include "cursiv/services/SharedCoreServices.hpp"
 
 namespace calculator {
 

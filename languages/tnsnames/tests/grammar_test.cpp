@@ -7,17 +7,17 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
-#include <variant>
 #include <utility>
+#include <variant>
 #include <vector>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstMetaData.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "cursiv/Check.hpp"
 #include "tnsnames/ast.hpp"
 #include "tnsnames/generated/Tnsnames/Module.hpp"
 
@@ -38,7 +38,7 @@ const cursiv::AstReflection& reflection() {
 }
 
 bool accepts(std::string_view text) {
-  const cursiv::ParseResult r = engine().parse(text);
+  const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   return r.accepted && !r.cst().recovered();
 }
 
@@ -55,7 +55,7 @@ bool only(const std::vector<T>& list, std::type_identity_t<T> value) {
 }
 
 cursiv::ParseResult build(std::string_view text) {
-  cursiv::ParseResult r = engine().parse(text);
+  cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   CHECK(r.accepted);
   CHECK(!r.cst().recovered());
   CHECK(r.diagnostics.empty());
@@ -67,7 +67,7 @@ ast::Entry* entry_at(const cursiv::ParseResult& r, std::size_t i) {
   if (doc == nullptr || i >= doc->items.size()) return nullptr;
   const std::variant<ast::Entry*, ast::Ifile*>& item = doc->items[i];
   return std::holds_alternative<ast::Entry*>(item) ? std::get<ast::Entry*>(item)
-                                                    : nullptr;
+                                                   : nullptr;
 }
 
 ast::Ifile* ifile_at(const cursiv::ParseResult& r, std::size_t i) {
@@ -75,7 +75,7 @@ ast::Ifile* ifile_at(const cursiv::ParseResult& r, std::size_t i) {
   if (doc == nullptr || i >= doc->items.size()) return nullptr;
   const std::variant<ast::Entry*, ast::Ifile*>& item = doc->items[i];
   return std::holds_alternative<ast::Ifile*>(item) ? std::get<ast::Ifile*>(item)
-                                                    : nullptr;
+                                                   : nullptr;
 }
 
 std::string load(const char* dir, const char* name) {
@@ -87,8 +87,9 @@ void accepted_shapes() {
   // A single address, no wrapper at all -- the bare form of a listener entry.
   CHECK(accepts("l1 = (ADDRESS = (PROTOCOL = IPC)(KEY = k))"));
   // An ADDRESS_LIST with no DESCRIPTION around it.
-  CHECK(accepts(
-      "l2 = (ADDRESS_LIST = (ADDRESS = (PROTOCOL = TCP)(HOST = h)(PORT = 1)))"));
+  CHECK(
+      accepts("l2 = (ADDRESS_LIST = (ADDRESS = (PROTOCOL = TCP)(HOST = h)(PORT "
+              "= 1)))"));
   // A DESCRIPTION with no CONNECT_DATA: a listener wrapped in DESCRIPTION.
   CHECK(accepts(
       "l3 = (DESCRIPTION = (ADDRESS = (PROTOCOL = TCP)(HOST = h)(PORT = 1)))"));
@@ -105,10 +106,10 @@ void accepted_shapes() {
       "a,b.world,c-2 = (DESCRIPTION = (ADDRESS = (PROTOCOL = TCP)(HOST = h)"
       "(PORT = 1)) (CONNECT_DATA = (SID = x)))"));
   // Several entries and an ifile in one document, any order.
-  CHECK(accepts(
-      "IFILE = \"other.ora\"\n"
-      "l1 = (ADDRESS = (PROTOCOL = IPC)(KEY = k))\n"
-      "IFILE = 'x'\n"));
+  CHECK(
+      accepts("IFILE = \"other.ora\"\n"
+              "l1 = (ADDRESS = (PROTOCOL = IPC)(KEY = k))\n"
+              "IFILE = 'x'\n"));
   // An empty document (comments only) still parses: the entry rule is
   // exempt from "must consume something".
   CHECK(accepts(""));
@@ -132,7 +133,8 @@ void refused_texts() {
   CHECK(!accepts("="));
   CHECK(!accepts("a ="));
   CHECK(!accepts("a = (DESCRIPTION = )"));
-  CHECK(!accepts("a = (ADDRESS = (PROTOCOL = TCP)(HOST = h)(PORT = 1)"));  // no ')'
+  CHECK(!accepts(
+      "a = (ADDRESS = (PROTOCOL = TCP)(HOST = h)(PORT = 1)"));  // no ')'
   CHECK(!accepts("a = (ADDRESS = (PROTOCOL = XYZ))"));  // not a protocol
   CHECK(!accepts("IFILE ="));
   CHECK(!accepts("IFILE = \"unterminated"));
@@ -188,10 +190,10 @@ void protocols_and_addresses() {
           ? as<ast::TcpProtocol>(tcpIp->description->addresses[0]->protocol)
           : nullptr;
   CHECK(tcpIpProto != nullptr && only(tcpIpProto->hosts, "192.168.1.10"));
-  CHECK(tcpIp != nullptr && tcpIp->description != nullptr &&
-        tcpIp->description->connectData != nullptr &&
-        only(tcpIp->description->connectData->serviceNames,
-             "orcl.example.com"));
+  CHECK(
+      tcpIp != nullptr && tcpIp->description != nullptr &&
+      tcpIp->description->connectData != nullptr &&
+      only(tcpIp->description->connectData->serviceNames, "orcl.example.com"));
 
   ast::Entry* const mixed = entry_at(r, 5);
   ast::TcpProtocol* const mixedProto =
@@ -250,9 +252,9 @@ void params_fields() {
   CHECK(d != nullptr);
   if (d != nullptr) {
     CHECK(d->enableBroken());
-    CHECK(d->failover());      // ON
-    CHECK(d->loadBalance());   // TRUE
-    CHECK(d->sourceRoute());   // YES
+    CHECK(d->failover());     // ON
+    CHECK(d->loadBalance());  // TRUE
+    CHECK(d->sourceRoute());  // YES
     CHECK(only(d->sdus, 8192));
     CHECK(only(d->recvBufs, 11784));
     CHECK(only(d->sendBufs, 11784));
@@ -381,9 +383,9 @@ void corpus() {
   ast::DescriptionList* const list =
       svc != nullptr ? svc->descriptionList : nullptr;
   CHECK(list != nullptr && list->descriptions.size() == 1);
-  ast::Description* const desc =
-      list != nullptr && !list->descriptions.empty() ? list->descriptions[0]
-                                                      : nullptr;
+  ast::Description* const desc = list != nullptr && !list->descriptions.empty()
+                                     ? list->descriptions[0]
+                                     : nullptr;
   CHECK(desc != nullptr);
   if (desc != nullptr) {
     CHECK(desc->loadBalance());
@@ -393,13 +395,15 @@ void corpus() {
     CHECK(only(desc->transportConnectTimeouts, 5));
     CHECK(only(desc->sslServerCertDns, "cn=finance,cn=oracle,dc=uk,dc=co"));
     CHECK(desc->addressList != nullptr);
-    CHECK(desc->addressList != nullptr && desc->addressList->addresses.size() == 5);
+    CHECK(desc->addressList != nullptr &&
+          desc->addressList->addresses.size() == 5);
     CHECK(desc->connectData != nullptr);
     CHECK(desc->connectData != nullptr &&
           only(desc->connectData->servers, ast::ServerType::dedicated));
     CHECK(desc->connectData != nullptr &&
           only(desc->connectData->serviceNames, "momoa61a"));
-    if (desc->addressList != nullptr && desc->addressList->addresses.size() == 5) {
+    if (desc->addressList != nullptr &&
+        desc->addressList->addresses.size() == 5) {
       const auto& addrs = desc->addressList->addresses;
       CHECK(as<ast::TcpProtocol>(addrs[0]->protocol) != nullptr);
       CHECK(as<ast::TcpProtocol>(addrs[1]->protocol) != nullptr);
@@ -418,23 +422,28 @@ void corpus() {
   CHECK(doc->parent == nullptr);
 }
 
-
 void native_descriptor_values() {
-  for (const char *params : {"(PROTOCOL=TCP)(HOST=db)(SEND_BUF_SIZE=1024)(PORT=1521)(RECV_BUF_SIZE=2048)",
-                            "(SEND_BUF_SIZE=1024)(HOST=db)(RECV_BUF_SIZE=2048)(PROTOCOL=TCP)(PORT=1521)"}) {
-    const std::string source = std::string("a=(DESCRIPTION=(ADDRESS=") + params +
-        ")(CONNECT_DATA=(SERVICE_NAME=svc)))";
+  for (const char* params : {"(PROTOCOL=TCP)(HOST=db)(SEND_BUF_SIZE=1024)(PORT="
+                             "1521)(RECV_BUF_SIZE=2048)",
+                             "(SEND_BUF_SIZE=1024)(HOST=db)(RECV_BUF_SIZE=2048)"
+                             "(PROTOCOL=TCP)(PORT=1521)"}) {
+    const std::string source = std::string("a=(DESCRIPTION=(ADDRESS=") +
+                               params + ")(CONNECT_DATA=(SERVICE_NAME=svc)))";
     const auto r = build(source);
-    const auto *e = entry_at(r, 0);
-    const auto *address = e && e->description && e->description->addresses.size() == 1
-        ? e->description->addresses[0] : nullptr;
-    const auto *protocol = address ? as<ast::TcpProtocol>(address->protocol) : nullptr;
-    CHECK(protocol && only(protocol->hosts, "db") && only(protocol->ports, 1521) &&
-          only(protocol->sendBufs, 1024) && only(protocol->recvBufs, 2048) &&
-          protocol->parent == address);
+    const auto* e = entry_at(r, 0);
+    const auto* address =
+        e && e->description && e->description->addresses.size() == 1
+            ? e->description->addresses[0]
+            : nullptr;
+    const auto* protocol =
+        address ? as<ast::TcpProtocol>(address->protocol) : nullptr;
+    CHECK(protocol && only(protocol->hosts, "db") &&
+          only(protocol->ports, 1521) && only(protocol->sendBufs, 1024) &&
+          only(protocol->recvBufs, 2048) && protocol->parent == address);
   }
 
-  // python-oracledb 26.0.1: quoted values, IPv6, aliases, TCPS and duration units.
+  // python-oracledb 26.0.1: quoted values, IPv6, aliases, TCPS and duration
+  // units.
   const std::string source =
       "_a,$b,àlias=(DESCRIPTION=(RETRY_DELAY=2)"
       "(CONNECT_DATA=(SERVICE_NAME=\"svc$pdb\")(SID=TCP))"
@@ -443,55 +452,76 @@ void native_descriptor_values() {
   const auto result = build(source);
   const auto* entry = entry_at(result, 0);
   CHECK(entry != nullptr && entry->aliases.size() == 3);
-  CHECK(entry != nullptr && entry->aliases[0] == "_a" && entry->aliases[1] == "$b" &&
-        entry->aliases[2] == "àlias");
+  CHECK(entry != nullptr && entry->aliases[0] == "_a" &&
+        entry->aliases[1] == "$b" && entry->aliases[2] == "àlias");
   const auto* description = entry ? entry->description : nullptr;
   CHECK(description != nullptr && only(description->retryDelays, 2));
-  CHECK(description != nullptr && only(description->transportConnectTimeouts, 0.3));
+  CHECK(description != nullptr &&
+        only(description->transportConnectTimeouts, 0.3));
   const auto* cd = description ? description->connectData : nullptr;
-  CHECK(cd != nullptr && only(cd->serviceNames, "svc$pdb") && only(cd->sids, "TCP"));
-  const auto* tcp = description && description->addresses.size() == 1
-      ? as<ast::TcpProtocol>(description->addresses[0]->protocol) : nullptr;
+  CHECK(cd != nullptr && only(cd->serviceNames, "svc$pdb") &&
+        only(cd->sids, "TCP"));
+  const auto* tcp =
+      description && description->addresses.size() == 1
+          ? as<ast::TcpProtocol>(description->addresses[0]->protocol)
+          : nullptr;
   CHECK(tcp != nullptr && tcp->secure() && only(tcp->hosts, "2001:db8::1") &&
         only(tcp->ports, 1522));
   CHECK(tcp != nullptr && tcp->parent == description->addresses[0]);
-  CHECK(cd != nullptr && cd->parent == description && description->parent == entry);
+  CHECK(cd != nullptr && cd->parent == description &&
+        description->parent == entry);
   if (tcp) {
     const auto span = result.cst()[tcp->cstNodeId];
     CHECK(source.substr(span.begin, span.end - span.begin) ==
           "(HOST=2001:db8::1)(PORT=\"1522\")(PROTOCOL=tCpS)");
   }
-  for (const auto& [written, seconds] :
-       {std::pair{"2sec", 2.0}, {"1min", 60.0}, {"1.5MiN", 90.0},
-        {"\"250ms\"", 0.25}}) {
-    const auto text = std::string("a=(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=\"db host\")"
-                                  "(PORT=1521))(TRANSPORT_CONNECT_TIMEOUT=") + written + "))";
+  for (const auto& [written, seconds] : {std::pair{"2sec", 2.0},
+                                         {"1min", 60.0},
+                                         {"1.5MiN", 90.0},
+                                         {"\"250ms\"", 0.25}}) {
+    const auto text =
+        std::string(
+            "a=(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=\"db host\")"
+            "(PORT=1521))(TRANSPORT_CONNECT_TIMEOUT=") +
+        written + "))";
     const auto parsed = build(text);
     const auto* e = entry_at(parsed, 0);
     CHECK(e && e->description && !e->description->connectData);
-    CHECK(e && e->description && only(e->description->transportConnectTimeouts, seconds));
-    const auto* protocol = e && e->description && e->description->addresses.size() == 1
-        ? as<ast::TcpProtocol>(e->description->addresses[0]->protocol) : nullptr;
+    CHECK(e && e->description &&
+          only(e->description->transportConnectTimeouts, seconds));
+    const auto* protocol =
+        e && e->description && e->description->addresses.size() == 1
+            ? as<ast::TcpProtocol>(e->description->addresses[0]->protocol)
+            : nullptr;
     CHECK(protocol && !protocol->secure() && only(protocol->hosts, "db host"));
   }
-  const auto empty = build("a=(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=/tmp/db)"
-                           "(PORT=1521))(CONNECT_DATA=))");
+  const auto empty = build(
+      "a=(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=/tmp/db)"
+      "(PORT=1521))(CONNECT_DATA=))");
   CHECK(entry_at(empty, 0) && entry_at(empty, 0)->description->connectData);
-  const auto blank = build("a=(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=)(PORT=1521)))");
+  const auto blank =
+      build("a=(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=)(PORT=1521)))");
   const auto* blankEntry = entry_at(blank, 0);
-  const auto* blankProtocol = blankEntry && blankEntry->description
-      ? as<ast::TcpProtocol>(blankEntry->description->addresses[0]->protocol) : nullptr;
+  const auto* blankProtocol =
+      blankEntry && blankEntry->description
+          ? as<ast::TcpProtocol>(
+                blankEntry->description->addresses[0]->protocol)
+          : nullptr;
   CHECK(blankProtocol && only(blankProtocol->hosts, ""));
   const auto missingDuration = engine().parse(
-      "a=(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=db))(TRANSPORT_CONNECT_TIMEOUT=))");
+      "a=(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=db))(TRANSPORT_CONNECT_"
+      "TIMEOUT=))",
+      cursiv::kNoCancel);
   CHECK(!missingDuration.diagnostics.empty());
   const std::string overflowSource =
       std::string("a=(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=db))") +
       "(TRANSPORT_CONNECT_TIMEOUT=" + std::string(400, '9') + "ms))";
-  const auto overflow = engine().parse(overflowSource);
-  CHECK(overflow.accepted && !overflow.cst().recovered() && !overflow.diagnostics.empty());
+  const auto overflow = engine().parse(overflowSource, cursiv::kNoCancel);
+  CHECK(overflow.accepted && !overflow.cst().recovered() &&
+        !overflow.diagnostics.empty());
   CHECK(overflow.diagnostics.size() == 1 &&
-        overflow.diagnostics[0].kind == cursiv::DiagnosticKind::ConversionError &&
+        overflow.diagnostics[0].kind ==
+            cursiv::DiagnosticKind::ConversionError &&
         overflow.diagnostics[0].begin < overflow.diagnostics[0].end);
   const auto include = build("IFILE= child.ora  ");
   CHECK(ifile_at(include, 0) && ifile_at(include, 0)->path == "child.ora");
@@ -507,13 +537,17 @@ void repeated_boolean_parameters() {
   const auto* description = entry ? entry->description : nullptr;
   CHECK(description && description->failoverValues.size() == 2 &&
         description->failoverValues[0] && !description->failoverValues[1] &&
-        !description->failover() && description->loadBalanceValues.size() == 2 &&
-        !description->loadBalanceValues[0] && description->loadBalanceValues[1] &&
-        description->loadBalance());
-  const auto* protocol = description && description->addresses.size() == 1
-      ? as<ast::TcpProtocol>(description->addresses[0]->protocol) : nullptr;
+        !description->failover() &&
+        description->loadBalanceValues.size() == 2 &&
+        !description->loadBalanceValues[0] &&
+        description->loadBalanceValues[1] && description->loadBalance());
+  const auto* protocol =
+      description && description->addresses.size() == 1
+          ? as<ast::TcpProtocol>(description->addresses[0]->protocol)
+          : nullptr;
   CHECK(protocol && protocol->secureValues.size() == 2 &&
-        protocol->secureValues[0] && !protocol->secureValues[1] && !protocol->secure());
+        protocol->secureValues[0] && !protocol->secureValues[1] &&
+        !protocol->secure());
   const auto* data = description ? description->connectData : nullptr;
   CHECK(data && data->hsValues.size() == 2 && data->hs() &&
         data->urValues.size() == 2 && data->ur());

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "srt/CoreServices.hpp"
-#include "srt/validation/SrtValidator.hpp"
 #include "srt/generated/Srt/Module.hpp"
+#include "srt/validation/SrtValidator.hpp"
 
 namespace srt {
 

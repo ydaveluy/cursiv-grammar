@@ -122,17 +122,10 @@ void Smtlibv2Validator::checkFunction(const ast::FunctionDef& n,
 void register_validation_checks(Smtlibv2CoreServices& services) {
   using V = Smtlibv2Validator;
   services.validator = std::make_unique<const V>(services);
-  const auto& v = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkOption>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkApplication>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkLet>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkQuantifier>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkMatch>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkAnnotation>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkRecursive>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkDatatypes>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkDatatype>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkFunction>(v)});
+  services.validationRegistry->registerChecks<
+      &V::checkOption, &V::checkApplication, &V::checkLet, &V::checkQuantifier,
+      &V::checkMatch, &V::checkAnnotation, &V::checkRecursive,
+      &V::checkDatatypes, &V::checkDatatype, &V::checkFunction>(
+      *services.validator);
 }
 }  // namespace smtlibv2

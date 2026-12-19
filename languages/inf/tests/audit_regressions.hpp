@@ -2,18 +2,18 @@
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/Document.hpp"
-#include "cursiv/Check.hpp"
 #include "inf/CoreServices.hpp"
 #include "inf/Values.hpp"
 namespace audit_regressions {
 inline void run() {
   const auto language =
       cursiv::createLanguage<inf::InfCoreServices, inf::InfSharedCoreServices,
-                              inf::install_core_module>();
+                             inf::install_core_module>();
   const std::string source =
       "\ufeff[ spaced ] ignored\n"
       "a,b=c,,\n"
@@ -29,8 +29,8 @@ inline void run() {
   cursiv::Document document(
       cursiv::TextDocument::create("memory:inf", "inf", 0, source));
   document.language = &language.language;
-  document.parseResult =
-      language.language.parser->parse(document.textDocument().getText());
+  document.parseResult = language.language.parser->parse(
+      document.textDocument().getText(), cursiv::kNoCancel);
   const auto& parsed = document.parseResult;
   CHECK(parsed.accepted && !parsed.cst().recovered() &&
         parsed.diagnostics.empty());
@@ -77,19 +77,21 @@ inline void run() {
     }
   }
   std::vector<cursiv::Diagnostic> diagnostics;
-  language.language.documentValidator->validateDocument(document, diagnostics);
+  language.language.documentValidator->validateDocument(document, diagnostics,
+                                                        cursiv::kNoCancel);
   CHECK(diagnostics.empty());
   for (const std::string& invalid : std::vector<std::string>{
-       "before=value\n[S]\nk=v\n", "[" + std::string(256, 's') + "]\n"}) {
+           "before=value\n[S]\nk=v\n", "[" + std::string(256, 's') + "]\n"}) {
     cursiv::Document bad(
         cursiv::TextDocument::create("memory:inf", "inf", 0, invalid));
     bad.language = &language.language;
-    bad.parseResult =
-        language.language.parser->parse(bad.textDocument().getText());
+    bad.parseResult = language.language.parser->parse(
+        bad.textDocument().getText(), cursiv::kNoCancel);
     CHECK(bad.parseResult.accepted && !bad.parseResult.cst().recovered() &&
           bad.parseResult.diagnostics.empty());
     diagnostics.clear();
-    language.language.documentValidator->validateDocument(bad, diagnostics);
+    language.language.documentValidator->validateDocument(bad, diagnostics,
+                                                          cursiv::kNoCancel);
     const auto expected =
         invalid[0] == '[' ? "inf.section-length" : "inf.section";
     bool found = false;
@@ -100,29 +102,38 @@ inline void run() {
       }
     CHECK(found);
   }
-  for (const std::string& ending : {std::string("\r\n"), std::string("\r"), std::string("\n")}) {
-    const std::string source = "[Native]" + ending +
-        "key=first\\ ; folded comment" + ending + "  second" + ending +
-        "token=%str;key%,tail ; comment" + ending + "next=last" + ending;
-    const auto result = language.language.parser->parse(source);
+  for (const std::string& ending :
+       {std::string("\r\n"), std::string("\r"), std::string("\n")}) {
+    const std::string source =
+        "[Native]" + ending + "key=first\\ ; folded comment" + ending +
+        "  second" + ending + "token=%str;key%,tail ; comment" + ending +
+        "next=last" + ending;
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
     const auto* doc = result.valueAs<inf::ast::Document>();
-    CHECK(result.accepted && !result.cst().recovered() && result.diagnostics.empty() &&
-          doc && doc->sections.size() == 1 && doc->sections[0]->lines.size() == 3);
-    if (doc && doc->sections.size() == 1 && doc->sections[0]->lines.size() == 3) {
+    CHECK(result.accepted && !result.cst().recovered() &&
+          result.diagnostics.empty() && doc && doc->sections.size() == 1 &&
+          doc->sections[0]->lines.size() == 3);
+    if (doc && doc->sections.size() == 1 &&
+        doc->sections[0]->lines.size() == 3) {
       const auto& lines = doc->sections[0]->lines;
       CHECK(lines[0]->fields.size() == 1 &&
-            inf::decode_value(*lines[0]->fields[0], result.cst()) == "firstsecond");
-      CHECK(lines[1]->fields.size() == 2 && lines[1]->fields[0]->raw == "%str;key%" &&
-            inf::decode_value(*lines[1]->fields[0], result.cst()) == "%str;key%");
+            inf::decode_value(*lines[0]->fields[0], result.cst()) ==
+                "firstsecond");
+      CHECK(lines[1]->fields.size() == 2 &&
+            lines[1]->fields[0]->raw == "%str;key%" &&
+            inf::decode_value(*lines[1]->fields[0], result.cst()) ==
+                "%str;key%");
       CHECK(lines[2]->key && lines[2]->key->raw == "next" &&
             lines[2]->fields.size() == 1 && lines[2]->fields[0]->raw == "last");
     }
   }
   {
     const std::string invalidUtf8 = "[Native]\nkey=\xc3\n";
-    const auto parsed = language.language.parser->parse(invalidUtf8);
-    CHECK(!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty());
+    const auto parsed =
+        language.language.parser->parse(invalidUtf8, cursiv::kNoCancel);
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
   }
-
 }
 }  // namespace audit_regressions

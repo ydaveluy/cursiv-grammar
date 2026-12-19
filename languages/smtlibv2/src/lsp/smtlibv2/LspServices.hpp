@@ -9,7 +9,7 @@
 namespace smtlibv2 {
 
 struct Smtlibv2SharedServices : Smtlibv2SharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                cursiv::SharedLspServices {};
 
 struct Smtlibv2Services final
     : cursiv::LspServicesFor<Smtlibv2CoreServices, Smtlibv2SharedServices> {

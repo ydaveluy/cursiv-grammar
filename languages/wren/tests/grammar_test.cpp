@@ -10,11 +10,11 @@
 #include <string>
 #include <string_view>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "cursiv/Check.hpp"
 #include "wren/ast.hpp"
 #include "wren/generated/Wren/Module.hpp"
 
@@ -44,12 +44,14 @@ const std::string& kept(std::string text) {
   return documents.back();
 }
 
-cursiv::ParseResult parse(std::string_view text) { return engine().parse(text); }
+cursiv::ParseResult parse(std::string_view text) {
+  return engine().parse(text, cursiv::kNoCancel);
+}
 
 const char* const kExamples[] = {
-    "binary_tree.wren", "binary_tree_gc.wren", "call.wren",
-    "call_wren_root.wren", "delta_blue.wren", "error.wren",
-    "get_variable.wren", "method_call.wren",
+    "binary_tree.wren",    "binary_tree_gc.wren", "call.wren",
+    "call_wren_root.wren", "delta_blue.wren",     "error.wren",
+    "get_variable.wren",   "method_call.wren",
 };
 
 void every_example_parses_clean() {
@@ -90,7 +92,8 @@ void binary_tree_values() {
 
   ast::ExprStat* const minDepthStat = as<ast::ExprStat>(root->statements[1]);
   ast::AssignStat* const minDepth =
-      minDepthStat != nullptr ? as<ast::AssignStat>(minDepthStat->expr) : nullptr;
+      minDepthStat != nullptr ? as<ast::AssignStat>(minDepthStat->expr)
+                              : nullptr;
   CHECK(minDepth != nullptr && minDepth->isVar && minDepth->op == "=");
   ast::NameExpr* const minDepthTarget =
       minDepth != nullptr ? as<ast::NameExpr>(minDepth->target) : nullptr;
@@ -130,10 +133,13 @@ void interpolation_parts_are_structured() {
   CHECK(root != nullptr && root->statements.size() == 1);
   if (root == nullptr || root->statements.empty()) return;
   ast::ExprStat* const es = as<ast::ExprStat>(root->statements[0]);
-  ast::AssignStat* const decl = es != nullptr ? as<ast::AssignStat>(es->expr) : nullptr;
-  ast::StringExpr* const s = decl != nullptr ? as<ast::StringExpr>(decl->value) : nullptr;
+  ast::AssignStat* const decl =
+      es != nullptr ? as<ast::AssignStat>(es->expr) : nullptr;
+  ast::StringExpr* const s =
+      decl != nullptr ? as<ast::StringExpr>(decl->value) : nullptr;
   CHECK(s != nullptr && s->parts.size() == 3);
-  CHECK(s != nullptr && s->parts.size() == 3 && as<ast::StringInterpolation>(s->parts[1]) != nullptr);
+  CHECK(s != nullptr && s->parts.size() == 3 &&
+        as<ast::StringInterpolation>(s->parts[1]) != nullptr);
 }
 
 // `var x` with no initializer.
@@ -144,7 +150,8 @@ void var_without_init() {
   CHECK(root != nullptr && root->statements.size() == 1);
   if (root == nullptr || root->statements.empty()) return;
   ast::ExprStat* const es = as<ast::ExprStat>(root->statements[0]);
-  ast::AssignStat* const decl = es != nullptr ? as<ast::AssignStat>(es->expr) : nullptr;
+  ast::AssignStat* const decl =
+      es != nullptr ? as<ast::AssignStat>(es->expr) : nullptr;
   CHECK(decl != nullptr && decl->isVar && decl->value == nullptr);
 }
 
@@ -157,7 +164,8 @@ void chained_assignment() {
   CHECK(root != nullptr && root->statements.size() == 3);
   if (root == nullptr || root->statements.size() != 3) return;
   ast::ExprStat* const es = as<ast::ExprStat>(root->statements[2]);
-  ast::AssignStat* const outer = es != nullptr ? as<ast::AssignStat>(es->expr) : nullptr;
+  ast::AssignStat* const outer =
+      es != nullptr ? as<ast::AssignStat>(es->expr) : nullptr;
   CHECK(outer != nullptr && !outer->isVar);
   ast::AssignStat* const inner =
       outer != nullptr ? as<ast::AssignStat>(outer->value) : nullptr;
@@ -173,8 +181,10 @@ void ternary() {
   CHECK(root != nullptr && root->statements.size() == 1);
   if (root == nullptr || root->statements.empty()) return;
   ast::ExprStat* const es = as<ast::ExprStat>(root->statements[0]);
-  ast::AssignStat* const decl = es != nullptr ? as<ast::AssignStat>(es->expr) : nullptr;
-  ast::CondExpr* const cond = decl != nullptr ? as<ast::CondExpr>(decl->value) : nullptr;
+  ast::AssignStat* const decl =
+      es != nullptr ? as<ast::AssignStat>(es->expr) : nullptr;
+  ast::CondExpr* const cond =
+      decl != nullptr ? as<ast::CondExpr>(decl->value) : nullptr;
   CHECK(cond != nullptr);
 }
 
@@ -208,9 +218,8 @@ void comparison_is_equality_levels() {
     ast::ExprStat* const es = as<ast::ExprStat>(root2->statements[0]);
     ast::AssignStat* const decl =
         es != nullptr ? as<ast::AssignStat>(es->expr) : nullptr;
-    ast::BinaryExpr* const is = decl != nullptr
-                                     ? as<ast::BinaryExpr>(decl->value)
-                                     : nullptr;
+    ast::BinaryExpr* const is =
+        decl != nullptr ? as<ast::BinaryExpr>(decl->value) : nullptr;
     CHECK(is != nullptr && is->op == "is");
     ast::BinaryExpr* const cmp =
         is != nullptr ? as<ast::BinaryExpr>(is->left) : nullptr;
@@ -221,15 +230,17 @@ void comparison_is_equality_levels() {
 // `g[0][1]`: subscript chaining -- a subscript can itself take a further
 // suffix.
 void chained_subscript() {
-  const cursiv::ParseResult r = parse(
-      kept(std::string("var g = [[1, 2], [3, 4]]\nvar x = g[0][1]\n")));
+  const cursiv::ParseResult r =
+      parse(kept(std::string("var g = [[1, 2], [3, 4]]\nvar x = g[0][1]\n")));
   CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
   ast::Script* const root = as<ast::Script>(r.value);
   CHECK(root != nullptr && root->statements.size() == 2);
   if (root == nullptr || root->statements.size() != 2) return;
   ast::ExprStat* const es = as<ast::ExprStat>(root->statements[1]);
-  ast::AssignStat* const decl = es != nullptr ? as<ast::AssignStat>(es->expr) : nullptr;
-  ast::IndexExpr* const outer = decl != nullptr ? as<ast::IndexExpr>(decl->value) : nullptr;
+  ast::AssignStat* const decl =
+      es != nullptr ? as<ast::AssignStat>(es->expr) : nullptr;
+  ast::IndexExpr* const outer =
+      decl != nullptr ? as<ast::IndexExpr>(decl->value) : nullptr;
   CHECK(outer != nullptr && outer->indices.size() == 1);
   ast::IndexExpr* const inner =
       outer != nullptr ? as<ast::IndexExpr>(outer->object) : nullptr;
@@ -245,7 +256,8 @@ void import_with_three_names() {
   CHECK(root != nullptr && root->statements.size() == 1);
   if (root == nullptr || root->statements.empty()) return;
   ast::ExprStat* const es = as<ast::ExprStat>(root->statements[0]);
-  ast::ImportExpr* const imp = es != nullptr ? as<ast::ImportExpr>(es->expr) : nullptr;
+  ast::ImportExpr* const imp =
+      es != nullptr ? as<ast::ImportExpr>(es->expr) : nullptr;
   CHECK(imp != nullptr && imp->module == "mod" && imp->variables.size() == 3);
   if (imp != nullptr && imp->variables.size() == 3) {
     CHECK(imp->variables[0]->name == "A" && imp->variables[2]->name == "C");
@@ -289,31 +301,37 @@ void class_members_and_text_block() {
     ast::GetterDef* const unaryOp = as<ast::GetterDef>(ops->members[3]);
     CHECK(unaryOp != nullptr && unaryOp->name == "-");
     ast::SetterDef* const binaryOp = as<ast::SetterDef>(ops->members[4]);
-    CHECK(binaryOp != nullptr && binaryOp->name == "-" && binaryOp->param == "o");
-    ast::SubscriptGetDef* const subGet = as<ast::SubscriptGetDef>(ops->members[5]);
+    CHECK(binaryOp != nullptr && binaryOp->name == "-" &&
+          binaryOp->param == "o");
+    ast::SubscriptGetDef* const subGet =
+        as<ast::SubscriptGetDef>(ops->members[5]);
     CHECK(subGet != nullptr && subGet->params.size() == 2);
-    ast::SubscriptSetDef* const subSet = as<ast::SubscriptSetDef>(ops->members[6]);
+    ast::SubscriptSetDef* const subSet =
+        as<ast::SubscriptSetDef>(ops->members[6]);
     CHECK(subSet != nullptr && subSet->params.size() == 2 &&
           subSet->valueParam == "v");
   }
 
   ast::ExprStat* const es = as<ast::ExprStat>(root->statements[1]);
-  ast::AssignStat* const decl = es != nullptr ? as<ast::AssignStat>(es->expr) : nullptr;
-  ast::StringExpr* const block = decl != nullptr ? as<ast::StringExpr>(decl->value) : nullptr;
+  ast::AssignStat* const decl =
+      es != nullptr ? as<ast::AssignStat>(es->expr) : nullptr;
+  ast::StringExpr* const block =
+      decl != nullptr ? as<ast::StringExpr>(decl->value) : nullptr;
   CHECK(block != nullptr && block->raw && block->parts.size() == 1);
-  CHECK(block != nullptr && block->parts.size() == 1 && as<ast::StringText>(block->parts[0]) != nullptr &&
+  CHECK(block != nullptr && block->parts.size() == 1 &&
+        as<ast::StringText>(block->parts[0]) != nullptr &&
         as<ast::StringText>(block->parts[0])->value == "hi");
 }
 
 // A setter carries its `=` (`rider=(value)`, wren.io/classes.html); a name
 // and one parameter alone is an ordinary method, static or not.
 void one_parameter_methods() {
-  const cursiv::ParseResult r = parse(kept(std::string(
-      "class A {\n"
-      "  static s(a) { 1 }\n"
-      "  m(a) { 2 }\n"
-      "  v=(a) { 3 }\n"
-      "}\n")));
+  const cursiv::ParseResult r =
+      parse(kept(std::string("class A {\n"
+                             "  static s(a) { 1 }\n"
+                             "  m(a) { 2 }\n"
+                             "  v=(a) { 3 }\n"
+                             "}\n")));
   CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
   ast::Script* const root = as<ast::Script>(r.value);
   CHECK(root != nullptr && root->statements.size() == 1);
@@ -331,34 +349,38 @@ void one_parameter_methods() {
 
 // Bitwise operators and literals.
 void unary_bitwise_and_numerals() {
-  const cursiv::ParseResult r = parse(kept(std::string(
-      "var y = ~1 & 2 | 3 ^ 4 << 1 >> 1\n"
-      "var h = 0x1F\n"
-      "var f = 1.5e3\n"
-      "var hf = 1.8e3\n"
-      "var c = \"x\"\n")));
+  const cursiv::ParseResult r =
+      parse(kept(std::string("var y = ~1 & 2 | 3 ^ 4 << 1 >> 1\n"
+                             "var h = 0x1F\n"
+                             "var f = 1.5e3\n"
+                             "var hf = 1.8e3\n"
+                             "var c = \"x\"\n")));
   CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
   ast::Script* const root = as<ast::Script>(r.value);
   CHECK(root != nullptr && root->statements.size() == 5);
   if (root == nullptr || root->statements.size() != 5) return;
   ast::ExprStat* const es = as<ast::ExprStat>(root->statements[0]);
-  ast::AssignStat* const decl = es != nullptr ? as<ast::AssignStat>(es->expr) : nullptr;
-  ast::BinaryExpr* const top = decl != nullptr ? as<ast::BinaryExpr>(decl->value) : nullptr;
+  ast::AssignStat* const decl =
+      es != nullptr ? as<ast::AssignStat>(es->expr) : nullptr;
+  ast::BinaryExpr* const top =
+      decl != nullptr ? as<ast::BinaryExpr>(decl->value) : nullptr;
   CHECK(top != nullptr && top->op == "|");
-  ast::UnaryExpr* const notFound = top != nullptr ? as<ast::UnaryExpr>(top->left) : nullptr;
+  ast::UnaryExpr* const notFound =
+      top != nullptr ? as<ast::UnaryExpr>(top->left) : nullptr;
   CHECK(notFound == nullptr);  // `~1 & 2` is the `&` level, tighter than `|`
 }
 
 // Assignment expressions are allowed in conditions.
 void while_with_assignment_condition() {
-  const cursiv::ParseResult r = parse(
-      kept(std::string("var n = 0\nwhile (n = n + 1) {\n break\n}\n")));
+  const cursiv::ParseResult r =
+      parse(kept(std::string("var n = 0\nwhile (n = n + 1) {\n break\n}\n")));
   CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
   ast::Script* const root = as<ast::Script>(r.value);
   CHECK(root != nullptr && root->statements.size() == 2);
   if (root == nullptr || root->statements.size() != 2) return;
   ast::WhileStat* const w = as<ast::WhileStat>(root->statements[1]);
-  ast::AssignStat* const cond = w != nullptr ? as<ast::AssignStat>(w->cond) : nullptr;
+  ast::AssignStat* const cond =
+      w != nullptr ? as<ast::AssignStat>(w->cond) : nullptr;
   CHECK(cond != nullptr && !cond->isVar);
 }
 

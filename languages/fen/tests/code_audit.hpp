@@ -17,7 +17,7 @@ namespace ast = fen::ast;
 inline bool run() {
   auto language =
       cursiv::createLanguage<fen::FenCoreServices, fen::FenSharedCoreServices,
-                              fen::install_core_module>();
+                             fen::install_core_module>();
   bool ok = true;
   auto check = [&](bool b, const char* message) {
     if (!b) {
@@ -26,7 +26,7 @@ inline bool run() {
     }
   };
   auto parse = [&](std::string_view source) {
-    auto r = language.language.parser->parse(source);
+    auto r = language.language.parser->parse(source, cursiv::kNoCancel);
     check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
           "clean parse");
     check(r.valueAs<ast::Fen>() != nullptr, "Fen root");

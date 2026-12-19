@@ -25,7 +25,8 @@ struct Ltl : cursiv::GrammarSpec {
   struct WEAK : terminal<as<ast::BinaryOp::weak>(lit<"W">)> {};
   struct RELEASE : terminal<as<ast::BinaryOp::release>(lit<"R"> | lit<"V">)> {};
 
-  struct STRONG_RELEASE : terminal<as<ast::BinaryOp::strong_release>(lit<"M">)> {};
+  struct STRONG_RELEASE
+      : terminal<as<ast::BinaryOp::strong_release>(lit<"M">)> {};
 
   struct EQUIV
       : terminal<as<ast::BinaryOp::equivalent>(lit<"↔"> | lit<"<->">)> {};
@@ -38,24 +39,25 @@ struct Ltl : cursiv::GrammarSpec {
 
   struct AtomicProp : rule<assign<&ast::AtomicProp::name>(ref<ATOMIC>)> {};
 
-  struct Atom : rule<(lit<"("> + ref<Proposition> + lit<")">) | //
-                     ref<BoolLit> |                             //
+  struct Atom : rule<(lit<"("> + ref<Proposition> + lit<")">) |  //
+                     ref<BoolLit> |                              //
                      ref<AtomicProp>> {};
 
-  struct Unary
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(ref<NOT> | ref<GLOBALLY> |
-                                             ref<FINALLY> | as<ast::UnaryOp::next>(lit<"X">)) +
-                 assign<&ast::UnaryExpr::operand>(ref<Unary>)) |
-             ref<Atom>> {};
+  struct Unary : rule<create<ast::UnaryExpr>(
+                          assign<&ast::UnaryExpr::op>(
+                              ref<NOT> | ref<GLOBALLY> | ref<FINALLY> |
+                              as<ast::UnaryOp::next>(lit<"X">)) +
+                          assign<&ast::UnaryExpr::operand>(ref<Unary>)) |
+                      ref<Atom>> {};
 
-  struct Proposition
-      : infix<Unary, ast::BinaryExpr,
-              levels(left(ref<UNTIL> | ref<WEAK> | ref<RELEASE> | ref<STRONG_RELEASE>),
-                     left(ref<AND>), left(ref<OR>), right(ref<ARROW>), left(ref<EQUIV>))> {};
+  struct Proposition : infix<Unary, ast::BinaryExpr,
+                             levels(left(ref<UNTIL> | ref<WEAK> | ref<RELEASE> |
+                                         ref<STRONG_RELEASE>),
+                                    left(ref<AND>), left(ref<OR>),
+                                    right(ref<ARROW>), left(ref<EQUIV>))> {};
 
   using entry = Proposition;
   using ignored = WS;
 };
 
-} // namespace ltl
+}  // namespace ltl

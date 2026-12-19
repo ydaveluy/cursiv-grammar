@@ -2,14 +2,14 @@
 // the editor services. To add an editor service, declare it here.
 #pragma once
 
+#include "aspectj/CoreServices.hpp"
 #include "cursiv/services/LspServicesFor.hpp"
 #include "cursiv/services/SharedLspServices.hpp"
-#include "aspectj/CoreServices.hpp"
 
 namespace aspectj {
 
 struct AspectjSharedServices : AspectjSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                               cursiv::SharedLspServices {};
 
 struct AspectjServices final
     : cursiv::LspServicesFor<AspectjCoreServices, AspectjSharedServices> {

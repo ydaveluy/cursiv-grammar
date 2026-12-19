@@ -31,8 +31,7 @@ const T* as(const cursiv::AstNode* n) {
 // Renders an expression fully parenthesised, e.g. `(2 + (3 * 4))`, so a
 // probe's shape can be asserted as one string.
 std::string render(const cursiv::AstNode* n) {
-  if (const auto* const b = as<mumath::ast::BinaryExpression>(n);
-      b != nullptr)
+  if (const auto* const b = as<mumath::ast::BinaryExpression>(n); b != nullptr)
     return "(" + render(b->left) + " " + std::string(b->op) + " " +
            render(b->right) + ")";
   if (const auto* const neg = as<mumath::ast::NegateExpression>(n);
@@ -82,7 +81,8 @@ bool check_precedence(const auto& language) {
   bool ok = true;
   for (const Probe& p : probes) {
     const std::string text = std::string("X:") + p.stmt + ";";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const auto* const program = as<mumath::ast::Program>(result.value);
     const auto* const asg =
         (program != nullptr && !program->statements.empty())
@@ -90,8 +90,8 @@ bool check_precedence(const auto& language) {
             : nullptr;
     const std::string got = asg != nullptr ? render(asg->expr) : "no-parse";
     if (got != p.want) {
-      std::fprintf(stderr, "mumath: %s: got %s want %s\n", p.stmt,
-                   got.c_str(), p.want);
+      std::fprintf(stderr, "mumath: %s: got %s want %s\n", p.stmt, got.c_str(),
+                   p.want);
       ok = false;
     }
   }
@@ -101,9 +101,9 @@ bool check_precedence(const auto& language) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      mumath::MumathCoreServices, mumath::MumathSharedCoreServices,
-      mumath::install_core_module>();
+  const auto language = cursiv::createLanguage<mumath::MumathCoreServices,
+                                               mumath::MumathSharedCoreServices,
+                                               mumath::install_core_module>();
 
   int total = 0;
   int failures = 0;
@@ -121,7 +121,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(in)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) {
       failures += fail(file, "the document does not parse clean");
       continue;
@@ -145,8 +146,7 @@ int main() {
   int testDocs = 0;
   for (const std::filesystem::directory_entry& entry :
        std::filesystem::directory_iterator(CURSIV_TEST_DIR)) {
-    if (!entry.is_regular_file() || entry.path().extension() != ".mu")
-      continue;
+    if (!entry.is_regular_file() || entry.path().extension() != ".mu") continue;
     const std::filesystem::path& file = entry.path();
     ++testDocs;
 
@@ -158,7 +158,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(in)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) {
       failures += fail(file, "the document does not parse clean");
       continue;
@@ -178,16 +179,22 @@ int main() {
     const std::string source =
         "FUNCTION atoms(x), WHEN ATOM(x), 1 EXIT, atoms(x) ENDFUN& "
         "LOOP WHEN A, EXIT ENDLOOP$ 2+3;";
-    const auto result = language.language.parser->parse(source);
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
     const auto* program = as<mumath::ast::Program>(result.value);
-    const auto* function = program && program->statements.size() == 3
-        ? as<mumath::ast::FunctionDefinition>(program->statements[0]) : nullptr;
+    const auto* function =
+        program && program->statements.size() == 3
+            ? as<mumath::ast::FunctionDefinition>(program->statements[0])
+            : nullptr;
     const auto* when = function && function->body.size() == 2
-        ? as<mumath::ast::When>(function->body[0]) : nullptr;
+                           ? as<mumath::ast::When>(function->body[0])
+                           : nullptr;
     const auto* loop = program && program->statements.size() == 3
-        ? as<mumath::ast::Loop>(program->statements[1]) : nullptr;
+                           ? as<mumath::ast::Loop>(program->statements[1])
+                           : nullptr;
     const auto* emptyExit = loop && loop->body.size() == 1
-        ? as<mumath::ast::When>(loop->body[0]) : nullptr;
+                                ? as<mumath::ast::When>(loop->body[0])
+                                : nullptr;
     if (!result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty() || !function || function->name != "atoms" ||
         !when || when->body.size() != 1 || when->parent != function ||
@@ -198,6 +205,6 @@ int main() {
   if (failures > 0) return 1;
 
   std::printf("mumath: %d example(s), %d test document(s) parse\n", total,
-             testDocs);
+              testDocs);
   return 0;
 }

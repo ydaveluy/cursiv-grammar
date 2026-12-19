@@ -11,8 +11,8 @@ void install_lsp_module(MemcachedProtocolServices& /*services*/) {}
 // defaults, then the core module, then the LSP module.
 void register_lsp_services(cursiv::SharedCoreServices& sharedServices) {
   cursiv::registerLspLanguage<MemcachedProtocolServices,
-                                MemcachedProtocolSharedServices,
-                                install_core_module, install_lsp_module>(
+                              MemcachedProtocolSharedServices,
+                              install_core_module, install_lsp_module>(
       sharedServices);
 }
 

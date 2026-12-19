@@ -47,9 +47,13 @@ struct BeqProtocol : cursiv::Extends<Protocol> {
   vector<string_view> programs;
   vector<string_view> argv0;
   vector<boolean> argsLocalValues;
-  bool argsLocal() const { return !argsLocalValues.empty() && argsLocalValues.back(); }
+  bool argsLocal() const {
+    return !argsLocalValues.empty() && argsLocalValues.back();
+  }
   vector<boolean> argsHasAddressValues;
-  bool argsHasAddress() const { return !argsHasAddressValues.empty() && argsHasAddressValues.back(); }
+  bool argsHasAddress() const {
+    return !argsHasAddressValues.empty() && argsHasAddressValues.back();
+  }
 };
 
 struct Address : cursiv::Extends<cursiv::AstNode> {
@@ -58,11 +62,17 @@ struct Address : cursiv::Extends<cursiv::AstNode> {
 
 struct AddressList : cursiv::Extends<cursiv::AstNode> {
   vector<boolean> failoverValues;
-  bool failover() const { return !failoverValues.empty() && failoverValues.back(); }
+  bool failover() const {
+    return !failoverValues.empty() && failoverValues.back();
+  }
   vector<boolean> loadBalanceValues;
-  bool loadBalance() const { return !loadBalanceValues.empty() && loadBalanceValues.back(); }
+  bool loadBalance() const {
+    return !loadBalanceValues.empty() && loadBalanceValues.back();
+  }
   vector<boolean> sourceRouteValues;
-  bool sourceRoute() const { return !sourceRouteValues.empty() && sourceRouteValues.back(); }
+  bool sourceRoute() const {
+    return !sourceRouteValues.empty() && sourceRouteValues.back();
+  }
   vector<Address*> addresses;
 };
 
@@ -92,13 +102,21 @@ struct ConnectData : cursiv::Extends<cursiv::AstNode> {
 // other never touches it (a listener wrapped in its own DESCRIPTION).
 struct Description : cursiv::Extends<cursiv::AstNode> {
   vector<boolean> enableBrokenValues;
-  bool enableBroken() const { return !enableBrokenValues.empty() && enableBrokenValues.back(); }
+  bool enableBroken() const {
+    return !enableBrokenValues.empty() && enableBrokenValues.back();
+  }
   vector<boolean> failoverValues;
-  bool failover() const { return !failoverValues.empty() && failoverValues.back(); }
+  bool failover() const {
+    return !failoverValues.empty() && failoverValues.back();
+  }
   vector<boolean> loadBalanceValues;
-  bool loadBalance() const { return !loadBalanceValues.empty() && loadBalanceValues.back(); }
+  bool loadBalance() const {
+    return !loadBalanceValues.empty() && loadBalanceValues.back();
+  }
   vector<boolean> sourceRouteValues;
-  bool sourceRoute() const { return !sourceRouteValues.empty() && sourceRouteValues.back(); }
+  bool sourceRoute() const {
+    return !sourceRouteValues.empty() && sourceRouteValues.back();
+  }
   vector<uint64> sdus;
   vector<uint64> recvBufs;
   vector<uint64> sendBufs;
@@ -107,7 +125,8 @@ struct Description : cursiv::Extends<cursiv::AstNode> {
   vector<uint64> connectTimeouts;
   vector<uint64> retryCounts;
   vector<uint64> retryDelays;
-  vector<double> transportConnectTimeouts;  // Seconds, including ms/sec/min input.
+  vector<double>
+      transportConnectTimeouts;  // Seconds, including ms/sec/min input.
   AddressList* addressList;
   vector<Address*> addresses;
   ConnectData* connectData;
@@ -115,11 +134,17 @@ struct Description : cursiv::Extends<cursiv::AstNode> {
 
 struct DescriptionList : cursiv::Extends<cursiv::AstNode> {
   vector<boolean> failoverValues;
-  bool failover() const { return !failoverValues.empty() && failoverValues.back(); }
+  bool failover() const {
+    return !failoverValues.empty() && failoverValues.back();
+  }
   vector<boolean> loadBalanceValues;
-  bool loadBalance() const { return !loadBalanceValues.empty() && loadBalanceValues.back(); }
+  bool loadBalance() const {
+    return !loadBalanceValues.empty() && loadBalanceValues.back();
+  }
   vector<boolean> sourceRouteValues;
-  bool sourceRoute() const { return !sourceRouteValues.empty() && sourceRouteValues.back(); }
+  bool sourceRoute() const {
+    return !sourceRouteValues.empty() && sourceRouteValues.back();
+  }
   vector<Description*> descriptions;
 };
 

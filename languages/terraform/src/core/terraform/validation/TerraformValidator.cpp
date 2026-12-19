@@ -5,8 +5,8 @@
 #include <vector>
 
 #include "cursiv/validation/ValidationRegistry.hpp"
-#include "terraform/CoreServices.hpp"
 #include "cursiv/workspace/Document.hpp"
+#include "terraform/CoreServices.hpp"
 namespace terraform {
 namespace {
 // Inline-comment newlines are whitespace in HCL; line comments end a line.
@@ -18,8 +18,10 @@ bool separator(std::string_view text, bool comma = false, char stop = '\0') {
       i = end + 1;
     } else if (text[i] == '#' || text.substr(i).starts_with("//")) {
       return text.find('\n', i) != text.npos;
-    } else if (stop != '\0' && text[i] == stop) return false;
-    else if (text[i] == '\n' || (comma && text[i] == ',')) return true;
+    } else if (stop != '\0' && text[i] == stop)
+      return false;
+    else if (text[i] == '\n' || (comma && text[i] == ','))
+      return true;
   }
   return false;
 }
@@ -35,9 +37,11 @@ bool newlines_active(const cursiv::AstNode& node) {
         cursiv::ast_cast<ast::FuncCall>(parent) ||
         cursiv::ast_cast<ast::ForLoop>(parent) ||
         cursiv::ast_cast<ast::Interpolation>(parent) ||
-        cursiv::ast_cast<ast::TemplateDirective>(parent)) return false;
+        cursiv::ast_cast<ast::TemplateDirective>(parent))
+      return false;
     if (const auto* index = cursiv::ast_cast<ast::IndexExpr>(parent);
-        index && index->index == child) return false;
+        index && index->index == child)
+      return false;
   }
   return true;
 }
@@ -49,10 +53,12 @@ void check_gap(const cursiv::AstNode& owner, cursiv::TextOffset from,
   const auto source = document->textDocument().getText();
   if (from <= to && to <= source.size() &&
       separator(source.substr(from, to - from), false, stop))
-    accept.error(owner, "A newline ends this expression outside its grouping delimiters.",
-                 "terraform.expression-newline");
+    accept.error(
+        owner,
+        "A newline ends this expression outside its grouping delimiters.",
+        "terraform.expression-newline");
 }
-template<class Items>
+template <class Items>
 void separated(const Items& items, const cursiv::AstNode& owner,
                cursiv::ValidationAcceptor& accept, bool comma = false) {
   const auto* document = owner.getDocument();
@@ -62,9 +68,13 @@ void separated(const Items& items, const cursiv::AstNode& owner,
     if (!items[i - 1] || !items[i]) continue;
     const auto from = accept.spanOf(*items[i - 1]).end;
     const auto to = accept.spanOf(*items[i]).begin;
-    if (from <= to && to <= source.size() && !separator(source.substr(from, to - from), comma))
-      accept.error(*items[i], comma ? "Object elements need a comma or newline." : "Body items need a newline.",
-                   comma ? "terraform.object-separator" : "terraform.body-newline");
+    if (from <= to && to <= source.size() &&
+        !separator(source.substr(from, to - from), comma))
+      accept.error(
+          *items[i],
+          comma ? "Object elements need a comma or newline."
+                : "Body items need a newline.",
+          comma ? "terraform.object-separator" : "terraform.body-newline");
   }
 }
 void check_body(std::span<ast::BodyItem* const> items,
@@ -90,19 +100,29 @@ void TerraformValidator::checkBlock(const ast::Block& n,
   const auto span = a.spanOf(n);
   if (document && open) {
     const auto source = document->textDocument().getText();
-    if (span.begin <= open->begin && span.end <= source.size() && open->end <= span.end) {
+    if (span.begin <= open->begin && span.end <= source.size() &&
+        open->end <= span.end) {
       if (separator(source.substr(span.begin, open->begin - span.begin)))
-        a.error(n, "A block header and its opening brace must share a line.", "terraform.block-header");
+        a.error(n, "A block header and its opening brace must share a line.",
+                "terraform.block-header");
       if (!n.body.empty() && n.body[0] && n.body.back()) {
         const auto first = a.spanOf(*n.body[0]);
         const auto last = a.spanOf(*n.body.back());
         if (open->end <= first.begin && last.end < span.end) {
-          const bool multiline = separator(source.substr(open->end, first.begin - open->end));
-          const bool ending = separator(source.substr(last.end, span.end - 1 - last.end));
-          if (!multiline && (n.body.size() != 1 || !cursiv::ast_cast<ast::Argument>(n.body[0]) || ending))
-            a.error(n, "An inline block contains one argument followed by its closing brace.", "terraform.inline-block");
+          const bool multiline =
+              separator(source.substr(open->end, first.begin - open->end));
+          const bool ending =
+              separator(source.substr(last.end, span.end - 1 - last.end));
+          if (!multiline &&
+              (n.body.size() != 1 ||
+               !cursiv::ast_cast<ast::Argument>(n.body[0]) || ending))
+            a.error(n,
+                    "An inline block contains one argument followed by its "
+                    "closing brace.",
+                    "terraform.inline-block");
           if (multiline && !ending)
-            a.error(n, "A multiline block body ends with a newline.", "terraform.body-newline");
+            a.error(n, "A multiline block body ends with a newline.",
+                    "terraform.body-newline");
           if (multiline) separated(n.body, n, a);
         }
       }
@@ -121,7 +141,8 @@ void TerraformValidator::checkFor(const ast::ForLoop& n,
   if (!n.object && n.grouping)
     a.error(n, "grouping is only valid in an object for expression");
 }
-void TerraformValidator::checkMap(const ast::MapObj& n, cursiv::ValidationAcceptor& a) const {
+void TerraformValidator::checkMap(const ast::MapObj& n,
+                                  cursiv::ValidationAcceptor& a) const {
   separated(n.entries, n, a, true);
 }
 void TerraformValidator::checkUnary(const ast::UnaryExpr& n,
@@ -240,22 +261,10 @@ void TerraformValidator::checkText(const ast::TemplateText& n,
 void register_validation_checks(TerraformCoreServices& services) {
   services.validator = std::make_unique<const TerraformValidator>(services);
   using V = TerraformValidator;
-  const auto& v = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkFile>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkBlock>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkFor>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkUnary>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkBinary>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkConditional>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkMember>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkIndex>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkSplat>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkCall>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkArgument>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkEntry>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkTemplate>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkText>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkMap>(v)});
+  services.validationRegistry->registerChecks<
+      &V::checkFile, &V::checkBlock, &V::checkFor, &V::checkUnary,
+      &V::checkBinary, &V::checkConditional, &V::checkMember, &V::checkIndex,
+      &V::checkSplat, &V::checkCall, &V::checkArgument, &V::checkEntry,
+      &V::checkTemplate, &V::checkText, &V::checkMap>(*services.validator);
 }
 }  // namespace terraform

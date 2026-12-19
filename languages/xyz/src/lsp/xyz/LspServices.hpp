@@ -8,8 +8,7 @@
 
 namespace xyz {
 
-struct XyzSharedServices : XyzSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct XyzSharedServices : XyzSharedCoreServices, cursiv::SharedLspServices {};
 
 struct XyzServices final
     : cursiv::LspServicesFor<XyzCoreServices, XyzSharedServices> {

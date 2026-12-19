@@ -9,7 +9,7 @@
 namespace propcalc {
 
 struct PropcalcSharedServices : PropcalcSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                cursiv::SharedLspServices {};
 
 struct PropcalcServices final
     : cursiv::LspServicesFor<PropcalcCoreServices, PropcalcSharedServices> {

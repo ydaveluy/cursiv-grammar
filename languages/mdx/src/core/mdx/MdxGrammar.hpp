@@ -25,11 +25,22 @@ struct Mdx : cursiv::GrammarSpec {
   static constexpr auto word_boundary = cr<"a-zA-Z0-9_$">;
 
   struct WS : terminal<some(s)> {};
-  struct LINE_COMMENT : terminal<(lit<"//"> | lit<"--">) + many(cr<R"(^\r\n)">)> {};
-  struct BLOCK_COMMENT : terminal<lit<"/*"> + many(ref<BLOCK_COMMENT> | (!(lit<"*/"> | lit<"/*">) + any)) + lit<"*/">> {};
+  struct LINE_COMMENT : terminal<(lit<"//"> | lit<"--">)+many(cr<R"(^\r\n)">)> {
+  };
+  struct BLOCK_COMMENT
+      : terminal<lit<"/*"> +
+                 many(ref<BLOCK_COMMENT> | (!(lit<"*/"> | lit<"/*">)+any)) +
+                 lit<"*/">> {};
 
   static constexpr auto id_body = cr<"a-zA-Z_$"> + many(cr<"a-zA-Z0-9_$">);
-  static constexpr auto reserved = ikw<"AS"> | ikw<"CASE"> | ikw<"CELL"> | ikw<"CELL_ORDINAL"> | ikw<"ELSE"> | ikw<"EMPTY"> | ikw<"END"> | ikw<"FORMATTED_VALUE"> | ikw<"FROM"> | ikw<"HAVING"> | ikw<"MEMBER"> | ikw<"NON"> | ikw<"ON"> | ikw<"SELECT"> | ikw<"SET"> | ikw<"THEN"> | ikw<"VALUE"> | ikw<"WHEN"> | ikw<"WHERE"> | ikw<"WITH"> | ikw<"CREATE"> | ikw<"GLOBAL"> | ikw<"SESSION"> | ikw<"AND"> | ikw<"OR"> | ikw<"XOR"> | ikw<"NOT"> | ikw<"IS">;
+  static constexpr auto reserved =
+      ikw<"AS"> | ikw<"CASE"> | ikw<"CELL"> | ikw<"CELL_ORDINAL"> |
+      ikw<"ELSE"> | ikw<"EMPTY"> | ikw<"END"> | ikw<"FORMATTED_VALUE"> |
+      ikw<"FROM"> | ikw<"HAVING"> | ikw<"MEMBER"> | ikw<"NON"> | ikw<"ON"> |
+      ikw<"SELECT"> | ikw<"SET"> | ikw<"THEN"> | ikw<"VALUE"> | ikw<"WHEN"> |
+      ikw<"WHERE"> | ikw<"WITH"> | ikw<"CREATE"> | ikw<"GLOBAL"> |
+      ikw<"SESSION"> | ikw<"AND"> | ikw<"OR"> | ikw<"XOR"> | ikw<"NOT"> |
+      ikw<"IS">;
   struct ID : terminal<!reserved + id_body> {};
 
   struct QUOTED_ID
@@ -40,8 +51,10 @@ struct Mdx : cursiv::GrammarSpec {
   // `digit+ '.' digit*` terminal alongside it would never be reachable
   // from any parser rule, so a decimal literal would fail to parse.
   struct AXIS_NUMBER : terminal<some(d)> {};
-  struct NUMBER : terminal<as<double>(((some(d) + option(lit<"."> + many(d))) | (lit<"."> + some(d))) +
-      option(cr<"eE"> + option(cr<"+-">) + some(d)))> {};
+  struct NUMBER
+      : terminal<as<double>(
+            ((some(d) + option(lit<"."> + many(d))) | (lit<"."> + some(d))) +
+            option(cr<"eE"> + option(cr<"+-">) + some(d)))> {};
 
   struct STRING
       : terminal<as<strip_ends>(
@@ -98,10 +111,13 @@ struct Mdx : cursiv::GrammarSpec {
   // both ways by the parser state that allows it.
   static constexpr auto identifier_text =
       ref<DIMENSION> | ref<PROPERTIES> | ref<ID> | ref<QUOTED_ID>;
-  static constexpr auto member_word_text = ref<DIMENSION> | ref<PROPERTIES> | ref<ID> | ref<VALUE> | ref<FORMATTED_VALUE> | ref<CELL_ORDINAL>;
+  static constexpr auto member_word_text =
+      ref<DIMENSION> | ref<PROPERTIES> | ref<ID> | ref<VALUE> |
+      ref<FORMATTED_VALUE> | ref<CELL_ORDINAL>;
   static constexpr auto member_text = member_word_text | ref<QUOTED_ID>;
   struct KeyPart
-      : rule<lit<"&"> + (flag<&ast::KeyPart::quoted>(assign<&ast::KeyPart::name>(ref<QUOTED_ID>)) |
+      : rule<lit<"&"> + (flag<&ast::KeyPart::quoted>(
+                             assign<&ast::KeyPart::name>(ref<QUOTED_ID>)) |
                          assign<&ast::KeyPart::name>(ref<ID>))> {};
   struct KeyIdentifier
       : rule<some(append<&ast::KeyIdentifier::parts>(ref<KeyPart>))> {};
@@ -144,15 +160,16 @@ struct Mdx : cursiv::GrammarSpec {
                    ref<LBRACE> +
                    option(some(append<&ast::SetExpr::items>(ref<Expression>),
                                ref<COMMA>)) +
-                   ref<RBRACE>)   //
-             | ref<CaseExpr>  //
+                   ref<RBRACE>)  //
+             | ref<CaseExpr>     //
              | create<ast::StringLiteral>(
                    assign<&ast::StringLiteral::text>(ref<STRING>))  //
              | create<ast::NumberLiteral>(
                    assign<&ast::NumberLiteral::value>(ref<NUMBER>))  //
              | ref<KeyIdentifier> |
              create<ast::Identifier>(
-                 flag<&ast::Identifier::quoted>(assign<&ast::Identifier::name>(ref<QUOTED_ID>)) |
+                 flag<&ast::Identifier::quoted>(
+                     assign<&ast::Identifier::name>(ref<QUOTED_ID>)) |
                  assign<&ast::Identifier::name>(ref<DIMENSION> |
                                                 ref<PROPERTIES> | ref<ID>))> {};
 
@@ -160,15 +177,14 @@ struct Mdx : cursiv::GrammarSpec {
       : rule<ref<ValueExpressionPrimary0> +
              many(nest<ast::MemberAccess, &ast::MemberAccess::object>(
                       ref<DOT> +
-                      (flag<&ast::MemberAccess::quoted>(assign<&ast::MemberAccess::name>(ref<QUOTED_ID>)) |
-                       assign<&ast::MemberAccess::name>(
-                           member_word_text))) |
+                      (flag<&ast::MemberAccess::quoted>(
+                           assign<&ast::MemberAccess::name>(ref<QUOTED_ID>)) |
+                       assign<&ast::MemberAccess::name>(member_word_text))) |
                   nest<ast::KeyAccess, &ast::KeyAccess::object>(
-                      ref<DOT> + some(append<&ast::KeyAccess::parts>(
-                                     ref<KeyPart>)))  //
+                      ref<DOT> +
+                      some(append<&ast::KeyAccess::parts>(ref<KeyPart>)))  //
                   | nest<ast::MethodCall, &ast::MethodCall::object>(
-                        ref<DOT> +
-                        assign<&ast::MethodCall::name>(member_text) +
+                        ref<DOT> + assign<&ast::MethodCall::name>(member_text) +
                         ref<LPAREN> +
                         option(some(
                             append<&ast::MethodCall::args>(ref<Expression>),
@@ -177,25 +193,35 @@ struct Mdx : cursiv::GrammarSpec {
 
   // factor: MINUS value_expression_primary | PLUS value_expression_primary
   //       | value_expression_primary -- the sign applies once, not stacked.
-  struct Factor : rule<create<ast::UnaryExpr>(
-                               assign<&ast::UnaryExpr::op>(as<ast::UnaryOp::minus>(lit<"-">)) +
-                               assign<&ast::UnaryExpr::operand>(
-                                   ref<ValueExpressionPrimary>))  //
-                           | create<ast::UnaryExpr>(
-                                 assign<&ast::UnaryExpr::op>(as<ast::UnaryOp::plus>(lit<"+">)) +
-                                 assign<&ast::UnaryExpr::operand>(
-                                     ref<ValueExpressionPrimary>))  //
-                           | ref<ValueExpressionPrimary>> {};
+  struct Factor
+      : rule<create<ast::UnaryExpr>(assign<&ast::UnaryExpr::op>(
+                                        as<ast::UnaryOp::minus>(lit<"-">)) +
+                                    assign<&ast::UnaryExpr::operand>(
+                                        ref<ValueExpressionPrimary>))  //
+             | create<ast::UnaryExpr>(assign<&ast::UnaryExpr::op>(
+                                          as<ast::UnaryOp::plus>(lit<"+">)) +
+                                      assign<&ast::UnaryExpr::operand>(
+                                          ref<ValueExpressionPrimary>))  //
+             | ref<ValueExpressionPrimary>> {};
 
   // One native precedence table serves every expression slot, including CASE.
-  struct Expression : infix<Factor, ast::BinaryExpr,
-      levels(left(as<ast::BinaryOp::is_>(ikw<"IS">)),
-             left(as<ast::BinaryOp::range>(lit<":">)),
-             left(as<ast::BinaryOp::power>(lit<"^">)),
-             left(as<ast::BinaryOp::divide>(lit<"/">) | as<ast::BinaryOp::multiply>(lit<"*">)),
-             left(as<ast::BinaryOp::concat>(lit<"||">) | as<ast::BinaryOp::add>(lit<"+">) | as<ast::BinaryOp::subtract>(lit<"-">)),
-             left(ref<EQ> | as<ast::BinaryOp::ne>(lit<"<>">) | as<ast::BinaryOp::lt>(lit<"<">) | as<ast::BinaryOp::gt>(lit<">">) | as<ast::BinaryOp::le>(lit<"<=">) | as<ast::BinaryOp::ge>(lit<">=">)),
-             prefix<ast::UnaryExpr>(ref<NOT>), left(ref<AND>), left(ref<XOR>), left(ref<OR>))> {};
+  struct Expression
+      : infix<Factor, ast::BinaryExpr,
+              levels(left(as<ast::BinaryOp::is_>(ikw<"IS">)),
+                     left(as<ast::BinaryOp::range>(lit<":">)),
+                     left(as<ast::BinaryOp::power>(lit<"^">)),
+                     left(as<ast::BinaryOp::divide>(lit<"/">) |
+                          as<ast::BinaryOp::multiply>(lit<"*">)),
+                     left(as<ast::BinaryOp::concat>(lit<"||">) |
+                          as<ast::BinaryOp::add>(lit<"+">) |
+                          as<ast::BinaryOp::subtract>(lit<"-">)),
+                     left(ref<EQ> | as<ast::BinaryOp::ne>(lit<"<>">) |
+                          as<ast::BinaryOp::lt>(lit<"<">) |
+                          as<ast::BinaryOp::gt>(lit<">">) |
+                          as<ast::BinaryOp::le>(lit<"<=">) |
+                          as<ast::BinaryOp::ge>(lit<">=">)),
+                     prefix<ast::UnaryExpr>(ref<NOT>), left(ref<AND>),
+                     left(ref<XOR>), left(ref<OR>))> {};
   struct ValueExpression : rule<ref<Expression>> {};
 
   struct SetSpec
@@ -219,7 +245,8 @@ struct Mdx : cursiv::GrammarSpec {
               ref<QUOTE>)  //
              | assign<&ast::MemberFormula::expr>(ref<ValueExpression>)) +
             option(ref<COMMA> + some(append<&ast::MemberFormula::properties>(
-                            ref<MemberPropertyDef>), ref<COMMA>)))> {};
+                                         ref<MemberPropertyDef>),
+                                     ref<COMMA>)))> {};
 
   // Writes into the caller's node (AxisSpec/SelectStatement): spliced as a
   // plain expression, not its own rule<>, or the generator sees two heads.
@@ -231,11 +258,14 @@ struct Mdx : cursiv::GrammarSpec {
       : rule<create<ast::AxisSpec>(
             option(flag<&ast::AxisSpec::nonEmpty>(ref<NON>) + ref<EMPTY>) +
             assign<&ast::AxisSpec::expr>(ref<Expression>) + option(dim_props) +
-            option(ref<HAVING> + assign<&ast::AxisSpec::having>(ref<Expression>)) +
+            option(ref<HAVING> +
+                   assign<&ast::AxisSpec::having>(ref<Expression>)) +
             ref<ON> +
             ((flag<&ast::AxisSpec::axisFunction>(ikw<"AXIS">) + ref<LPAREN> +
-              ((assign<&ast::AxisSpec::axisName>(ref<AXIS_NUMBER>) + &ref<RPAREN>) |
-               assign<&ast::AxisSpec::axisExpression>(ref<Expression>)) + ref<RPAREN>) |
+              ((assign<&ast::AxisSpec::axisName>(ref<AXIS_NUMBER>) +
+                &ref<RPAREN>) |
+               assign<&ast::AxisSpec::axisExpression>(ref<Expression>)) +
+              ref<RPAREN>) |
              (!ikw<"AXIS"> +
               ((assign<&ast::AxisSpec::axisName>(ref<ID> | ref<AXIS_NUMBER>) +
                 &(ref<COMMA> | ref<FROM>)) |
@@ -256,10 +286,15 @@ struct Mdx : cursiv::GrammarSpec {
             option(ref<WITH> + some(append<&ast::SelectStatement::formulas>(
                                    ref<MemberSpec> | ref<SetSpec>))) +
             ref<SELECT> +
-            (flag<&ast::SelectStatement::all>(lit<"*">) | option(some(append<&ast::SelectStatement::axes>(ref<AxisSpecRule>),
-                        ref<COMMA>))) +
-            ref<FROM> + ((ref<LPAREN> + assign<&ast::SelectStatement::subquery>(ref<SelectStatementRule>) + ref<RPAREN>) |
-                        assign<&ast::SelectStatement::cube>(ref<Name>)) +
+            (flag<&ast::SelectStatement::all>(lit<"*">) |
+             option(some(append<&ast::SelectStatement::axes>(ref<AxisSpecRule>),
+                         ref<COMMA>))) +
+            ref<FROM> +
+            ((ref<LPAREN> +
+              assign<&ast::SelectStatement::subquery>(
+                  ref<SelectStatementRule>) +
+              ref<RPAREN>) |
+             assign<&ast::SelectStatement::cube>(ref<Name>)) +
             option(ref<WHERE> +
                    assign<&ast::SelectStatement::slicer>(ref<Expression>)) +
             option(cell_props))> {};

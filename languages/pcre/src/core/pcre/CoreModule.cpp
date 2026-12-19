@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "pcre/CoreServices.hpp"
-#include "pcre/validation/PcreValidator.hpp"
 #include "pcre/generated/Pcre/Module.hpp"
+#include "pcre/validation/PcreValidator.hpp"
 
 namespace pcre {
 

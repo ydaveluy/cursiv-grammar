@@ -9,11 +9,11 @@
 #include <string>
 #include <string_view>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "cursiv/Check.hpp"
 #include "teal/ast.hpp"
 #include "teal/generated/Teal/Module.hpp"
 
@@ -38,8 +38,7 @@ T* as(cursiv::AstNode* n) {
 // case to read the base type a test cares about.
 ast::Type* base(ast::Type* t) {
   ast::UnionType* const u = as<ast::UnionType>(t);
-  return (u != nullptr && u->alternatives.size() == 1) ? u->alternatives[0]
-                                                        : t;
+  return (u != nullptr && u->alternatives.size() == 1) ? u->alternatives[0] : t;
 }
 
 // The document outlives the tree: a `string_view` member points into the
@@ -51,23 +50,29 @@ const std::string& kept(std::string text) {
   return documents.back();
 }
 
-cursiv::ParseResult parse(std::string_view text) { return engine().parse(text); }
+cursiv::ParseResult parse(std::string_view text) {
+  return engine().parse(text, cursiv::kNoCancel);
+}
 
 const char* const kExamples[] = {
-    "arrays.tl", "enums.tl", "functions.tl",
+    "arrays.tl",
+    "enums.tl",
+    "functions.tl",
 };
 
 // This port's own documents: nested record types, map/array/union types,
 // generics, `is`/`as`, `global`, attribs, `goto`, bitwise, a shebang --
 // none of it the corpus exercises.
 const char* const kOwnDocs[] = {
-    "types.tl", "kitchen_sink.tl", "shebang.tl",
+    "types.tl",
+    "kitchen_sink.tl",
+    "shebang.tl",
 };
 
 void every_example_parses_clean() {
   for (const char* const name : kExamples) {
-    const std::string text = cursiv::test::readFile(
-        std::string(CURSIV_EXAMPLE_DIR) + "/" + name);
+    const std::string text =
+        cursiv::test::readFile(std::string(CURSIV_EXAMPLE_DIR) + "/" + name);
     CHECK(!text.empty());
     const cursiv::ParseResult r = parse(kept(text));
     CHECK(r.accepted);
@@ -77,8 +82,8 @@ void every_example_parses_clean() {
     CHECK(root != nullptr);
   }
   for (const char* const name : kOwnDocs) {
-    const std::string text = cursiv::test::readFile(
-        std::string(CURSIV_TEST_DIR) + "/" + name);
+    const std::string text =
+        cursiv::test::readFile(std::string(CURSIV_TEST_DIR) + "/" + name);
     CHECK(!text.empty());
     const cursiv::ParseResult r = parse(kept(text));
     CHECK(r.accepted);
@@ -92,8 +97,8 @@ void every_example_parses_clean() {
 // `local values: {number}` then `local names = {"John", ...}`: an array
 // type read back, and a string table read back.
 void arrays_example_values() {
-  const std::string text = cursiv::test::readFile(
-      std::string(CURSIV_EXAMPLE_DIR) + "/arrays.tl");
+  const std::string text =
+      cursiv::test::readFile(std::string(CURSIV_EXAMPLE_DIR) + "/arrays.tl");
   const cursiv::ParseResult r = parse(kept(text));
   ast::Block* const root = as<ast::Block>(r.value);
   CHECK(root != nullptr && root->statements.size() == 2);
@@ -104,15 +109,13 @@ void arrays_example_values() {
   CHECK(values != nullptr && values->vars.size() == 1 &&
         values->vars[0]->name == "values");
   CHECK(values != nullptr && values->types.size() == 1);
-  ast::UnionType* const typ =
-      values != nullptr && !values->types.empty()
-          ? as<ast::UnionType>(values->types[0])
-          : nullptr;
+  ast::UnionType* const typ = values != nullptr && !values->types.empty()
+                                  ? as<ast::UnionType>(values->types[0])
+                                  : nullptr;
   CHECK(typ != nullptr && typ->alternatives.size() == 1);
-  ast::ArrayType* const arr =
-      typ != nullptr && !typ->alternatives.empty()
-          ? as<ast::ArrayType>(typ->alternatives[0])
-          : nullptr;
+  ast::ArrayType* const arr = typ != nullptr && !typ->alternatives.empty()
+                                  ? as<ast::ArrayType>(typ->alternatives[0])
+                                  : nullptr;
   ast::PrimitiveType* const elem =
       arr != nullptr ? as<ast::PrimitiveType>(base(arr->element)) : nullptr;
   CHECK(elem != nullptr && elem->kind == "number");
@@ -122,10 +125,9 @@ void arrays_example_values() {
   CHECK(names != nullptr && names->vars.size() == 1 &&
         names->vars[0]->name == "names");
   CHECK(names != nullptr && names->values.size() == 1);
-  ast::TableExpr* const table =
-      names != nullptr && !names->values.empty()
-          ? as<ast::TableExpr>(names->values[0])
-          : nullptr;
+  ast::TableExpr* const table = names != nullptr && !names->values.empty()
+                                    ? as<ast::TableExpr>(names->values[0])
+                                    : nullptr;
   CHECK(table != nullptr && table->fields.size() == 4);
   if (table != nullptr && table->fields.size() == 4) {
     const char* const want[4] = {"John", "Paul", "George", "Ringo"};
@@ -139,8 +141,8 @@ void arrays_example_values() {
 // `local Direction = enum "north" "south" "east" "west" end`: the string
 // values, unquoted, in order.
 void enums_example_values() {
-  const std::string text = cursiv::test::readFile(
-      std::string(CURSIV_EXAMPLE_DIR) + "/enums.tl");
+  const std::string text =
+      cursiv::test::readFile(std::string(CURSIV_EXAMPLE_DIR) + "/enums.tl");
   const cursiv::ParseResult r = parse(kept(text));
   ast::Block* const root = as<ast::Block>(r.value);
   CHECK(root != nullptr && root->statements.size() == 1);
@@ -161,8 +163,8 @@ void enums_example_values() {
 // `local type Comparator = function<T>(T, T): boolean` then a generic
 // function reading a generic type back as its parameter.
 void functions_example_values() {
-  const std::string text = cursiv::test::readFile(
-      std::string(CURSIV_EXAMPLE_DIR) + "/functions.tl");
+  const std::string text =
+      cursiv::test::readFile(std::string(CURSIV_EXAMPLE_DIR) + "/functions.tl");
   const cursiv::ParseResult r = parse(kept(text));
   ast::Block* const root = as<ast::Block>(r.value);
   CHECK(root != nullptr && root->statements.size() == 2);
@@ -201,8 +203,7 @@ void functions_example_values() {
     ast::ArrayType* const argArr =
         as<ast::ArrayType>(base(body->params[0]->type));
     ast::NamedType* const elem =
-        argArr != nullptr ? as<ast::NamedType>(base(argArr->element))
-                          : nullptr;
+        argArr != nullptr ? as<ast::NamedType>(base(argArr->element)) : nullptr;
     CHECK(elem != nullptr && elem->name == "A");
 
     CHECK(body->params[1]->name == "cmp");
@@ -229,9 +230,9 @@ void pow_against_unary() {
   ast::LocalAttrAssignStat* const s =
       as<ast::LocalAttrAssignStat>(root->statements[0]);
   CHECK(s != nullptr && s->values.size() == 1);
-  ast::UnaryExpr* const neg =
-      s != nullptr && !s->values.empty() ? as<ast::UnaryExpr>(s->values[0])
-                                          : nullptr;
+  ast::UnaryExpr* const neg = s != nullptr && !s->values.empty()
+                                  ? as<ast::UnaryExpr>(s->values[0])
+                                  : nullptr;
   CHECK(neg != nullptr && neg->op == ast::UnOp::neg);
   ast::BinaryExpr* const pow =
       neg != nullptr ? as<ast::BinaryExpr>(neg->operand) : nullptr;
@@ -250,20 +251,19 @@ void is_and_as() {
 
   ast::LocalAttrAssignStat* const y =
       as<ast::LocalAttrAssignStat>(root->statements[0]);
-  ast::IsExpr* const isExpr =
-      y != nullptr && !y->values.empty() ? as<ast::IsExpr>(y->values[0])
-                                          : nullptr;
+  ast::IsExpr* const isExpr = y != nullptr && !y->values.empty()
+                                  ? as<ast::IsExpr>(y->values[0])
+                                  : nullptr;
   CHECK(isExpr != nullptr && isExpr->name == "x");
   ast::PrimitiveType* const isType =
-      isExpr != nullptr ? as<ast::PrimitiveType>(base(isExpr->type))
-                        : nullptr;
+      isExpr != nullptr ? as<ast::PrimitiveType>(base(isExpr->type)) : nullptr;
   CHECK(isType != nullptr && isType->kind == "number");
 
   ast::LocalAttrAssignStat* const z =
       as<ast::LocalAttrAssignStat>(root->statements[1]);
-  ast::BinaryExpr* const add =
-      z != nullptr && !z->values.empty() ? as<ast::BinaryExpr>(z->values[0])
-                                          : nullptr;
+  ast::BinaryExpr* const add = z != nullptr && !z->values.empty()
+                                   ? as<ast::BinaryExpr>(z->values[0])
+                                   : nullptr;
   CHECK(add != nullptr && add->op == ast::BinOp::add);
   ast::AsExpr* const asExpr =
       add != nullptr ? as<ast::AsExpr>(add->right) : nullptr;

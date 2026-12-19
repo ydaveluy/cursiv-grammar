@@ -27,16 +27,16 @@ int fail(const std::filesystem::path& file, const char* what) {
 
 int main() {
   std::vector<std::filesystem::path> files;
-  for (const auto& entry : std::filesystem::directory_iterator(CURSIV_EXAMPLE_DIR))
+  for (const auto& entry :
+       std::filesystem::directory_iterator(CURSIV_EXAMPLE_DIR))
     if (entry.is_regular_file()) files.push_back(entry.path());
   std::sort(files.begin(), files.end());
   if (files.empty()) return fail(CURSIV_EXAMPLE_DIR, "no example files");
 
   // The whole language in one call: the defaults, then `install_core_module`.
-  const auto language = cursiv::createLanguage<
-      microc::MicrocCoreServices,
-      microc::MicrocSharedCoreServices,
-      microc::install_core_module>();
+  const auto language = cursiv::createLanguage<microc::MicrocCoreServices,
+                                               microc::MicrocSharedCoreServices,
+                                               microc::install_core_module>();
   if (!audit_regressions::run(language.language, *language.shared)) return 1;
 
   for (const std::filesystem::path& file : files) {
@@ -45,7 +45,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(stream)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     // `recovered()` is set when the parser had to repair the input to keep
     // going: a clean document leaves it false.
     if (result.cst().recovered()) return fail(file, "does not parse clean");

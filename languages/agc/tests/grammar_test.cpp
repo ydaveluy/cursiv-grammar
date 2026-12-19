@@ -10,10 +10,10 @@
 
 #include "agc/ast.hpp"
 #include "agc/generated/Agc/Module.hpp"
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "cursiv/Check.hpp"
 
 namespace {
 
@@ -27,7 +27,7 @@ const cursiv::Parser& engine() {
 }
 
 cursiv::ParseResult build(std::string_view text) {
-  return engine().parse(text);
+  return engine().parse(text, cursiv::kNoCancel);
 }
 
 // Every document under example/ parses without repair and leaves no
@@ -39,30 +39,30 @@ void every_example_parses_clean() {
   int seen = 0;
   const fs::path example_dir = fs::path(CURSIV_EXAMPLE_DIR) / "example";
   for (const fs::path& dir : {example_dir, fs::path(CURSIV_TEST_DIR)})
-  for (const auto& entry : fs::directory_iterator(dir)) {
-    if (entry.path().extension() != ".agc") continue;
-    ++seen;
-    const std::string src = cursiv::test::readFile(entry.path().string());
-    CHECK(!src.empty());
-    const cursiv::ParseResult r = build(src);
-    if (!r.accepted || r.cst().recovered()) {
-      std::printf("FAIL %s: did not parse cleanly\n",
-                  entry.path().filename().string().c_str());
-      ++cursiv::test::failures;
-      continue;
+    for (const auto& entry : fs::directory_iterator(dir)) {
+      if (entry.path().extension() != ".agc") continue;
+      ++seen;
+      const std::string src = cursiv::test::readFile(entry.path().string());
+      CHECK(!src.empty());
+      const cursiv::ParseResult r = build(src);
+      if (!r.accepted || r.cst().recovered()) {
+        std::printf("FAIL %s: did not parse cleanly\n",
+                    entry.path().filename().string().c_str());
+        ++cursiv::test::failures;
+        continue;
+      }
+      if (!r.diagnostics.empty()) {
+        std::printf("FAIL %s: %zu diagnostic(s)\n",
+                    entry.path().filename().string().c_str(),
+                    r.diagnostics.size());
+        ++cursiv::test::failures;
+      }
+      if (r.valueAs<ast::Document>() == nullptr) {
+        std::printf("FAIL %s: root is not a Document\n",
+                    entry.path().filename().string().c_str());
+        ++cursiv::test::failures;
+      }
     }
-    if (!r.diagnostics.empty()) {
-      std::printf("FAIL %s: %zu diagnostic(s)\n",
-                  entry.path().filename().string().c_str(),
-                  r.diagnostics.size());
-      ++cursiv::test::failures;
-    }
-    if (r.valueAs<ast::Document>() == nullptr) {
-      std::printf("FAIL %s: root is not a Document\n",
-                  entry.path().filename().string().c_str());
-      ++cursiv::test::failures;
-    }
-  }
   CHECK(seen == 14);  // 13 corpus documents + scratch.agc
 }
 
@@ -75,8 +75,8 @@ const T* line_as(const std::variant<Nodes...>& line) {
 // A handful of real fields read back out of one document, so a converter or
 // an `assign<>` that silently landed in the wrong member does not pass.
 void field_values_of_one_document() {
-  const fs::path path = fs::path(CURSIV_EXAMPLE_DIR) /
-                        "example" / "DUMMY_501_INITIALIZATION.agc";
+  const fs::path path =
+      fs::path(CURSIV_EXAMPLE_DIR) / "example" / "DUMMY_501_INITIALIZATION.agc";
   const std::string src = cursiv::test::readFile(path.string());
   CHECK(!src.empty());
   const cursiv::ParseResult r = build(src);
@@ -100,8 +100,8 @@ void field_values_of_one_document() {
     } else if (line_as<ast::BlankLine>(line) != nullptr) {
       ++blanks;
     } else if (const ast::InstructionLine* ins =
-                  line_as<ast::InstructionLine>(line);
-              ins != nullptr) {
+                   line_as<ast::InstructionLine>(line);
+               ins != nullptr) {
       if (ins->label.empty() && ins->opcode == "BANK") bank = ins;
       if (ins->label == "BEGINNER") beginner = ins;
       if (ins->label == "EXITLOC2") exitloc2 = ins;
@@ -179,8 +179,9 @@ void blank_row_ends_the_instruction() {
 }
 
 void native_source_lines() {
-  const auto result = build("$CONSTANTS.agc\n\tECADR\tFOO#comment\n"
-                            "\t2CADR\tBAR\n\tTC\tFOO");
+  const auto result = build(
+      "$CONSTANTS.agc\n\tECADR\tFOO#comment\n"
+      "\t2CADR\tBAR\n\tTC\tFOO");
   CHECK(result.accepted && !result.cst().recovered() &&
         result.diagnostics.empty());
   const auto* doc = result.valueAs<ast::Document>();

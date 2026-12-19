@@ -9,7 +9,7 @@
 namespace xquery {
 
 struct XQuerySharedServices : XQuerySharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct XQueryServices final
     : cursiv::LspServicesFor<XQueryCoreServices, XQuerySharedServices> {

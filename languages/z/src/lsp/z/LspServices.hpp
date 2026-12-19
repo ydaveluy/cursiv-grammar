@@ -8,8 +8,7 @@
 
 namespace z {
 
-struct ZSharedServices : ZSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct ZSharedServices : ZSharedCoreServices, cursiv::SharedLspServices {};
 
 struct ZServices final
     : cursiv::LspServicesFor<ZCoreServices, ZSharedServices> {

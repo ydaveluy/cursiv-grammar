@@ -8,8 +8,7 @@
 
 namespace jam {
 
-struct JamSharedServices : JamSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct JamSharedServices : JamSharedCoreServices, cursiv::SharedLspServices {};
 
 struct JamServices final
     : cursiv::LspServicesFor<JamCoreServices, JamSharedServices> {

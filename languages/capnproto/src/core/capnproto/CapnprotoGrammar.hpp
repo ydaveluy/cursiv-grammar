@@ -85,10 +85,9 @@ struct Capnproto : cursiv::GrammarSpec {
           lit<"."> + assign<&ast::MemberExpr::name>(Name)) |
       nest<ast::ApplicationExpr, &ast::ApplicationExpr::function>(
           lit<"("> +
-          option(
-              some(append<&ast::ApplicationExpr::params>(ref<TupleField>),
-                   lit<",">) +
-              option(lit<",">)) +
+          option(some(append<&ast::ApplicationExpr::params>(ref<TupleField>),
+                      lit<",">) +
+                 option(lit<",">)) +
           lit<")">);
   struct Expression : rule<ref<BaseExpr> + many(Suffix)> {};
   struct Id
@@ -100,12 +99,10 @@ struct Capnproto : cursiv::GrammarSpec {
             assign<&ast::AnnotationReference::expression>(ref<Expression>))> {};
   static constexpr auto Annotations =
       many(append<&ast::Declaration::annotations>(ref<Annotation>));
-  static constexpr auto Head =
-      assign<&ast::Declaration::name>(Name) +
-      option(assign<&ast::Declaration::id>(ref<Id>));
+  static constexpr auto Head = assign<&ast::Declaration::name>(Name) +
+                               option(assign<&ast::Declaration::id>(ref<Id>));
   static constexpr auto Body =
-      lit<"{"> + many(append<&ast::Declaration::content>(ref<Decl>)) +
-      lit<"}">;
+      lit<"{"> + many(append<&ast::Declaration::content>(ref<Decl>)) + lit<"}">;
   struct Struct
       : rule<create<ast::StructDef>(
             ref<STRUCT> + Head +
@@ -141,12 +138,11 @@ struct Capnproto : cursiv::GrammarSpec {
             lit<")"> + lit<":"> +
             assign<&ast::AnnotationDef::valueType>(ref<Expression>) +
             Annotations + lit<";">)> {};
-  struct Const
-      : rule<create<ast::ConstDef>(
-            ref<CONST> + Head + lit<":"> +
-            assign<&ast::ConstDef::type>(ref<Expression>) + lit<"="> +
-            assign<&ast::ConstDef::value>(ref<Expression>) + Annotations +
-            lit<";">)> {};
+  struct Const : rule<create<ast::ConstDef>(
+                     ref<CONST> + Head + lit<":"> +
+                     assign<&ast::ConstDef::type>(ref<Expression>) + lit<"="> +
+                     assign<&ast::ConstDef::value>(ref<Expression>) +
+                     Annotations + lit<";">)> {};
   struct Using
       : rule<create<ast::UsingAlias>(
             ref<USING> +
@@ -160,16 +156,15 @@ struct Capnproto : cursiv::GrammarSpec {
             Annotations + lit<";">)> {};
   struct Enumerant
       : rule<create<ast::EnumContent>(Head + Annotations + lit<";">)> {};
-  struct Group : rule<create<ast::GroupDef>(
-                         assign<&ast::GroupDef::name>(Name) + lit<":"> +
-                         ref<GROUP> + Annotations + Body)> {};
+  struct Group : rule<create<ast::GroupDef>(assign<&ast::GroupDef::name>(Name) +
+                                            lit<":"> + ref<GROUP> +
+                                            Annotations + Body)> {};
   struct Union
       : rule<create<ast::UnionDef>(
-            (option(
-                 assign<&ast::UnionDef::name>(Name) +
-                 option(assign<&ast::UnionDef::id>(ref<Id>) +
-                        option(flag<&ast::UnionDef::legacy>(lit<"!">))) +
-                 lit<":">) +
+            (option(assign<&ast::UnionDef::name>(Name) +
+                    option(assign<&ast::UnionDef::id>(ref<Id>) +
+                           option(flag<&ast::UnionDef::legacy>(lit<"!">))) +
+                    lit<":">) +
              ref<UNION>)+Annotations +
             Body)> {};
   struct Param
@@ -182,9 +177,9 @@ struct Capnproto : cursiv::GrammarSpec {
   struct ParamList
       : rule<create<ast::ParamList>(
             (lit<"("> +
-             option(some(append<&ast::ParamList::params>(ref<Param>),
-                         lit<",">) +
-                    option(lit<",">)) +
+             option(
+                 some(append<&ast::ParamList::params>(ref<Param>), lit<",">) +
+                 option(lit<",">)) +
              lit<")">) |
             flag<&ast::ParamList::stream>(ref<STREAM>) |
             (!(lit<"("> | ref<STREAM>)+assign<&ast::ParamList::type>(
@@ -202,18 +197,16 @@ struct Capnproto : cursiv::GrammarSpec {
                    assign<&ast::FunctionDef::results>(ref<ParamList>)) +
             Annotations + lit<";">)> {};
   struct Decl
-      : rule<ref<Struct> | ref<Interface> | ref<Enum> |
-             ref<AnnotationDef> | ref<Const> | ref<Using> |
-             ref<Group> | ref<Union> | ref<Field> |
+      : rule<ref<Struct> | ref<Interface> | ref<Enum> | ref<AnnotationDef> |
+             ref<Const> | ref<Using> | ref<Group> | ref<Union> | ref<Field> |
              ref<Enumerant> | ref<Function> |
              create<ast::FileId>(assign<&ast::FileId::value>(ref<Id>) +
                                  lit<";">) |
              create<ast::AnnotationStmt>(
                  assign<&ast::AnnotationStmt::annotation>(ref<Annotation>) +
                  lit<";">)> {};
-  struct Document : rule<create<ast::Document>(many(
-                            append<&ast::Document::content>(ref<Decl>)))> {
-  };
+  struct Document : rule<create<ast::Document>(
+                        many(append<&ast::Document::content>(ref<Decl>)))> {};
   using entry = Document;
   using ignored = WS;
   using hidden = list<COMMENT>;

@@ -5,7 +5,6 @@
 #include "pbm/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      pbm::PbmSharedServices>(
+  return cursiv::runLanguageServerMain<pbm::PbmSharedServices>(
       argc, argv, "pbm-lsp", &pbm::register_lsp_services);
 }

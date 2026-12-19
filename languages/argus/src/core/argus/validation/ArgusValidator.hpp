@@ -2,9 +2,9 @@
 // parsing, and the grammar's own ambiguities are resolved by the parser.
 #pragma once
 
+#include "argus/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "argus/ast.hpp"
 
 namespace argus {
 

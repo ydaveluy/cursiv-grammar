@@ -8,8 +8,7 @@
 
 namespace ocl {
 
-struct OclSharedServices : OclSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct OclSharedServices : OclSharedCoreServices, cursiv::SharedLspServices {};
 
 struct OclServices final
     : cursiv::LspServicesFor<OclCoreServices, OclSharedServices> {

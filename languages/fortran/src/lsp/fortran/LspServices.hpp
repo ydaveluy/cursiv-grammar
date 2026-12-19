@@ -9,7 +9,7 @@
 namespace fortran {
 
 struct FortranSharedServices : FortranSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                               cursiv::SharedLspServices {};
 
 struct FortranServices final
     : cursiv::LspServicesFor<FortranCoreServices, FortranSharedServices> {

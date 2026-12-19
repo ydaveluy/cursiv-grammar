@@ -32,9 +32,22 @@ struct StringLiteral : cursiv::Extends<Expr> {
 
 enum class UnOp { plus, minus, lnot };
 enum class BinOp {
-  power, mul, div, add, sub,
-  lt, le, eq, ne, gt, ge,
-  land, lor, implies, equiv, intdiv,
+  power,
+  mul,
+  div,
+  add,
+  sub,
+  lt,
+  le,
+  eq,
+  ne,
+  gt,
+  ge,
+  land,
+  lor,
+  implies,
+  equiv,
+  intdiv,
 };
 
 struct UnaryExpr : cursiv::Extends<Expr> {

@@ -17,8 +17,8 @@
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "webidl/ast.hpp"
 #include "webidl/CoreServices.hpp"
+#include "webidl/ast.hpp"
 #include "webidl/generated/Webidl/Module.hpp"
 
 namespace {
@@ -57,14 +57,15 @@ const webidl::ast::Attribute* find_attribute(
 int main() {
   if (!audit_regressions::run()) return 1;
   const auto language = cursiv::createLanguage<webidl::WebidlCoreServices,
-      webidl::WebidlSharedCoreServices, webidl::install_core_module>();
+                                               webidl::WebidlSharedCoreServices,
+                                               webidl::install_core_module>();
   if (!native_regressions(language.language)) return 1;
   std::vector<fs::path> docs;
   // `coverage.webidl` lives beside this test, not in the corpus: it covers
   // the constructs the two shipped examples never reach.
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
     for (const fs::directory_entry& entry :
-        fs::recursive_directory_iterator(dir))
+         fs::recursive_directory_iterator(dir))
       if (entry.is_regular_file() && entry.path().extension() == ".webidl")
         docs.push_back(entry.path());
   if (docs.empty()) return fail("no example documents found");
@@ -72,7 +73,7 @@ int main() {
   fs::path readback_doc;
   for (const fs::path& doc : docs) {
     const std::string text = read_file(doc);
-    const cursiv::ParseResult result = engine().parse(text);
+    const cursiv::ParseResult result = engine().parse(text, cursiv::kNoCancel);
     if (!result.accepted) return fail(doc.string() + ": the parse was refused");
     if (result.cst().recovered())
       return fail(doc.string() + ": the parse needed repair");
@@ -92,7 +93,7 @@ int main() {
   // wrongly-shadowed member would still leave `recovered()` false and the
   // root type right, so only reading the fields back catches it.
   const std::string text = read_file(readback_doc);
-  const cursiv::ParseResult result = engine().parse(text);
+  const cursiv::ParseResult result = engine().parse(text, cursiv::kNoCancel);
   const auto& document =
       *static_cast<const webidl::ast::Document*>(result.value);
   if (document.definitions.size() != 1)
@@ -108,11 +109,14 @@ int main() {
     return fail("html_link_element.webidl: wrong interface header");
   if (iface.attrs.size() != 2 || iface.attrs[0]->name != "Exposed" ||
       !iface.attrs[0]->rhs ||
-      iface.attrs[0]->rhs->type != &cursiv::kAstTypeTag<webidl::ast::IdentifierValue> ||
-      static_cast<const webidl::ast::IdentifierValue*>(iface.attrs[0]->rhs)->text != "Window" ||
+      iface.attrs[0]->rhs->type !=
+          &cursiv::kAstTypeTag<webidl::ast::IdentifierValue> ||
+      static_cast<const webidl::ast::IdentifierValue*>(iface.attrs[0]->rhs)
+              ->text != "Window" ||
       iface.attrs[1]->name != "HTMLConstructor" ||
       iface.attrs[1]->rhs != nullptr)
-    return fail("html_link_element.webidl: wrong interface extended attributes");
+    return fail(
+        "html_link_element.webidl: wrong interface extended attributes");
   if (iface.members.size() != 21)
     return fail("html_link_element.webidl: wrong member count");
 
@@ -126,7 +130,8 @@ int main() {
     return fail("html_link_element.webidl: 'disabled' is not boolean");
   if (disabled->attrs.size() != 2 || disabled->attrs[0]->name != "Reflect" ||
       disabled->attrs[1]->name != "Measure")
-    return fail("html_link_element.webidl: wrong extended attributes on 'disabled'");
+    return fail(
+        "html_link_element.webidl: wrong extended attributes on 'disabled'");
 
   const webidl::ast::Attribute* const href =
       find_attribute(iface.members, "href");
@@ -141,7 +146,8 @@ int main() {
       find_attribute(iface.members, "sheet");
   if (sheet == nullptr || !sheet->readonly_ || !sheet->type->nullable ||
       sheet->type->type != &cursiv::kAstTypeTag<webidl::ast::NamedType>)
-    return fail("html_link_element.webidl: 'sheet' is not a nullable named type");
+    return fail(
+        "html_link_element.webidl: 'sheet' is not a nullable named type");
   if (static_cast<const webidl::ast::NamedType*>(sheet->type)->name !=
       "StyleSheet")
     return fail("html_link_element.webidl: 'sheet' names the wrong type");

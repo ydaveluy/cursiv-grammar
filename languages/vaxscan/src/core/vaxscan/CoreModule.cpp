@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "vaxscan/CoreServices.hpp"
-#include "vaxscan/validation/VaxscanValidator.hpp"
 #include "vaxscan/generated/Vaxscan/Module.hpp"
+#include "vaxscan/validation/VaxscanValidator.hpp"
 
 namespace vaxscan {
 

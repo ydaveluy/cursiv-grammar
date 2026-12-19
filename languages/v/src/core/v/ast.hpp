@@ -67,11 +67,18 @@ struct FloatLit : cursiv::Extends<Expr> {
 };
 
 // The quoted source spelling, including raw prefixes for ordinary strings.
-struct RuneLit : cursiv::Extends<Expr> { string_view text; };
-struct BoolLit : cursiv::Extends<Expr> { boolean value; };
+struct RuneLit : cursiv::Extends<Expr> {
+  string_view text;
+};
+struct BoolLit : cursiv::Extends<Expr> {
+  boolean value;
+};
 struct NoneLit : cursiv::Extends<Expr> {};
 struct NilLit : cursiv::Extends<Expr> {};
-struct RangeExpr : cursiv::Extends<Expr> { Expr* low; Expr* high; };
+struct RangeExpr : cursiv::Extends<Expr> {
+  Expr* low;
+  Expr* high;
+};
 struct StringLit : cursiv::Extends<Expr> {
   string_view text;
 };
@@ -229,7 +236,7 @@ struct ModuleClause : cursiv::Extends<cursiv::AstNode> {
 
 struct ImportSpec : cursiv::Extends<cursiv::AstNode> {
   optional<string_view> alias;
-  string_view path;        // an identifier's or a string literal's raw text
+  string_view path;  // an identifier's or a string literal's raw text
 };
 
 struct ConstSpec : cursiv::Extends<cursiv::AstNode> {
@@ -302,9 +309,13 @@ struct ReturnStmt : cursiv::Extends<Stmt> {
   vector<Expr*> values;
 };
 
-struct BreakStmt : cursiv::Extends<Stmt> { string_view label; };
+struct BreakStmt : cursiv::Extends<Stmt> {
+  string_view label;
+};
 
-struct ContinueStmt : cursiv::Extends<Stmt> { string_view label; };
+struct ContinueStmt : cursiv::Extends<Stmt> {
+  string_view label;
+};
 
 struct Block : cursiv::Extends<Stmt> {
   vector<Item*> stmts;
@@ -330,7 +341,10 @@ struct ForStmt : cursiv::Extends<Stmt> {
   Block* body;
 };
 
-struct LabelStmt : cursiv::Extends<Stmt> { string_view name; ForStmt* body; };
+struct LabelStmt : cursiv::Extends<Stmt> {
+  string_view name;
+  ForStmt* body;
+};
 
 // -- Document ----
 

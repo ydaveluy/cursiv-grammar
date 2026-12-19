@@ -16,8 +16,7 @@ struct Pgn : cursiv::GrammarSpec {
   struct WS : terminal<some(Horizontal | lit<"\xEF\xBB\xBF"> |
                             (eol + option(PercentBody)))> {};
   struct INITIAL_ESCAPE : terminal<PercentBody> {};
-  struct REST_OF_LINE_COMMENT
-      : terminal<lit<";"> + many(cr<R"(^\r\n)">)> {};
+  struct REST_OF_LINE_COMMENT : terminal<lit<";"> + many(cr<R"(^\r\n)">)> {};
   struct BRACE_COMMENT
       : terminal<lit<"{"> + many(cr<"^}">) + option(lit<"}">)> {};
   inline static constexpr auto unquote = [](std::string_view text) {
@@ -32,8 +31,8 @@ struct Pgn : cursiv::GrammarSpec {
   struct SYMBOL : terminal<cr<"a-zA-Z0-9"> + many(cr<"a-zA-Z0-9_+#=:-">)> {};
   // A word of digits only is an INTEGER, never a SAN.
   struct SAN : terminal<lit<"0000"> | lit<"--"> | lit<"@@@@"> |
-                        (!(some(d) + !cr<"a-zA-Z0-9_+#=:@-">) +
-                         cr<"a-zA-Z0-9"> + many(cr<"a-zA-Z0-9_+#=:@-">))> {};
+                        (!(some(d) + !cr<"a-zA-Z0-9_+#=:@-">)+cr<"a-zA-Z0-9"> +
+                         many(cr<"a-zA-Z0-9_+#=:@-">))> {};
   inline static constexpr auto nag_value =
       [](std::string_view text) -> std::string_view {
     if (text.starts_with('$')) return text.substr(1);
@@ -47,11 +46,14 @@ struct Pgn : cursiv::GrammarSpec {
   struct NAG : terminal<as<nag_value>((lit<"$"> + some(d)) |
                                       (cr<"!?"> + option(cr<"!?">)))> {};
   static constexpr auto game_termination =
-      as<ast::Result::white_wins>(kw<"1-0">) | as<ast::Result::black_wins>(kw<"0-1">) | as<ast::Result::drawn>(kw<"1/2-1/2">) | as<ast::Result::unknown>(lit<"*">);
+      as<ast::Result::white_wins>(kw<"1-0">) |
+      as<ast::Result::black_wins>(kw<"0-1">) |
+      as<ast::Result::drawn>(kw<"1/2-1/2">) |
+      as<ast::Result::unknown>(lit<"*">);
 
-  struct TagPair
-      : rule<lit<"["> + assign<&ast::TagPair::name>(ref<SYMBOL>) +
-             assign<&ast::TagPair::value>(ref<STRING>) + lit<"]">> {};
+  struct TagPair : rule<lit<"["> + assign<&ast::TagPair::name>(ref<SYMBOL>) +
+                        assign<&ast::TagPair::value>(ref<STRING>) + lit<"]">> {
+  };
   struct MoveNumber
       : rule<(assign<&ast::MoveNumber::number>(ref<INTEGER>) +
               (assign<&ast::MoveNumber::dots>(ref<DOTS>) | !lit<".">)) |
@@ -61,9 +63,8 @@ struct Pgn : cursiv::GrammarSpec {
   struct Comment : rule<assign<&ast::Comment::raw>(ref<BRACE_COMMENT>)> {};
   struct UnexpectedClose : rule<create<ast::UnexpectedClose> + lit<")">> {};
   struct Variation;
-  static constexpr auto element = ref<MoveNumber> | ref<SanMove> |
-                                  ref<Nag> | ref<Comment> |
-                                  ref<Variation>;
+  static constexpr auto element =
+      ref<MoveNumber> | ref<SanMove> | ref<Nag> | ref<Comment> | ref<Variation>;
   struct Variation
       : rule<lit<"("> + many(append<&ast::Variation::elements>(element)) +
              (flag<&ast::Variation::closed>(lit<")">) | &game_termination |
@@ -85,9 +86,8 @@ struct Pgn : cursiv::GrammarSpec {
              many(!HeaderBreak + append<&ast::Game::tags>(ref<TagPair>)) +
              ((!HeaderBreak + body) | HeaderBreak | eof)) |
             body)> {};
-  struct Database
-      : rule<create<ast::Database> + many(ref<INITIAL_ESCAPE>) +
-             many(append<&ast::Database::games>(ref<Game>))> {};
+  struct Database : rule<create<ast::Database> + many(ref<INITIAL_ESCAPE>) +
+                         many(append<&ast::Database::games>(ref<Game>))> {};
   using entry = Database;
   using ignored = list<WS, REST_OF_LINE_COMMENT>;
 };

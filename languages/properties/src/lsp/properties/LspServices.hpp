@@ -9,7 +9,7 @@
 namespace properties {
 
 struct PropertiesSharedServices : PropertiesSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                  cursiv::SharedLspServices {};
 
 struct PropertiesServices final
     : cursiv::LspServicesFor<PropertiesCoreServices, PropertiesSharedServices> {

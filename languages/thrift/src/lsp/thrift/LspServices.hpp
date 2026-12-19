@@ -9,7 +9,7 @@
 namespace thrift {
 
 struct ThriftSharedServices : ThriftSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct ThriftServices final
     : cursiv::LspServicesFor<ThriftCoreServices, ThriftSharedServices> {

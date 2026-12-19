@@ -53,7 +53,7 @@ struct TupleLit : cursiv::Extends<Expr> {
 
 struct BinElement : cursiv::Extends<cursiv::AstNode> {
   Expr* value;
-  Expr* size;  // the `:Size` part; null when absent
+  Expr* size;            // the `:Size` part; null when absent
   string_view bitTypes;  // raw /type-type-... suffix for runtime interpretation
 };
 
@@ -157,9 +157,9 @@ struct FunNameRef : cursiv::Extends<Expr> {
 };
 
 struct FunRemoteRef : cursiv::Extends<Expr> {
-  string module;   // atom or variable, raw
-  string function;  // atom or variable, raw
-  string_view arity;     // integer or variable, raw
+  string module;      // atom or variable, raw
+  string function;    // atom or variable, raw
+  string_view arity;  // integer or variable, raw
 };
 
 struct FunExpr : cursiv::Extends<Expr> {
@@ -276,7 +276,7 @@ struct TypedField : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct TypeSig : cursiv::Extends<cursiv::AstNode> {
-  string module;    // the optional `m:` of `specFun`; empty otherwise
+  string module;  // the optional `m:` of `specFun`; empty otherwise
   string function;
   vector<TypeExpr*> signatures;
 };
@@ -285,7 +285,7 @@ struct TypeSig : cursiv::Extends<cursiv::AstNode> {
 // value plus a typed record's field list -- folded into one node.
 struct TypedRecord : cursiv::Extends<cursiv::AstNode> {
   Expr* head;
-  TypeExpr* type;             // set for the `::` shape
+  TypeExpr* type;              // set for the `::` shape
   vector<TypedField*> fields;  // set for the record-fields shape
 };
 

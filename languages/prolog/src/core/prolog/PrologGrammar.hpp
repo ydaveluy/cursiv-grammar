@@ -12,9 +12,8 @@ struct Prolog : cursiv::GrammarSpec {
   // SWI uses its fixed character table through U+00FF, then its Unicode
   // identifier classes. These ranges are the native table's three classes.
   static constexpr auto Latin1 = cr<R"(\x00-\xff)">;
-  static constexpr auto NameStart =
-      cr<R"(a-z\xaa\xb5\xba\xdf-\xf6\xf8-\xff)"> |
-      (!Latin1 + !uc::Lu + uc::XID_Start);
+  static constexpr auto NameStart = cr<R"(a-z\xaa\xb5\xba\xdf-\xf6\xf8-\xff)"> |
+                                    (!Latin1 + !uc::Lu + uc::XID_Start);
   static constexpr auto VariableStart =
       cr<R"(A-Z_\xc0-\xd6\xd8-\xde)"> | (!Latin1 + uc::Lu);
   static constexpr auto IdContinue =
@@ -34,8 +33,10 @@ struct Prolog : cursiv::GrammarSpec {
   struct GRAPHIC : terminal<!lit<"/*"> + some(Graphic)> {};
   struct FULLSTOP : terminal<lit<".", (Layout | lit<"%"> | eof)>> {};
   struct DOT_OP : terminal<lit<".", !(Layout | lit<"%"> | eof | Graphic)>> {};
-  template <cursiv::str S> struct GraphicOp : terminal<lit<S, !Graphic>> {};
-  template <cursiv::str S> struct WordOp : terminal<kw<S>> {};
+  template <cursiv::str S>
+  struct GraphicOp : terminal<lit<S, !Graphic>> {};
+  template <cursiv::str S>
+  struct WordOp : terminal<kw<S>> {};
 
   // An adjacent '(' makes this a compound's functor, even when its name is
   // also a prefix operator. Layout or a comment leaves the prefix reading.
@@ -65,7 +66,8 @@ struct Prolog : cursiv::GrammarSpec {
             lit<"}">)> {};
 
   static constexpr auto Decimals = some(uc::Nd);
-  static constexpr auto NumberLayout = many(Layout | ref<LINE_COMMENT> | ref<BLOCK_COMMENT>);
+  static constexpr auto NumberLayout =
+      many(Layout | ref<LINE_COMMENT> | ref<BLOCK_COMMENT>);
   static constexpr auto Grouped =
       Decimals + many(((lit<"_"> + NumberLayout) | lit<" ">)+Decimals);
   static constexpr auto BaseDigits =
@@ -113,14 +115,11 @@ struct Prolog : cursiv::GrammarSpec {
                                ref<EMPTY_BRACES> | lit<"!"> | lit<";"> |
                                lit<"|"> | PrefixGraphic | PrefixWord;
   struct AtomTerm : rule<assign<&ast::AtomTerm::value>(Atom)> {};
-  struct Variable : rule<assign<&ast::VariableTerm::name>(ref<VARIABLE>)> {
-  };
+  struct Variable : rule<assign<&ast::VariableTerm::name>(ref<VARIABLE>)> {};
   struct Dict
-      : rule<assign<&ast::DictTerm::tag>(ref<AtomTerm> |
-                                         ref<Variable>) +
+      : rule<assign<&ast::DictTerm::tag>(ref<AtomTerm> | ref<Variable>) +
              lit<"{"> +
-             many(append<&ast::DictTerm::entries>(ref<DictEntry>),
-                  lit<",">) +
+             many(append<&ast::DictTerm::entries>(ref<DictEntry>), lit<",">) +
              lit<"}">> {};
   struct Primary
       : rule<
@@ -149,7 +148,8 @@ struct Prolog : cursiv::GrammarSpec {
                 lit<")">) |
             create<ast::ListTerm>(
                 lit<"["> +
-                some(append<&ast::ListTerm::items>(ref<ListArgTerm>), lit<",">) +
+                some(append<&ast::ListTerm::items>(ref<ListArgTerm>),
+                     lit<",">) +
                 option(lit<"|"> + assign<&ast::ListTerm::tail>(ref<Term>)) +
                 lit<"]">) |
             create<ast::NilTerm>(ref<NIL>) |
@@ -169,10 +169,9 @@ struct Prolog : cursiv::GrammarSpec {
       : infix<DollarTerm, ast::BinaryTerm,
               levels(left(ref<DOT_OP>),
                      right(ref<GraphicOp<"**">> | ref<GraphicOp<"^">>),
-                     prefix<ast::UnaryTerm>((ref<GraphicOp<"-">> |
-                                             ref<GraphicOp<"+">> |
-                                             ref<GraphicOp<"\\">>) +
-                                            NotFunctor))> {};
+                     prefix<ast::UnaryTerm>(
+                         (ref<GraphicOp<"-">> | ref<GraphicOp<"+">> |
+                          ref<GraphicOp<"\\">>)+NotFunctor))> {};
   // One table from `*` to `:=`, the tightest first.
   struct AssignTerm
       : infix<PowerTerm, ast::BinaryTerm,
@@ -217,11 +216,12 @@ struct Prolog : cursiv::GrammarSpec {
   template <bool UseComma, bool UseBar>
   struct Expression {
     struct ControlTerm
-        : infix<AssignTerm, ast::BinaryTerm,
-                std::conditional_t<
-                    UseComma, decltype(WithComma),
-                    std::conditional_t<UseBar, decltype(WithBar),
-                                       decltype(WithoutBar)>>{}> {};
+        : infix<
+              AssignTerm, ast::BinaryTerm,
+              std::conditional_t<UseComma, decltype(WithComma),
+                                 std::conditional_t<UseBar, decltype(WithBar),
+                                                    decltype(WithoutBar)>>{}> {
+    };
     // The prefix words bind looser than `,` and tighter than the rule arrows;
     // the prefix `:-` and `?-` read a whole rule.
     struct RuleTerm
@@ -232,8 +232,7 @@ struct Prolog : cursiv::GrammarSpec {
     struct Term
         : infix<RuleTerm, ast::BinaryTerm,
                 prefix<ast::UnaryTerm>((ref<GraphicOp<":-">> |
-                                        ref<GraphicOp<"?-">>) +
-                                       NotFunctor)> {};
+                                        ref<GraphicOp<"?-">>)+NotFunctor)> {};
   };
   struct Term : Expression<true, true>::Term {};
   struct ArgTerm : Expression<false, true>::Term {};
@@ -246,4 +245,4 @@ struct Prolog : cursiv::GrammarSpec {
   using ignored = WS;
   using hidden = list<LINE_COMMENT, BLOCK_COMMENT>;
 };
-} // namespace prolog
+}  // namespace prolog

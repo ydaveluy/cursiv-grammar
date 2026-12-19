@@ -41,4 +41,4 @@ struct Aterm : cursiv::GrammarSpec {
   using entry = Doc;
   using ignored = WS;
 };
-} // namespace aterm
+}  // namespace aterm

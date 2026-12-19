@@ -29,10 +29,9 @@ struct Z : cursiv::GrammarSpec {
   // `expression STROKE` in a rule body decorates what a name's own
   // trailing run could not reach.
   static constexpr auto NameGlue = cr<"_↘↙↗↖"> + some(uc::L | uc::Nd);
-  struct NAME
-      : terminal<((uc::L + many(uc::L | uc::Nd) + many(NameGlue)) |
-                  some(NameGlue)) +
-                 many(cr<"!?′"> | (lit<"↘"> + uc::Nd + lit<"↖">))> {};
+  struct NAME : terminal<((uc::L + many(uc::L | uc::Nd) + many(NameGlue)) |
+                          some(NameGlue)) +
+                         many(cr<"!?′"> | (lit<"↘"> + uc::Nd + lit<"↖">))> {};
 
   // The standard toolkit (Annex B), fixed: a closed set of names the
   // language always binds as operators, independent of any document's own
@@ -40,11 +39,10 @@ struct Z : cursiv::GrammarSpec {
   // operator names usable outside their defining paragraph.
   static constexpr auto PrefixOp =
       kw<"dom"> | kw<"ran"> | kw<"first"> | kw<"second"> | kw<"id"> |
-      kw<"succ"> | kw<"iter"> | kw<"min"> | kw<"max"> | kw<"seq"> |
-      kw<"iseq"> | kw<"rev"> | kw<"head"> | kw<"last"> | kw<"tail"> |
-      kw<"front"> | kw<"squash"> | kw<"disjoint"> | kw<"pre"> | lit<"ℙ"> |
-      lit<"⋃"> | lit<"⋂"> | lit<"𝔽"> | lit<"⁀/"> | lit<"#"> |
-      lit<"-">;
+      kw<"succ"> | kw<"iter"> | kw<"min"> | kw<"max"> | kw<"seq"> | kw<"iseq"> |
+      kw<"rev"> | kw<"head"> | kw<"last"> | kw<"tail"> | kw<"front"> |
+      kw<"squash"> | kw<"disjoint"> | kw<"pre"> | lit<"ℙ"> | lit<"⋃"> |
+      lit<"⋂"> | lit<"𝔽"> | lit<"⁀/"> | lit<"#"> | lit<"-">;
   static constexpr auto PostfixOp = lit<"∼"> | lit<"↗+↙"> | lit<"↗*↙">;
 
   static constexpr auto ToolkitInner =
@@ -64,24 +62,23 @@ struct Z : cursiv::GrammarSpec {
              left(lit<"⨟">), left(lit<"⨠">), left(lit<"⨡">));
 
   static constexpr auto ToolkitOuter =
-      levels(left(lit<"∧">), left(lit<"∨">), right(lit<"⇒">),
-             left(lit<"⇔">), left(lit<";">));
+      levels(left(lit<"∧">), left(lit<"∨">), right(lit<"⇒">), left(lit<"⇔">),
+             left(lit<";">));
 
   // -- expressions -------------------------------------------------------
   struct Expr;
   struct SchemaText;
   struct Theta;
 
-  struct DeclEq
-      : rule<assign<&ast::DeclEq::name>(ref<NAME>) + lit<"=="> +
-             assign<&ast::DeclEq::value>(ref<Expr>)> {};
+  struct DeclEq : rule<assign<&ast::DeclEq::name>(ref<NAME>) + lit<"=="> +
+                       assign<&ast::DeclEq::value>(ref<Expr>)> {};
 
   // Not a named rule: each alternative must keep its own exact class, so the
   // heterogeneous list below can tell which of the three it just built.
   static constexpr auto DeclItem =
       create<ast::DeclNames>(
-          some(append<&ast::DeclNames::names>(ref<NAME>), lit<",">) +
-          lit<":"> + assign<&ast::DeclNames::type>(ref<Expr>))  //
+          some(append<&ast::DeclNames::names>(ref<NAME>), lit<",">) + lit<":"> +
+          assign<&ast::DeclNames::type>(ref<Expr>))  //
       | ref<DeclEq> | ref<Expr>;
 
   struct SchemaText
@@ -103,14 +100,13 @@ struct Z : cursiv::GrammarSpec {
 
   struct Atom
       : rule<create<ast::Number>(assign<&ast::Number::text>(ref<NUMERAL>))  //
-             | create<ast::BoolLit>(flag<&ast::BoolLit::value>(
-                                        kw<"true">) |
+             | create<ast::BoolLit>(flag<&ast::BoolLit::value>(kw<"true">) |
                                     kw<"false">)  //
              | create<ast::SetExtension>(
                    lit<"{"> +
                    option(append<&ast::SetExtension::items>(ref<Expr>) +
-                          many(lit<","> + append<&ast::SetExtension::items>(
-                                              ref<Expr>))) +
+                          many(lit<","> +
+                               append<&ast::SetExtension::items>(ref<Expr>))) +
                    lit<"}">)  //
              | create<ast::SetComprehension>(
                    lit<"{"> +
@@ -119,22 +115,20 @@ struct Z : cursiv::GrammarSpec {
                           assign<&ast::SetComprehension::body>(ref<Expr>)) +
                    lit<"}">)  //
              | create<ast::SchemaConstruction>(
-                   lit<"["> + assign<&ast::SchemaConstruction::text>(
-                                  ref<SchemaText>) +
+                   lit<"["> +
+                   assign<&ast::SchemaConstruction::text>(ref<SchemaText>) +
                    lit<"]">)  //
              | create<ast::BindingExtension>(
                    lit<"⦉"> +
-                   option(append<&ast::BindingExtension::items>(
-                              ref<DeclEq>) +
-                          many(lit<","> +
-                               append<&ast::BindingExtension::items>(
-                                   ref<DeclEq>))) +
+                   option(append<&ast::BindingExtension::items>(ref<DeclEq>) +
+                          many(lit<","> + append<&ast::BindingExtension::items>(
+                                              ref<DeclEq>))) +
                    lit<"⦊">)  //
              | create<ast::SeqExtension>(
                    lit<"⟨"> +
                    option(append<&ast::SeqExtension::items>(ref<Expr>) +
-                          many(lit<","> + append<&ast::SeqExtension::items>(
-                                              ref<Expr>))) +
+                          many(lit<","> +
+                               append<&ast::SeqExtension::items>(ref<Expr>))) +
                    lit<"⟩">)  //
              | create<ast::CharacteristicMu>(
                    lit<"("> + lit<"μ"> +
@@ -144,40 +138,37 @@ struct Z : cursiv::GrammarSpec {
                    lit<"("> + append<&ast::TupleExtension::items>(ref<Expr>) +
                    some(lit<","> +
                         append<&ast::TupleExtension::items>(ref<Expr>)) +
-                   lit<")">)                                    //
-             | (lit<"("> + ref<Expr> + lit<")">)                //
-             | ref<Theta>                                   //
-             | (ref<GenericInstArgs> + lit<"]">)                //
+                   lit<")">)                      //
+             | (lit<"("> + ref<Expr> + lit<")">)  //
+             | ref<Theta>                         //
+             | (ref<GenericInstArgs> + lit<"]">)  //
              // A toolkit prefix word (`dom`, `last`, ...) is `kw<>`, not
              // `NAME`: offered here too, so the reading that is not
              // applied stays available -- one spelling, two actions of a
              // state on one token, never a second terminal for it.
-             | create<ast::NameRef>(
-                   assign<&ast::NameRef::name>(ref<NAME> | lit<"∅"> |
-                                               PrefixOp))> {};
+             | create<ast::NameRef>(assign<&ast::NameRef::name>(
+                   ref<NAME> | lit<"∅"> | PrefixOp))> {};
 
-  struct Rename
-      : rule<assign<&ast::Rename::newName>(ref<NAME>) + lit<"/"> +
-             assign<&ast::Rename::oldName>(ref<NAME>)> {};
+  struct Rename : rule<assign<&ast::Rename::newName>(ref<NAME>) + lit<"/"> +
+                       assign<&ast::Rename::oldName>(ref<NAME>)> {};
 
   // Decoration (strokes), binding selection, tuple selection, renaming:
   // postfix, and tightest after application.
   struct Decorated
       : rule<ref<Atom> +
-             many(nest<ast::Decoration, &ast::Decoration::operand>(
-                      append<&ast::Decoration::strokes>(ref<STROKE>))  //
-                  | nest<ast::Selection, &ast::Selection::operand>(
-                        lit<"."> +
-                        assign<&ast::Selection::field>(ref<NAME>))  //
-                  | nest<ast::TupleSelection, &ast::TupleSelection::operand>(
-                        lit<"."> + assign<&ast::TupleSelection::index>(
-                                       ref<NUMERAL>))  //
-                  | nest<ast::Renaming, &ast::Renaming::operand>(
-                        lit<"["> +
-                        append<&ast::Renaming::renames>(ref<Rename>) +
-                        many(lit<","> + append<&ast::Renaming::renames>(
-                                             ref<Rename>)) +
-                        lit<"]">))> {};
+             many(
+                 nest<ast::Decoration, &ast::Decoration::operand>(
+                     append<&ast::Decoration::strokes>(ref<STROKE>))  //
+                 | nest<ast::Selection, &ast::Selection::operand>(
+                       lit<"."> + assign<&ast::Selection::field>(ref<NAME>))  //
+                 | nest<ast::TupleSelection, &ast::TupleSelection::operand>(
+                       lit<"."> +
+                       assign<&ast::TupleSelection::index>(ref<NUMERAL>))  //
+                 | nest<ast::Renaming, &ast::Renaming::operand>(
+                       lit<"["> + append<&ast::Renaming::renames>(ref<Rename>) +
+                       many(lit<","> +
+                            append<&ast::Renaming::renames>(ref<Rename>)) +
+                       lit<"]">))> {};
 
   // Juxtaposition: function application, left-associative. A line break
   // before the argument closes the chain instead of extending it -- without
@@ -187,9 +178,9 @@ struct Z : cursiv::GrammarSpec {
   // truly cannot take the token, and application always could.
   struct Applied
       : rule<ref<Decorated> +
-             many(!gap::line + !gap::has(lit<"\u2028">) + nest<ast::Application, &ast::Application::func>(
-                                    assign<&ast::Application::arg>(
-                                        ref<Decorated>)))> {};
+             many(!gap::line + !gap::has(lit<"\u2028">) +
+                  nest<ast::Application, &ast::Application::func>(
+                      assign<&ast::Application::arg>(ref<Decorated>)))> {};
 
   // Postfix toolkit operators and relational image.
   struct PostfixApplied
@@ -213,21 +204,24 @@ struct Z : cursiv::GrammarSpec {
   struct Hidden
       : rule<ref<PrefixApplied> +
              many(nest<ast::Hide, &ast::Hide::operand>(
-                 lit<"⧹"> + lit<"("> + some(append<&ast::Hide::names>(ref<NAME>), lit<",">) +
+                 lit<"⧹"> + lit<"("> +
+                 some(append<&ast::Hide::names>(ref<NAME>), lit<",">) +
                  lit<")">))> {};
 
   static constexpr auto KnownInfix =
-      lit<"×"> | lit<"◁"> | lit<"⩤"> | lit<"▷"> | lit<"⩥"> | lit<"⊕"> | lit<"↿"> |
-      lit<"∩"> | lit<"⨾"> | lit<"∘"> | lit<"*"> | kw<"div"> | kw<"mod"> | lit<"↾"> |
-      lit<"+"> | lit<"∪"> | lit<"∖"> | lit<"−"> | lit<"⁀"> | lit<"⊖"> | lit<".."> |
-      lit<"↦"> | lit<"↔"> | lit<"→"> | lit<"⇸"> | lit<"⤔"> | lit<"↣"> | lit<"⤀"> |
-      lit<"↠"> | lit<"⤖"> | lit<"⇻"> | lit<"⤕"> | lit<"≠"> | lit<"∉"> | lit<"⊆"> |
-      lit<"⊂"> | lit<"≤"> | lit<"<"> | lit<"≥"> | lit<">"> | kw<"partition"> |
-      kw<"prefix"> | kw<"suffix"> | kw<"infix"> | lit<"∈"> | lit<"="> | lit<"⨟"> |
-      lit<"⨠"> | lit<"⨡"> | lit<"∧"> | lit<"∨"> | lit<"⇒"> | lit<"⇔"> | lit<";">;
-  struct CustomOperator : terminal<!KnownInfix + !PrefixOp + !PostfixOp +
-                                   some(!cr<"─-╿|¬⦁⦉⦊⦇⦈⟨⟩⦅⦆⟪⟫"> + (uc::Sm | uc::So))> {
-  };
+      lit<"×"> | lit<"◁"> | lit<"⩤"> | lit<"▷"> | lit<"⩥"> | lit<"⊕"> |
+      lit<"↿"> | lit<"∩"> | lit<"⨾"> | lit<"∘"> | lit<"*"> | kw<"div"> |
+      kw<"mod"> | lit<"↾"> | lit<"+"> | lit<"∪"> | lit<"∖"> | lit<"−"> |
+      lit<"⁀"> | lit<"⊖"> | lit<".."> | lit<"↦"> | lit<"↔"> | lit<"→"> |
+      lit<"⇸"> | lit<"⤔"> | lit<"↣"> | lit<"⤀"> | lit<"↠"> | lit<"⤖"> |
+      lit<"⇻"> | lit<"⤕"> | lit<"≠"> | lit<"∉"> | lit<"⊆"> | lit<"⊂"> |
+      lit<"≤"> | lit<"<"> | lit<"≥"> | lit<">"> | kw<"partition"> |
+      kw<"prefix"> | kw<"suffix"> | kw<"infix"> | lit<"∈"> | lit<"="> |
+      lit<"⨟"> | lit<"⨠"> | lit<"⨡"> | lit<"∧"> | lit<"∨"> | lit<"⇒"> |
+      lit<"⇔"> | lit<";">;
+  struct CustomOperator
+      : terminal<!KnownInfix + !PrefixOp + !PostfixOp +
+                 some(!cr<"─-╿|¬⦁⦉⦊⦇⦈⟨⟩⦅⦆⟪⟫"> + (uc::Sm | uc::So))> {};
   struct KnownStep : rule<assign<&ast::OperatorStep::op>(KnownInfix) +
                           assign<&ast::OperatorStep::operand>(ref<Hidden>)> {};
   struct CustomStep : rule<assign<&ast::OperatorStep::op>(ref<CustomOperator>) +
@@ -240,37 +234,32 @@ struct Z : cursiv::GrammarSpec {
             append<&ast::OperatorSequence::steps>(ref<CustomStep>) +
             many(append<&ast::OperatorSequence::steps>(ref<AnyStep>)))> {};
 
-  struct InnerOps
-      : infix<Hidden, ast::Infix,
-              ToolkitInner> {};
+  struct InnerOps : infix<Hidden, ast::Infix, ToolkitInner> {};
 
   // Negation: looser than every relation and toolkit operator (it negates a
   // whole fact, `¬ x ∈ A` is `¬(x ∈ A)`), tighter than the schema calculus.
-  struct Negated
-      : rule<create<ast::Prefix>(assign<&ast::Prefix::op>(lit<"¬">) +
-                                 assign<&ast::Prefix::operand>(
-                                     ref<Negated>))  //
-             | ref<InnerOps>> {};
+  struct Negated : rule<create<ast::Prefix>(
+                            assign<&ast::Prefix::op>(lit<"¬">) +
+                            assign<&ast::Prefix::operand>(ref<Negated>))  //
+                        | ref<InnerOps>> {};
 
-  struct OuterOps
-      : infix<Negated, ast::Infix,
-              ToolkitOuter> {};
+  struct OuterOps : infix<Negated, ast::Infix, ToolkitOuter> {};
 
   struct IfThenElse
       : rule<create<ast::IfThenElse>(
-            kw<"if"> + assign<&ast::IfThenElse::cond>(ref<Expr>) +
-            kw<"then"> + assign<&ast::IfThenElse::thenValue>(ref<Expr>) +
-            kw<"else"> + assign<&ast::IfThenElse::elseValue>(ref<Expr>))> {};
+            kw<"if"> + assign<&ast::IfThenElse::cond>(ref<Expr>) + kw<"then"> +
+            assign<&ast::IfThenElse::thenValue>(ref<Expr>) + kw<"else"> +
+            assign<&ast::IfThenElse::elseValue>(ref<Expr>))> {};
 
-  struct Let
-      : rule<create<ast::Let>(
-            kw<"let"> + some(append<&ast::Let::bindings>(ref<DeclEq>), lit<";">) +
-            lit<"⦁"> + assign<&ast::Let::body>(ref<Expr>))> {};
+  struct Let : rule<create<ast::Let>(
+                   kw<"let"> +
+                   some(append<&ast::Let::bindings>(ref<DeclEq>), lit<";">) +
+                   lit<"⦁"> + assign<&ast::Let::body>(ref<Expr>))> {};
 
   struct Theta
       : rule<create<ast::BindingConstructionTheta>(
-            lit<"θ"> + assign<&ast::BindingConstructionTheta::operand>(
-                           ref<Decorated>) +
+            lit<"θ"> +
+            assign<&ast::BindingConstructionTheta::operand>(ref<Decorated>) +
             many(append<&ast::BindingConstructionTheta::strokes>(
                 ref<STROKE>)))> {};
 
@@ -281,18 +270,17 @@ struct Z : cursiv::GrammarSpec {
                  assign<&ast::Quantifier::body>(ref<Expr>))  //
              | create<ast::Quantifier>(
                    assign<&ast::Quantifier::kind>(lit<"∃">) +
-                   option(flag<&ast::Quantifier::uniqueExists>(
-                       lit<"↘1↖">)) +
-                   assign<&ast::Quantifier::text>(ref<SchemaText>) +
-                   lit<"⦁"> + assign<&ast::Quantifier::body>(ref<Expr>))  //
+                   option(flag<&ast::Quantifier::uniqueExists>(lit<"↘1↖">)) +
+                   assign<&ast::Quantifier::text>(ref<SchemaText>) + lit<"⦁"> +
+                   assign<&ast::Quantifier::body>(ref<Expr>))  //
              | create<ast::Quantifier>(
                    assign<&ast::Quantifier::kind>(lit<"λ">) +
-                   assign<&ast::Quantifier::text>(ref<SchemaText>) +
-                   lit<"⦁"> + assign<&ast::Quantifier::body>(ref<Expr>))  //
+                   assign<&ast::Quantifier::text>(ref<SchemaText>) + lit<"⦁"> +
+                   assign<&ast::Quantifier::body>(ref<Expr>))  //
              | create<ast::Quantifier>(
                    assign<&ast::Quantifier::kind>(lit<"μ">) +
-                   assign<&ast::Quantifier::text>(ref<SchemaText>) +
-                   lit<"⦁"> + assign<&ast::Quantifier::body>(ref<Expr>))> {};
+                   assign<&ast::Quantifier::text>(ref<SchemaText>) + lit<"⦁"> +
+                   assign<&ast::Quantifier::body>(ref<Expr>))> {};
 
   struct Expr : rule<ref<CustomSequence> | ref<Quantifier>  //
                      | ref<Let>                             //
@@ -306,12 +294,17 @@ struct Z : cursiv::GrammarSpec {
   struct OperatorTemplate
       : rule<create<ast::OperatorTemplate>(
             (assign<&ast::OperatorTemplate::category>(kw<"relation">) |
-             (assign<&ast::OperatorTemplate::category>(kw<"function"> | kw<"generic">) +
-              option(flag<&ast::OperatorTemplate::hasPrec>(
-                         assign<&ast::OperatorTemplate::precedence>(ref<NUMERAL>)) +
-                     (flag<&ast::OperatorTemplate::rightAssoc>(kw<"rightassoc">) | kw<"leftassoc">)))) +
+             (assign<&ast::OperatorTemplate::category>(kw<"function"> |
+                                                       kw<"generic">) +
+              option(
+                  flag<&ast::OperatorTemplate::hasPrec>(
+                      assign<&ast::OperatorTemplate::precedence>(
+                          ref<NUMERAL>)) +
+                  (flag<&ast::OperatorTemplate::rightAssoc>(kw<"rightassoc">) |
+                   kw<"leftassoc">)))) +
             lit<"("> +
-            option(assign<&ast::OperatorTemplate::text>(ref<OperatorTemplateBody>)) +
+            option(assign<&ast::OperatorTemplate::text>(
+                ref<OperatorTemplateBody>)) +
             lit<")">)> {};
 
   struct FreeTypeBranch
@@ -322,35 +315,49 @@ struct Z : cursiv::GrammarSpec {
 
   struct FreeType
       : rule<assign<&ast::FreeType::name>(ref<NAME>) + lit<"::="> +
-             some(append<&ast::FreeType::branches>(ref<FreeTypeBranch>), lit<"|">)> {
-  };
+             some(append<&ast::FreeType::branches>(ref<FreeTypeBranch>),
+                  lit<"|">)> {};
 
   struct PlainParagraph
       : rule<create<ast::GivenTypes>(
-                 lit<"["> + some(append<&ast::GivenTypes::names>(ref<NAME>), lit<",">) + lit<"]">) |
+                 lit<"["> +
+                 some(append<&ast::GivenTypes::names>(ref<NAME>), lit<",">) +
+                 lit<"]">) |
              ref<OperatorTemplate> |
              create<ast::HorizontalDef>(
                  assign<&ast::HorizontalDef::name>(ref<NAME>) +
-                 option(lit<"["> + some(append<&ast::HorizontalDef::formals>(ref<NAME>), lit<",">) + lit<"]">) +
+                 option(lit<"["> +
+                        some(append<&ast::HorizontalDef::formals>(ref<NAME>),
+                             lit<",">) +
+                        lit<"]">) +
                  lit<"=="> + assign<&ast::HorizontalDef::value>(ref<Expr>)) |
-             create<ast::FreeTypes>(
-                 some(append<&ast::FreeTypes::types>(ref<FreeType>), lit<"&">)) |
+             create<ast::FreeTypes>(some(
+                 append<&ast::FreeTypes::types>(ref<FreeType>), lit<"&">)) |
              create<ast::Conjecture>(
-                 option(lit<"["> + some(append<&ast::Conjecture::formals>(ref<NAME>), lit<",">) + lit<"]">) +
+                 option(lit<"["> +
+                        some(append<&ast::Conjecture::formals>(ref<NAME>),
+                             lit<",">) +
+                        lit<"]">) +
                  lit<"⊢?"> + assign<&ast::Conjecture::value>(ref<Expr>))> {};
 
   struct BoxedParagraph
-      : rule<(create<ast::SchemaDef>(
+      : rule<
+            (create<ast::SchemaDef>(
                  flag<&ast::SchemaDef::isAxiomatic>(lit<"╷">) +
                  option(lit<"═"> + lit<"["> +
-                        some(append<&ast::SchemaDef::formals>(ref<NAME>), lit<",">) + lit<"]">) +
+                        some(append<&ast::SchemaDef::formals>(ref<NAME>),
+                             lit<",">) +
+                        lit<"]">) +
                  assign<&ast::SchemaDef::text>(ref<SchemaText>)) |
-              create<ast::SchemaDef>(
+             create<ast::SchemaDef>(
                  lit<"┌"> +
-                 ((lit<"═"> + assign<&ast::SchemaDef::name>(ref<NAME>) + lit<"["> +
-                   some(append<&ast::SchemaDef::formals>(ref<NAME>), lit<",">) + lit<"]">) |
+                 ((lit<"═"> + assign<&ast::SchemaDef::name>(ref<NAME>) +
+                   lit<"["> +
+                   some(append<&ast::SchemaDef::formals>(ref<NAME>), lit<",">) +
+                   lit<"]">) |
                   assign<&ast::SchemaDef::name>(ref<NAME>)) +
-                 assign<&ast::SchemaDef::text>(ref<SchemaText>))) + lit<"└">> {};
+                 assign<&ast::SchemaDef::text>(ref<SchemaText>))) +
+            lit<"└">> {};
 
   // An unboxed ZED environment can contain several newline-separated
   // paragraphs. Append directly to the owning specification/section.
@@ -362,7 +369,8 @@ struct Z : cursiv::GrammarSpec {
 
   static constexpr auto SectionHeader =
       lit<"─"> + kw<"section"> + assign<&ast::Section::name>(ref<NAME>) +
-      option(kw<"parents"> + some(append<&ast::Section::parents>(ref<NAME>), lit<",">)) +
+      option(kw<"parents"> +
+             some(append<&ast::Section::parents>(ref<NAME>), lit<",">)) +
       lit<"└">;
 
   // Prose commonly separates a section's paragraphs; without this, a
@@ -371,15 +379,13 @@ struct Z : cursiv::GrammarSpec {
   struct Section
       : rule<create<ast::Section>(
             SectionHeader +
-            many(ref<TEXT_TOK> |
-                 ParagraphItems<&ast::Section::body>))> {};
+            many(ref<TEXT_TOK> | ParagraphItems<&ast::Section::body>))> {};
 
   // A section keeps all that follows it up to the next section, so only a
   // section can follow one: its end is never a second reading of its text.
   struct Specification
       : rule<create<ast::Specification> +
-             many(ref<TEXT_TOK> |
-                  ParagraphItems<&ast::Specification::items>) +
+             many(ref<TEXT_TOK> | ParagraphItems<&ast::Specification::items>) +
              many(append<&ast::Specification::items>(ref<Section>))> {};
 
   using entry = Specification;

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "bison/CoreServices.hpp"
-#include "bison/validation/BisonValidator.hpp"
 #include "bison/generated/Bison/Module.hpp"
+#include "bison/validation/BisonValidator.hpp"
 
 namespace bison {
 

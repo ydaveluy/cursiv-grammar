@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "gff3/CoreServices.hpp"
-#include "gff3/validation/Gff3Validator.hpp"
 #include "gff3/generated/Gff3/Module.hpp"
+#include "gff3/validation/Gff3Validator.hpp"
 
 namespace gff3 {
 

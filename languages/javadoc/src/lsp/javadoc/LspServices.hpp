@@ -9,7 +9,7 @@
 namespace javadoc {
 
 struct JavadocSharedServices : JavadocSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                               cursiv::SharedLspServices {};
 
 struct JavadocServices final
     : cursiv::LspServicesFor<JavadocCoreServices, JavadocSharedServices> {

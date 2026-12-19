@@ -3,7 +3,7 @@
 #pragma once
 
 struct UnicodeInputCase {
-  const char *name;
+  const char* name;
   std::string_view input, output;
   unsigned diagnostics;
 };

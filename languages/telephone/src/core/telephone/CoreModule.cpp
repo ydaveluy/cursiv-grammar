@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "telephone/CoreServices.hpp"
-#include "telephone/validation/TelephoneValidator.hpp"
 #include "telephone/generated/Telephone/Module.hpp"
+#include "telephone/validation/TelephoneValidator.hpp"
 
 namespace telephone {
 

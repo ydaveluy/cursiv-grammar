@@ -3,14 +3,15 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
+
 #include "cursiv/services/CoreLanguage.hpp"
 #include "romannumerals/CoreServices.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
     &cursiv::registerLanguage<romannumerals::RomannumeralsCoreServices,
-                           romannumerals::RomannumeralsSharedCoreServices,
-                           romannumerals::install_core_module>;
+                              romannumerals::RomannumeralsSharedCoreServices,
+                              romannumerals::install_core_module>;
 
 int main(int argc, char** argv) {
   return cursiv::runCli<romannumerals::RomannumeralsSharedCoreServices>(

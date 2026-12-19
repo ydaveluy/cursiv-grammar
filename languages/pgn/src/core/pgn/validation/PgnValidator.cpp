@@ -34,14 +34,9 @@ void PgnValidator::checkUnexpectedClose(const ast::UnexpectedClose& n,
 }
 void register_validation_checks(PgnCoreServices& services) {
   services.validator = std::make_unique<const PgnValidator>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-           &PgnValidator::checkGame>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &PgnValidator::checkVariation>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &PgnValidator::checkComment>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &PgnValidator::checkUnexpectedClose>(*services.validator)});
+  services.validationRegistry->registerChecks<
+      &PgnValidator::checkGame, &PgnValidator::checkVariation,
+      &PgnValidator::checkComment, &PgnValidator::checkUnexpectedClose>(
+      *services.validator);
 }
 }  // namespace pgn

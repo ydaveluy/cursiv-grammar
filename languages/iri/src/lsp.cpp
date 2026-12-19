@@ -5,7 +5,6 @@
 #include "iri/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      iri::IriSharedServices>(
+  return cursiv::runLanguageServerMain<iri::IriSharedServices>(
       argc, argv, "iri-lsp", &iri::register_lsp_services);
 }

@@ -1,9 +1,9 @@
 #pragma once
 struct IntegerCase {
-  const char *file;
-  const char *raw;
-  const char *decimal;
-  const char *code;
+  const char* file;
+  const char* raw;
+  const char* decimal;
+  const char* code;
 };
 inline const IntegerCase cases[] = {
     {"00.pike", "0", "0", ""},

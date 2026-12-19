@@ -20,7 +20,7 @@ struct Element : cursiv::Extends<cursiv::AstNode> {
 // A call to a parser rule: `expr`, `expr[3]`, `id<assoc=right>`.
 struct RuleRef : cursiv::Extends<Element> {
   string_view name;
-  string_view args; // the `[...]` text, unquoted of its brackets; empty
+  string_view args;  // the `[...]` text, unquoted of its brackets; empty
   vector<string_view> options;
 };
 
@@ -56,7 +56,7 @@ struct CharSet : cursiv::Extends<Element> {
 
 // `~X`, `~(X | Y | Z)`: one or more of TokenRef/StringLit/CharRange/CharSet.
 struct NotSet : cursiv::Extends<Element> {
-  vector<Element *> items;
+  vector<Element*> items;
 };
 
 struct Option;
@@ -66,17 +66,17 @@ struct Alt;
 // A parenthesised group: `(a | b)`, also a lexer alternative block. `options`
 // and `actions` hold the rare `(options {...} : a | b)` prelude.
 struct Block : cursiv::Extends<Element> {
-  vector<Option *> options;
-  vector<NamedAction *> actions;
-  vector<Alt *> alternatives;
+  vector<Option*> options;
+  vector<NamedAction*> actions;
+  vector<Alt*> alternatives;
 };
 
 // `x=atom`, `xs+=block`: a labeled element. `value` is a bare atom or block,
 // its own suffix (if any) belongs to this node, not to `value`.
 struct Labeled : cursiv::Extends<Element> {
   string_view name;
-  boolean isList; // `+=` rather than `=`
-  Element *value;
+  boolean isList;  // `+=` rather than `=`
+  Element* value;
 };
 
 // An inline action or semantic predicate: `{ ... }`, `{ ... }?`. `options`
@@ -92,7 +92,7 @@ struct Action : cursiv::Extends<Element> {
 // commands is target-language-defined, so this stays text.
 struct LexerCommand : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  string_view arg; // empty when the command takes none
+  string_view arg;  // empty when the command takes none
 };
 
 // One alternative: a rule's top-level arm (`label` may be set, no
@@ -100,9 +100,9 @@ struct LexerCommand : cursiv::Extends<cursiv::AstNode> {
 // arm (`commands` may be set, `label` empty).
 struct Alt : cursiv::Extends<cursiv::AstNode> {
   vector<string_view> options;
-  vector<Element *> elements;
-  string_view label; // the `#Name` after a top-level rule alternative
-  vector<LexerCommand *> commands;
+  vector<Element*> elements;
+  string_view label;  // the `#Name` after a top-level rule alternative
+  vector<LexerCommand*> commands;
 };
 
 // `@parser::members {...}`, a rule's `@init {...}`: `scope` is only ever set
@@ -114,7 +114,7 @@ struct NamedAction : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct CatchClause : cursiv::Extends<cursiv::AstNode> {
-  string_view argType; // the `[...]` of `catch [...] {...}`
+  string_view argType;  // the `[...]` of `catch [...] {...}`
   string_view body;
 };
 
@@ -130,34 +130,34 @@ struct Option : cursiv::Extends<cursiv::AstNode> {
 // named here; loading and resolving a multi-file set is a workspace concern.
 struct Import : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  string_view label; // empty unless the `label = Grammar` form is used
+  string_view label;  // empty unless the `label = Grammar` form is used
 };
 
 struct RuleDecl : cursiv::Extends<cursiv::AstNode> {};
 
 struct ParserRule : cursiv::Extends<RuleDecl> {
   string_view name;
-  string_view args;        // `ruleref`-style `[...]`, this rule's own params
-  string_view returnsText; // `returns [...]`
+  string_view args;         // `ruleref`-style `[...]`, this rule's own params
+  string_view returnsText;  // `returns [...]`
   vector<string_view> throwsTypes;
-  string_view locals; // `locals [...]`
-  vector<Option *> ruleOptions;
-  vector<NamedAction *> ruleActions;
-  vector<Alt *> alternatives;
-  vector<CatchClause *> catches;
-  string_view finallyAction; // empty when there is no `finally` clause
+  string_view locals;  // `locals [...]`
+  vector<Option*> ruleOptions;
+  vector<NamedAction*> ruleActions;
+  vector<Alt*> alternatives;
+  vector<CatchClause*> catches;
+  string_view finallyAction;  // empty when there is no `finally` clause
 };
 
 struct LexerRule : cursiv::Extends<RuleDecl> {
   boolean fragment;
   string_view name;
-  vector<Option *> ruleOptions;
-  vector<Alt *> alternatives;
+  vector<Option*> ruleOptions;
+  vector<Alt*> alternatives;
 };
 
 struct Mode : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  vector<LexerRule *> rules;
+  vector<LexerRule*> rules;
 };
 
 // The document root: one grammar file. `lexerOnly`/`parserOnly` are both
@@ -166,13 +166,13 @@ struct Grammar : cursiv::Extends<cursiv::AstNode> {
   boolean lexerOnly;
   boolean parserOnly;
   string_view name;
-  vector<Option *> options;
-  vector<Import *> imports;
+  vector<Option*> options;
+  vector<Import*> imports;
   vector<string_view> tokens;
   vector<string_view> channels;
-  vector<NamedAction *> actions;
-  vector<RuleDecl *> rules;
-  vector<Mode *> modes;
+  vector<NamedAction*> actions;
+  vector<RuleDecl*> rules;
+  vector<Mode*> modes;
 };
 
-} // namespace antlr::ast
+}  // namespace antlr::ast

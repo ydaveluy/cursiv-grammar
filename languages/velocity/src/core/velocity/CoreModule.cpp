@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "velocity/CoreServices.hpp"
-#include "velocity/validation/VelocityValidator.hpp"
 #include "velocity/generated/Velocity/Module.hpp"
+#include "velocity/validation/VelocityValidator.hpp"
 
 namespace velocity {
 

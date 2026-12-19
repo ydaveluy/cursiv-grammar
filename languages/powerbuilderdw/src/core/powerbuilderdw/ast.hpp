@@ -14,7 +14,9 @@ namespace powerbuilderdw::ast {
 // A bare literal item of a property list: a number, or raw text (a quoted
 // string, a DATE/TIME literal, or the word NULL).
 // Namespace scope, so the AstNode vocabulary is out of reach here.
-struct NumberValue : cursiv::Extends<cursiv::AstNode> { string_view text; };
+struct NumberValue : cursiv::Extends<cursiv::AstNode> {
+  string_view text;
+};
 using Literal = std::variant<NumberValue*, std::string>;
 
 struct FuncCall;
@@ -23,8 +25,8 @@ struct TypeSpec;
 
 // The value on the right of a `KEY=...` pair: a quoted string owns its decoded
 // text, and a word stays a view of the source.
-using AttrValue = std::variant<bool, NumberValue*, std::string_view, std::string,
-                               FuncCall*, NestedValue*, TypeSpec*>;
+using AttrValue = std::variant<bool, NumberValue*, std::string_view,
+                               std::string, FuncCall*, NestedValue*, TypeSpec*>;
 
 // One element of a call's argument list: `REF? expression`.
 struct Expression : cursiv::Extends<cursiv::AstNode> {};
@@ -110,14 +112,20 @@ struct ColumnTypeAttr : cursiv::Extends<TableAttr> {
 
 // RETRIEVE contains its SQL/PBSELECT text; argument declarations and other
 // table properties have their own structured entries in source order.
-struct RetrieveAttr : cursiv::Extends<TableAttr> { string retrieveText; };
+struct RetrieveAttr : cursiv::Extends<TableAttr> {
+  string retrieveText;
+};
 struct RetrievalArgument : cursiv::Extends<cursiv::AstNode> {
   string name;
   string_view type;
   boolean list;
 };
-struct RetrievalArguments : cursiv::Extends<TableAttr> { vector<RetrievalArgument*> items; };
-struct TableValueAttr : cursiv::Extends<TableAttr> { Attr* attr; };
+struct RetrievalArguments : cursiv::Extends<TableAttr> {
+  vector<RetrievalArgument*> items;
+};
+struct TableValueAttr : cursiv::Extends<TableAttr> {
+  Attr* attr;
+};
 
 // A `NAME(...)`, `TABLE(...)` or `COLUMN(...)` top-level record.
 struct Property : cursiv::Extends<cursiv::AstNode> {};

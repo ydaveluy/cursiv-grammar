@@ -19,15 +19,13 @@ void NasmValidator::checkUniqueLabels(
   std::unordered_map<std::string, std::vector<const ast::Line*>> labels;
   std::string scope;
   for (const ast::Line* const line : program.lines) {
-    if (!line || line->label.empty())
-      continue;
+    if (!line || line->label.empty()) continue;
     const std::string_view name = line->label;
     const bool local = name.starts_with(".") && !name.starts_with("..");
     const std::string qualified =
         local ? scope + std::string(name) : std::string(name);
     labels[qualified].push_back(line);
-    if (!local && !name.starts_with("..@"))
-      scope = std::string(name);
+    if (!local && !name.starts_with("..@")) scope = std::string(name);
   }
 
   for (const auto& [label, lines] : labels) {
@@ -41,10 +39,8 @@ void NasmValidator::checkUniqueLabels(
 void register_validation_checks(NasmCoreServices& services) {
   using V = NasmValidator;
   services.validator = std::make_unique<const V>(services);
-  const V& validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-          &V::checkUniqueLabels>(validator)});
+  services.validationRegistry->registerChecks<&V::checkUniqueLabels>(
+      *services.validator);
 }
 
 }  // namespace nasm

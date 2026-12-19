@@ -1,12 +1,3 @@
-#include "NativeCases.hpp"
-#include "NativeView.hpp"
-#include "native_followup_cases.hpp"
-#include "cursiv/parser/Parser.hpp"
-#include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstReflection.hpp"
-#include "cursiv/ValidationHelper.hpp"
-#include "cursiv/ValidationResult.hpp"
-#include "iso8601/CoreServices.hpp"
 #include <array>
 #include <cstdint>
 #include <cstdio>
@@ -14,24 +5,35 @@
 #include <iterator>
 #include <string>
 #include <unordered_set>
+
+#include "NativeCases.hpp"
+#include "NativeView.hpp"
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/ValidationResult.hpp"
+#include "cursiv/parser/Parser.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
+#include "cursiv/syntax-tree/AstReflection.hpp"
+#include "iso8601/CoreServices.hpp"
+#include "native_followup_cases.hpp"
 int main() {
   const auto language =
       cursiv::createLanguage<iso8601::Iso8601CoreServices,
-                              iso8601::Iso8601SharedCoreServices,
-                              iso8601::install_core_module>();
+                             iso8601::Iso8601SharedCoreServices,
+                             iso8601::install_core_module>();
   if (!iso8601_native_followup::run(language)) return 1;
   unsigned equal = 0, policies = 0;
-  for (const auto &c : nativeCases) {
-    auto fail = [&](const char *message) {
+  for (const auto& c : nativeCases) {
+    auto fail = [&](const char* message) {
       std::fprintf(stderr, "%s: %s\n", std::string(c.name).c_str(), message);
       return 1;
     };
-    std::ifstream in(std::string(CURSIV_TEST_DIR) + "/native-cases/" +
-                         std::string(c.file),
-                     std::ios::binary);
+    std::ifstream in(
+        std::string(CURSIV_TEST_DIR) + "/native-cases/" + std::string(c.file),
+        std::ios::binary);
     std::string source((std::istreambuf_iterator<char>(in)), {});
-    const auto result = language.language.parser->parse(source);
-    const auto *doc = cursiv::ast_cast<ia::Document>(result.value);
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto* doc = cursiv::ast_cast<ia::Document>(result.value);
     if (!doc || !result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty() || result.cst().text() != source)
       return fail("parse/source");
@@ -44,8 +46,7 @@ int main() {
           return fail("explicit date/time ambiguity policy");
       } else {
         ++equal;
-        if (view != c.native)
-          return fail("native raw components");
+        if (view != c.native) return fail("native raw components");
       }
     }
     const auto validation =
@@ -59,39 +60,38 @@ int main() {
          validation.diagnostics[0].range.end > source.size()))
       return fail("runtime code/range");
     bool owned = doc->parent == nullptr, raw = true;
-    std::unordered_set<const cursiv::AstNode *> seen;
+    std::unordered_set<const cursiv::AstNode*> seen;
     const auto inside = [&](std::string_view v) {
       auto lo = reinterpret_cast<std::uintptr_t>(source.data()),
            p = reinterpret_cast<std::uintptr_t>(v.data());
       return p >= lo && p - lo <= source.size() &&
              v.size() <= source.size() - (p - lo);
     };
-    const auto fields = [&](const auto &values) {
-      for (const auto &v : values)
-        if (v)
-          raw &= inside(*v);
+    const auto fields = [&](const auto& values) {
+      for (const auto& v : values)
+        if (v) raw &= inside(*v);
     };
-    auto walk = [&](auto &&self, const cursiv::AstNode &n) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode& n) -> void {
       if (!seen.insert(&n).second) {
         owned = false;
         return;
       }
-      if (const auto *d = cursiv::ast_cast<ia::DateValue>(&n))
+      if (const auto* d = cursiv::ast_cast<ia::DateValue>(&n))
         fields(std::array{d->century, d->year, d->month, d->day, d->week,
                           d->weekDay, d->ordinalDay});
-      if (const auto *t = cursiv::ast_cast<ia::TimeValue>(&n)) {
+      if (const auto* t = cursiv::ast_cast<ia::TimeValue>(&n)) {
         raw &= inside(t->hour);
         fields(std::array{t->minute, t->second});
       }
-      if (const auto *z = cursiv::ast_cast<ia::TimeZoneValue>(&n))
+      if (const auto* z = cursiv::ast_cast<ia::TimeZoneValue>(&n))
         fields(std::array{z->hour, z->minute});
-      if (const auto *d = cursiv::ast_cast<ia::DurationParts>(&n))
+      if (const auto* d = cursiv::ast_cast<ia::DurationParts>(&n))
         fields(std::array{d->years, d->months, d->weeks, d->days, d->hours,
                           d->minutes, d->seconds});
-      if (const auto *r = cursiv::ast_cast<ia::Recurring>(&n); r && r->count)
+      if (const auto* r = cursiv::ast_cast<ia::Recurring>(&n); r && r->count)
         raw &= inside(*r->count);
       language.language.astReflection->visitProperties(
-          n, [&](std::string_view, std::uint32_t, cursiv::AstNode &child) {
+          n, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
             owned &= child.parent == &n &&
                      result.cst().contains(n.cstNodeId, child.cstNodeId);
             self(self, child);
@@ -101,7 +101,7 @@ int main() {
     if (!owned || seen.size() != result.nodes().size() || !raw)
       return fail("ownership/raw source-backed components");
     if (c.name == "expanded-year") {
-      const auto *d = std::get_if<ia::DateValue *>(&doc->value);
+      const auto* d = std::get_if<ia::DateValue*>(&doc->value);
       if (!d || !*d || (*d)->year != "+123456789012345678901234")
         return fail("expanded year exact raw value");
     }

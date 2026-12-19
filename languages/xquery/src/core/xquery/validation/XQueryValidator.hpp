@@ -10,7 +10,8 @@ namespace xquery {
 class XQueryValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkElement(const ast::DirElemConstructor&, cursiv::ValidationAcceptor&) const;
+  void checkElement(const ast::DirElemConstructor&,
+                    cursiv::ValidationAcceptor&) const;
 };
 
 struct XQueryCoreServices;

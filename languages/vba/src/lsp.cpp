@@ -5,7 +5,6 @@
 #include "vba/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      vba::VbaSharedServices>(
+  return cursiv::runLanguageServerMain<vba::VbaSharedServices>(
       argc, argv, "vba-lsp", &vba::register_lsp_services);
 }

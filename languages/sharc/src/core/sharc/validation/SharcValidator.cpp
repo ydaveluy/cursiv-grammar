@@ -36,18 +36,20 @@ bool precision_value(std::string_view text) {
 void SharcValidator::checkDirective(const ast::Directive& directive,
                                     cursiv::ValidationAcceptor& accept) const {
   if (!cursiv::foldedEqual(directive.keyword, ".precision") ||
-      directive.values.size() != 1) return;
+      directive.values.size() != 1)
+    return;
   const auto* number = cursiv::ast_cast<ast::NumberLit>(directive.values[0]);
   if (number && !precision_value(number->value))
-    accept.error(*number, "Precision must be the integer 32 or 40.", "sharc.precision")
+    accept
+        .error(*number, "Precision must be the integer 32 or 40.",
+               "sharc.precision")
         .property<&ast::NumberLit::value>();
 }
 
 void register_validation_checks(SharcCoreServices& services) {
   services.validator = std::make_unique<const SharcValidator>(services);
-  services.validationRegistry->registerChecks({
-      cursiv::ValidationRegistry::makeValidationCheck<&SharcValidator::checkDirective>(
-          *services.validator)});
+  services.validationRegistry->registerChecks<&SharcValidator::checkDirective>(
+      *services.validator);
 }
 
 }  // namespace sharc

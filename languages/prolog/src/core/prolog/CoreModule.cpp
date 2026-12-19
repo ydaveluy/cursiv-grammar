@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "prolog/CoreServices.hpp"
-#include "prolog/validation/PrologValidator.hpp"
 #include "prolog/generated/Prolog/Module.hpp"
+#include "prolog/validation/PrologValidator.hpp"
 
 namespace prolog {
 

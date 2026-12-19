@@ -37,13 +37,8 @@ void SzfValidator::checkFile(const ast::File& file,
 void register_validation_checks(SzfCoreServices& services) {
   using V = SzfValidator;
   services.validator = std::make_unique<const V>(services);
-  const auto& validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkHeader>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkDirective>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkFile>(
-           validator)});
+  services.validationRegistry
+      ->registerChecks<&V::checkHeader, &V::checkDirective, &V::checkFile>(
+          *services.validator);
 }
 }  // namespace szf

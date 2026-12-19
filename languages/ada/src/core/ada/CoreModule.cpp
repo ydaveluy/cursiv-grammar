@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "ada/CoreServices.hpp"
-#include "ada/validation/AdaValidator.hpp"
 #include "ada/generated/Ada/Module.hpp"
+#include "ada/validation/AdaValidator.hpp"
 
 namespace ada {
 

@@ -8,8 +8,7 @@
 
 namespace wln {
 
-struct WlnSharedServices : WlnSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct WlnSharedServices : WlnSharedCoreServices, cursiv::SharedLspServices {};
 
 struct WlnServices final
     : cursiv::LspServicesFor<WlnCoreServices, WlnSharedServices> {

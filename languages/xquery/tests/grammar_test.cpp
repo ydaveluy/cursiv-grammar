@@ -226,15 +226,16 @@ bool check_reserved_function_names(const auto& language) {
   };
   bool ok = true;
   for (const Probe& p : probes) {
-    const cursiv::ParseResult result = language.language.parser->parse(p.text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(p.text, cursiv::kNoCancel);
     const xquery::ast::Expr* const first = first_body_item(result);
     const bool isCall = as<xquery::ast::CallExpr>(first) != nullptr;
     if (first == nullptr) {
       std::fprintf(stderr, "xquery: %s: no parse\n", p.text);
       ok = false;
     } else if (isCall != p.wantCall) {
-      std::fprintf(stderr, "xquery: %s: %s a function call, want %s\n",
-                   p.text, isCall ? "parsed as" : "did not parse as", p.what);
+      std::fprintf(stderr, "xquery: %s: %s a function call, want %s\n", p.text,
+                   isCall ? "parsed as" : "did not parse as", p.what);
       ok = false;
     }
   }
@@ -245,18 +246,21 @@ bool check_reserved_function_names(const auto& language) {
 
 int main() {
   if (!audit_regressions::run()) return 1;
-  const auto language = cursiv::createLanguage<
-      xquery::XQueryCoreServices, xquery::XQuerySharedCoreServices,
-      xquery::install_core_module>();
+  const auto language = cursiv::createLanguage<xquery::XQueryCoreServices,
+                                               xquery::XQuerySharedCoreServices,
+                                               xquery::install_core_module>();
 
-  if (!xquery_native_types::run(language) || !xquery_native_followup::run(language)) return 1;
+  if (!xquery_native_types::run(language) ||
+      !xquery_native_followup::run(language))
+    return 1;
 
   for (const char* const name : kExamples) {
     const std::string path = std::string(CURSIV_EXAMPLE_DIR) + "/" + name;
     const std::string text = read_file(path);
     if (text.empty()) return fail(std::string(name) + ": empty or unreadable");
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(std::string(name) + ": does not parse clean");
     if (!result.diagnostics.empty())
@@ -275,9 +279,12 @@ int main() {
   {
     const std::string text = read_file(CURSIV_FEATURES_SAMPLE);
     if (text.empty()) return fail("features.xq: empty or unreadable");
-    const cursiv::ParseResult result = language.language.parser->parse(text);
-    if (result.cst().recovered()) return fail("features.xq: does not parse clean");
-    if (!result.diagnostics.empty()) return fail("features.xq: has diagnostics");
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    if (result.cst().recovered())
+      return fail("features.xq: does not parse clean");
+    if (!result.diagnostics.empty())
+      return fail("features.xq: has diagnostics");
     const cursiv::AstNode* const root = result.value;
     if (root == nullptr ||
         root->type != &cursiv::kAstTypeTag<xquery::ast::QueryList>)
@@ -287,9 +294,12 @@ int main() {
   // module.xq, read back field by field.
   const std::string moduleText =
       read_file(std::string(CURSIV_EXAMPLE_DIR) + "/module.xq");
-  const cursiv::ParseResult result = language.language.parser->parse(moduleText);
-  const auto& queryList = *static_cast<const xquery::ast::QueryList*>(result.value);
-  if (queryList.modules.size() != 1) return fail("module.xq: expected one module");
+  const cursiv::ParseResult result =
+      language.language.parser->parse(moduleText, cursiv::kNoCancel);
+  const auto& queryList =
+      *static_cast<const xquery::ast::QueryList*>(result.value);
+  if (queryList.modules.size() != 1)
+    return fail("module.xq: expected one module");
 
   const xquery::ast::Module& mod = *queryList.modules[0];
   if (mod.version != "4.0") return fail("module.xq: wrong version");
@@ -304,14 +314,17 @@ int main() {
       (*ns)->uri != "http://example.com")
     return fail("module.xq: wrong namespace decl");
 
-  const auto* const varDecl = std::get_if<xquery::ast::VarDecl*>(&main.prolog->items[1]);
+  const auto* const varDecl =
+      std::get_if<xquery::ast::VarDecl*>(&main.prolog->items[1]);
   if (varDecl == nullptr || *varDecl == nullptr || (*varDecl)->name != "base")
     return fail("module.xq: wrong variable decl");
-  const auto* const varValue = as<xquery::ast::StringLiteral>((*varDecl)->value);
+  const auto* const varValue =
+      as<xquery::ast::StringLiteral>((*varDecl)->value);
   if (varValue == nullptr || varValue->value != "http://example.com/")
     return fail("module.xq: wrong variable value");
 
-  const auto* const fn = std::get_if<xquery::ast::FunctionDecl*>(&main.prolog->items[2]);
+  const auto* const fn =
+      std::get_if<xquery::ast::FunctionDecl*>(&main.prolog->items[2]);
   if (fn == nullptr || *fn == nullptr || (*fn)->name != "ex:greet")
     return fail("module.xq: wrong function decl");
   if ((*fn)->params.size() != 1 || (*fn)->params[0]->name != "name")
@@ -326,7 +339,8 @@ int main() {
     return fail("module.xq: query body is not the expected call");
   if (call->args == nullptr || call->args->positional.size() != 1)
     return fail("module.xq: call has the wrong argument count");
-  const auto* const arg = as<xquery::ast::StringLiteral>(call->args->positional[0]);
+  const auto* const arg =
+      as<xquery::ast::StringLiteral>(call->args->positional[0]);
   if (arg == nullptr || arg->value != "World")
     return fail("module.xq: wrong call argument");
 

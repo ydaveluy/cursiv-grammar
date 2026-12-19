@@ -10,11 +10,11 @@
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "cursiv/Check.hpp"
 #include "smtlibv2/ast.hpp"
 #include "smtlibv2/generated/Smtlibv2/Module.hpp"
 
@@ -60,7 +60,7 @@ void corpus_parses_clean() {
 
   for (const fs::path& file : files) {
     const std::string src = load(file.string());
-    const cursiv::ParseResult r = engine().parse(src);
+    const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty()) {
       std::printf(
           "FAIL %s did not parse clean (accepted=%d recovered=%d diags=%zu)\n",
@@ -81,7 +81,7 @@ void corpus_parses_clean() {
 void reads_declare_fun_fields() {
   const std::string src = load(
       (fs::path(CURSIV_EXAMPLE_DIR) / "example" / "pisa-000.smt2").string());
-  const cursiv::ParseResult r = engine().parse(src);
+  const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
   CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
   ast::Script* const script = as<ast::Script>(r.value);
   CHECK(script != nullptr && !script->commands.empty());
@@ -106,7 +106,7 @@ void reads_declare_fun_fields() {
 void reads_logic_fields() {
   const std::string src =
       load((fs::path(CURSIV_EXAMPLE_DIR) / "example" / "test8.smt2").string());
-  const cursiv::ParseResult r = engine().parse(src);
+  const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
   CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
   ast::LogicDoc* const doc = as<ast::LogicDoc>(r.value);
   CHECK(doc != nullptr && doc->logic != nullptr);
@@ -125,7 +125,7 @@ void reads_logic_fields() {
 void reads_general_response() {
   const std::string src = load(
       (fs::path(CURSIV_EXAMPLE_DIR) / "example" / "response1.smt2").string());
-  const auto r = engine().parse(src);
+  const auto r = engine().parse(src, cursiv::kNoCancel);
   CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
   const auto* doc = as<ast::ResponseDoc>(r.value);
   const auto* response = doc && doc->responses.size() == 1
@@ -144,7 +144,7 @@ void reads_general_response() {
 void reads_error_response() {
   const std::string src =
       load((fs::path(CURSIV_EXAMPLE_DIR) / "example" / "test11.smt2").string());
-  const cursiv::ParseResult r = engine().parse(src);
+  const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
   CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
   const auto* doc = as<ast::ResponseDoc>(r.value);
   const auto* resp = doc && doc->responses.size() == 1
@@ -155,7 +155,8 @@ void reads_error_response() {
 
 // `unsupported` is a plain symbol too; the general response is the one meant.
 void reads_unsupported_response() {
-  const cursiv::ParseResult r = engine().parse("unsupported");
+  const cursiv::ParseResult r =
+      engine().parse("unsupported", cursiv::kNoCancel);
   CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
   const auto* doc = as<ast::ResponseDoc>(r.value);
   CHECK(doc && doc->responses.size() == 1 &&
@@ -166,7 +167,8 @@ void reads_unsupported_response() {
 // bars: neither is a corpus construct, so both are exercised directly.
 void escapes() {
   const cursiv::ParseResult r =
-      engine().parse("(assert (= a |odd sym|))\n(echo \"he said \"\"hi\"\"\")");
+      engine().parse("(assert (= a |odd sym|))\n(echo \"he said \"\"hi\"\"\")",
+                     cursiv::kNoCancel);
   CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
   ast::Script* const script = as<ast::Script>(r.value);
   CHECK(script != nullptr && script->commands.size() == 2);
@@ -178,7 +180,7 @@ void escapes() {
 // A malformed document is refused, not silently recovered into something
 // plausible.
 void refuses_bad_input() {
-  const cursiv::ParseResult r = engine().parse("(assert");
+  const cursiv::ParseResult r = engine().parse("(assert", cursiv::kNoCancel);
   CHECK(!r.accepted || r.cst().recovered());
 }
 

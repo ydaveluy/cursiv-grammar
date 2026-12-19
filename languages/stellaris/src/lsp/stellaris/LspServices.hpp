@@ -9,7 +9,7 @@
 namespace stellaris {
 
 struct StellarisSharedServices : StellarisSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                 cursiv::SharedLspServices {};
 
 struct StellarisServices final
     : cursiv::LspServicesFor<StellarisCoreServices, StellarisSharedServices> {

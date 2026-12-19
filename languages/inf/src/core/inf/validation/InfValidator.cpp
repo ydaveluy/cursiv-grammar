@@ -33,11 +33,9 @@ void InfValidator::checkSection(const ast::Section& section,
 
 void register_validation_checks(InfCoreServices& services) {
   services.validator = std::make_unique<const InfValidator>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-           &InfValidator::checkDocument>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &InfValidator::checkSection>(*services.validator)});
+  services.validationRegistry->registerChecks<&InfValidator::checkDocument,
+                                              &InfValidator::checkSection>(
+      *services.validator);
 }
 
 }  // namespace inf

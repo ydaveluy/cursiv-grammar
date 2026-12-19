@@ -1,19 +1,20 @@
 #pragma once
-#include "cursiv/ValidationHelper.hpp"
-#include "properties/ast.hpp"
 #include <cstdio>
 #include <map>
 #include <string>
 #include <string_view>
+
+#include "cursiv/ValidationHelper.hpp"
+#include "properties/ast.hpp"
 namespace value_regressions {
 struct Case {
-  const char *name;
+  const char* name;
   std::string_view source;
   std::map<std::string, std::string> values;
   std::size_t count;
   bool invalid;
 };
-inline int run(const auto &language) {
+inline int run(const auto& language) {
   int failures = 0;
   const Case cases[] = {
       {"empty", "", {}, 0, false},
@@ -107,9 +108,17 @@ inline int run(const auto &language) {
       {"OpenJDK eof-slash.properties", "\\", {{"", ""}}, 1, false},
       {"OpenJDK eof-slash_lf.properties", "\\\n", {{"", ""}}, 1, false},
       {"OpenJDK eof-slash_crlf.properties", "\\\r\n", {}, 0, false},
-      {"continued CRLF before a key", "\\\r\n  key=value", {{"key", "value"}}, 1, false},
+      {"continued CRLF before a key",
+       "\\\r\n  key=value",
+       {{"key", "value"}},
+       1,
+       false},
       {"empty continued lines ending in CRLF", "\\\n\\\r\n", {}, 0, false},
-      {"empty continued lines ending in LF", "\\\r\n\\\n", {{"", ""}}, 1, false},
+      {"empty continued lines ending in LF",
+       "\\\r\n\\\n",
+       {{"", ""}},
+       1,
+       false},
       {"OpenJDK eof-slash_cr.properties", "\\\r", {{"", ""}}, 1, false},
       {"OpenJDK eof-slash_lf_space.properties", "\\\n ", {}, 0, false},
       {"OpenJDK eof-slash_crlf_space.properties", "\\\r\n ", {}, 0, false},
@@ -133,21 +142,21 @@ inline int run(const auto &language) {
        false},
       {"OpenJDK eof-only_space.properties", " \t\f", {}, 0, false},
   };
-  for (const auto &c : cases) {
-    const auto r = language.language.parser->parse(c.source);
-    const auto *doc = r.template valueAs<properties::ast::Document>();
+  for (const auto& c : cases) {
+    const auto r = language.language.parser->parse(c.source, cursiv::kNoCancel);
+    const auto* doc = r.template valueAs<properties::ast::Document>();
     bool good =
         r.accepted && !r.cst().recovered() && r.diagnostics.empty() && doc;
     std::map<std::string, std::string> values;
     std::size_t entries = 0;
     if (doc)
-      for (const auto &row : doc->rows) {
+      for (const auto& row : doc->rows) {
         std::visit(
-            [&](const auto *node) {
+            [&](const auto* node) {
               good = good && node && node->parent == doc;
             },
             row);
-        if (const auto *entry = std::get_if<properties::ast::Entry *>(&row);
+        if (const auto* entry = std::get_if<properties::ast::Entry*>(&row);
             entry && *entry) {
           ++entries;
           values[std::string((*entry)->key)] =
@@ -158,7 +167,7 @@ inline int run(const auto &language) {
     const auto validation = cursiv::test::validationHelper(
         language.language, std::string(c.source));
     std::size_t errors = 0, warnings = 0;
-    for (const auto &diagnostic : validation.diagnostics) {
+    for (const auto& diagnostic : validation.diagnostics) {
       errors += diagnostic.severity == cursiv::DiagnosticSeverity::Error;
       warnings += diagnostic.severity == cursiv::DiagnosticSeverity::Warning;
       if (diagnostic.severity == cursiv::DiagnosticSeverity::Error)
@@ -178,4 +187,4 @@ inline int run(const auto &language) {
   }
   return failures;
 }
-} // namespace value_regressions
+}  // namespace value_regressions

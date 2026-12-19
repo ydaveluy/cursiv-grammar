@@ -3,9 +3,9 @@
 // opening one, as CLU requires.
 #pragma once
 
+#include "clu/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "clu/ast.hpp"
 
 namespace clu {
 

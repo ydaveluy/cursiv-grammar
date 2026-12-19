@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "trapc/CoreServices.hpp"
-#include "trapc/validation/TrapcValidator.hpp"
 #include "trapc/generated/Trapc/Module.hpp"
+#include "trapc/validation/TrapcValidator.hpp"
 
 namespace trapc {
 

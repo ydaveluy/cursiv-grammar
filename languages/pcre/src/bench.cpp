@@ -5,7 +5,6 @@
 #include "pcre/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::bench::runLanguage<
-      pcre::PcreSharedServices,
-      pcre::register_lsp_services>(argc, argv);
+  return cursiv::bench::runLanguage<pcre::PcreSharedServices,
+                                    pcre::register_lsp_services>(argc, argv);
 }

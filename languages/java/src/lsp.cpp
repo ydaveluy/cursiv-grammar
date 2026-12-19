@@ -5,7 +5,6 @@
 #include "java/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      java::JavaSharedServices>(
+  return cursiv::runLanguageServerMain<java::JavaSharedServices>(
       argc, argv, "java-lsp", &java::register_lsp_services);
 }

@@ -22,7 +22,8 @@ struct Host : cursiv::Extends<cursiv::AstNode> {
     const auto colon = text.rfind(':');
     const auto bracket = text.rfind(']');
     if (colon == string_view::npos ||
-        (bracket != string_view::npos && colon < bracket)) return {};
+        (bracket != string_view::npos && colon < bracket))
+      return {};
     return text.substr(colon + 1);
   }
   string_view name() const {
@@ -57,7 +58,9 @@ struct Url : cursiv::Extends<cursiv::AstNode> {
   vector<SearchParameter*> query;
   string_view frag;
 
-  optional<string_view> port() const { return host ? host->port() : optional<string_view>{}; }
+  optional<string_view> port() const {
+    return host ? host->port() : optional<string_view>{};
+  }
 };
 
 }  // namespace url::ast

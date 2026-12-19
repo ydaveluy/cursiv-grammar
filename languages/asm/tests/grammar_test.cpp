@@ -13,9 +13,9 @@
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
+#include "lexical_names.hpp"
 #include "nasm/CoreServices.hpp"
 #include "nasm/ast.hpp"
-#include "lexical_names.hpp"
 
 namespace {
 
@@ -46,7 +46,8 @@ bool check_hello_values(const auto& language,
   const std::string text((std::istreambuf_iterator<char>(file)),
                          std::istreambuf_iterator<char>());
 
-  const cursiv::ParseResult result = language.language.parser->parse(text);
+  const cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   const ast::Program* const program = as<ast::Program>(result.value);
   if (program == nullptr) {
     fail(path, "the parse built no Program");
@@ -98,8 +99,7 @@ bool check_hello_values(const auto& language,
 // shape can be asserted as one string.
 std::string render(const cursiv::AstNode* n) {
   if (const ast::BinaryExpr* const b = as<ast::BinaryExpr>(n); b != nullptr)
-    return "(" + render(b->left) + std::string(b->op) + render(b->right) +
-           ")";
+    return "(" + render(b->left) + std::string(b->op) + render(b->right) + ")";
   if (const ast::IntegerLit* const i = as<ast::IntegerLit>(n); i != nullptr)
     return std::string(i->text);
   return "?";
@@ -120,7 +120,8 @@ bool check_precedence(const auto& language,
   const std::string text((std::istreambuf_iterator<char>(file)),
                          std::istreambuf_iterator<char>());
 
-  const cursiv::ParseResult result = language.language.parser->parse(text);
+  const cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   const ast::Program* const program = as<ast::Program>(result.value);
   if (program == nullptr) {
     fail(path, "the parse built no Program");
@@ -163,8 +164,7 @@ bool check_precedence(const auto& language,
     }
     if (it->second != p.want) {
       std::fprintf(stderr, "nasm: %s: %s: got %s want %s\n",
-                   path.string().c_str(), p.label, it->second.c_str(),
-                   p.want);
+                   path.string().c_str(), p.label, it->second.c_str(), p.want);
       ok = false;
     }
   }
@@ -175,7 +175,8 @@ bool check_precedence(const auto& language,
 // `?foo` stays a name.
 bool check_reserve_marker(const auto& language) {
   const std::string text = "hole: db ?\nlst: dd 1, ?, 2\nnm: dd ?foo\n";
-  const cursiv::ParseResult result = language.language.parser->parse(text);
+  const cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   const ast::Program* const program = as<ast::Program>(result.value);
   if (result.cst().recovered() || !result.diagnostics.empty() ||
       program == nullptr || program->lines.size() != 3) {
@@ -184,7 +185,8 @@ bool check_reserve_marker(const auto& language) {
   }
   const auto atom_of = [&](std::size_t line,
                            std::size_t value) -> const cursiv::AstNode* {
-    const ast::DataDecl* const dd = as<ast::DataDecl>(program->lines[line]->stmt);
+    const ast::DataDecl* const dd =
+        as<ast::DataDecl>(program->lines[line]->stmt);
     return dd != nullptr && value < dd->values.size() ? dd->values[value]->atom
                                                       : nullptr;
   };
@@ -199,62 +201,72 @@ bool check_reserve_marker(const auto& language) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      nasm::NasmCoreServices, nasm::NasmSharedCoreServices,
-      nasm::install_core_module>();
+  const auto language = cursiv::createLanguage<nasm::NasmCoreServices,
+                                               nasm::NasmSharedCoreServices,
+                                               nasm::install_core_module>();
   if (!nasm_lexical::run(language.language)) return 1;
   {
-    const auto result = language.language.parser->parse("dq 18446744073709551615123456\n");
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty()) return 1;
+    const auto result = language.language.parser->parse(
+        "dq 18446744073709551615123456\n", cursiv::kNoCancel);
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty())
+      return 1;
     bool exact = false;
     for (const auto* node : result.nodes())
-      if (const auto* number = cursiv::ast_cast<nasm::ast::IntegerLit>(node)) exact |= number->text == "18446744073709551615123456";
+      if (const auto* number = cursiv::ast_cast<nasm::ast::IntegerLit>(node))
+        exact |= number->text == "18446744073709551615123456";
     if (!exact) return 1;
-    const auto valid = cursiv::test::validationHelper(language.language,
-        "first:\n.loop:\n nop\nsecond:\n.loop:\n nop\n");
-    const auto invalid = cursiv::test::validationHelper(language.language,
-        "first:\n.loop:\n.loop:\n nop\n");
+    const auto valid = cursiv::test::validationHelper(
+        language.language, "first:\n.loop:\n nop\nsecond:\n.loop:\n nop\n");
+    const auto invalid = cursiv::test::validationHelper(
+        language.language, "first:\n.loop:\n.loop:\n nop\n");
     if (!valid.diagnostics.empty() || invalid.diagnostics.size() != 2) return 1;
   }
 
-
   // Fresh NASM 2.16.01 oracle cases: constant-expression operands and
   // real spellings are independent of the host's floating-point formats.
-  for (const char* text : {"db 1 ? 2+3 : 4\n", "x equ 3\ndb 1 ? x : 4\n",
-                           "db 1 ? 0 ? 2 : 3 : 4\n", "resb 2+3\n",
-                           "db 1b,1h,0AFh\n", "[bits 64]\nnop\n", "nop"}) {
-    const auto result = language.language.parser->parse(text);
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty()) {
-      std::fprintf(stderr, "nasm: native expression or line form rejected: %s\n", text);
+  for (const char* text :
+       {"db 1 ? 2+3 : 4\n", "x equ 3\ndb 1 ? x : 4\n", "db 1 ? 0 ? 2 : 3 : 4\n",
+        "resb 2+3\n", "db 1b,1h,0AFh\n", "[bits 64]\nnop\n", "nop"}) {
+    const auto result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty()) {
+      std::fprintf(stderr,
+                   "nasm: native expression or line form rejected: %s\n", text);
       return 1;
     }
   }
-  for (const char* literal : {"1.", "1.e+10", "1.222_222", "1.e+4000",
-                              "0x1p+2", "0x1.8p+2", "0x1p-2",
-                              "0b1.1p+2", "0o1.4p+2"}) {
+  for (const char* literal : {"1.", "1.e+10", "1.222_222", "1.e+4000", "0x1p+2",
+                              "0x1.8p+2", "0x1p-2", "0b1.1p+2", "0o1.4p+2"}) {
     const std::string text = std::string("do ") + literal + "\n";
-    const auto result = language.language.parser->parse(text);
+    const auto result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     unsigned exact = 0;
     for (const auto* node : result.nodes())
       if (const auto* f = cursiv::ast_cast<ast::FloatLit>(node)) {
         if (f->text != literal) return 1;
         ++exact;
       }
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty() || exact != 1) {
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty() || exact != 1) {
       std::fprintf(stderr, "nasm: native real spelling lost: %s\n", literal);
       return 1;
     }
   }
   {
-    const auto result = language.language.parser->parse("db 1 ? 2+3 : 4\nresb 2+3\n");
+    const auto result = language.language.parser->parse(
+        "db 1 ? 2+3 : 4\nresb 2+3\n", cursiv::kNoCancel);
     const ast::ConditionalExpr* ternary = nullptr;
     const ast::ReserveDecl* reserve = nullptr;
     for (const auto* node : result.nodes()) {
-      if (const auto* t = cursiv::ast_cast<ast::ConditionalExpr>(node)) ternary = t;
+      if (const auto* t = cursiv::ast_cast<ast::ConditionalExpr>(node))
+        ternary = t;
       if (const auto* r = cursiv::ast_cast<ast::ReserveDecl>(node)) reserve = r;
     }
-    if (!ternary || !as<ast::BinaryExpr>(ternary->then_) ||
-        !reserve || !as<ast::BinaryExpr>(reserve->count)) return 1;
+    if (!ternary || !as<ast::BinaryExpr>(ternary->then_) || !reserve ||
+        !as<ast::BinaryExpr>(reserve->count))
+      return 1;
   }
 
   const std::filesystem::path example_dir = CURSIV_EXAMPLE_DIR;
@@ -274,7 +286,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) {
       fail(path, "the parse was recovered");
       ++failures;
@@ -306,7 +319,7 @@ int main() {
   // bare form). Never counted in `total`: only `example/` is the corpus.
   int testDocs = 0;
   for (const auto& entry :
-      std::filesystem::directory_iterator(CURSIV_TEST_DIR)) {
+       std::filesystem::directory_iterator(CURSIV_TEST_DIR)) {
     if (!entry.is_regular_file()) continue;
     ++testDocs;
     const std::filesystem::path path = entry.path();
@@ -319,7 +332,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) {
       fail(path, "the parse was recovered");
       ++failures;
@@ -342,6 +356,6 @@ int main() {
 
   if (failures > 0) return 1;
   std::printf("nasm: %d example(s), %d test document(s) parse\n", total,
-             testDocs);
+              testDocs);
   return 0;
 }

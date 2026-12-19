@@ -8,8 +8,7 @@
 
 namespace wat {
 
-struct WatSharedServices : WatSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct WatSharedServices : WatSharedCoreServices, cursiv::SharedLspServices {};
 
 struct WatServices final
     : cursiv::LspServicesFor<WatCoreServices, WatSharedServices> {

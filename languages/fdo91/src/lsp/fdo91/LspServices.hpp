@@ -9,7 +9,7 @@
 namespace fdo91 {
 
 struct Fdo91SharedServices : Fdo91SharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct Fdo91Services final
     : cursiv::LspServicesFor<Fdo91CoreServices, Fdo91SharedServices> {

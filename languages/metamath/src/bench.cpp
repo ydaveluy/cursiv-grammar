@@ -5,7 +5,7 @@
 #include "metamath/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::bench::runLanguage<
-      metamath::MetamathSharedServices,
-      metamath::register_lsp_services>(argc, argv);
+  return cursiv::bench::runLanguage<metamath::MetamathSharedServices,
+                                    metamath::register_lsp_services>(argc,
+                                                                     argv);
 }

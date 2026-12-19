@@ -9,10 +9,11 @@
 namespace romannumerals {
 
 struct RomannumeralsSharedServices : RomannumeralsSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                     cursiv::SharedLspServices {};
 
 struct RomannumeralsServices final
-    : cursiv::LspServicesFor<RomannumeralsCoreServices, RomannumeralsSharedServices> {
+    : cursiv::LspServicesFor<RomannumeralsCoreServices,
+                             RomannumeralsSharedServices> {
   using LspServicesFor::LspServicesFor;
 };
 

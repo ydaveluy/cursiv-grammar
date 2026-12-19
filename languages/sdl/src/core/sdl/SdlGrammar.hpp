@@ -1,13 +1,13 @@
 // The sdl language: its grammar.
 #pragma once
 
-#include <cstdint>
 #include <bit>
+#include <charconv>
+#include <cstdint>
 #include <span>
+#include <string>
 #include <string_view>
 #include <system_error>
-#include <charconv>
-#include <string>
 
 #include "cursiv/grammar/GrammarSpec.hpp"
 #include "sdl/ast.hpp"
@@ -30,34 +30,43 @@ inline constexpr auto unescape = [](std::string_view t) -> std::string {
 
 inline constexpr auto decimal_value = [](std::string_view text) {
   std::int32_t value = 0;
-  const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+  const auto [end, error] =
+      std::from_chars(text.data(), text.data() + text.size(), value);
   if (error != std::errc{} || end != text.data() + text.size())
-    return cursiv::ConversionResult<std::int64_t>::err("decimal literal out of longword range");
+    return cursiv::ConversionResult<std::int64_t>::err(
+        "decimal literal out of longword range");
   return cursiv::ConversionResult<std::int64_t>::ok(value);
 };
 
 inline constexpr auto hex_value = [](std::string_view t) {
   std::uint32_t v = 0;
-  const auto [p, ec] = std::from_chars(t.data() + 2, t.data() + t.size(), v, 16);
+  const auto [p, ec] =
+      std::from_chars(t.data() + 2, t.data() + t.size(), v, 16);
   if (ec != std::errc{} || p != t.data() + t.size())
-    return cursiv::ConversionResult<std::int64_t>::err("hex literal out of range");
-  return cursiv::ConversionResult<std::int64_t>::ok(std::bit_cast<std::int32_t>(v));
+    return cursiv::ConversionResult<std::int64_t>::err(
+        "hex literal out of range");
+  return cursiv::ConversionResult<std::int64_t>::ok(
+      std::bit_cast<std::int32_t>(v));
 };
 
 inline constexpr auto octal_value = [](std::string_view t) {
   std::uint32_t v = 0;
   const auto [p, ec] = std::from_chars(t.data() + 2, t.data() + t.size(), v, 8);
   if (ec != std::errc{} || p != t.data() + t.size())
-    return cursiv::ConversionResult<std::int64_t>::err("octal literal out of range");
-  return cursiv::ConversionResult<std::int64_t>::ok(std::bit_cast<std::int32_t>(v));
+    return cursiv::ConversionResult<std::int64_t>::err(
+        "octal literal out of range");
+  return cursiv::ConversionResult<std::int64_t>::ok(
+      std::bit_cast<std::int32_t>(v));
 };
 
 inline constexpr auto binary_value = [](std::string_view t) {
   std::uint32_t v = 0;
   const auto [p, ec] = std::from_chars(t.data() + 2, t.data() + t.size(), v, 2);
   if (ec != std::errc{} || p != t.data() + t.size())
-    return cursiv::ConversionResult<std::int64_t>::err("binary literal out of range");
-  return cursiv::ConversionResult<std::int64_t>::ok(std::bit_cast<std::int32_t>(v));
+    return cursiv::ConversionResult<std::int64_t>::err(
+        "binary literal out of range");
+  return cursiv::ConversionResult<std::int64_t>::ok(
+      std::bit_cast<std::int32_t>(v));
 };
 
 // The lexer takes the following character verbatim; PUSHTERM uses rank().
@@ -77,29 +86,37 @@ struct Sdl : cursiv::GrammarSpec {
   struct COMMENT : terminal<lit<"/*"> + many(cr<R"(^\r\n)">)> {};
 
   static constexpr auto Reserved =
-      ikw<"AGGREGATE"> | ikw<"CONSTANT"> | ikw<"END"> | ikw<"END_MODULE"> | ikw<"ENTRY"> |
-      ikw<"ITEM"> | ikw<"MODULE"> | ikw<"EQUALS"> | ikw<"STRING"> | ikw<"COMMON"> |
-      ikw<"DIMENSION"> | ikw<"PREFIX"> | ikw<"TAG"> | ikw<"INCREMENT"> | ikw<"PARAMETER"> |
-      ikw<"RETURNS"> | ikw<"VALUE"> | ikw<"GLOBAL"> | ikw<"VARIABLE"> | ikw<"ADDRESS"> |
-      ikw<"BOOLEAN"> | ikw<"BYTE"> | ikw<"CHARACTER"> | ikw<"DECIMAL"> | ikw<"D_FLOATING"> |
-      ikw<"F_FLOATING"> | ikw<"G_FLOATING"> | ikw<"H_FLOATING"> | ikw<"LONGWORD"> | ikw<"OCTAWORD"> |
-      ikw<"QUADWORD"> | ikw<"BITFIELD"> | ikw<"WORD"> | ikw<"STRUCTURE"> | ikw<"UNION"> |
-      ikw<"ANY"> | ikw<"LENGTH"> | ikw<"MASK"> | ikw<"PRECISION"> | ikw<"UNSIGNED"> |
-      ikw<"VARYING"> | ikw<"ORIGIN"> | ikw<"DESCRIPTOR"> | ikw<"RTL_STR_DESC"> | ikw<"COMPLEX"> |
-      ikw<"COUNTER"> | ikw<"IN"> | ikw<"OUT"> | ikw<"LIST"> | ikw<"NAMED"> |
-      ikw<"IDENT"> | ikw<"BASED"> | ikw<"FILL"> | ikw<"ALIAS"> | ikw<"DEFAULT"> |
-      ikw<"REFERENCE"> | ikw<"LINKAGE"> | ikw<"INCLUDE"> | ikw<"OPTIONAL"> | ikw<"SIGNED"> |
-      ikw<"MARKER"> | ikw<"TYPENAME"> | ikw<"TYPEDEF"> | ikw<"VOID"> | ikw<"SIZEOF"> |
-      ikw<"DECLARE"> | ikw<"IFLANGUAGE"> | ikw<"END_IFLANGUAGE"> | ikw<"LITERAL"> | ikw<"END_LITERAL"> |
-      ikw<"READ"> | ikw<"INTEGER"> | ikw<"IFSYMBOL"> | ikw<"END_IFSYMBOL"> | ikw<"HARDWARE_ADDRESS"> |
-      ikw<"HARDWARE_INTEGER"> | ikw<"POINTER_HW"> | ikw<"POINTER_LONG"> | ikw<"POINTER"> | ikw<"POINTER_QUAD"> |
-      ikw<"INTEGER_BYTE"> | ikw<"INTEGER_WORD"> | ikw<"INTEGER_LONG"> | ikw<"INTEGER_QUAD"> | ikw<"INTEGER_HW"> |
-      ikw<"ALIGN"> | ikw<"NOALIGN"> | ikw<"BASEALIGN"> | ikw<"ELSE"> | ikw<"ELSE_IFSYMBOL"> |
+      ikw<"AGGREGATE"> | ikw<"CONSTANT"> | ikw<"END"> | ikw<"END_MODULE"> |
+      ikw<"ENTRY"> | ikw<"ITEM"> | ikw<"MODULE"> | ikw<"EQUALS"> |
+      ikw<"STRING"> | ikw<"COMMON"> | ikw<"DIMENSION"> | ikw<"PREFIX"> |
+      ikw<"TAG"> | ikw<"INCREMENT"> | ikw<"PARAMETER"> | ikw<"RETURNS"> |
+      ikw<"VALUE"> | ikw<"GLOBAL"> | ikw<"VARIABLE"> | ikw<"ADDRESS"> |
+      ikw<"BOOLEAN"> | ikw<"BYTE"> | ikw<"CHARACTER"> | ikw<"DECIMAL"> |
+      ikw<"D_FLOATING"> | ikw<"F_FLOATING"> | ikw<"G_FLOATING"> |
+      ikw<"H_FLOATING"> | ikw<"LONGWORD"> | ikw<"OCTAWORD"> | ikw<"QUADWORD"> |
+      ikw<"BITFIELD"> | ikw<"WORD"> | ikw<"STRUCTURE"> | ikw<"UNION"> |
+      ikw<"ANY"> | ikw<"LENGTH"> | ikw<"MASK"> | ikw<"PRECISION"> |
+      ikw<"UNSIGNED"> | ikw<"VARYING"> | ikw<"ORIGIN"> | ikw<"DESCRIPTOR"> |
+      ikw<"RTL_STR_DESC"> | ikw<"COMPLEX"> | ikw<"COUNTER"> | ikw<"IN"> |
+      ikw<"OUT"> | ikw<"LIST"> | ikw<"NAMED"> | ikw<"IDENT"> | ikw<"BASED"> |
+      ikw<"FILL"> | ikw<"ALIAS"> | ikw<"DEFAULT"> | ikw<"REFERENCE"> |
+      ikw<"LINKAGE"> | ikw<"INCLUDE"> | ikw<"OPTIONAL"> | ikw<"SIGNED"> |
+      ikw<"MARKER"> | ikw<"TYPENAME"> | ikw<"TYPEDEF"> | ikw<"VOID"> |
+      ikw<"SIZEOF"> | ikw<"DECLARE"> | ikw<"IFLANGUAGE"> |
+      ikw<"END_IFLANGUAGE"> | ikw<"LITERAL"> | ikw<"END_LITERAL"> |
+      ikw<"READ"> | ikw<"INTEGER"> | ikw<"IFSYMBOL"> | ikw<"END_IFSYMBOL"> |
+      ikw<"HARDWARE_ADDRESS"> | ikw<"HARDWARE_INTEGER"> | ikw<"POINTER_HW"> |
+      ikw<"POINTER_LONG"> | ikw<"POINTER"> | ikw<"POINTER_QUAD"> |
+      ikw<"INTEGER_BYTE"> | ikw<"INTEGER_WORD"> | ikw<"INTEGER_LONG"> |
+      ikw<"INTEGER_QUAD"> | ikw<"INTEGER_HW"> | ikw<"ALIGN"> | ikw<"NOALIGN"> |
+      ikw<"BASEALIGN"> | ikw<"ELSE"> | ikw<"ELSE_IFSYMBOL"> |
       ikw<"ELSE_IFLANGUAGE">;
-  struct NAME : terminal<!Reserved + cr<"a-zA-Z$_"> + many(cr<"a-zA-Z0-9$_">)> {};
+  struct NAME : terminal<!Reserved + cr<"a-zA-Z$_"> + many(cr<"a-zA-Z0-9$_">)> {
+  };
   struct LOCAL_NAME : terminal<lit<"#"> + some(cr<"a-zA-Z0-9$_">)> {};
   struct STRING_LITERAL
-      : terminal<as<unescape>(lit<"\""> + many(lit<"\"\""> | cr<R"(^")">) + lit<"\"">)> {};
+      : terminal<as<unescape>(lit<"\""> + many(lit<"\"\""> | cr<R"(^")">) +
+                              lit<"\"">)> {};
 
   struct INTEGER_NUMBER : terminal<as<decimal_value>(some(cr<"0-9">))> {};
   struct HEX_NUMBER
@@ -128,21 +145,26 @@ struct Sdl : cursiv::GrammarSpec {
   static constexpr auto DataOrUserType = ref<PrimitiveType> | ref<NamedType>;
 
   static constexpr auto SignOption =
-      option(append<&ast::PrimitiveType::modifiers>(as<ast::Modifier::signed_>(ikw<"SIGNED">)) |
-             append<&ast::PrimitiveType::modifiers>(as<ast::Modifier::unsigned_>(ikw<"UNSIGNED">)));
+      option(append<&ast::PrimitiveType::modifiers>(
+                 as<ast::Modifier::signed_>(ikw<"SIGNED">)) |
+             append<&ast::PrimitiveType::modifiers>(
+                 as<ast::Modifier::unsigned_>(ikw<"UNSIGNED">)));
   static constexpr auto ComplexOption =
       option(flag<&ast::PrimitiveType::complex_>(ikw<"COMPLEX">));
   static constexpr auto VieldFlags =
-      append<&ast::PrimitiveType::modifiers>(as<ast::Modifier::mask_>(ikw<"MASK">)) |
-      append<&ast::PrimitiveType::modifiers>(as<ast::Modifier::signed_>(ikw<"SIGNED">)) |
-      append<&ast::PrimitiveType::modifiers>(as<ast::Modifier::unsigned_>(ikw<"UNSIGNED">));
+      append<&ast::PrimitiveType::modifiers>(
+          as<ast::Modifier::mask_>(ikw<"MASK">)) |
+      append<&ast::PrimitiveType::modifiers>(
+          as<ast::Modifier::signed_>(ikw<"SIGNED">)) |
+      append<&ast::PrimitiveType::modifiers>(
+          as<ast::Modifier::unsigned_>(ikw<"UNSIGNED">));
   static constexpr auto VieldOptions =
       many(VieldFlags) +
       option(ikw<"LENGTH"> +
              assign<&ast::PrimitiveType::length>(ref<Expression>) +
              many(VieldFlags));
-  static constexpr auto CharVarying =
-      append<&ast::PrimitiveType::modifiers>(as<ast::Modifier::varying_>(ikw<"VARYING">));
+  static constexpr auto CharVarying = append<&ast::PrimitiveType::modifiers>(
+      as<ast::Modifier::varying_>(ikw<"VARYING">));
   static constexpr auto CharOptions =
       many(CharVarying) +
       option(ikw<"LENGTH"> +
@@ -150,19 +172,19 @@ struct Sdl : cursiv::GrammarSpec {
               assign<&ast::PrimitiveType::length>(ref<Expression>)) +
              many(CharVarying));
 
-  static constexpr auto EntryOptionsBody =
-      many((ikw<"PARAMETER"> + lit<"("> +
-            some(append<&ast::EntryOpts::params>(ref<Param>), lit<",">) +
-            lit<")">) |
-           (ikw<"RETURNS"> +
-            (append<&ast::EntryOpts::modifiers>(as<ast::Modifier::returnVoid>(ikw<"VOID">)) |
-             append<&ast::EntryOpts::returnTypes>(DataOrUserType)) +
-            option(ikw<"NAMED"> +
-                   append<&ast::EntryOpts::returnNames>(NameStr))) |
-           append<&ast::EntryOpts::modifiers>(as<ast::Modifier::variable_>(ikw<"VARIABLE">)) |
-           (ikw<"TYPENAME"> + append<&ast::EntryOpts::typeNames>(NameStr)) |
-           (ikw<"ALIAS"> + append<&ast::EntryOpts::aliases>(NameStr)) |
-           (ikw<"LINKAGE"> + append<&ast::EntryOpts::linkages>(NameStr)));
+  static constexpr auto EntryOptionsBody = many(
+      (ikw<"PARAMETER"> + lit<"("> +
+       some(append<&ast::EntryOpts::params>(ref<Param>), lit<",">) + lit<")">) |
+      (ikw<"RETURNS"> +
+       (append<&ast::EntryOpts::modifiers>(
+            as<ast::Modifier::returnVoid>(ikw<"VOID">)) |
+        append<&ast::EntryOpts::returnTypes>(DataOrUserType)) +
+       option(ikw<"NAMED"> + append<&ast::EntryOpts::returnNames>(NameStr))) |
+      append<&ast::EntryOpts::modifiers>(
+          as<ast::Modifier::variable_>(ikw<"VARIABLE">)) |
+      (ikw<"TYPENAME"> + append<&ast::EntryOpts::typeNames>(NameStr)) |
+      (ikw<"ALIAS"> + append<&ast::EntryOpts::aliases>(NameStr)) |
+      (ikw<"LINKAGE"> + append<&ast::EntryOpts::linkages>(NameStr)));
 
   static constexpr auto ObjectOption = option(
       lit<"("> +
@@ -177,9 +199,10 @@ struct Sdl : cursiv::GrammarSpec {
 
   // --- Expressions ---
 
-
-  static constexpr auto MulLvl = as<ast::BinOp::multiply>(lit<"*">) | as<ast::BinOp::divide>(lit<"/">);
-  static constexpr auto AddLvl = as<ast::BinOp::add>(lit<"+">) | as<ast::BinOp::subtract>(lit<"-">);
+  static constexpr auto MulLvl =
+      as<ast::BinOp::multiply>(lit<"*">) | as<ast::BinOp::divide>(lit<"/">);
+  static constexpr auto AddLvl =
+      as<ast::BinOp::add>(lit<"+">) | as<ast::BinOp::subtract>(lit<"-">);
   static constexpr auto AtLvl = as<ast::BinOp::at>(lit<"@">);
   static constexpr auto BangLvl = as<ast::BinOp::bang>(lit<"!">);
   static constexpr auto AmpLvl = as<ast::BinOp::amp>(lit<"&">);
@@ -190,25 +213,23 @@ struct Sdl : cursiv::GrammarSpec {
             ref<BINARY_NUMBER> | ref<ASCII_VALUE>)> {};
   struct LocalRef : rule<assign<&ast::LocalRef::name>(ref<LOCAL_NAME>)> {};
   struct NameRef : rule<assign<&ast::NameRef::name>(ref<NAME>)> {};
-  struct StringRef : rule<assign<&ast::StringRef::text>(ref<STRING_LITERAL>)> {};
-  struct LocationRef
-      : rule<assign<&ast::LocationRef::symbol>(lit<"."> | lit<"^"> | lit<":">)> {};
+  struct StringRef : rule<assign<&ast::StringRef::text>(ref<STRING_LITERAL>)> {
+  };
+  struct LocationRef : rule<assign<&ast::LocationRef::symbol>(
+                           lit<"."> | lit<"^"> | lit<":">)> {};
 
   struct Primary
-      : rule<ref<NumberLit> | ref<LocalRef> | ref<NameRef> |
-             ref<StringRef> | ref<LocationRef> |
-             (lit<"("> + ref<Expression> + lit<")">)> {};
+      : rule<ref<NumberLit> | ref<LocalRef> | ref<NameRef> | ref<StringRef> |
+             ref<LocationRef> | (lit<"("> + ref<Expression> + lit<")">)> {};
 
-  struct Unary
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(lit<"+"> | lit<"-">) +
-                 assign<&ast::UnaryExpr::operand>(ref<Primary>)) |
-             ref<Primary>> {};
+  struct Unary : rule<create<ast::UnaryExpr>(
+                          assign<&ast::UnaryExpr::op>(lit<"+"> | lit<"-">) +
+                          assign<&ast::UnaryExpr::operand>(ref<Primary>)) |
+                      ref<Primary>> {};
 
-  struct Expression
-      : infix<Unary, ast::BinaryExpr,
-              levels(left(MulLvl), left(AddLvl), left(AtLvl), left(BangLvl),
-                     left(AmpLvl))> {};
+  struct Expression : infix<Unary, ast::BinaryExpr,
+                            levels(left(MulLvl), left(AddLvl), left(AtLvl),
+                                   left(BangLvl), left(AmpLvl))> {};
 
   struct DimExpr
       : rule<create<ast::DimSpec>(
@@ -227,19 +248,27 @@ struct Sdl : cursiv::GrammarSpec {
       : rule<create<ast::Param>(
             (flag<&ast::Param::any_>(ikw<"ANY">) |
              assign<&ast::Param::type>(DataOrUserType)) +
-            many(append<&ast::Param::modifiers>(as<ast::Modifier::value_>(ikw<"VALUE">)) |
-                 append<&ast::Param::modifiers>(as<ast::Modifier::descriptor_>(ikw<"DESCRIPTOR">)) |
-                 append<&ast::Param::modifiers>(as<ast::Modifier::rtlStrDesc_>(ikw<"RTL_STR_DESC">)) |
+            many(append<&ast::Param::modifiers>(
+                     as<ast::Modifier::value_>(ikw<"VALUE">)) |
+                 append<&ast::Param::modifiers>(
+                     as<ast::Modifier::descriptor_>(ikw<"DESCRIPTOR">)) |
+                 append<&ast::Param::modifiers>(
+                     as<ast::Modifier::rtlStrDesc_>(ikw<"RTL_STR_DESC">)) |
                  (ikw<"DIMENSION"> +
                   append<&ast::Param::dimensions>(ref<DimExpr>)) |
-                 append<&ast::Param::modifiers>(as<ast::Modifier::in_>(ikw<"IN">)) |
-                 append<&ast::Param::modifiers>(as<ast::Modifier::out_>(ikw<"OUT">)) |
-                 append<&ast::Param::modifiers>(as<ast::Modifier::list_>(ikw<"LIST">)) |
+                 append<&ast::Param::modifiers>(
+                     as<ast::Modifier::in_>(ikw<"IN">)) |
+                 append<&ast::Param::modifiers>(
+                     as<ast::Modifier::out_>(ikw<"OUT">)) |
+                 append<&ast::Param::modifiers>(
+                     as<ast::Modifier::list_>(ikw<"LIST">)) |
                  (ikw<"NAMED"> + append<&ast::Param::named>(NameStr)) |
                  (ikw<"DEFAULT"> +
                   append<&ast::Param::defaults>(ref<Expression>)) |
-                 append<&ast::Param::modifiers>(as<ast::Modifier::optional_>(ikw<"OPTIONAL">)) |
-                 append<&ast::Param::modifiers>(as<ast::Modifier::reference_>(ikw<"REFERENCE">)) |
+                 append<&ast::Param::modifiers>(
+                     as<ast::Modifier::optional_>(ikw<"OPTIONAL">)) |
+                 append<&ast::Param::modifiers>(
+                     as<ast::Modifier::reference_>(ikw<"REFERENCE">)) |
                  (ikw<"TYPENAME"> +
                   append<&ast::Param::typeNames>(NameStr))))> {};
 
@@ -250,21 +279,28 @@ struct Sdl : cursiv::GrammarSpec {
       ikw<"OCTAWORD"> | ikw<"INTEGER_BYTE"> | ikw<"INTEGER_WORD"> |
       ikw<"INTEGER_LONG"> | ikw<"INTEGER_QUAD"> | ikw<"INTEGER_HW"> |
       ikw<"INTEGER"> | ikw<"HARDWARE_INTEGER">;
-  static constexpr auto FloatingKeyword =
-      ikw<"F_FLOATING"> | ikw<"D_FLOATING"> | ikw<"G_FLOATING"> | ikw<"H_FLOATING">;
+  static constexpr auto FloatingKeyword = ikw<"F_FLOATING"> |
+                                          ikw<"D_FLOATING"> |
+                                          ikw<"G_FLOATING"> | ikw<"H_FLOATING">;
   static constexpr auto ObjectKeyword =
       ikw<"ADDRESS"> | ikw<"POINTER"> | ikw<"POINTER_LONG"> |
       ikw<"POINTER_QUAD"> | ikw<"POINTER_HW"> | ikw<"HARDWARE_ADDRESS">;
   struct PrimitiveType
       : rule<create<ast::PrimitiveType>(
             (assign<&ast::PrimitiveType::keyword>(SignedKeyword) + SignOption) |
-            (assign<&ast::PrimitiveType::keyword>(FloatingKeyword) + ComplexOption) |
-            (assign<&ast::PrimitiveType::keyword>(ObjectKeyword) + ObjectOption) |
+            (assign<&ast::PrimitiveType::keyword>(FloatingKeyword) +
+             ComplexOption) |
+            (assign<&ast::PrimitiveType::keyword>(ObjectKeyword) +
+             ObjectOption) |
             (assign<&ast::PrimitiveType::keyword>(ikw<"DECIMAL">) +
-             ikw<"PRECISION"> + lit<"("> + assign<&ast::PrimitiveType::precision>(ref<Expression>) +
-             lit<","> + assign<&ast::PrimitiveType::scale>(ref<Expression>) + lit<")">) |
-            (assign<&ast::PrimitiveType::keyword>(ikw<"BITFIELD">) + VieldOptions) |
-            (assign<&ast::PrimitiveType::keyword>(ikw<"CHARACTER">) + CharOptions) |
+             ikw<"PRECISION"> + lit<"("> +
+             assign<&ast::PrimitiveType::precision>(ref<Expression>) +
+             lit<","> + assign<&ast::PrimitiveType::scale>(ref<Expression>) +
+             lit<")">) |
+            (assign<&ast::PrimitiveType::keyword>(ikw<"BITFIELD">) +
+             VieldOptions) |
+            (assign<&ast::PrimitiveType::keyword>(ikw<"CHARACTER">) +
+             CharOptions) |
             assign<&ast::PrimitiveType::keyword>(ikw<"BOOLEAN">))> {};
 
   struct NamedType
@@ -281,8 +317,8 @@ struct Sdl : cursiv::GrammarSpec {
   struct LocalAssignment
       : rule<create<ast::LocalAssignment>(
             assign<&ast::LocalAssignment::name>(ref<LOCAL_NAME>) + lit<"="> +
-            assign<&ast::LocalAssignment::value>(ref<Expression>) +
-            lit<";">)> {};
+            assign<&ast::LocalAssignment::value>(ref<Expression>) + lit<";">)> {
+  };
 
   struct ConstantPhrase
       : rule<create<ast::ConstantPhrase>(
@@ -294,8 +330,7 @@ struct Sdl : cursiv::GrammarSpec {
             ikw<"EQUALS"> +
             ((assign<&ast::ConstantPhrase::value>(ref<Expression>) +
               many((ikw<"INCREMENT"> +
-                    append<&ast::ConstantPhrase::increments>(
-                        ref<Expression>)) |
+                    append<&ast::ConstantPhrase::increments>(ref<Expression>)) |
                    (ikw<"PREFIX"> +
                     append<&ast::ConstantPhrase::prefixes>(NameStr)) |
                    (ikw<"TAG"> + append<&ast::ConstantPhrase::tags>(NameStr)) |
@@ -317,19 +352,22 @@ struct Sdl : cursiv::GrammarSpec {
                  lit<",">) +
             lit<";">)> {};
 
-  struct EntryDecl
-      : rule<create<ast::EntryDecl>(
-            ikw<"ENTRY"> + assign<&ast::EntryDecl::name>(NameStr) +
-            assign<&ast::EntryDecl::opts>(create<ast::EntryOpts>(EntryOptionsBody)) +
-            lit<";">)> {};
+  struct EntryDecl : rule<create<ast::EntryDecl>(
+                         ikw<"ENTRY"> + assign<&ast::EntryDecl::name>(NameStr) +
+                         assign<&ast::EntryDecl::opts>(
+                             create<ast::EntryOpts>(EntryOptionsBody)) +
+                         lit<";">)> {};
 
   struct ItemDecl
       : rule<create<ast::ItemDecl>(
             ikw<"ITEM"> + assign<&ast::ItemDecl::name>(NameStr) +
             assign<&ast::ItemDecl::type>(DataOrUserType) +
-            many(append<&ast::ItemDecl::modifiers>(as<ast::Modifier::common_>(ikw<"COMMON">)) |
-                 append<&ast::ItemDecl::modifiers>(as<ast::Modifier::global_>(ikw<"GLOBAL">)) |
-                 append<&ast::ItemDecl::modifiers>(as<ast::Modifier::typedef_>(ikw<"TYPEDEF">)) |
+            many(append<&ast::ItemDecl::modifiers>(
+                     as<ast::Modifier::common_>(ikw<"COMMON">)) |
+                 append<&ast::ItemDecl::modifiers>(
+                     as<ast::Modifier::global_>(ikw<"GLOBAL">)) |
+                 append<&ast::ItemDecl::modifiers>(
+                     as<ast::Modifier::typedef_>(ikw<"TYPEDEF">)) |
                  (ikw<"PREFIX"> + append<&ast::ItemDecl::prefixes>(NameStr)) |
                  (ikw<"TAG"> + append<&ast::ItemDecl::tags>(NameStr)) |
                  (ikw<"DIMENSION"> +
@@ -358,28 +396,32 @@ struct Sdl : cursiv::GrammarSpec {
               assign<&ast::Member::type>(DataOrUserType) +
               many((ikw<"PREFIX"> + append<&ast::Member::prefixes>(NameStr)) |
                    (ikw<"TAG"> + append<&ast::Member::tags>(NameStr)) |
-                   append<&ast::Member::modifiers>(as<ast::Modifier::fill_>(ikw<"FILL">)) |
+                   append<&ast::Member::modifiers>(
+                       as<ast::Modifier::fill_>(ikw<"FILL">)) |
                    (ikw<"DIMENSION"> +
                     append<&ast::Member::dimensions>(ref<DimExpr>)) |
-                   append<&ast::Member::modifiers>(as<ast::Modifier::align_>(ikw<"ALIGN">)) |
-                   append<&ast::Member::modifiers>(as<ast::Modifier::noalign_>(ikw<"NOALIGN">)) |
+                   append<&ast::Member::modifiers>(
+                       as<ast::Modifier::align_>(ikw<"ALIGN">)) |
+                   append<&ast::Member::modifiers>(
+                       as<ast::Modifier::noalign_>(ikw<"NOALIGN">)) |
                    append<&ast::Member::basealigns>(ref<BaseAlign>)) +
               lit<";">) |
              (assign<&ast::NestedAggregate::name>(NameStr) +
               assign<&ast::NestedAggregate::kind>(ikw<"STRUCTURE"> |
-                                                   ikw<"UNION">) +
+                                                  ikw<"UNION">) +
               option(assign<&ast::NestedAggregate::implType>(DataOrUserType)) +
               many((ikw<"PREFIX"> +
                     append<&ast::NestedAggregate::prefixes>(NameStr)) |
                    (ikw<"TAG"> + append<&ast::NestedAggregate::tags>(NameStr)) |
-                   append<&ast::NestedAggregate::modifiers>(as<ast::Modifier::fill_>(ikw<"FILL">)) |
+                   append<&ast::NestedAggregate::modifiers>(
+                       as<ast::Modifier::fill_>(ikw<"FILL">)) |
                    (ikw<"DIMENSION"> +
-                    append<&ast::NestedAggregate::dimensions>(
-                        ref<DimExpr>)) |
-                   append<&ast::NestedAggregate::modifiers>(as<ast::Modifier::align_>(ikw<"ALIGN">)) |
-                   append<&ast::NestedAggregate::modifiers>(as<ast::Modifier::noalign_>(ikw<"NOALIGN">)) |
-                   append<&ast::NestedAggregate::basealigns>(
-                       ref<BaseAlign>)) +
+                    append<&ast::NestedAggregate::dimensions>(ref<DimExpr>)) |
+                   append<&ast::NestedAggregate::modifiers>(
+                       as<ast::Modifier::align_>(ikw<"ALIGN">)) |
+                   append<&ast::NestedAggregate::modifiers>(
+                       as<ast::Modifier::noalign_>(ikw<"NOALIGN">)) |
+                   append<&ast::NestedAggregate::basealigns>(ref<BaseAlign>)) +
               lit<";"> +
               many(append<&ast::NestedAggregate::body>(ref<AggrBodyItem>) |
                    lit<";">) +
@@ -398,28 +440,30 @@ struct Sdl : cursiv::GrammarSpec {
                 assign<&ast::ElseIfBranch::symbol>(NameStr) + lit<";"> +
                 many(append<&ast::ElseIfBranch::body>(ref<AggrBodyItem>) |
                      lit<";">)))) +
-            option(flag<&ast::IfSymbolStmt::hasElse>(ikw<"ELSE">) +
-                   lit<";"> +
-                   many(append<&ast::IfSymbolStmt::elseBody>(
-                            ref<AggrBodyItem>) |
-                        lit<";">)) +
+            option(
+                flag<&ast::IfSymbolStmt::hasElse>(ikw<"ELSE">) + lit<";"> +
+                many(append<&ast::IfSymbolStmt::elseBody>(ref<AggrBodyItem>) |
+                     lit<";">)) +
             ikw<"END_IFSYMBOL"> + lit<";">)> {};
 
-  struct AggrBodyItem
-      : rule<ref<AggregateMember> | ref<LocalAssignment> |
-             ref<ConstantStmt> | ref<IfSymbolClause>> {};
+  struct AggrBodyItem : rule<ref<AggregateMember> | ref<LocalAssignment> |
+                             ref<ConstantStmt> | ref<IfSymbolClause>> {};
 
   struct AggregateStmt
       : rule<create<ast::AggregateStmt>(
             ikw<"AGGREGATE"> + assign<&ast::AggregateStmt::name>(NameStr) +
-            assign<&ast::AggregateStmt::kind>(ikw<"STRUCTURE"> |
-                                               ikw<"UNION">) +
+            assign<&ast::AggregateStmt::kind>(ikw<"STRUCTURE"> | ikw<"UNION">) +
             option(assign<&ast::AggregateStmt::implType>(DataOrUserType)) +
-            many(append<&ast::AggregateStmt::modifiers>(as<ast::Modifier::common_>(ikw<"COMMON">)) |
-                 append<&ast::AggregateStmt::modifiers>(as<ast::Modifier::global_>(ikw<"GLOBAL">)) |
-                 append<&ast::AggregateStmt::modifiers>(as<ast::Modifier::typedef_>(ikw<"TYPEDEF">)) |
-                 append<&ast::AggregateStmt::modifiers>(as<ast::Modifier::align_>(ikw<"ALIGN">)) |
-                 append<&ast::AggregateStmt::modifiers>(as<ast::Modifier::noalign_>(ikw<"NOALIGN">)) |
+            many(append<&ast::AggregateStmt::modifiers>(
+                     as<ast::Modifier::common_>(ikw<"COMMON">)) |
+                 append<&ast::AggregateStmt::modifiers>(
+                     as<ast::Modifier::global_>(ikw<"GLOBAL">)) |
+                 append<&ast::AggregateStmt::modifiers>(
+                     as<ast::Modifier::typedef_>(ikw<"TYPEDEF">)) |
+                 append<&ast::AggregateStmt::modifiers>(
+                     as<ast::Modifier::align_>(ikw<"ALIGN">)) |
+                 append<&ast::AggregateStmt::modifiers>(
+                     as<ast::Modifier::noalign_>(ikw<"NOALIGN">)) |
                  append<&ast::AggregateStmt::basealigns>(ref<BaseAlign>) |
                  (ikw<"PREFIX"> +
                   append<&ast::AggregateStmt::prefixes>(NameStr)) |
@@ -428,11 +472,13 @@ struct Sdl : cursiv::GrammarSpec {
                   append<&ast::AggregateStmt::dimensions>(ref<DimExpr>)) |
                  (ikw<"ORIGIN"> +
                   append<&ast::AggregateStmt::origins>(NameStr)) |
-                 (append<&ast::AggregateStmt::modifiers>(as<ast::Modifier::based_>(ikw<"BASED">)) +
+                 (append<&ast::AggregateStmt::modifiers>(
+                      as<ast::Modifier::based_>(ikw<"BASED">)) +
                   option(append<&ast::AggregateStmt::basedNames>(NameStr))) |
                  (ikw<"MARKER"> +
                   append<&ast::AggregateStmt::markers>(NameStr)) |
-                 append<&ast::AggregateStmt::modifiers>(as<ast::Modifier::fill_>(ikw<"FILL">))) +
+                 append<&ast::AggregateStmt::modifiers>(
+                     as<ast::Modifier::fill_>(ikw<"FILL">))) +
             lit<";"> +
             many(append<&ast::AggregateStmt::body>(ref<AggrBodyItem>) |
                  lit<";">) +
@@ -459,10 +505,8 @@ struct Sdl : cursiv::GrammarSpec {
                 assign<&ast::ElseIfBranch::symbol>(NameStr) + lit<";"> +
                 many(append<&ast::ElseIfBranch::body>(ref<ModuleStmt>) |
                      lit<";">)))) +
-            option(flag<&ast::IfSymbolStmt::hasElse>(ikw<"ELSE">) +
-                   lit<";"> +
-                   many(append<&ast::IfSymbolStmt::elseBody>(
-                            ref<ModuleStmt>) |
+            option(flag<&ast::IfSymbolStmt::hasElse>(ikw<"ELSE">) + lit<";"> +
+                   many(append<&ast::IfSymbolStmt::elseBody>(ref<ModuleStmt>) |
                         lit<";">)) +
             ikw<"END_IFSYMBOL"> + lit<";">)> {};
 
@@ -472,9 +516,10 @@ struct Sdl : cursiv::GrammarSpec {
   struct LITERAL_TEXT : terminal<some(!EndLiteral + any)> {};
   struct LiteralStmt
       : rule<create<ast::LiteralStmt>(
-            ikw<"LITERAL"> + tight(lit<";"> +
-                 option(assign<&ast::LiteralStmt::text>(ref<LITERAL_TEXT>)) +
-                 ikw<"END_LITERAL">))> {};
+            ikw<"LITERAL"> +
+            tight(lit<";"> +
+                  option(assign<&ast::LiteralStmt::text>(ref<LITERAL_TEXT>)) +
+                  ikw<"END_LITERAL">))> {};
 
   struct ReadStmt
       : rule<create<ast::ReadStmt>(
@@ -488,10 +533,9 @@ struct Sdl : cursiv::GrammarSpec {
   };
 
   struct ModuleStmt
-      : rule<ref<LocalAssignment> | ref<ConstantStmt> |
-             ref<EntryDecl> | ref<AggregateStmt> | ref<ItemDecl> |
-             ref<DeclareStmt> | ref<IfSymbolStmt> |
-             ref<ConditionalStmt> | ref<LiteralStmt> |
+      : rule<ref<LocalAssignment> | ref<ConstantStmt> | ref<EntryDecl> |
+             ref<AggregateStmt> | ref<ItemDecl> | ref<DeclareStmt> |
+             ref<IfSymbolStmt> | ref<ConditionalStmt> | ref<LiteralStmt> |
              ref<ReadStmt> | ref<IncludeStmt>> {};
 
   struct Module
@@ -503,10 +547,9 @@ struct Sdl : cursiv::GrammarSpec {
             ikw<"END_MODULE"> + option(assign<&ast::Module::endName>(NameStr)) +
             lit<";">)> {};
 
-  struct Program
-      : rule<create<ast::Program>(
-            some(append<&ast::Program::items>(ref<Module>) |
-                 append<&ast::Program::items>(ref<LocalAssignment>)))> {};
+  struct Program : rule<create<ast::Program>(some(
+                       append<&ast::Program::items>(ref<Module>) |
+                       append<&ast::Program::items>(ref<LocalAssignment>)))> {};
 
   using entry = Program;
   using ignored = list<WS, LOCAL_COMMENT>;

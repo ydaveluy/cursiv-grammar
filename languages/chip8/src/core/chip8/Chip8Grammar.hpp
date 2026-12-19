@@ -55,27 +55,26 @@ struct Chip8 : cursiv::GrammarSpec {
   struct Cls : rule<assign<&ast::Instruction::op>(ref<CLS>)> {};
   struct Ret : rule<assign<&ast::Instruction::op>(ref<RET>)> {};
   struct Sys : rule<assign<&ast::Instruction::op>(ref<SYS>) +
-                        assign<&ast::Instruction::imm>(ref<ADDR>)> {};
+                    assign<&ast::Instruction::imm>(ref<ADDR>)> {};
   struct Jp : rule<assign<&ast::Instruction::op>(as<ast::Op::Jp>(kw<"JP">)) +
-                       assign<&ast::Instruction::imm>(ref<ADDR>)> {};
+                   assign<&ast::Instruction::imm>(ref<ADDR>)> {};
   struct Call : rule<assign<&ast::Instruction::op>(ref<CALL>) +
-                         assign<&ast::Instruction::imm>(ref<ADDR>)> {};
-  struct Se : rule<assign<&ast::Instruction::op>(as<ast::Op::SeVxByte>(kw<"SE">)) +
-                       assign<&ast::Instruction::reg1>(ref<REGISTER>) +
-                       lit<","> + assign<&ast::Instruction::imm>(ref<BYTE>)> {
-  };
+                     assign<&ast::Instruction::imm>(ref<ADDR>)> {};
+  struct Se
+      : rule<assign<&ast::Instruction::op>(as<ast::Op::SeVxByte>(kw<"SE">)) +
+             assign<&ast::Instruction::reg1>(ref<REGISTER>) + lit<","> +
+             assign<&ast::Instruction::imm>(ref<BYTE>)> {};
   struct Sne : rule<assign<&ast::Instruction::op>(ref<SNE>) +
-                        assign<&ast::Instruction::reg1>(ref<REGISTER>) +
-                        lit<","> + assign<&ast::Instruction::imm>(ref<BYTE>)> {
-  };
+                    assign<&ast::Instruction::reg1>(ref<REGISTER>) + lit<","> +
+                    assign<&ast::Instruction::imm>(ref<BYTE>)> {};
   struct SeReg
       : rule<assign<&ast::Instruction::op>(as<ast::Op::SeVxVy>(kw<"SE">)) +
              assign<&ast::Instruction::reg1>(ref<REGISTER>) + lit<","> +
              assign<&ast::Instruction::reg2>(ref<REGISTER>)> {};
-  struct Ld : rule<assign<&ast::Instruction::op>(as<ast::Op::LdVxByte>(kw<"LD">)) +
-                       assign<&ast::Instruction::reg1>(ref<REGISTER>) +
-                       lit<","> + assign<&ast::Instruction::imm>(ref<BYTE>)> {
-  };
+  struct Ld
+      : rule<assign<&ast::Instruction::op>(as<ast::Op::LdVxByte>(kw<"LD">)) +
+             assign<&ast::Instruction::reg1>(ref<REGISTER>) + lit<","> +
+             assign<&ast::Instruction::imm>(ref<BYTE>)> {};
   struct Add
       : rule<assign<&ast::Instruction::op>(as<ast::Op::AddVxByte>(kw<"ADD">)) +
              assign<&ast::Instruction::reg1>(ref<REGISTER>) + lit<","> +
@@ -85,100 +84,99 @@ struct Chip8 : cursiv::GrammarSpec {
              assign<&ast::Instruction::reg1>(ref<REGISTER>) + lit<","> +
              assign<&ast::Instruction::reg2>(ref<REGISTER>)> {};
   struct Or : rule<assign<&ast::Instruction::op>(ref<OR>) +
-                       assign<&ast::Instruction::reg1>(ref<REGISTER>) +
-                       lit<","> +
-                       assign<&ast::Instruction::reg2>(ref<REGISTER>)> {};
+                   assign<&ast::Instruction::reg1>(ref<REGISTER>) + lit<","> +
+                   assign<&ast::Instruction::reg2>(ref<REGISTER>)> {};
   struct And : rule<assign<&ast::Instruction::op>(ref<AND>) +
-                        assign<&ast::Instruction::reg1>(ref<REGISTER>) +
-                        lit<","> +
-                        assign<&ast::Instruction::reg2>(ref<REGISTER>)> {};
+                    assign<&ast::Instruction::reg1>(ref<REGISTER>) + lit<","> +
+                    assign<&ast::Instruction::reg2>(ref<REGISTER>)> {};
   struct Xor : rule<assign<&ast::Instruction::op>(ref<XOR>) +
-                        assign<&ast::Instruction::reg1>(ref<REGISTER>) +
-                        lit<","> +
-                        assign<&ast::Instruction::reg2>(ref<REGISTER>)> {};
+                    assign<&ast::Instruction::reg1>(ref<REGISTER>) + lit<","> +
+                    assign<&ast::Instruction::reg2>(ref<REGISTER>)> {};
   struct AddReg
       : rule<assign<&ast::Instruction::op>(as<ast::Op::AddVxVy>(kw<"ADD">)) +
              assign<&ast::Instruction::reg1>(ref<REGISTER>) + lit<","> +
              assign<&ast::Instruction::reg2>(ref<REGISTER>)> {};
   struct Sub : rule<assign<&ast::Instruction::op>(ref<SUB>) +
-                        assign<&ast::Instruction::reg1>(ref<REGISTER>) +
-                        lit<","> +
-                        assign<&ast::Instruction::reg2>(ref<REGISTER>)> {};
-  struct Shr
-      : rule<assign<&ast::Instruction::op>(ref<SHR>) +
-             assign<&ast::Instruction::reg1>(ref<REGISTER>) +
-                        option(lit<","> + assign<&ast::Instruction::reg2>(ref<REGISTER>))> {};
+                    assign<&ast::Instruction::reg1>(ref<REGISTER>) + lit<","> +
+                    assign<&ast::Instruction::reg2>(ref<REGISTER>)> {};
+  struct Shr : rule<assign<&ast::Instruction::op>(ref<SHR>) +
+                    assign<&ast::Instruction::reg1>(ref<REGISTER>) +
+                    option(lit<","> +
+                           assign<&ast::Instruction::reg2>(ref<REGISTER>))> {};
   struct Subn : rule<assign<&ast::Instruction::op>(ref<SUBN>) +
-                         assign<&ast::Instruction::reg1>(ref<REGISTER>) +
-                         lit<","> +
-                         assign<&ast::Instruction::reg2>(ref<REGISTER>)> {};
-  struct Shl
-      : rule<assign<&ast::Instruction::op>(ref<SHL>) +
-             assign<&ast::Instruction::reg1>(ref<REGISTER>) +
-                        option(lit<","> + assign<&ast::Instruction::reg2>(ref<REGISTER>))> {};
+                     assign<&ast::Instruction::reg1>(ref<REGISTER>) + lit<","> +
+                     assign<&ast::Instruction::reg2>(ref<REGISTER>)> {};
+  struct Shl : rule<assign<&ast::Instruction::op>(ref<SHL>) +
+                    assign<&ast::Instruction::reg1>(ref<REGISTER>) +
+                    option(lit<","> +
+                           assign<&ast::Instruction::reg2>(ref<REGISTER>))> {};
   struct SneReg
       : rule<assign<&ast::Instruction::op>(as<ast::Op::SneVxVy>(kw<"SNE">)) +
              assign<&ast::Instruction::reg1>(ref<REGISTER>) + lit<","> +
              assign<&ast::Instruction::reg2>(ref<REGISTER>)> {};
-  struct LdI : rule<assign<&ast::Instruction::op>(as<ast::Op::LdIAddr>(kw<"LD">)) +
-                        kw<"I"> + lit<","> +
-                        assign<&ast::Instruction::imm>(ref<ADDR>)> {};
-  struct JpV0 : rule<assign<&ast::Instruction::op>(as<ast::Op::JpV0Addr>(kw<"JP">)) +
-                         kw<"V0"> + lit<","> +
-                         assign<&ast::Instruction::imm>(ref<ADDR>)> {};
-  struct Rnd : rule<assign<&ast::Instruction::op>(ref<RND>) +
-                        assign<&ast::Instruction::reg1>(ref<REGISTER>) +
-                        lit<","> + assign<&ast::Instruction::imm>(ref<BYTE>)> {
+  struct LdI
+      : rule<assign<&ast::Instruction::op>(as<ast::Op::LdIAddr>(kw<"LD">)) +
+             kw<"I"> + lit<","> + assign<&ast::Instruction::imm>(ref<ADDR>)> {};
+  struct JpV0
+      : rule<assign<&ast::Instruction::op>(as<ast::Op::JpV0Addr>(kw<"JP">)) +
+             kw<"V0"> + lit<","> + assign<&ast::Instruction::imm>(ref<ADDR>)> {
   };
-  struct Drw
-      : rule<assign<&ast::Instruction::op>(ref<DRW>) +
-             assign<&ast::Instruction::reg1>(ref<REGISTER>) + lit<","> +
-             assign<&ast::Instruction::reg2>(ref<REGISTER>) + lit<","> +
-             assign<&ast::Instruction::imm>(ref<DIGIT>)> {};
+  struct Rnd : rule<assign<&ast::Instruction::op>(ref<RND>) +
+                    assign<&ast::Instruction::reg1>(ref<REGISTER>) + lit<","> +
+                    assign<&ast::Instruction::imm>(ref<BYTE>)> {};
+  struct Drw : rule<assign<&ast::Instruction::op>(ref<DRW>) +
+                    assign<&ast::Instruction::reg1>(ref<REGISTER>) + lit<","> +
+                    assign<&ast::Instruction::reg2>(ref<REGISTER>) + lit<","> +
+                    assign<&ast::Instruction::imm>(ref<DIGIT>)> {};
   struct Skp : rule<assign<&ast::Instruction::op>(ref<SKP>) +
-                        assign<&ast::Instruction::reg1>(ref<REGISTER>)> {};
+                    assign<&ast::Instruction::reg1>(ref<REGISTER>)> {};
   struct Sknp : rule<assign<&ast::Instruction::op>(ref<SKNP>) +
-                         assign<&ast::Instruction::reg1>(ref<REGISTER>)> {};
-  struct LdVxDt : rule<assign<&ast::Instruction::op>(as<ast::Op::LdVxDt>(kw<"LD">)) +
-                           assign<&ast::Instruction::reg1>(ref<REGISTER>) +
-                           lit<","> + kw<"DT">> {};
-  struct LdVxK : rule<assign<&ast::Instruction::op>(as<ast::Op::LdVxK>(kw<"LD">)) +
-                          assign<&ast::Instruction::reg1>(ref<REGISTER>) +
-                          lit<","> + kw<"K">> {};
-  struct LdDtVx : rule<assign<&ast::Instruction::op>(as<ast::Op::LdDtVx>(kw<"LD">)) +
-                           kw<"DT"> + lit<","> +
-                           assign<&ast::Instruction::reg1>(ref<REGISTER>)> {};
-  struct LdStVx : rule<assign<&ast::Instruction::op>(as<ast::Op::LdStVx>(kw<"LD">)) +
-                           kw<"ST"> + lit<","> +
-                           assign<&ast::Instruction::reg1>(ref<REGISTER>)> {};
-  struct AddIVx : rule<assign<&ast::Instruction::op>(as<ast::Op::AddIVx>(kw<"ADD">)) +
-                           kw<"I"> + lit<","> +
-                           assign<&ast::Instruction::reg1>(ref<REGISTER>)> {};
-  struct LdFVx : rule<assign<&ast::Instruction::op>(as<ast::Op::LdFVx>(kw<"LD">)) +
-                          kw<"F"> + lit<","> +
-                          assign<&ast::Instruction::reg1>(ref<REGISTER>)> {};
-  struct LdBVx : rule<assign<&ast::Instruction::op>(as<ast::Op::LdBVx>(kw<"LD">)) +
-                          kw<"B"> + lit<","> +
-                          assign<&ast::Instruction::reg1>(ref<REGISTER>)> {};
-  struct LdMemVx
-      : rule<assign<&ast::Instruction::op>(as<ast::Op::LdMemVx>(kw<"LD"> + lit<"[">)) + kw<"I"> +
-             lit<"]"> + lit<","> +
+                     assign<&ast::Instruction::reg1>(ref<REGISTER>)> {};
+  struct LdVxDt
+      : rule<assign<&ast::Instruction::op>(as<ast::Op::LdVxDt>(kw<"LD">)) +
+             assign<&ast::Instruction::reg1>(ref<REGISTER>) + lit<","> +
+             kw<"DT">> {};
+  struct LdVxK
+      : rule<assign<&ast::Instruction::op>(as<ast::Op::LdVxK>(kw<"LD">)) +
+             assign<&ast::Instruction::reg1>(ref<REGISTER>) + lit<","> +
+             kw<"K">> {};
+  struct LdDtVx
+      : rule<assign<&ast::Instruction::op>(as<ast::Op::LdDtVx>(kw<"LD">)) +
+             kw<"DT"> + lit<","> +
              assign<&ast::Instruction::reg1>(ref<REGISTER>)> {};
+  struct LdStVx
+      : rule<assign<&ast::Instruction::op>(as<ast::Op::LdStVx>(kw<"LD">)) +
+             kw<"ST"> + lit<","> +
+             assign<&ast::Instruction::reg1>(ref<REGISTER>)> {};
+  struct AddIVx
+      : rule<assign<&ast::Instruction::op>(as<ast::Op::AddIVx>(kw<"ADD">)) +
+             kw<"I"> + lit<","> +
+             assign<&ast::Instruction::reg1>(ref<REGISTER>)> {};
+  struct LdFVx
+      : rule<assign<&ast::Instruction::op>(as<ast::Op::LdFVx>(kw<"LD">)) +
+             kw<"F"> + lit<","> +
+             assign<&ast::Instruction::reg1>(ref<REGISTER>)> {};
+  struct LdBVx
+      : rule<assign<&ast::Instruction::op>(as<ast::Op::LdBVx>(kw<"LD">)) +
+             kw<"B"> + lit<","> +
+             assign<&ast::Instruction::reg1>(ref<REGISTER>)> {};
+  struct LdMemVx : rule<assign<&ast::Instruction::op>(
+                            as<ast::Op::LdMemVx>(kw<"LD"> + lit<"[">)) +
+                        kw<"I"> + lit<"]"> + lit<","> +
+                        assign<&ast::Instruction::reg1>(ref<REGISTER>)> {};
   struct LdVxMem
       : rule<assign<&ast::Instruction::op>(as<ast::Op::LdVxMem>(kw<"LD">)) +
              assign<&ast::Instruction::reg1>(ref<REGISTER>) + lit<","> +
              lit<"["> + kw<"I"> + lit<"]">> {};
 
   static constexpr auto instruction =
-      ref<Cls> | ref<Ret> | ref<Sys> | ref<Jp> |
-      ref<Call> | ref<Se> | ref<Sne> | ref<SeReg> |
-      ref<Ld> | ref<Add> | ref<LdReg> | ref<Or> |
-      ref<And> | ref<Xor> | ref<AddReg> | ref<Sub> |
-      ref<Shr> | ref<Subn> | ref<Shl> | ref<SneReg> |
-      ref<LdI> | ref<JpV0> | ref<Rnd> | ref<Drw> |
-      ref<Skp> | ref<Sknp> | ref<LdVxDt> | ref<LdVxK> |
-      ref<LdDtVx> | ref<LdStVx> | ref<AddIVx> | ref<LdFVx> |
-      ref<LdBVx> | ref<LdMemVx> | ref<LdVxMem>;
+      ref<Cls> | ref<Ret> | ref<Sys> | ref<Jp> | ref<Call> | ref<Se> |
+      ref<Sne> | ref<SeReg> | ref<Ld> | ref<Add> | ref<LdReg> | ref<Or> |
+      ref<And> | ref<Xor> | ref<AddReg> | ref<Sub> | ref<Shr> | ref<Subn> |
+      ref<Shl> | ref<SneReg> | ref<LdI> | ref<JpV0> | ref<Rnd> | ref<Drw> |
+      ref<Skp> | ref<Sknp> | ref<LdVxDt> | ref<LdVxK> | ref<LdDtVx> |
+      ref<LdStVx> | ref<AddIVx> | ref<LdFVx> | ref<LdBVx> | ref<LdMemVx> |
+      ref<LdVxMem>;
 
   struct Program
       : rule<many(append<&ast::Program::instructions>(instruction))> {};

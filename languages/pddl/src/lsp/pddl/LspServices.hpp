@@ -9,7 +9,7 @@
 namespace pddl {
 
 struct PddlSharedServices : PddlSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct PddlServices final
     : cursiv::LspServicesFor<PddlCoreServices, PddlSharedServices> {

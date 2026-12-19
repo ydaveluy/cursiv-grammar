@@ -2,9 +2,9 @@
 // does not. None yet -- the grammar's own structure covers what parses.
 #pragma once
 
+#include "algol60/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "algol60/ast.hpp"
 
 namespace algol60 {
 

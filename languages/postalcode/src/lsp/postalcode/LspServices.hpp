@@ -9,7 +9,7 @@
 namespace postalcode {
 
 struct PostalcodeSharedServices : PostalcodeSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                  cursiv::SharedLspServices {};
 
 struct PostalcodeServices final
     : cursiv::LspServicesFor<PostalcodeCoreServices, PostalcodeSharedServices> {

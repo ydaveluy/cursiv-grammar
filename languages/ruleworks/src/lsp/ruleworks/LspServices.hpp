@@ -9,7 +9,7 @@
 namespace ruleworks {
 
 struct RuleworksSharedServices : RuleworksSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                 cursiv::SharedLspServices {};
 
 struct RuleworksServices final
     : cursiv::LspServicesFor<RuleworksCoreServices, RuleworksSharedServices> {

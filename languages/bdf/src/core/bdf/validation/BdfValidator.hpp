@@ -6,7 +6,8 @@ namespace bdf {
 class BdfValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkPropertiesCount(const ast::Properties&, cursiv::ValidationAcceptor&) const;
+  void checkPropertiesCount(const ast::Properties&,
+                            cursiv::ValidationAcceptor&) const;
   void checkCharsCount(const ast::Font&, cursiv::ValidationAcceptor&) const;
   void checkBitmap(const ast::Char&, cursiv::ValidationAcceptor&) const;
   void checkDirective(const ast::Directive&, cursiv::ValidationAcceptor&) const;

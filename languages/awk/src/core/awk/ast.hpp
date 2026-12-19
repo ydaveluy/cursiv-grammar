@@ -58,10 +58,22 @@ struct PostfixUpdateExpr : cursiv::Extends<Expr> {
 };
 
 enum class BinOp : std::uint8_t {
-  Pow, Mul, Div, Mod, Add, Sub,
-  Lt, Le, Gt, Ge, Eq, Ne,
-  Match, NoMatch,
-  And, Or,
+  Pow,
+  Mul,
+  Div,
+  Mod,
+  Add,
+  Sub,
+  Lt,
+  Le,
+  Gt,
+  Ge,
+  Eq,
+  Ne,
+  Match,
+  NoMatch,
+  And,
+  Or,
 };
 
 // Every binary level of the arithmetic/relational/match/logical ladder.

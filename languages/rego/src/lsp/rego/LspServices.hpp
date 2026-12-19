@@ -9,7 +9,7 @@
 namespace rego {
 
 struct RegoSharedServices : RegoSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct RegoServices final
     : cursiv::LspServicesFor<RegoCoreServices, RegoSharedServices> {

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "datalog/CoreServices.hpp"
-#include "datalog/validation/DatalogValidator.hpp"
 #include "datalog/generated/Datalog/Module.hpp"
+#include "datalog/validation/DatalogValidator.hpp"
 
 namespace datalog {
 

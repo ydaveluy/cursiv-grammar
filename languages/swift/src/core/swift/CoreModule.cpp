@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "swift/CoreServices.hpp"
-#include "swift/validation/SwiftValidator.hpp"
 #include "swift/generated/Swift/Module.hpp"
+#include "swift/validation/SwiftValidator.hpp"
 
 namespace swift {
 

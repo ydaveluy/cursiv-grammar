@@ -39,16 +39,15 @@ const char* const kExamples[] = {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      provn::ProvNCoreServices, provn::ProvNSharedCoreServices,
-      provn::install_core_module>();
+  const auto language = cursiv::createLanguage<provn::ProvNCoreServices,
+                                               provn::ProvNSharedCoreServices,
+                                               provn::install_core_module>();
   // Inputs found by fuzzing that once broke the parser.
   for (const auto& file :
        std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
-    cursiv::test::expectValidTree(
-        *language.language.parser,
-        cursiv::test::readFile(file.path().string()),
-        file.path().filename().string());
+    cursiv::test::expectValidTree(*language.language.parser,
+                                  cursiv::test::readFile(file.path().string()),
+                                  file.path().filename().string());
 
   {
     const auto result = language.language.parser->parse(R"prov(document
@@ -57,38 +56,50 @@ entity(𐀀, [ex:big=1234567890123456789012345678901234567890,
             ex:text="line\n\u00E9\U0001F600",
             ex:long="""long\ttext"""])
 activity(ex:a, 2026-10-28T12:00:00+14:00, -)
-endDocument)prov");
-    const auto *doc = result.valueAs<provn::ast::Document>();
+endDocument)prov",
+                                                        cursiv::kNoCancel);
+    const auto* doc = result.valueAs<provn::ast::Document>();
     if (!result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty() || !doc || doc->prefixes.size() != 1 ||
         doc->prefixes[0]->iri != "http://example.org/é" ||
         doc->expressions.size() != 2)
       return fail("native Unicode/unbounded integer document rejected");
-    const auto *e = cursiv::ast_cast<provn::ast::EntityExpr>(doc->expressions[0]);
+    const auto* e =
+        cursiv::ast_cast<provn::ast::EntityExpr>(doc->expressions[0]);
     if (!e || e->entity != "𐀀" || e->attributes.size() != 3) return 1;
-    const auto *integer = cursiv::ast_cast<provn::ast::IntLiteral>(e->attributes[0]->value);
-    const auto *text = cursiv::ast_cast<provn::ast::StringLiteral>(e->attributes[1]->value);
-    const auto *longText = cursiv::ast_cast<provn::ast::StringLiteral>(e->attributes[2]->value);
-    if (!integer || integer->value != "1234567890123456789012345678901234567890" ||
-        !text || text->text != "line\né😀" || !longText || longText->text != "long\ttext")
+    const auto* integer =
+        cursiv::ast_cast<provn::ast::IntLiteral>(e->attributes[0]->value);
+    const auto* text =
+        cursiv::ast_cast<provn::ast::StringLiteral>(e->attributes[1]->value);
+    const auto* longText =
+        cursiv::ast_cast<provn::ast::StringLiteral>(e->attributes[2]->value);
+    if (!integer ||
+        integer->value != "1234567890123456789012345678901234567890" || !text ||
+        text->text != "line\né😀" || !longText ||
+        longText->text != "long\ttext")
       return fail("native lexical values lost in AST");
   }
-  for (const auto *source : {
-           "document activity(a,2026-10-28T12:00:00+19:00,-) endDocument",
-           "document activity(a,2026-10-28T12:00:00+14:01,-) endDocument",
-           "document entity(\ue000) endDocument",
-           "document activity(a,2026-02-29T12:00:00,-) endDocument",
-           "document activity(a,1900-02-29T12:00:00,-) endDocument"}) {
-    const auto result = language.language.parser->parse(source);
-    if (result.accepted && !result.cst().recovered() && result.diagnostics.empty())
-      return fail("native-invalid timezone or qualified-name character accepted");
+  for (const auto* source :
+       {"document activity(a,2026-10-28T12:00:00+19:00,-) endDocument",
+        "document activity(a,2026-10-28T12:00:00+14:01,-) endDocument",
+        "document entity(\ue000) endDocument",
+        "document activity(a,2026-02-29T12:00:00,-) endDocument",
+        "document activity(a,1900-02-29T12:00:00,-) endDocument"}) {
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    if (result.accepted && !result.cst().recovered() &&
+        result.diagnostics.empty())
+      return fail(
+          "native-invalid timezone or qualified-name character accepted");
   }
-  for (const auto *source : {
-           "document activity(a,2000-02-29T24:00:00,-) endDocument",
-           "document activity(a,0000-02-29T00:00:00,-) endDocument",
-           "document activity(a,-0004-02-29T00:00:00,-) endDocument"}) {
-    const auto result = language.language.parser->parse(source);
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty())
+  for (const auto* source :
+       {"document activity(a,2000-02-29T24:00:00,-) endDocument",
+        "document activity(a,0000-02-29T00:00:00,-) endDocument",
+        "document activity(a,-0004-02-29T00:00:00,-) endDocument"}) {
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty())
       return fail("valid XSD1.1 leap-year/dateTime spelling rejected");
   }
 
@@ -98,7 +109,8 @@ endDocument)prov");
     if (text.empty())
       return fail((std::string(name) + ": empty or unreadable").c_str());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail((std::string(name) + ": does not parse clean").c_str());
     if (!result.diagnostics.empty())
@@ -111,7 +123,8 @@ endDocument)prov");
 
     const auto& doc = *static_cast<const provn::ast::Document*>(root);
     if (doc.expressions.empty())
-      return fail((std::string(name) + ": Document holds no expression").c_str());
+      return fail(
+          (std::string(name) + ": Document holds no expression").c_str());
   }
 
   // features.provn covers constructs the corpus never uses: wasStartedBy,
@@ -121,7 +134,8 @@ endDocument)prov");
   {
     const std::string text = read_file(CURSIV_FEATURES_SAMPLE);
     if (text.empty()) return fail("features.provn: empty or unreadable");
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail("features.provn: does not parse clean");
     if (!result.diagnostics.empty())
@@ -141,7 +155,8 @@ endDocument)prov");
   // bare identifier and a prefixed one both reaching EntityExpr.
   const std::string ex4Text =
       read_file(std::string(CURSIV_EXAMPLE_DIR) + "/example4.provn");
-  const cursiv::ParseResult ex4Result = language.language.parser->parse(ex4Text);
+  const cursiv::ParseResult ex4Result =
+      language.language.parser->parse(ex4Text, cursiv::kNoCancel);
   const auto& ex4 = *static_cast<const provn::ast::Document*>(ex4Result.value);
 
   if (!ex4.defaultNamespace.has_value() ||
@@ -169,7 +184,8 @@ endDocument)prov");
   // example1.provn: the typed attribute value on the second entity.
   const std::string ex1Text =
       read_file(std::string(CURSIV_EXAMPLE_DIR) + "/example1.provn");
-  const cursiv::ParseResult ex1Result = language.language.parser->parse(ex1Text);
+  const cursiv::ParseResult ex1Result =
+      language.language.parser->parse(ex1Text, cursiv::kNoCancel);
   const auto& ex1 = *static_cast<const provn::ast::Document*>(ex1Result.value);
   if (ex1.expressions.size() != 5)
     return fail("example1.provn: expected five expressions");

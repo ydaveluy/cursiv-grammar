@@ -5,7 +5,6 @@
 #include "odin/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      odin::OdinSharedServices>(
+  return cursiv::runLanguageServerMain<odin::OdinSharedServices>(
       argc, argv, "odin-lsp", &odin::register_lsp_services);
 }

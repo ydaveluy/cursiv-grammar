@@ -9,7 +9,7 @@
 namespace xpath {
 
 struct XpathSharedServices : XpathSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct XpathServices final
     : cursiv::LspServicesFor<XpathCoreServices, XpathSharedServices> {

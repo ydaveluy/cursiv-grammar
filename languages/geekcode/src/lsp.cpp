@@ -5,7 +5,6 @@
 #include "geekcode/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      geekcode::GeekcodeSharedServices>(
+  return cursiv::runLanguageServerMain<geekcode::GeekcodeSharedServices>(
       argc, argv, "geekcode-lsp", &geekcode::register_lsp_services);
 }

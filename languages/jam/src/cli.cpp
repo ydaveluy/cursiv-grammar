@@ -3,16 +3,15 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
+
 #include "cursiv/services/CoreLanguage.hpp"
 #include "jam/CoreServices.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
-    &cursiv::registerLanguage<jam::JamCoreServices,
-                           jam::JamSharedCoreServices,
-                           jam::install_core_module>;
+    &cursiv::registerLanguage<jam::JamCoreServices, jam::JamSharedCoreServices,
+                              jam::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<jam::JamSharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<jam::JamSharedCoreServices>(argc, argv, kRegister);
 }

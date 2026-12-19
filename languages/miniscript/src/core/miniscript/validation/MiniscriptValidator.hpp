@@ -14,8 +14,7 @@ class MiniscriptValidator final : public cursiv::DefaultCoreService {
                      cursiv::ValidationAcceptor&) const;
   void checkThreshold(const ast::ThresholdExpression&,
                       cursiv::ValidationAcceptor&) const;
-  void checkTime(const ast::TimeExpression&,
-                 cursiv::ValidationAcceptor&) const;
+  void checkTime(const ast::TimeExpression&, cursiv::ValidationAcceptor&) const;
 };
 
 struct MiniscriptCoreServices;

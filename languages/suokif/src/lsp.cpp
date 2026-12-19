@@ -5,7 +5,6 @@
 #include "suokif/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      suokif::SuokifSharedServices>(
+  return cursiv::runLanguageServerMain<suokif::SuokifSharedServices>(
       argc, argv, "suokif-lsp", &suokif::register_lsp_services);
 }

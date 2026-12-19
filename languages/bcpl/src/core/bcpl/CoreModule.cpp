@@ -2,18 +2,18 @@
 // the other services generated from the grammar, then your own, such as the
 // validation checks.
 
+#include <memory>
+
 #include "bcpl/CoreServices.hpp"
-#include "bcpl/SectionTags.hpp"
-#include "bcpl/validation/BcplValidator.hpp"
+#include "bcpl/SectionTagTranslator.hpp"
 #include "bcpl/generated/Bcpl/Module.hpp"
-#include "cursiv/parser/Parser.hpp"
+#include "bcpl/validation/BcplValidator.hpp"
 
 namespace bcpl {
 
 void install_core_module(BcplCoreServices& services) {
   bcpl::generated::Bcpl::installGeneratedModule(services);
-  services.parser = cursiv::translatingParser(std::move(services.parser),
-                                               translate_section_tags);
+  services.sourceTranslator = std::make_unique<SectionTagTranslator>();
   register_validation_checks(services);
 }
 

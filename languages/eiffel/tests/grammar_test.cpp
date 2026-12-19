@@ -48,7 +48,7 @@ int main() {
   // they are written here for the constructs the corpus never reaches.
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
     for (const fs::directory_entry& entry :
-        fs::recursive_directory_iterator(dir))
+         fs::recursive_directory_iterator(dir))
       if (entry.is_regular_file() && entry.path().extension() == ".e")
         docs.push_back(entry.path());
   if (docs.empty()) return fail("no example documents found");
@@ -56,9 +56,8 @@ int main() {
   fs::path readback_doc;
   for (const fs::path& doc : docs) {
     const std::string text = read_file(doc);
-    const cursiv::ParseResult result = engine().parse(text);
-    if (!result.accepted)
-      return fail(doc.string() + ": the parse was refused");
+    const cursiv::ParseResult result = engine().parse(text, cursiv::kNoCancel);
+    if (!result.accepted) return fail(doc.string() + ": the parse was refused");
     if (result.cst().recovered())
       return fail(doc.string() + ": the parse needed repair");
     if (!result.diagnostics.empty())
@@ -79,7 +78,7 @@ int main() {
   // link that silently misfires would still leave `recovered()` false and
   // the root type right, so only reading the fields back catches it.
   const std::string text = read_file(readback_doc);
-  const cursiv::ParseResult result = engine().parse(text);
+  const cursiv::ParseResult result = engine().parse(text, cursiv::kNoCancel);
   const auto& cls = *static_cast<const eiffel::ast::ClassDecl*>(result.value);
   if (cls.name != "APPLICATION")
     return fail("100_doors/application.e: wrong class name");
@@ -96,10 +95,10 @@ int main() {
   if (!found_initialize)
     return fail("100_doors/application.e: missing initialize_closed_doors");
 
-
   {
     namespace ast = eiffel::ast;
-    const auto native = engine().parse(R"e(class C [G -> BASE rename old_name as new_name end,
+    const auto native =
+        engine().parse(R"e(class C [G -> BASE rename old_name as new_name end,
                      H -> {FIRST rename a as b end, SECOND rename c as d end}]
 feature
   make
@@ -108,35 +107,54 @@ feature
       create Result
       from variant remaining: 10 until done loop step variant after_step: 9 end
     end
-end)e");
+end)e",
+                       cursiv::kNoCancel);
     const auto* type = native.valueAs<ast::ClassDecl>();
-    if (!native.accepted || native.cst().recovered() || !native.diagnostics.empty() ||
-        !type || type->generics.size() != 2 || type->features.size() != 1)
+    if (!native.accepted || native.cst().recovered() ||
+        !native.diagnostics.empty() || !type || type->generics.size() != 2 ||
+        type->features.size() != 1)
       return fail("native generic constraints and creation: unclean parse");
     const auto* first = type->generics[0];
     const auto* second = type->generics[1];
-    if (first->constraints.size() != 1 || first->constraints[0]->renames.size() != 1 ||
+    if (first->constraints.size() != 1 ||
+        first->constraints[0]->renames.size() != 1 ||
         first->constraints[0]->renames[0]->from != "old_name" ||
-        first->constraints[0]->renames[0]->to != "new_name" || second->constraints.size() != 2 ||
-        second->constraints[0]->renames.size() != 1 || second->constraints[1]->renames.size() != 1 ||
-        second->constraints[0]->renames[0]->to != "b" || second->constraints[1]->renames[0]->to != "d")
+        first->constraints[0]->renames[0]->to != "new_name" ||
+        second->constraints.size() != 2 ||
+        second->constraints[0]->renames.size() != 1 ||
+        second->constraints[1]->renames.size() != 1 ||
+        second->constraints[0]->renames[0]->to != "b" ||
+        second->constraints[1]->renames[0]->to != "d")
       return fail("generic constraint renames lost their associated type");
     const auto* declaration = type->features[0]->features.size() == 1
-        ? type->features[0]->features[0] : nullptr;
-    const auto* body = declaration && declaration->value && declaration->value->body
-        ? declaration->value->body->body : nullptr;
-    if (!body || body->items.size() != 3) return fail("native instruction count");
-    const auto* creation = cursiv::ast_cast<ast::CreationInstruction>(body->items[0]);
-    const auto* target = creation ? cursiv::ast_cast<ast::NameExpr>(creation->target) : nullptr;
+                                  ? type->features[0]->features[0]
+                                  : nullptr;
+    const auto* body =
+        declaration && declaration->value && declaration->value->body
+            ? declaration->value->body->body
+            : nullptr;
+    if (!body || body->items.size() != 3)
+      return fail("native instruction count");
+    const auto* creation =
+        cursiv::ast_cast<ast::CreationInstruction>(body->items[0]);
+    const auto* target =
+        creation ? cursiv::ast_cast<ast::NameExpr>(creation->target) : nullptr;
     if (!creation || !target || target->name != "x" || target->called ||
-        creation->member != "make" || !creation->called || creation->args.size() != 2)
-      return fail("creation procedure and arguments were absorbed into its target");
-    const auto* result_creation = cursiv::ast_cast<ast::CreationInstruction>(body->items[1]);
-    if (!result_creation || !cursiv::ast_cast<ast::ResultExpr>(result_creation->target) ||
-        !result_creation->member.empty()) return fail("creation target Result");
+        creation->member != "make" || !creation->called ||
+        creation->args.size() != 2)
+      return fail(
+          "creation procedure and arguments were absorbed into its target");
+    const auto* result_creation =
+        cursiv::ast_cast<ast::CreationInstruction>(body->items[1]);
+    if (!result_creation ||
+        !cursiv::ast_cast<ast::ResultExpr>(result_creation->target) ||
+        !result_creation->member.empty())
+      return fail("creation target Result");
     const auto* loop = cursiv::ast_cast<ast::LoopInstruction>(body->items[2]);
-    if (!loop || loop->variantBeforeTag != "remaining" || loop->variantAfterTag != "after_step" ||
-        !loop->variantBefore || !loop->variantAfter) return fail("loop variant tags were lost");
+    if (!loop || loop->variantBeforeTag != "remaining" ||
+        loop->variantAfterTag != "after_step" || !loop->variantBefore ||
+        !loop->variantAfter)
+      return fail("loop variant tags were lost");
   }
 
   {
@@ -144,10 +162,12 @@ end)e");
       text: STRING = "tag[
 This contains ]" and a quoted "word".
 ]tag"
-    end)e");
+    end)e",
+                                       cursiv::kNoCancel);
     const auto* type = native.valueAs<eiffel::ast::ClassDecl>();
-    if (!native.accepted || native.cst().recovered() || !native.diagnostics.empty() ||
-        !type || type->features.size() != 1 || type->features[0]->features.size() != 1 ||
+    if (!native.accepted || native.cst().recovered() ||
+        !native.diagnostics.empty() || !type || type->features.size() != 1 ||
+        type->features[0]->features.size() != 1 ||
         type->features[0]->features[0]->value->explicitValue !=
             R"e("tag[
 This contains ]" and a quoted "word".
@@ -155,9 +175,14 @@ This contains ]" and a quoted "word".
       return fail("matching labelled verbatim string was truncated or refused");
   }
   {
-    const auto parsed = engine().parse("class C feature text: STRING = \"prefix[content\" end");
-    if (!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty())
-      return fail("ordinary string containing [ was misread as a labelled verbatim opener");
+    const auto parsed =
+        engine().parse("class C feature text: STRING = \"prefix[content\" end",
+                       cursiv::kNoCancel);
+    if (!parsed.accepted || parsed.cst().recovered() ||
+        !parsed.diagnostics.empty())
+      return fail(
+          "ordinary string containing [ was misread as a labelled verbatim "
+          "opener");
   }
   std::printf("eiffel: %zu documents parse clean\n", docs.size());
   return 0;

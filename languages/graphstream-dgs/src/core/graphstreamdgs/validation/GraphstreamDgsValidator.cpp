@@ -35,13 +35,9 @@ void GraphstreamDgsValidator::checkArray(
 void register_validation_checks(GraphstreamDgsCoreServices& services) {
   using V = GraphstreamDgsValidator;
   services.validator = std::make_unique<const V>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkVersion>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkRemoval>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkArray>(
-           *services.validator)});
+  services.validationRegistry
+      ->registerChecks<&V::checkVersion, &V::checkRemoval, &V::checkArray>(
+          *services.validator);
 }
 
 }  // namespace graphstreamdgs

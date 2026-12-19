@@ -2,9 +2,9 @@
 // not -- one here, the fact no single node can see on its own.
 #pragma once
 
+#include "cto/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "cto/ast.hpp"
 
 namespace cto {
 

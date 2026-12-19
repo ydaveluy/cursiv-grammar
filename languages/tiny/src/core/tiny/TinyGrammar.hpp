@@ -33,15 +33,13 @@ struct Tiny : cursiv::GrammarSpec {
 
   struct WriteStmt
       : rule<kw<"WRITE"> +
-             some(append<&ast::WriteStmt::values>(ref<Expr>), lit<",">)> {
-  };
+             some(append<&ast::WriteStmt::values>(ref<Expr>), lit<",">)> {};
 
   struct Stmt : rule<ref<AssignStmt> | ref<ReadStmt> | ref<WriteStmt>> {};
 
   struct Program
       : rule<create<ast::Program> + kw<"BEGIN"> +
-             some(append<&ast::Program::statements>(ref<Stmt>)) +
-             kw<"END">> {};
+             some(append<&ast::Program::statements>(ref<Stmt>)) + kw<"END">> {};
 
   using entry = Program;
   using ignored = WS;

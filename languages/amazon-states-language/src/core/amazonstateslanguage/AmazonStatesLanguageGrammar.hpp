@@ -6,8 +6,8 @@
 
 #include <cstdint>
 
-#include "amazonstateslanguage/ast.hpp"
 #include "amazonstateslanguage/JsonText.hpp"
+#include "amazonstateslanguage/ast.hpp"
 #include "cursiv/grammar/GrammarSpec.hpp"
 
 namespace amazonstateslanguage {
@@ -20,7 +20,8 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
   struct WS : terminal<some(cr<R"( \t\n\r)">)> {};
 
   static constexpr auto escape =
-      lit<"\\"> + (cr<R"("\\/bfnrt)"> | (lit<"u"> + repeat<4>(cr<"0-9a-fA-F">)));
+      lit<"\\"> +
+      (cr<R"("\\/bfnrt)"> | (lit<"u"> + repeat<4>(cr<"0-9a-fA-F">)));
   static constexpr auto safe_codepoint =
       cr<R"(\x20-\x21\x23-\x5b\x5d-\u{10FFFF})">;
 
@@ -44,9 +45,8 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
 
   struct TRUEK : terminal<as<true>(kw<"true">)> {};
   struct FALSEK : terminal<as<false>(kw<"false">)> {};
-  struct NULLK : terminal<as<[](std::string_view) {
-    return std::monostate{};
-  }>(kw<"null">)> {};
+  struct NULLK : terminal<as<[](std::string_view) { return std::monostate{}; }>(
+                     kw<"null">)> {};
 
   // The field-name vocabulary: every quoted key ASL defines, one terminal
   // per key, unquoted the same way a plain STRING is.
@@ -69,8 +69,7 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
   struct BRANCHES : terminal<json_name<"Branches">> {};
   struct AND : terminal<json_name<"And">> {};
   struct BOOLEANEQUALS : terminal<json_name<"BooleanEquals">> {};
-  struct BOOLEANQUALSPATH
-      : terminal<json_name<"BooleanEqualsPath">> {};
+  struct BOOLEANQUALSPATH : terminal<json_name<"BooleanEqualsPath">> {};
   struct ISBOOLEAN : terminal<json_name<"IsBoolean">> {};
   struct ISNULL : terminal<json_name<"IsNull">> {};
   struct ISNUMERIC : terminal<json_name<"IsNumeric">> {};
@@ -79,10 +78,8 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
   struct ISTIMESTAMP : terminal<json_name<"IsTimestamp">> {};
   struct NOT : terminal<json_name<"Not">> {};
   struct NUMERICEQUALS : terminal<json_name<"NumericEquals">> {};
-  struct NUMERICEQUALSPATH
-      : terminal<json_name<"NumericEqualsPath">> {};
-  struct NUMERICGREATERTHAN
-      : terminal<json_name<"NumericGreaterThan">> {};
+  struct NUMERICEQUALSPATH : terminal<json_name<"NumericEqualsPath">> {};
+  struct NUMERICGREATERTHAN : terminal<json_name<"NumericGreaterThan">> {};
   struct NUMERICGREATERTHANPATH
       : terminal<json_name<"NumericGreaterThanPath">> {};
   struct NUMERICGREATERTHANEQUALS
@@ -90,47 +87,39 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
   struct NUMERICGREATERTHANEQUALSPATH
       : terminal<json_name<"NumericGreaterThanEqualsPath">> {};
   struct NUMERICLESSTHAN : terminal<json_name<"NumericLessThan">> {};
-  struct NUMERICLESSTHANPATH
-      : terminal<json_name<"NumericLessThanPath">> {};
-  struct NUMERICLESSTHANEQUALS
-      : terminal<json_name<"NumericLessThanEquals">> {};
+  struct NUMERICLESSTHANPATH : terminal<json_name<"NumericLessThanPath">> {};
+  struct NUMERICLESSTHANEQUALS : terminal<json_name<"NumericLessThanEquals">> {
+  };
   struct NUMERICLESSTHANEQUALSPATH
       : terminal<json_name<"NumericLessThanEqualsPath">> {};
   struct OR : terminal<json_name<"Or">> {};
   struct STRINGEQUALS : terminal<json_name<"StringEquals">> {};
-  struct STRINGEQUALSPATH : terminal<json_name<"StringEqualsPath">> {
+  struct STRINGEQUALSPATH : terminal<json_name<"StringEqualsPath">> {};
+  struct STRINGGREATERTHAN : terminal<json_name<"StringGreaterThan">> {};
+  struct STRINGGREATERTHANPATH : terminal<json_name<"StringGreaterThanPath">> {
   };
-  struct STRINGGREATERTHAN
-      : terminal<json_name<"StringGreaterThan">> {};
-  struct STRINGGREATERTHANPATH
-      : terminal<json_name<"StringGreaterThanPath">> {};
   struct STRINGGREATERTHANEQUALS
       : terminal<json_name<"StringGreaterThanEquals">> {};
   struct STRINGGREATERTHANEQUALSPATH
       : terminal<json_name<"StringGreaterThanEqualsPath">> {};
   struct STRINGLESSTHAN : terminal<json_name<"StringLessThan">> {};
-  struct STRINGLESSTHANPATH
-      : terminal<json_name<"StringLessThanPath">> {};
-  struct STRINGLESSTHANEQUALS
-      : terminal<json_name<"StringLessThanEquals">> {};
+  struct STRINGLESSTHANPATH : terminal<json_name<"StringLessThanPath">> {};
+  struct STRINGLESSTHANEQUALS : terminal<json_name<"StringLessThanEquals">> {};
   struct STRINGLESSTHANEQUALSPATH
       : terminal<json_name<"StringLessThanEqualsPath">> {};
   struct STRINGMATCHES : terminal<json_name<"StringMatches">> {};
   struct TIMESTAMPEQUALS : terminal<json_name<"TimestampEquals">> {};
-  struct TIMESTAMPEQUALSPATH
-      : terminal<json_name<"TimestampEqualsPath">> {};
-  struct TIMESTAMPGREATERTHAN
-      : terminal<json_name<"TimestampGreaterThan">> {};
+  struct TIMESTAMPEQUALSPATH : terminal<json_name<"TimestampEqualsPath">> {};
+  struct TIMESTAMPGREATERTHAN : terminal<json_name<"TimestampGreaterThan">> {};
   struct TIMESTAMPGREATERTHANPATH
       : terminal<json_name<"TimestampGreaterThanPath">> {};
   struct TIMESTAMPGREATERTHANEQUALS
       : terminal<json_name<"TimestampGreaterThanEquals">> {};
   struct TIMESTAMPGREATERTHANEQUALSPATH
       : terminal<json_name<"TimestampGreaterThanEqualsPath">> {};
-  struct TIMESTAMPLESSTHAN
-      : terminal<json_name<"TimestampLessThan">> {};
-  struct TIMESTAMPLESSTHANPATH
-      : terminal<json_name<"TimestampLessThanPath">> {};
+  struct TIMESTAMPLESSTHAN : terminal<json_name<"TimestampLessThan">> {};
+  struct TIMESTAMPLESSTHANPATH : terminal<json_name<"TimestampLessThanPath">> {
+  };
   struct TIMESTAMPLESSTHANEQUALS
       : terminal<json_name<"TimestampLessThanEquals">> {};
   struct TIMESTAMPLESSTHANEQUALSPATH
@@ -140,12 +129,9 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
   struct TIMESTAMPPATH : terminal<json_name<"TimestampPath">> {};
   struct TIMESTAMP : terminal<json_name<"Timestamp">> {};
   struct TIMEOUTSECONDS : terminal<json_name<"TimeoutSeconds">> {};
-  struct TIMEOUTSECONDSPATH
-      : terminal<json_name<"TimeoutSecondsPath">> {};
-  struct HEARTBEATSECONDS : terminal<json_name<"HeartbeatSeconds">> {
-  };
-  struct HEARTBEATSECONDSPATH
-      : terminal<json_name<"HeartbeatSecondsPath">> {};
+  struct TIMEOUTSECONDSPATH : terminal<json_name<"TimeoutSecondsPath">> {};
+  struct HEARTBEATSECONDS : terminal<json_name<"HeartbeatSeconds">> {};
+  struct HEARTBEATSECONDSPATH : terminal<json_name<"HeartbeatSecondsPath">> {};
   struct PROCESSORCONFIG : terminal<json_name<"ProcessorConfig">> {};
   struct MODE : terminal<json_name<"Mode">> {};
   struct INLINE : terminal<json_name<"INLINE">> {};
@@ -167,8 +153,7 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
   struct ITEMREADER : terminal<json_name<"ItemReader">> {};
   struct READERCONFIG : terminal<json_name<"ReaderConfig">> {};
   struct INPUTTYPE : terminal<json_name<"InputType">> {};
-  struct CSVHEADERLOCATION
-      : terminal<json_name<"CSVHeaderLocation">> {};
+  struct CSVHEADERLOCATION : terminal<json_name<"CSVHeaderLocation">> {};
   struct CSVHEADERS : terminal<json_name<"CSVHeaders">> {};
   struct MAXITEMS : terminal<json_name<"MaxItems">> {};
   struct MAXITEMSPATH : terminal<json_name<"MaxItemsPath">> {};
@@ -191,10 +176,9 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
   struct ERRORNAMEStatesALL : terminal<json_name<"States.ALL">> {};
   struct ERRORNAMEStatesHeartbeatTimeout
       : terminal<json_name<"States.HeartbeatTimeout">> {};
-  struct ERRORNAMEStatesTimeout
-      : terminal<json_name<"States.Timeout">> {};
-  struct ERRORNAMEStatesTaskFailed
-      : terminal<json_name<"States.TaskFailed">> {};
+  struct ERRORNAMEStatesTimeout : terminal<json_name<"States.Timeout">> {};
+  struct ERRORNAMEStatesTaskFailed : terminal<json_name<"States.TaskFailed">> {
+  };
   struct ERRORNAMEStatesPermissions
       : terminal<json_name<"States.Permissions">> {};
   struct ERRORNAMEStatesResultPathMatchFailure
@@ -214,8 +198,7 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
       : terminal<json_name<"States.ItemReaderFailed">> {};
   struct ERRORNAMEStatesResultWriterFailed
       : terminal<json_name<"States.ResultWriterFailed">> {};
-  struct ERRORNAMEStatesRuntime
-      : terminal<json_name<"States.Runtime">> {};
+  struct ERRORNAMEStatesRuntime : terminal<json_name<"States.Runtime">> {};
 
   // All JSON string positions use one terminal. The fixed-name terminals
   // match its text too; Cursiv keeps these equal-category alternatives.
@@ -223,22 +206,23 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
 
   struct ComparisonOp
       : rule<ref<BOOLEANEQUALS> | ref<BOOLEANQUALSPATH> | ref<ISBOOLEAN> |
-      ref<ISNULL> | ref<ISNUMERIC> | ref<ISPRESENT> | ref<ISSTRING> |
-      ref<ISTIMESTAMP> | ref<NUMERICEQUALS> | ref<NUMERICEQUALSPATH> |
-      ref<NUMERICGREATERTHAN> | ref<NUMERICGREATERTHANPATH> |
-      ref<NUMERICGREATERTHANEQUALS> | ref<NUMERICGREATERTHANEQUALSPATH> |
-      ref<NUMERICLESSTHAN> | ref<NUMERICLESSTHANPATH> |
-      ref<NUMERICLESSTHANEQUALS> | ref<NUMERICLESSTHANEQUALSPATH> |
-      ref<STRINGEQUALS> | ref<STRINGEQUALSPATH> | ref<STRINGGREATERTHAN> |
-      ref<STRINGGREATERTHANPATH> | ref<STRINGGREATERTHANEQUALS> |
-      ref<STRINGGREATERTHANEQUALSPATH> | ref<STRINGLESSTHAN> |
-      ref<STRINGLESSTHANPATH> | ref<STRINGLESSTHANEQUALS> |
-      ref<STRINGLESSTHANEQUALSPATH> | ref<STRINGMATCHES> |
-      ref<TIMESTAMPEQUALS> | ref<TIMESTAMPEQUALSPATH> |
-      ref<TIMESTAMPGREATERTHAN> | ref<TIMESTAMPGREATERTHANPATH> |
-      ref<TIMESTAMPGREATERTHANEQUALS> | ref<TIMESTAMPGREATERTHANEQUALSPATH> |
-      ref<TIMESTAMPLESSTHAN> | ref<TIMESTAMPLESSTHANPATH> |
-      ref<TIMESTAMPLESSTHANEQUALS> | ref<TIMESTAMPLESSTHANEQUALSPATH>> {};
+             ref<ISNULL> | ref<ISNUMERIC> | ref<ISPRESENT> | ref<ISSTRING> |
+             ref<ISTIMESTAMP> | ref<NUMERICEQUALS> | ref<NUMERICEQUALSPATH> |
+             ref<NUMERICGREATERTHAN> | ref<NUMERICGREATERTHANPATH> |
+             ref<NUMERICGREATERTHANEQUALS> | ref<NUMERICGREATERTHANEQUALSPATH> |
+             ref<NUMERICLESSTHAN> | ref<NUMERICLESSTHANPATH> |
+             ref<NUMERICLESSTHANEQUALS> | ref<NUMERICLESSTHANEQUALSPATH> |
+             ref<STRINGEQUALS> | ref<STRINGEQUALSPATH> |
+             ref<STRINGGREATERTHAN> | ref<STRINGGREATERTHANPATH> |
+             ref<STRINGGREATERTHANEQUALS> | ref<STRINGGREATERTHANEQUALSPATH> |
+             ref<STRINGLESSTHAN> | ref<STRINGLESSTHANPATH> |
+             ref<STRINGLESSTHANEQUALS> | ref<STRINGLESSTHANEQUALSPATH> |
+             ref<STRINGMATCHES> | ref<TIMESTAMPEQUALS> |
+             ref<TIMESTAMPEQUALSPATH> | ref<TIMESTAMPGREATERTHAN> |
+             ref<TIMESTAMPGREATERTHANPATH> | ref<TIMESTAMPGREATERTHANEQUALS> |
+             ref<TIMESTAMPGREATERTHANEQUALSPATH> | ref<TIMESTAMPLESSTHAN> |
+             ref<TIMESTAMPLESSTHANPATH> | ref<TIMESTAMPLESSTHANEQUALS> |
+             ref<TIMESTAMPLESSTHANEQUALSPATH>> {};
   static constexpr auto comparison_op = ref<ComparisonOp>;
 
   static constexpr auto choice_operator = ref<NOT> | ref<AND> | ref<OR>;
@@ -265,10 +249,9 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
   struct JsonObj;
   struct JsonArr;
   struct JsonBinding;
-  static constexpr auto json_non_object =
-      ref<JsonArr> | ref<NUMBER> | ref<INT> |
-      ref<TRUEK> | ref<FALSEK> | ref<NULLK> |
-      keyword_or_string;
+  static constexpr auto json_non_object = ref<JsonArr> | ref<NUMBER> |
+                                          ref<INT> | ref<TRUEK> | ref<FALSEK> |
+                                          ref<NULLK> | keyword_or_string;
   static constexpr auto json_value = ref<JsonObj> | json_non_object;
 
   struct JsonBinding
@@ -277,14 +260,12 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
 
   struct JsonObj
       : rule<create<ast::Object> + lit<"{"> +
-             many(append<&ast::Object::members>(ref<JsonBinding>),
-                  lit<",">) +
+             many(append<&ast::Object::members>(ref<JsonBinding>), lit<",">) +
              lit<"}">> {};
 
-  struct JsonArr
-      : rule<create<ast::Array> + lit<"["> +
-             many(append<&ast::Array::items>(json_value), lit<",">) +
-             lit<"]">> {};
+  struct JsonArr : rule<create<ast::Array> + lit<"["> +
+                        many(append<&ast::Array::items>(json_value), lit<",">) +
+                        lit<"]">> {};
 
   // Payload templates are ordinary JSON objects; their `.$` keys remain
   // available to semantic validation in the shared Binding nodes.
@@ -292,7 +273,8 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
   // Objects retain every member name, including duplicates. Ordering and
   // uniqueness are runtime concerns, so each shape is a simple field list.
   static constexpr auto reader_csv_headers =
-      append<&ast::ReaderConfig::members>(ref<CSVHEADERS>) + lit<":"> + lit<"["> +
+      append<&ast::ReaderConfig::members>(ref<CSVHEADERS>) + lit<":"> +
+      lit<"["> +
       some(append<&ast::ReaderConfig::csv_headers>(keyword_or_string),
            lit<",">) +
       lit<"]">;
@@ -311,14 +293,13 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
 
   struct ReaderConfigRule
       : rule<create<ast::ReaderConfig>(
-                                lit<"{"> +
-                                many((reader_csv_headers | reader_input_type |
-                                      reader_csv_header_location |
-                                      reader_max_items | reader_max_items_path |
-                                      append<&ast::ReaderConfig::extensions>(
-                                          ref<JsonBinding>)),
-                                     lit<",">) +
-             lit<"}">)> {};
+            lit<"{"> +
+            many((reader_csv_headers | reader_input_type |
+                  reader_csv_header_location | reader_max_items |
+                  reader_max_items_path |
+                  append<&ast::ReaderConfig::extensions>(ref<JsonBinding>)),
+                 lit<",">) +
+            lit<"}">)> {};
 
   static constexpr auto item_reader_resource =
       append<&ast::ItemReader::members>(ref<RESOURCE>) + lit<":"> +
@@ -339,7 +320,7 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
             many((item_reader_resource | item_reader_parameters |
                   item_reader_config | item_reader_arguments),
                  lit<",">) +
-             lit<"}">)> {};
+            lit<"}">)> {};
 
   static constexpr auto processor_mode =
       append<&ast::ProcessorConfig::members>(ref<MODE>) + lit<":"> +
@@ -354,7 +335,7 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
             many((processor_mode | processor_execution_type |
                   append<&ast::ProcessorConfig::extensions>(ref<JsonBinding>)),
                  lit<",">) +
-             lit<"}">)> {};
+            lit<"}">)> {};
 
   struct Retrier
       : rule<lit<"{"> +
@@ -368,12 +349,12 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
                        append<&ast::Retrier::max_attempts>(ref<INT>)) |
                       (ref<BACKOFFRATE> + lit<":"> +
                        append<&ast::Retrier::backoff_rates>(ref<INT> |
-                                                             ref<NUMBER>)) |
+                                                            ref<NUMBER>)) |
                       (ref<MAXDELAYSECONDS> + lit<":"> +
                        append<&ast::Retrier::max_delay_seconds>(ref<INT>)) |
                       (ref<JITTERSTRATEGY> + lit<":"> +
                        append<&ast::Retrier::jitter_strategies>(ref<FULL> |
-                                                                 ref<NONE>)) |
+                                                                ref<NONE>)) |
                       (ref<COMMENT> + lit<":"> +
                        append<&ast::Retrier::comments>(keyword_or_string)),
                   lit<",">) +
@@ -387,7 +368,8 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
       append<&ast::Catcher::members>(ref<RESULTPATH>) + lit<":"> +
       append<&ast::Catcher::result_path>(keyword_or_string | ref<NULLK>);
   static constexpr auto catcher_next =
-      append<&ast::Catcher::members>(ref<NEXT>) + lit<":"> + append<&ast::Catcher::next>(keyword_or_string);
+      append<&ast::Catcher::members>(ref<NEXT>) + lit<":"> +
+      append<&ast::Catcher::next>(keyword_or_string);
   static constexpr auto catcher_comment =
       append<&ast::Catcher::members>(ref<COMMENT>) + lit<":"> +
       append<&ast::Catcher::comment>(keyword_or_string);
@@ -400,12 +382,11 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
 
   struct Catcher
       : rule<create<ast::Catcher>(
-                           lit<"{"> +
-                           many((catcher_error_equals | catcher_result_path |
-                                 catcher_next | catcher_comment |
-                                 catcher_assign | catcher_output),
-                                lit<",">) +
-             lit<"}">)> {};
+            lit<"{"> +
+            many((catcher_error_equals | catcher_result_path | catcher_next |
+                  catcher_comment | catcher_assign | catcher_output),
+                 lit<",">) +
+            lit<"}">)> {};
 
   struct ComparisonRule;
   struct CompositeRule;
@@ -414,7 +395,8 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
       ref<ComparisonRule> | ref<CompositeRule> | ref<JsonataChoiceRule>;
 
   static constexpr auto choice_next =
-      append<&ast::ChoiceRule::members>(ref<NEXT>) + lit<":"> + append<&ast::ChoiceRule::next>(keyword_or_string);
+      append<&ast::ChoiceRule::members>(ref<NEXT>) + lit<":"> +
+      append<&ast::ChoiceRule::next>(keyword_or_string);
 
   static constexpr auto comparison_variable =
       append<&ast::ChoiceRule::members>(ref<VARIABLE>) + lit<":"> +
@@ -435,11 +417,10 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
       comparison_comment | choice_next | choice_assign | choice_output;
   struct ComparisonRule
       : rule<create<ast::ComparisonRule>(
-                                  lit<"{"> +
-                                  many((comparison_variable | comparison_test |
-                                        choice_common),
-                                       lit<",">) +
-             lit<"}">)> {};
+            lit<"{"> +
+            many((comparison_variable | comparison_test | choice_common),
+                 lit<",">) +
+            lit<"}">)> {};
 
   static constexpr auto composite_operator =
       append<&ast::CompositeRule::logical_op>(choice_operator) + lit<":"> +
@@ -449,10 +430,9 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
         lit<"]">));
 
   struct CompositeRule
-      : rule<lit<"{"> + many(choice_common + lit<",">) +
-             composite_operator +
-             many(lit<","> +
-                  (composite_operator | choice_common)) + lit<"}">> {};
+      : rule<lit<"{"> + many(choice_common + lit<",">) + composite_operator +
+             many(lit<","> + (composite_operator | choice_common)) + lit<"}">> {
+  };
 
   struct JsonataChoiceRule
       : rule<create<ast::JsonataChoiceRule>(
@@ -461,7 +441,8 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
                   lit<":"> +
                   append<&ast::JsonataChoiceRule::conditions>(json_value)) |
                      choice_common,
-                 lit<",">) + lit<"}">)> {};
+                 lit<",">) +
+            lit<"}">)> {};
 
   struct StateDecl;
   struct ProgramDecl;
@@ -475,9 +456,9 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
              ref<Field<"ToleratedFailurePercentage">> |
              ref<Field<"ToleratedFailurePercentagePath">> |
              ref<Field<"Label">> | ref<Field<"Items">>> {};
-  struct MapOption
-      : rule<assign<&ast::Binding::key>(ref<MapOptionName>) + lit<":"> +
-             assign<&ast::Binding::value>(json_value)> {};
+  struct MapOption : rule<assign<&ast::Binding::key>(ref<MapOptionName>) +
+                          lit<":"> + assign<&ast::Binding::value>(json_value)> {
+  };
 
   struct NumericExpressionName
       : rule<ref<SECONDS> | ref<TIMEOUTSECONDS> | ref<HEARTBEATSECONDS> |
@@ -514,13 +495,12 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
        append<&ast::State::result_paths>(keyword_or_string | ref<NULLK>)) |
       (ref<OUTPUTPATH> + lit<":"> +
        append<&ast::State::output_paths>(keyword_or_string | ref<NULLK>)) |
-      (ref<END> + lit<":"> + append<&ast::State::end>(ref<TRUEK> |
-                                                       ref<FALSEK>)) |
+      (ref<END> + lit<":"> +
+       append<&ast::State::end>(ref<TRUEK> | ref<FALSEK>)) |
       (ref<DEFAULT> + lit<":"> +
        append<&ast::State::default_states>(keyword_or_string)) |
       (ref<CHOICES> + lit<":"> + lit<"["> +
-       some(append<&ast::State::choices>(choice_rule), lit<",">) +
-       lit<"]">) |
+       some(append<&ast::State::choices>(choice_rule), lit<",">) + lit<"]">) |
       (ref<ERROR> + lit<":"> + append<&ast::State::errors>(keyword_or_string)) |
       (ref<ERRORPATH> + lit<":"> +
        append<&ast::State::error_paths>(ref<STRING>)) |
@@ -561,11 +541,9 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
       (ref<PARAMETERS> + lit<":"> +
        append<&ast::State::parameters>(ref<JsonObj>)) |
       (ref<RETRY> + lit<":"> + lit<"["> +
-       many(append<&ast::State::retry>(ref<Retrier>), lit<",">) +
-       lit<"]">) |
+       many(append<&ast::State::retry>(ref<Retrier>), lit<",">) + lit<"]">) |
       (ref<CATCH> + lit<":"> + lit<"["> +
-       many(append<&ast::State::catch_>(ref<Catcher>), lit<",">) +
-       lit<"]">) |
+       many(append<&ast::State::catch_>(ref<Catcher>), lit<",">) + lit<"]">) |
       (ref<RESULTSELECTOR> + lit<":"> +
        append<&ast::State::result_selectors>(ref<JsonObj>));
 
@@ -575,8 +553,7 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
 
   static constexpr auto body_states =
       append<&ast::Program::members>(ref<STATES>) + lit<":"> + lit<"{"> +
-      some(append<&ast::Program::states>(ref<StateDecl>), lit<",">) +
-      lit<"}">;
+      some(append<&ast::Program::states>(ref<StateDecl>), lit<",">) + lit<"}">;
   static constexpr auto body_start_at =
       append<&ast::Program::members>(ref<STARTAT>) + lit<":"> +
       append<&ast::Program::start_at>(keyword_or_string);
@@ -591,19 +568,19 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
       append<&ast::Program::query_languages>(keyword_or_string);
 
   struct ItemProcessorBody
-      : rule<create<ast::Program>(lit<"{"> +
-                                  many((body_states | body_processor_config |
-                                        body_start_at | body_comment |
-                                        body_query_language),
-                                       lit<",">) +
-             lit<"}">)> {};
-
-  struct IteratorBody
       : rule<create<ast::Program>(
             lit<"{"> +
-            many((body_states | body_start_at | body_comment |
-                  body_query_language), lit<",">) +
-             lit<"}">)> {};
+            many((body_states | body_processor_config | body_start_at |
+                  body_comment | body_query_language),
+                 lit<",">) +
+            lit<"}">)> {};
+
+  struct IteratorBody
+      : rule<create<ast::Program>(lit<"{"> +
+                                  many((body_states | body_start_at |
+                                        body_comment | body_query_language),
+                                       lit<",">) +
+                                  lit<"}">)> {};
 
   static constexpr auto program_version =
       append<&ast::Program::members>(ref<VERSION>) + lit<":"> +
@@ -618,7 +595,7 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
             many((body_states | body_comment | program_version | body_start_at |
                   program_timeout_seconds | body_query_language),
                  lit<",">) +
-             lit<"}">)> {};
+            lit<"}">)> {};
 
   using entry = ProgramDecl;
   using ignored = WS;

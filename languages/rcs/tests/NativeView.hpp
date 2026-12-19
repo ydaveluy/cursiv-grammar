@@ -9,34 +9,30 @@ inline J hx(std::string_view s) {
   }
   return out;
 }
-inline J phrases_view(const auto &ps) {
+inline J phrases_view(const auto& ps) {
   J::Array out;
-  for (auto *p : ps) {
+  for (auto* p : ps) {
     J::Array words;
-    for (auto w : p->words)
-      words.emplace_back(hx(w));
+    for (auto w : p->words) words.emplace_back(hx(w));
     out.emplace_back(words);
   }
   return out;
 }
-inline J file_view(const rcs::ast::File &f) {
-  if (!f.admin)
-    return nullptr;
-  const auto &a = *f.admin;
+inline J file_view(const rcs::ast::File& f) {
+  if (!f.admin) return nullptr;
+  const auto& a = *f.admin;
   J::Array access, symbols, locks, deltas;
-  for (auto x : a.access)
-    access.emplace_back(hx(x));
-  for (auto *s : a.symbols)
+  for (auto x : a.access) access.emplace_back(hx(x));
+  for (auto* s : a.symbols)
     symbols.emplace_back(J::Array{hx(s->name), hx(s->revision)});
-  for (auto *s : a.locks)
+  for (auto* s : a.locks)
     locks.emplace_back(J::Array{hx(s->name), hx(s->revision)});
-  for (auto *d : f.deltas) {
+  for (auto* d : f.deltas) {
     J::Array branches;
-    for (auto s : d->branches)
-      branches.emplace_back(hx(s));
+    for (auto s : d->branches) branches.emplace_back(hx(s));
     J commit = d->commitid ? hx(*d->commitid) : J(nullptr), log = nullptr,
       text = nullptr;
-    for (auto *t : f.deltatexts)
+    for (auto* t : f.deltatexts)
       if (t->revision == d->revision) {
         log = hx(t->log);
         text = hx(t->text);

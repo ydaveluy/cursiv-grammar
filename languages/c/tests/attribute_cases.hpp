@@ -105,7 +105,7 @@ inline const Case cases[] = {
 inline bool run(const cursiv::Parser& parser) {
   bool good = true;
   for (const auto& c : cases) {
-    const auto parsed = parser.parse(c.source);
+    const auto parsed = parser.parse(c.source, cursiv::kNoCancel);
     const bool clean = parsed.accepted && !parsed.cst().recovered() &&
                        parsed.diagnostics.empty();
     bool ok = clean == c.positive;

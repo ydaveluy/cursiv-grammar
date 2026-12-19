@@ -9,7 +9,7 @@
 namespace json5 {
 
 struct Json5SharedServices : Json5SharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct Json5Services final
     : cursiv::LspServicesFor<Json5CoreServices, Json5SharedServices> {

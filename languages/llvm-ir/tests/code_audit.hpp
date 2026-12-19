@@ -11,10 +11,9 @@ namespace code_audit {
 namespace ast = llvmir::ast;
 #include "repeated_alignment.hpp"
 inline bool run() {
-  const auto language =
-      cursiv::createLanguage<llvmir::LlvmIrCoreServices,
-                              llvmir::LlvmIrSharedCoreServices,
-                              llvmir::install_core_module>();
+  const auto language = cursiv::createLanguage<llvmir::LlvmIrCoreServices,
+                                               llvmir::LlvmIrSharedCoreServices,
+                                               llvmir::install_core_module>();
   bool ok = true;
   auto check = [&](bool value, const char* message) {
     if (!value) {
@@ -23,7 +22,7 @@ inline bool run() {
     }
   };
   auto parse = [&](std::string_view source) {
-    auto result = language.language.parser->parse(source);
+    auto result = language.language.parser->parse(source, cursiv::kNoCancel);
     check(result.accepted && !result.cst().recovered() &&
               result.diagnostics.empty(),
           "clean parse");
@@ -53,8 +52,8 @@ inline bool run() {
     if (document.parseResult.value)
       document.parseResult.value->parent = &document;
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document,
-                                                          diagnostics);
+    language.language.documentValidator->validateDocument(document, diagnostics,
+                                                          cursiv::kNoCancel);
     return diagnostics;
   };
   const std::string source =
@@ -263,15 +262,27 @@ inline bool run() {
           "NUL remains valid in metadata strings");
   }
   {
-    const auto result = parse("declare i32 @g(i32,...) define i32 @f(i32 %x,...){%r=musttail call i32(i32,...) @g(i32 %x,...) ret i32 %r}");
+    const auto result = parse(
+        "declare i32 @g(i32,...) define i32 @f(i32 %x,...){%r=musttail call "
+        "i32(i32,...) @g(i32 %x,...) ret i32 %r}");
     bool forward = false;
-    for (const auto* n : result.nodes()) if (const auto* call = cursiv::ast_cast<ast::CallInst>(n))
-      forward |= call->forwardsVarargs && call->tailKind && *call->tailKind == "musttail" && call->args.size() == 1;
+    for (const auto* n : result.nodes())
+      if (const auto* call = cursiv::ast_cast<ast::CallInst>(n))
+        forward |= call->forwardsVarargs && call->tailKind &&
+                   *call->tailKind == "musttail" && call->args.size() == 1;
     check(forward, "musttail variadic forwarding AST");
   }
-  check(!validate("declare void @g(...) define void @f(){call void(...) @g(...) ret void}").empty(), "ellipsis requires musttail");
-  check(!validate("define i32 @f(i8 %x){%v=zext nnan i8 %x to i32 ret i32 %v}").empty(), "integer cast rejects fast-math flag");
-  check(validate("define float @f(i8 %x){%v=uitofp nnan nneg i8 %x to float ret float %v}").empty(), "native uitofp flags remain valid");
+  check(!validate("declare void @g(...) define void @f(){call void(...) "
+                  "@g(...) ret void}")
+             .empty(),
+        "ellipsis requires musttail");
+  check(!validate("define i32 @f(i8 %x){%v=zext nnan i8 %x to i32 ret i32 %v}")
+             .empty(),
+        "integer cast rejects fast-math flag");
+  check(validate("define float @f(i8 %x){%v=uitofp nnan nneg i8 %x to float "
+                 "ret float %v}")
+            .empty(),
+        "native uitofp flags remain valid");
   repeated_alignment(parse, validate, check);
   return ok;
 }

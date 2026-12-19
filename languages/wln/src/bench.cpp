@@ -5,7 +5,6 @@
 #include "wln/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::bench::runLanguage<
-      wln::WlnSharedServices,
-      wln::register_lsp_services>(argc, argv);
+  return cursiv::bench::runLanguage<wln::WlnSharedServices,
+                                    wln::register_lsp_services>(argc, argv);
 }

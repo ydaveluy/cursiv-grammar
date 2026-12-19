@@ -5,7 +5,6 @@
 #include "scala/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      scala::ScalaSharedServices>(
+  return cursiv::runLanguageServerMain<scala::ScalaSharedServices>(
       argc, argv, "scala-lsp", &scala::register_lsp_services);
 }

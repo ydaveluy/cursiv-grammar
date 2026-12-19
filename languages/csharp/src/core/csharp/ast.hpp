@@ -27,18 +27,18 @@ struct TypeArg : cursiv::Extends<cursiv::AstNode> {
 // this a tuple type instead.
 struct TypeSegment : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  vector<TypeArg *> arguments;
+  vector<TypeArg*> arguments;
 };
 
 struct Type : cursiv::Extends<cursiv::AstNode> {
   boolean functionPointer = false;
   string_view callingConvention;
   vector<string_view> callingConventions;
-  vector<struct Param *> functionParameters;
+  vector<struct Param*> functionParameters;
   string_view alias;
-  vector<TypeSegment *> segments;
+  vector<TypeSegment*> segments;
   vector<TupleTypeElement*> tupleElements;
-  vector<string_view> suffixes; // ?, *, []/[,] in their original order
+  vector<string_view> suffixes;  // ?, *, []/[,] in their original order
 };
 
 // -- Shared pieces ----
@@ -138,32 +138,32 @@ struct PropertyPattern : cursiv::Extends<Pattern> {
 struct DiscardPattern : cursiv::Extends<Pattern> {};
 
 struct TypePattern : cursiv::Extends<Pattern> {
-  Type *typeRef;
+  Type* typeRef;
 };
 
 struct UnaryPattern : cursiv::Extends<Pattern> {
   string_view op;
-  Pattern *operand;
+  Pattern* operand;
 };
 
 struct BinaryPattern : cursiv::Extends<Pattern> {
-  Pattern *left;
+  Pattern* left;
   string_view op;
-  Pattern *right;
+  Pattern* right;
 };
 
 struct RelationalPattern : cursiv::Extends<Pattern> {
   string_view op;
-  struct Expr *value;
+  struct Expr* value;
 };
 
 struct ListPattern : cursiv::Extends<Pattern> {
-  vector<Pattern *> items;
-  Designation *designation;
+  vector<Pattern*> items;
+  Designation* designation;
 };
 
 struct SlicePattern : cursiv::Extends<Pattern> {
-  Pattern *pattern;
+  Pattern* pattern;
 };
 
 // -- Expressions ----
@@ -306,9 +306,9 @@ struct LambdaExpr : cursiv::Extends<Expr> {
   vector<string_view> modifiers;
   bool isAsync() const { return has_modifier(modifiers, "async"); }
   bool isStatic() const { return has_modifier(modifiers, "static"); }
-  vector<Attribute *> attributes;
+  vector<Attribute*> attributes;
   string_view refKind;
-  Type *returnType;
+  Type* returnType;
   vector<Param*> params;
   struct Stmt* blockBody;
   Expr* exprBody;
@@ -379,16 +379,16 @@ struct ArrayInitializerExpr : cursiv::Extends<Expr> {
 
 struct CollectionElement : cursiv::Extends<cursiv::AstNode> {
   boolean spread = false;
-  Expr *value;
+  Expr* value;
 };
 
 struct CollectionExpr : cursiv::Extends<Expr> {
-  vector<CollectionElement *> elements;
+  vector<CollectionElement*> elements;
 };
 
 struct WithExpr : cursiv::Extends<Expr> {
-  Expr *target;
-  ObjectInitializerExpr *init;
+  Expr* target;
+  ObjectInitializerExpr* init;
 };
 
 struct ObjectCreationExpr : cursiv::Extends<Expr> {
@@ -741,8 +741,8 @@ struct FixedSizeBufferDecl : cursiv::Extends<Member> {
 struct ClassDecl : cursiv::Extends<Member> {
   boolean isRecord = false;
   string_view name;
-  vector<Param *> primaryParams;
-  vector<Argument *> baseArgs;
+  vector<Param*> primaryParams;
+  vector<Argument*> baseArgs;
   vector<TypeParam*> typeParams;
   vector<Type*> bases;
   vector<TypeParamConstraintClause*> constraints;
@@ -752,8 +752,8 @@ struct ClassDecl : cursiv::Extends<Member> {
 struct StructDecl : cursiv::Extends<Member> {
   boolean isRecord = false;
   string_view name;
-  vector<Param *> primaryParams;
-  vector<Argument *> baseArgs;
+  vector<Param*> primaryParams;
+  vector<Argument*> baseArgs;
   vector<TypeParam*> typeParams;
   vector<Type*> bases;
   vector<TypeParamConstraintClause*> constraints;
@@ -815,7 +815,7 @@ struct CompilationUnit : cursiv::Extends<cursiv::AstNode> {
   vector<UsingDirective*> usings;
   vector<Attribute*> globalAttributes;
   vector<Member*> members;
-  vector<Stmt *> statements;
+  vector<Stmt*> statements;
 };
 
 }  // namespace csharp::ast

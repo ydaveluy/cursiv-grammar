@@ -2,8 +2,8 @@
 
 #include <memory>
 
-#include "cursiv/validation/ValidationRegistry.hpp"
 #include "css3/CoreServices.hpp"
+#include "cursiv/validation/ValidationRegistry.hpp"
 
 namespace css3 {
 

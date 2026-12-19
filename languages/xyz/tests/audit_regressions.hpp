@@ -1,28 +1,29 @@
 #pragma once
+#include <cstdio>
+#include <string>
+
 #include "cursiv/parser/Parser.hpp"
 #include "xyz/ast.hpp"
 #include "xyz/generated/Xyz/Module.hpp"
-#include <cstdio>
-#include <string>
 namespace audit_regressions {
-template <class T> T *as(cursiv::AstNode *p) {
-  return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T *>(p)
-                                                  : nullptr;
+template <class T>
+T* as(cursiv::AstNode* p) {
+  return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T*>(p) : nullptr;
 }
 inline bool run() {
   auto parser = xyz::generated::Xyz::createParser();
   bool ok = true;
-  auto check = [&](bool value, const char *message) {
+  auto check = [&](bool value, const char* message) {
     if (!value) {
       std::fprintf(stderr, "audit regression: %s\n", message);
       ok = false;
     }
   };
   namespace ast = xyz::ast;
-  auto r = parser->parse("1\n\nH 1e-3 +.5 1.\n");
+  auto r = parser->parse("1\n\nH 1e-3 +.5 1.\n", cursiv::kNoCancel);
   check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
         "xyz valid syntax regression");
-  auto *d = as<ast::Document>(r.value);
+  auto* d = as<ast::Document>(r.value);
   check(d && d->frames.size() == 1 && d->frames[0]->description.empty() &&
             d->frames[0]->atoms.size() == 1 &&
             d->frames[0]->atoms[0]->x == 0.001 &&
@@ -31,4 +32,4 @@ inline bool run() {
 
   return ok;
 }
-} // namespace audit_regressions
+}  // namespace audit_regressions

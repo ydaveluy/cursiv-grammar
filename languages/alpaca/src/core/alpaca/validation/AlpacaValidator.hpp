@@ -1,9 +1,9 @@
 // Semantic checks keep the unbounded numeric lexemes in the AST.
 #pragma once
 
+#include "alpaca/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "alpaca/ast.hpp"
 
 namespace alpaca {
 

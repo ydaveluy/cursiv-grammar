@@ -45,11 +45,10 @@ struct Szf : cursiv::GrammarSpec {
       : terminal<lit<"#"> + !lit<"define", !identifier> +
                  !lit<"include", !identifier> + many(cr<R"(^\r\n)">)> {};
   struct Header : rule<assign<&ast::Header::name>(ref<HEADER>)> {};
-  struct Opcode
-      : rule<(assign<&ast::Opcode::key>(lit<"base64data">) + gap::none +
-              assign<&ast::Opcode::value>(ref<BASE64>)) |
-             (assign<&ast::Opcode::key>(ref<KEY>) + gap::none +
-              assign<&ast::Opcode::value>(ref<VALUE>))> {};
+  struct Opcode : rule<(assign<&ast::Opcode::key>(lit<"base64data">) +
+                        gap::none + assign<&ast::Opcode::value>(ref<BASE64>)) |
+                       (assign<&ast::Opcode::key>(ref<KEY>) + gap::none +
+                        assign<&ast::Opcode::value>(ref<VALUE>))> {};
   struct Definition
       : rule<define_start + gap::is(many(cr<R"( \t)">)) + lit<"$"> + gap::none +
              assign<&ast::Definition::name>(ref<NAME>) +
@@ -57,15 +56,12 @@ struct Szf : cursiv::GrammarSpec {
                     assign<&ast::Definition::value>(ref<DEFINITION_VALUE> |
                                                     lit<"base64data">))> {};
   struct Include : rule<include_start + gap::is(many(cr<R"( \t)">)) +
-                            assign<&ast::Include::path>(ref<PATH>)> {};
-  struct Unknown
-      : rule<assign<&ast::UnknownDirective::text>(ref<UNKNOWN>)> {};
-  struct Element
-      : rule<ref<Header> | ref<Opcode> | ref<Definition> |
-             ref<Include> | ref<Unknown>> {};
+                        assign<&ast::Include::path>(ref<PATH>)> {};
+  struct Unknown : rule<assign<&ast::UnknownDirective::text>(ref<UNKNOWN>)> {};
+  struct Element : rule<ref<Header> | ref<Opcode> | ref<Definition> |
+                        ref<Include> | ref<Unknown>> {};
   struct File : rule<create<ast::File> +
-                         many(append<&ast::File::elements>(ref<Element>))> {
-  };
+                     many(append<&ast::File::elements>(ref<Element>))> {};
   using entry = File;
   using ignored = WS;
   using hidden = list<COMMENT, BLOCKCOMMENT>;

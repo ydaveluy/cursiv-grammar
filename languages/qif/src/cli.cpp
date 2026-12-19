@@ -3,16 +3,15 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
+
 #include "cursiv/services/CoreLanguage.hpp"
 #include "qif/CoreServices.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
-    &cursiv::registerLanguage<qif::QifCoreServices,
-                           qif::QifSharedCoreServices,
-                           qif::install_core_module>;
+    &cursiv::registerLanguage<qif::QifCoreServices, qif::QifSharedCoreServices,
+                              qif::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<qif::QifSharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<qif::QifSharedCoreServices>(argc, argv, kRegister);
 }

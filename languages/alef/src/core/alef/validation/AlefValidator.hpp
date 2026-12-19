@@ -1,9 +1,9 @@
 // The checks of this language: none yet, everything here parses.
 #pragma once
 
+#include "alef/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "alef/ast.hpp"
 
 namespace alef {
 

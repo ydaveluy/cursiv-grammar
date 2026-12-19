@@ -1,33 +1,35 @@
-#include "NativeCases.hpp"
-#include "NativeView.hpp"
-#include "cursiv/parser/Parser.hpp"
-#include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstReflection.hpp"
-#include "cursiv/ValidationHelper.hpp"
-#include "cursiv/ValidationResult.hpp"
-#include "star/CoreServices.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
 #include <unordered_set>
+
+#include "NativeCases.hpp"
+#include "NativeView.hpp"
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/ValidationResult.hpp"
+#include "cursiv/parser/Parser.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
+#include "cursiv/syntax-tree/AstReflection.hpp"
+#include "star/CoreServices.hpp"
 int main() {
   const auto language = cursiv::createLanguage<star::StarCoreServices,
-                                                star::StarSharedCoreServices,
-                                                star::install_core_module>();
+                                               star::StarSharedCoreServices,
+                                               star::install_core_module>();
   unsigned cif = 0, nmr = 0;
-  for (const auto &c : nativeCases) {
-    auto fail = [&](const char *what) {
+  for (const auto& c : nativeCases) {
+    auto fail = [&](const char* what) {
       std::fprintf(stderr, "%s: %s\n", std::string(c.name).c_str(), what);
       return 1;
     };
-    std::ifstream in(std::string(CURSIV_TEST_DIR) + "/native-cases/" +
-                         std::string(c.file),
-                     std::ios::binary);
+    std::ifstream in(
+        std::string(CURSIV_TEST_DIR) + "/native-cases/" + std::string(c.file),
+        std::ios::binary);
     const std::string source((std::istreambuf_iterator<char>(in)), {});
-    const auto result = language.language.parser->parse(source);
-    const auto *doc = cursiv::ast_cast<sa::Doc>(result.value);
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto* doc = cursiv::ast_cast<sa::Doc>(result.value);
     if (!doc || !result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty() || result.cst().text() != source)
       return fail("parse/source");
@@ -43,34 +45,28 @@ int main() {
         return fail("native NMR graph");
     }
     bool owned = !doc->parent, raw = true;
-    std::unordered_set<const cursiv::AstNode *> seen;
+    std::unordered_set<const cursiv::AstNode*> seen;
     auto inside = [&](std::string_view v) {
       auto lo = reinterpret_cast<std::uintptr_t>(source.data()),
            p = reinterpret_cast<std::uintptr_t>(v.data());
       return p >= lo && p - lo <= source.size() &&
              v.size() <= source.size() - (p - lo);
     };
-    auto walk = [&](auto &&self, const cursiv::AstNode &n) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode& n) -> void {
       if (!seen.insert(&n).second) {
         owned = false;
         return;
       }
-      if (auto *s = cursiv::ast_cast<sa::StringLit>(&n))
-        raw &= inside(s->raw);
-      if (auto *s = cursiv::ast_cast<sa::Literal>(&n))
-        raw &= inside(s->text);
-      if (auto *k = cursiv::ast_cast<sa::KeyVal>(&n))
-        raw &= inside(k->name);
-      if (auto *b = cursiv::ast_cast<sa::DataBlock>(&n))
-        raw &= inside(b->name);
-      if (auto *f = cursiv::ast_cast<sa::SaveFrame>(&n))
-        raw &= inside(f->name);
-      if (auto *h = cursiv::ast_cast<sa::LoopHeader>(&n))
-        for (auto &v : h->items)
-          if (auto *s = std::get_if<std::string_view>(&v))
-            raw &= inside(*s);
+      if (auto* s = cursiv::ast_cast<sa::StringLit>(&n)) raw &= inside(s->raw);
+      if (auto* s = cursiv::ast_cast<sa::Literal>(&n)) raw &= inside(s->text);
+      if (auto* k = cursiv::ast_cast<sa::KeyVal>(&n)) raw &= inside(k->name);
+      if (auto* b = cursiv::ast_cast<sa::DataBlock>(&n)) raw &= inside(b->name);
+      if (auto* f = cursiv::ast_cast<sa::SaveFrame>(&n)) raw &= inside(f->name);
+      if (auto* h = cursiv::ast_cast<sa::LoopHeader>(&n))
+        for (auto& v : h->items)
+          if (auto* s = std::get_if<std::string_view>(&v)) raw &= inside(*s);
       language.language.astReflection->visitProperties(
-          n, [&](std::string_view, std::uint32_t, cursiv::AstNode &child) {
+          n, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
             owned &= child.parent == &n &&
                      result.cst().contains(n.cstNodeId, child.cstNodeId);
             self(self, child);
@@ -82,7 +78,7 @@ int main() {
     const auto validation =
         cursiv::test::validationHelper(language.language, source);
     std::vector<std::string> codes;
-    for (auto &d : validation.diagnostics) {
+    for (auto& d : validation.diagnostics) {
       if (!d.code || !d.code->isString() || d.range.begin >= d.range.end ||
           d.range.end > source.size())
         return fail("diagnostic range/code");
@@ -90,40 +86,37 @@ int main() {
     }
     std::sort(codes.begin(), codes.end());
     std::string errors;
-    for (const auto &s : codes) {
-      if (!errors.empty())
-        errors += '|';
+    for (const auto& s : codes) {
+      if (!errors.empty()) errors += '|';
       errors += s;
     }
-    if (errors != c.errors)
-      return fail("runtime diagnostics");
+    if (errors != c.errors) return fail("runtime diagnostics");
     if (c.name == "header-explicit-stop") {
-      auto *b = std::get<sa::DataBlock *>(doc->blocks[0]);
-      auto *l = std::get<sa::Loop *>(b->elements[0]);
+      auto* b = std::get<sa::DataBlock*>(doc->blocks[0]);
+      auto* l = std::get<sa::Loop*>(b->elements[0]);
       if (l->header->items.size() != 3 ||
           std::get<std::string_view>(l->header->items[0]) != "_outer" ||
           std::get<std::string_view>(l->header->items[2]) != "_after" ||
           l->values.size() != 4 ||
           !cursiv::ast_cast<sa::Stop>(l->values.back()))
         return fail("ordered nested header/body");
-      auto *h = std::get<sa::LoopHeader *>(l->header->items[1]);
+      auto* h = std::get<sa::LoopHeader*>(l->header->items[1]);
       if (!h->closed || h->items.size() != 1 ||
           std::get<std::string_view>(h->items[0]) != "_inner")
         return fail("explicit nested header close");
     }
     if (c.name == "global") {
-      if (doc->blocks.size() != 3)
-        return fail("global block order");
-      auto *g = std::get<sa::Global *>(doc->blocks[1]);
+      if (doc->blocks.size() != 3) return fail("global block order");
+      auto* g = std::get<sa::Global*>(doc->blocks[1]);
       if (g->elements.size() != 1 ||
-          std::get<sa::KeyVal *>(g->elements[0])->name != "_b")
+          std::get<sa::KeyVal*>(g->elements[0])->name != "_b")
         return fail("global owns content");
     }
     if (c.name == "original-example4") {
-      auto *b = std::get<sa::DataBlock *>(doc->blocks[0]);
-      auto *l = std::get<sa::Loop *>(b->elements[0]);
+      auto* b = std::get<sa::DataBlock*>(doc->blocks[0]);
+      auto* l = std::get<sa::Loop*>(b->elements[0]);
       unsigned stops = 0;
-      for (auto *v : l->values)
+      for (auto* v : l->values)
         stops += cursiv::ast_cast<sa::Stop>(v) != nullptr;
       if (l->header->items.size() != 3 || !star::nested_header(*l->header) ||
           stops != 3)

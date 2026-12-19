@@ -15,10 +15,10 @@
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "rego/CoreServices.hpp"
-#include "rego/ast.hpp"
 #include "native_followup.hpp"
 #include "postfix_adjacency_cases.hpp"
+#include "rego/CoreServices.hpp"
+#include "rego/ast.hpp"
 
 namespace {
 
@@ -61,11 +61,11 @@ int main() {
   namespace fs = std::filesystem;
 
   const auto language = cursiv::createLanguage<rego::RegoCoreServices,
-                                                rego::RegoSharedCoreServices,
-                                                rego::install_core_module>();
+                                               rego::RegoSharedCoreServices,
+                                               rego::install_core_module>();
 
-  if(const int rc=rego_native_followup(language.language)) return rc;
-  if(!postfix_adjacency_cases::run(language.language)) return 1;
+  if (const int rc = rego_native_followup(language.language)) return rc;
+  if (!postfix_adjacency_cases::run(language.language)) return 1;
 
   int count = 0;
   for (const fs::directory_entry& entry :
@@ -78,7 +78,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(path.filename().string() + " does not parse clean");
     if (!result.diagnostics.empty())
@@ -99,7 +100,8 @@ int main() {
     std::ifstream file(entry.path(), std::ios::binary);
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.diagnostics.empty() &&
         code_audit::validate(language.language, text) == 0)
       return fail(entry.path().filename().string() +
@@ -134,7 +136,8 @@ int main() {
       "    true\n"
       "}\n";
 
-  const cursiv::ParseResult result = language.language.parser->parse(text);
+  const cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   if (result.cst().recovered() || !result.diagnostics.empty())
     return fail("the readback document does not parse clean");
 
@@ -170,8 +173,7 @@ int main() {
       msg != nullptr ? as<ast::ScalarTerm>(msg->value) : nullptr;
   if (msg_val == nullptr ||
       !std::holds_alternative<std::string>(msg_val->value) ||
-      !eq(std::get<std::string>(msg_val->value),
-          "line1\nline2\ttab \"q\" A"))
+      !eq(std::get<std::string>(msg_val->value), "line1\nline2\ttab \"q\" A"))
     return fail("msg did not decode its escapes");
 
   ast::Rule* raw = find_rule(*doc, "raw");
@@ -224,7 +226,8 @@ int main() {
     if (!file) return fail("unicode_escape.rego is not readable");
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
-    const cursiv::ParseResult r = language.language.parser->parse(text);
+    const cursiv::ParseResult r =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (r.cst().recovered() || !r.diagnostics.empty())
       return fail("unicode_escape.rego does not parse clean");
     ast::Document* udoc = as<ast::Document>(r.value);
@@ -243,7 +246,8 @@ int main() {
   // OPA reads a keyword after a `.` as a segment of the ref.
   {
     const std::string text = "x = input.not.true\n";
-    const cursiv::ParseResult r = language.language.parser->parse(text);
+    const cursiv::ParseResult r =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     ast::Document* kdoc = as<ast::Document>(r.value);
     ast::Rule* x = kdoc != nullptr ? find_rule(*kdoc, "x") : nullptr;
     ast::AccessExpr* last =

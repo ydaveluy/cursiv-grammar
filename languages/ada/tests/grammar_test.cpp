@@ -8,12 +8,12 @@
 #include <string>
 #include <string_view>
 
-#include "cursiv/parser/Parser.hpp"
-#include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include "ada/CoreServices.hpp"
 #include "ada/ast.hpp"
 #include "cursiv/ValidationHelper.hpp"
+#include "cursiv/parser/Parser.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
+#include "cursiv/syntax-tree/AstNode.hpp"
 
 namespace {
 
@@ -56,36 +56,43 @@ const ada::ast::ForSpec* loop_spec(const cursiv::ParseResult& result) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      ada::AdaCoreServices,
-      ada::AdaSharedCoreServices,
-      ada::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<ada::AdaCoreServices, ada::AdaSharedCoreServices,
+                             ada::install_core_module>();
 
-  for (const char* source : {
-           "procedure P is begin case True is when True ! False => null; end case; end P;",
-           "procedure P is begin X := 1.0E-1; X := 16#1.F#E-1; X := 1E+1; end P;"}) {
-    const auto result = language.language.parser->parse(source);
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty())
+  for (const char* source : {"procedure P is begin case True is when True ! "
+                             "False => null; end case; end P;",
+                             "procedure P is begin X := 1.0E-1; X := "
+                             "16#1.F#E-1; X := 1E+1; end P;"}) {
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty())
       return fail("(numeric literals and choice separator)", source);
   }
   for (const char* source : {"procedure P is begin X := 1E-1; end P;",
                              "procedure P is begin X := 16#1#E-1; end P;"}) {
-    const auto result = language.language.parser->parse(source);
-    if (result.accepted && !result.cst().recovered() && result.diagnostics.empty())
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    if (result.accepted && !result.cst().recovered() &&
+        result.diagnostics.empty())
       return fail("(integer exponent)", source);
   }
 
   // RM 2.1/2.2: separator spaces and format effectors are Unicode-aware;
   // every format effector other than HT ends a comment.
-  for (const char* ending : {"\v", "\f", "\xc2\x85", "\xe2\x80\xa8",
-                             "\xe2\x80\xa9"}) {
+  for (const char* ending :
+       {"\v", "\f", "\xc2\x85", "\xe2\x80\xa8", "\xe2\x80\xa9"}) {
     const std::string source =
         std::string("procedure\xc2\xa0P is begin -- comment") + ending +
         "null; end P;";
-    const auto result = language.language.parser->parse(source);
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
     if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !as<ada::ast::NullStmt>(only_stmt(result)))
-      return fail("(native separators)", "a comment swallowed the next statement");
+        !result.diagnostics.empty() ||
+        !as<ada::ast::NullStmt>(only_stmt(result)))
+      return fail("(native separators)",
+                  "a comment swallowed the next statement");
   }
   {
     const auto result = language.language.parser->parse(
@@ -100,10 +107,12 @@ int main() {
         "type Plain is delta <>; "
         "type Sync is synchronized new Root with private; "
         "with package AllArgs is new G(others => <>); "
-        "package Gen is end Gen; end Payload;");
+        "package Gen is end Gen; end Payload;",
+        cursiv::kNoCancel);
     if (!result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty())
-      return fail("(native declarations)", "a native declaration form was refused");
+      return fail("(native declarations)",
+                  "a native declaration form was refused");
     bool all = false, abstractRecord = false, privateType = false;
     bool unknown = false, parameter = false, returnType = false;
     bool callback = false, formalObject = false, decimal = false;
@@ -154,12 +163,15 @@ int main() {
         "end Obj; "
         "begin X := (for all I in reverse 1 .. 2 => I > 0); "
         "X := (for some I of reverse Container => True); "
-        "L: declare begin null; end L; <<Done>> end Payload;");
+        "L: declare begin null; end L; <<Done>> end Payload;",
+        cursiv::kNoCancel);
     if (!result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty())
-      return fail("(native statement payload)", "native statements did not parse");
+      return fail("(native statement payload)",
+                  "native statements did not parse");
     bool inReverse = false, ofReverse = false, block = false, accept = false;
-    bool entry = false, task = false, protectedSpec = false, protectedBody = false;
+    bool entry = false, task = false, protectedSpec = false,
+         protectedBody = false;
     bool endLabel = false, nullProcedure = false, expressionFunction = false;
     for (const auto* node : result.nodes()) {
       if (const auto* value = as<ada::ast::QuantifiedExpr>(node)) {
@@ -183,13 +195,15 @@ int main() {
                     value->inner == nullptr;
       if (const auto* value = as<ada::ast::SubprogramDecl>(node)) {
         nullProcedure |= value->isNullProc;
-        expressionFunction |= as<ada::ast::Aggregate>(value->exprBody) != nullptr;
+        expressionFunction |=
+            as<ada::ast::Aggregate>(value->exprBody) != nullptr;
       }
     }
     if (!inReverse || !ofReverse || !block || !accept || !entry || !task ||
         !protectedSpec || !protectedBody || !endLabel || !nullProcedure ||
         !expressionFunction)
-      return fail("(native statement payload)", "an Ada statement field was lost");
+      return fail("(native statement payload)",
+                  "an Ada statement field was lost");
   }
 
   int failures = 0;
@@ -198,37 +212,38 @@ int main() {
   // hello.ada, pkg1_body.ada and the semtest_* files live beside this test,
   // not in the corpus.
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
-  for (const fs::directory_entry& entry :
-       fs::recursive_directory_iterator(dir)) {
-    if (!entry.is_regular_file() || entry.path().extension() != ".ada")
-      continue;
-    ++checked;
+    for (const fs::directory_entry& entry :
+         fs::recursive_directory_iterator(dir)) {
+      if (!entry.is_regular_file() || entry.path().extension() != ".ada")
+        continue;
+      ++checked;
 
-    std::ifstream file(entry.path());
-    if (!file) {
-      failures += fail(entry.path(), "the document is not readable");
-      continue;
-    }
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+      std::ifstream file(entry.path());
+      if (!file) {
+        failures += fail(entry.path(), "the document is not readable");
+        continue;
+      }
+      const std::string text((std::istreambuf_iterator<char>(file)),
+                             std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
-    if (result.cst().recovered()) {
-      failures += fail(entry.path(), "the document does not parse clean");
-      continue;
-    }
-    if (!result.diagnostics.empty()) {
-      failures += fail(entry.path(), "the document carries diagnostics");
-      continue;
-    }
+      const cursiv::ParseResult result =
+          language.language.parser->parse(text, cursiv::kNoCancel);
+      if (result.cst().recovered()) {
+        failures += fail(entry.path(), "the document does not parse clean");
+        continue;
+      }
+      if (!result.diagnostics.empty()) {
+        failures += fail(entry.path(), "the document carries diagnostics");
+        continue;
+      }
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<ada::ast::Compilation>) {
-      failures += fail(entry.path(), "the parse built no compilation");
-      continue;
+      const cursiv::AstNode* const root = result.value;
+      if (root == nullptr ||
+          root->type != &cursiv::kAstTypeTag<ada::ast::Compilation>) {
+        failures += fail(entry.path(), "the parse built no compilation");
+        continue;
+      }
     }
-  }
 
   if (checked == 0) {
     std::fprintf(stderr, "ada: no .ada file found under %s\n",
@@ -236,8 +251,7 @@ int main() {
     return 1;
   }
   if (failures > 0) {
-    std::fprintf(stderr, "ada: %d of %d documents failed\n", failures,
-                 checked);
+    std::fprintf(stderr, "ada: %d of %d documents failed\n", failures, checked);
     return 1;
   }
 
@@ -250,10 +264,12 @@ int main() {
         "not overriding procedure R renames X; "
         "not overriding procedure S is separate; "
         "not overriding procedure I is new G; "
-        "task T is not overriding entry E; end T; end Café;");
+        "task T is not overriding entry E; end T; end Café;",
+        cursiv::kNoCancel);
     if (!result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty())
-      return fail("(declaration payload)", "Unicode or declaration syntax failed");
+      return fail("(declaration payload)",
+                  "Unicode or declaration syntax failed");
     bool aspects = false, positive = false, negative = false;
     bool rename = false, stub = false, instance = false, entry = false;
     for (const auto* node : result.nodes()) {
@@ -264,8 +280,10 @@ int main() {
           aspects = true;
       }
       if (const auto* spec = as<ada::ast::SubprogramSpec>(node)) {
-        positive |= spec->name == "A" && spec->overriding_ && !spec->notOverriding;
-        negative |= spec->name == "B" && spec->overriding_ && spec->notOverriding;
+        positive |=
+            spec->name == "A" && spec->overriding_ && !spec->notOverriding;
+        negative |=
+            spec->name == "B" && spec->overriding_ && spec->notOverriding;
         rename |= spec->name == "R" && spec->notOverriding;
         stub |= spec->name == "S" && spec->notOverriding;
       }
@@ -274,8 +292,10 @@ int main() {
       if (const auto* decl = as<ada::ast::EntryDecl>(node))
         entry |= decl->name == "E" && decl->notOverriding;
     }
-    if (!aspects || !positive || !negative || !rename || !stub || !instance || !entry)
-      return fail("(declaration payload)", "aspect or overriding information was lost");
+    if (!aspects || !positive || !negative || !rename || !stub || !instance ||
+        !entry)
+      return fail("(declaration payload)",
+                  "aspect or overriding information was lost");
   }
 
   // RM 4.4: `and`/`or`/`xor` never mix without parentheses.
@@ -283,40 +303,46 @@ int main() {
     const std::string chain =
         "procedure P is A, B, C, R : Boolean; begin R := A and B and C; "
         "end P;";
-    const cursiv::ParseResult result = language.language.parser->parse(chain);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(chain, cursiv::kNoCancel);
     const auto* outer = as<ada::ast::BinaryExpr>(assigned_value(result));
     if (result.cst().recovered() || !result.diagnostics.empty() ||
         outer == nullptr || outer->op != ada::ast::Operator::and_)
-      return fail("(same-operator chain)", "'A and B and C' did not parse as an and-chain");
+      return fail("(same-operator chain)",
+                  "'A and B and C' did not parse as an and-chain");
     const auto* inner = as<ada::ast::BinaryExpr>(outer->left);
     if (inner == nullptr || inner->op != ada::ast::Operator::and_)
-      return fail("(same-operator chain)", "'A and B and C' is not left-associative");
+      return fail("(same-operator chain)",
+                  "'A and B and C' is not left-associative");
 
     const std::string mixed =
         "procedure P is A, B, C, R : Boolean; begin R := A and B or C; "
         "end P;";
     const cursiv::ParseResult mixedResult =
-        language.language.parser->parse(mixed);
+        language.language.parser->parse(mixed, cursiv::kNoCancel);
     const auto mixedValidation =
         cursiv::test::validationHelper(language.language, mixed);
     if (mixedResult.cst().recovered() || !mixedResult.diagnostics.empty() ||
         mixedValidation.diagnostics.size() != 1)
-      return fail("(mixed operators)",
-                  "'A and B or C' should parse and receive one runtime diagnostic");
+      return fail(
+          "(mixed operators)",
+          "'A and B or C' should parse and receive one runtime diagnostic");
 
     const std::string parenMixed =
         "procedure P is A, B, C, R : Boolean; begin R := (A and B) or C; "
         "end P;";
     const cursiv::ParseResult parenResult =
-        language.language.parser->parse(parenMixed);
+        language.language.parser->parse(parenMixed, cursiv::kNoCancel);
     if (parenResult.cst().recovered() || !parenResult.diagnostics.empty() ||
         !cursiv::test::validationHelper(language.language, parenMixed)
              .diagnostics.empty())
-      return fail("(parenthesized mix)", "'(A and B) or C' does not parse clean");
-    const auto rightGrouped = cursiv::test::validationHelper(language.language,
-        "procedure P is begin R := A and (B or C); end P;");
+      return fail("(parenthesized mix)",
+                  "'(A and B) or C' does not parse clean");
+    const auto rightGrouped = cursiv::test::validationHelper(
+        language.language, "procedure P is begin R := A and (B or C); end P;");
     if (!rightGrouped.diagnostics.empty())
-      return fail("(parenthesized mix)", "A and (B or C) received a diagnostic");
+      return fail("(parenthesized mix)",
+                  "A and (B or C) received a diagnostic");
   }
 
   // RM 4.3.1(7), 4.3.3(3): one positional component is a parenthesized
@@ -324,7 +350,8 @@ int main() {
   // loop, where `A'Range` is a range (RM 4.1.4) and `F (X)` an iterator.
   {
     const auto parse = [&](std::string_view text) {
-      cursiv::ParseResult result = language.language.parser->parse(text);
+      cursiv::ParseResult result =
+          language.language.parser->parse(text, cursiv::kNoCancel);
       if (result.cst().recovered() || !result.diagnostics.empty())
         result.value = nullptr;
       return result;
@@ -337,7 +364,8 @@ int main() {
 
     const auto paren = parse("procedure P is begin S := (42); end P;");
     const auto* grouped = as<ada::ast::GroupedExpr>(assigned_value(paren));
-    if (grouped == nullptr || as<ada::ast::NumericLit>(grouped->value) == nullptr)
+    if (grouped == nullptr ||
+        as<ada::ast::NumericLit>(grouped->value) == nullptr)
       return fail("(parenthesized)", "(42) did not preserve its grouping");
 
     const auto record =
@@ -357,33 +385,36 @@ int main() {
         as<ada::ast::Ident>(cs->alts[0]->choices[0]) == nullptr)
       return fail("(case choice)", "when Red => did not read Red as a name");
 
-    const auto subtype =
-        parse("procedure P is begin for I in Integer loop null; end loop; end P;");
+    const auto subtype = parse(
+        "procedure P is begin for I in Integer loop null; end loop; end P;");
     const auto* sub = loop_spec(subtype);
     if (sub == nullptr || sub->isIterator ||
         as<ada::ast::SubtypeIndication>(sub->range) == nullptr)
       return fail("(loop subtype)", "for I in Integer did not read a subtype");
 
-    const auto range =
-        parse("procedure P is begin for I in A'Range loop null; end loop; end P;");
+    const auto range = parse(
+        "procedure P is begin for I in A'Range loop null; end loop; end P;");
     const auto* rs = loop_spec(range);
     if (rs == nullptr || rs->isIterator ||
         as<ada::ast::AttrExpr>(rs->range) == nullptr)
       return fail("(loop range)", "for I in A'Range did not read a range");
 
     const auto iterator = parse(
-        "procedure P is begin for E in Iterate (C) loop null; end loop; end P;");
+        "procedure P is begin for E in Iterate (C) loop null; end loop; end "
+        "P;");
     const auto* it = loop_spec(iterator);
     if (it == nullptr || !it->isIterator ||
         as<ada::ast::CallExpr>(it->range) == nullptr)
-      return fail("(loop iterator)", "for E in Iterate (C) did not read an iterator");
+      return fail("(loop iterator)",
+                  "for E in Iterate (C) did not read an iterator");
 
-    const auto of_loop = parse(
-        "procedure P is begin for E of C loop null; end loop; end P;");
+    const auto of_loop =
+        parse("procedure P is begin for E of C loop null; end loop; end P;");
     const auto* of = loop_spec(of_loop);
     if (of == nullptr || !of->isOf || !of->isIterator ||
         as<ada::ast::Ident>(of->range) == nullptr)
-      return fail("(loop of)", "for E of C is not an iterator over a container");
+      return fail("(loop of)",
+                  "for E of C is not an iterator over a container");
   }
 
   std::printf("ada: %d documents parse clean\n", checked);

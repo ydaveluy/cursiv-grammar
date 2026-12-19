@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "useragent/CoreServices.hpp"
-#include "useragent/validation/UseragentValidator.hpp"
 #include "useragent/generated/Useragent/Module.hpp"
+#include "useragent/validation/UseragentValidator.hpp"
 
 namespace useragent {
 

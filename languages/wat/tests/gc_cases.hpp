@@ -217,13 +217,14 @@ bool run(const Language& language) {
     cursiv::Document document(cursiv::TextDocument::create(
         "memory:gc", "wat", 0, std::string(c.source)));
     document.language = &services;
-    document.parseResult = services.parser->parse(c.source);
+    document.parseResult = services.parser->parse(c.source, cursiv::kNoCancel);
     const auto& parsed = document.parseResult;
     check(parsed.accepted && !parsed.cst().recovered() &&
               parsed.diagnostics.empty(),
           c.name.data());
     std::vector<cursiv::Diagnostic> errors;
-    services.documentValidator->validateDocument(document, errors);
+    services.documentValidator->validateDocument(document, errors,
+                                                 cursiv::kNoCancel);
     if (c.validated) check(errors.empty(), c.name.data());
     const auto* script = parsed.template valueAs<ast::Script>();
     if (!script || script->cmds.empty()) continue;
@@ -296,13 +297,14 @@ bool run(const Language& language) {
     cursiv::Document document(cursiv::TextDocument::create(
         "memory:invalid-gc", "wat", 0, std::string(c.source)));
     document.language = &services;
-    document.parseResult = services.parser->parse(c.source);
+    document.parseResult = services.parser->parse(c.source, cursiv::kNoCancel);
     check(document.parseResult.accepted &&
               !document.parseResult.cst().recovered() &&
               document.parseResult.diagnostics.empty(),
           "invalid form remains parseable");
     std::vector<cursiv::Diagnostic> errors;
-    services.documentValidator->validateDocument(document, errors);
+    services.documentValidator->validateDocument(document, errors,
+                                                 cursiv::kNoCancel);
     bool found = false;
     for (const auto& e : errors)
       if (e.code && e.code->isString() && e.code->string() == c.code)

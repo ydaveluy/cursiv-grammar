@@ -9,7 +9,7 @@
 namespace flowmatic {
 
 struct FlowmaticSharedServices : FlowmaticSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                 cursiv::SharedLspServices {};
 
 struct FlowmaticServices final
     : cursiv::LspServicesFor<FlowmaticCoreServices, FlowmaticSharedServices> {

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "gedcom/CoreServices.hpp"
-#include "gedcom/validation/GedcomValidator.hpp"
 #include "gedcom/generated/Gedcom/Module.hpp"
+#include "gedcom/validation/GedcomValidator.hpp"
 
 namespace gedcom {
 

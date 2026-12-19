@@ -5,7 +5,6 @@
 #include "star/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      star::StarSharedServices>(
+  return cursiv::runLanguageServerMain<star::StarSharedServices>(
       argc, argv, "star-lsp", &star::register_lsp_services);
 }

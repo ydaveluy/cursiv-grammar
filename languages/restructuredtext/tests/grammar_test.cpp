@@ -38,7 +38,8 @@ bool joined(const restructuredtext::ast::Paragraph& p) {
 
 std::string read(const char* path) {
   std::ifstream file(path);
-  return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+  return {std::istreambuf_iterator<char>(file),
+          std::istreambuf_iterator<char>()};
 }
 
 // Parses `path`, checks it came through clean with a Document root, and
@@ -49,7 +50,8 @@ int expect_clean(const Language& language, const char* path, Check check) {
   const std::string text = read(path);
   if (text.empty()) return fail("a sample is empty or unreadable");
 
-  const cursiv::ParseResult result = language.parser->parse(text);
+  const cursiv::ParseResult result =
+      language.parser->parse(text, cursiv::kNoCancel);
   if (result.cst().recovered()) return fail("a sample does not parse cleanly");
   if (!result.diagnostics.empty()) return fail("a sample carries diagnostics");
 
@@ -62,9 +64,9 @@ int expect_clean(const Language& language, const char* path, Check check) {
 
 }  // namespace
 
-#include "native_inline_regressions.hpp"
-#include "native_followup.hpp"
 #include "native_block_regressions.hpp"
+#include "native_followup.hpp"
+#include "native_inline_regressions.hpp"
 
 static int audit_regression() {
   const auto language = cursiv::createLanguage<
@@ -73,7 +75,7 @@ static int audit_regression() {
       restructuredtext::install_core_module>();
   {
     const auto r = language.language.parser->parse(
-        ".. code-block:: python\n\n   print(1)\n");
+        ".. code-block:: python\n\n   print(1)\n", cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
@@ -145,35 +147,42 @@ int main() {
               else if (std::holds_alternative<restructuredtext::ast::EnumItem*>(
                            element))
                 ++enums;
-              else if (std::holds_alternative<restructuredtext::ast::LineBlock*>(
-                           element))
+              else if (std::holds_alternative<
+                           restructuredtext::ast::LineBlock*>(element))
                 ++lineBlocks;
               else if (std::holds_alternative<restructuredtext::ast::Comment*>(
                            element))
                 ++comments;
-              else if (const auto* const p = std::get_if<
-                           restructuredtext::ast::Paragraph*>(&element)) {
+              else if (const auto* const p =
+                           std::get_if<restructuredtext::ast::Paragraph*>(
+                               &element)) {
                 ++paragraphs;
                 sawJoined = sawJoined || joined(**p);
               }
             }
-            if (bullets != 3) return fail("sections.rst: expected 3 bullet items");
-            if (enums != 2) return fail("sections.rst: expected 2 numbered items");
-            if (lineBlocks != 1) return fail("sections.rst: expected 1 line block");
+            if (bullets != 3)
+              return fail("sections.rst: expected 3 bullet items");
+            if (enums != 2)
+              return fail("sections.rst: expected 2 numbered items");
+            if (lineBlocks != 1)
+              return fail("sections.rst: expected 1 line block");
             if (comments != 2) return fail("sections.rst: expected 2 comments");
             if (paragraphs != 6)
-              return fail("sections.rst: expected 6 paragraphs in Overview's body");
+              return fail(
+                  "sections.rst: expected 6 paragraphs in Overview's body");
             if (!sawJoined)
               return fail("sections.rst: no paragraph reads as multi-line");
 
             const auto nestedBody =
                 restructuredtext::ast::section_body(doc, nested);
             if (nestedBody.size() != 1)
-              return fail("sections.rst: Nested Section expected one paragraph");
-            const auto* const nestedParagraph = std::get_if<
-                restructuredtext::ast::Paragraph*>(&nestedBody[0]);
+              return fail(
+                  "sections.rst: Nested Section expected one paragraph");
+            const auto* const nestedParagraph =
+                std::get_if<restructuredtext::ast::Paragraph*>(&nestedBody[0]);
             if (nestedParagraph == nullptr || !joined(**nestedParagraph))
-              return fail("sections.rst: Nested Section's paragraph is not joined");
+              return fail(
+                  "sections.rst: Nested Section's paragraph is not joined");
             return 0;
           }))
     return rc;
@@ -188,13 +197,14 @@ int main() {
                   std::get_if<restructuredtext::ast::Paragraph*>(&block);
               if (p == nullptr || *p == nullptr) continue;
               for (const auto& span : (*p)->spans) {
-                if (std::holds_alternative<restructuredtext::ast::Emphasis*>(span))
+                if (std::holds_alternative<restructuredtext::ast::Emphasis*>(
+                        span))
                   sawEmphasis = true;
                 else if (std::holds_alternative<restructuredtext::ast::Strong*>(
                              span))
                   sawStrong = true;
-                else if (std::holds_alternative<restructuredtext::ast::Literal*>(
-                             span))
+                else if (std::holds_alternative<
+                             restructuredtext::ast::Literal*>(span))
                   sawLiteral = true;
                 else if (std::holds_alternative<
                              restructuredtext::ast::Reference*>(span))
@@ -223,7 +233,8 @@ int main() {
     const std::string text =
         ".. a comment\n  its body, indented two\n\n  and after a blank line\n"
         "\nTitle\n=====\n";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const auto* const doc = static_cast<const Document*>(result.value);
     if (result.cst().recovered() || doc == nullptr || doc->blocks.size() != 2)
       return fail("a comment's body should not open blocks of its own");
@@ -237,7 +248,8 @@ int main() {
   // A transition between two blocks, and list items with no text.
   {
     const std::string text = "A paragraph.\n\n-----\n\n-\n- b\n\n1.\n";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const auto* const doc = static_cast<const Document*>(result.value);
     if (result.cst().recovered() || doc == nullptr || doc->blocks.size() != 5)
       return fail("a transition or an empty item does not parse");
@@ -257,7 +269,8 @@ int main() {
   for (const char* const sample : {"Title\n~~~~~\n\npara\n", "Title\n~~~~~",
                                    "#####\nTitle\n#####\n\npara\n"}) {
     const std::string text = sample;
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const auto* const doc = static_cast<const Document*>(result.value);
     if (result.cst().recovered() || doc == nullptr || doc->blocks.empty())
       return fail("a title underlined by punctuation does not parse");
@@ -272,7 +285,8 @@ int main() {
   {
     const std::string text =
         "- item\n\n  second paragraph\n\nterm\n  definition\n\n   a quote\n";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const auto* const doc = static_cast<const Document*>(result.value);
     if (result.cst().recovered() || doc == nullptr || doc->blocks.size() != 2)
       return fail("indented blocks do not parse");
@@ -280,8 +294,8 @@ int main() {
         std::get_if<restructuredtext::ast::BulletItem*>(&doc->blocks[0]);
     const auto* const definition =
         std::get_if<restructuredtext::ast::DefinitionItem*>(&doc->blocks[1]);
-    if (item == nullptr || (*item)->body.size() != 2 ||
-        definition == nullptr || (*definition)->body.size() != 2 ||
+    if (item == nullptr || (*item)->body.size() != 2 || definition == nullptr ||
+        (*definition)->body.size() != 2 ||
         !std::holds_alternative<restructuredtext::ast::BlockQuote*>(
             (*definition)->body[1]))
       return fail("indented blocks are misread");
@@ -290,7 +304,8 @@ int main() {
   // Docutils preserves a dangling backtick as literal text.
   {
     const std::string broken = "See `code with no closer.\n";
-    const cursiv::ParseResult result = language.language.parser->parse(broken);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(broken, cursiv::kNoCancel);
     if (!result.accepted || result.cst().recovered())
       return fail("an unmatched backtick should remain literal text");
   }
@@ -306,7 +321,8 @@ int main() {
       plain += "plain line " + std::to_string(i) + "\n";
     const auto quick = [&](const std::string& text, auto check) {
       const auto start = std::chrono::steady_clock::now();
-      const cursiv::ParseResult result = language.language.parser->parse(text);
+      const cursiv::ParseResult result =
+          language.language.parser->parse(text, cursiv::kNoCancel);
       const auto elapsed = std::chrono::steady_clock::now() - start;
       const auto* const doc = static_cast<const Document*>(result.value);
       return elapsed < std::chrono::seconds(2) && !result.cst().recovered() &&
@@ -316,7 +332,8 @@ int main() {
     if (!quick(".. note::\n\n" + body, [](const Document& doc) {
           const auto* const directive =
               doc.blocks.size() == 1
-                  ? std::get_if<ast::Directive*>(&doc.blocks[0]) : nullptr;
+                  ? std::get_if<ast::Directive*>(&doc.blocks[0])
+                  : nullptr;
           return directive != nullptr && (*directive)->body != nullptr &&
                  (*directive)->body->entries.size() == 1600;
         }))
@@ -324,38 +341,43 @@ int main() {
     if (!quick(".. a comment\n\n" + body, [](const Document& doc) {
           const auto* const comment =
               doc.blocks.size() == 1
-                  ? std::get_if<ast::Comment*>(&doc.blocks[0]) : nullptr;
+                  ? std::get_if<ast::Comment*>(&doc.blocks[0])
+                  : nullptr;
           return comment != nullptr && (*comment)->bodyLines.size() == 800;
         }))
       return fail("a comment's indented block should be its body");
-    if (!quick(".. _site: https://example.org/\n" + body,
-               [](const Document& doc) {
-          const auto* const target =
-              doc.blocks.size() == 1
-                  ? std::get_if<ast::ExplicitTarget*>(&doc.blocks[0]) : nullptr;
-          return target != nullptr && (*target)->continuation != nullptr &&
-                 (*target)->continuation->entries.size() == 1600;
-        }))
+    if (!quick(
+            ".. _site: https://example.org/\n" + body, [](const Document& doc) {
+              const auto* const target =
+                  doc.blocks.size() == 1
+                      ? std::get_if<ast::ExplicitTarget*>(&doc.blocks[0])
+                      : nullptr;
+              return target != nullptr && (*target)->continuation != nullptr &&
+                     (*target)->continuation->entries.size() == 1600;
+            }))
       return fail("a target's indented lines should be its continuation");
     if (!quick(".. note::\n\n   body\n\n..\n\n   a quote\n",
                [](const Document& doc) {
-          return doc.blocks.size() == 3 &&
-                 std::holds_alternative<ast::Directive*>(doc.blocks[0]) &&
-                 std::holds_alternative<ast::Comment*>(doc.blocks[1]) &&
-                 std::holds_alternative<ast::BlockQuote*>(doc.blocks[2]);
-        }))
+                 return doc.blocks.size() == 3 &&
+                        std::holds_alternative<ast::Directive*>(
+                            doc.blocks[0]) &&
+                        std::holds_alternative<ast::Comment*>(doc.blocks[1]) &&
+                        std::holds_alternative<ast::BlockQuote*>(doc.blocks[2]);
+               }))
       return fail("an empty comment should end a directive before a quote");
     if (!quick(plain, [](const Document& doc) {
           const auto* const paragraph =
               doc.blocks.size() == 1
-                  ? std::get_if<ast::Paragraph*>(&doc.blocks[0]) : nullptr;
+                  ? std::get_if<ast::Paragraph*>(&doc.blocks[0])
+                  : nullptr;
           return paragraph != nullptr && joined(**paragraph);
         }))
       return fail("plain lines should read as one paragraph");
     if (!quick("first line\nsecond line", [](const Document& doc) {
           const auto* const paragraph =
               doc.blocks.size() == 1
-                  ? std::get_if<ast::Paragraph*>(&doc.blocks[0]) : nullptr;
+                  ? std::get_if<ast::Paragraph*>(&doc.blocks[0])
+                  : nullptr;
           return paragraph != nullptr && joined(**paragraph);
         }))
       return fail("a last line with no line break should join its paragraph");

@@ -20,46 +20,46 @@ struct IntLit : cursiv::Extends<Expr> {
 // `x = v`. The target is a bare name, never a general expression: the
 // grammar admits no other lvalue.
 struct Assign : cursiv::Extends<Expr> {
-  Ident *target;
-  Expr *value;
+  Ident* target;
+  Expr* value;
 };
 
 // `+`, `-`, and the single, non-chaining `<`: one class for all three, `op`
 // holding which.
 struct BinaryExpr : cursiv::Extends<Expr> {
-  Expr *left;
+  Expr* left;
   string_view op;
-  Expr *right;
+  Expr* right;
 };
 
 // `expr;` and the empty statement `;`, which is why the expression is
 // optional rather than a null pointer with a comment.
 struct ExprStmt : cursiv::Extends<Stmt> {
-  Expr *value;
+  Expr* value;
 };
 
 struct BlockStmt : cursiv::Extends<Stmt> {
-  vector<Stmt *> statements;
+  vector<Stmt*> statements;
 };
 
 struct IfStmt : cursiv::Extends<Stmt> {
-  Expr *cond;
-  Stmt *thenBranch;
-  Stmt *elseBranch;
+  Expr* cond;
+  Stmt* thenBranch;
+  Stmt* elseBranch;
 };
 
 struct WhileStmt : cursiv::Extends<Stmt> {
-  Expr *cond;
-  Stmt *body;
+  Expr* cond;
+  Stmt* body;
 };
 
 struct DoStmt : cursiv::Extends<Stmt> {
-  Stmt *body;
-  Expr *cond;
+  Stmt* body;
+  Expr* cond;
 };
 
 struct Program : cursiv::Extends<cursiv::AstNode> {
-  vector<Stmt *> statements;
+  vector<Stmt*> statements;
 };
 
-} // namespace tinyc::ast
+}  // namespace tinyc::ast

@@ -8,8 +8,7 @@
 
 namespace idl {
 
-struct IdlSharedServices : IdlSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct IdlSharedServices : IdlSharedCoreServices, cursiv::SharedLspServices {};
 
 struct IdlServices final
     : cursiv::LspServicesFor<IdlCoreServices, IdlSharedServices> {

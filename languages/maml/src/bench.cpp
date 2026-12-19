@@ -5,7 +5,6 @@
 #include "maml/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::bench::runLanguage<
-      maml::MamlSharedServices,
-      maml::register_lsp_services>(argc, argv);
+  return cursiv::bench::runLanguage<maml::MamlSharedServices,
+                                    maml::register_lsp_services>(argc, argv);
 }

@@ -45,11 +45,11 @@ struct IriRef : cursiv::Extends<Term> {
 };
 
 struct PrefixedTerm : cursiv::Extends<Term> {
-  string_view value; // `prefix:local` as one view, split on the first ':'
+  string_view value;  // `prefix:local` as one view, split on the first ':'
 };
 
 struct BlankNode : cursiv::Extends<Term> {
-  string_view label; // empty for the anonymous `[]` spelling
+  string_view label;  // empty for the anonymous `[]` spelling
 };
 
 // The `a` shorthand for rdf:type. No payload: the node's type is the fact.
@@ -66,12 +66,12 @@ struct Var : cursiv::Extends<Term> {
 };
 
 struct Projection : cursiv::Extends<Term> {
-  Term *expression{};
-  Var *variable{};
+  Term* expression{};
+  Var* variable{};
 };
 
 struct NumberLit : cursiv::Extends<Term> {
-  string_view text; // integer/decimal/double, signed forms keep their sign
+  string_view text;  // integer/decimal/double, signed forms keep their sign
 };
 
 struct BoolLit : cursiv::Extends<Term> {
@@ -80,150 +80,148 @@ struct BoolLit : cursiv::Extends<Term> {
 
 struct StringLit : cursiv::Extends<Term> {
   string value;
-  string_view lang; // set for a `@lang` tag, else empty
-  Term *datatype{}; // set for a `^^iri` suffix, else null
+  string_view lang;  // set for a `@lang` tag, else empty
+  Term* datatype{};  // set for a `^^iri` suffix, else null
 };
 
 struct Collection : cursiv::Extends<Term> {
-  vector<Term *> items;
+  vector<Term*> items;
 };
 
 struct PredicateObject : cursiv::Extends<cursiv::AstNode> {
-  Term *predicate{};
-  vector<Term *> objects;
+  Term* predicate{};
+  vector<Term*> objects;
 };
 
 // `propertyListNotEmpty`'s own node: shared by a Triple (nullable -- a
 // triplesNode subject may carry none) and a BlankNodePropertyList
 // (mandatory), so the shape is written once.
 struct PredicateObjectList : cursiv::Extends<cursiv::AstNode> {
-  vector<PredicateObject *> items;
+  vector<PredicateObject*> items;
 };
 
 struct BlankNodePropertyList : cursiv::Extends<Term> {
-  PredicateObjectList *properties{};
+  PredicateObjectList* properties{};
 };
 
 // `!x`, `+x`, `-x`: the operator text plus its operand.
 struct UnaryExpr : cursiv::Extends<Term> {
   string_view op;
-  Term *operand{};
+  Term* operand{};
 };
 
 struct BinaryExpr : cursiv::Extends<Term> {
-  Term *left{};
+  Term* left{};
   Operator op;
-  Term *right{};
+  Term* right{};
 };
 
 // `iri(args)`, and a plain `iri` read through `iriRefOrFunction` never
 // reaches this class -- it stays the bare IriRef/PrefixedTerm.
 struct FuncCall : cursiv::Extends<Term> {
-  Term *target{};
-  vector<Term *> args;
+  Term* target{};
+  vector<Term*> args;
 };
 
 // STR, LANG, BOUND, sameTerm, isIRI/isBLANK/isLITERAL and REGEX: one class,
 // the function told apart by `fn`, since each just carries 1-3 operands.
 struct BuiltInCall : cursiv::Extends<Term> {
   BuiltIn fn;
-  vector<Term *> args;
+  vector<Term*> args;
 };
 
 struct Triple : cursiv::Extends<cursiv::AstNode> {
-  Term *subject{};
-  PredicateObjectList *properties{}; // null for a bare `[ ... ] .`
+  Term* subject{};
+  PredicateObjectList* properties{};  // null for a bare `[ ... ] .`
 };
 
 struct Filter : cursiv::Extends<cursiv::AstNode> {
-  Term *constraint{};
+  Term* constraint{};
 };
 
 struct GroupGraphPattern;
 
 struct OptionalGraphPattern : cursiv::Extends<cursiv::AstNode> {
-  GroupGraphPattern *pattern{};
+  GroupGraphPattern* pattern{};
 };
 
 struct GraphGraphPattern : cursiv::Extends<cursiv::AstNode> {
-  Term *graph{};
-  GroupGraphPattern *pattern{};
+  Term* graph{};
+  GroupGraphPattern* pattern{};
 };
 
 struct GroupOrUnionGraphPattern : cursiv::Extends<cursiv::AstNode> {
-  vector<GroupGraphPattern *> alternatives;
+  vector<GroupGraphPattern*> alternatives;
 };
 
 // The body of `{ ... }`: triples and the four other pattern shapes, in the
 // order they were written -- a heterogeneous list, since FILTER's scope and
 // a triple's position relative to OPTIONAL both read from that order.
 struct GroupGraphPattern : cursiv::Extends<cursiv::AstNode> {
-  vector<
-      std::variant<Triple *, OptionalGraphPattern *, GroupOrUnionGraphPattern *,
-                   GraphGraphPattern *, Filter *>>
+  vector<std::variant<Triple*, OptionalGraphPattern*, GroupOrUnionGraphPattern*,
+                      GraphGraphPattern*, Filter*>>
       elements;
 };
 
 struct DatasetClause : cursiv::Extends<cursiv::AstNode> {
-  boolean named; // FROM NAMED, rather than plain FROM
-  Term *graph{};
+  boolean named;  // FROM NAMED, rather than plain FROM
+  Term* graph{};
 };
 
 struct OrderCondition : cursiv::Extends<cursiv::AstNode> {
-  Term *value{};
-  boolean descending; // DESC; ASC and the bare-expression form both sort up
+  Term* value{};
+  boolean descending;  // DESC; ASC and the bare-expression form both sort up
 };
 
 struct SolutionModifier : cursiv::Extends<cursiv::AstNode> {
-  vector<OrderCondition *> orderBy;
+  vector<OrderCondition*> orderBy;
   optional<string_view> limit;
   optional<string_view> offset;
 };
 
 struct PrefixDecl : cursiv::Extends<cursiv::AstNode> {
-  string_view prefix; // PNAME_NS text, ':' dropped
+  string_view prefix;  // PNAME_NS text, ':' dropped
   string_view iri;
 };
 
 struct Prologue : cursiv::Extends<cursiv::AstNode> {
-  IriRef *base{}; // null when no BASE was declared
-  vector<PrefixDecl *> prefixes;
+  IriRef* base{};  // null when no BASE was declared
+  vector<PrefixDecl*> prefixes;
 };
 
 struct SelectQuery : cursiv::Extends<cursiv::AstNode> {
   boolean distinct;
   boolean reduced;
-  boolean star; // SELECT * -- `vars` is empty
-  vector<Term *> vars;
-  vector<DatasetClause *> datasets;
-  GroupGraphPattern *where{};
-  SolutionModifier *modifier{};
+  boolean star;  // SELECT * -- `vars` is empty
+  vector<Term*> vars;
+  vector<DatasetClause*> datasets;
+  GroupGraphPattern* where{};
+  SolutionModifier* modifier{};
 };
 
 struct ConstructQuery : cursiv::Extends<cursiv::AstNode> {
-  vector<Triple *> templateTriples;
-  vector<DatasetClause *> datasets;
-  GroupGraphPattern *where{};
-  SolutionModifier *modifier{};
+  vector<Triple*> templateTriples;
+  vector<DatasetClause*> datasets;
+  GroupGraphPattern* where{};
+  SolutionModifier* modifier{};
 };
 
 struct DescribeQuery : cursiv::Extends<cursiv::AstNode> {
   boolean star;
-  vector<Term *> vars; // DESCRIBE ?x <iri> -- varOrIRIref+, mixed
-  vector<DatasetClause *> datasets;
-  GroupGraphPattern *where{}; // null: whereClause is optional here
-  SolutionModifier *modifier{};
+  vector<Term*> vars;  // DESCRIBE ?x <iri> -- varOrIRIref+, mixed
+  vector<DatasetClause*> datasets;
+  GroupGraphPattern* where{};  // null: whereClause is optional here
+  SolutionModifier* modifier{};
 };
 
 struct AskQuery : cursiv::Extends<cursiv::AstNode> {
-  vector<DatasetClause *> datasets;
-  GroupGraphPattern *where{};
+  vector<DatasetClause*> datasets;
+  GroupGraphPattern* where{};
 };
 
 struct Query : cursiv::Extends<cursiv::AstNode> {
-  Prologue *prologue{};
-  std::variant<SelectQuery *, ConstructQuery *, DescribeQuery *, AskQuery *>
-      form;
+  Prologue* prologue{};
+  std::variant<SelectQuery*, ConstructQuery*, DescribeQuery*, AskQuery*> form;
 };
 
-} // namespace sparql::ast
+}  // namespace sparql::ast

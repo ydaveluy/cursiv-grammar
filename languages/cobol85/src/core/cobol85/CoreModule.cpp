@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "cobol85/CoreServices.hpp"
-#include "cobol85/validation/Cobol85Validator.hpp"
 #include "cobol85/generated/Cobol85/Module.hpp"
+#include "cobol85/validation/Cobol85Validator.hpp"
 
 namespace cobol85 {
 

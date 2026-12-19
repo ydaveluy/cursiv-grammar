@@ -22,16 +22,16 @@ struct Lisp : cursiv::GrammarSpec {
   static constexpr auto sign = option(cr<"+-">);
   static constexpr auto exponent = cr<"eEsSfFdDlL"> + sign + some(d);
   struct NUMBER : terminal<(sign + ((some(d) + lit<"/"> + some(d)) |
-                                   (((some(d) + option(lit<"."> + many(d))) |
-                                     (lit<"."> + some(d))) +
-                                    option(exponent)))) |
+                                    (((some(d) + option(lit<"."> + many(d))) |
+                                      (lit<"."> + some(d))) +
+                                     option(exponent)))) |
                            (lit<"#"> + option(some(d)) + cr<"bBoOxXrR"> + sign +
                             some(symbol_piece))> {};
   struct STRING
       : terminal<lit<"\""> + many(escaped | cr<R"(^"\\)">) + lit<"\"">> {};
   struct CHARACTER : terminal<lit<"#\\"> + any + many(~delimiter)> {};
-  struct BIT_VECTOR : terminal<lit<"#"> + many(d) + lit<"*"> + many(~delimiter)> {
-  };
+  struct BIT_VECTOR
+      : terminal<lit<"#"> + many(d) + lit<"*"> + many(~delimiter)> {};
   struct GRAPH_REF : terminal<lit<"#"> + some(d) + lit<"#">> {};
   struct PREFIX
       : terminal<lit<"'"> | lit<"`"> | lit<",@"> | lit<","> | lit<"#'"> |
@@ -43,22 +43,20 @@ struct Lisp : cursiv::GrammarSpec {
   struct Symbol : rule<assign<&ast::Symbol::text>(ref<SYMBOL>)> {};
   struct String : rule<assign<&ast::String::text>(ref<STRING>)> {};
   struct Character : rule<assign<&ast::Character::text>(ref<CHARACTER>)> {};
-  struct BitVector : rule<assign<&ast::BitVector::text>(ref<BIT_VECTOR>)> {
-  };
+  struct BitVector : rule<assign<&ast::BitVector::text>(ref<BIT_VECTOR>)> {};
   struct GraphRef : rule<assign<&ast::GraphRef::text>(ref<GRAPH_REF>)> {};
   struct List;
   struct Prefix;
   struct Conditional;
-  static constexpr auto sexpr =
-      ref<Number> | ref<String> | ref<Character> |
-      ref<BitVector> | ref<GraphRef> | ref<List> | ref<Prefix> |
-      ref<Conditional> | ref<Symbol>;
+  static constexpr auto sexpr = ref<Number> | ref<String> | ref<Character> |
+                                ref<BitVector> | ref<GraphRef> | ref<List> |
+                                ref<Prefix> | ref<Conditional> | ref<Symbol>;
   struct List
       : rule<assign<&ast::List::opener>(ref<OPEN>) +
              many(append<&ast::List::items>(sexpr)) +
              option(lit<"."> + assign<&ast::List::tail>(sexpr)) + lit<")">> {};
   struct Prefix : rule<assign<&ast::Prefix::marker>(ref<PREFIX>) +
-                           assign<&ast::Prefix::value>(sexpr)> {};
+                       assign<&ast::Prefix::value>(sexpr)> {};
   struct Conditional
       : rule<assign<&ast::Conditional::marker>(ref<CONDITIONAL>) +
              assign<&ast::Conditional::feature>(sexpr) +
@@ -69,4 +67,4 @@ struct Lisp : cursiv::GrammarSpec {
   using ignored = WS;
   using hidden = list<COMMENT, BLOCK_COMMENT>;
 };
-} // namespace lisp
+}  // namespace lisp

@@ -199,7 +199,7 @@ struct RefPat : cursiv::Extends<Pat> {
 struct StructPatField : cursiv::Extends<cursiv::AstNode> {
   vector<Attribute*> attrs;
   string_view name;  // identifier or tuple-index text
-  Pat* pattern;       // null for the `ref? mut? identifier` shorthand
+  Pat* pattern;      // null for the `ref? mut? identifier` shorthand
   boolean isRef;
   boolean isMut;
 };
@@ -284,7 +284,7 @@ struct BorrowExpr : cursiv::Extends<Expr> {
   boolean doubleAmp;
   boolean isMut;
   Expr* operand;
-  boolean isRaw; // &raw const / &raw mut, distinct from a reference borrow
+  boolean isRaw;  // &raw const / &raw mut, distinct from a reference borrow
 };
 struct DerefExpr : cursiv::Extends<Expr> {
   Expr* operand;
@@ -301,14 +301,35 @@ struct CastExpr : cursiv::Extends<Expr> {
 // The operation a binary or assignment level applies, not its text: one
 // enum and one node serve every precedence tier from `*` to `>>=`.
 enum class Operator : std::uint8_t {
-  multiply, divide, remainder,
-  add, subtract,
-  shl, shr,
-  bit_and, bit_xor, bit_or,
-  eq, ne, lt, gt, le, ge,
-  and_and, or_or,
-  assign, add_assign, sub_assign, mul_assign, div_assign, rem_assign,
-  bitand_assign, bitor_assign, bitxor_assign, shl_assign, shr_assign,
+  multiply,
+  divide,
+  remainder,
+  add,
+  subtract,
+  shl,
+  shr,
+  bit_and,
+  bit_xor,
+  bit_or,
+  eq,
+  ne,
+  lt,
+  gt,
+  le,
+  ge,
+  and_and,
+  or_or,
+  assign,
+  add_assign,
+  sub_assign,
+  mul_assign,
+  div_assign,
+  rem_assign,
+  bitand_assign,
+  bitor_assign,
+  bitxor_assign,
+  shl_assign,
+  shr_assign,
 };
 struct BinaryExpr : cursiv::Extends<Expr> {
   Expr* left;
@@ -324,7 +345,7 @@ struct RangeExpr : cursiv::Extends<Expr> {
 
 struct ContinueExpr : cursiv::Extends<Expr> {
   string_view label;
-  Expr* value; // legacy field, always null: continue has no value operand
+  Expr* value;  // legacy field, always null: continue has no value operand
 };
 struct BreakExpr : cursiv::Extends<Expr> {
   string_view label;
@@ -615,7 +636,7 @@ struct ExternCrate : cursiv::Extends<Item> {
 
 struct UseTree : cursiv::Extends<cursiv::AstNode> {
   Path* path;
-  boolean leadingSep; // absolute root on pathless ::* / ::{...} imports
+  boolean leadingSep;  // absolute root on pathless ::* / ::{...} imports
   boolean isGlob;
   vector<UseTree*> nested;
   string_view asName;

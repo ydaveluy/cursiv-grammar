@@ -24,16 +24,17 @@ int fail(const char* file, const char* what) {
 std::string read(const std::string& path) {
   std::ifstream in(path);
   return std::string((std::istreambuf_iterator<char>(in)),
-                      std::istreambuf_iterator<char>());
+                     std::istreambuf_iterator<char>());
 }
 
 }  // namespace
 
 int main() {
   if (!audit_regressions::run()) return 1;
-  const auto language = cursiv::createLanguage<
-      stacktrace::StacktraceCoreServices, stacktrace::StacktraceSharedCoreServices,
-      stacktrace::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<stacktrace::StacktraceCoreServices,
+                             stacktrace::StacktraceSharedCoreServices,
+                             stacktrace::install_core_module>();
 
   static constexpr const char* kExamples[] = {
       "simple.stacktrace",
@@ -50,7 +51,8 @@ int main() {
       continue;
     }
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) {
       failures += fail(name, "the document does not parse");
       continue;

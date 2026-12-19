@@ -22,7 +22,10 @@ struct Grouped : cursiv::Extends<Expr> {
 };
 
 enum class Connective : std::uint8_t {
-  conjunction, disjunction, implication, equivalence
+  conjunction,
+  disjunction,
+  implication,
+  equivalence
 };
 
 struct Binary : cursiv::Extends<Expr> {

@@ -125,8 +125,9 @@ struct Param : cursiv::Extends<cursiv::AstNode> {
 // module headers, and a variable's `VB_VarHelpID` help attribute -- all four
 // shapes of the source's `ATTRIBUTE` line collapse into this one class.
 struct Attribute : cursiv::Extends<Item> {
-  string_view owner;   // empty for the bare `VB_Name` header form
-  string_view member;  // "VB_Name", "VB_Description", "VB_ProcData.VB_INVOKE_FUNC"...
+  string_view owner;  // empty for the bare `VB_Name` header form
+  string_view
+      member;  // "VB_Name", "VB_Description", "VB_ProcData.VB_INVOKE_FUNC"...
   string value;
 };
 
@@ -264,7 +265,7 @@ struct WhileStmt : cursiv::Extends<Item> {
 
 struct DoStmt : cursiv::Extends<Item> {
   string_view condKind;  // "WHILE" | "UNTIL" | ""
-  boolean pre;            // condition tested before the loop, not after
+  boolean pre;           // condition tested before the loop, not after
   Expr* cond;
   vector<Item*> body;
 };
@@ -310,8 +311,8 @@ struct IfStmt : cursiv::Extends<Item> {
 };
 
 struct RangeClause : cursiv::Extends<cursiv::AstNode> {
-  Expr* value;                     // plain expr, or the start of a TO range
-  Expr* rangeTo;                   // set for the `start TO end` form
+  Expr* value;                      // plain expr, or the start of a TO range
+  Expr* rangeTo;                    // set for the `start TO end` form
   optional<string_view> compareOp;  // set for the `IS? op expr` form
 };
 
@@ -403,9 +404,10 @@ struct EraseStmt : cursiv::Extends<Item> {
 
 struct OpenStmt : cursiv::Extends<Item> {
   Expr* path;
-  optional<string_view> mode;      // APPEND | BINARY | INPUT | OUTPUT | RANDOM
-  optional<string_view> access;    // READ | WRITE | READ WRITE
-  optional<string_view> lockKind;  // SHARED | LOCK READ | LOCK WRITE | LOCK READ WRITE
+  optional<string_view> mode;    // APPEND | BINARY | INPUT | OUTPUT | RANDOM
+  optional<string_view> access;  // READ | WRITE | READ WRITE
+  optional<string_view>
+      lockKind;  // SHARED | LOCK READ | LOCK WRITE | LOCK READ WRITE
   Expr* fileNumber;
   Expr* recLength;
 };
@@ -443,7 +445,7 @@ struct WidthStmt : cursiv::Extends<Item> {
 };
 
 struct PrintItem : cursiv::Extends<cursiv::AstNode> {
-  Expr* value;   // null for a bare separator
+  Expr* value;  // null for a bare separator
   boolean isSpc;
   boolean isTab;
   string_view sep;  // ";" | "," | "" -- the separator that followed
@@ -480,9 +482,10 @@ struct GetStmt : cursiv::Extends<Item> {
 // -- Procedures and module ------------------------------------------------
 
 struct Procedure : cursiv::Extends<Item> {
-  string_view kind;      // "Sub" | "Function" | "Property", as written
-  string_view accessor;  // "Get" | "Let" | "Set" for a Property; empty otherwise
-  string_view scope;     // "Private" | "Public" | "Friend" | "Global" | ""
+  string_view kind;  // "Sub" | "Function" | "Property", as written
+  string_view
+      accessor;       // "Get" | "Let" | "Set" for a Property; empty otherwise
+  string_view scope;  // "Private" | "Public" | "Friend" | "Global" | ""
   boolean isStatic;
   string_view name;
   optional<string_view> typeChar;  // a typed function name: `Function F#()`

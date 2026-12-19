@@ -25,4 +25,4 @@ struct Blank : cursiv::Extends<Line> {};
 struct Document : cursiv::Extends<cursiv::AstNode> {
   vector<Line*> lines;
 };
-} // namespace ini::ast
+}  // namespace ini::ast

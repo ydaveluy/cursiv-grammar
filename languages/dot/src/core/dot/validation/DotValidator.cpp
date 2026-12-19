@@ -24,16 +24,15 @@ void DotValidator::checkEdges(const ast::CompoundStmt& statement,
 void DotValidator::checkAttribute(const ast::AttrPair& attribute,
                                   cursiv::ValidationAcceptor& accept) const {
   if (!attribute.value)
-    accept.error(attribute, "An attribute requires '= value'.", "dot.attribute-value");
+    accept.error(attribute, "An attribute requires '= value'.",
+                 "dot.attribute-value");
 }
 
 void register_validation_checks(DotCoreServices& services) {
   using V = DotValidator;
   services.validator = std::make_unique<const DotValidator>(services);
-  const auto& validator = *services.validator;
-  services.validationRegistry->registerChecks({
-      cursiv::ValidationRegistry::makeValidationCheck<&V::checkEdges>(validator),
-      cursiv::ValidationRegistry::makeValidationCheck<&V::checkAttribute>(validator)});
+  services.validationRegistry
+      ->registerChecks<&V::checkEdges, &V::checkAttribute>(*services.validator);
 }
 
 }  // namespace dot

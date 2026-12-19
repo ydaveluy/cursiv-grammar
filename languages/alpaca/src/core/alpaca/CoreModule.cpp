@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "alpaca/CoreServices.hpp"
-#include "alpaca/validation/AlpacaValidator.hpp"
 #include "alpaca/generated/Alpaca/Module.hpp"
+#include "alpaca/validation/AlpacaValidator.hpp"
 
 namespace alpaca {
 

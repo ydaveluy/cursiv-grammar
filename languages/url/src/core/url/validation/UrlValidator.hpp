@@ -15,7 +15,7 @@ class UrlValidator final : public cursiv::DefaultCoreService {
   void checkPortInRange(const ast::Url& url,
                         cursiv::ValidationAcceptor& accept) const;
   void checkComponents(const ast::Url& url,
-                               cursiv::ValidationAcceptor& accept) const;
+                       cursiv::ValidationAcceptor& accept) const;
 };
 
 struct UrlCoreServices;

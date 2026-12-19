@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "kuka/CoreServices.hpp"
-#include "kuka/validation/KukaValidator.hpp"
 #include "kuka/generated/Kuka/Module.hpp"
+#include "kuka/validation/KukaValidator.hpp"
 
 namespace kuka {
 

@@ -31,10 +31,10 @@ int fail(const fs::path& file, const char* what) {
 static int audit_regression() {
   const auto language =
       cursiv::createLanguage<morsecode::MorsecodeCoreServices,
-                              morsecode::MorsecodeSharedCoreServices,
-                              morsecode::install_core_module>();
+                             morsecode::MorsecodeSharedCoreServices,
+                             morsecode::install_core_module>();
   {
-    const auto r = language.language.parser->parse(".");
+    const auto r = language.language.parser->parse(".", cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
@@ -47,9 +47,10 @@ int main() {
     std::fputs("audit regression failed\n", stderr);
     return 1;
   }
-  const auto language = cursiv::createLanguage<
-      morsecode::MorsecodeCoreServices, morsecode::MorsecodeSharedCoreServices,
-      morsecode::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<morsecode::MorsecodeCoreServices,
+                             morsecode::MorsecodeSharedCoreServices,
+                             morsecode::install_core_module>();
 
   int failures = morse_table_regressions(language.language);
   int count = 0;
@@ -67,7 +68,8 @@ int main() {
       const std::string text((std::istreambuf_iterator<char>(file)),
                              std::istreambuf_iterator<char>());
 
-      const cursiv::ParseResult result = language.language.parser->parse(text);
+      const cursiv::ParseResult result =
+          language.language.parser->parse(text, cursiv::kNoCancel);
       if (result.cst().recovered()) {
         failures += fail(entry.path(), "the document does not parse clean");
         continue;
@@ -85,7 +87,8 @@ int main() {
     }
 
   if (count == 0) {
-    std::fprintf(stderr, "morsecode: no .morsecode file found under example/\n");
+    std::fprintf(stderr,
+                 "morsecode: no .morsecode file found under example/\n");
     return 1;
   }
   if (failures > 0) return 1;

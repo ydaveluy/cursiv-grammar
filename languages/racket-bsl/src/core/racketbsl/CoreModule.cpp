@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "racketbsl/CoreServices.hpp"
-#include "racketbsl/validation/RacketBslValidator.hpp"
 #include "racketbsl/generated/RacketBsl/Module.hpp"
+#include "racketbsl/validation/RacketBslValidator.hpp"
 
 namespace racketbsl {
 

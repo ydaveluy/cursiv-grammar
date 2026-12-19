@@ -9,7 +9,7 @@
 namespace sqlite {
 
 struct SqliteSharedServices : SqliteSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct SqliteServices final
     : cursiv::LspServicesFor<SqliteCoreServices, SqliteSharedServices> {

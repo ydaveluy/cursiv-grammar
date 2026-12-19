@@ -1,72 +1,57 @@
 #include "prolog/validation/PrologValidator.hpp"
 
-#include "cursiv/validation/ValidationRegistry.hpp"
-#include "cursiv/workspace/Document.hpp"
-#include "prolog/CoreServices.hpp"
-#include "prolog/Literals.hpp"
 #include <bit>
 #include <cerrno>
 #include <memory>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/validation/ValidationRegistry.hpp"
+#include "cursiv/workspace/Document.hpp"
+#include "prolog/CoreServices.hpp"
+#include "prolog/Literals.hpp"
+
 namespace prolog {
 namespace {
 bool oneOf(std::string_view value,
            std::initializer_list<std::string_view> names) {
   for (auto name : names)
-    if (name == value)
-      return true;
+    if (name == value) return true;
   return false;
 }
-unsigned priority(const ast::Term *term) {
+unsigned priority(const ast::Term* term) {
   if (auto n = cursiv::ast_cast<ast::UnaryTerm>(term)) {
-    if (n->op == "$")
-      return 1;
-    if (n->op == ":-" || n->op == "?-")
-      return 1200;
-    if (n->op == "\\+")
-      return 900;
-    if (oneOf(n->op, {"+", "-", "\\"}))
-      return 200;
+    if (n->op == "$") return 1;
+    if (n->op == ":-" || n->op == "?-") return 1200;
+    if (n->op == "\\+") return 900;
+    if (oneOf(n->op, {"+", "-", "\\"})) return 200;
     return 1150;
   }
   if (auto n = cursiv::ast_cast<ast::BinaryTerm>(term)) {
-    if (oneOf(n->op, {":-", "-->", "=>"}))
-      return 1200;
-    if (n->op == "|")
-      return 1105;
-    if (n->op == ";")
-      return 1100;
-    if (n->op == "->" || n->op == "*->")
-      return 1050;
-    if (n->op == ",")
-      return 1000;
-    if (n->op == ":=")
-      return 800;
-    if (n->op == ":")
-      return 600;
-    if (oneOf(n->op, {"+", "-", "/\\", "\\/"}))
-      return 500;
+    if (oneOf(n->op, {":-", "-->", "=>"})) return 1200;
+    if (n->op == "|") return 1105;
+    if (n->op == ";") return 1100;
+    if (n->op == "->" || n->op == "*->") return 1050;
+    if (n->op == ",") return 1000;
+    if (n->op == ":=") return 800;
+    if (n->op == ":") return 600;
+    if (oneOf(n->op, {"+", "-", "/\\", "\\/"})) return 500;
     if (oneOf(n->op,
               {"*", "/", "//", "div", "rdiv", "rem", "mod", "<<", ">>", "xor"}))
       return 400;
-    if (n->op == "^" || n->op == "**")
-      return 200;
-    if (n->op == ".")
-      return 100;
+    if (n->op == "^" || n->op == "**") return 200;
+    if (n->op == ".") return 100;
     return 700;
   }
   return 0;
 }
-bool listSeparator(const ast::Term *term) {
-  std::vector<const ast::Term *> todo{term};
+bool listSeparator(const ast::Term* term) {
+  std::vector<const ast::Term*> todo{term};
   while (!todo.empty()) {
-    const auto *next = todo.back();
+    const auto* next = todo.back();
     todo.pop_back();
     if (auto binary = cursiv::ast_cast<ast::BinaryTerm>(next)) {
-      if (binary->op == "," || binary->op == "|")
-        return true;
+      if (binary->op == "," || binary->op == "|") return true;
       todo.push_back(binary->left);
       todo.push_back(binary->right);
     } else if (auto unary = cursiv::ast_cast<ast::UnaryTerm>(next))
@@ -75,17 +60,16 @@ bool listSeparator(const ast::Term *term) {
   }
   return false;
 }
-std::string_view raw(const cursiv::AstNode &node, std::string_view property,
-                     cursiv::ValidationAcceptor &accept) {
-  auto *document = node.getDocument();
+std::string_view raw(const cursiv::AstNode& node, std::string_view property,
+                     cursiv::ValidationAcceptor& accept) {
+  auto* document = node.getDocument();
   auto span = accept.propertySpan(node, property, 0);
-  if (!document || !span)
-    return {};
+  if (!document || !span) return {};
   return document->textDocument().getText().substr(span->begin,
                                                    span->end - span->begin);
 }
-void quoted(const cursiv::AstNode &node, std::string_view property,
-            cursiv::ValidationAcceptor &accept) {
+void quoted(const cursiv::AstNode& node, std::string_view property,
+            cursiv::ValidationAcceptor& accept) {
   auto text = raw(node, property, accept);
   if (!text.empty() && (text[0] == '\'' || text[0] == '"' || text[0] == '`') &&
       !quotedValue(text).valid)
@@ -95,10 +79,10 @@ void quoted(const cursiv::AstNode &node, std::string_view property,
         .range(accept.propertySpan(node, property, 0)
                    .value_or(accept.spanOf(node)));
 }
-} // namespace
-void PrologValidator::checkTerm(const ast::Term &node,
-                                cursiv::ValidationAcceptor &accept) const {
-  if (auto *document = node.getDocument();
+}  // namespace
+void PrologValidator::checkTerm(const ast::Term& node,
+                                cursiv::ValidationAcceptor& accept) const {
+  if (auto* document = node.getDocument();
       document && document->parseRecovered())
     return;
   if (auto n = cursiv::ast_cast<ast::BinaryTerm>(&node)) {
@@ -148,14 +132,15 @@ void PrologValidator::checkTerm(const ast::Term &node,
                      "prolog.float-range");
     }
   } else if (auto n = cursiv::ast_cast<ast::RationalTerm>(&node)) {
-    const auto source=numberSource(n->text);
-    auto denominator = integerText(std::string_view(source).substr(source.find('r') + 1));
+    const auto source = numberSource(n->text);
+    auto denominator =
+        integerText(std::string_view(source).substr(source.find('r') + 1));
     if (!denominator.valid || denominator.value == "0")
       accept.error(node, "A rational denominator must be a non-zero integer",
                    "prolog.rational");
   } else if (cursiv::ast_cast<ast::CompoundTerm>(&node)) {
     quoted(node, "functor", accept);
-    auto *document = node.getDocument();
+    auto* document = node.getDocument();
     auto span = accept.propertySpan(node, "functor", 0);
     if (document && span &&
         span->end < document->textDocument().getText().size() &&
@@ -169,16 +154,15 @@ void PrologValidator::checkTerm(const ast::Term &node,
                    "prolog.list-tail");
   } else if (auto n = cursiv::ast_cast<ast::DictTerm>(&node)) {
     std::unordered_set<std::string> keys;
-    for (auto *entry : n->entries) {
-      if (!entry || !entry->key)
-        continue;
+    for (auto* entry : n->entries) {
+      if (!entry || !entry->key) continue;
       std::string key;
       if (auto atom = cursiv::ast_cast<ast::AtomTerm>(entry->key))
         key = "a" + std::string(atom->value);
       else if (auto integer = cursiv::ast_cast<ast::IntegerTerm>(entry->key))
         key = "i" + std::string(integer->value);
       else if (cursiv::ast_cast<ast::NilTerm>(entry->key))
-        key = "n"; // SWI's [] value is distinct from the quoted atom '[]'.
+        key = "n";  // SWI's [] value is distinct from the quoted atom '[]'.
       else {
         accept.error(*entry->key, "A dict key must be an atom or integer",
                      "prolog.dict-key");
@@ -187,15 +171,14 @@ void PrologValidator::checkTerm(const ast::Term &node,
       if (!keys.insert(key).second)
         accept.error(*entry->key, "Duplicate dict key", "prolog.dict-key");
     }
-    if (!n->tag)
-      return;
-    if(const auto* tag=cursiv::ast_cast<ast::AtomTerm>(n->tag);
-       tag&&oneOf(tag->value,{"{}","!",";","|"})) {
-      const auto spelling=raw(*tag,"value",accept);
-      if(!spelling.empty()&&!spelling.starts_with('\''))
-        accept.error(*tag,"This dict tag must be quoted.","prolog.dict-tag");
+    if (!n->tag) return;
+    if (const auto* tag = cursiv::ast_cast<ast::AtomTerm>(n->tag);
+        tag && oneOf(tag->value, {"{}", "!", ";", "|"})) {
+      const auto spelling = raw(*tag, "value", accept);
+      if (!spelling.empty() && !spelling.starts_with('\''))
+        accept.error(*tag, "This dict tag must be quoted.", "prolog.dict-tag");
     }
-    auto *document = node.getDocument();
+    auto* document = node.getDocument();
     auto span = accept.spanOf(*n->tag);
     if (document && span.end < document->textDocument().getText().size() &&
         document->textDocument().getText()[span.end] != '{')
@@ -204,10 +187,9 @@ void PrologValidator::checkTerm(const ast::Term &node,
                    "prolog.dict-gap");
   }
 }
-void register_validation_checks(PrologCoreServices &services) {
+void register_validation_checks(PrologCoreServices& services) {
   services.validator = std::make_unique<const PrologValidator>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-          &PrologValidator::checkTerm>(*services.validator)});
+  services.validationRegistry->registerChecks<&PrologValidator::checkTerm>(
+      *services.validator);
 }
-} // namespace prolog
+}  // namespace prolog

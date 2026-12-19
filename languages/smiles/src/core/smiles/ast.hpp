@@ -6,7 +6,19 @@
 
 namespace smiles::ast {
 
-enum class Bond { Single, Double, Triple, Quad, Aromatic, Up, Down, Dot, DativeRight, DativeLeft, Any };
+enum class Bond {
+  Single,
+  Double,
+  Triple,
+  Quad,
+  Aromatic,
+  Up,
+  Down,
+  Dot,
+  DativeRight,
+  DativeLeft,
+  Any
+};
 
 struct BranchedAtom;
 

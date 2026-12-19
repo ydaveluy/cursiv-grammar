@@ -8,8 +8,7 @@
 
 namespace srt {
 
-struct SrtSharedServices : SrtSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct SrtSharedServices : SrtSharedCoreServices, cursiv::SharedLspServices {};
 
 struct SrtServices final
     : cursiv::LspServicesFor<SrtCoreServices, SrtSharedServices> {

@@ -8,8 +8,8 @@
 
 namespace pegen {
 
-void PegenValidator::checkGrammar(
-    const ast::Grammar& grammar, cursiv::ValidationAcceptor& accept) const {
+void PegenValidator::checkGrammar(const ast::Grammar& grammar,
+                                  cursiv::ValidationAcceptor& accept) const {
   std::unordered_set<std::string_view> names;
   for (const auto* rule : grammar.rules) {
     if (rule && !names.insert(rule->name).second)
@@ -20,9 +20,8 @@ void PegenValidator::checkGrammar(
 
 void register_validation_checks(PegenCoreServices& services) {
   services.validator = std::make_unique<const PegenValidator>(services);
-  services.validationRegistry->registerChecks({
-      cursiv::ValidationRegistry::makeValidationCheck<&PegenValidator::checkGrammar>(
-          *services.validator)});
+  services.validationRegistry->registerChecks<&PegenValidator::checkGrammar>(
+      *services.validator);
 }
 
 }  // namespace pegen

@@ -5,7 +5,6 @@
 #include "lisa/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      lisa::LisaSharedServices>(
+  return cursiv::runLanguageServerMain<lisa::LisaSharedServices>(
       argc, argv, "lisa-lsp", &lisa::register_lsp_services);
 }

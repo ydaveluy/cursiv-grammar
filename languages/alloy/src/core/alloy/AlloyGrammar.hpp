@@ -34,27 +34,26 @@ struct Alloy : cursiv::GrammarSpec {
   struct NUMBER : terminal<as<std::int64_t>(some(cr<"0-9">))> {};
   struct STRING : terminal<lit<"\""> + many((lit<"\\"> + any) | cr<R"(^"\\)">) +
                            lit<"\"">> {};
-  inline static constexpr auto string_name =
-      [](std::string_view text) {
-        std::string value;
-        value.reserve(text.size());
-        for (std::size_t i = 0; i < text.size(); ++i) {
-          unsigned char c = text[i];
-          if (c == '\\' && i + 1 < text.size()) {
-            c = text[++i];
-            if (c == 'n')
-              c = '\n';
-          } else if (c < 32 && c != '\r' && c != '\n' && c != '\t')
-            c = ' ';
-          value += static_cast<char>(c);
-        }
-        return value;
-      };
+  inline static constexpr auto string_name = [](std::string_view text) {
+    std::string value;
+    value.reserve(text.size());
+    for (std::size_t i = 0; i < text.size(); ++i) {
+      unsigned char c = text[i];
+      if (c == '\\' && i + 1 < text.size()) {
+        c = text[++i];
+        if (c == 'n') c = '\n';
+      } else if (c < 32 && c != '\r' && c != '\n' && c != '\t')
+        c = ' ';
+      value += static_cast<char>(c);
+    }
+    return value;
+  };
   // Quoted paragraph names pass through the native string lexer too;
   // their raw token is otherwise absent from the semantic AST validator.
   static constexpr auto NameEscape = lit<"\\"> + cr<R"(n'"\\)">;
-  struct QuotedName : terminal<as<string_name>(
-      lit<"\""> + some(NameEscape | cr<R"(^"\\\r\n)">) + lit<"\"">)> {};
+  struct QuotedName
+      : terminal<as<string_name>(
+            lit<"\""> + some(NameEscape | cr<R"(^"\\\r\n)">) + lit<"\"">)> {};
   struct QualName : rule<option(lit<"this/"> | lit<"seq/">) + ref<ID> +
                          many(lit<"/"> + ref<ID>)> {};
   struct SigName : rule<ref<QualName> | kw<"Int"> | kw<"String"> | kw<"univ"> |
@@ -64,18 +63,32 @@ struct Alloy : cursiv::GrammarSpec {
       : rule<as<ast::CompareOp::not_gt>((lit<"!"> | kw<"not">)+lit<">">)> {};
   struct CmpNotGe
       : rule<as<ast::CompareOp::not_ge>((lit<"!"> | kw<"not">)+lit<">=">)> {};
-  static constexpr auto CompareOp = as<ast::CompareOp::neq>((lit<"!"> | kw<"not">)+lit<"=">) | as<ast::CompareOp::eq>(lit<"=">) | as<ast::CompareOp::not_lt>((lit<"!"> | kw<"not">)+lit<"<">) |
-                                    as<ast::CompareOp::lt>(lit<"<">) | ref<CmpNotGt> | as<ast::CompareOp::gt>(lit<">">) |
-                                    as<ast::CompareOp::not_le>((lit<"!"> | kw<"not">)+(lit<"=<"> | lit<"<=">)) | as<ast::CompareOp::le>((lit<"=<"> | lit<"<=">)) | ref<CmpNotGe> |
-                                    as<ast::CompareOp::ge>(lit<">=">) | as<ast::CompareOp::not_in>((lit<"!"> | kw<"not">)+kw<"in">) | as<ast::CompareOp::in>(kw<"in">);
+  static constexpr auto CompareOp =
+      as<ast::CompareOp::neq>((lit<"!"> | kw<"not">)+lit<"=">) |
+      as<ast::CompareOp::eq>(lit<"=">) |
+      as<ast::CompareOp::not_lt>((lit<"!"> | kw<"not">)+lit<"<">) |
+      as<ast::CompareOp::lt>(lit<"<">) | ref<CmpNotGt> |
+      as<ast::CompareOp::gt>(lit<">">) |
+      as<ast::CompareOp::not_le>(
+          (lit<"!"> | kw<"not">)+(lit<"=<"> | lit<"<=">)) |
+      as<ast::CompareOp::le>((lit<"=<"> | lit<"<=">)) | ref<CmpNotGe> |
+      as<ast::CompareOp::ge>(lit<">=">) |
+      as<ast::CompareOp::not_in>((lit<"!"> | kw<"not">)+kw<"in">) |
+      as<ast::CompareOp::in>(kw<"in">);
 
-  static constexpr auto Mult = as<ast::Mult::lone>(kw<"lone">) | as<ast::Mult::some>(kw<"some">) | as<ast::Mult::one>(kw<"one">);
+  static constexpr auto Mult = as<ast::Mult::lone>(kw<"lone">) |
+                               as<ast::Mult::some>(kw<"some">) |
+                               as<ast::Mult::one>(kw<"one">);
   static constexpr auto MultOrSet =
-      as<ast::Mult::lone>(kw<"lone">) | as<ast::Mult::some>(kw<"some">) | as<ast::Mult::one>(kw<"one">) | as<ast::Mult::set>(kw<"set">);
+      as<ast::Mult::lone>(kw<"lone">) | as<ast::Mult::some>(kw<"some">) |
+      as<ast::Mult::one>(kw<"one">) | as<ast::Mult::set>(kw<"set">);
 
-  static constexpr auto Quant = as<ast::Quantifier::all>(kw<"all">) | as<ast::Quantifier::no>(kw<"no">) | as<ast::Quantifier::sum>(kw<"sum">) |
-                                as<ast::Quantifier::lone>(kw<"lone">) | as<ast::Quantifier::some>(kw<"some">) | as<ast::Quantifier::one>(kw<"one">);
-
+  static constexpr auto Quant = as<ast::Quantifier::all>(kw<"all">) |
+                                as<ast::Quantifier::no>(kw<"no">) |
+                                as<ast::Quantifier::sum>(kw<"sum">) |
+                                as<ast::Quantifier::lone>(kw<"lone">) |
+                                as<ast::Quantifier::some>(kw<"some">) |
+                                as<ast::Quantifier::one>(kw<"one">);
 
   struct Expr;
   struct Implies;
@@ -94,29 +107,27 @@ struct Alloy : cursiv::GrammarSpec {
   struct Block;
   struct BlockOrBar;
 
-  struct DeclNames
-      : rule<create<ast::Decl> +
-             option(flag<&ast::Decl::private_>(kw<"private">)) +
-             option(flag<&ast::Decl::namesDisjoint>(kw<"disj"> |
-                                                         kw<"disjoint">)) +
-             some(append<&ast::Decl::names>(ref<ID>), lit<",">)> {};
+  struct DeclNames : rule<create<ast::Decl> +
+                          option(flag<&ast::Decl::private_>(kw<"private">)) +
+                          option(flag<&ast::Decl::namesDisjoint>(
+                              kw<"disj"> | kw<"disjoint">)) +
+                          some(append<&ast::Decl::names>(ref<ID>), lit<",">)> {
+  };
   static constexpr auto DeclType =
       option(flag<&ast::Decl::typeDisjoint>(kw<"disj"> | kw<"disjoint">)) +
       assign<&ast::Decl::type>(ref<Expr>);
   struct Decl
-      : rule<ref<DeclNames> +
-             (lit<":"> | flag<&ast::Decl::defined>(lit<"=">)) + DeclType> {
-  };
-  struct ComprehensionDecl
-      : rule<ref<DeclNames> + lit<":"> + DeclType> {};
+      : rule<ref<DeclNames> + (lit<":"> | flag<&ast::Decl::defined>(lit<"=">)) +
+             DeclType> {};
+  struct ComprehensionDecl : rule<ref<DeclNames> + lit<":"> + DeclType> {};
 
   struct LetDecl
       : rule<create<ast::LetDecl> + assign<&ast::LetDecl::name>(ref<ID>) +
              lit<"="> + assign<&ast::LetDecl::value>(ref<Expr>)> {};
 
-  struct Block
-      : rule<create<ast::Block> + lit<"{"> +
-             many(append<&ast::Block::exprs>(ref<Expr>)) + lit<"}">> {};
+  struct Block : rule<create<ast::Block> + lit<"{"> +
+                      many(append<&ast::Block::exprs>(ref<Expr>)) + lit<"}">> {
+  };
   struct BlockOrBar
       : rule<ref<Block> |
              create<ast::Block>(lit<"|"> +
@@ -136,8 +147,7 @@ struct Alloy : cursiv::GrammarSpec {
              create<ast::ThisExpr>(kw<"this">) |
              create<ast::LetExpr>(
                  kw<"let"> +
-                 some(append<&ast::LetExpr::decls>(ref<LetDecl>),
-                      lit<",">) +
+                 some(append<&ast::LetExpr::decls>(ref<LetDecl>), lit<",">) +
                  assign<&ast::LetExpr::body>(ref<BlockOrBar>)) |
              create<ast::QuantExpr>(
                  assign<&ast::QuantExpr::quant>(Quant) +
@@ -145,8 +155,7 @@ struct Alloy : cursiv::GrammarSpec {
                  assign<&ast::QuantExpr::body>(ref<BlockOrBar>)) |
              create<ast::SetComprExpr>(
                  lit<"{"> +
-                 some(append<&ast::SetComprExpr::decls>(
-                          ref<ComprehensionDecl>),
+                 some(append<&ast::SetComprExpr::decls>(ref<ComprehensionDecl>),
                       lit<",">) +
                  option(assign<&ast::SetComprExpr::body>(ref<BlockOrBar>)) +
                  lit<"}">) |
@@ -157,18 +166,21 @@ struct Alloy : cursiv::GrammarSpec {
                  kw<"fun/next"> | kw<"int"> | kw<"sum">))> {};
   struct UnaryTight
       : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(as<ast::UnaryOp::transpose>(lit<"~">) |
-                                             as<ast::UnaryOp::rclosure>(lit<"*">) | as<ast::UnaryOp::closure>(lit<"^">)) +
+                 assign<&ast::UnaryExpr::op>(
+                     as<ast::UnaryOp::transpose>(lit<"~">) |
+                     as<ast::UnaryOp::rclosure>(lit<"*">) |
+                     as<ast::UnaryOp::closure>(lit<"^">)) +
                  assign<&ast::UnaryExpr::operand>(ref<UnaryTight>)) |
              ref<PrimaryExpr>> {};
 
   struct BoxJoin
       : rule<ref<UnaryTight> +
              many(nest<ast::UnaryExpr, &ast::UnaryExpr::operand>(
-                      (lit<"."> |
-                       lit<"::">)+assign<&ast::UnaryExpr::op>(as<ast::UnaryOp::integer>(kw<"sum"> | kw<"int">))) |
+                      (lit<"."> | lit<"::">)+assign<&ast::UnaryExpr::op>(
+                          as<ast::UnaryOp::integer>(kw<"sum"> | kw<"int">))) |
                   nest<ast::BinaryExpr, &ast::BinaryExpr::left>(
-                      assign<&ast::BinaryExpr::op>(as<ast::BinOp::join>(lit<"."> | lit<"::">)) +
+                      assign<&ast::BinaryExpr::op>(
+                          as<ast::BinOp::join>(lit<"."> | lit<"::">)) +
                       assign<&ast::BinaryExpr::right>(ref<UnaryTight>)) |
                   nest<ast::BoxJoinExpr, &ast::BoxJoinExpr::callee>(
                       lit<"["> +
@@ -195,41 +207,40 @@ struct Alloy : cursiv::GrammarSpec {
               levels(left(as<ast::BinOp::intersect>(lit<"&">)),
                      left(as<ast::BinOp::override_>(lit<"++">)))> {};
 
-  // The `#`, `sum` and `int` prefixes, then multiplication, addition and shifts.
+  // The `#`, `sum` and `int` prefixes, then multiplication, addition and
+  // shifts.
   struct Shift
       : infix<IntersectOverride, ast::BinaryExpr,
-              levels(
-                  prefix<ast::UnaryExpr>(as<ast::UnaryOp::card>(lit<"#">) |
-                                         as<ast::UnaryOp::integer>(kw<"sum"> |
-                                                                   kw<"int">)),
-                  left(as<ast::BinOp::multiply>(kw<"fun/mul">) |
-                       as<ast::BinOp::divide>(kw<"fun/div">) |
-                       as<ast::BinOp::remainder>(kw<"fun/rem">)),
-                  left(as<ast::BinOp::add>(lit<"+">) |
-                       as<ast::BinOp::subtract>(lit<"-">) |
-                       as<ast::BinOp::integer_add>(kw<"fun/add">) |
-                       as<ast::BinOp::integer_subtract>(kw<"fun/sub">)),
-                  left(as<ast::BinOp::shift_left>(lit<"<<">) |
-                       as<ast::BinOp::shift_right>(lit<">>>">) |
-                       as<ast::BinOp::shift_arithmetic>(lit<">>">)))> {};
+              levels(prefix<ast::UnaryExpr>(
+                         as<ast::UnaryOp::card>(lit<"#">) |
+                         as<ast::UnaryOp::integer>(kw<"sum"> | kw<"int">)),
+                     left(as<ast::BinOp::multiply>(kw<"fun/mul">) |
+                          as<ast::BinOp::divide>(kw<"fun/div">) |
+                          as<ast::BinOp::remainder>(kw<"fun/rem">)),
+                     left(as<ast::BinOp::add>(lit<"+">) |
+                          as<ast::BinOp::subtract>(lit<"-">) |
+                          as<ast::BinOp::integer_add>(kw<"fun/add">) |
+                          as<ast::BinOp::integer_subtract>(kw<"fun/sub">)),
+                     left(as<ast::BinOp::shift_left>(lit<"<<">) |
+                          as<ast::BinOp::shift_right>(lit<">>>">) |
+                          as<ast::BinOp::shift_arithmetic>(lit<">>">)))> {};
 
   // The multiplicity prefixes, then comparisons.
-  struct CompareExpr
-      : infix<Shift, ast::CompareExpr,
-              levels(prefix<ast::UnaryExpr>(as<ast::UnaryOp::no>(kw<"no">) |
-                                            as<ast::UnaryOp::lone>(kw<"lone">) |
-                                            as<ast::UnaryOp::some>(kw<"some">) |
-                                            as<ast::UnaryOp::one>(kw<"one">) |
-                                            as<ast::UnaryOp::set>(kw<"set">) |
-                                            as<ast::UnaryOp::sequence>(
-                                                kw<"seq">)),
-                     left(CompareOp))> {};
+  struct CompareExpr : infix<Shift, ast::CompareExpr,
+                             levels(prefix<ast::UnaryExpr>(
+                                        as<ast::UnaryOp::no>(kw<"no">) |
+                                        as<ast::UnaryOp::lone>(kw<"lone">) |
+                                        as<ast::UnaryOp::some>(kw<"some">) |
+                                        as<ast::UnaryOp::one>(kw<"one">) |
+                                        as<ast::UnaryOp::set>(kw<"set">) |
+                                        as<ast::UnaryOp::sequence>(kw<"seq">)),
+                                    left(CompareOp))> {};
 
   // The `!` and `not` prefixes, then `&&`.
   struct And
       : infix<CompareExpr, ast::BinaryExpr,
-              levels(prefix<ast::UnaryExpr>(as<ast::UnaryOp::not_>(
-                         lit<"!"> | kw<"not">)),
+              levels(prefix<ast::UnaryExpr>(
+                         as<ast::UnaryOp::not_>(lit<"!"> | kw<"not">)),
                      left(as<ast::BinOp::and_>(lit<"&&"> | kw<"and">)))> {};
   struct Implies
       : rule<ref<And> +
@@ -239,10 +250,10 @@ struct Alloy : cursiv::GrammarSpec {
                  option(kw<"else"> +
                         assign<&ast::IfExpr::else_>(ref<Implies>))))> {};
 
-  struct Expr
-      : infix<Implies, ast::BinaryExpr,
-              levels(left(as<ast::BinOp::iff>(lit<"<=>"> | kw<"iff">)),
-                     left(as<ast::BinOp::or_>(lit<"||"> | kw<"or">)))> {};
+  struct Expr : infix<Implies, ast::BinaryExpr,
+                      levels(left(as<ast::BinOp::iff>(lit<"<=>"> | kw<"iff">)),
+                             left(as<ast::BinOp::or_>(lit<"||"> | kw<"or">)))> {
+  };
 
   struct SigExt
       : rule<create<ast::SigExtends>(
@@ -256,16 +267,18 @@ struct Alloy : cursiv::GrammarSpec {
   struct SigDecl
       : rule<create<ast::SigDecl>(
             many(append<&ast::SigDecl::qualifiers>(
-                as<ast::SigQualifier::abstract_>(kw<"abstract">) | as<ast::SigQualifier::lone>(kw<"lone">) | as<ast::SigQualifier::one>(kw<"one">) |
-                as<ast::SigQualifier::some>(kw<"some">) | as<ast::SigQualifier::private_>(kw<"private">))) +
+                as<ast::SigQualifier::abstract_>(kw<"abstract">) |
+                as<ast::SigQualifier::lone>(kw<"lone">) |
+                as<ast::SigQualifier::one>(kw<"one">) |
+                as<ast::SigQualifier::some>(kw<"some">) |
+                as<ast::SigQualifier::private_>(kw<"private">))) +
             kw<"sig"> + some(append<&ast::SigDecl::names>(ref<ID>), lit<",">) +
             option(assign<&ast::SigDecl::ext>(ref<SigExt>)) + lit<"{"> +
             many(lit<",">) +
             option(append<&ast::SigDecl::decls>(ref<Decl>) +
                    many(lit<","> +
                         option(append<&ast::SigDecl::decls>(ref<Decl>)))) +
-            lit<"}"> + option(assign<&ast::SigDecl::facts>(ref<Block>)))> {
-  };
+            lit<"}"> + option(assign<&ast::SigDecl::facts>(ref<Block>)))> {};
 
   struct FactDecl
       : rule<create<ast::FactDecl>(
@@ -275,8 +288,7 @@ struct Alloy : cursiv::GrammarSpec {
 
   struct PredDecl
       : rule<create<ast::PredDecl>(
-            option(flag<&ast::PredDecl::private_>(kw<"private">)) +
-            kw<"pred"> +
+            option(flag<&ast::PredDecl::private_>(kw<"private">)) + kw<"pred"> +
             option(assign<&ast::PredDecl::qualifier>(ref<SigName>) + lit<".">) +
             assign<&ast::PredDecl::name>(ref<ID>) +
             option(
@@ -294,8 +306,7 @@ struct Alloy : cursiv::GrammarSpec {
 
   struct FunDecl
       : rule<create<ast::FunDecl>(
-            option(flag<&ast::FunDecl::private_>(kw<"private">)) +
-            kw<"fun"> +
+            option(flag<&ast::FunDecl::private_>(kw<"private">)) + kw<"fun"> +
             option(assign<&ast::FunDecl::qualifier>(ref<SigName>) + lit<".">) +
             assign<&ast::FunDecl::name>(ref<ID>) +
             option((lit<"("> + many(lit<",">) +
@@ -329,22 +340,22 @@ struct Alloy : cursiv::GrammarSpec {
   struct Scope
       : rule<create<ast::Scope>(
             kw<"for"> +
-            (some(append<&ast::Scope::typescopes>(ref<TypeScope>),
-                  lit<",">) |
+            (some(append<&ast::Scope::typescopes>(ref<TypeScope>), lit<",">) |
              (assign<&ast::Scope::overall>(ref<NUMBER>) +
-                 option(kw<"but"> + some(append<&ast::Scope::typescopes>(
-                                             ref<TypeScope>),
-                                         lit<",">)))))> {};
+              option(kw<"but"> +
+                     some(append<&ast::Scope::typescopes>(ref<TypeScope>),
+                          lit<",">)))))> {};
 
   struct CmdDecl
       : rule<create<ast::CmdDecl>(
             option(assign<&ast::CmdDecl::name>(ref<ID>) + lit<":">) +
-            option(assign<&ast::CmdDecl::kind>(as<ast::CmdKind::run>(kw<"run">) | as<ast::CmdKind::check>(kw<"check">))) +
+            option(assign<&ast::CmdDecl::kind>(
+                as<ast::CmdKind::run>(kw<"run">) |
+                as<ast::CmdKind::check>(kw<"check">))) +
             assign<&ast::CmdDecl::target>(ref<QualName> | ref<Block>) +
             option(assign<&ast::CmdDecl::scope>(ref<Scope>)) +
             option(kw<"expect"> + assign<&ast::CmdDecl::expects>(ref<NUMBER>)) +
-            option(lit<"=>"> +
-                   assign<&ast::CmdDecl::next>(ref<CmdDecl>)))> {};
+            option(lit<"=>"> + assign<&ast::CmdDecl::next>(ref<CmdDecl>)))> {};
 
   struct EnumDecl
       : rule<create<ast::EnumDecl> +
@@ -356,25 +367,23 @@ struct Alloy : cursiv::GrammarSpec {
       : rule<create<ast::MacroDecl> +
              option(flag<&ast::MacroDecl::private_>(kw<"private">)) +
              kw<"let"> + assign<&ast::MacroDecl::name>(ref<ID>) +
-             option(
-                 (lit<"("> +
+             option((lit<"("> +
                      many(append<&ast::MacroDecl::params>(ref<ID>), lit<",">) +
                      lit<")">) |
-                 (lit<"["> +
+                    (lit<"["> +
                      many(append<&ast::MacroDecl::params>(ref<ID>), lit<",">) +
                      lit<"]">)) +
              assign<&ast::MacroDecl::body>(ref<Block> |
                                            (lit<"="> + ref<Expr>))> {};
 
   struct Paragraph
-      : rule<ref<SigDecl> | ref<FactDecl> | ref<PredDecl> |
-             ref<FunDecl> | ref<AssertDecl> | ref<EnumDecl> |
-             ref<MacroDecl> | ref<CmdDecl>> {};
+      : rule<ref<SigDecl> | ref<FactDecl> | ref<PredDecl> | ref<FunDecl> |
+             ref<AssertDecl> | ref<EnumDecl> | ref<MacroDecl> | ref<CmdDecl>> {
+  };
 
   struct Import
       : rule<create<ast::Import>(
-            option(flag<&ast::Import::private_>(kw<"private">)) +
-            kw<"open"> +
+            option(flag<&ast::Import::private_>(kw<"private">)) + kw<"open"> +
             some(append<&ast::Import::paths>(ref<QualName>), lit<",">) +
             option(lit<"["> +
                    many(append<&ast::Import::args>(ref<SigName>), lit<",">) +
@@ -403,4 +412,4 @@ struct Alloy : cursiv::GrammarSpec {
   using ignored = list<WS, SL_COMMENT, ML_COMMENT>;
 };
 
-} // namespace alloy
+}  // namespace alloy

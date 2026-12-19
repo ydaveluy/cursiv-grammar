@@ -5,7 +5,6 @@
 #include "useragent/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      useragent::UseragentSharedServices>(
+  return cursiv::runLanguageServerMain<useragent::UseragentSharedServices>(
       argc, argv, "useragent-lsp", &useragent::register_lsp_services);
 }

@@ -1,23 +1,22 @@
-#include "native_regressions.hpp"
-
 #include <cstdint>
 #include <cstdlib>
-#include <set>
-#include <vector>
-#include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/ValidationHelper.hpp"
-#include "cursiv/ValidationResult.hpp"
-#include "yini/CoreServices.hpp"
-#include "yini/Literals.hpp"
 #include <filesystem>
 #include <memory>
+#include <set>
 #include <string>
 #include <string_view>
 #include <variant>
+#include <vector>
 
-#include "cursiv/parser/Parser.hpp"
-#include "cursiv/syntax-tree/ParseResult.hpp"
 #include "cursiv/Check.hpp"
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/ValidationResult.hpp"
+#include "cursiv/parser/Parser.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
+#include "cursiv/syntax-tree/ParseResult.hpp"
+#include "native_regressions.hpp"
+#include "yini/CoreServices.hpp"
+#include "yini/Literals.hpp"
 #include "yini/ast.hpp"
 #include "yini/generated/Yini/Module.hpp"
 
@@ -33,7 +32,7 @@ const cursiv::Parser& engine() {
 }
 
 cursiv::ParseResult parse(const std::string& text) {
-  return engine().parse(text);
+  return engine().parse(text, cursiv::kNoCancel);
 }
 
 struct SectionView {
@@ -54,17 +53,21 @@ std::unique_ptr<DocumentView> document(cursiv::ParseResult& r) {
     if (cursiv::ast_cast<ast::Shebang>(entry)) view->shebang = true;
     if (auto* section = cursiv::ast_cast<ast::Section>(entry)) {
       auto current = std::make_unique<SectionView>();
-      current->hasHeader = true; current->name = section->name; current->markerText = section->markerText;
+      current->hasHeader = true;
+      current->name = section->name;
+      current->markerText = section->markerText;
       view->sections.push_back(std::move(current));
     }
-    if (auto* member = cursiv::ast_cast<ast::Member>(entry)) view->sections.back()->members.push_back(member);
+    if (auto* member = cursiv::ast_cast<ast::Member>(entry))
+      view->sections.back()->members.push_back(member);
   }
   return view;
 }
 std::string str(const ast::Val& v) {
   const auto* value = std::get_if<ast::Value*>(&v);
   if (!value) return "<not a string>";
-  if (const auto* text = cursiv::ast_cast<ast::String>(*value)) return yini::decode_string(text->literal).value;
+  if (const auto* text = cursiv::ast_cast<ast::String>(*value))
+    return yini::decode_string(text->literal).value;
   if (const auto* concat = cursiv::ast_cast<ast::Concat>(*value)) {
     auto result = str(concat->first);
     for (const auto& part : concat->rest) result += str(part);
@@ -79,7 +82,8 @@ std::int64_t integer(const ast::Val& v) {
   std::string text(number->literal);
   if (text.starts_with("0z")) {
     std::int64_t result = 0;
-    for (char c : text.substr(2)) result = result * 12 + (c == 'E' ? 11 : c - '0');
+    for (char c : text.substr(2))
+      result = result * 12 + (c == 'E' ? 11 : c - '0');
     return result;
   }
   if (text.starts_with('%')) return std::strtoll(text.c_str() + 1, nullptr, 2);
@@ -109,7 +113,8 @@ SectionView* find_section(DocumentView* d, std::string_view name) {
 
 void corpus_parses_clean() {
   const auto language = cursiv::createLanguage<yini::YiniCoreServices,
-      yini::YiniSharedCoreServices, yini::install_core_module>();
+                                               yini::YiniSharedCoreServices,
+                                               yini::install_core_module>();
   const std::set<std::string> nativeInvalid = {
       "example/AppConfig.yini",
       "example/Basic Configuration.yini",
@@ -125,23 +130,30 @@ void corpus_parses_clean() {
       "tests/only-in-strict-mode/Package-Example.yini",
   };
   int seen = 0;
-  for (const auto& [dir, prefix] : {std::pair{fs::path(CURSIV_EXAMPLE_DIR) / "example", "example/"},
-                                  std::pair{fs::path(CURSIV_TEST_DIR), "tests/"}}) {
+  for (const auto& [dir, prefix] :
+       {std::pair{fs::path(CURSIV_EXAMPLE_DIR) / "example", "example/"},
+        std::pair{fs::path(CURSIV_TEST_DIR), "tests/"}}) {
     for (const auto& entry : fs::recursive_directory_iterator(dir)) {
-      if (!entry.is_regular_file() || entry.path().extension() != ".yini") continue;
+      if (!entry.is_regular_file() || entry.path().extension() != ".yini")
+        continue;
       ++seen;
       const auto text = cursiv::test::readFile(entry.path().string());
-      const auto parsed = language.language.parser->parse(text);
+      const auto parsed =
+          language.language.parser->parse(text, cursiv::kNoCancel);
       CHECK(parsed.cst().text() == text);
       CHECK(cursiv::ast_cast<ast::Document>(parsed.value) != nullptr);
-      const auto validation = cursiv::test::validationHelper(language.language, text);
+      const auto validation =
+          cursiv::test::validationHelper(language.language, text);
       bool errors = false;
       for (const auto& d : validation.diagnostics)
         errors |= d.severity == cursiv::DiagnosticSeverity::Error;
-      const auto relative = std::string(prefix) + fs::relative(entry.path(), dir).generic_string();
-      if (nativeInvalid.contains(relative)) CHECK(errors);
+      const auto relative = std::string(prefix) +
+                            fs::relative(entry.path(), dir).generic_string();
+      if (nativeInvalid.contains(relative))
+        CHECK(errors);
       else {
-        CHECK(parsed.accepted && !parsed.cst().recovered() && parsed.diagnostics.empty());
+        CHECK(parsed.accepted && !parsed.cst().recovered() &&
+              parsed.diagnostics.empty());
         CHECK(!errors);
       }
     }
@@ -152,14 +164,17 @@ void corpus_parses_clean() {
 void invalid_key_names_the_defect() {
   const std::string text = cursiv::test::readFile(CURSIV_INVALID_KEY);
   const auto language = cursiv::createLanguage<yini::YiniCoreServices,
-      yini::YiniSharedCoreServices, yini::install_core_module>();
-  const auto r = language.language.parser->parse(text);
+                                               yini::YiniSharedCoreServices,
+                                               yini::install_core_module>();
+  const auto r = language.language.parser->parse(text, cursiv::kNoCancel);
   CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
-  const auto validation = cursiv::test::validationHelper(language.language, text);
+  const auto validation =
+      cursiv::test::validationHelper(language.language, text);
   CHECK(validation.diagnostics.size() == 1);
   if (validation.diagnostics.size() == 1) {
     const auto& diagnostic = validation.diagnostics[0];
-    CHECK(diagnostic.code && diagnostic.code->isString() && diagnostic.code->string() == "yini.key");
+    CHECK(diagnostic.code && diagnostic.code->isString() &&
+          diagnostic.code->string() == "yini.key");
   }
 }
 
@@ -219,7 +234,8 @@ void framework_coverage_values() {
 
 void real_documents_read_back() {
   {
-    const std::string text = "^ String_Concatenation\n"
+    const std::string text =
+        "^ String_Concatenation\n"
         "text1 = C\"The boat's name is \" + C\"\\\"Mare Stella\\\"\"\n"
         "text2 = C\"The boat's name is \" +\nC\"\\\"Mare Stella\\\"\"\n";
     cursiv::ParseResult r = parse(text);
@@ -250,8 +266,8 @@ void real_documents_read_back() {
       const ast::Member* list1 = find_member(s, "list1");
       CHECK(list1 != nullptr &&
             std::holds_alternative<ast::Value*>(list1->value));
-      auto* items = static_cast<ast::List*>(
-          std::get<ast::Value*>(list1->value));
+      auto* items =
+          static_cast<ast::List*>(std::get<ast::Value*>(list1->value));
       CHECK(items != nullptr && items->items.size() == 4);
       if (items != nullptr && items->items.size() == 4)
         CHECK(str(items->items[0]) == "Orange" &&
@@ -272,7 +288,8 @@ void real_documents_read_back() {
     if (d == nullptr) return;
     SectionView* s = find_section(d.get(), "Application");
     CHECK(s != nullptr);
-    const ast::Member* database = s != nullptr ? find_member(s, "database") : nullptr;
+    const ast::Member* database =
+        s != nullptr ? find_member(s, "database") : nullptr;
     CHECK(database != nullptr &&
           std::holds_alternative<ast::Value*>(database->value));
     if (database != nullptr &&

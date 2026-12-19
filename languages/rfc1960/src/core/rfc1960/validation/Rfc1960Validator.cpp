@@ -8,13 +8,12 @@
 
 namespace rfc1960 {
 
-void Rfc1960Validator::checkSimple(const ast::Simple &node,
-                                   cursiv::ValidationAcceptor &accept) const {
+void Rfc1960Validator::checkSimple(const ast::Simple& node,
+                                   cursiv::ValidationAcceptor& accept) const {
   if (!attribute_name(node.attr)) {
     auto diagnostic = accept.error(node, "Invalid LDAP attribute description.",
                                    "rfc1960.attribute");
-    if (!node.attr.empty())
-      diagnostic.property<&ast::Simple::attr>();
+    if (!node.attr.empty()) diagnostic.property<&ast::Simple::attr>();
   }
   if (!filter_value(node.value))
     accept
@@ -26,12 +25,11 @@ void Rfc1960Validator::checkSimple(const ast::Simple &node,
 }
 
 void Rfc1960Validator::checkSubstring(
-    const ast::Substring &node, cursiv::ValidationAcceptor &accept) const {
+    const ast::Substring& node, cursiv::ValidationAcceptor& accept) const {
   if (!attribute_name(node.attr)) {
     auto diagnostic = accept.error(node, "Invalid LDAP attribute description.",
                                    "rfc1960.attribute");
-    if (!node.attr.empty())
-      diagnostic.property<&ast::Substring::attr>();
+    if (!node.attr.empty()) diagnostic.property<&ast::Substring::attr>();
   }
   if ((node.initial && !filter_value(*node.initial)) ||
       (node.final_ && !filter_value(*node.final_)))
@@ -49,7 +47,7 @@ void Rfc1960Validator::checkSubstring(
 }
 
 void Rfc1960Validator::checkExtensible(
-    const ast::Extensible &node, cursiv::ValidationAcceptor &accept) const {
+    const ast::Extensible& node, cursiv::ValidationAcceptor& accept) const {
   if (node.attr && !attribute_name(*node.attr))
     accept
         .error(node, "Invalid LDAP attribute description.", "rfc1960.attribute")
@@ -73,23 +71,18 @@ void Rfc1960Validator::checkExtensible(
         .property<&ast::Extensible::value>();
 }
 
-void Rfc1960Validator::checkNot(const ast::Not &node,
-                                cursiv::ValidationAcceptor &accept) const {
+void Rfc1960Validator::checkNot(const ast::Not& node,
+                                cursiv::ValidationAcceptor& accept) const {
   if (!node.operand)
     accept.error(node, "LDAP negation needs an operand.", "rfc1960.not");
 }
 
-void register_validation_checks(Rfc1960CoreServices &services) {
+void register_validation_checks(Rfc1960CoreServices& services) {
   services.validator = std::make_unique<const Rfc1960Validator>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-           &Rfc1960Validator::checkSimple>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &Rfc1960Validator::checkSubstring>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &Rfc1960Validator::checkExtensible>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &Rfc1960Validator::checkNot>(*services.validator)});
+  services.validationRegistry->registerChecks<
+      &Rfc1960Validator::checkSimple, &Rfc1960Validator::checkSubstring,
+      &Rfc1960Validator::checkExtensible, &Rfc1960Validator::checkNot>(
+      *services.validator);
 }
 
-} // namespace rfc1960
+}  // namespace rfc1960

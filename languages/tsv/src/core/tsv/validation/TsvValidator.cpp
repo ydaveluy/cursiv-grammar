@@ -23,10 +23,8 @@ void TsvValidator::checkRowFieldCount(
 void register_validation_checks(TsvCoreServices& services) {
   using V = TsvValidator;
   services.validator = std::make_unique<const V>(services);
-  const V& validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-          &V::checkRowFieldCount>(validator)});
+  services.validationRegistry->registerChecks<&V::checkRowFieldCount>(
+      *services.validator);
 }
 
 }  // namespace tsv

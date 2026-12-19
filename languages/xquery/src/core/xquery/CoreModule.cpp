@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "xquery/CoreServices.hpp"
-#include "xquery/validation/XQueryValidator.hpp"
 #include "xquery/generated/XQuery/Module.hpp"
+#include "xquery/validation/XQueryValidator.hpp"
 
 namespace xquery {
 

@@ -5,7 +5,6 @@
 #include "yini/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      yini::YiniSharedServices>(
+  return cursiv::runLanguageServerMain<yini::YiniSharedServices>(
       argc, argv, "yini-lsp", &yini::register_lsp_services);
 }

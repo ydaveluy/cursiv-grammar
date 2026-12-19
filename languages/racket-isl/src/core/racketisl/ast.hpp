@@ -5,7 +5,7 @@
 namespace racketisl::ast {
 struct Discard;
 struct Datum : cursiv::Extends<cursiv::AstNode> {
-  vector<Discard *> discards;
+  vector<Discard*> discards;
 };
 struct Atom : cursiv::Extends<Datum> {
   string_view text;
@@ -33,21 +33,21 @@ struct GraphRef : cursiv::Extends<Datum> {
 };
 struct List : cursiv::Extends<Datum> {
   string_view opener;
-  vector<Datum *> items;
-  Datum *tail;
+  vector<Datum*> items;
+  Datum* tail;
   string_view closer;
 };
 struct Prefix : cursiv::Extends<Datum> {
   string_view marker;
-  Datum *value;
+  Datum* value;
 };
 struct Discard : cursiv::Extends<Datum> {
-  Datum *value;
+  Datum* value;
 };
 struct Directive : cursiv::Extends<Datum> {
   string_view text;
 };
 struct Program : cursiv::Extends<cursiv::AstNode> {
-  vector<Datum *> forms;
+  vector<Datum*> forms;
 };
-} // namespace racketisl::ast
+}  // namespace racketisl::ast

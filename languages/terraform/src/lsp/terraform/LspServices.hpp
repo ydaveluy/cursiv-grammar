@@ -9,7 +9,7 @@
 namespace terraform {
 
 struct TerraformSharedServices : TerraformSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                 cursiv::SharedLspServices {};
 
 struct TerraformServices final
     : cursiv::LspServicesFor<TerraformCoreServices, TerraformSharedServices> {

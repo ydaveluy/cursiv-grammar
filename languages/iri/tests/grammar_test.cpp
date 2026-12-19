@@ -72,7 +72,7 @@ int main() {
   for (const fs::path& path : paths) {
     docs.push_back(Doc{path, read_file(path), {}});
     Doc& doc = docs.back();
-    doc.result = engine().parse(doc.text);
+    doc.result = engine().parse(doc.text, cursiv::kNoCancel);
     if (!doc.result.accepted)
       return fail(path.string() + ": the parse was refused");
     if (doc.result.cst().recovered())
@@ -218,7 +218,7 @@ int main() {
   // IRI character at all, and an empty document has no scheme to open on.
   for (const std::string_view text :
        {std::string_view("http://x/a b"), std::string_view("")}) {
-    const cursiv::ParseResult r = engine().parse(text);
+    const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
     if (r.accepted && !r.cst().recovered() && r.diagnostics.empty())
       return fail("an invalid document parsed clean");
   }

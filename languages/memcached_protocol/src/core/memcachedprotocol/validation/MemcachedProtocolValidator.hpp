@@ -9,7 +9,8 @@ namespace memcachedprotocol {
 class MemcachedProtocolValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkCommand(const ast::Command& node, cursiv::ValidationAcceptor& accept) const;
+  void checkCommand(const ast::Command& node,
+                    cursiv::ValidationAcceptor& accept) const;
 };
 
 struct MemcachedProtocolCoreServices;

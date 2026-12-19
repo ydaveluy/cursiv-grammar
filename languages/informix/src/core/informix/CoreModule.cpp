@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "informix/CoreServices.hpp"
-#include "informix/validation/InformixValidator.hpp"
 #include "informix/generated/Informix/Module.hpp"
+#include "informix/validation/InformixValidator.hpp"
 
 namespace informix {
 

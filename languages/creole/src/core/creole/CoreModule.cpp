@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "creole/CoreServices.hpp"
-#include "creole/validation/CreoleValidator.hpp"
 #include "creole/generated/Creole/Module.hpp"
+#include "creole/validation/CreoleValidator.hpp"
 
 namespace creole {
 

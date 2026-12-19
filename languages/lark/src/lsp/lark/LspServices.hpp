@@ -9,7 +9,7 @@
 namespace lark {
 
 struct LarkSharedServices : LarkSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct LarkServices final
     : cursiv::LspServicesFor<LarkCoreServices, LarkSharedServices> {

@@ -10,19 +10,19 @@
 
 #include "aql/ast.hpp"
 #include "aql/generated/Aql/Module.hpp"
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "cursiv/Check.hpp"
 #include "upsert_filter.hpp"
 
 namespace {
-template <class T> std::vector<T *> operations(const aql::ast::ForOp *op) {
-  std::vector<T *> result;
-  for (const auto &item : op->operations)
-    if (const auto *node = std::get_if<T *>(&item))
-      result.push_back(*node);
+template <class T>
+std::vector<T*> operations(const aql::ast::ForOp* op) {
+  std::vector<T*> result;
+  for (const auto& item : op->operations)
+    if (const auto* node = std::get_if<T*>(&item)) result.push_back(*node);
   return result;
 }
 
@@ -51,14 +51,14 @@ T* as(cursiv::AstNode* n) {
 // The text lives in the caller: every string_view the tree holds is a slice
 // of it, so it must outlive every read of the tree, not just the parse.
 cursiv::ParseResult build(const std::string& text) {
-  cursiv::ParseResult r = engine().parse(text);
+  cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   CHECK(r.accepted);
   return r;
 }
 
 std::string load(const char* name) {
-  return cursiv::test::readFile(std::string(CURSIV_EXAMPLE_DIR) +
-                                  "/example/" + name);
+  return cursiv::test::readFile(std::string(CURSIV_EXAMPLE_DIR) + "/example/" +
+                                name);
 }
 
 std::string load_test(const char* name) {
@@ -78,7 +78,7 @@ void corpus() {
   for (const fs::path& file : files) {
     const std::string text = cursiv::test::readFile(file.string());
     CHECK(!text.empty());
-    const cursiv::ParseResult r = engine().parse(text);
+    const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty()) {
       std::printf("FAIL %s: accepted=%d recovered=%d diagnostics=%zu\n",
                   file.filename().string().c_str(),
@@ -149,13 +149,15 @@ void new_old_reference() {
   if (ret == nullptr || ret->letBefore == nullptr) return;
   // `LET removed = OLD`: one binding, an assignment whose right side is OLD.
   CHECK(ret->letBefore->bindings.size() == 1);
-  ast::BinaryExpr* const bind = as<ast::BinaryExpr>(ret->letBefore->bindings[0]);
+  ast::BinaryExpr* const bind =
+      as<ast::BinaryExpr>(ret->letBefore->bindings[0]);
   CHECK(bind != nullptr && bind->op == ast::BinOp::assign);
   ast::NewOldRef* const old =
       bind != nullptr ? as<ast::NewOldRef>(bind->right) : nullptr;
   CHECK(old != nullptr && !old->isNew);
   // `RETURN removed._key`: a DotExpr over the LET-bound name.
-  ast::DotExpr* const dot = ret != nullptr ? as<ast::DotExpr>(ret->value) : nullptr;
+  ast::DotExpr* const dot =
+      ret != nullptr ? as<ast::DotExpr>(ret->value) : nullptr;
   CHECK(dot != nullptr && dot->field == "_key");
 }
 
@@ -214,21 +216,24 @@ void operator_precedence() {
     cursiv::ParseResult r = build("RETURN 1 .. 5 < 10");
     ast::BinaryExpr* const lt = as<ast::BinaryExpr>(returned(r));
     CHECK(lt != nullptr && lt->op == ast::BinOp::lt);
-    ast::BinaryExpr* const range = lt != nullptr ? as<ast::BinaryExpr>(lt->left) : nullptr;
+    ast::BinaryExpr* const range =
+        lt != nullptr ? as<ast::BinaryExpr>(lt->left) : nullptr;
     CHECK(range != nullptr && range->op == ast::BinOp::range);
   }
   {
     cursiv::ParseResult r = build("RETURN a < b == c");
     ast::BinaryExpr* const eq = as<ast::BinaryExpr>(returned(r));
     CHECK(eq != nullptr && eq->op == ast::BinOp::eq);
-    ast::BinaryExpr* const lt = eq != nullptr ? as<ast::BinaryExpr>(eq->left) : nullptr;
+    ast::BinaryExpr* const lt =
+        eq != nullptr ? as<ast::BinaryExpr>(eq->left) : nullptr;
     CHECK(lt != nullptr && lt->op == ast::BinOp::lt);
   }
   {
     cursiv::ParseResult r = build("RETURN a && b || c");
     ast::BinaryExpr* const or_ = as<ast::BinaryExpr>(returned(r));
     CHECK(or_ != nullptr && or_->op == ast::BinOp::or_);
-    ast::BinaryExpr* const and_ = or_ != nullptr ? as<ast::BinaryExpr>(or_->left) : nullptr;
+    ast::BinaryExpr* const and_ =
+        or_ != nullptr ? as<ast::BinaryExpr>(or_->left) : nullptr;
     CHECK(and_ != nullptr && and_->op == ast::BinOp::and_);
   }
   {
@@ -251,12 +256,14 @@ void operator_precedence() {
     if (!query || !query->return_ || !query->return_->letBefore) return;
     const auto& bindings = query->return_->letBefore->bindings;
     CHECK(bindings.size() == 1);
-    ast::BinaryExpr* const comma = bindings.empty() ? nullptr :
-                                  as<ast::BinaryExpr>(bindings[0]);
+    ast::BinaryExpr* const comma =
+        bindings.empty() ? nullptr : as<ast::BinaryExpr>(bindings[0]);
     CHECK(comma != nullptr && comma->op == ast::BinOp::comma);
-    ast::BinaryExpr* const assign = comma != nullptr ? as<ast::BinaryExpr>(comma->right) : nullptr;
+    ast::BinaryExpr* const assign =
+        comma != nullptr ? as<ast::BinaryExpr>(comma->right) : nullptr;
     CHECK(assign != nullptr && assign->op == ast::BinOp::assign);
-    ast::BinaryExpr* const or_ = assign != nullptr ? as<ast::BinaryExpr>(assign->right) : nullptr;
+    ast::BinaryExpr* const or_ =
+        assign != nullptr ? as<ast::BinaryExpr>(assign->right) : nullptr;
     CHECK(or_ != nullptr && or_->op == ast::BinOp::or_);
   }
   {
@@ -298,9 +305,14 @@ void native_text_and_numbers() {
   if (array) list_values(array->value, values);
   CHECK(values.size() == 10);
   if (values.size() != 10) return;
-  const std::vector<std::string> expected{
-      "", "", "a'b", "a\"b", "\b\f\n\r\t/\\", "a\xf0\x9f\x98\x80", "q",
-      std::string(1, '\0')};
+  const std::vector<std::string> expected{"",
+                                          "",
+                                          "a'b",
+                                          "a\"b",
+                                          "\b\f\n\r\t/\\",
+                                          "a\xf0\x9f\x98\x80",
+                                          "q",
+                                          std::string(1, '\0')};
   for (std::size_t i = 0; i < expected.size(); ++i) {
     auto* const text = as<ast::StringLit>(values[i]);
     CHECK(text && text->value == expected[i]);
@@ -312,7 +324,7 @@ void native_text_and_numbers() {
   const std::string lineComment = "RETURN 1 // comment\r still comment\n";
   const auto commented = build(lineComment);
   CHECK(!commented.cst().recovered() && commented.diagnostics.empty());
-  const auto overflow = engine().parse("RETURN 0x100000000");
+  const auto overflow = engine().parse("RETURN 0x100000000", cursiv::kNoCancel);
   CHECK(!overflow.diagnostics.empty());
 }
 
@@ -370,15 +382,15 @@ void native_scalar_expressions() {
   CHECK(eq && eq->op == ast::BinOp::eq);
   auto* const in = eq ? as<ast::BinaryExpr>(eq->right) : nullptr;
   CHECK(in && in->op == ast::BinOp::in);
-  for (const std::string invalid : {"RETURN 1, 2", "RETURN a = b",
-                                    "RETURN 'a''b'", "RETURN 01"}) {
-    const auto rejected = engine().parse(invalid);
+  for (const std::string invalid :
+       {"RETURN 1, 2", "RETURN a = b", "RETURN 'a''b'", "RETURN 01"}) {
+    const auto rejected = engine().parse(invalid, cursiv::kNoCancel);
     CHECK(!rejected.accepted || rejected.cst().recovered() ||
           !rejected.diagnostics.empty());
   }
-  for (const std::string source : {"RETURN [1,2] ALL NOT IN [3]",
-                                   "RETURN [1,2] ANY !IN [3]",
-                                   "RETURN [1,2] AT LEAST(@minimum) == 1"}) {
+  for (const std::string source :
+       {"RETURN [1,2] ALL NOT IN [3]", "RETURN [1,2] ANY !IN [3]",
+        "RETURN [1,2] AT LEAST(@minimum) == 1"}) {
     auto comparison = build(source);
     CHECK(!comparison.cst().recovered() && comparison.diagnostics.empty());
     auto* const quantified = as<ast::QuantifiedExpr>(returned(comparison));
@@ -392,7 +404,8 @@ void native_scalar_expressions() {
 
 void native_pipeline_and_writes() {
   const std::string source =
-      "LET x = 1 FILTER x > 0 SORT x, x + 1 DESC LIMIT @offset, @count RETURN x";
+      "LET x = 1 FILTER x > 0 SORT x, x + 1 DESC LIMIT @offset, @count RETURN "
+      "x";
   auto result = build(source);
   CHECK(!result.cst().recovered() && result.diagnostics.empty());
   auto* const query = as<ast::SimpleQuery>(result.value);
@@ -446,21 +459,22 @@ void native_pipeline_and_writes() {
 int main() {
   if (!aql_upsert::run(engine(), reflection())) return 1;
   {
-    const std::string source = "FOR x IN xs SORT x FILTER x > 0 LIMIT 2 FILTER x < 9 RETURN F()";
+    const std::string source =
+        "FOR x IN xs SORT x FILTER x > 0 LIMIT 2 FILTER x < 9 RETURN F()";
     auto result = build(source);
     CHECK(!result.cst().recovered() && result.diagnostics.empty());
-    const auto *query = as<ast::SimpleQuery>(result.value);
+    const auto* query = as<ast::SimpleQuery>(result.value);
     CHECK(query && query->forOps.size() == 1);
     if (query && query->forOps.size() == 1) {
-      const auto &ops = query->forOps[0]->operations;
+      const auto& ops = query->forOps[0]->operations;
       CHECK(ops.size() == 4);
       if (ops.size() == 4)
-        CHECK(std::holds_alternative<ast::Sort *>(ops[0]) &&
-              std::holds_alternative<ast::Filter *>(ops[1]) &&
-              std::holds_alternative<ast::Limit *>(ops[2]) &&
-              std::holds_alternative<ast::Filter *>(ops[3]));
+        CHECK(std::holds_alternative<ast::Sort*>(ops[0]) &&
+              std::holds_alternative<ast::Filter*>(ops[1]) &&
+              std::holds_alternative<ast::Limit*>(ops[2]) &&
+              std::holds_alternative<ast::Filter*>(ops[3]));
     }
-    const auto *call = as<ast::FuncCall>(returned(result));
+    const auto* call = as<ast::FuncCall>(returned(result));
     CHECK(call && !call->args);
   }
   corpus();

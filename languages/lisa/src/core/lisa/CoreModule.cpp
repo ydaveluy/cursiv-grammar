@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "lisa/CoreServices.hpp"
-#include "lisa/validation/LisaValidator.hpp"
 #include "lisa/generated/Lisa/Module.hpp"
+#include "lisa/validation/LisaValidator.hpp"
 
 namespace lisa {
 

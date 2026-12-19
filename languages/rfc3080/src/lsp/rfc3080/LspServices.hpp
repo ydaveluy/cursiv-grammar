@@ -9,7 +9,7 @@
 namespace rfc3080 {
 
 struct Rfc3080SharedServices : Rfc3080SharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                               cursiv::SharedLspServices {};
 
 struct Rfc3080Services final
     : cursiv::LspServicesFor<Rfc3080CoreServices, Rfc3080SharedServices> {

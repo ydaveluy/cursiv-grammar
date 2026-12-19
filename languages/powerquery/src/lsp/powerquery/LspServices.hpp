@@ -9,7 +9,7 @@
 namespace powerquery {
 
 struct PowerquerySharedServices : PowerquerySharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                  cursiv::SharedLspServices {};
 
 struct PowerqueryServices final
     : cursiv::LspServicesFor<PowerqueryCoreServices, PowerquerySharedServices> {

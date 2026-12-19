@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "asl/CoreServices.hpp"
-#include "asl/validation/AslValidator.hpp"
 #include "asl/generated/Asl/Module.hpp"
+#include "asl/validation/AslValidator.hpp"
 
 namespace asl {
 

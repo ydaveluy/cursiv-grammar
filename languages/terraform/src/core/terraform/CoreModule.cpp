@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "terraform/CoreServices.hpp"
-#include "terraform/validation/TerraformValidator.hpp"
 #include "terraform/generated/Terraform/Module.hpp"
+#include "terraform/validation/TerraformValidator.hpp"
 
 namespace terraform {
 

@@ -8,7 +8,9 @@
 
 namespace dart2 {
 
-inline constexpr auto drop_first = [](std::string_view t) { return t.substr(1); };
+inline constexpr auto drop_first = [](std::string_view t) {
+  return t.substr(1);
+};
 
 struct Dart2 : cursiv::GrammarSpec {
   // Dart identifiers are ASCII only, but include `$`.
@@ -110,8 +112,10 @@ struct Dart2 : cursiv::GrammarSpec {
             ((assign<&ast::Metadata::qualifier>(ref<IdentName>) + lit<"."> +
               assign<&ast::Metadata::name>(ref<IdentName>))  //
              | assign<&ast::Metadata::name>(ref<IdentName>)) +
-            option(lit<"<"> + append<&ast::Metadata::typeArguments>(ref<Type_>) +
-                   many(lit<","> + append<&ast::Metadata::typeArguments>(ref<Type_>)) +
+            option(lit<"<"> +
+                   append<&ast::Metadata::typeArguments>(ref<Type_>) +
+                   many(lit<","> +
+                        append<&ast::Metadata::typeArguments>(ref<Type_>)) +
                    lit<">">) +
             option(lit<"."> +
                    assign<&ast::Metadata::constructorName>(ref<IdentName>)) +
@@ -122,21 +126,20 @@ struct Dart2 : cursiv::GrammarSpec {
   struct NUMBER
       : terminal<(some(d) + option(lit<"."> + some(d)) + option(EXPONENT)) |
                  (lit<"."> + some(d) + option(EXPONENT))> {};
-  struct HEX_NUMBER
-      : terminal<(lit<"0x"> | lit<"0X">) + some(cr<"0-9a-fA-F">)> {};
+  struct HEX_NUMBER : terminal<(lit<"0x"> | lit<"0X">)+some(cr<"0-9a-fA-F">)> {
+  };
 
   // -- strings ---- Text tokens include whitespace, so string content never
   // depends on the language's whitespace skipper. Raw literals are opaque.
   static constexpr auto EscapeHex = cr<"0-9a-fA-F">;
   static constexpr auto EscapeSeq =
-      lit<"\\"> +
-      ((lit<"x"> + repeat<2>(EscapeHex)) |
-       (lit<"u"> + (repeat<4>(EscapeHex) |
-                    (lit<"{"> +
-                     ((option(lit<"0">) + repeat<1,5>(EscapeHex)) |
-                      (lit<"10"> + repeat<4>(EscapeHex))) +
-                     lit<"}">))) |
-       cr<R"(^xu\r\n)">);
+      lit<"\\"> + ((lit<"x"> + repeat<2>(EscapeHex)) |
+                   (lit<"u"> + (repeat<4>(EscapeHex) |
+                                (lit<"{"> +
+                                 ((option(lit<"0">) + repeat<1, 5>(EscapeHex)) |
+                                  (lit<"10"> + repeat<4>(EscapeHex))) +
+                                 lit<"}">))) |
+                   cr<R"(^xu\r\n)">);
   static constexpr auto BareNameStart = cr<"a-zA-Z_">;
   static constexpr auto LiteralDollar = lit<"$", !(lit<"{"> | BareNameStart)>;
   struct DQText
@@ -194,19 +197,18 @@ struct Dart2 : cursiv::GrammarSpec {
 
   // The opening delimiter belongs to the region: trivia before the first
   // element is read by the caller, while all string content is kept verbatim.
-  struct DQStringLit
-      : rule<create<ast::StringLit>(tight(lit<"\""> + StringPieces<DQText> + lit<"\"">))> {
+  struct DQStringLit : rule<create<ast::StringLit>(tight(
+                           lit<"\""> + StringPieces<DQText> + lit<"\"">))> {};
+  struct SQStringLit : rule<create<ast::StringLit>(
+                           tight(lit<"'"> + StringPieces<SQText> + lit<"'">))> {
   };
-  struct SQStringLit
-      : rule<create<ast::StringLit>(tight(lit<"'"> + StringPieces<SQText> + lit<"'">))> {};
   struct DQ3StringLit
       : rule<create<ast::StringLit>(
             tight(flag<&ast::StringLit::multiline>(lit<"\"\"\"">) +
-                     StringPieces<DQ3Text, DQ3Quotes> + lit<"\"\"\"">))> {};
-  struct SQ3StringLit
-      : rule<create<ast::StringLit>(
-            tight(flag<&ast::StringLit::multiline>(lit<"'''">) +
-                     StringPieces<SQ3Text, SQ3Quotes> + lit<"'''">))> {};
+                  StringPieces<DQ3Text, DQ3Quotes> + lit<"\"\"\"">))> {};
+  struct SQ3StringLit : rule<create<ast::StringLit>(tight(
+                            flag<&ast::StringLit::multiline>(lit<"'''">) +
+                            StringPieces<SQ3Text, SQ3Quotes> + lit<"'''">))> {};
   struct RawDQStringLit
       : rule<create<ast::StringLit>(flag<&ast::StringLit::raw>(
             append<&ast::StringLit::parts>(ref<RawDQString>)))> {};
@@ -214,12 +216,12 @@ struct Dart2 : cursiv::GrammarSpec {
       : rule<create<ast::StringLit>(flag<&ast::StringLit::raw>(
             append<&ast::StringLit::parts>(ref<RawSQString>)))> {};
   struct RawDQ3StringLit
-      : rule<create<ast::StringLit>(flag<&ast::StringLit::raw>(
-            flag<&ast::StringLit::multiline>(
+      : rule<create<ast::StringLit>(
+            flag<&ast::StringLit::raw>(flag<&ast::StringLit::multiline>(
                 append<&ast::StringLit::parts>(ref<RawDQ3String>))))> {};
   struct RawSQ3StringLit
-      : rule<create<ast::StringLit>(flag<&ast::StringLit::raw>(
-            flag<&ast::StringLit::multiline>(
+      : rule<create<ast::StringLit>(
+            flag<&ast::StringLit::raw>(flag<&ast::StringLit::multiline>(
                 append<&ast::StringLit::parts>(ref<RawSQ3String>))))> {};
 
   struct SingleStringLiteral
@@ -230,27 +232,26 @@ struct Dart2 : cursiv::GrammarSpec {
   struct StringLiteral
       : rule<create<ast::AdjacentStrings>(
             append<&ast::AdjacentStrings::parts>(ref<SingleStringLiteral>) +
-            many(append<&ast::AdjacentStrings::parts>(ref<SingleStringLiteral>)))> {
-  };
+            many(append<&ast::AdjacentStrings::parts>(
+                ref<SingleStringLiteral>)))> {};
 
   // A single URI keeps its existing concrete StringLit node.
-  struct UriLiteral : rule<
-      create<ast::AdjacentStrings>(
-          append<&ast::AdjacentStrings::parts>(ref<SingleStringLiteral>) +
-          some(append<&ast::AdjacentStrings::parts>(ref<SingleStringLiteral>))) |
-      ref<SingleStringLiteral>> {};
+  struct UriLiteral : rule<create<ast::AdjacentStrings>(
+                               append<&ast::AdjacentStrings::parts>(
+                                   ref<SingleStringLiteral>) +
+                               some(append<&ast::AdjacentStrings::parts>(
+                                   ref<SingleStringLiteral>))) |
+                           ref<SingleStringLiteral>> {};
 
   struct SymbolName
       : rule<(lit<"["> + lit<"]"> + option(lit<"=">)) |
-             (lit<">"> + lit<">"> + option(lit<">">)) |
-             (lit<">"> + lit<"=">) | lit<"<<"> |
-             lit<"=="> | lit<"<="> | lit<"~/"> |
-             cr<"+*/%<>&^|~-"> |
-             ((ref<IdentName> | ref<K_VOID>) +
-              many(lit<"."> + ref<IdentName>))> {};
+             (lit<">"> + lit<">"> + option(lit<">">)) | (lit<">"> + lit<"=">) |
+             lit<"<<"> | lit<"=="> | lit<"<="> | lit<"~/"> | cr<"+*/%<>&^|~-"> |
+             ((ref<IdentName> | ref<K_VOID>)+many(lit<"."> + ref<IdentName>))> {
+  };
   struct SymbolToken : rule<lit<"#"> + ref<SymbolName>> {};
-  struct SymbolLiteral
-      : rule<assign<&ast::SymbolLit::text>(ref<SymbolToken>)> {};
+  struct SymbolLiteral : rule<assign<&ast::SymbolLit::text>(ref<SymbolToken>)> {
+  };
 
   // -- types ----
   struct TypeParam
@@ -262,16 +263,15 @@ struct Dart2 : cursiv::GrammarSpec {
   // fixed member would create a second, independent node of that class
   // wherever it is referenced, on top of the one its caller already builds.
   static constexpr auto TypeParamsOfSeg =
-      lit<"<"> +
-      append<&ast::FunctionTypeSeg::typeParameters>(ref<TypeParam>) +
-      many(lit<","> + append<&ast::FunctionTypeSeg::typeParameters>(
-                           ref<TypeParam>)) +
+      lit<"<"> + append<&ast::FunctionTypeSeg::typeParameters>(ref<TypeParam>) +
+      many(lit<","> +
+           append<&ast::FunctionTypeSeg::typeParameters>(ref<TypeParam>)) +
       lit<">">;
   static constexpr auto TypeParamsOfSuffix =
       lit<"<"> +
       append<&ast::FunctionTypedSuffix::typeParameters>(ref<TypeParam>) +
-      many(lit<","> + append<&ast::FunctionTypedSuffix::typeParameters>(
-                           ref<TypeParam>)) +
+      many(lit<","> +
+           append<&ast::FunctionTypedSuffix::typeParameters>(ref<TypeParam>)) +
       lit<">">;
 
   struct ParamType
@@ -288,12 +288,12 @@ struct Dart2 : cursiv::GrammarSpec {
   static constexpr auto OptionalParamTypes =
       (lit<"["> +
        append<&ast::ParamTypeList::optionalPositional>(ref<ParamType>) +
-       many(lit<","> + append<&ast::ParamTypeList::optionalPositional>(
-                            ref<ParamType>)) +
+       many(lit<","> +
+            append<&ast::ParamTypeList::optionalPositional>(ref<ParamType>)) +
        option(lit<",">) + lit<"]">) |
       (lit<"{"> + append<&ast::ParamTypeList::named>(ref<NamedParamType>) +
-       many(lit<","> + append<&ast::ParamTypeList::named>(
-                            ref<NamedParamType>)) +
+       many(lit<","> +
+            append<&ast::ParamTypeList::named>(ref<NamedParamType>)) +
        option(lit<",">) + lit<"}">);
 
   struct ParamTypeList
@@ -301,7 +301,7 @@ struct Dart2 : cursiv::GrammarSpec {
             lit<"("> +
             option((append<&ast::ParamTypeList::positional>(ref<ParamType>) +
                     many(lit<","> + append<&ast::ParamTypeList::positional>(
-                                         ref<ParamType>)) +
+                                        ref<ParamType>)) +
                     option(lit<","> + option(OptionalParamTypes))) |
                    OptionalParamTypes) +
             lit<")">)> {};
@@ -331,33 +331,31 @@ struct Dart2 : cursiv::GrammarSpec {
 
   struct NamedType
       : rule<create<ast::NamedType>(
-            ((assign<&ast::NamedType::qualifier>(ref<TypeIdentName>) + lit<"."> +
-              assign<&ast::NamedType::name>(ref<TypeIdentName>))  //
+            ((assign<&ast::NamedType::qualifier>(ref<TypeIdentName>) +
+              lit<"."> + assign<&ast::NamedType::name>(ref<TypeIdentName>))  //
              | assign<&ast::NamedType::name>(ref<TypeIdentName>)) +
             option(lit<"<"> +
                    append<&ast::NamedType::typeArguments>(ref<Type_>) +
-                   many(lit<","> + append<&ast::NamedType::typeArguments>(
-                                        ref<Type_>)) +
+                   many(lit<","> +
+                        append<&ast::NamedType::typeArguments>(ref<Type_>)) +
                    lit<">">) +
             option(flag<&ast::NamedType::nullable>(lit<"?">)))> {};
 
   // The function-type reading is tried first: with no return type and no
   // `Function` ahead it fails immediately and falls through.
   struct TypeNotVoid
-      : rule<ref<FunctionType> | ref<BareFunctionType> |
-             ref<NamedType>> {};
+      : rule<ref<FunctionType> | ref<BareFunctionType> | ref<NamedType>> {};
 
-  struct Type_
-      : rule<create<ast::NamedType>(assign<&ast::NamedType::name>(ref<K_VOID>)) |
-             ref<TypeNotVoid>> {};
+  struct Type_ : rule<create<ast::NamedType>(
+                          assign<&ast::NamedType::name>(ref<K_VOID>)) |
+                      ref<TypeNotVoid>> {};
 
   // -- formal parameters ----
   struct FunctionTypedSuffix
       : rule<create<ast::FunctionTypedSuffix>(
             option(TypeParamsOfSuffix) +
             assign<&ast::FunctionTypedSuffix::params>(ref<ParamList>) +
-            option(flag<&ast::FunctionTypedSuffix::nullable>(lit<"?">)))> {
-  };
+            option(flag<&ast::FunctionTypedSuffix::nullable>(lit<"?">)))> {};
 
   struct DefaultParam
       : rule<create<ast::Param>(
@@ -371,14 +369,16 @@ struct Dart2 : cursiv::GrammarSpec {
                     flag<&ast::Param::isSuper>(ref<K_SUPER>)) +
                    lit<".">) +
             assign<&ast::Param::name>(ref<IdentName>) +
-            option(assign<&ast::Param::functionSuffix>(ref<FunctionTypedSuffix>)) +
-            option((lit<"="> | lit<":">) +
-                   assign<&ast::Param::defaultValue>(ref<Expression>)))> {};
+            option(
+                assign<&ast::Param::functionSuffix>(ref<FunctionTypedSuffix>)) +
+            option((lit<"="> | lit<":">)+assign<&ast::Param::defaultValue>(
+                ref<Expression>)))> {};
 
   static constexpr auto OptionalParams =
-      (lit<"["> + append<&ast::ParamList::optionalPositional>(ref<DefaultParam>) +
-       many(lit<","> + append<&ast::ParamList::optionalPositional>(
-                            ref<DefaultParam>)) +
+      (lit<"["> +
+       append<&ast::ParamList::optionalPositional>(ref<DefaultParam>) +
+       many(lit<","> +
+            append<&ast::ParamList::optionalPositional>(ref<DefaultParam>)) +
        option(lit<",">) + lit<"]">) |
       (lit<"{"> + append<&ast::ParamList::named>(ref<DefaultParam>) +
        many(lit<","> + append<&ast::ParamList::named>(ref<DefaultParam>)) +
@@ -389,29 +389,27 @@ struct Dart2 : cursiv::GrammarSpec {
             lit<"("> +
             option((append<&ast::ParamList::positional>(ref<DefaultParam>) +
                     many(lit<","> + append<&ast::ParamList::positional>(
-                                         ref<DefaultParam>)) +
+                                        ref<DefaultParam>)) +
                     option(lit<","> + option(OptionalParams))) |
                    OptionalParams) +
             lit<")">)> {};
   // -- primary / postfix expressions ----
-  struct IdentExpr
-      : rule<assign<&ast::Ident::name>(ref<IdentName>)> {};
+  struct IdentExpr : rule<assign<&ast::Ident::name>(ref<IdentName>)> {};
   struct ThisExpr_ : rule<create<ast::ThisExpr>(ref<K_THIS>)> {};
   struct SuperExpr_ : rule<create<ast::SuperExpr>(ref<K_SUPER>)> {};
   struct NullLit_ : rule<create<ast::NullLit> + ref<K_NULL>> {};
   struct BoolLit_
-      : rule<create<ast::BoolLit>(
-            flag<&ast::BoolLit::value>(ref<K_TRUE>) | ref<K_FALSE>)> {};
+      : rule<create<ast::BoolLit>(flag<&ast::BoolLit::value>(ref<K_TRUE>) |
+                                  ref<K_FALSE>)> {};
   struct NumberLit_
       : rule<assign<&ast::NumberLit::text>(ref<NUMBER> | ref<HEX_NUMBER>)> {};
 
   struct ListLit_
       : rule<create<ast::ListLit>(
             option(flag<&ast::ListLit::isConst>(ref<K_CONST>)) +
-            option(lit<"<"> +
-                   append<&ast::ListLit::typeArguments>(ref<Type_>) +
-                   many(lit<","> + append<&ast::ListLit::typeArguments>(
-                                        ref<Type_>)) +
+            option(lit<"<"> + append<&ast::ListLit::typeArguments>(ref<Type_>) +
+                   many(lit<","> +
+                        append<&ast::ListLit::typeArguments>(ref<Type_>)) +
                    lit<">">) +
             lit<"["> +
             option(append<&ast::ListLit::elements>(ref<Element_>) +
@@ -425,8 +423,8 @@ struct Dart2 : cursiv::GrammarSpec {
             option(flag<&ast::SetOrMapLit::isConst>(ref<K_CONST>)) +
             option(lit<"<"> +
                    append<&ast::SetOrMapLit::typeArguments>(ref<Type_>) +
-                   many(lit<","> + append<&ast::SetOrMapLit::typeArguments>(
-                                        ref<Type_>)) +
+                   many(lit<","> +
+                        append<&ast::SetOrMapLit::typeArguments>(ref<Type_>)) +
                    lit<">">) +
             lit<"{"> +
             option(append<&ast::SetOrMapLit::elements>(ref<Element_>) +
@@ -435,10 +433,9 @@ struct Dart2 : cursiv::GrammarSpec {
                    option(lit<",">)) +
             lit<"}">)> {};
 
-  struct Literal_
-      : rule<ref<NullLit_> | ref<BoolLit_> | ref<NumberLit_> |
-             ref<StringLiteral> | ref<SymbolLiteral> | ref<ListLit_> |
-             ref<SetOrMapLit_>> {};
+  struct Literal_ : rule<ref<NullLit_> | ref<BoolLit_> | ref<NumberLit_> |
+                         ref<StringLiteral> | ref<SymbolLiteral> |
+                         ref<ListLit_> | ref<SetOrMapLit_>> {};
 
   struct ExprElement_
       : rule<assign<&ast::ExprElement::value>(ref<Expression>)> {};
@@ -467,10 +464,9 @@ struct Dart2 : cursiv::GrammarSpec {
   struct ForParts;
   struct ForElement_
       : rule<create<ast::ForElement>(
-            option(flag<&ast::ForElement::isAwait>(ref<K_AWAIT>)) +
-            ref<K_FOR> + lit<"("> +
-            assign<&ast::ForElement::parts>(ref<ForParts>) + lit<")"> +
-            assign<&ast::ForElement::body>(ref<Element_>))> {};
+            option(flag<&ast::ForElement::isAwait>(ref<K_AWAIT>)) + ref<K_FOR> +
+            lit<"("> + assign<&ast::ForElement::parts>(ref<ForParts>) +
+            lit<")"> + assign<&ast::ForElement::body>(ref<Element_>))> {};
 
   struct ConstructorRef
       : rule<create<ast::ConstructorRef>(
@@ -481,11 +477,10 @@ struct Dart2 : cursiv::GrammarSpec {
             option(lit<"<"> +
                    append<&ast::ConstructorRef::typeArguments>(ref<Type_>) +
                    many(lit<","> + append<&ast::ConstructorRef::typeArguments>(
-                                        ref<Type_>)) +
+                                       ref<Type_>)) +
                    lit<">">) +
-            option(lit<"."> +
-                   assign<&ast::ConstructorRef::constructorName>(
-                       ref<IdentName>)))> {};
+            option(lit<"."> + assign<&ast::ConstructorRef::constructorName>(
+                                  ref<IdentName>)))> {};
 
   struct PositionalArgument
       : rule<assign<&ast::Argument::value>(ref<Expression>)> {};
@@ -499,7 +494,8 @@ struct Dart2 : cursiv::GrammarSpec {
             lit<"("> +
             option(some(append<&ast::ArgumentList::items>(
                             ref<NamedArgument> | ref<PositionalArgument>),
-                        lit<",">) + option(lit<",">)) +
+                        lit<",">) +
+                   option(lit<",">)) +
             lit<")">)> {};
 
   struct NewExpr_
@@ -524,8 +520,9 @@ struct Dart2 : cursiv::GrammarSpec {
                    ref<TypeIdentName>)) +
             lit<"<"> +
             append<&ast::ConstructorInvocationExpr::typeArguments>(ref<Type_>) +
-            many(lit<","> + append<&ast::ConstructorInvocationExpr::typeArguments>(
-                                 ref<Type_>)) +
+            many(lit<","> +
+                 append<&ast::ConstructorInvocationExpr::typeArguments>(
+                     ref<Type_>)) +
             lit<">"> + lit<"."> +
             assign<&ast::ConstructorInvocationExpr::constructorName>(
                 ref<IdentName>) +
@@ -534,8 +531,8 @@ struct Dart2 : cursiv::GrammarSpec {
   static constexpr auto FormalParameterPart_ =
       option(lit<"<"> +
              append<&ast::FunctionExpr::typeParameters>(ref<TypeParam>) +
-             many(lit<","> + append<&ast::FunctionExpr::typeParameters>(
-                                  ref<TypeParam>)) +
+             many(lit<","> +
+                  append<&ast::FunctionExpr::typeParameters>(ref<TypeParam>)) +
              lit<">">) +
       assign<&ast::FunctionExpr::params>(ref<ParamList>);
 
@@ -552,8 +549,7 @@ struct Dart2 : cursiv::GrammarSpec {
       : rule<create<ast::FunctionExpr>(
             FormalParameterPart_ +
             option((flag<&ast::FunctionExpr::isAsync>(ref<K_ASYNC>) +
-                    option(flag<&ast::FunctionExpr::isGenerator>(
-                        lit<"*">)))  //
+                    option(flag<&ast::FunctionExpr::isGenerator>(lit<"*">)))  //
                    | (flag<&ast::FunctionExpr::isSync>(ref<K_SYNC>) +
                       flag<&ast::FunctionExpr::isGenerator>(lit<"*">))) +
             assign<&ast::FunctionExpr::bodyBlock>(ref<BlockStmt>))> {};
@@ -568,34 +564,35 @@ struct Dart2 : cursiv::GrammarSpec {
 
   static constexpr auto SelectorTail =
       nest<ast::MemberExpr, &ast::MemberExpr::object>(
-          (flag<&ast::MemberExpr::nullAware>(lit<"?.">) | lit<".">) +
-          assign<&ast::MemberExpr::property>(ref<IdentName> | ref<K_NEW>))  //
+          (flag<&ast::MemberExpr::nullAware>(lit<"?.">) |
+           lit<".">)+assign<&ast::MemberExpr::property>(ref<IdentName> |
+                                                        ref<K_NEW>))  //
       | nest<ast::IndexExpr, &ast::IndexExpr::object>(
-            (flag<&ast::IndexExpr::nullAware>(lit<"?[">) | lit<"[">) +
-            assign<&ast::IndexExpr::index>(ref<Expression>) + lit<"]">)  //
-      | nest<ast::CallExpr, &ast::CallExpr::callee>(
-            option(lit<"<"> +
-                   append<&ast::CallExpr::typeArguments>(ref<Type_>) +
-                   many(lit<","> + append<&ast::CallExpr::typeArguments>(
-                                        ref<Type_>)) +
-                   lit<">">) +
-            assign<&ast::CallExpr::args>(ref<Arguments>))  //
+            (flag<&ast::IndexExpr::nullAware>(lit<"?[">) |
+             lit<"[">)+assign<&ast::IndexExpr::index>(ref<Expression>) +
+            lit<"]">)  //
+      |
+      nest<ast::CallExpr, &ast::CallExpr::callee>(
+          option(lit<"<"> + append<&ast::CallExpr::typeArguments>(ref<Type_>) +
+                 many(lit<","> +
+                      append<&ast::CallExpr::typeArguments>(ref<Type_>)) +
+                 lit<">">) +
+          assign<&ast::CallExpr::args>(ref<Arguments>))  //
       | nest<ast::TypeApplyExpr, &ast::TypeApplyExpr::expression>(
             lit<"<"> + append<&ast::TypeApplyExpr::typeArguments>(ref<Type_>) +
-            many(lit<","> + append<&ast::TypeApplyExpr::typeArguments>(
-                                 ref<Type_>)) +
-            lit<">">)
-      | nest<ast::NullAssertExpr, &ast::NullAssertExpr::operand>(lit<"!">);
+            many(lit<","> +
+                 append<&ast::TypeApplyExpr::typeArguments>(ref<Type_>)) +
+            lit<">">) |
+      nest<ast::NullAssertExpr, &ast::NullAssertExpr::operand>(lit<"!">);
 
   struct PostfixExpression
-      : rule<(ref<PrimaryExpression> | ref<SuperExpr_>) + many(SelectorTail) +
+      : rule<(ref<PrimaryExpression> | ref<SuperExpr_>)+many(SelectorTail) +
              option(nest<ast::PostfixExpr, &ast::PostfixExpr::operand>(
                  assign<&ast::PostfixExpr::op>(lit<"++"> | lit<"--">)))> {};
 
-  struct AwaitExpr_
-      : rule<create<ast::AwaitExpr>(
-            ref<K_AWAIT> +
-            assign<&ast::AwaitExpr::operand>(ref<UnaryExpression>))> {};
+  struct AwaitExpr_ : rule<create<ast::AwaitExpr>(
+                          ref<K_AWAIT> + assign<&ast::AwaitExpr::operand>(
+                                             ref<UnaryExpression>))> {};
 
   struct UnaryExpression
       : rule<create<ast::PrefixExpr>(
@@ -607,10 +604,11 @@ struct Dart2 : cursiv::GrammarSpec {
              | create<ast::PrefixExpr>(
                    assign<&ast::PrefixExpr::op>(lit<"~", !lit<"/">>) +
                    assign<&ast::PrefixExpr::operand>(ref<UnaryExpression>))  //
-             | create<ast::PrefixExpr>(
-                   assign<&ast::PrefixExpr::op>(lit<"++"> | lit<"--">) +
-                   assign<&ast::PrefixExpr::operand>(ref<PostfixExpression>))  //
-             | ref<AwaitExpr_>  //
+             |
+             create<ast::PrefixExpr>(
+                 assign<&ast::PrefixExpr::op>(lit<"++"> | lit<"--">) +
+                 assign<&ast::PrefixExpr::operand>(ref<PostfixExpression>))  //
+             | ref<AwaitExpr_>                                               //
              | ref<PostfixExpression>> {};
 
   // -- binary ladder below relational/equality ----
@@ -622,9 +620,8 @@ struct Dart2 : cursiv::GrammarSpec {
               levels(left(lit<"*", !lit<"=">> | lit<"/", !lit<"=">> |
                           lit<"~/", !lit<"=">> | lit<"%", !lit<"=">>),
                      left(lit<"+", !cr<"+=">> | lit<"-", !cr<"-=">>),
-                     left(ShiftOp_),
-                     left(lit<"&", !cr<"&=">>), left(lit<"^", !lit<"=">>),
-                     left(lit<"|", !cr<"|=">>))> {};
+                     left(ShiftOp_), left(lit<"&", !cr<"&=">>),
+                     left(lit<"^", !lit<"=">>), left(lit<"|", !cr<"|=">>))> {};
 
   struct GeOp : rule<lit<">"> + lit<"=">> {};
 
@@ -644,9 +641,9 @@ struct Dart2 : cursiv::GrammarSpec {
                                          lit<"<", !cr<"<=">>) +
             assign<&ast::BinaryExpr::right>(ref<BitwiseOrLevel>))> {};
 
-  struct RelationalExpression
-      : rule<ref<TypeTest_> | ref<TypeCast_> | ref<RelationalOp_> |
-             ref<BitwiseOrLevel>> {};
+  struct RelationalExpression : rule<ref<TypeTest_> | ref<TypeCast_> |
+                                     ref<RelationalOp_> | ref<BitwiseOrLevel>> {
+  };
 
   struct EqualityExpression
       : rule<create<ast::BinaryExpr>(
@@ -655,10 +652,9 @@ struct Dart2 : cursiv::GrammarSpec {
                  assign<&ast::BinaryExpr::right>(ref<RelationalExpression>))  //
              | ref<RelationalExpression>> {};
 
-  struct IfNullOrLower
-      : infix<EqualityExpression, ast::BinaryExpr,
-              levels(left(lit<"&&">), left(lit<"||">),
-                     left(lit<"??", !lit<"=">>))> {};
+  struct IfNullOrLower : infix<EqualityExpression, ast::BinaryExpr,
+                               levels(left(lit<"&&">), left(lit<"||">),
+                                      left(lit<"??", !lit<"=">>))> {};
 
   struct ConditionalExpression
       : rule<create<ast::ConditionalExpr>(
@@ -672,10 +668,11 @@ struct Dart2 : cursiv::GrammarSpec {
              | ref<IfNullOrLower>> {};
 
   struct AssignOp_
-      : rule<lit<">>>="> | lit<">>="> | lit<"=", !cr<"=>">> |
-             lit<"*="> | lit<"/="> | lit<"~/="> | lit<"%="> | lit<"+="> |
-             lit<"-="> | lit<"<<="> | lit<"&="> | lit<"^="> | lit<"|="> |
-             lit<"?" "?=">> {};
+      : rule<lit<">>>="> | lit<">>="> | lit<"=", !cr<"=>">> | lit<"*="> |
+             lit<"/="> | lit<"~/="> | lit<"%="> | lit<"+="> | lit<"-="> |
+             lit<"<<="> | lit<"&="> | lit<"^="> | lit<"|="> |
+             lit<"?"
+                 "?=">> {};
 
   struct AssignExpression
       : rule<create<ast::AssignExpr>(
@@ -709,7 +706,7 @@ struct Dart2 : cursiv::GrammarSpec {
             option(lit<"<"> +
                    append<&ast::CascadeCallStep::typeArguments>(ref<Type_>) +
                    many(lit<","> + append<&ast::CascadeCallStep::typeArguments>(
-                                        ref<Type_>)) +
+                                       ref<Type_>)) +
                    lit<">">) +
             assign<&ast::CascadeCallStep::args>(ref<Arguments>))  //
       | create<ast::CascadeNullAssertStep>(lit<"!">);
@@ -718,10 +715,10 @@ struct Dart2 : cursiv::GrammarSpec {
       : rule<create<ast::CascadeSection>(
             append<&ast::CascadeSection::steps>(CascadeFirstStep) +
             many(append<&ast::CascadeSection::steps>(CascadeTailStep)) +
-            option(assign<&ast::CascadeSection::assignment>(
-                create<ast::AssignExpr>(
-                    assign<&ast::AssignExpr::op>(ref<AssignOp_>) +
-                    assign<&ast::AssignExpr::value>(ref<AssignExpression>)))))> {};
+            option(assign<
+                   &ast::CascadeSection::assignment>(create<ast::AssignExpr>(
+                assign<&ast::AssignExpr::op>(ref<AssignOp_>) +
+                assign<&ast::AssignExpr::value>(ref<AssignExpression>)))))> {};
 
   struct Expression
       : rule<create<ast::AssignExpr>(
@@ -741,13 +738,11 @@ struct Dart2 : cursiv::GrammarSpec {
                  assign<&ast::ThrowExpr::value>(ref<Expression>))> {};
 
   // -- statements ----
-  struct Label
-      : rule<assign<&ast::Label::name>(ref<IdentName>) + lit<":">> {};
+  struct Label : rule<assign<&ast::Label::name>(ref<IdentName>) + lit<":">> {};
 
-  struct VarBindingInit
-      : rule<assign<&ast::VarBinding::name>(ref<IdentName>) +
-             option(lit<"="> +
-                    assign<&ast::VarBinding::init>(ref<Expression>))> {};
+  struct VarBindingInit : rule<assign<&ast::VarBinding::name>(ref<IdentName>) +
+                               option(lit<"="> + assign<&ast::VarBinding::init>(
+                                                     ref<Expression>))> {};
 
   static constexpr auto VariableBindings =
       option(flag<&ast::VarSpec::isLate>(ref<K_LATE>)) +
@@ -766,25 +761,24 @@ struct Dart2 : cursiv::GrammarSpec {
             many(append<&ast::VarDeclStmt::annotations>(ref<MetadataItem>)) +
             assign<&ast::VarDeclStmt::spec>(ref<LocalVarSpec_>) + lit<";">)> {};
 
-  struct AssertStmt_
-      : rule<create<ast::AssertStmt>(
-            ref<K_ASSERT> + lit<"("> +
-            assign<&ast::AssertStmt::cond>(ref<Expression>) +
-            option(lit<","> +
-                   assign<&ast::AssertStmt::message>(ref<Expression>)) +
-            option(lit<",">) + lit<")"> + lit<";">)> {};
+  struct AssertStmt_ : rule<create<ast::AssertStmt>(
+                           ref<K_ASSERT> + lit<"("> +
+                           assign<&ast::AssertStmt::cond>(ref<Expression>) +
+                           option(lit<","> + assign<&ast::AssertStmt::message>(
+                                                 ref<Expression>)) +
+                           option(lit<",">) + lit<")"> + lit<";">)> {};
 
   struct ForClassicParts_
       : rule<create<ast::ForClassicParts>(
             (assign<&ast::ForClassicParts::init>(ref<VarDeclStmt_>)  //
-             | (option(assign<&ast::ForClassicParts::initExpr>(
-                    ref<Expression>)) +
-                lit<";">)) +
+             |
+             (option(assign<&ast::ForClassicParts::initExpr>(ref<Expression>)) +
+              lit<";">)) +
             option(assign<&ast::ForClassicParts::cond>(ref<Expression>)) +
             lit<";"> +
             option(append<&ast::ForClassicParts::update>(ref<Expression>) +
                    many(lit<","> + append<&ast::ForClassicParts::update>(
-                                        ref<Expression>))))> {};
+                                       ref<Expression>))))> {};
 
   struct ForInParts_
       : rule<create<ast::ForInParts>(
@@ -793,8 +787,8 @@ struct Dart2 : cursiv::GrammarSpec {
                     flag<&ast::ForInParts::isConst>(ref<K_CONST>)) +
              option(assign<&ast::ForInParts::type>(ref<TypeNotVoid>)) +
              assign<&ast::ForInParts::name>(ref<IdentName>)) +
-            ref<K_IN> +
-            assign<&ast::ForInParts::iterable>(ref<Expression>))> {};
+            ref<K_IN> + assign<&ast::ForInParts::iterable>(ref<Expression>))> {
+  };
 
   struct ForParts : rule<ref<ForInParts_> | ref<ForClassicParts_>> {};
 
@@ -806,7 +800,8 @@ struct Dart2 : cursiv::GrammarSpec {
 
   struct FunctionDeclStmt_
       : rule<create<ast::FunctionDeclStmt>(
-            many(append<&ast::FunctionDeclStmt::annotations>(ref<MetadataItem>)) +
+            many(append<&ast::FunctionDeclStmt::annotations>(
+                ref<MetadataItem>)) +
             option(assign<&ast::FunctionDeclStmt::returnType>(ref<Type_>)) +
             assign<&ast::FunctionDeclStmt::name>(ref<IdentName>) +
             assign<&ast::FunctionDeclStmt::function>(
@@ -819,9 +814,8 @@ struct Dart2 : cursiv::GrammarSpec {
 
   struct ForStmt_
       : rule<create<ast::ForStmt>(
-            option(flag<&ast::ForStmt::isAwait>(ref<K_AWAIT>)) +
-            ref<K_FOR> + lit<"("> +
-            assign<&ast::ForStmt::parts>(ref<ForParts>) + lit<")"> +
+            option(flag<&ast::ForStmt::isAwait>(ref<K_AWAIT>)) + ref<K_FOR> +
+            lit<"("> + assign<&ast::ForStmt::parts>(ref<ForParts>) + lit<")"> +
             assign<&ast::ForStmt::body>(ref<Statement>))> {};
 
   struct WhileStmt_
@@ -830,12 +824,11 @@ struct Dart2 : cursiv::GrammarSpec {
             assign<&ast::WhileStmt::cond>(ref<Expression>) + lit<")"> +
             assign<&ast::WhileStmt::body>(ref<Statement>))> {};
 
-  struct DoStmt_
-      : rule<create<ast::DoStmt>(
-            ref<K_DO> + assign<&ast::DoStmt::body>(ref<Statement>) +
-            ref<K_WHILE> + lit<"("> +
-            assign<&ast::DoStmt::cond>(ref<Expression>) + lit<")"> + lit<";">)> {
-  };
+  struct DoStmt_ : rule<create<ast::DoStmt>(
+                       ref<K_DO> + assign<&ast::DoStmt::body>(ref<Statement>) +
+                       ref<K_WHILE> + lit<"("> +
+                       assign<&ast::DoStmt::cond>(ref<Expression>) + lit<")"> +
+                       lit<";">)> {};
 
   struct SwitchCase_
       : rule<create<ast::SwitchCase>(
@@ -849,15 +842,13 @@ struct Dart2 : cursiv::GrammarSpec {
       : rule<create<ast::SwitchStmt>(
             ref<K_SWITCH> + lit<"("> +
             assign<&ast::SwitchStmt::value>(ref<Expression>) + lit<")"> +
-            lit<"{"> +
-            many(append<&ast::SwitchStmt::cases>(ref<SwitchCase_>)) +
+            lit<"{"> + many(append<&ast::SwitchStmt::cases>(ref<SwitchCase_>)) +
             lit<"}">)> {};
 
   struct IfStmt_
       : rule<create<ast::IfStmt>(
-            ref<K_IF> + lit<"("> +
-            assign<&ast::IfStmt::cond>(ref<Expression>) + lit<")"> +
-            assign<&ast::IfStmt::thenBranch>(ref<Statement>) +
+            ref<K_IF> + lit<"("> + assign<&ast::IfStmt::cond>(ref<Expression>) +
+            lit<")"> + assign<&ast::IfStmt::thenBranch>(ref<Statement>) +
             option(ref<K_ELSE> +
                    assign<&ast::IfStmt::elseBranch>(ref<Statement>)))> {};
 
@@ -869,23 +860,24 @@ struct Dart2 : cursiv::GrammarSpec {
             ((ref<K_CATCH> + lit<"("> +
               assign<&ast::CatchClause::exceptionName>(ref<IdentName>) +
               option(lit<","> + assign<&ast::CatchClause::stackTraceName>(
-                                     ref<IdentName>)) +
+                                    ref<IdentName>)) +
               lit<")">)  //
-             | (ref<K_ON> + assign<&ast::CatchClause::onType>(ref<TypeNotVoid>) +
-                option(ref<K_CATCH> + lit<"("> +
-                       assign<&ast::CatchClause::exceptionName>(ref<IdentName>) +
-                       option(lit<","> +
-                              assign<&ast::CatchClause::stackTraceName>(
-                                  ref<IdentName>)) +
-                       lit<")">))) +
+             |
+             (ref<K_ON> + assign<&ast::CatchClause::onType>(ref<TypeNotVoid>) +
+              option(
+                  ref<K_CATCH> + lit<"("> +
+                  assign<&ast::CatchClause::exceptionName>(ref<IdentName>) +
+                  option(lit<","> + assign<&ast::CatchClause::stackTraceName>(
+                                        ref<IdentName>)) +
+                  lit<")">))) +
             assign<&ast::CatchClause::body>(ref<BlockStmt>))> {};
 
   struct TryStmt_
       : rule<create<ast::TryStmt>(
             ref<K_TRY> + assign<&ast::TryStmt::body>(ref<BlockStmt>) +
             ((some(append<&ast::TryStmt::catches>(ref<CatchClause_>)) +
-              option(ref<K_FINALLY> + assign<&ast::TryStmt::finallyBlock>(
-                                           ref<BlockStmt>)))  //
+              option(ref<K_FINALLY> +
+                     assign<&ast::TryStmt::finallyBlock>(ref<BlockStmt>)))  //
              | (ref<K_FINALLY> +
                 assign<&ast::TryStmt::finallyBlock>(ref<BlockStmt>))))> {};
 
@@ -906,8 +898,7 @@ struct Dart2 : cursiv::GrammarSpec {
             lit<";">)> {};
   struct YieldStmt_
       : rule<create<ast::YieldStmt>(
-            ref<K_YIELD> +
-            option(flag<&ast::YieldStmt::isEach>(lit<"*">)) +
+            ref<K_YIELD> + option(flag<&ast::YieldStmt::isEach>(lit<"*">)) +
             assign<&ast::YieldStmt::value>(ref<Expression>) + lit<";">)> {};
 
   // The statements no top-level declaration also reads.
@@ -919,7 +910,8 @@ struct Dart2 : cursiv::GrammarSpec {
              ref<AssertStmt_>> {};
 
   struct NonLabelledStatement
-      : rule<ref<VarDeclStmt_> | ref<ExecStatement> | ref<FunctionDeclStmt_>> {};
+      : rule<ref<VarDeclStmt_> | ref<ExecStatement> | ref<FunctionDeclStmt_>> {
+  };
 
   static constexpr auto Labelled = create<ast::LabelledStmt>(
       some(append<&ast::LabelledStmt::labels>(ref<Label>)) +
@@ -933,8 +925,8 @@ struct Dart2 : cursiv::GrammarSpec {
   // -- directives ----
   struct Combinator
       : rule<create<ast::Combinator>(
-            (flag<&ast::Combinator::isHide>(ref<K_HIDE>) | ref<K_SHOW>) +
-            append<&ast::Combinator::names>(ref<IdentName>) +
+            (flag<&ast::Combinator::isHide>(ref<K_HIDE>) |
+             ref<K_SHOW>)+append<&ast::Combinator::names>(ref<IdentName>) +
             many(lit<","> + append<&ast::Combinator::names>(ref<IdentName>)))> {
   };
 
@@ -942,15 +934,16 @@ struct Dart2 : cursiv::GrammarSpec {
       : rule<create<ast::ConfiguredUri>(
             ref<K_IF> + lit<"("> +
             append<&ast::ConfiguredUri::testName>(ref<IdentName>) +
-            many(lit<"."> + append<&ast::ConfiguredUri::testName>(ref<IdentName>)) +
-            option(lit<"=="> + assign<&ast::ConfiguredUri::testValue>(
-                                    ref<UriLiteral>)) +
-            lit<")"> +
-            assign<&ast::ConfiguredUri::uri>(ref<UriLiteral>))> {};
+            many(lit<"."> +
+                 append<&ast::ConfiguredUri::testName>(ref<IdentName>)) +
+            option(lit<"=="> +
+                   assign<&ast::ConfiguredUri::testValue>(ref<UriLiteral>)) +
+            lit<")"> + assign<&ast::ConfiguredUri::uri>(ref<UriLiteral>))> {};
 
   struct ImportDirective_
       : rule<create<ast::ImportDirective>(
-            many(append<&ast::ImportDirective::annotations>(ref<MetadataItem>)) +
+            many(
+                append<&ast::ImportDirective::annotations>(ref<MetadataItem>)) +
             ref<K_IMPORT> +
             assign<&ast::ImportDirective::uri>(ref<UriLiteral>) +
             many(append<&ast::ImportDirective::configurations>(
@@ -959,35 +952,34 @@ struct Dart2 : cursiv::GrammarSpec {
                        ref<K_DEFERRED>)) +
                    ref<K_AS> +
                    assign<&ast::ImportDirective::asName>(ref<IdentName>)) +
-            many(append<&ast::ImportDirective::combinators>(
-                ref<Combinator>)) +
+            many(append<&ast::ImportDirective::combinators>(ref<Combinator>)) +
             lit<";">)> {};
 
   struct ExportDirective_
       : rule<create<ast::ExportDirective>(
-            many(append<&ast::ExportDirective::annotations>(ref<MetadataItem>)) +
+            many(
+                append<&ast::ExportDirective::annotations>(ref<MetadataItem>)) +
             ref<K_EXPORT> +
             assign<&ast::ExportDirective::uri>(ref<UriLiteral>) +
             many(append<&ast::ExportDirective::configurations>(
                 ref<ConfigurationUri_>)) +
-            many(append<&ast::ExportDirective::combinators>(
-                ref<Combinator>)) +
+            many(append<&ast::ExportDirective::combinators>(ref<Combinator>)) +
             lit<";">)> {};
 
   struct PartDirective_
       : rule<create<ast::PartDirective>(
             many(append<&ast::PartDirective::annotations>(ref<MetadataItem>)) +
-            ref<K_PART> +
-            assign<&ast::PartDirective::uri>(ref<UriLiteral>) +
+            ref<K_PART> + assign<&ast::PartDirective::uri>(ref<UriLiteral>) +
             lit<";">)> {};
 
   struct PartOfDirective_
       : rule<create<ast::PartOfDirective>(
-            many(append<&ast::PartOfDirective::annotations>(ref<MetadataItem>)) +
+            many(
+                append<&ast::PartOfDirective::annotations>(ref<MetadataItem>)) +
             ref<K_PART> + ref<K_OF> +
             ((append<&ast::PartOfDirective::nameParts>(ref<IdentName>) +
-              many(lit<"."> +
-                   append<&ast::PartOfDirective::nameParts>(ref<IdentName>)))  //
+              many(lit<"."> + append<&ast::PartOfDirective::nameParts>(
+                                  ref<IdentName>)))  //
              | assign<&ast::PartOfDirective::uri>(ref<UriLiteral>)) +
             lit<";">)> {};
 
@@ -996,7 +988,8 @@ struct Dart2 : cursiv::GrammarSpec {
             many(append<&ast::LibraryName::annotations>(ref<MetadataItem>)) +
             ref<K_LIBRARY> +
             option(append<&ast::LibraryName::parts>(ref<IdentName>) +
-                   many(lit<"."> + append<&ast::LibraryName::parts>(ref<IdentName>))) +
+                   many(lit<"."> +
+                        append<&ast::LibraryName::parts>(ref<IdentName>))) +
             lit<";">)> {};
 
   // -- class members ----
@@ -1020,7 +1013,7 @@ struct Dart2 : cursiv::GrammarSpec {
       : rule<create<ast::SuperInitializer>(
             ref<K_SUPER> +
             option(lit<"."> + assign<&ast::SuperInitializer::constructorName>(
-                                   ref<IdentName>)) +
+                                  ref<IdentName>)) +
             assign<&ast::SuperInitializer::args>(ref<Arguments>))> {};
 
   struct AssertInitializer_
@@ -1069,13 +1062,11 @@ struct Dart2 : cursiv::GrammarSpec {
       assign<&ast::ConstructorDecl::params>(ref<ParamList>) +
       (lit<";">  //
        | (lit<"="> +
-          assign<&ast::ConstructorDecl::factoryRedirect>(
-              ref<ConstructorRef>) +
+          assign<&ast::ConstructorDecl::factoryRedirect>(ref<ConstructorRef>) +
           lit<";">)  //
        | (lit<"=>"> + assign<&ast::ConstructorDecl::bodyExpr>(ref<Expression>) +
           lit<";">)  //
        | assign<&ast::ConstructorDecl::body>(ref<BlockStmt>)));
-
 
   // Each snippet below writes into the same class its caller creates: a
   // separate `rule<>` here would count as a second, independent head of
@@ -1083,12 +1074,10 @@ struct Dart2 : cursiv::GrammarSpec {
   // `static constexpr auto` bodies, spliced in rather than `ref<>`'d.
   static constexpr auto MethodBody_ =
       (flag<&ast::MethodDecl::isNative>(ref<K_NATIVE>) +
-       option(assign<&ast::MethodDecl::nativeName>(
-           ref<SingleStringLiteral>)) +
+       option(assign<&ast::MethodDecl::nativeName>(ref<SingleStringLiteral>)) +
        lit<";">)  //
-      | (option(flag<&ast::MethodDecl::isAsync>(ref<K_ASYNC>)) +
-         lit<"=>"> + assign<&ast::MethodDecl::bodyExpr>(ref<Expression>) +
-         lit<";">)  //
+      | (option(flag<&ast::MethodDecl::isAsync>(ref<K_ASYNC>)) + lit<"=>"> +
+         assign<&ast::MethodDecl::bodyExpr>(ref<Expression>) + lit<";">)  //
       | (option((flag<&ast::MethodDecl::isAsync>(ref<K_ASYNC>) +
                  option(flag<&ast::MethodDecl::isGenerator>(lit<"*">)))  //
                 | (flag<&ast::MethodDecl::isSync>(ref<K_SYNC>) +
@@ -1127,8 +1116,8 @@ struct Dart2 : cursiv::GrammarSpec {
       assign<&ast::MethodDecl::name>(ref<IdentName>) +
       option(lit<"<"> +
              append<&ast::MethodDecl::typeParameters>(ref<TypeParam>) +
-             many(lit<","> + append<&ast::MethodDecl::typeParameters>(
-                                  ref<TypeParam>)) +
+             many(lit<","> +
+                  append<&ast::MethodDecl::typeParameters>(ref<TypeParam>)) +
              lit<">">) +
       assign<&ast::MethodDecl::params>(ref<ParamList>);
 
@@ -1146,15 +1135,15 @@ struct Dart2 : cursiv::GrammarSpec {
 
   static constexpr auto TypeParamsOfClass =
       lit<"<"> + append<&ast::ClassDecl::typeParameters>(ref<TypeParam>) +
-      many(lit<","> +
-           append<&ast::ClassDecl::typeParameters>(ref<TypeParam>)) +
+      many(lit<","> + append<&ast::ClassDecl::typeParameters>(ref<TypeParam>)) +
       lit<">">;
 
   static constexpr auto ClassMixins =
       ref<K_WITH> + append<&ast::ClassDecl::mixins>(ref<TypeNotVoid>) +
       many(lit<","> + append<&ast::ClassDecl::mixins>(ref<TypeNotVoid>));
   static constexpr auto ClassInterfaces =
-      ref<K_IMPLEMENTS> + append<&ast::ClassDecl::interfaces>(ref<TypeNotVoid>) +
+      ref<K_IMPLEMENTS> +
+      append<&ast::ClassDecl::interfaces>(ref<TypeNotVoid>) +
       many(lit<","> + append<&ast::ClassDecl::interfaces>(ref<TypeNotVoid>));
 
   static constexpr auto ClassDecl_ = create<ast::ClassDecl>(
@@ -1190,8 +1179,8 @@ struct Dart2 : cursiv::GrammarSpec {
       option(assign<&ast::ExtensionDecl::name>(ref<IdentName>)) +
       option(lit<"<"> +
              append<&ast::ExtensionDecl::typeParameters>(ref<TypeParam>) +
-             many(lit<","> + append<&ast::ExtensionDecl::typeParameters>(
-                                 ref<TypeParam>)) +
+             many(lit<","> +
+                  append<&ast::ExtensionDecl::typeParameters>(ref<TypeParam>)) +
              lit<">">) +
       ref<K_ON> + assign<&ast::ExtensionDecl::onType>(ref<Type_>) + lit<"{"> +
       many(append<&ast::ExtensionDecl::members>(ref<MemberDecl>)) + lit<"}">);
@@ -1202,8 +1191,8 @@ struct Dart2 : cursiv::GrammarSpec {
             assign<&ast::EnumEntry::name>(ref<IdentName>) +
             option(lit<"<"> +
                    append<&ast::EnumEntry::typeArguments>(ref<Type_>) +
-                   many(lit<","> + append<&ast::EnumEntry::typeArguments>(
-                                        ref<Type_>)) +
+                   many(lit<","> +
+                        append<&ast::EnumEntry::typeArguments>(ref<Type_>)) +
                    lit<">">) +
             option(lit<"."> +
                    assign<&ast::EnumEntry::constructorName>(ref<IdentName>)) +
@@ -1211,8 +1200,7 @@ struct Dart2 : cursiv::GrammarSpec {
 
   static constexpr auto EnumDecl_ = create<ast::EnumDecl>(
       ref<K_ENUM> + assign<&ast::EnumDecl::name>(ref<IdentName>) +
-      option(lit<"<"> +
-             append<&ast::EnumDecl::typeParameters>(ref<TypeParam>) +
+      option(lit<"<"> + append<&ast::EnumDecl::typeParameters>(ref<TypeParam>) +
              many(lit<","> +
                   append<&ast::EnumDecl::typeParameters>(ref<TypeParam>)) +
              lit<">">) +
@@ -1233,7 +1221,8 @@ struct Dart2 : cursiv::GrammarSpec {
 
   static constexpr auto TypedefTypeParams =
       lit<"<"> + append<&ast::TypedefDecl::typeParameters>(ref<TypeParam>) +
-      many(lit<","> + append<&ast::TypedefDecl::typeParameters>(ref<TypeParam>)) +
+      many(lit<","> +
+           append<&ast::TypedefDecl::typeParameters>(ref<TypeParam>)) +
       lit<">">;
 
   static constexpr auto TypedefDecl_ = create<ast::TypedefDecl>(
@@ -1241,11 +1230,11 @@ struct Dart2 : cursiv::GrammarSpec {
       ((assign<&ast::TypedefDecl::name>(ref<TypeIdentName>) +
         option(TypedefTypeParams) + lit<"="> +
         assign<&ast::TypedefDecl::aliasedType>(ref<Type_>) + lit<";">)  //
-       | (option(assign<&ast::TypedefDecl::functionReturnType>(ref<Type_>)) +
-          assign<&ast::TypedefDecl::name>(ref<IdentName>) +
-          option(TypedefTypeParams) +
-          assign<&ast::TypedefDecl::functionParams>(ref<ParamList>) +
-          lit<";">)));
+       |
+       (option(assign<&ast::TypedefDecl::functionReturnType>(ref<Type_>)) +
+        assign<&ast::TypedefDecl::name>(ref<IdentName>) +
+        option(TypedefTypeParams) +
+        assign<&ast::TypedefDecl::functionParams>(ref<ParamList>) + lit<";">)));
 
   struct TopLevelVarSpec_
       : rule<create<ast::VarSpec>(
@@ -1255,38 +1244,36 @@ struct Dart2 : cursiv::GrammarSpec {
   static constexpr auto TopLevelVariable_ = create<ast::TopLevelVariable>(
       assign<&ast::TopLevelVariable::spec>(ref<TopLevelVarSpec_>) + lit<";">);
 
-
   static constexpr auto TopLevelGetterSig_ =
       option(assign<&ast::TopLevelFunction::returnType>(ref<Type_>)) +
-      assign<&ast::TopLevelFunction::kind>(as<ast::MemberKind::getter>(ref<K_GET>)) +
+      assign<&ast::TopLevelFunction::kind>(
+          as<ast::MemberKind::getter>(ref<K_GET>)) +
       assign<&ast::TopLevelFunction::name>(ref<IdentName>);
   static constexpr auto TopLevelSetterSig_ =
       option(assign<&ast::TopLevelFunction::returnType>(ref<Type_>)) +
-      assign<&ast::TopLevelFunction::kind>(as<ast::MemberKind::setter>(ref<K_SET>)) +
+      assign<&ast::TopLevelFunction::kind>(
+          as<ast::MemberKind::setter>(ref<K_SET>)) +
       assign<&ast::TopLevelFunction::name>(ref<IdentName>) +
       assign<&ast::TopLevelFunction::params>(ref<ParamList>);
   static constexpr auto TopLevelFunctionSig_ =
       option(assign<&ast::TopLevelFunction::returnType>(ref<Type_>)) +
       assign<&ast::TopLevelFunction::name>(ref<IdentName>) +
       option(lit<"<"> +
-             append<&ast::TopLevelFunction::typeParameters>(
-                 ref<TypeParam>) +
+             append<&ast::TopLevelFunction::typeParameters>(ref<TypeParam>) +
              many(lit<","> + append<&ast::TopLevelFunction::typeParameters>(
-                                  ref<TypeParam>)) +
+                                 ref<TypeParam>)) +
              lit<">">) +
       assign<&ast::TopLevelFunction::params>(ref<ParamList>);
 
   static constexpr auto TopLevelFunctionBody_ =
-      (option(flag<&ast::TopLevelFunction::isAsync>(ref<K_ASYNC>)) +
-       lit<"=>"> + assign<&ast::TopLevelFunction::bodyExpr>(ref<Expression>) +
-       lit<";">)  //
-      | (option((flag<&ast::TopLevelFunction::isAsync>(ref<K_ASYNC>) +
-                 option(flag<&ast::TopLevelFunction::isGenerator>(
-                     lit<"*">)))  //
-                | (flag<&ast::TopLevelFunction::isSync>(ref<K_SYNC>) +
-                   flag<&ast::TopLevelFunction::isGenerator>(
-                       lit<"*">))) +
-         assign<&ast::TopLevelFunction::body>(ref<BlockStmt>));
+      (option(flag<&ast::TopLevelFunction::isAsync>(ref<K_ASYNC>)) + lit<"=>"> +
+       assign<&ast::TopLevelFunction::bodyExpr>(ref<Expression>) + lit<";">)  //
+      |
+      (option((flag<&ast::TopLevelFunction::isAsync>(ref<K_ASYNC>) +
+               option(flag<&ast::TopLevelFunction::isGenerator>(lit<"*">)))  //
+              | (flag<&ast::TopLevelFunction::isSync>(ref<K_SYNC>) +
+                 flag<&ast::TopLevelFunction::isGenerator>(lit<"*">))) +
+       assign<&ast::TopLevelFunction::body>(ref<BlockStmt>));
 
   static constexpr auto TopLevelFunction_ = create<ast::TopLevelFunction>(
       option(flag<&ast::TopLevelFunction::isExternal>(ref<K_EXTERNAL>)) +
@@ -1313,11 +1300,13 @@ struct Dart2 : cursiv::GrammarSpec {
             option(lit<"\xEF\xBB\xBF">) +
             option(assign<&ast::CompilationUnit::scriptTag>(ref<ScriptTag>)) +
             (LibraryBody |
-            (assign<&ast::CompilationUnit::partOf>(ref<PartOfDirective_>) +
-             many(append<&ast::CompilationUnit::declarations>(
-                 ref<TopLevelDecl>))) |
-            (!ref<K_PART> + assign<&ast::CompilationUnit::exprEntry>(ref<Expression>)) |
-            (!ref<K_PART> + assign<&ast::CompilationUnit::stmtEntry>(ref<EntryStatement>))))> {};
+             (assign<&ast::CompilationUnit::partOf>(ref<PartOfDirective_>) +
+              many(append<&ast::CompilationUnit::declarations>(
+                  ref<TopLevelDecl>))) |
+             (!ref<K_PART> +
+              assign<&ast::CompilationUnit::exprEntry>(ref<Expression>)) |
+             (!ref<K_PART> + assign<&ast::CompilationUnit::stmtEntry>(
+                                 ref<EntryStatement>))))> {};
 
   using entry = CompilationUnit;
   using ignored = WS;

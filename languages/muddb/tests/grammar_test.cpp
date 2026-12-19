@@ -9,13 +9,13 @@
 
 #include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "muddb/ast.hpp"
 #include "muddb/CoreServices.hpp"
-#include "cursiv/services/CoreLanguage.hpp"
-#include "native_cases.hpp"
+#include "muddb/ast.hpp"
 #include "muddb/generated/Muddb/Module.hpp"
+#include "native_cases.hpp"
 
 namespace {
 
@@ -38,7 +38,7 @@ void every_example_parses_clean() {
   static constexpr const char* files[] = {"minimal.muddb", "small.muddb"};
   for (const char* name : files) {
     const std::string text = read_example(name);
-    const cursiv::ParseResult r = engine().parse(text);
+    const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
     CHECK(r.accepted && !r.cst().recovered());
     CHECK(r.valueAs<ast::Db>() != nullptr);
   }
@@ -46,7 +46,7 @@ void every_example_parses_clean() {
 
 void minimal_dump_holds_its_two_rooms() {
   const std::string text = read_example("minimal.muddb");
-  cursiv::ParseResult r = engine().parse(text);
+  cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   ast::Db* db = r.valueAs<ast::Db>();
   CHECK(db != nullptr && db->rooms.size() == 2);
   if (db == nullptr || db->rooms.size() != 2) return;
@@ -71,7 +71,7 @@ void minimal_dump_holds_its_two_rooms() {
 // present.
 void blank_fields_read_as_absent() {
   const std::string text = read_example("minimal.muddb");
-  cursiv::ParseResult r = engine().parse(text);
+  cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   ast::Db* db = r.valueAs<ast::Db>();
   CHECK(db != nullptr && !db->rooms.empty());
   if (db == nullptr || db->rooms.empty()) return;
@@ -92,21 +92,23 @@ void an_asterisk_after_the_record_is_not_an_extra_field() {
   const std::string original = read_example("minimal.muddb");
   std::string source = original;
   source.insert(source.find("***END OF DUMP***"), "*not an end marker\n");
-  const auto result = engine().parse(source);
+  const auto result = engine().parse(source, cursiv::kNoCancel);
   CHECK(!result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty());
 }
 
 void broken_documents_are_refused() {
   const std::string text = "not a room dump at all\n";
-  const cursiv::ParseResult r = engine().parse(text);
+  const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   CHECK(!r.accepted || r.cst().recovered());
 }
 
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<muddb::MuddbCoreServices, muddb::MuddbSharedCoreServices, muddb::install_core_module>();
+  const auto language = cursiv::createLanguage<muddb::MuddbCoreServices,
+                                               muddb::MuddbSharedCoreServices,
+                                               muddb::install_core_module>();
   CHECK(native_regressions::run(language) == 0);
   every_example_parses_clean();
   minimal_dump_holds_its_two_rooms();

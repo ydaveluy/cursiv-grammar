@@ -26,11 +26,8 @@ void DcmValidator::checkMap(const ast::Kennfeld& node,
 void register_validation_checks(DcmCoreServices& services) {
   using V = DcmValidator;
   services.validator = std::make_unique<const V>(services);
-  services.validationRegistry->registerChecks({
-      cursiv::ValidationRegistry::makeValidationCheck<&V::checkCurve>(
-          *services.validator),
-      cursiv::ValidationRegistry::makeValidationCheck<&V::checkMap>(
-          *services.validator)});
+  services.validationRegistry->registerChecks<&V::checkCurve, &V::checkMap>(
+      *services.validator);
 }
 
 }  // namespace dcm

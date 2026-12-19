@@ -5,7 +5,6 @@
 #include "fdo91/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::bench::runLanguage<
-      fdo91::Fdo91SharedServices,
-      fdo91::register_lsp_services>(argc, argv);
+  return cursiv::bench::runLanguage<fdo91::Fdo91SharedServices,
+                                    fdo91::register_lsp_services>(argc, argv);
 }

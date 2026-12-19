@@ -16,7 +16,8 @@ inline int datalog_regressions(const cursiv::CoreServices& services) {
   const auto check = [&](bool value) { failures += !value; };
   {
     const auto r = services.parser->parse(
-        "p\t(\u00a0X1\t, -1, 01, 123456789012345678901234567890, true\r).");
+        "p\t(\u00a0X1\t, -1, 01, 123456789012345678901234567890, true\r).",
+        cursiv::kNoCancel);
     const auto* root = cursiv::ast_cast<ast::Program>(r.value);
     check(r.accepted && !r.cst().recovered() && r.diagnostics.empty() && root);
     const auto* statement =
@@ -45,11 +46,12 @@ inline int datalog_regressions(const cursiv::CoreServices& services) {
   for (const std::string source :
        {"true. false. 123.", "% native comment\np(a).",
         "p(X) :- X :- add(1,2)."}) {
-    const auto r = services.parser->parse(source);
+    const auto r = services.parser->parse(source, cursiv::kNoCancel);
     check(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
   }
   {
-    const auto r = services.parser->parse("p(X) :- X :- add(1,2).");
+    const auto r =
+        services.parser->parse("p(X) :- X :- add(1,2).", cursiv::kNoCancel);
     const auto* root = cursiv::ast_cast<ast::Program>(r.value);
     const auto* statement =
         root && root->statements.size() == 1
@@ -64,7 +66,8 @@ inline int datalog_regressions(const cursiv::CoreServices& services) {
           binding->variable->parent == binding && binding->args.size() == 2);
   }
   {
-    const auto r = services.parser->parse("\"a\\\"b\"(\"c\\\\d\").");
+    const auto r =
+        services.parser->parse("\"a\\\"b\"(\"c\\\\d\").", cursiv::kNoCancel);
     const auto* root = cursiv::ast_cast<ast::Program>(r.value);
     const auto* statement =
         root && root->statements.size() == 1
@@ -84,7 +87,7 @@ inline int datalog_regressions(const cursiv::CoreServices& services) {
   }
   for (const std::string name : {"Ⅰ2", "Aª", "🄰"}) {
     const std::string source = "p(" + name + ").";
-    const auto r = services.parser->parse(source);
+    const auto r = services.parser->parse(source, cursiv::kNoCancel);
     const auto* root = cursiv::ast_cast<ast::Program>(r.value);
     const auto* statement =
         root && root->statements.size() == 1
@@ -102,18 +105,20 @@ inline int datalog_regressions(const cursiv::CoreServices& services) {
   }
   // Racket's Datalog lexer terminates a percent comment at LF. A bare
   // carriage return remains inside the comment, including any apparent fact.
-  for (const std::string source : {"% comment\rp(hidden).\np(visible).",
-                                   "% comment\r\np(visible)."}) {
-    const auto r = services.parser->parse(source);
+  for (const std::string source :
+       {"% comment\rp(hidden).\np(visible).", "% comment\r\np(visible)."}) {
+    const auto r = services.parser->parse(source, cursiv::kNoCancel);
     const auto* root = cursiv::ast_cast<ast::Program>(r.value);
     check(r.accepted && !r.cst().recovered() && r.diagnostics.empty() && root &&
           root->statements.size() == 1);
-    const auto* assertion = root && root->statements.size() == 1
-                                ? cursiv::ast_cast<ast::Assertion>(root->statements[0])
-                                : nullptr;
-    const auto* atom = assertion && assertion->clause
-                           ? cursiv::ast_cast<ast::PredicateAtom>(assertion->clause->head)
-                           : nullptr;
+    const auto* assertion =
+        root && root->statements.size() == 1
+            ? cursiv::ast_cast<ast::Assertion>(root->statements[0])
+            : nullptr;
+    const auto* atom =
+        assertion && assertion->clause
+            ? cursiv::ast_cast<ast::PredicateAtom>(assertion->clause->head)
+            : nullptr;
     const auto* value = atom && atom->args.size() == 1
                             ? cursiv::ast_cast<ast::AtomConstant>(atom->args[0])
                             : nullptr;
@@ -122,9 +127,11 @@ inline int datalog_regressions(const cursiv::CoreServices& services) {
   cursiv::Document invalid(cursiv::TextDocument::create(
       "memory:datalog", "datalog", 0, "X :- add(1,2)."));
   invalid.language = &services;
-  invalid.parseResult = services.parser->parse("X :- add(1,2).");
+  invalid.parseResult =
+      services.parser->parse("X :- add(1,2).", cursiv::kNoCancel);
   std::vector<cursiv::Diagnostic> diagnostics;
-  services.documentValidator->validateDocument(invalid, diagnostics);
+  services.documentValidator->validateDocument(invalid, diagnostics,
+                                               cursiv::kNoCancel);
   check(invalid.parseResult.accepted &&
         !invalid.parseResult.cst().recovered() &&
         invalid.parseResult.diagnostics.empty() && !diagnostics.empty());

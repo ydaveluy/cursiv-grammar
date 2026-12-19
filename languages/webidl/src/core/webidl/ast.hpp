@@ -80,7 +80,7 @@ struct ObservableArrayType : cursiv::Extends<Type> {
   Type* element;
 };
 struct RecordType : cursiv::Extends<Type> {
-  Type* keyType;    // always a StringType
+  Type* keyType;  // always a StringType
   Type* valueType;
 };
 struct PromiseType : cursiv::Extends<Type> {

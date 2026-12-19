@@ -9,7 +9,7 @@
 namespace sapf {
 
 struct SapfSharedServices : SapfSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct SapfServices final
     : cursiv::LspServicesFor<SapfCoreServices, SapfSharedServices> {

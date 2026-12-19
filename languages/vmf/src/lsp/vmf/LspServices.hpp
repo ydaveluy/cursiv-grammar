@@ -8,8 +8,7 @@
 
 namespace vmf {
 
-struct VmfSharedServices : VmfSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct VmfSharedServices : VmfSharedCoreServices, cursiv::SharedLspServices {};
 
 struct VmfServices final
     : cursiv::LspServicesFor<VmfCoreServices, VmfSharedServices> {

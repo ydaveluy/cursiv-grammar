@@ -9,7 +9,7 @@
 namespace html {
 
 struct HtmlSharedServices : HtmlSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct HtmlServices final
     : cursiv::LspServicesFor<HtmlCoreServices, HtmlSharedServices> {

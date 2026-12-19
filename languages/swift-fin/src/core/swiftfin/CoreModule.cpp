@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "swiftfin/CoreServices.hpp"
-#include "swiftfin/validation/SwiftFinValidator.hpp"
 #include "swiftfin/generated/SwiftFin/Module.hpp"
+#include "swiftfin/validation/SwiftFinValidator.hpp"
 
 namespace swiftfin {
 

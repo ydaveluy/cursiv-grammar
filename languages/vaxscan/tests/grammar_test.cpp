@@ -29,22 +29,18 @@ std::string read_file(const std::string& path) {
 }
 
 const char* const kExamples[] = {
-    "caps.scn",   "comment.scn", "compress.scn", "convert.scn",
-    "cref.scn",   "crlf.scn",    "crypt.scn",    "dcl.scn",
-    "dif.scn",    "global.scn",  "hanoi.scn",    "macro.scn",
-    "micro1.scn", "micro2.scn",  "mms.scn",      "record.scn",
-    "replace.scn", "time.scn",   "traceback.scn", "trap.scn",
+    "caps.scn",   "comment.scn", "compress.scn", "convert.scn",   "cref.scn",
+    "crlf.scn",   "crypt.scn",   "dcl.scn",      "dif.scn",       "global.scn",
+    "hanoi.scn",  "macro.scn",   "micro1.scn",   "micro2.scn",    "mms.scn",
+    "record.scn", "replace.scn", "time.scn",     "traceback.scn", "trap.scn",
     "trees.scn",
 };
 
-const vaxscan::ast::Module* parse_module(const cursiv::CoreLanguage<
-                                              vaxscan::VaxscanCoreServices,
-                                              vaxscan::VaxscanSharedCoreServices>&
-                                              language,
-                                          const std::string& text,
-                                          const char* what,
-                                          cursiv::ParseResult& out) {
-  out = language.language.parser->parse(text);
+const vaxscan::ast::Module* parse_module(
+    const cursiv::CoreLanguage<vaxscan::VaxscanCoreServices,
+                               vaxscan::VaxscanSharedCoreServices>& language,
+    const std::string& text, const char* what, cursiv::ParseResult& out) {
+  out = language.language.parser->parse(text, cursiv::kNoCancel);
   if (out.cst().recovered()) {
     fail((std::string(what) + ": does not parse clean").c_str());
     return nullptr;
@@ -65,9 +61,10 @@ const vaxscan::ast::Module* parse_module(const cursiv::CoreLanguage<
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      vaxscan::VaxscanCoreServices, vaxscan::VaxscanSharedCoreServices,
-      vaxscan::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<vaxscan::VaxscanCoreServices,
+                             vaxscan::VaxscanSharedCoreServices,
+                             vaxscan::install_core_module>();
   if (!vaxscan_followup::run(language)) return 1;
 
   for (const char* const name : kExamples) {
@@ -123,8 +120,7 @@ int main() {
   if (proc.params[0]->name != "number" ||
       proc.params[0]->passingMech != "value")
     return fail("hanoi.scn: wrong first parameter");
-  if (proc.body.empty())
-    return fail("hanoi.scn: procedure body is empty");
+  if (proc.body.empty()) return fail("hanoi.scn: procedure body is empty");
 
   std::puts("vaxscan: the corpus parses");
   return 0;

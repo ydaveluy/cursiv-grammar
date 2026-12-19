@@ -32,18 +32,16 @@ struct Ply : cursiv::GrammarSpec {
               (assign<&ast::Property::type>(ref<WORD>) + ref<WS> +
                assign<&ast::Property::name>(ref<WORD>))) +
              option(assign<&ast::Property::extra>(ref<TEXT>)) + ref<EOL>> {};
-  struct Note
-      : rule<create<ast::Note> +
-             assign<&ast::Note::kind>(ref<COMMENT> | ref<OBJ_INFO>) +
-             option(assign<&ast::Note::text>(ref<TEXT>)) + ref<EOL>> {};
+  struct Note : rule<create<ast::Note> +
+                     assign<&ast::Note::kind>(ref<COMMENT> | ref<OBJ_INFO>) +
+                     option(assign<&ast::Note::text>(ref<TEXT>)) + ref<EOL>> {};
   struct Unknown
       : rule<create<ast::Unknown> + assign<&ast::Unknown::keyword>(ref<WORD>) +
              option(assign<&ast::Unknown::text>(ref<TEXT>)) + ref<EOL>> {};
   struct Blank : rule<create<ast::Unknown> + ref<EOL>> {};
   struct Header
-      : rule<option(ref<WS>) + (ref<Format> | ref<Element> |
-                                ref<Property> | ref<Note> |
-                                ref<Unknown> | ref<Blank>)> {};
+      : rule<option(ref<WS>) + (ref<Format> | ref<Element> | ref<Property> |
+                                ref<Note> | ref<Unknown> | ref<Blank>)> {};
   struct Document
       : rule<create<ast::Document> + assign<&ast::Document::magic>(ref<TEXT>) +
              ref<EOL> + many(append<&ast::Document::header>(ref<Header>)) +
@@ -51,4 +49,4 @@ struct Ply : cursiv::GrammarSpec {
              option(assign<&ast::Document::body>(ref<BODY>)) + eof> {};
   using entry = Document;
 };
-} // namespace ply
+}  // namespace ply

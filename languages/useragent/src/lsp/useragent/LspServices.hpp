@@ -9,7 +9,7 @@
 namespace useragent {
 
 struct UseragentSharedServices : UseragentSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                 cursiv::SharedLspServices {};
 
 struct UseragentServices final
     : cursiv::LspServicesFor<UseragentCoreServices, UseragentSharedServices> {

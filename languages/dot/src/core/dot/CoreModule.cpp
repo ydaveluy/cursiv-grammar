@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "dot/CoreServices.hpp"
-#include "dot/validation/DotValidator.hpp"
 #include "dot/generated/Dot/Module.hpp"
+#include "dot/validation/DotValidator.hpp"
 
 namespace dot {
 

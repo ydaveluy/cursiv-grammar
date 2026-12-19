@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "haskell/CoreServices.hpp"
-#include "haskell/validation/HaskellValidator.hpp"
 #include "haskell/generated/Haskell/Module.hpp"
+#include "haskell/validation/HaskellValidator.hpp"
 
 namespace haskell {
 

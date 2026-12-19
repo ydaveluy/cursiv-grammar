@@ -9,8 +9,7 @@
 namespace glsl {
 
 inline std::string unsplice(std::string_view text) {
-  if (text.find('\\') == text.npos)
-    return std::string(text);
+  if (text.find('\\') == text.npos) return std::string(text);
   std::string result;
   result.reserve(text.size());
   for (std::size_t i = 0; i < text.size(); ++i) {
@@ -21,8 +20,7 @@ inline std::string unsplice(std::string_view text) {
       }
       if (text[i + 1] == '\r') {
         ++i;
-        if (i + 1 < text.size() && text[i + 1] == '\n')
-          ++i;
+        if (i + 1 < text.size() && text[i + 1] == '\n') ++i;
         continue;
       }
     }
@@ -32,7 +30,8 @@ inline std::string unsplice(std::string_view text) {
 }
 
 namespace detail {
-template <cursiv::str S, std::size_t I = 0> consteval auto spelling() {
+template <cursiv::str S, std::size_t I = 0>
+consteval auto spelling() {
   using namespace cursiv;
   constexpr auto character = [] {
     auto c = cursiv::str{"x"};
@@ -42,10 +41,13 @@ template <cursiv::str S, std::size_t I = 0> consteval auto spelling() {
   if constexpr (I + 1 == S.size())
     return GrammarSpec::lit<character>;
   else
-    return GrammarSpec::lit<character> + GrammarSpec::many(GrammarSpec::lit<"\\"> + (GrammarSpec::lit<"\r\n"> | GrammarSpec::cr<R"(\r\n)">)) +
+    return GrammarSpec::lit<character> +
+           GrammarSpec::many(
+               GrammarSpec::lit<"\\"> +
+               (GrammarSpec::lit<"\r\n"> | GrammarSpec::cr<R"(\r\n)">)) +
            spelling<S, I + 1>();
 }
-} // namespace detail
+}  // namespace detail
 
 struct Glsl : cursiv::GrammarSpec {
   struct WS : terminal<some(s)> {};
@@ -54,8 +56,8 @@ struct Glsl : cursiv::GrammarSpec {
   struct LineCont : terminal<Splice> {};
   // Splicing precedes token recognition in GLSL, including keywords.
   template <cursiv::str S>
-  struct Keyword : terminal<as<unsplice>(detail::spelling<S>() +
-                                        !(many(Splice) + w))> {};
+  struct Keyword
+      : terminal<as<unsplice>(detail::spelling<S>() + !(many(Splice) + w))> {};
   struct BlockComment : terminal<through(lit<"/*">, lit<"*/">)> {};
   struct LineComment : terminal<lit<"//"> + many(Splice | cr<R"(^\r\n)">)> {};
   static constexpr auto HexStart = lit<"0"> + many(Splice) + cr<"xX">;
@@ -81,35 +83,41 @@ struct Glsl : cursiv::GrammarSpec {
   struct Op : terminal<as<unsplice>(detail::spelling<S>())> {};
 
   static constexpr auto CoreQualifierWord =
-      ref<Keyword<"const">> | ref<Keyword<"in">> | ref<Keyword<"out">> | ref<Keyword<"inout">> | ref<Keyword<"centroid">> |
-      ref<Keyword<"patch">> | ref<Keyword<"sample">> | ref<Keyword<"uniform">> | ref<Keyword<"buffer">> | ref<Keyword<"shared">> |
-      ref<Keyword<"coherent">> | ref<Keyword<"volatile">> | ref<Keyword<"restrict">> | ref<Keyword<"readonly">> |
-      ref<Keyword<"writeonly">> | ref<Keyword<"attribute">> | ref<Keyword<"varying">> | ref<Keyword<"highp">> |
-      ref<Keyword<"mediump">> | ref<Keyword<"lowp">> | ref<Keyword<"smooth">> | ref<Keyword<"flat">> |
-      ref<Keyword<"noperspective">> | ref<Keyword<"invariant">> | ref<Keyword<"precise">>;
+      ref<Keyword<"const">> | ref<Keyword<"in">> | ref<Keyword<"out">> |
+      ref<Keyword<"inout">> | ref<Keyword<"centroid">> | ref<Keyword<"patch">> |
+      ref<Keyword<"sample">> | ref<Keyword<"uniform">> |
+      ref<Keyword<"buffer">> | ref<Keyword<"shared">> |
+      ref<Keyword<"coherent">> | ref<Keyword<"volatile">> |
+      ref<Keyword<"restrict">> | ref<Keyword<"readonly">> |
+      ref<Keyword<"writeonly">> | ref<Keyword<"attribute">> |
+      ref<Keyword<"varying">> | ref<Keyword<"highp">> |
+      ref<Keyword<"mediump">> | ref<Keyword<"lowp">> | ref<Keyword<"smooth">> |
+      ref<Keyword<"flat">> | ref<Keyword<"noperspective">> |
+      ref<Keyword<"invariant">> | ref<Keyword<"precise">>;
 
-  static constexpr auto QualifierWord = CoreQualifierWord |
-      kw<"pervertexEXT"> | kw<"pervertexNV"> | kw<"perprimitiveEXT"> |
-      kw<"perprimitiveNV"> | kw<"perviewNV"> | kw<"taskNV"> |
-      kw<"nonuniformEXT"> | kw<"rayPayloadEXT"> | kw<"rayPayloadInEXT"> |
-      kw<"hitAttributeEXT"> | kw<"callableDataEXT"> | kw<"callableDataInEXT"> |
-      kw<"rayPayloadNV"> | kw<"rayPayloadInNV"> | kw<"hitAttributeNV"> |
-      kw<"callableDataNV"> | kw<"callableDataInNV"> | kw<"devicecoherent"> |
-      kw<"queuefamilycoherent"> | kw<"workgroupcoherent"> |
-      kw<"subgroupcoherent"> | kw<"nonprivate"> | kw<"shadercallcoherent"> |
-      kw<"nontemporal"> | kw<"taskPayloadSharedEXT">;
+  static constexpr auto QualifierWord =
+      CoreQualifierWord | kw<"pervertexEXT"> | kw<"pervertexNV"> |
+      kw<"perprimitiveEXT"> | kw<"perprimitiveNV"> | kw<"perviewNV"> |
+      kw<"taskNV"> | kw<"nonuniformEXT"> | kw<"rayPayloadEXT"> |
+      kw<"rayPayloadInEXT"> | kw<"hitAttributeEXT"> | kw<"callableDataEXT"> |
+      kw<"callableDataInEXT"> | kw<"rayPayloadNV"> | kw<"rayPayloadInNV"> |
+      kw<"hitAttributeNV"> | kw<"callableDataNV"> | kw<"callableDataInNV"> |
+      kw<"devicecoherent"> | kw<"queuefamilycoherent"> |
+      kw<"workgroupcoherent"> | kw<"subgroupcoherent"> | kw<"nonprivate"> |
+      kw<"shadercallcoherent"> | kw<"nontemporal"> | kw<"taskPayloadSharedEXT">;
 
   static constexpr auto PrecisionWord =
       ref<Keyword<"highp">> | ref<Keyword<"mediump">> | ref<Keyword<"lowp">>;
 
-  static constexpr auto ReservedWords = CoreQualifierWord |
-      ref<Keyword<"true">> | ref<Keyword<"false">> | ref<Keyword<"void">> |
-      ref<Keyword<"subroutine">> | ref<Keyword<"layout">> | ref<Keyword<"struct">> |
+  static constexpr auto ReservedWords =
+      CoreQualifierWord | ref<Keyword<"true">> | ref<Keyword<"false">> |
+      ref<Keyword<"void">> | ref<Keyword<"subroutine">> |
+      ref<Keyword<"layout">> | ref<Keyword<"struct">> |
       ref<Keyword<"precision">> | ref<Keyword<"if">> | ref<Keyword<"else">> |
       ref<Keyword<"switch">> | ref<Keyword<"case">> | ref<Keyword<"default">> |
       ref<Keyword<"while">> | ref<Keyword<"do">> | ref<Keyword<"for">> |
-      ref<Keyword<"continue">> | ref<Keyword<"break">> | ref<Keyword<"return">> |
-      ref<Keyword<"discard">>;
+      ref<Keyword<"continue">> | ref<Keyword<"break">> |
+      ref<Keyword<"return">> | ref<Keyword<"discard">>;
   struct ID : terminal<as<unsplice>(!ReservedWords + cr<"a-zA-Z_"> +
                                     many(w | Splice))> {};
 
@@ -160,15 +168,15 @@ struct Glsl : cursiv::GrammarSpec {
              lit<"]">> {};
 
   struct Identifier : rule<assign<&ast::Ident::name>(ref<ID>)> {};
-  struct BoolLit
-      : rule<create<ast::BoolLit> +
-             (flag<&ast::BoolLit::value>(ref<Keyword<"true">>) | ref<Keyword<"false">>)> {};
+  struct BoolLit : rule<create<ast::BoolLit> +
+                        (flag<&ast::BoolLit::value>(ref<Keyword<"true">>) |
+                         ref<Keyword<"false">>)> {};
   struct NumberLit : rule<assign<&ast::NumberLit::text>(ref<Number>)> {};
   struct StringLit : rule<assign<&ast::StringLit::text>(ref<String>)> {};
   static constexpr auto BareVoid = ref<Keyword<"void">> + &lit<")">;
   struct PrimaryExpression
-      : rule<ref<Identifier> | ref<BoolLit> | ref<NumberLit> |
-             ref<StringLit> | (lit<"("> + ref<Expression> + lit<")">)> {};
+      : rule<ref<Identifier> | ref<BoolLit> | ref<NumberLit> | ref<StringLit> |
+             (lit<"("> + ref<Expression> + lit<")">)> {};
 
   struct PostfixExpression
       : rule<ref<PrimaryExpression> +
@@ -223,7 +231,8 @@ struct Glsl : cursiv::GrammarSpec {
       : infix<AssignmentExpression, ast::BinaryExpr, left(lit<",">)> {};
 
   struct LayoutQualifierId
-      : rule<assign<&ast::LayoutQualifierId::name>(ref<ID> | ref<Keyword<"shared">>) +
+      : rule<assign<&ast::LayoutQualifierId::name>(ref<ID> |
+                                                   ref<Keyword<"shared">>) +
              option(lit<"="> + assign<&ast::LayoutQualifierId::value>(
                                    ref<AssignmentExpression>))> {};
   struct QualifierClause
@@ -234,21 +243,22 @@ struct Glsl : cursiv::GrammarSpec {
                   some(append<&ast::QualifierClause::subroutineTypes>(ref<ID>),
                        lit<",">) +
                   lit<")">)) |
-             (assign<&ast::QualifierClause::name>(ref<Keyword<"layout">>) + lit<"("> +
-              some(append<&ast::QualifierClause::layout>(
-                       ref<LayoutQualifierId>),
-                   lit<",">) +
+             (assign<&ast::QualifierClause::name>(ref<Keyword<"layout">>) +
+              lit<"("> +
+              some(
+                  append<&ast::QualifierClause::layout>(ref<LayoutQualifierId>),
+                  lit<",">) +
               lit<")">)> {};
-  struct TypeQualifier : rule<some(append<&ast::TypeQualifier::clauses>(
-                                 ref<QualifierClause>))> {};
+  struct TypeQualifier
+      : rule<some(append<&ast::TypeQualifier::clauses>(ref<QualifierClause>))> {
+  };
 
   struct Declarator
       : rule<assign<&ast::Declarator::name>(ref<ID>) +
              many(append<&ast::Declarator::dims>(ref<ArrayDim>))> {};
 
   struct StructMember
-      : rule<option(assign<&ast::StructMember::qualifier>(
-                 ref<TypeQualifier>)) +
+      : rule<option(assign<&ast::StructMember::qualifier>(ref<TypeQualifier>)) +
              assign<&ast::StructMember::type>(ref<TypeRef>) +
              some(append<&ast::StructMember::declarators>(ref<Declarator>),
                   lit<",">) +
@@ -270,19 +280,21 @@ struct Glsl : cursiv::GrammarSpec {
       lit<">">;
   static constexpr auto TypeDimensions =
       many(append<&ast::TypeRef::dims>(ref<ArrayDim>));
-  struct TypeRef
-      : rule<TypeHead + option(TypeParameters) + TypeDimensions> {};
+  struct TypeRef : rule<TypeHead + option(TypeParameters) + TypeDimensions> {};
   struct PlainTypeRef : rule<TypeHead + TypeDimensions> {};
   struct ParameterizedTypeRef
       : rule<TypeHead + TypeParameters + TypeDimensions> {};
   struct TypeArgument
       : rule<ref<ParameterizedTypeRef> |
-             (&ref<Keyword<"struct">> + ref<TypeRef>) | ref<UnaryExpression>> {};
+             (&ref<Keyword<"struct">> + ref<TypeRef>) | ref<UnaryExpression>> {
+  };
   struct Initializer
       : rule<create<ast::ListInit>(
                  lit<"{"> +
                  option(some(append<&ast::ListInit::items>(ref<Initializer>),
-                             lit<",">) + option(lit<",">)) + lit<"}">) |
+                             lit<",">) +
+                        option(lit<",">)) +
+                 lit<"}">) |
              create<ast::ExprInit>(
                  assign<&ast::ExprInit::value>(ref<AssignmentExpression>))> {};
 
@@ -290,12 +302,11 @@ struct Glsl : cursiv::GrammarSpec {
       : rule<assign<&ast::InitDeclarator::name>(ref<ID>) +
              many(append<&ast::InitDeclarator::dims>(ref<ArrayDim>)) +
              option(lit<"="> +
-                    assign<&ast::InitDeclarator::init>(ref<Initializer>))> {
-  };
+                    assign<&ast::InitDeclarator::init>(ref<Initializer>))> {};
 
   struct FunctionDeclStmt : rule<assign<&ast::FunctionDeclStmt::prototype>(
-                                         ref<FunctionPrototypeRule>) +
-                                     lit<";">> {};
+                                     ref<FunctionPrototypeRule>) +
+                                 lit<";">> {};
 
   template <class Type>
   static constexpr auto VariableDeclaration =
@@ -306,28 +317,25 @@ struct Glsl : cursiv::GrammarSpec {
       lit<";">;
   struct VarDeclStmt : rule<VariableDeclaration<TypeRef>> {};
   struct LocalVarDeclStmt : rule<VariableDeclaration<PlainTypeRef>> {};
-  struct LocalFunctionDeclStmt
-      : rule<assign<&ast::FunctionDeclStmt::prototype>(
-                 ref<LocalFunctionPrototype>) +
-             lit<";">> {};
+  struct LocalFunctionDeclStmt : rule<assign<&ast::FunctionDeclStmt::prototype>(
+                                          ref<LocalFunctionPrototype>) +
+                                      lit<";">> {};
   struct LocalTypeDeclStmt
-      : rule<option(
-                 assign<&ast::VarDeclStmt::qualifier>(ref<TypeQualifier>)) +
+      : rule<option(assign<&ast::VarDeclStmt::qualifier>(ref<TypeQualifier>)) +
              assign<&ast::VarDeclStmt::type>(&ref<Keyword<"struct">> +
                                              ref<PlainTypeRef>) +
              lit<";">> {};
-  struct TypeDeclStmt : rule<option(assign<&ast::VarDeclStmt::qualifier>(
-                                     ref<TypeQualifier>)) +
-                                 assign<&ast::VarDeclStmt::type>(
-                                     (&ref<Keyword<"struct">> + ref<TypeRef>) |
-                                     ref<ParameterizedTypeRef>) +
-                                 lit<";">> {};
+  struct TypeDeclStmt
+      : rule<option(assign<&ast::VarDeclStmt::qualifier>(ref<TypeQualifier>)) +
+             assign<&ast::VarDeclStmt::type>(
+                 (&ref<Keyword<"struct">> + ref<TypeRef>) |
+                 ref<ParameterizedTypeRef>) +
+             lit<";">> {};
 
   struct PrecisionDeclStmt
       : rule<ref<Keyword<"precision">> +
              assign<&ast::PrecisionDeclStmt::precision>(PrecisionWord) +
-             assign<&ast::PrecisionDeclStmt::type>(ref<TypeRef>) +
-             lit<";">> {};
+             assign<&ast::PrecisionDeclStmt::type>(ref<TypeRef>) + lit<";">> {};
 
   struct InterfaceBlockDeclStmt
       : rule<assign<&ast::InterfaceBlockDeclStmt::qualifier>(
@@ -344,16 +352,15 @@ struct Glsl : cursiv::GrammarSpec {
              lit<";">> {};
 
   struct QualifierDeclStmt
-      : rule<assign<&ast::QualifierDeclStmt::qualifier>(
-                 ref<TypeQualifier>) +
+      : rule<assign<&ast::QualifierDeclStmt::qualifier>(ref<TypeQualifier>) +
              option(some(append<&ast::QualifierDeclStmt::names>(ref<ID>),
                          lit<",">)) +
              lit<";">> {};
 
   struct Declaration
-      : rule<ref<FunctionDeclStmt> | ref<VarDeclStmt> |
-             ref<TypeDeclStmt> | ref<PrecisionDeclStmt> |
-             ref<InterfaceBlockDeclStmt> | ref<QualifierDeclStmt>> {};
+      : rule<ref<FunctionDeclStmt> | ref<VarDeclStmt> | ref<TypeDeclStmt> |
+             ref<PrecisionDeclStmt> | ref<InterfaceBlockDeclStmt> |
+             ref<QualifierDeclStmt>> {};
 
   struct LocalDeclaration
       : rule<ref<LocalFunctionDeclStmt> | ref<LocalVarDeclStmt> |
@@ -368,80 +375,78 @@ struct Glsl : cursiv::GrammarSpec {
 
   template <class Type>
   static constexpr auto FunctionPrototype =
-      option(
-          assign<&ast::FunctionPrototype::qualifier>(ref<TypeQualifier>)) +
+      option(assign<&ast::FunctionPrototype::qualifier>(ref<TypeQualifier>)) +
       assign<&ast::FunctionPrototype::returnType>(ref<Type>) +
       assign<&ast::FunctionPrototype::name>(ref<ID>) + lit<"("> +
-      option(BareVoid |
-             (!BareVoid +
-              some(append<&ast::FunctionPrototype::params>(ref<Param>),
-                   lit<",">))) +
+      option(
+          BareVoid |
+          (!BareVoid + some(append<&ast::FunctionPrototype::params>(ref<Param>),
+                            lit<",">))) +
       lit<")">;
   struct FunctionPrototypeRule : rule<FunctionPrototype<TypeRef>> {};
-  struct LocalFunctionPrototype
-      : rule<FunctionPrototype<PlainTypeRef>> {};
+  struct LocalFunctionPrototype : rule<FunctionPrototype<PlainTypeRef>> {};
 
   struct FunctionDef
       : rule<assign<&ast::FunctionDef::prototype>(ref<FunctionPrototypeRule>) +
              assign<&ast::FunctionDef::body>(ref<CompoundStmt>)> {};
 
-  struct NameStmt : rule<assign<&ast::NameStmt::name>(ref<ID>) + lit<";">> {
-  };
-  struct ExprStmt
-      : rule<!(ref<ID> + lit<";">)+option(
-                 assign<&ast::ExprStmt::value>(ref<Expression>)) +
-             lit<";">> {};
+  struct NameStmt : rule<assign<&ast::NameStmt::name>(ref<ID>) + lit<";">> {};
+  struct ExprStmt : rule<!(ref<ID> + lit<";">)+option(
+                             assign<&ast::ExprStmt::value>(ref<Expression>)) +
+                         lit<";">> {};
 
   struct Condition
       : rule<assign<&ast::Condition::expr>(ref<Expression>) |
-             (option(
-                  assign<&ast::Condition::qualifier>(ref<TypeQualifier>)) +
+             (option(assign<&ast::Condition::qualifier>(ref<TypeQualifier>)) +
               assign<&ast::Condition::type>(ref<PlainTypeRef>) +
               assign<&ast::Condition::name>(ref<ID>) + lit<"="> +
               assign<&ast::Condition::init>(ref<Initializer>))> {};
 
   struct IfStmt
-      : rule<ref<Keyword<"if">> + lit<"("> + assign<&ast::IfStmt::cond>(ref<Expression>) +
-             lit<")"> + assign<&ast::IfStmt::thenBranch>(ref<Statement>) +
-             option(commit(ref<Keyword<"else">>, assign<&ast::IfStmt::elseBranch>(ref<Statement>)))> {};
+      : rule<ref<Keyword<"if">> + lit<"("> +
+             assign<&ast::IfStmt::cond>(ref<Expression>) + lit<")"> +
+             assign<&ast::IfStmt::thenBranch>(ref<Statement>) +
+             option(commit(ref<Keyword<"else">>,
+                           assign<&ast::IfStmt::elseBranch>(ref<Statement>)))> {
+  };
 
   struct SwitchStmt
       : rule<ref<Keyword<"switch">> + lit<"("> +
              assign<&ast::SwitchStmt::value>(ref<Expression>) + lit<")"> +
-             lit<"{"> +
-             many(append<&ast::SwitchStmt::items>(ref<Statement>)) +
+             lit<"{"> + many(append<&ast::SwitchStmt::items>(ref<Statement>)) +
              lit<"}">> {};
 
   struct CaseLabelStmt
-      : rule<ref<Keyword<"case">> + assign<&ast::CaseLabelStmt::value>(ref<Expression>) +
-             lit<":">> {};
+      : rule<ref<Keyword<"case">> +
+             assign<&ast::CaseLabelStmt::value>(ref<Expression>) + lit<":">> {};
 
-  struct DefaultLabelStmt
-      : rule<create<ast::DefaultLabelStmt> + ref<Keyword<"default">> + lit<":">> {};
+  struct DefaultLabelStmt : rule<create<ast::DefaultLabelStmt> +
+                                 ref<Keyword<"default">> + lit<":">> {};
 
   struct WhileStmt
       : rule<ref<Keyword<"while">> + lit<"("> +
              assign<&ast::WhileStmt::cond>(ref<Condition>) + lit<")"> +
              assign<&ast::WhileStmt::body>(ref<Statement>)> {};
 
-  struct DoWhileStmt
-      : rule<ref<Keyword<"do">> + assign<&ast::DoWhileStmt::body>(ref<Statement>) +
-             ref<Keyword<"while">> + lit<"("> +
-             assign<&ast::DoWhileStmt::cond>(ref<Expression>) + lit<")"> +
-             lit<";">> {};
+  struct DoWhileStmt : rule<ref<Keyword<"do">> +
+                            assign<&ast::DoWhileStmt::body>(ref<Statement>) +
+                            ref<Keyword<"while">> + lit<"("> +
+                            assign<&ast::DoWhileStmt::cond>(ref<Expression>) +
+                            lit<")"> + lit<";">> {};
 
   struct ForStmt
       : rule<ref<Keyword<"for">> + lit<"("> +
              assign<&ast::ForStmt::init>(ref<NameStmt> | ref<ExprStmt> |
                                          ref<LocalDeclaration>) +
-             option(assign<&ast::ForStmt::cond>(ref<Condition>)) +
-             lit<";"> + option(assign<&ast::ForStmt::step>(ref<Expression>)) +
-             lit<")"> + assign<&ast::ForStmt::body>(ref<Statement>)> {};
+             option(assign<&ast::ForStmt::cond>(ref<Condition>)) + lit<";"> +
+             option(assign<&ast::ForStmt::step>(ref<Expression>)) + lit<")"> +
+             assign<&ast::ForStmt::body>(ref<Statement>)> {};
 
   struct ContinueStmt
-      : rule<create<ast::ContinueStmt> + ref<Keyword<"continue">> + lit<";">> {};
-  struct BreakStmt : rule<create<ast::BreakStmt> + ref<Keyword<"break">> + lit<";">> {
+      : rule<create<ast::ContinueStmt> + ref<Keyword<"continue">> + lit<";">> {
   };
+  struct BreakStmt
+      : rule<create<ast::BreakStmt> + ref<Keyword<"break">> + lit<";">> {};
   struct ReturnStmt
       : rule<ref<Keyword<"return">> +
              option(assign<&ast::ReturnStmt::value>(ref<Expression>)) +
@@ -467,14 +472,12 @@ struct Glsl : cursiv::GrammarSpec {
       : rule<lit<"[["> +
              some(append<&ast::AttributedStmt::attributes>(ref<Attribute>),
                   lit<",">) +
-             lit<"]]"> +
-             assign<&ast::AttributedStmt::body>(ref<Statement>)> {};
+             lit<"]]"> + assign<&ast::AttributedStmt::body>(ref<Statement>)> {};
 
   struct Statement
-      : rule<ref<AttributedStmt> | ref<CompoundStmt> |
-             ref<LocalDeclaration> | ref<NameStmt> | ref<ExprStmt> |
-             ref<IfStmt> | ref<SwitchStmt> | ref<CaseLabelStmt> |
-             ref<DefaultLabelStmt> | ref<WhileStmt> |
+      : rule<ref<AttributedStmt> | ref<CompoundStmt> | ref<LocalDeclaration> |
+             ref<NameStmt> | ref<ExprStmt> | ref<IfStmt> | ref<SwitchStmt> |
+             ref<CaseLabelStmt> | ref<DefaultLabelStmt> | ref<WhileStmt> |
              ref<DoWhileStmt> | ref<ForStmt> | ref<ContinueStmt> |
              ref<BreakStmt> | ref<ReturnStmt> | ref<DiscardStmt> |
              ref<Directive>> {};
@@ -493,4 +496,4 @@ struct Glsl : cursiv::GrammarSpec {
   using hidden = list<BlockComment, LineComment>;
 };
 
-} // namespace glsl
+}  // namespace glsl

@@ -2,8 +2,8 @@
 
 #include <memory>
 
-#include "cursiv/validation/ValidationRegistry.hpp"
 #include "bcpl/CoreServices.hpp"
+#include "cursiv/validation/ValidationRegistry.hpp"
 
 namespace bcpl {
 

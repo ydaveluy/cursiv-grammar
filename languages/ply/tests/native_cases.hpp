@@ -1,7 +1,7 @@
 #pragma once
 #include <string_view>
 struct NativeCase {
-  const char *file;
+  const char* file;
   std::string_view code;
   std::size_t body;
   std::string_view data, metadata;

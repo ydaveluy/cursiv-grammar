@@ -9,7 +9,7 @@
 namespace kotlin {
 
 struct KotlinSharedServices : KotlinSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct KotlinServices final
     : cursiv::LspServicesFor<KotlinCoreServices, KotlinSharedServices> {

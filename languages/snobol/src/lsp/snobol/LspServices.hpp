@@ -9,7 +9,7 @@
 namespace snobol {
 
 struct SnobolSharedServices : SnobolSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct SnobolServices final
     : cursiv::LspServicesFor<SnobolCoreServices, SnobolSharedServices> {

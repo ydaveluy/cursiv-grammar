@@ -5,7 +5,6 @@
 #include "sgf/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      sgf::SgfSharedServices>(
+  return cursiv::runLanguageServerMain<sgf::SgfSharedServices>(
       argc, argv, "sgf-lsp", &sgf::register_lsp_services);
 }

@@ -1,22 +1,22 @@
 // Every document is one intrinsic-function call. Three documents of this
-// port's own cover what the shipped corpus does not exercise -- bracket JSONPath segments (plain and
-// nested), ArrayContains/ArrayUnique, Base64Encode/Decode, a `\u` string
-// escape, MathRandom's optional seed, and a NUMBER with a fraction and an
-// exponent.
+// port's own cover what the shipped corpus does not exercise -- bracket
+// JSONPath segments (plain and nested), ArrayContains/ArrayUnique,
+// Base64Encode/Decode, a `\u` string escape, MathRandom's optional seed, and a
+// NUMBER with a fraction and an exponent.
 
 #include <memory>
-#include "native_cases.hpp"
-#include "amazonstateslanguageintrinsicfunctions/CoreServices.hpp"
-#include "cursiv/services/CoreLanguage.hpp"
 #include <string>
 
+#include "amazonstateslanguageintrinsicfunctions/CoreServices.hpp"
+#include "amazonstateslanguageintrinsicfunctions/ast.hpp"
+#include "amazonstateslanguageintrinsicfunctions/generated/AmazonStatesLanguageIntrinsicFunctions/Module.hpp"
 #include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "amazonstateslanguageintrinsicfunctions/ast.hpp"
-#include "amazonstateslanguageintrinsicfunctions/generated/AmazonStatesLanguageIntrinsicFunctions/Module.hpp"
+#include "native_cases.hpp"
 
 namespace {
 
@@ -56,7 +56,7 @@ void every_example_parses_clean() {
   };
   for (const char* name : files) {
     const std::string text = read_example(name);
-    const cursiv::ParseResult r = engine().parse(text);
+    const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
     CHECK(r.accepted && !r.cst().recovered());
     CHECK(r.valueAs<ast::FuncCall>() != nullptr);
   }
@@ -65,7 +65,7 @@ void every_example_parses_clean() {
 void format_reads_its_string_and_two_paths() {
   const std::string text =
       read_example("intrinsic_states_format.asl-intrinsic");
-  const cursiv::ParseResult r = engine().parse(text);
+  const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   const ast::FuncCall* const call = r.valueAs<ast::FuncCall>();
   CHECK(call != nullptr);
   if (call == nullptr) return;
@@ -79,7 +79,7 @@ void format_reads_its_string_and_two_paths() {
 void json_merge_carries_its_bool_flag() {
   const std::string text =
       read_example("intrinsic_states_json_merge.asl-intrinsic");
-  const cursiv::ParseResult r = engine().parse(text);
+  const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   const ast::FuncCall* const call = r.valueAs<ast::FuncCall>();
   CHECK(call != nullptr);
   if (call == nullptr || call->args.size() != 3) return;
@@ -92,7 +92,7 @@ void json_merge_carries_its_bool_flag() {
 void nested_calls_carry_a_context_path_and_a_negative_int() {
   const std::string text =
       read_example("intrinsic_states_nested_calls.asl-intrinsic");
-  const cursiv::ParseResult r = engine().parse(text);
+  const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   const ast::FuncCall* const call = r.valueAs<ast::FuncCall>();
   CHECK(call != nullptr);
   if (call == nullptr) return;
@@ -103,9 +103,8 @@ void nested_calls_carry_a_context_path_and_a_negative_int() {
 }
 
 void nested_brackets_and_string_split_and_math_add_parse() {
-  const std::string text =
-      read_example("custom_bracket_paths.asl-intrinsic");
-  const cursiv::ParseResult r = engine().parse(text);
+  const std::string text = read_example("custom_bracket_paths.asl-intrinsic");
+  const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   const ast::FuncCall* const call = r.valueAs<ast::FuncCall>();
   CHECK(call != nullptr);
   if (call == nullptr) return;
@@ -116,7 +115,8 @@ void nested_brackets_and_string_split_and_math_add_parse() {
 void native_null_and_quoted_path_members() {
   const auto r = engine().parse(
       "States.Array(null, $[0][1], $.rows[0][1], $['a]b'], $[\"a[b\"],\r\n"
-      "$$.items[0][1], $data[0][1])");
+      "$$.items[0][1], $data[0][1])",
+      cursiv::kNoCancel);
   CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
   const auto* call = r.valueAs<ast::FuncCall>();
   CHECK(call != nullptr);
@@ -125,8 +125,8 @@ void native_null_and_quoted_path_members() {
     return;
   }
   CHECK(cursiv::ast_cast<ast::NullArg>(call->args[0]) != nullptr);
-  constexpr std::string_view paths[] = {
-      "$[0][1]", "$.rows[0][1]", "$['a]b']", "$[\"a[b\"]"};
+  constexpr std::string_view paths[] = {"$[0][1]", "$.rows[0][1]", "$['a]b']",
+                                        "$[\"a[b\"]"};
   for (std::size_t i = 0; i < 4; ++i) {
     const auto* path = cursiv::ast_cast<ast::JsonPathArg>(call->args[i + 1]);
     CHECK(path != nullptr);
@@ -141,13 +141,19 @@ void native_null_and_quoted_path_members() {
 }  // namespace
 
 int main() {
-  const auto language=cursiv::createLanguage<amazonstateslanguageintrinsicfunctions::AmazonStatesLanguageIntrinsicFunctionsCoreServices, amazonstateslanguageintrinsicfunctions::AmazonStatesLanguageIntrinsicFunctionsSharedCoreServices, amazonstateslanguageintrinsicfunctions::install_core_module>();
-  if(native_regressions::run(language)) return 1;
+  const auto language = cursiv::createLanguage<
+      amazonstateslanguageintrinsicfunctions::
+          AmazonStatesLanguageIntrinsicFunctionsCoreServices,
+      amazonstateslanguageintrinsicfunctions::
+          AmazonStatesLanguageIntrinsicFunctionsSharedCoreServices,
+      amazonstateslanguageintrinsicfunctions::install_core_module>();
+  if (native_regressions::run(language)) return 1;
   every_example_parses_clean();
   format_reads_its_string_and_two_paths();
   json_merge_carries_its_bool_flag();
   nested_calls_carry_a_context_path_and_a_negative_int();
   nested_brackets_and_string_split_and_math_add_parse();
   native_null_and_quoted_path_members();
-  return cursiv::test::report("amazonstateslanguageintrinsicfunctions_grammar_test");
+  return cursiv::test::report(
+      "amazonstateslanguageintrinsicfunctions_grammar_test");
 }

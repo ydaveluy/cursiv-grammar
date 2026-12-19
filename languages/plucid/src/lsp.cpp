@@ -5,7 +5,6 @@
 #include "plucid/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      plucid::PlucidSharedServices>(
+  return cursiv::runLanguageServerMain<plucid::PlucidSharedServices>(
       argc, argv, "plucid-lsp", &plucid::register_lsp_services);
 }

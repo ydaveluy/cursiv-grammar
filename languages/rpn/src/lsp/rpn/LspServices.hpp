@@ -8,8 +8,7 @@
 
 namespace rpn {
 
-struct RpnSharedServices : RpnSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct RpnSharedServices : RpnSharedCoreServices, cursiv::SharedLspServices {};
 
 struct RpnServices final
     : cursiv::LspServicesFor<RpnCoreServices, RpnSharedServices> {

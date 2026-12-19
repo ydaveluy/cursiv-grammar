@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "rexx/CoreServices.hpp"
-#include "rexx/validation/RexxValidator.hpp"
 #include "rexx/generated/Rexx/Module.hpp"
+#include "rexx/validation/RexxValidator.hpp"
 
 namespace rexx {
 

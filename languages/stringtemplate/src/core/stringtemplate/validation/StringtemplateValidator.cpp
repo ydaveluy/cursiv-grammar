@@ -8,10 +8,10 @@
 namespace stringtemplate {
 
 void StringtemplateValidator::checkArguments(
-    const ast::ArgList &args, cursiv::ValidationAcceptor &accept) const {
+    const ast::ArgList& args, cursiv::ValidationAcceptor& accept) const {
   bool named = false, positional = false, forwarded = false;
   for (std::size_t i = 0; i < args.items.size(); ++i) {
-    const auto &arg = *args.items[i];
+    const auto& arg = *args.items[i];
     if (arg.ellipsis) {
       forwarded = true;
       if (i + 1 != args.items.size())
@@ -28,7 +28,7 @@ void StringtemplateValidator::checkArguments(
 }
 
 void StringtemplateValidator::checkMapping(
-    const ast::MapExpr &map, cursiv::ValidationAcceptor &accept) const {
+    const ast::MapExpr& map, cursiv::ValidationAcceptor& accept) const {
   if (map.sources.size() > 1 &&
       (map.stages.empty() || map.stages[0]->targets.size() != 1))
     accept.error(map, "A zipped mapping needs one initial template.",
@@ -36,17 +36,19 @@ void StringtemplateValidator::checkMapping(
   for (std::size_t i = 0; i < map.stages.size(); ++i) {
     const std::size_t expected = i == 0 ? map.sources.size() : 1;
     for (const auto* target : map.stages[i]->targets)
-      if (const auto* anonymous = cursiv::ast_cast<ast::SubTemplateExpr>(target);
+      if (const auto* anonymous =
+              cursiv::ast_cast<ast::SubTemplateExpr>(target);
           anonymous && anonymous->params.size() != expected)
-        accept.error(*anonymous,
-                     "An anonymous mapping template needs one parameter per input.",
-                     "stringtemplate.map-arity");
+        accept.error(
+            *anonymous,
+            "An anonymous mapping template needs one parameter per input.",
+            "stringtemplate.map-arity");
   }
 }
 
 void StringtemplateValidator::checkStage(
-    const ast::MapStage &stage, cursiv::ValidationAcceptor &accept) const {
-  for (const auto *target : stage.targets)
+    const ast::MapStage& stage, cursiv::ValidationAcceptor& accept) const {
+  for (const auto* target : stage.targets)
     if (!cursiv::ast_cast<ast::CallExpr>(target) &&
         !cursiv::ast_cast<ast::DynamicCallExpr>(target) &&
         !cursiv::ast_cast<ast::SubTemplateExpr>(target))
@@ -55,7 +57,7 @@ void StringtemplateValidator::checkStage(
 }
 
 void StringtemplateValidator::checkOption(
-    const ast::Option &option, cursiv::ValidationAcceptor &accept) const {
+    const ast::Option& option, cursiv::ValidationAcceptor& accept) const {
   const auto name = option.name;
   if (name != "anchor" && name != "format" && name != "null" &&
       name != "separator" && name != "wrap")
@@ -65,20 +67,13 @@ void StringtemplateValidator::checkOption(
                  "stringtemplate.option-value");
 }
 
-void register_validation_checks(StringtemplateCoreServices &services) {
+void register_validation_checks(StringtemplateCoreServices& services) {
   services.validator =
       std::make_unique<const StringtemplateValidator>(services);
   using V = StringtemplateValidator;
-  const auto &validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkArguments>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkMapping>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkStage>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkOption>(
-           validator)});
+  services.validationRegistry->registerChecks<
+      &V::checkArguments, &V::checkMapping, &V::checkStage, &V::checkOption>(
+      *services.validator);
 }
 
-} // namespace stringtemplate
+}  // namespace stringtemplate

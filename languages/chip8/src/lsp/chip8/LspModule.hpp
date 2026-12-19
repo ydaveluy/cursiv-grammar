@@ -1,7 +1,7 @@
 #pragma once
 
-#include "cursiv/services/SharedCoreServices.hpp"
 #include "chip8/LspServices.hpp"
+#include "cursiv/services/SharedCoreServices.hpp"
 
 namespace chip8 {
 

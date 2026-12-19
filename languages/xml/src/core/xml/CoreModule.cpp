@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "xml/CoreServices.hpp"
-#include "xml/validation/XmlValidator.hpp"
 #include "xml/generated/Xml/Module.hpp"
+#include "xml/validation/XmlValidator.hpp"
 
 namespace xml {
 

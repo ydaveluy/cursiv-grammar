@@ -10,8 +10,7 @@ struct Fasta : cursiv::GrammarSpec {
   static constexpr auto line_end = ref<EOL> | eof;
 
   struct TEXT : terminal<some(cr<R"(^\r\n)">)> {};
-  struct SEQUENCELINE
-      : terminal<cr<R"(^>;\r\n)"> + many(cr<R"(^\r\n)">)> {};
+  struct SEQUENCELINE : terminal<cr<R"(^>;\r\n)"> + many(cr<R"(^\r\n)">)> {};
 
   struct DescriptionLine
       : rule<lit<">"> + option(assign<&ast::DescriptionLine::text>(ref<TEXT>)) +
@@ -21,23 +20,20 @@ struct Fasta : cursiv::GrammarSpec {
       : rule<assign<&ast::SequenceLine::text>(ref<SEQUENCELINE>) + line_end> {};
 
   struct CommentLine
-      : rule<lit<";"> +
-             option(assign<&ast::CommentLine::text>(ref<TEXT>)) +
+      : rule<lit<";"> + option(assign<&ast::CommentLine::text>(ref<TEXT>)) +
              line_end> {};
 
   struct BlankLine : rule<create<ast::BlankLine> + ref<EOL>> {};
   static constexpr auto BodyLine =
       ref<SequenceLine> | ref<CommentLine> | ref<BlankLine>;
 
-  struct Record
-      : rule<assign<&ast::Record::description>(ref<DescriptionLine>) +
-             many(append<&ast::Record::body>(BodyLine))> {};
+  struct Record : rule<assign<&ast::Record::description>(ref<DescriptionLine>) +
+                       many(append<&ast::Record::body>(BodyLine))> {};
 
-  struct Document
-      : rule<many(append<&ast::Document::preamble>(BodyLine)) +
-             many(append<&ast::Document::records>(ref<Record>))> {};
+  struct Document : rule<many(append<&ast::Document::preamble>(BodyLine)) +
+                         many(append<&ast::Document::records>(ref<Record>))> {};
 
   using entry = Document;
 };
 
-} // namespace fasta
+}  // namespace fasta

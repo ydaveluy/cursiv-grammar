@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "oncrpc/CoreServices.hpp"
-#include "oncrpc/validation/OncrpcValidator.hpp"
 #include "oncrpc/generated/Oncrpc/Module.hpp"
+#include "oncrpc/validation/OncrpcValidator.hpp"
 
 namespace oncrpc {
 

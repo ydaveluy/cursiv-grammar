@@ -25,11 +25,11 @@ struct SuperExpr : cursiv::Extends<Expr> {};
 
 // The literal property word is retained for source tooling.
 struct NewTargetExpr : cursiv::Extends<Expr> {
-  Expr *property;
+  Expr* property;
 };
 
 struct ImportMetaExpr : cursiv::Extends<Expr> {
-  Expr *property;
+  Expr* property;
 };
 
 struct NullLit : cursiv::Extends<Expr> {};
@@ -49,33 +49,33 @@ struct BigIntLit : cursiv::Extends<Expr> {
 };
 
 struct StringLit : cursiv::Extends<Expr> {
-  string_view text; // quotes included, escapes raw
+  string_view text;  // quotes included, escapes raw
 };
 
 struct RegexLit : cursiv::Extends<Expr> {
-  string_view text; // slashes and flags included
+  string_view text;  // slashes and flags included
 };
 
 // Untagged when `tag` is null. Quasis preserve escape spelling and normalize
 // physical CR/CRLF to LF, as the ECMAScript raw template value does.
 // `quasis.size() == expressions.size() + 1`.
 struct TemplateLit : cursiv::Extends<Expr> {
-  Expr *tag;
+  Expr* tag;
   vector<string> quasis;
-  vector<Expr *> expressions;
+  vector<Expr*> expressions;
 };
 
 // `...x`: an array/argument element, never a property (an object spread
 // sets `Prop::key` to null instead).
 struct Spread : cursiv::Extends<Expr> {
-  Expr *argument;
+  Expr* argument;
 };
 
 struct ArraySlot : cursiv::Extends<cursiv::AstNode> {
-  Expr *value; // null is an elision
+  Expr* value;  // null is an elision
 };
 struct ArrayLit : cursiv::Extends<Expr> {
-  vector<ArraySlot *> elements;
+  vector<ArraySlot*> elements;
 };
 
 struct Prop : cursiv::Extends<cursiv::AstNode> {
@@ -85,19 +85,19 @@ struct Prop : cursiv::Extends<cursiv::AstNode> {
   boolean isMethod;
   boolean isAsync;
   boolean isGenerator;
-  Expr *key; // null for spread, shorthand and shorthand with a default
-  Expr
-      *value; // FunctionExpr* for get/set/method; the argument when key is null
+  Expr* key;  // null for spread, shorthand and shorthand with a default
+  Expr*
+      value;  // FunctionExpr* for get/set/method; the argument when key is null
 };
 
 struct ObjectLit : cursiv::Extends<Expr> {
-  vector<Prop *> properties;
+  vector<Prop*> properties;
 };
 
 struct Param : cursiv::Extends<cursiv::AstNode> {
   boolean rest;
-  Expr *pattern; // Ident, ArrayLit or ObjectLit
-  Expr *defaultValue;
+  Expr* pattern;  // Ident, ArrayLit or ObjectLit
+  Expr* defaultValue;
 };
 
 struct BlockStmt;
@@ -105,24 +105,24 @@ struct BlockStmt;
 struct FunctionExpr : cursiv::Extends<Expr> {
   boolean isAsync;
   boolean isGenerator;
-  string name; // empty when anonymous
-  vector<Param *> params;
-  BlockStmt *body;
+  string name;  // empty when anonymous
+  vector<Param*> params;
+  BlockStmt* body;
 };
 
 struct ArrowFunctionExpr : cursiv::Extends<Expr> {
   boolean isAsync;
-  vector<Param *> params;
-  BlockStmt *block; // exactly one of block/exprBody is set
-  Expr *exprBody;
+  vector<Param*> params;
+  BlockStmt* block;  // exactly one of block/exprBody is set
+  Expr* exprBody;
 };
 
 struct ClassMember;
 
 struct ClassExpr : cursiv::Extends<Expr> {
-  string name; // empty when anonymous
-  Expr *superClass;
-  vector<ClassMember *> members;
+  string name;  // empty when anonymous
+  Expr* superClass;
+  vector<ClassMember*> members;
 };
 
 // One member, tagged rather than subclassed: a tool asks `isGetter`/
@@ -136,26 +136,26 @@ struct ClassMember : cursiv::Extends<cursiv::AstNode> {
   boolean isAsync;
   boolean isGenerator;
   boolean computed;
-  Expr *key; // null for a static block
-  Expr
-      *value; // FunctionExpr* for a method/getter/setter; a field's initializer
-  BlockStmt *staticBlock;
+  Expr* key;  // null for a static block
+  Expr*
+      value;  // FunctionExpr* for a method/getter/setter; a field's initializer
+  BlockStmt* staticBlock;
 };
 
 struct NewExpr : cursiv::Extends<Expr> {
-  Expr *callee;
-  vector<Expr *> args; // `new X` and `new X()` are both an empty list
+  Expr* callee;
+  vector<Expr*> args;  // `new X` and `new X()` are both an empty list
 };
 
 struct CallExpr : cursiv::Extends<Expr> {
-  Expr *callee;
-  vector<Expr *> args;
+  Expr* callee;
+  vector<Expr*> args;
   boolean optional;
 };
 
 struct MemberExpr : cursiv::Extends<Expr> {
-  Expr *object;
-  Expr *property; // Ident* unless computed; its name keeps a leading '#'
+  Expr* object;
+  Expr* property;  // Ident* unless computed; its name keeps a leading '#'
   boolean computed;
   boolean optional;
 };
@@ -165,49 +165,49 @@ struct MemberExpr : cursiv::Extends<Expr> {
 // matched token but not tag a whole alternative for free.
 struct PrefixUpdateExpr : cursiv::Extends<Expr> {
   string_view op;
-  Expr *operand;
+  Expr* operand;
 };
 
 struct PostfixUpdateExpr : cursiv::Extends<Expr> {
   string_view op;
-  Expr *operand;
+  Expr* operand;
 };
 
 struct UnaryExpr : cursiv::Extends<Expr> {
   string_view op;
-  Expr *operand;
+  Expr* operand;
 };
 
 struct AwaitExpr : cursiv::Extends<Expr> {
-  Expr *operand;
+  Expr* operand;
 };
 
 struct YieldExpr : cursiv::Extends<Expr> {
-  boolean delegate; // yield*
-  Expr *argument;
+  boolean delegate;  // yield*
+  Expr* argument;
 };
 
 struct BinaryExpr : cursiv::Extends<Expr> {
-  Expr *left;
+  Expr* left;
   string_view op;
-  Expr *right;
+  Expr* right;
 };
 
 struct ConditionalExpr : cursiv::Extends<Expr> {
-  Expr *test;
-  Expr *consequent;
-  Expr *alternate;
+  Expr* test;
+  Expr* consequent;
+  Expr* alternate;
 };
 
 struct AssignExpr : cursiv::Extends<Expr> {
-  Expr *target;
+  Expr* target;
   string_view op;
-  Expr *value;
+  Expr* value;
 };
 
 struct ImportCallExpr : cursiv::Extends<Expr> {
-  Expr *source;
-  Expr *options;
+  Expr* source;
+  Expr* options;
 };
 
 // -- Statements ----
@@ -215,60 +215,60 @@ struct ImportCallExpr : cursiv::Extends<Expr> {
 struct EmptyStmt : cursiv::Extends<Stmt> {};
 
 struct BlockStmt : cursiv::Extends<Stmt> {
-  vector<Stmt *> body;
+  vector<Stmt*> body;
 };
 
 struct ExprStmt : cursiv::Extends<Stmt> {
-  Expr *expression;
+  Expr* expression;
 };
 
 struct Declarator : cursiv::Extends<cursiv::AstNode> {
-  Expr *id; // Ident, ArrayLit or ObjectLit
-  Expr *init;
+  Expr* id;  // Ident, ArrayLit or ObjectLit
+  Expr* init;
 };
 
 struct VarDecl : cursiv::Extends<Stmt> {
-  string_view kind; // "var" | "let" | "const"
-  vector<Declarator *> declarations;
+  string_view kind;  // "var" | "let" | "const"
+  vector<Declarator*> declarations;
 };
 
 struct IfStmt : cursiv::Extends<Stmt> {
-  Expr *test;
-  Stmt *consequent;
-  Stmt *alternate;
+  Expr* test;
+  Stmt* consequent;
+  Stmt* alternate;
 };
 
 struct DoWhileStmt : cursiv::Extends<Stmt> {
-  Stmt *body;
-  Expr *test;
+  Stmt* body;
+  Expr* test;
 };
 
 struct WhileStmt : cursiv::Extends<Stmt> {
-  Expr *test;
-  Stmt *body;
+  Expr* test;
+  Stmt* body;
 };
 
 struct ForStmt : cursiv::Extends<Stmt> {
-  VarDecl *initDecl;
-  Expr *initExpr;
-  Expr *test;
-  Expr *update;
-  Stmt *body;
+  VarDecl* initDecl;
+  Expr* initExpr;
+  Expr* test;
+  Expr* update;
+  Stmt* body;
 };
 
 struct ForInStmt : cursiv::Extends<Stmt> {
-  VarDecl *leftDecl;
-  Expr *leftExpr;
-  Expr *right;
-  Stmt *body;
+  VarDecl* leftDecl;
+  Expr* leftExpr;
+  Expr* right;
+  Stmt* body;
 };
 
 struct ForOfStmt : cursiv::Extends<Stmt> {
   boolean isAwait;
-  VarDecl *leftDecl;
-  Expr *leftExpr;
-  Expr *right;
-  Stmt *body;
+  VarDecl* leftDecl;
+  Expr* leftExpr;
+  Expr* right;
+  Stmt* body;
 };
 
 struct ContinueStmt : cursiv::Extends<Stmt> {
@@ -280,42 +280,42 @@ struct BreakStmt : cursiv::Extends<Stmt> {
 };
 
 struct ReturnStmt : cursiv::Extends<Stmt> {
-  Expr *argument;
+  Expr* argument;
 };
 
 struct ThrowStmt : cursiv::Extends<Stmt> {
-  Expr *argument;
+  Expr* argument;
 };
 
 struct LabeledStmt : cursiv::Extends<Stmt> {
   string_view label;
-  Stmt *body;
+  Stmt* body;
 };
 
 struct WithStmt : cursiv::Extends<Stmt> {
-  Expr *object;
-  Stmt *body;
+  Expr* object;
+  Stmt* body;
 };
 
 struct SwitchCase : cursiv::Extends<cursiv::AstNode> {
-  Expr *test; // null for `default`
-  vector<Stmt *> consequent;
+  Expr* test;  // null for `default`
+  vector<Stmt*> consequent;
 };
 
 struct SwitchStmt : cursiv::Extends<Stmt> {
-  Expr *discriminant;
-  vector<SwitchCase *> cases;
+  Expr* discriminant;
+  vector<SwitchCase*> cases;
 };
 
 struct CatchClause : cursiv::Extends<cursiv::AstNode> {
-  Expr *param; // null: catch with no binding
-  BlockStmt *body;
+  Expr* param;  // null: catch with no binding
+  BlockStmt* body;
 };
 
 struct TryStmt : cursiv::Extends<Stmt> {
-  BlockStmt *block;
-  CatchClause *handler;
-  BlockStmt *finalizer;
+  BlockStmt* block;
+  CatchClause* handler;
+  BlockStmt* finalizer;
 };
 
 struct DebuggerStmt : cursiv::Extends<Stmt> {};
@@ -324,14 +324,14 @@ struct FunctionDecl : cursiv::Extends<Stmt> {
   boolean isAsync;
   boolean isGenerator;
   string name;
-  vector<Param *> params;
-  BlockStmt *body;
+  vector<Param*> params;
+  BlockStmt* body;
 };
 
 struct ClassDecl : cursiv::Extends<Stmt> {
   string name;
-  Expr *superClass;
-  vector<ClassMember *> members;
+  Expr* superClass;
+  vector<ClassMember*> members;
 };
 
 // The default specifier and a namespace specifier both leave `imported`
@@ -349,9 +349,9 @@ struct ImportAttribute : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct ImportStmt : cursiv::Extends<Stmt> {
-  vector<ImportSpecifier *> specifiers;
+  vector<ImportSpecifier*> specifiers;
   string_view source;
-  vector<ImportAttribute *> attributes;
+  vector<ImportAttribute*> attributes;
 };
 
 struct ExportSpecifier : cursiv::Extends<cursiv::AstNode> {
@@ -361,17 +361,17 @@ struct ExportSpecifier : cursiv::Extends<cursiv::AstNode> {
 
 struct ExportStmt : cursiv::Extends<Stmt> {
   boolean isDefault;
-  boolean isNamespace; // export * from "..."
-  vector<ExportSpecifier *> specifiers;
-  Stmt *declaration;  // export <VarDecl|FunctionDecl|ClassDecl>
-  Expr *defaultExpr;  // export default <expr>
-  string_view source; // re-export "from" clause, empty otherwise
-  vector<ImportAttribute *> attributes;
+  boolean isNamespace;  // export * from "..."
+  vector<ExportSpecifier*> specifiers;
+  Stmt* declaration;   // export <VarDecl|FunctionDecl|ClassDecl>
+  Expr* defaultExpr;   // export default <expr>
+  string_view source;  // re-export "from" clause, empty otherwise
+  vector<ImportAttribute*> attributes;
 };
 
 struct Program : cursiv::Extends<cursiv::AstNode> {
-  string_view hashbang; // empty when absent
-  vector<Stmt *> body;
+  string_view hashbang;  // empty when absent
+  vector<Stmt*> body;
 };
 
-} // namespace javascript::ast
+}  // namespace javascript::ast

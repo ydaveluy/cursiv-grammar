@@ -5,7 +5,6 @@
 #include "wat/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      wat::WatSharedServices>(
+  return cursiv::runLanguageServerMain<wat::WatSharedServices>(
       argc, argv, "wat-lsp", &wat::register_lsp_services);
 }

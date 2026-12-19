@@ -9,7 +9,7 @@
 namespace vaxscan {
 
 struct VaxscanSharedServices : VaxscanSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                               cursiv::SharedLspServices {};
 
 struct VaxscanServices final
     : cursiv::LspServicesFor<VaxscanCoreServices, VaxscanSharedServices> {

@@ -8,8 +8,8 @@
 
 namespace fasta {
 
-void FastaValidator::checkSequence(
-    const ast::SequenceLine& line, cursiv::ValidationAcceptor& accept) const {
+void FastaValidator::checkSequence(const ast::SequenceLine& line,
+                                   cursiv::ValidationAcceptor& accept) const {
   if (!cursiv::ast_cast<ast::Record>(line.parent)) return;
   for (unsigned char c : line.text)
     if (c >= 0x80) {
@@ -22,10 +22,8 @@ void FastaValidator::checkSequence(
 void register_validation_checks(FastaCoreServices& services) {
   using V = FastaValidator;
   services.validator = std::make_unique<const V>(services);
-  const V& validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-          &V::checkSequence>(validator)});
+  services.validationRegistry->registerChecks<&V::checkSequence>(
+      *services.validator);
 }
 
 }  // namespace fasta

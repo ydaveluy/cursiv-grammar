@@ -35,18 +35,17 @@ struct Blueprint : cursiv::GrammarSpec {
 
   struct Variable : rule<assign<&ast::Variable::name>(ref<IDENT>)> {};
 
-  static constexpr auto value =
-      ref<BOOLEAN> | ref<Select> | ref<Variable> | ref<Integer> |
-      ref<String> | ref<ListValue> | ref<MapValue>;
+  static constexpr auto value = ref<BOOLEAN> | ref<Select> | ref<Variable> |
+                                ref<Integer> | ref<String> | ref<ListValue> |
+                                ref<MapValue>;
 
-  struct Expression
-      : rule<append<&ast::Expr::terms>(value) +
-             many(lit<"+"> + append<&ast::Expr::terms>(value))> {};
+  struct Expression : rule<append<&ast::Expr::terms>(value) +
+                           many(lit<"+"> + append<&ast::Expr::terms>(value))> {
+  };
 
   struct ListValue
       : rule<lit<"["> +
-             many(append<&ast::ListValue::items>(ref<Expression>),
-                  lit<",">) +
+             many(append<&ast::ListValue::items>(ref<Expression>), lit<",">) +
              option(flag<&ast::ListValue::trailingComma>(lit<",">)) +
              lit<"]">> {};
 
@@ -57,8 +56,7 @@ struct Blueprint : cursiv::GrammarSpec {
 
   struct MapValue
       : rule<lit<"{"> +
-             many(append<&ast::MapValue::properties>(ref<Property>),
-                  lit<",">) +
+             many(append<&ast::MapValue::properties>(ref<Property>), lit<",">) +
              option(flag<&ast::MapValue::trailingComma>(lit<",">)) + lit<"}">> {
   };
 
@@ -73,12 +71,11 @@ struct Blueprint : cursiv::GrammarSpec {
              option(lit<"@"> + assign<&ast::AnyPattern::binding>(ref<IDENT>))> {
   };
 
-  struct DefaultPattern
-      : rule<create<ast::DefaultPattern> + kw<"default">> {};
+  struct DefaultPattern : rule<create<ast::DefaultPattern> + kw<"default">> {};
 
-  static constexpr auto selectOnePattern =
-      ref<AnyPattern> | ref<DefaultPattern> | ref<BOOLEAN> |
-      ref<Integer> | ref<String>;
+  static constexpr auto selectOnePattern = ref<AnyPattern> |
+                                           ref<DefaultPattern> | ref<BOOLEAN> |
+                                           ref<Integer> | ref<String>;
 
   struct SelectCase
       : rule<(append<&ast::SelectCase::patterns>(selectOnePattern) |
@@ -87,36 +84,31 @@ struct Blueprint : cursiv::GrammarSpec {
                     lit<",">) +
                option(lit<",">) + lit<")">)) +
              lit<":"> +
-             (kw<"unset"> |
-              assign<&ast::SelectCase::value>(ref<Expression>)) +
+             (kw<"unset"> | assign<&ast::SelectCase::value>(ref<Expression>)) +
              option(flag<&ast::SelectCase::comma>(lit<",">))> {};
 
-  struct Select
-      : rule<kw<"select"> + lit<"("> +
-             (append<&ast::Select::conditions>(ref<Condition>) |
-              (flag<&ast::Select::tuple>(lit<"(">) +
-               some(append<&ast::Select::conditions>(ref<Condition>),
-                    lit<",">) +
-               option(lit<",">) + lit<")">)) +
-             lit<","> + lit<"{"> +
-             many(append<&ast::Select::cases>(ref<SelectCase>)) + lit<"}"> +
-             lit<")">> {};
+  struct Select : rule<kw<"select"> + lit<"("> +
+                       (append<&ast::Select::conditions>(ref<Condition>) |
+                        (flag<&ast::Select::tuple>(lit<"(">) +
+                         some(append<&ast::Select::conditions>(ref<Condition>),
+                              lit<",">) +
+                         option(lit<",">) + lit<")">)) +
+                       lit<","> + lit<"{"> +
+                       many(append<&ast::Select::cases>(ref<SelectCase>)) +
+                       lit<"}"> + lit<")">> {};
 
   struct Assignment
       : rule<assign<&ast::Assignment::name>(ref<IDENT>) +
              (flag<&ast::Assignment::append>(lit<"+"> + lit<"=">) |
-              lit<"=">)+assign<&ast::Assignment::value>(ref<Expression>)> {
-  };
+              lit<"=">)+assign<&ast::Assignment::value>(ref<Expression>)> {};
 
   struct Module
       : rule<assign<&ast::Module::type>(ref<IDENT>) +
              ((lit<"{"> +
-               many(append<&ast::Module::properties>(ref<Property>),
-                    lit<",">) +
+               many(append<&ast::Module::properties>(ref<Property>), lit<",">) +
                option(flag<&ast::Module::trailingComma>(lit<",">)) + lit<"}">) |
               (flag<&ast::Module::parenthesized>(lit<"(">) +
-               many(append<&ast::Module::properties>(ref<Property>),
-                    lit<",">) +
+               many(append<&ast::Module::properties>(ref<Property>), lit<",">) +
                option(flag<&ast::Module::trailingComma>(lit<",">)) +
                lit<")">))> {};
 
@@ -130,4 +122,4 @@ struct Blueprint : cursiv::GrammarSpec {
   using hidden = list<SL_COMMENT, ML_COMMENT>;
 };
 
-} // namespace blueprint
+}  // namespace blueprint

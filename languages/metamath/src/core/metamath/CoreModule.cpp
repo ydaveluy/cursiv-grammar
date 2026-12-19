@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "metamath/CoreServices.hpp"
-#include "metamath/validation/MetamathValidator.hpp"
 #include "metamath/generated/Metamath/Module.hpp"
+#include "metamath/validation/MetamathValidator.hpp"
 
 namespace metamath {
 

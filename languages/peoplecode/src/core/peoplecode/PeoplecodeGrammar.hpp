@@ -17,7 +17,9 @@ inline constexpr auto unquote = [](std::string_view text) {
   out.reserve(body.size());
   for (std::size_t i = 0; i < body.size(); ++i) {
     out += body[i];
-    if (body[i] == text.front() && i + 1 < body.size() && body[i + 1] == text.front()) ++i;
+    if (body[i] == text.front() && i + 1 < body.size() &&
+        body[i + 1] == text.front())
+      ++i;
   }
   return out;
 };
@@ -50,8 +52,8 @@ struct Peoplecode : cursiv::GrammarSpec {
   struct DOC_COMMENT
       : terminal<through(lit<"/+">, lit<"+/">) + option(lit<";">)> {};
   struct REM_COMMENT
-      : terminal<many(cr<R"( \t\r\n)">) + ikw<"rem"> +
-                 some(cr<R"( \t\r\n)">) + many(cr<"^;">) + lit<";">> {};
+      : terminal<many(cr<R"( \t\r\n)">) + ikw<"rem"> + some(cr<R"( \t\r\n)">) +
+                 many(cr<"^;">) + lit<";">> {};
 
   static constexpr auto IdBody = cr<"a-zA-Z"> + many(cr<"0-9a-zA-Z_#">);
   struct GENERIC_ID : terminal<IdBody> {};
@@ -61,7 +63,7 @@ struct Peoplecode : cursiv::GrammarSpec {
   static constexpr auto IntBody = some(d);
   struct IntegerLiteral : terminal<as<std::int64_t>(IntBody)> {};
   struct DecimalLiteral : terminal<as<double>((IntBody + lit<"."> + some(d)) |
-                                   (lit<"."> + some(d)))> {};
+                                              (lit<"."> + some(d)))> {};
   struct StringLiteral
       : terminal<as<unquote>(
             (lit<"\""> + many(lit<"\"\""> | cr<R"(^"\r\n)">) + lit<"\"">) |
@@ -78,22 +80,19 @@ struct Peoplecode : cursiv::GrammarSpec {
       : rule<ref<GENERIC_ID> + many(lit<":"> + ref<GENERIC_ID>)> {};
 
   struct VarType;
-  struct VarType
-      : rule<as<type_text>(ref<GENERIC_ID> +
-             (some(lit<":"> + ref<GENERIC_ID>) |
-              option(ikw<"of"> + ref<VarType>)))> {};
+  struct VarType : rule<as<type_text>(ref<GENERIC_ID> +
+                                      (some(lit<":"> + ref<GENERIC_ID>) |
+                                       option(ikw<"of"> + ref<VarType>)))> {};
 
   struct AppClassImport
       : rule<create<ast::ImportStmt>(
             ikw<"import"> +
-            ((assign<&ast::ImportStmt::target>(ref<AppPkgPrefix>) +
-              lit<":"> +
+            ((assign<&ast::ImportStmt::target>(ref<AppPkgPrefix>) + lit<":"> +
               flag<&ast::ImportStmt::wildcard>(lit<"*">)) |
              assign<&ast::ImportStmt::target>(ref<AppClassPath>)))> {};
 
   struct EventKw : rule<ikw<"FieldFormula"> | ikw<"FieldChange">> {};
-  struct RecDefnPath
-      : rule<ref<GENERIC_ID> + lit<"."> + ref<GENERIC_ID>> {};
+  struct RecDefnPath : rule<ref<GENERIC_ID> + lit<"."> + ref<GENERIC_ID>> {};
   struct ExtFuncImport
       : rule<create<ast::DeclareFuncStmt>(
             ikw<"Declare"> + ikw<"Function"> +
@@ -106,20 +105,18 @@ struct Peoplecode : cursiv::GrammarSpec {
 
   struct Param
       : rule<assign<&ast::Param::name>(ref<VAR_ID>) +
-             option(ikw<"As"> +
-                    assign<&ast::Param::varType>(ref<VarType>))> {};
+             option(ikw<"As"> + assign<&ast::Param::varType>(ref<VarType>))> {};
 
   template <auto Member>
   static constexpr auto ParamListOf =
-      lit<"("> + many(append<Member>(ref<Param>), lit<",">) +
-      lit<")">;
+      lit<"("> + many(append<Member>(ref<Param>), lit<",">) + lit<")">;
 
   struct MethodDecl
       : rule<create<ast::MethodDecl>(
             ikw<"method"> + assign<&ast::MethodDecl::name>(ref<GENERIC_ID>) +
             ParamListOf<&ast::MethodDecl::params> +
-            option(ikw<"Returns"> + assign<&ast::MethodDecl::returnType>(
-                                        ref<VarType>)))> {};
+            option(ikw<"Returns"> +
+                   assign<&ast::MethodDecl::returnType>(ref<VarType>)))> {};
 
   struct ConstantDecl
       : rule<create<ast::ConstantDecl>(
@@ -133,21 +130,18 @@ struct Peoplecode : cursiv::GrammarSpec {
             assign<&ast::PropertyDecl::name>(ref<GENERIC_ID>) +
             option(flag<&ast::PropertyDecl::hasGet>(ikw<"get">)) +
             option(flag<&ast::PropertyDecl::hasSet>(ikw<"set">)) +
-            option(flag<&ast::PropertyDecl::readonly>(
-                ikw<"readonly">)))> {};
+            option(flag<&ast::PropertyDecl::readonly>(ikw<"readonly">)))> {};
 
   struct InstanceDecl
       : rule<create<ast::InstanceDecl>(
             ikw<"instance"> +
             assign<&ast::InstanceDecl::varType>(ref<VarType>) +
-            some(append<&ast::InstanceDecl::names>(ref<VAR_ID>),
-                 lit<",">))> {};
+            some(append<&ast::InstanceDecl::names>(ref<VAR_ID>), lit<",">))> {};
 
-  static constexpr auto ClassMembers =
-      some(append<&ast::ClassBlock::members>(
-               ref<MethodDecl> | ref<ConstantDecl> | ref<PropertyDecl> |
-               ref<InstanceDecl>) +
-           many(lit<";">));
+  static constexpr auto ClassMembers = some(
+      append<&ast::ClassBlock::members>(ref<MethodDecl> | ref<ConstantDecl> |
+                                        ref<PropertyDecl> | ref<InstanceDecl>) +
+      many(lit<";">));
 
   struct ClassBlock
       : rule<create<ast::ClassBlock>(
@@ -156,15 +150,15 @@ struct Peoplecode : cursiv::GrammarSpec {
 
   struct PrivateClassBlock
       : rule<create<ast::ClassBlock>(
-            flag<&ast::ClassBlock::isPrivate>(ikw<"private">) +
-            ClassMembers)> {};
+            flag<&ast::ClassBlock::isPrivate>(ikw<"private">) + ClassMembers)> {
+  };
 
   struct ClassDeclaration
       : rule<create<ast::ClassDecl>(
             ikw<"class"> + assign<&ast::ClassDecl::name>(ref<GENERIC_ID>) +
-            option(append<&ast::ClassDecl::blocks>(ref<ClassBlock>) +
-                   many(append<&ast::ClassDecl::blocks>(
-                       ref<PrivateClassBlock>))) +
+            option(
+                append<&ast::ClassDecl::blocks>(ref<ClassBlock>) +
+                many(append<&ast::ClassDecl::blocks>(ref<PrivateClassBlock>))) +
             ikw<"end-class">)> {};
 
   struct Stmt;
@@ -195,16 +189,16 @@ struct Peoplecode : cursiv::GrammarSpec {
             ikw<"Function"> +
             assign<&ast::FuncImplStmt::name>(ref<GENERIC_ID>) +
             option(ParamListOf<&ast::FuncImplStmt::params>) +
-            option(ikw<"Returns"> + assign<&ast::FuncImplStmt::returnType>(
-                                        ref<VarType>)) +
+            option(ikw<"Returns"> +
+                   assign<&ast::FuncImplStmt::returnType>(ref<VarType>)) +
             option(lit<";">) + StmtListOf<&ast::FuncImplStmt::body> +
             ikw<"End-Function">)> {};
 
   struct VarDeclarator
       : rule<create<ast::VarDeclarator>(
             assign<&ast::VarDeclarator::name>(ref<VAR_ID>) +
-            option(lit<"="> +
-                   assign<&ast::VarDeclarator::init>(ref<Expr>)))> {};
+            option(lit<"="> + assign<&ast::VarDeclarator::init>(ref<Expr>)))> {
+  };
 
   struct VarDeclaration
       : rule<create<ast::VarDeclStmt>(
@@ -227,8 +221,8 @@ struct Peoplecode : cursiv::GrammarSpec {
             assign<&ast::ForStmt::from>(ref<Expr>) + ikw<"To"> +
             assign<&ast::ForStmt::to>(ref<Expr>) +
             option(ikw<"Step"> + assign<&ast::ForStmt::step>(ref<Expr>)) +
-            option(lit<";">) +
-            StmtListOf<&ast::ForStmt::body> + ikw<"End-For">)> {};
+            option(lit<";">) + StmtListOf<&ast::ForStmt::body> +
+            ikw<"End-For">)> {};
 
   struct WhileStmt
       : rule<create<ast::WhileStmt>(
@@ -239,10 +233,10 @@ struct Peoplecode : cursiv::GrammarSpec {
   struct WhenBranch
       : rule<create<ast::WhenBranch>(
             ikw<"When"> +
-            option(assign<&ast::WhenBranch::op>(
-                as<std::string_view>(option(ikw<"Not">) +
-                    (lit<"!="> | lit<"<>"> | lit<"<="> | lit<">="> |
-                     lit<"="> | lit<"<"> | lit<">">)))) +
+            option(assign<&ast::WhenBranch::op>(as<std::string_view>(
+                option(ikw<"Not">) + (lit<"!="> | lit<"<>"> | lit<"<="> |
+                                      lit<">="> | lit<"="> | lit<"<"> |
+                                      lit<">">)))) +
             assign<&ast::WhenBranch::value>(ref<Expr>) + option(lit<";">) +
             StmtListOf<&ast::WhenBranch::body>)> {};
 
@@ -250,8 +244,7 @@ struct Peoplecode : cursiv::GrammarSpec {
       : rule<create<ast::EvaluateStmt>(
             ikw<"Evaluate"> + assign<&ast::EvaluateStmt::value>(ref<Expr>) +
             some(append<&ast::EvaluateStmt::branches>(ref<WhenBranch>)) +
-            option(flag<&ast::EvaluateStmt::hasOtherBranch>(
-                       ikw<"When-Other">) +
+            option(flag<&ast::EvaluateStmt::hasOtherBranch>(ikw<"When-Other">) +
                    StmtListOf<&ast::EvaluateStmt::otherBranch>) +
             ikw<"End-Evaluate">)> {};
 
@@ -268,38 +261,32 @@ struct Peoplecode : cursiv::GrammarSpec {
             assign<&ast::CreateExpr::className>(ref<AppClassPath> |
                                                 ref<GENERIC_ID>) +
             lit<"("> +
-            many(append<&ast::CreateExpr::args>(ref<Expr>),
-                        lit<",">) +
+            many(append<&ast::CreateExpr::args>(ref<Expr>), lit<",">) +
             lit<")">)> {};
 
-  struct IntLit
-      : rule<assign<&ast::IntLit::value>(ref<IntegerLiteral>)> {};
+  struct IntLit : rule<assign<&ast::IntLit::value>(ref<IntegerLiteral>)> {};
   struct DecimalLit
       : rule<assign<&ast::DecimalLit::value>(ref<DecimalLiteral>)> {};
-  struct StringLit
-      : rule<assign<&ast::StringLit::value>(ref<StringLiteral>)> {};
+  struct StringLit : rule<assign<&ast::StringLit::value>(ref<StringLiteral>)> {
+  };
   struct BoolLit
       : rule<create<ast::BoolLit> +
-             (flag<&ast::BoolLit::value>(ikw<"True">) |
-              ikw<"False">)> {};
+             (flag<&ast::BoolLit::value>(ikw<"True">) | ikw<"False">)> {};
   struct Literal
-      : rule<ref<DecimalLit> | ref<IntLit> | ref<StringLit> |
-             ref<BoolLit>> {};
+      : rule<ref<DecimalLit> | ref<IntLit> | ref<StringLit> | ref<BoolLit>> {};
 
   struct IdExpr : rule<assign<&ast::IdExpr::name>(ref<Id_>)> {};
 
   struct Atom
       : rule<(lit<"("> + ref<Expr> + lit<")">) |
              create<ast::DynamicRefExpr>(
-                 lit<"@"> +
-                 assign<&ast::DynamicRefExpr::operand>(ref<Atom>)) |
+                 lit<"@"> + assign<&ast::DynamicRefExpr::operand>(ref<Atom>)) |
              ref<Literal> | ref<IdExpr> | ref<CreateInvocation>> {};
 
   struct Postfix
       : rule<ref<Atom> +
              many(nest<ast::DotExpr, &ast::DotExpr::object>(
-                      lit<"."> +
-                      assign<&ast::DotExpr::name>(ref<Id_>)) |
+                      lit<"."> + assign<&ast::DotExpr::name>(ref<Id_>)) |
                   nest<ast::IndexExpr, &ast::IndexExpr::array>(
                       lit<"["> +
                       some(append<&ast::IndexExpr::indices>(ref<Expr>),
@@ -307,28 +294,29 @@ struct Peoplecode : cursiv::GrammarSpec {
                       lit<"]">) |
                   nest<ast::CallExpr, &ast::CallExpr::callee>(
                       lit<"("> +
-                      many(append<&ast::CallExpr::args>(ref<Expr>),
-                                  lit<",">) +
+                      many(append<&ast::CallExpr::args>(ref<Expr>), lit<",">) +
                       lit<")">))> {};
 
   struct Unary
       : rule<create<ast::NegateExpr>(
-                lit<"-"> +
-                assign<&ast::NegateExpr::operand>(ref<Unary>)) |
-             create<ast::NotExpr>(
-                 ikw<"Not"> + assign<&ast::NotExpr::operand>(ref<Unary>)) |
+                 lit<"-"> + assign<&ast::NegateExpr::operand>(ref<Unary>)) |
+             create<ast::NotExpr>(ikw<"Not"> +
+                                  assign<&ast::NotExpr::operand>(ref<Unary>)) |
              ref<Postfix>> {};
 
-
   static constexpr auto OpPower = as<ast::BinOp::power>(lit<"**">);
-  static constexpr auto OpMulDiv = as<ast::BinOp::multiply>(lit<"*">) | as<ast::BinOp::divide>(lit<"/">);
-  static constexpr auto OpAddSub = as<ast::BinOp::add>(lit<"+">) | as<ast::BinOp::subtract>(lit<"-">);
+  static constexpr auto OpMulDiv =
+      as<ast::BinOp::multiply>(lit<"*">) | as<ast::BinOp::divide>(lit<"/">);
+  static constexpr auto OpAddSub =
+      as<ast::BinOp::add>(lit<"+">) | as<ast::BinOp::subtract>(lit<"-">);
   static constexpr auto OpCompare =
       as<ast::BinOp::less>(ikw<"Not"> + lit<">=">) |
       as<ast::BinOp::greater>(ikw<"Not"> + lit<"<=">) |
       as<ast::BinOp::less_equal>(ikw<"Not"> + lit<">">) |
       as<ast::BinOp::greater_equal>(ikw<"Not"> + lit<"<">) |
-      as<ast::BinOp::less_equal>(lit<"<=">) | as<ast::BinOp::greater_equal>(lit<">=">) | as<ast::BinOp::less>(lit<"<">) | as<ast::BinOp::greater>(lit<">">);
+      as<ast::BinOp::less_equal>(lit<"<=">) |
+      as<ast::BinOp::greater_equal>(lit<">=">) |
+      as<ast::BinOp::less>(lit<"<">) | as<ast::BinOp::greater>(lit<">">);
   static constexpr auto OpEquality =
       as<ast::BinOp::equal>(ikw<"Not"> + (lit<"<>"> | lit<"!=">)) |
       as<ast::BinOp::not_equal>(ikw<"Not"> + lit<"=">) |
@@ -336,49 +324,43 @@ struct Peoplecode : cursiv::GrammarSpec {
       as<ast::BinOp::not_equal>(lit<"<>"> | lit<"!=">);
   static constexpr auto OpConcat = as<ast::BinOp::concat>(lit<"|">);
 
-  struct Expr
-      : infix<Unary, ast::BinaryExpr,
-              levels(left(OpPower), left(OpMulDiv),      //
-                     left(OpAddSub),      //
-                     left(OpCompare),     //
-                     left(OpEquality),    //
-                     right(as<ast::BinOp::logical_and>(ikw<"And">)),  //
-                     right(as<ast::BinOp::logical_or>(ikw<"Or">)),   //
-                     left(OpConcat))> {};
+  struct Expr : infix<Unary, ast::BinaryExpr,
+                      levels(left(OpPower), left(OpMulDiv),                   //
+                             left(OpAddSub),                                  //
+                             left(OpCompare),                                 //
+                             left(OpEquality),                                //
+                             right(as<ast::BinOp::logical_and>(ikw<"And">)),  //
+                             right(as<ast::BinOp::logical_or>(ikw<"Or">)),    //
+                             left(OpConcat))> {};
 
   struct Stmt
-      : rule<ref<AppClassImport> | ref<ExtFuncImport> |
-             ref<ClassDeclaration> | ref<MethodImpl> | ref<GetImpl> |
-             ref<SetImpl> | ref<FuncImpl> | ref<VarDeclaration> |
-             ref<IfStmt> | ref<ForStmt> | ref<WhileStmt> |
+      : rule<ref<AppClassImport> | ref<ExtFuncImport> | ref<ClassDeclaration> |
+             ref<MethodImpl> | ref<GetImpl> | ref<SetImpl> | ref<FuncImpl> |
+             ref<VarDeclaration> | ref<IfStmt> | ref<ForStmt> | ref<WhileStmt> |
              ref<EvaluateStmt> | ref<TryCatchStmt> |
              (create<ast::ExitStmt> + ikw<"Exit">) |
              (create<ast::BreakStmt> + ikw<"Break">) |
-             create<ast::ErrorStmt>(
-                 ikw<"Error"> + assign<&ast::ErrorStmt::value>(ref<Expr>)) |
+             create<ast::ErrorStmt>(ikw<"Error"> +
+                                    assign<&ast::ErrorStmt::value>(ref<Expr>)) |
              create<ast::WarningStmt>(
-                 ikw<"Warning"> +
-                 assign<&ast::WarningStmt::value>(ref<Expr>)) |
+                 ikw<"Warning"> + assign<&ast::WarningStmt::value>(ref<Expr>)) |
              create<ast::ReturnStmt>(
                  ikw<"Return"> +
                  option(assign<&ast::ReturnStmt::value>(ref<Expr>))) |
-             create<ast::ThrowStmt>(
-                 ikw<"throw"> + assign<&ast::ThrowStmt::value>(ref<Expr>)) |
+             create<ast::ThrowStmt>(ikw<"throw"> +
+                                    assign<&ast::ThrowStmt::value>(ref<Expr>)) |
              create<ast::AssignStmt>(
                  assign<&ast::AssignStmt::target>(ref<Postfix>) + lit<"="> +
                  assign<&ast::AssignStmt::value>(ref<Expr>)) |
-             create<ast::ExprStmt>(
-                 assign<&ast::ExprStmt::value>(ref<Expr>))> {};
+             create<ast::ExprStmt>(assign<&ast::ExprStmt::value>(ref<Expr>))> {
+  };
 
   struct Program
-      : rule<create<ast::Program>(
-            StmtListOf<&ast::Program::statements>)> {};
+      : rule<create<ast::Program>(StmtListOf<&ast::Program::statements>)> {};
 
   using entry = Program;
   using ignored = WS;
-  using hidden = list<BLOCK_COMMENT, ANGLE_COMMENT, DOC_COMMENT,
-                      REM_COMMENT>;
+  using hidden = list<BLOCK_COMMENT, ANGLE_COMMENT, DOC_COMMENT, REM_COMMENT>;
 };
 
 }  // namespace peoplecode
-

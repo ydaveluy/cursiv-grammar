@@ -5,7 +5,6 @@
 #include "trac/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      trac::TracSharedServices>(
+  return cursiv::runLanguageServerMain<trac::TracSharedServices>(
       argc, argv, "trac-lsp", &trac::register_lsp_services);
 }

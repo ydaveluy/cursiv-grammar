@@ -1,33 +1,35 @@
-#include "NativeCases.hpp"
-#include "NativeView.hpp"
-#include "cursiv/parser/Parser.hpp"
-#include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstReflection.hpp"
-#include "cursiv/ValidationHelper.hpp"
-#include "cursiv/ValidationResult.hpp"
-#include "rcs/CoreServices.hpp"
 #include <cstdio>
 #include <fstream>
 #include <iterator>
 #include <string>
 #include <unordered_set>
 
+#include "NativeCases.hpp"
+#include "NativeView.hpp"
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/ValidationResult.hpp"
+#include "cursiv/parser/Parser.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
+#include "cursiv/syntax-tree/AstReflection.hpp"
+#include "rcs/CoreServices.hpp"
+
 int main() {
   const auto language =
       cursiv::createLanguage<rcs::RcsCoreServices, rcs::RcsSharedCoreServices,
-                              rcs::install_core_module>();
+                             rcs::install_core_module>();
   unsigned equal = 0;
-  for (const auto &c : nativeCases) {
-    auto fail = [&](const char *message) {
+  for (const auto& c : nativeCases) {
+    auto fail = [&](const char* message) {
       std::fprintf(stderr, "%s: %s\n", std::string(c.name).c_str(), message);
       return 1;
     };
-    std::ifstream in(std::string(CURSIV_TEST_DIR) + "/native-cases/" +
-                         std::string(c.file),
-                     std::ios::binary);
+    std::ifstream in(
+        std::string(CURSIV_TEST_DIR) + "/native-cases/" + std::string(c.file),
+        std::ios::binary);
     std::string source((std::istreambuf_iterator<char>(in)), {});
-    const auto result = language.language.parser->parse(source);
-    const auto *file = cursiv::ast_cast<rcs::ast::File>(result.value);
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto* file = cursiv::ast_cast<rcs::ast::File>(result.value);
     if (!file || !result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty() || result.cst().text() != source)
       return fail("parse/source");
@@ -47,7 +49,7 @@ int main() {
          validation.diagnostics[0].range.end > source.size()))
       return fail("runtime code/range");
     if (c.name.starts_with("unknown-")) {
-      const rcs::ast::NewPhrase *phrase =
+      const rcs::ast::NewPhrase* phrase =
           c.name == "unknown-admin"   ? file->admin->newphrases[0]
           : c.name == "unknown-delta" ? file->deltas[0]->newphrases[0]
                                       : file->deltatexts[0]->newphrases[0];
@@ -57,14 +59,14 @@ int main() {
         return fail("extension string, number and colon fields");
     }
     bool owned = file->parent == nullptr;
-    std::unordered_set<const cursiv::AstNode *> seen;
-    auto walk = [&](auto &&self, const cursiv::AstNode &n) -> void {
+    std::unordered_set<const cursiv::AstNode*> seen;
+    auto walk = [&](auto&& self, const cursiv::AstNode& n) -> void {
       if (!seen.insert(&n).second) {
         owned = false;
         return;
       }
       language.language.astReflection->visitProperties(
-          n, [&](std::string_view, std::uint32_t, cursiv::AstNode &child) {
+          n, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
             owned &= child.parent == &n &&
                      result.cst().contains(n.cstNodeId, child.cstNodeId);
             self(self, child);

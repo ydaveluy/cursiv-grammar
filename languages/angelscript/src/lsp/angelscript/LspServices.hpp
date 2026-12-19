@@ -2,17 +2,18 @@
 // the editor services. To add an editor service, declare it here.
 #pragma once
 
+#include "angelscript/CoreServices.hpp"
 #include "cursiv/services/LspServicesFor.hpp"
 #include "cursiv/services/SharedLspServices.hpp"
-#include "angelscript/CoreServices.hpp"
 
 namespace angelscript {
 
 struct AngelscriptSharedServices : AngelscriptSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                   cursiv::SharedLspServices {};
 
 struct AngelscriptServices final
-    : cursiv::LspServicesFor<AngelscriptCoreServices, AngelscriptSharedServices> {
+    : cursiv::LspServicesFor<AngelscriptCoreServices,
+                             AngelscriptSharedServices> {
   using LspServicesFor::LspServicesFor;
 };
 

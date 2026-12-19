@@ -82,14 +82,9 @@ void PascalValidator::checkExpressionStatement(
 void register_validation_checks(PascalCoreServices& services) {
   services.validator = std::make_unique<const PascalValidator>(services);
   using V = PascalValidator;
-  const auto& validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkString>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkAssignment>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &V::checkExpressionStatement>(validator)});
+  services.validationRegistry->registerChecks<
+      &V::checkString, &V::checkAssignment, &V::checkExpressionStatement>(
+      *services.validator);
 }
 
 }  // namespace pascal

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "php/CoreServices.hpp"
-#include "php/validation/PhpValidator.hpp"
 #include "php/generated/Php/Module.hpp"
+#include "php/validation/PhpValidator.hpp"
 
 namespace php {
 

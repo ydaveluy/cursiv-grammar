@@ -8,8 +8,7 @@
 
 namespace url {
 
-struct UrlSharedServices : UrlSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct UrlSharedServices : UrlSharedCoreServices, cursiv::SharedLspServices {};
 
 struct UrlServices final
     : cursiv::LspServicesFor<UrlCoreServices, UrlSharedServices> {

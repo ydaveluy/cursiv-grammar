@@ -5,7 +5,6 @@
 #include "spass/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      spass::SpassSharedServices>(
+  return cursiv::runLanguageServerMain<spass::SpassSharedServices>(
       argc, argv, "spass-lsp", &spass::register_lsp_services);
 }

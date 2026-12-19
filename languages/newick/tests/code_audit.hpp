@@ -13,8 +13,8 @@ namespace code_audit {
 namespace ast = newick::ast;
 inline bool run() {
   auto language = cursiv::createLanguage<newick::NewickCoreServices,
-                                          newick::NewickSharedCoreServices,
-                                          newick::install_core_module>();
+                                         newick::NewickSharedCoreServices,
+                                         newick::install_core_module>();
   bool ok = true;
   auto check = [&](bool b, const char* s) {
     if (!b) {
@@ -34,7 +34,7 @@ inline bool run() {
     walk(root);
   };
   const auto parse = [&](std::string_view source) {
-    auto r = language.language.parser->parse(source);
+    auto r = language.language.parser->parse(source, cursiv::kNoCancel);
     check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
           "clean parse");
     visit(r.valueAs<ast::Clade>(), [&](const auto& n) {
@@ -114,7 +114,7 @@ inline bool run() {
       "(A:abc,B:1e+,C:'',D:'nan(payload)',E:0x10,F:1__0);";
   cursiv::Document doc(
       cursiv::TextDocument::create("memory:newick", "newick", 0, invalid));
-  doc.parseResult = language.language.parser->parse(invalid);
+  doc.parseResult = language.language.parser->parse(invalid, cursiv::kNoCancel);
   check(doc.parseResult.accepted && !doc.parseResult.cst().recovered() &&
             doc.parseResult.diagnostics.empty(),
         "invalid lengths parse clean");

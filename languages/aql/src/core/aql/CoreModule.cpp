@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "aql/CoreServices.hpp"
-#include "aql/validation/AqlValidator.hpp"
 #include "aql/generated/Aql/Module.hpp"
+#include "aql/validation/AqlValidator.hpp"
 
 namespace aql {
 

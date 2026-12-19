@@ -32,7 +32,7 @@ struct Ply : cursiv::Extends<Item> {
 };
 
 struct Variation : cursiv::Extends<Item> {
-  vector<Item *> items;
+  vector<Item*> items;
 };
 
 struct Comment : cursiv::Extends<Item> {
@@ -48,13 +48,13 @@ struct Nag : cursiv::Extends<Item> {
 };
 
 struct Game : cursiv::Extends<cursiv::AstNode> {
-  vector<Tag *> tags;
-  vector<Item *> items;
+  vector<Tag*> tags;
+  vector<Item*> items;
   vector<Outcome> results;
 };
 
 struct Document : cursiv::Extends<cursiv::AstNode> {
-  vector<Game *> games;
+  vector<Game*> games;
 };
 
-} // namespace pdn::ast
+}  // namespace pdn::ast

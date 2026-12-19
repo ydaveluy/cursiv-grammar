@@ -30,14 +30,16 @@ struct XsdRegex : cursiv::GrammarSpec {
                     ref<SeRange> | ref<XmlChar> | ref<SingleCharEsc> |
                     ref<MultiCharEsc> | ref<Property> | ref<UnknownEscape> |
                     ref<Dash>)) +
-            option(lit<"-"> + assign<&ast::CharClassExpr::subtract>(
-                                  ref<CharClassExpr>)) +
+            option(lit<"-"> +
+                   assign<&ast::CharClassExpr::subtract>(ref<CharClassExpr>)) +
             lit<"]">)> {};
   struct QuantExact : terminal<some(cr<"0-9">)> {};
   struct Quantifier
       : rule<create<ast::Quantifier>(
-            assign<&ast::Quantifier::kind>(as<ast::QuantifierKind::question>(lit<"?">) | as<ast::QuantifierKind::star>(lit<"*">) |
-                                           as<ast::QuantifierKind::plus>(lit<"+">)) |
+            assign<&ast::Quantifier::kind>(
+                as<ast::QuantifierKind::question>(lit<"?">) |
+                as<ast::QuantifierKind::star>(lit<"*">) |
+                as<ast::QuantifierKind::plus>(lit<"+">)) |
             (lit<"{"> + option(assign<&ast::Quantifier::min>(ref<QuantExact>)) +
              option(flag<&ast::Quantifier::comma>(lit<",">) +
                     option(assign<&ast::Quantifier::max>(ref<QuantExact>))) +
@@ -45,19 +47,16 @@ struct XsdRegex : cursiv::GrammarSpec {
   struct RegExp;
   struct ParenAtom : rule<lit<"("> + ref<RegExp> + lit<")">> {};
   struct Piece
-      : rule<assign<&ast::Piece::atom>(
-                 ref<Char> | ref<WildcardEsc> | ref<SingleCharEsc> |
-                 ref<MultiCharEsc> | ref<Property> |
-                 ref<CharClassExpr> | ref<ParenAtom> |
-                 ref<UnknownEscape>) +
+      : rule<assign<&ast::Piece::atom>(ref<Char> | ref<WildcardEsc> |
+                                       ref<SingleCharEsc> | ref<MultiCharEsc> |
+                                       ref<Property> | ref<CharClassExpr> |
+                                       ref<ParenAtom> | ref<UnknownEscape>) +
              option(assign<&ast::Piece::quant>(ref<Quantifier>))> {};
   struct Branch : rule<create<ast::Branch>(
-                          many(append<&ast::Branch::pieces>(ref<Piece>)))> {
-  };
-  struct RegExp
-      : rule<create<ast::RegExp>(
-            some(append<&ast::RegExp::branches>(ref<Branch>), lit<"|">))> {
+                      many(append<&ast::Branch::pieces>(ref<Piece>)))> {};
+  struct RegExp : rule<create<ast::RegExp>(some(
+                      append<&ast::RegExp::branches>(ref<Branch>), lit<"|">))> {
   };
   using entry = RegExp;
 };
-} // namespace xsdregex
+}  // namespace xsdregex

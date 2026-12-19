@@ -27,17 +27,18 @@ int main() {
   if (!audit_regressions::run()) return 1;
   namespace fs = std::filesystem;
 
-  const auto language = cursiv::createLanguage<
-      thrift::ThriftCoreServices, thrift::ThriftSharedCoreServices,
-      thrift::install_core_module>();
+  const auto language = cursiv::createLanguage<thrift::ThriftCoreServices,
+                                               thrift::ThriftSharedCoreServices,
+                                               thrift::install_core_module>();
 
-  for (const char *source : {"const i32 missing", "const i32 missing;", "const string missing ="}) {
-    const auto r = language.language.parser->parse(source);
+  for (const char* source :
+       {"const i32 missing", "const i32 missing;", "const string missing ="}) {
+    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
     if (r.accepted && !r.cst().recovered() && r.diagnostics.empty())
       return fail("a constant requires an explicit value");
   }
-  for (const char *source : {"const i32 zero = 0", "const string empty = ''"}) {
-    const auto r = language.language.parser->parse(source);
+  for (const char* source : {"const i32 zero = 0", "const string empty = ''"}) {
+    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty())
       return fail("explicit zero or empty constant rejected");
   }
@@ -51,9 +52,10 @@ int main() {
       std::ifstream file(path, std::ios::binary);
       if (!file) return fail(path.filename().string() + " is not readable");
       const std::string text((std::istreambuf_iterator<char>(file)),
-                              std::istreambuf_iterator<char>());
+                             std::istreambuf_iterator<char>());
 
-      const cursiv::ParseResult result = language.language.parser->parse(text);
+      const cursiv::ParseResult result =
+          language.language.parser->parse(text, cursiv::kNoCancel);
       if (result.cst().recovered())
         return fail(path.filename().string() + " does not parse clean");
       // BrokenConstants.thrift declares an i64 literal past INT64_MAX: the
@@ -61,8 +63,9 @@ int main() {
       // not merely tolerated.
       const bool wants_diagnostic = path.filename() == "BrokenConstants.thrift";
       if (result.diagnostics.empty() == wants_diagnostic)
-        return fail(path.filename().string() +
-                    (wants_diagnostic ? " left no diagnostic" : " left diagnostics"));
+        return fail(path.filename().string() + (wants_diagnostic
+                                                    ? " left no diagnostic"
+                                                    : " left diagnostics"));
 
       const cursiv::AstNode* const root = result.value;
       if (root == nullptr ||

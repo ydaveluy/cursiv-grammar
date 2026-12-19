@@ -3,13 +3,17 @@
 #include <cstdio>
 #include <unordered_set>
 
+#include "cursiv/ValidationHelper.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/workspace/Document.hpp"
-#include "cursiv/ValidationHelper.hpp"
 
 namespace physical_line_cases {
 inline bool run(const vmf::VmfCoreServices& services) {
-  struct Case { const char* id; const char* source; bool valid; };
+  struct Case {
+    const char* id;
+    const char* source;
+    bool valid;
+  };
   const Case cases[] = {
       {"single-value", "a 1", true},
       {"quoted-adjacent", "\"a\"\"1\"", true},
@@ -49,9 +53,12 @@ inline bool run(const vmf::VmfCoreServices& services) {
   for (const auto& test : cases) {
     const auto v = cursiv::test::validationHelper(services, test.source);
     const auto& r = v.document->parseResult;
-    const bool clean = r.accepted && !r.cst().recovered() && v.diagnostics.empty();
+    const bool clean =
+        r.accepted && !r.cst().recovered() && v.diagnostics.empty();
     if (clean != test.valid) {
-      std::fprintf(stderr, "vmf physical-line: %s expected=%d accepted=%d recovered=%d diagnostics=%zu source=%s\n",
+      std::fprintf(stderr,
+                   "vmf physical-line: %s expected=%d accepted=%d recovered=%d "
+                   "diagnostics=%zu source=%s\n",
                    test.id, test.valid, r.accepted, r.cst().recovered(),
                    v.diagnostics.size(), test.source);
       return false;
@@ -59,7 +66,8 @@ inline bool run(const vmf::VmfCoreServices& services) {
     if (!clean) continue;
     const auto* root = r.valueAs<vmf::ast::Document>();
     if (!root || root->parent != v.document.get()) {
-      std::fprintf(stderr, "vmf physical-line: %s lost/root-owned Document source=%s\n",
+      std::fprintf(stderr,
+                   "vmf physical-line: %s lost/root-owned Document source=%s\n",
                    test.id, test.source);
       return false;
     }
@@ -69,38 +77,52 @@ inline bool run(const vmf::VmfCoreServices& services) {
       if (!seen.insert(&node).second) {
         std::fprintf(stderr, "vmf physical-line: %s duplicate node source=%s\n",
                      test.id, test.source);
-        owned = false; return;
+        owned = false;
+        return;
       }
-      services.astReflection->visitProperties(node,
-          [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
+      services.astReflection->visitProperties(
+          node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
             const bool parent = child.parent == &node;
-            const bool contained = r.cst().contains(node.cstNodeId, child.cstNodeId);
+            const bool contained =
+                r.cst().contains(node.cstNodeId, child.cstNodeId);
             if (!parent || !contained)
-              std::fprintf(stderr, "vmf physical-line: %s parent=%d CST=%d owner=%p child=%p actual-parent=%p source=%s\n",
-                           test.id, parent, contained, static_cast<const void*>(&node),
-                           static_cast<const void*>(&child), static_cast<const void*>(child.parent), test.source);
+              std::fprintf(stderr,
+                           "vmf physical-line: %s parent=%d CST=%d owner=%p "
+                           "child=%p actual-parent=%p source=%s\n",
+                           test.id, parent, contained,
+                           static_cast<const void*>(&node),
+                           static_cast<const void*>(&child),
+                           static_cast<const void*>(child.parent), test.source);
             owned &= parent && contained;
             self(self, child);
           });
     };
     walk(walk, *root);
     if (!owned || seen.size() != r.nodes().size()) {
-      std::fprintf(stderr, "vmf physical-line: %s ownership=%d seen=%zu nodes=%zu\n",
+      std::fprintf(stderr,
+                   "vmf physical-line: %s ownership=%d seen=%zu nodes=%zu\n",
                    test.id, owned, seen.size(), r.nodes().size());
       return false;
     }
   }
-  const auto r = services.parser->parse("one{}two{a 1}\nthree \"a\nb\"\n");
+  const auto r = services.parser->parse("one{}two{a 1}\nthree \"a\nb\"\n",
+                                        cursiv::kNoCancel);
   const auto* d = r.valueAs<vmf::ast::Document>();
-  const bool okay = d && d->entries.size() == 3 && d->entries[0]->key == "one" &&
-      !d->entries[0]->value && d->entries[0]->children.empty() &&
-      d->entries[1]->children.size() == 1 && d->entries[1]->children[0]->key == "a" &&
-      d->entries[1]->children[0]->value && *d->entries[1]->children[0]->value == "1" &&
-      d->entries[2]->key == "three" && d->entries[2]->value &&
-      *d->entries[2]->value == "a\nb";
+  const bool okay = d && d->entries.size() == 3 &&
+                    d->entries[0]->key == "one" && !d->entries[0]->value &&
+                    d->entries[0]->children.empty() &&
+                    d->entries[1]->children.size() == 1 &&
+                    d->entries[1]->children[0]->key == "a" &&
+                    d->entries[1]->children[0]->value &&
+                    *d->entries[1]->children[0]->value == "1" &&
+                    d->entries[2]->key == "three" && d->entries[2]->value &&
+                    *d->entries[2]->value == "a\nb";
   if (!okay)
-    std::fprintf(stderr, "vmf physical-line: combined readback entries=%zu expected3 accepted=%d recovered=%d parse-diags=%zu\n",
-                 d ? d->entries.size() : 0, r.accepted, r.cst().recovered(), r.diagnostics.size());
+    std::fprintf(stderr,
+                 "vmf physical-line: combined readback entries=%zu expected3 "
+                 "accepted=%d recovered=%d parse-diags=%zu\n",
+                 d ? d->entries.size() : 0, r.accepted, r.cst().recovered(),
+                 r.diagnostics.size());
   return okay;
 }
 }  // namespace physical_line_cases

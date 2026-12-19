@@ -11,21 +11,19 @@ struct Argus : cursiv::GrammarSpec {
   struct COMMENT : terminal<lit<"%"> + many(cr<R"(^\r\n)">)> {};
 
   struct ID : terminal<cr<"a-zA-Z_"> + many(w)> {};
-  struct INT_LITERAL
-      : terminal<some(d) | (lit<"\\"> + some(cr<"0-7">)) |
-                 (lit<"\\#"> + some(cr<"0-9a-fA-F">))> {};
+  struct INT_LITERAL : terminal<some(d) | (lit<"\\"> + some(cr<"0-7">)) |
+                                (lit<"\\#"> + some(cr<"0-9a-fA-F">))> {};
   static constexpr auto Exponent = cr<"eE"> + option(cr<R"(+-)">) + some(d);
   struct REAL_LITERAL
-      : terminal<(((some(d) + lit<"."> + many(d)) |
-                    (lit<"."> + some(d))) + option(Exponent)) |
+      : terminal<(((some(d) + lit<"."> + many(d)) | (lit<"."> + some(d))) +
+                  option(Exponent)) |
                  (some(d) + Exponent)> {};
   static constexpr auto Escape =
-      lit<"\\"> +
-      (cr<R"('"\\bBtTnNvVpPrR)"> | repeat<3>(cr<"0-7">) |
-       (lit<"#"> + repeat<2>(cr<"0-9a-fA-F">)) |
-       (cr<"^!&"> + cr<" -~">));
+      lit<"\\"> + (cr<R"('"\\bBtTnNvVpPrR)"> | repeat<3>(cr<"0-7">) |
+                   (lit<"#"> + repeat<2>(cr<"0-9a-fA-F">)) |
+                   (cr<"^!&"> + cr<" -~">));
   struct CHAR_LITERAL
-      : terminal<lit<"'"> + (Escape | cr<R"(^'\\\r\n)">) + lit<"'">> {};
+      : terminal<lit<"'"> + (Escape | cr<R"(^'\\\r\n)">)+lit<"'">> {};
   struct STRING_LITERAL
       : terminal<lit<"\""> + many(Escape | cr<R"(^"\\\r\n)">) + lit<"\"">> {};
 
@@ -110,9 +108,8 @@ struct Argus : cursiv::GrammarSpec {
                    ((lit<"{"> + OpBindings + lit<"}">) | OpBindings)))> {};
 
   struct ActualParm
-      : rule<create<ast::ActualParm>(
-            assign<&ast::ActualParm::value>(ref<Expression> | ref<TypeActual>))> {
-  };
+      : rule<create<ast::ActualParm>(assign<&ast::ActualParm::value>(
+            ref<Expression> | ref<TypeActual>))> {};
 
   struct OpBinding
       : rule<create<ast::OpBinding>(
@@ -126,14 +123,25 @@ struct Argus : cursiv::GrammarSpec {
 
   struct SimpleTypeSpec
       : rule<create<ast::SimpleType>(assign<&ast::SimpleType::kind>(
-            as<ast::SimpleTypeKind::null_>(ikw<"null">) | as<ast::SimpleTypeKind::node>(ikw<"node">) | as<ast::SimpleTypeKind::bool_>(ikw<"bool">) | as<ast::SimpleTypeKind::int_>(ikw<"int">) |
-            as<ast::SimpleTypeKind::real>(ikw<"real">) | as<ast::SimpleTypeKind::char_>(ikw<"char">) | as<ast::SimpleTypeKind::string>(ikw<"string">) | as<ast::SimpleTypeKind::any>(ikw<"any">) |
-            as<ast::SimpleTypeKind::image>(ikw<"image">) | as<ast::SimpleTypeKind::rep>(ikw<"rep">) | as<ast::SimpleTypeKind::cvt>(ikw<"cvt">)))> {};
+            as<ast::SimpleTypeKind::null_>(ikw<"null">) |
+            as<ast::SimpleTypeKind::node>(ikw<"node">) |
+            as<ast::SimpleTypeKind::bool_>(ikw<"bool">) |
+            as<ast::SimpleTypeKind::int_>(ikw<"int">) |
+            as<ast::SimpleTypeKind::real>(ikw<"real">) |
+            as<ast::SimpleTypeKind::char_>(ikw<"char">) |
+            as<ast::SimpleTypeKind::string>(ikw<"string">) |
+            as<ast::SimpleTypeKind::any>(ikw<"any">) |
+            as<ast::SimpleTypeKind::image>(ikw<"image">) |
+            as<ast::SimpleTypeKind::rep>(ikw<"rep">) |
+            as<ast::SimpleTypeKind::cvt>(ikw<"cvt">)))> {};
 
   struct ContainerTypeSpec
       : rule<create<ast::ContainerType>(
             assign<&ast::ContainerType::kind>(
-                as<ast::ContainerTypeKind::sequence>(ikw<"sequence">) | as<ast::ContainerTypeKind::array>(ikw<"array">) | as<ast::ContainerTypeKind::atomic_array>(ikw<"atomic_array"> | (ikw<"atomic"> + ikw<"array">)) |
+                as<ast::ContainerTypeKind::sequence>(ikw<"sequence">) |
+                as<ast::ContainerTypeKind::array>(ikw<"array">) |
+                as<ast::ContainerTypeKind::atomic_array>(
+                    ikw<"atomic_array"> | (ikw<"atomic"> + ikw<"array">)) |
                 as<ast::ContainerTypeKind::mutex>(ikw<"mutex">)) +
             lit<"["> + assign<&ast::ContainerType::element>(ref<TypeActual>) +
             lit<"]">)> {};
@@ -141,8 +149,14 @@ struct Argus : cursiv::GrammarSpec {
   struct FieldedTypeSpec
       : rule<create<ast::FieldedType>(
             assign<&ast::FieldedType::kind>(
-                as<ast::FieldedTypeKind::struct_>(ikw<"struct">) | as<ast::FieldedTypeKind::record>(ikw<"record">) | as<ast::FieldedTypeKind::atomic_record>(ikw<"atomic_record"> | (ikw<"atomic"> + ikw<"record">)) |
-                as<ast::FieldedTypeKind::oneof>(ikw<"oneof">) | as<ast::FieldedTypeKind::variant>(ikw<"variant">) | as<ast::FieldedTypeKind::atomic_variant>(ikw<"atomic_variant"> | (ikw<"atomic"> + ikw<"variant">))) +
+                as<ast::FieldedTypeKind::struct_>(ikw<"struct">) |
+                as<ast::FieldedTypeKind::record>(ikw<"record">) |
+                as<ast::FieldedTypeKind::atomic_record>(
+                    ikw<"atomic_record"> | (ikw<"atomic"> + ikw<"record">)) |
+                as<ast::FieldedTypeKind::oneof>(ikw<"oneof">) |
+                as<ast::FieldedTypeKind::variant>(ikw<"variant">) |
+                as<ast::FieldedTypeKind::atomic_variant>(
+                    ikw<"atomic_variant"> | (ikw<"atomic"> + ikw<"variant">))) +
             lit<"["> +
             some(append<&ast::FieldedType::fields>(ref<FieldSpec>), lit<",">) +
             lit<"]">)> {};
@@ -150,7 +164,9 @@ struct Argus : cursiv::GrammarSpec {
   struct RoutineTypeSpec
       : rule<create<ast::RoutineType>(
             assign<&ast::RoutineType::kind>(
-                as<ast::RoutineTypeKind::proctype>(ikw<"proctype">) | as<ast::RoutineTypeKind::itertype>(ikw<"itertype">) | as<ast::RoutineTypeKind::creatortype>(ikw<"creatortype">) |
+                as<ast::RoutineTypeKind::proctype>(ikw<"proctype">) |
+                as<ast::RoutineTypeKind::itertype>(ikw<"itertype">) |
+                as<ast::RoutineTypeKind::creatortype>(ikw<"creatortype">) |
                 as<ast::RoutineTypeKind::handlertype>(ikw<"handlertype">)) +
             option(lit<"("> +
                    many(append<&ast::RoutineType::params>(ref<TypeSpec>),
@@ -163,83 +179,88 @@ struct Argus : cursiv::GrammarSpec {
   struct ReferenceTypeSpec
       : rule<assign<&ast::ReferenceType::ref>(ref<Reference>)> {};
 
-  struct TypeSpec : rule<ref<SimpleTypeSpec>      //
-                             | ref<ContainerTypeSpec>  //
-                             | ref<FieldedTypeSpec>    //
-                             | ref<RoutineTypeSpec>    //
-                             | ref<ReferenceTypeSpec>> {};
+  struct TypeSpec : rule<ref<SimpleTypeSpec>       //
+                         | ref<ContainerTypeSpec>  //
+                         | ref<FieldedTypeSpec>    //
+                         | ref<RoutineTypeSpec>    //
+                         | ref<ReferenceTypeSpec>> {};
 
-  struct Field
-      : rule<create<ast::Field>(
-            some(append<&ast::Field::names>(ref<ID>), lit<",">) + lit<":"> +
-            assign<&ast::Field::value>(ref<Expression>))> {};
+  struct Field : rule<create<ast::Field>(
+                     some(append<&ast::Field::names>(ref<ID>), lit<",">) +
+                     lit<":"> + assign<&ast::Field::value>(ref<Expression>))> {
+  };
 
   // The argument list is bracketed here too -- see ast.hpp's comment on
   // `ast::DollarExpr`.
-  struct BindArg
-      : rule<create<ast::BindArg>(
-            flag<&ast::BindArg::star>(lit<"*">) |
-            assign<&ast::BindArg::expression>(ref<Expression>))> {};
+  struct BindArg : rule<create<ast::BindArg>(
+                       flag<&ast::BindArg::star>(lit<"*">) |
+                       assign<&ast::BindArg::expression>(ref<Expression>))> {};
 
   struct DollarForm
       : rule<create<ast::DollarExpr>(
             assign<&ast::DollarExpr::type>(ref<TypeSpec>) + lit<"$"> +
-            (
-                (assign<&ast::DollarExpr::name>(ref<ID>) +
-                 option((lit<"["> +
-                         some(append<&ast::DollarExpr::actualParms>(ref<ActualParm>),
-                              lit<",">) + lit<"]">) |
-                        (lit<"("> +
-                         some(append<&ast::DollarExpr::actualParms>(ref<ActualParm>),
-                              lit<",">) + lit<")">)))  //
-                | (lit<"{"> +
-                   many(append<&ast::DollarExpr::fields>(ref<Field>),
+            ((assign<&ast::DollarExpr::name>(ref<ID>) +
+              option(
+                  (lit<"["> +
+                   some(append<&ast::DollarExpr::actualParms>(ref<ActualParm>),
                         lit<",">) +
-                   lit<"}">)  //
-                | (lit<"["> +
-                   option(assign<&ast::DollarExpr::size>(ref<Expression>) +
-                          lit<":">) +
-                   many(append<&ast::DollarExpr::items>(ref<Expression>),
+                   lit<"]">) |
+                  (lit<"("> +
+                   some(append<&ast::DollarExpr::actualParms>(ref<ActualParm>),
                         lit<",">) +
-                   lit<"]">)))> {};
+                   lit<")">)))  //
+             | (lit<"{"> +
+                many(append<&ast::DollarExpr::fields>(ref<Field>),
+                     lit<",">) +
+                lit<"}">)  //
+             |
+             (lit<"["> +
+              option(assign<&ast::DollarExpr::size>(ref<Expression>) +
+                     lit<":">) +
+              many(append<&ast::DollarExpr::items>(ref<Expression>), lit<",">) +
+              lit<"]">)))> {};
 
   struct Primary
-      : rule<(create<ast::NilLit> + ikw<"nil">)      //
-             | (create<ast::TrueLit> + ikw<"true">)  //
-             | (create<ast::FalseLit> + ikw<"false">)  //
-             | (create<ast::SelfLit> + ikw<"self">)     //
-             | create<ast::IntLit>(assign<&ast::IntLit::value>(ref<INT_LITERAL>))  //
-             | create<ast::RealLit>(
-                   assign<&ast::RealLit::value>(ref<REAL_LITERAL>))  //
-             | create<ast::CharLit>(
-                   assign<&ast::CharLit::value>(ref<CHAR_LITERAL>))  //
-             | create<ast::StringLit>(
-                   assign<&ast::StringLit::value>(ref<STRING_LITERAL>))  //
-             | (lit<"("> +
-                create<ast::ParenExpr>(
-                    assign<&ast::ParenExpr::inner>(ref<Expression>)) +
-                lit<")">)  //
-             | create<ast::UpExpr>(ikw<"up"> + lit<"("> +
-                                   assign<&ast::UpExpr::operand>(ref<Expression>) +
-                                   lit<")">)  //
-             | create<ast::DownExpr>(
-                   ikw<"down"> + lit<"("> +
-                   assign<&ast::DownExpr::operand>(ref<Expression>) + lit<")">)  //
-             | create<ast::BindExpr>(
-                   ikw<"bind"> + assign<&ast::BindExpr::target>(ref<Entity>) +
-                   ((lit<"("> +
-                     many(append<&ast::BindExpr::args>(ref<BindArg>), lit<",">) +
-                     lit<")">) |
-                    !lit<"(">))  // bare bind remains a permissive extension
-             | ref<DollarForm>        //
-             | ref<Reference>> {};
+      : rule<
+            (create<ast::NilLit> + ikw<"nil">)        //
+            | (create<ast::TrueLit> + ikw<"true">)    //
+            | (create<ast::FalseLit> + ikw<"false">)  //
+            | (create<ast::SelfLit> + ikw<"self">)    //
+            | create<ast::IntLit>(
+                  assign<&ast::IntLit::value>(ref<INT_LITERAL>))  //
+            | create<ast::RealLit>(
+                  assign<&ast::RealLit::value>(ref<REAL_LITERAL>))  //
+            | create<ast::CharLit>(
+                  assign<&ast::CharLit::value>(ref<CHAR_LITERAL>))  //
+            | create<ast::StringLit>(
+                  assign<&ast::StringLit::value>(ref<STRING_LITERAL>))  //
+            | (lit<"("> +
+               create<ast::ParenExpr>(
+                   assign<&ast::ParenExpr::inner>(ref<Expression>)) +
+               lit<")">)  //
+            | create<ast::UpExpr>(
+                  ikw<"up"> + lit<"("> +
+                  assign<&ast::UpExpr::operand>(ref<Expression>) + lit<")">)  //
+            |
+            create<ast::DownExpr>(
+                ikw<"down"> + lit<"("> +
+                assign<&ast::DownExpr::operand>(ref<Expression>) + lit<")">)  //
+            | create<ast::BindExpr>(
+                  ikw<"bind"> + assign<&ast::BindExpr::target>(ref<Entity>) +
+                  ((lit<"("> +
+                    many(append<&ast::BindExpr::args>(ref<BindArg>), lit<",">) +
+                    lit<")">) |
+                   !lit<"(">))  // bare bind remains a permissive extension
+            | ref<DollarForm>   //
+            | ref<Reference>> {};
 
   static constexpr auto SelectionStep =
       nest<ast::Selection, &ast::Selection::target>(
           lit<"."> + assign<&ast::Selection::field>(ref<ID>));
   static constexpr auto IndexStep =
       nest<ast::IndexExpr, &ast::IndexExpr::target>(
-          lit<"["> + assign<&ast::IndexExpr::index>(ref<Expression>) + lit<"]">);
+          lit<"["> + assign<&ast::IndexExpr::index>(ref<Expression>) +
+          lit<"]">);
 
   // A bind target is an entity; consuming a call here would turn
   // `bind f(1)` into a closure over the result of calling f.
@@ -247,45 +268,57 @@ struct Argus : cursiv::GrammarSpec {
 
   struct PostfixExpr
       : rule<ref<Entity> +
-             many(SelectionStep | IndexStep |
-                  nest<ast::Call, &ast::Call::callee>(
+             many(
+                 SelectionStep | IndexStep |
+                 nest<ast::Call, &ast::Call::callee>(
                      lit<"("> +
                      many(append<&ast::Call::args>(ref<Expression>), lit<",">) +
                      lit<")">))> {};
 
-  // Operators from the tightest level to the loosest; the first reads `~` and `-`.
+  // Operators from the tightest level to the loosest; the first reads `~` and
+  // `-`.
   struct ExprLadder
       : infix<PostfixExpr, ast::BinaryExpr,
-              levels(prefix<ast::UnaryExpr>(as<ast::UnaryOp::not_>(lit<"~">) | ref<OP_NEG>),  //
-                     right(as<ast::Operator::power>(lit<"**">)),                              //
-                     left(as<ast::Operator::intdiv>(lit<"//">) | as<ast::Operator::div>(lit<"/">) | as<ast::Operator::mul>(lit<"*">)),  //
-                     left(as<ast::Operator::add>(lit<"+">) | ref<OP_SUB> | as<ast::Operator::concat>(lit<"||">)),  //
-                     left(as<ast::Operator::le>(lit<"<=">) | as<ast::Operator::lt>(lit<"<">) | as<ast::Operator::eq>(lit<"=">) |        //
-                          as<ast::Operator::ge>(lit<">=">) | as<ast::Operator::gt>(lit<">">) | as<ast::Operator::approx_le>(lit<"~<=">) |       //
-                          as<ast::Operator::approx_lt>(lit<"~<">) | as<ast::Operator::approx_eq>(lit<"~=">) | as<ast::Operator::approx_ge>(lit<"~>=">) |     //
-                          as<ast::Operator::approx_gt>(lit<"~>">)),                                 //
-                     left(as<ast::Operator::and_>(lit<"&">) | as<ast::Operator::cand>(ikw<"cand">)),                  //
-                     left(as<ast::Operator::or_>(lit<"|">) | as<ast::Operator::cor>(ikw<"cor">)))> {};
+              levels(prefix<ast::UnaryExpr>(as<ast::UnaryOp::not_>(lit<"~">) |
+                                            ref<OP_NEG>),         //
+                     right(as<ast::Operator::power>(lit<"**">)),  //
+                     left(as<ast::Operator::intdiv>(lit<"//">) |
+                          as<ast::Operator::div>(lit<"/">) |
+                          as<ast::Operator::mul>(lit<"*">)),  //
+                     left(as<ast::Operator::add>(lit<"+">) | ref<OP_SUB> |
+                          as<ast::Operator::concat>(lit<"||">)),  //
+                     left(as<ast::Operator::le>(lit<"<=">) |
+                          as<ast::Operator::lt>(lit<"<">) |
+                          as<ast::Operator::eq>(lit<"=">) |  //
+                          as<ast::Operator::ge>(lit<">=">) |
+                          as<ast::Operator::gt>(lit<">">) |
+                          as<ast::Operator::approx_le>(lit<"~<=">) |  //
+                          as<ast::Operator::approx_lt>(lit<"~<">) |
+                          as<ast::Operator::approx_eq>(lit<"~=">) |
+                          as<ast::Operator::approx_ge>(lit<"~>=">) |  //
+                          as<ast::Operator::approx_gt>(lit<"~>">)),   //
+                     left(as<ast::Operator::and_>(lit<"&">) |
+                          as<ast::Operator::cand>(ikw<"cand">)),  //
+                     left(as<ast::Operator::or_>(lit<"|">) |
+                          as<ast::Operator::cor>(ikw<"cor">)))> {};
 
-  struct Call
-      : rule<create<ast::Call>(
-            assign<&ast::Call::callee>(ref<PostfixExpr>) + lit<"("> +
-            many(append<&ast::Call::args>(ref<Expression>), lit<",">) +
-            lit<")">)> {};
+  struct Call : rule<create<ast::Call>(
+                    assign<&ast::Call::callee>(ref<PostfixExpr>) + lit<"("> +
+                    many(append<&ast::Call::args>(ref<Expression>), lit<",">) +
+                    lit<")">)> {};
 
-  struct CallAt
-      : rule<create<ast::CallAtExpr>(
-            assign<&ast::CallAtExpr::call>(ref<Call>) + lit<"@"> +
-            assign<&ast::CallAtExpr::collector>(ref<PostfixExpr>))> {};
+  struct CallAt : rule<create<ast::CallAtExpr>(
+                      assign<&ast::CallAtExpr::call>(ref<Call>) + lit<"@"> +
+                      assign<&ast::CallAtExpr::collector>(ref<PostfixExpr>))> {
+  };
 
   struct Expression : rule<ref<CallAt> | ref<ExprLadder>> {};
 
   // ---- declarations, restrictions, equates -----------------------------
 
-  struct Decl
-      : rule<create<ast::Decl>(
-            some(append<&ast::Decl::names>(ref<ID>), lit<",">) + lit<":"> +
-            assign<&ast::Decl::type>(ref<TypeSpec>))> {};
+  struct Decl : rule<create<ast::Decl>(
+                    some(append<&ast::Decl::names>(ref<ID>), lit<",">) +
+                    lit<":"> + assign<&ast::Decl::type>(ref<TypeSpec>))> {};
 
   struct Parm
       : rule<create<ast::Parm>(
@@ -305,8 +338,7 @@ struct Argus : cursiv::GrammarSpec {
                  flag<&ast::OperDecl::transmit>(ikw<"transmit">))  //
              | create<ast::OperDecl>(
                    some(append<&ast::OperDecl::names>(ref<ID>), lit<",">) +
-                   lit<":"> + assign<&ast::OperDecl::type>(ref<TypeSpec>))> {
-  };
+                   lit<":"> + assign<&ast::OperDecl::type>(ref<TypeSpec>))> {};
 
   struct TypeSetElement
       : rule<create<ast::TypeSetElement>(
@@ -320,7 +352,8 @@ struct Argus : cursiv::GrammarSpec {
   struct TypeSet
       : rule<create<ast::TypeSet>(
                  lit<"{"> + assign<&ast::TypeSet::binder>(ref<ID>) + lit<"|"> +
-                 append<&ast::TypeSet::elements>(ref<TypeSetElement>) + lit<"}">) |
+                 append<&ast::TypeSet::elements>(ref<TypeSetElement>) +
+                 lit<"}">) |
              create<ast::TypeSet>(
                  many(append<&ast::TypeSet::elements>(ref<TypeSetElement>)))  //
              | create<ast::TypeSet>(
@@ -336,25 +369,25 @@ struct Argus : cursiv::GrammarSpec {
                    assign<&ast::Restriction::name>(ref<ID>) + ikw<"in"> +
                    assign<&ast::Restriction::typeSet>(ref<TypeSet>))> {};
 
-  struct Where
-      : rule<create<ast::Where>(
-            ikw<"where"> +
-            some(append<&ast::Where::restrictions>(ref<Restriction>), lit<",">))> {
-  };
+  struct Where : rule<create<ast::Where>(
+                     ikw<"where"> +
+                     some(append<&ast::Where::restrictions>(ref<Restriction>),
+                          lit<",">))> {};
 
-  struct Equate
-      : rule<create<ast::Equate>(
-            assign<&ast::Equate::name>(ref<ID>) + lit<"="> +
-            assign<&ast::Equate::value>(ref<Expression> | ref<TypeSpec> |
-                                        ref<TypeSet>))> {};
+  struct Equate : rule<create<ast::Equate>(
+                      assign<&ast::Equate::name>(ref<ID>) + lit<"="> +
+                      assign<&ast::Equate::value>(
+                          ref<Expression> | ref<TypeSpec> | ref<TypeSet>))> {};
 
   struct Exception
       : rule<create<ast::Exception_>(
             assign<&ast::Exception_::name>(ref<ID>) +
             option((lit<"("> +
-                    many(append<&ast::Exception_::types>(ref<TypeSpec>), lit<",">) +
+                    many(append<&ast::Exception_::types>(ref<TypeSpec>),
+                         lit<",">) +
                     lit<")">) |
-                   some(append<&ast::Exception_::types>(ref<TypeSpec>), lit<",">)))> {};
+                   some(append<&ast::Exception_::types>(ref<TypeSpec>),
+                        lit<",">)))> {};
 
   struct ReturnzClause
       : rule<create<ast::Returnz>(
@@ -376,21 +409,21 @@ struct Argus : cursiv::GrammarSpec {
 
   // ---- statements --------------------------------------------------
 
-  struct Body
-      : rule<create<ast::Body>(
-            many(append<&ast::Body::equates>(ref<Equate>)) +
-            many(append<&ast::Body::ownVars>(ref<OwnVar>)) +
-            many(append<&ast::Body::statements>(ref<Statement>)))> {};
+  struct Body : rule<create<ast::Body>(
+                    many(append<&ast::Body::equates>(ref<Equate>)) +
+                    many(append<&ast::Body::ownVars>(ref<OwnVar>)) +
+                    many(append<&ast::Body::statements>(ref<Statement>)))> {};
 
   struct OwnVar
       : rule<create<ast::OwnVar>(
-            ikw<"own"> + some(append<&ast::OwnVar::decls>(ref<Decl>), lit<",">) +
+            ikw<"own"> +
+            some(append<&ast::OwnVar::decls>(ref<Decl>), lit<",">) +
             option(lit<":="> +
                    (assign<&ast::OwnVar::initCall>(ref<Call>)  //
                     | some(append<&ast::OwnVar::initExprs>(ref<Expression>),
                            lit<",">)) +
-                   option(lit<"@"> +
-                          assign<&ast::OwnVar::collector>(ref<PostfixExpr>))))> {};
+                   option(lit<"@"> + assign<&ast::OwnVar::collector>(
+                                         ref<PostfixExpr>))))> {};
 
   struct StateDecl
       : rule<create<ast::StateDecl>(
@@ -403,13 +436,13 @@ struct Argus : cursiv::GrammarSpec {
   struct DeclStatement
       : rule<create<ast::DeclStatement>(
             some(append<&ast::DeclStatement::decls>(ref<Decl>), lit<",">) +
-            option(lit<":="> +
-                   (assign<&ast::DeclStatement::initCall>(ref<Call>)  //
-                    | some(append<&ast::DeclStatement::initExprs>(ref<Expression>),
-                           lit<",">)) +
-                   option(lit<"@"> +
-                          assign<&ast::DeclStatement::collector>(
-                              ref<PostfixExpr>))))> {};
+            option(
+                lit<":="> +
+                (assign<&ast::DeclStatement::initCall>(ref<Call>)  //
+                 | some(append<&ast::DeclStatement::initExprs>(ref<Expression>),
+                        lit<",">)) +
+                option(lit<"@"> + assign<&ast::DeclStatement::collector>(
+                                      ref<PostfixExpr>))))> {};
 
   struct AssignStatement
       : rule<create<ast::AssignStatement>(
@@ -417,10 +450,9 @@ struct Argus : cursiv::GrammarSpec {
             lit<":="> +
             (assign<&ast::AssignStatement::valueCall>(ref<Call>)  //
              | some(append<&ast::AssignStatement::values>(ref<Expression>),
-                    lit<","> )) +
-            option(lit<"@"> +
-                   assign<&ast::AssignStatement::collector>(ref<PostfixExpr>)))> {
-  };
+                    lit<",">)) +
+            option(lit<"@"> + assign<&ast::AssignStatement::collector>(
+                                  ref<PostfixExpr>)))> {};
 
   struct IndexAssignStatement
       : rule<create<ast::IndexAssignStatement>(
@@ -432,8 +464,9 @@ struct Argus : cursiv::GrammarSpec {
   struct CallStatement
       : rule<create<ast::CallStatement>(
             assign<&ast::CallStatement::call>(ref<Call>) +
-            option(lit<"@"> + assign<&ast::CallStatement::collector>(
-                                   ref<PostfixExpr>)))> {};
+            option(lit<"@"> +
+                   assign<&ast::CallStatement::collector>(ref<PostfixExpr>)))> {
+  };
 
   struct ForkStatement
       : rule<create<ast::ForkStatement>(
@@ -445,8 +478,7 @@ struct Argus : cursiv::GrammarSpec {
             ikw<"do"> + assign<&ast::SeizeStatement::body>(ref<Body>) +
             ikw<"end">)> {};
 
-  struct PauseStatement
-      : rule<create<ast::PauseStatement> + ikw<"pause">> {};
+  struct PauseStatement : rule<create<ast::PauseStatement> + ikw<"pause">> {};
   struct TerminateStatement
       : rule<create<ast::TerminateStatement> + ikw<"terminate">> {};
 
@@ -454,8 +486,8 @@ struct Argus : cursiv::GrammarSpec {
       : rule<create<ast::EnterStatement>(
             ikw<"enter"> +
             (flag<&ast::EnterStatement::topAction>(ikw<"topaction">)  //
-             | ikw<"action">) +
-            assign<&ast::EnterStatement::body>(ref<Body>) + ikw<"end">)> {};
+             | ikw<"action">)+assign<&ast::EnterStatement::body>(ref<Body>) +
+            ikw<"end">)> {};
 
   struct ForEachClause
       : rule<create<ast::ForEachClause>(
@@ -463,18 +495,19 @@ struct Argus : cursiv::GrammarSpec {
             some(append<&ast::ForEachClause::decls>(ref<Decl>), lit<",">) +
             ikw<"in"> + assign<&ast::ForEachClause::call>(ref<Call>))> {};
 
-  struct CoArm
-      : rule<create<ast::CoArm>(
-            assign<&ast::CoArm::tag>(as<ast::ArmTag::action>(ikw<"action">) | as<ast::ArmTag::topaction>(ikw<"topaction">) |
-                                     as<ast::ArmTag::process>(ikw<"process">)) +
-            many(append<&ast::CoArm::foreach_>(ref<ForEachClause>)) +
-            assign<&ast::CoArm::body>(ref<Body>))> {};
+  struct CoArm : rule<create<ast::CoArm>(
+                     assign<&ast::CoArm::tag>(
+                         as<ast::ArmTag::action>(ikw<"action">) |
+                         as<ast::ArmTag::topaction>(ikw<"topaction">) |
+                         as<ast::ArmTag::process>(ikw<"process">)) +
+                     many(append<&ast::CoArm::foreach_>(ref<ForEachClause>)) +
+                     assign<&ast::CoArm::body>(ref<Body>))> {};
 
   struct CoenterStatement
       : rule<create<ast::CoenterStatement>(
             ikw<"coenter"> +
-            some(append<&ast::CoenterStatement::arms>(ref<CoArm>)) + ikw<"end">)> {
-  };
+            some(append<&ast::CoenterStatement::arms>(ref<CoArm>)) +
+            ikw<"end">)> {};
 
   struct LeaveStatement
       : rule<create<ast::LeaveStatement>(
@@ -510,15 +543,15 @@ struct Argus : cursiv::GrammarSpec {
                    assign<&ast::IfStatement::elseBody>(ref<Body>)) +
             ikw<"end">)> {};
 
-  static constexpr auto TagDecl =
-      assign<&ast::TagArm::declName>(ref<ID>) + lit<":"> +
-      assign<&ast::TagArm::declType>(ref<TypeSpec>);
+  static constexpr auto TagDecl = assign<&ast::TagArm::declName>(ref<ID>) +
+                                  lit<":"> +
+                                  assign<&ast::TagArm::declType>(ref<TypeSpec>);
 
   struct TagArm
       : rule<create<ast::TagArm>(
             ikw<"tag"> + some(append<&ast::TagArm::names>(ref<ID>), lit<",">) +
-            option((lit<"("> + TagDecl + lit<")">) | TagDecl) +
-            lit<":"> + assign<&ast::TagArm::body>(ref<Body>))> {};
+            option((lit<"("> + TagDecl + lit<")">) | TagDecl) + lit<":"> +
+            assign<&ast::TagArm::body>(ref<Body>))> {};
 
   struct TagcaseStatement
       : rule<create<ast::TagcaseStatement>(
@@ -531,11 +564,13 @@ struct Argus : cursiv::GrammarSpec {
 
   struct ATagArm
       : rule<create<ast::ATagArm>(
-            (flag<&ast::ATagArm::wtag>(ikw<"wtag">) | ikw<"tag">) +
-            some(append<&ast::ATagArm::names>(ref<ID>), lit<",">) +
-            ((lit<"("> + many(append<&ast::ATagArm::decls>(ref<Decl>), lit<",">) +
-              lit<")">) | many(append<&ast::ATagArm::decls>(ref<Decl>))) + lit<":"> +
-            assign<&ast::ATagArm::body>(ref<Body>))> {};
+            (flag<&ast::ATagArm::wtag>(ikw<"wtag">) | ikw<"tag">)+some(
+                append<&ast::ATagArm::names>(ref<ID>), lit<",">) +
+            ((lit<"("> +
+              many(append<&ast::ATagArm::decls>(ref<Decl>), lit<",">) +
+              lit<")">) |
+             many(append<&ast::ATagArm::decls>(ref<Decl>))) +
+            lit<":"> + assign<&ast::ATagArm::body>(ref<Body>))> {};
 
   struct TagtestStatement
       : rule<create<ast::TagtestStatement>(
@@ -550,8 +585,8 @@ struct Argus : cursiv::GrammarSpec {
       : rule<create<ast::TagwaitStatement>(
             ikw<"tagwait"> +
             assign<&ast::TagwaitStatement::expr>(ref<Expression>) +
-            some(append<&ast::TagwaitStatement::arms>(ref<ATagArm>)) + ikw<"end">)> {
-  };
+            some(append<&ast::TagwaitStatement::arms>(ref<ATagArm>)) +
+            ikw<"end">)> {};
 
   template <auto Member>
   static constexpr auto ResultValues =
@@ -603,18 +638,21 @@ struct Argus : cursiv::GrammarSpec {
             ((lit<"("> +
               (flag<&ast::WhenHandler::star>(lit<"*">) |
                many(append<&ast::WhenHandler::decls>(ref<Decl>), lit<",">)) +
-              lit<")">) | many(append<&ast::WhenHandler::decls>(ref<Decl>))) +
+              lit<")">) |
+             many(append<&ast::WhenHandler::decls>(ref<Decl>))) +
             lit<":"> + assign<&ast::WhenHandler::body>(ref<Body>))> {};
 
   struct OthersHandler
       : rule<create<ast::OthersHandler>(
             ikw<"others"> +
-            ((lit<"("> + many(append<&ast::OthersHandler::decls>(ref<Decl>), lit<",">) +
-              lit<")">) | many(append<&ast::OthersHandler::decls>(ref<Decl>))) + lit<":"> +
-            assign<&ast::OthersHandler::body>(ref<Body>))> {};
+            ((lit<"("> +
+              many(append<&ast::OthersHandler::decls>(ref<Decl>), lit<",">) +
+              lit<")">) |
+             many(append<&ast::OthersHandler::decls>(ref<Decl>))) +
+            lit<":"> + assign<&ast::OthersHandler::body>(ref<Body>))> {};
 
-  struct BaseStatement : rule<ref<DeclStatement>        //
-                              | ref<AssignStatement>     //
+  struct BaseStatement : rule<ref<DeclStatement>           //
+                              | ref<AssignStatement>       //
                               | ref<IndexAssignStatement>  //
                               | ref<CallStatement>         //
                               | ref<ForkStatement>         //
@@ -644,8 +682,7 @@ struct Argus : cursiv::GrammarSpec {
       : rule<ref<BaseStatement>  //
              | create<ast::ResignalStatement>(
                    assign<&ast::ResignalStatement::body>(ref<Statement>) +
-                   option(flag<&ast::ResignalStatement::abort>(
-                       ikw<"abort">)) +
+                   option(flag<&ast::ResignalStatement::abort>(ikw<"abort">)) +
                    ikw<"resignal"> +
                    some(append<&ast::ResignalStatement::names>(ref<ID>),
                         lit<",">))  //
@@ -671,8 +708,7 @@ struct Argus : cursiv::GrammarSpec {
   struct Procedure
       : rule<create<ast::Procedure>(
             assign<&ast::Procedure::name>(ref<ID>) + lit<"="> + ikw<"proc"> +
-            option(FormalParms<&ast::Procedure::parms>) +
-            lit<"("> +
+            option(FormalParms<&ast::Procedure::parms>) + lit<"("> +
             option(some(append<&ast::Procedure::args>(ref<Decl>), lit<",">)) +
             lit<")"> +
             option(assign<&ast::Procedure::returns>(ref<ReturnzClause>)) +
@@ -684,8 +720,7 @@ struct Argus : cursiv::GrammarSpec {
   struct Iterator
       : rule<create<ast::Iterator>(
             assign<&ast::Iterator::name>(ref<ID>) + lit<"="> + ikw<"iter"> +
-            option(FormalParms<&ast::Iterator::parms>) +
-            lit<"("> +
+            option(FormalParms<&ast::Iterator::parms>) + lit<"("> +
             option(some(append<&ast::Iterator::args>(ref<Decl>), lit<",">)) +
             lit<")"> +
             option(assign<&ast::Iterator::yields>(ref<YieldsClause>)) +
@@ -717,13 +752,13 @@ struct Argus : cursiv::GrammarSpec {
             assign<&ast::Handler::endName>(ref<ID>))> {};
 
   static constexpr auto OperationAlt =
-      append<&ast::Guardian::opsBefore>(ref<Creator>)  //
-      | append<&ast::Guardian::opsBefore>(ref<Handler>)   //
+      append<&ast::Guardian::opsBefore>(ref<Creator>)      //
+      | append<&ast::Guardian::opsBefore>(ref<Handler>)    //
       | append<&ast::Guardian::opsBefore>(ref<Procedure>)  //
       | append<&ast::Guardian::opsBefore>(ref<Iterator>);
   static constexpr auto OperationAfterAlt =
-      append<&ast::Guardian::opsAfter>(ref<Creator>)  //
-      | append<&ast::Guardian::opsAfter>(ref<Handler>)   //
+      append<&ast::Guardian::opsAfter>(ref<Creator>)      //
+      | append<&ast::Guardian::opsAfter>(ref<Handler>)    //
       | append<&ast::Guardian::opsAfter>(ref<Procedure>)  //
       | append<&ast::Guardian::opsAfter>(ref<Iterator>);
 
@@ -732,9 +767,9 @@ struct Argus : cursiv::GrammarSpec {
             assign<&ast::Guardian::name>(ref<ID>) + lit<"="> + ikw<"guardian"> +
             option(FormalParms<&ast::Guardian::parms>) + ikw<"is"> +
             some(append<&ast::Guardian::isNames>(ref<ID>), lit<",">) +
-            option(ikw<"handles"> +
-                   some(append<&ast::Guardian::handlesNames>(ref<ID>),
-                        lit<","> )) +
+            option(
+                ikw<"handles"> +
+                some(append<&ast::Guardian::handlesNames>(ref<ID>), lit<",">)) +
             option(assign<&ast::Guardian::where>(ref<Where>)) +
             many(append<&ast::Guardian::equates>(ref<Equate>)) +
             many(append<&ast::Guardian::stateDecls>(ref<StateDecl>)) +
@@ -744,9 +779,9 @@ struct Argus : cursiv::GrammarSpec {
             option(ikw<"background"> +
                    assign<&ast::Guardian::backgroundBody>(ref<Body>) +
                    ikw<"end">) +
-            many(OperationAlt) +
-            assign<&ast::Guardian::creator>(ref<Creator>) + many(OperationAfterAlt) +
-            ikw<"end"> + assign<&ast::Guardian::endName>(ref<ID>))> {};
+            many(OperationAlt) + assign<&ast::Guardian::creator>(ref<Creator>) +
+            many(OperationAfterAlt) + ikw<"end"> +
+            assign<&ast::Guardian::endName>(ref<ID>))> {};
 
   static constexpr auto RoutineAlt =
       append<&ast::Cluster::routines>(ref<Procedure>)  //
@@ -759,19 +794,17 @@ struct Argus : cursiv::GrammarSpec {
             some(append<&ast::Cluster::opIdns>(ref<ID>), lit<",">) +
             option(assign<&ast::Cluster::where>(ref<Where>)) +
             many(append<&ast::Cluster::equatesBeforeRep>(ref<Equate>)) +
-            ikw<"rep"> + lit<"="> +
-            assign<&ast::Cluster::rep>(ref<TypeSpec>) +
+            ikw<"rep"> + lit<"="> + assign<&ast::Cluster::rep>(ref<TypeSpec>) +
             many(append<&ast::Cluster::equatesAfterRep>(ref<Equate>)) +
             many(append<&ast::Cluster::ownVars>(ref<OwnVar>)) +
             some(RoutineAlt) + ikw<"end"> +
             assign<&ast::Cluster::endName>(ref<ID>))> {};
 
-  struct Module
-      : rule<create<ast::Module>(
-            many(append<&ast::Module::equates>(ref<Equate>)) +
-            assign<&ast::Module::unit>(ref<Equates_> | ref<Guardian> |
-                                       ref<Procedure> | ref<Iterator> |
-                                       ref<Cluster>))> {};
+  struct Module : rule<create<ast::Module>(
+                      many(append<&ast::Module::equates>(ref<Equate>)) +
+                      assign<&ast::Module::unit>(
+                          ref<Equates_> | ref<Guardian> | ref<Procedure> |
+                          ref<Iterator> | ref<Cluster>))> {};
 
   using entry = Module;
   using ignored = WS;

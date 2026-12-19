@@ -9,7 +9,7 @@
 namespace oncrpc {
 
 struct OncrpcSharedServices : OncrpcSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct OncrpcServices final
     : cursiv::LspServicesFor<OncrpcCoreServices, OncrpcSharedServices> {

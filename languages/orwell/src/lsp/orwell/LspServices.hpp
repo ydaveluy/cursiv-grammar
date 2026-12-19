@@ -9,7 +9,7 @@
 namespace orwell {
 
 struct OrwellSharedServices : OrwellSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct OrwellServices final
     : cursiv::LspServicesFor<OrwellCoreServices, OrwellSharedServices> {

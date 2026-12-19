@@ -2,9 +2,9 @@
 // beyond parsing.
 #pragma once
 
+#include "clif/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "clif/ast.hpp"
 
 namespace clif {
 

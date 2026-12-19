@@ -16,10 +16,9 @@ namespace xml {
 void XmlValidator::checkCloseTagMatches(
     const ast::Element& element, cursiv::ValidationAcceptor& accept) const {
   if (element.closeName.empty() || element.closeName == element.name) return;
-  const std::string message = "Closing tag </" +
-                              std::string(element.closeName) +
-                              "> does not match <" +
-                              std::string(element.name) + ">.";
+  const std::string message =
+      "Closing tag </" + std::string(element.closeName) + "> does not match <" +
+      std::string(element.name) + ">.";
   accept.error(element, message).property<&ast::Element::closeName>();
 }
 
@@ -28,21 +27,29 @@ void XmlValidator::checkUniqueAttributes(
   std::unordered_set<std::string_view> names;
   for (const auto* attribute : element.attributes)
     if (!names.insert(attribute->name).second)
-      accept.error(*attribute, "An attribute may occur only once in a start tag.",
-                   "xml.duplicate-attribute").property<&ast::Attribute::name>();
+      accept
+          .error(*attribute, "An attribute may occur only once in a start tag.",
+                 "xml.duplicate-attribute")
+          .property<&ast::Attribute::name>();
 }
 
-void XmlValidator::checkDeclaration(
-    const ast::Declaration& declaration, cursiv::ValidationAcceptor& accept) const {
+void XmlValidator::checkDeclaration(const ast::Declaration& declaration,
+                                    cursiv::ValidationAcceptor& accept) const {
   // XMLDecl is version, then optional encoding, then optional standalone.
   unsigned previous = 0;
   for (const auto* attribute : declaration.attributes) {
-    const unsigned position = attribute->name == "version" ? 1
-                              : attribute->name == "encoding" ? 2
-                              : attribute->name == "standalone" ? 3 : 0;
-    if (position == 0 || position <= previous || (previous == 0 && position != 1))
-      accept.error(*attribute, "Expected version, optional encoding, then optional standalone.",
-                   "xml.declaration-order").property<&ast::Attribute::name>();
+    const unsigned position = attribute->name == "version"      ? 1
+                              : attribute->name == "encoding"   ? 2
+                              : attribute->name == "standalone" ? 3
+                                                                : 0;
+    if (position == 0 || position <= previous ||
+        (previous == 0 && position != 1))
+      accept
+          .error(
+              *attribute,
+              "Expected version, optional encoding, then optional standalone.",
+              "xml.declaration-order")
+          .property<&ast::Attribute::name>();
     previous = position;
     const auto value = attribute->value;
     bool valid = true;
@@ -56,14 +63,16 @@ void XmlValidator::checkDeclaration(
       };
       valid = !value.empty() && letter(value.front());
       for (char c : value)
-        valid = valid && (letter(c) || (c >= '0' && c <= '9') ||
-                          c == '.' || c == '_' || c == '-');
+        valid = valid && (letter(c) || (c >= '0' && c <= '9') || c == '.' ||
+                          c == '_' || c == '-');
     } else if (position == 3) {
       valid = value == "yes" || value == "no";
     }
     if (!valid)
-      accept.error(*attribute, "Invalid XML declaration value.",
-                   "xml.declaration-value").property<&ast::Attribute::value>();
+      accept
+          .error(*attribute, "Invalid XML declaration value.",
+                 "xml.declaration-value")
+          .property<&ast::Attribute::value>();
   }
 }
 
@@ -81,9 +90,12 @@ void XmlValidator::checkEntityReferences(
   for (auto dtd : doc.doctypes) {
     if (!dtd.starts_with("<!DOCTYPE")) continue;
     dtd = trim(dtd.substr(9));
-    dtd = trim(dtd.substr(std::min(dtd.find_first_of(" \t\r\n[>"), dtd.size())));
-    undeclaredMayBeExternal |= dtd.starts_with("SYSTEM") || dtd.starts_with("PUBLIC");
-    // Keep internal general declarations and notice unexpanded parameter references.
+    dtd =
+        trim(dtd.substr(std::min(dtd.find_first_of(" \t\r\n[>"), dtd.size())));
+    undeclaredMayBeExternal |=
+        dtd.starts_with("SYSTEM") || dtd.starts_with("PUBLIC");
+    // Keep internal general declarations and notice unexpanded parameter
+    // references.
     while (!dtd.empty()) {
       const auto skip = [&](std::size_t prefix, std::string_view end) {
         const auto at = dtd.find(end, prefix);
@@ -108,7 +120,8 @@ void XmlValidator::checkEntityReferences(
       } else {
         if (dtd.starts_with('%')) {
           const auto end = dtd.find_first_of(" \t\r\n;[]<>%'\"", 1);
-          undeclaredMayBeExternal |= end != dtd.npos && end > 1 && dtd[end] == ';';
+          undeclaredMayBeExternal |=
+              end != dtd.npos && end > 1 && dtd[end] == ';';
         }
         dtd.remove_prefix(1);
       }
@@ -118,7 +131,8 @@ void XmlValidator::checkEntityReferences(
     bool standalone = false;
     if (doc.declaration)
       for (const auto* attribute : doc.declaration->attributes)
-        standalone |= attribute->name == "standalone" && attribute->value == "yes";
+        standalone |=
+            attribute->name == "standalone" && attribute->value == "yes";
     if (!standalone) return;
   }
 
@@ -128,8 +142,10 @@ void XmlValidator::checkEntityReferences(
       if (end == text.npos) break;
       const auto name = text.substr(at + 1, end - at - 1);
       if (!name.starts_with('#') && !names.contains(name)) {
-        const auto begin = static_cast<cursiv::TextOffset>(text.data() - source.data() + at);
-        const auto past = static_cast<cursiv::TextOffset>(text.data() - source.data() + end + 1);
+        const auto begin =
+            static_cast<cursiv::TextOffset>(text.data() - source.data() + at);
+        const auto past = static_cast<cursiv::TextOffset>(
+            text.data() - source.data() + end + 1);
         accept.error(cursiv::TextRange{begin, past}, "Undeclared XML entity.",
                      "xml.undeclared-entity");
       }
@@ -144,9 +160,12 @@ void XmlValidator::checkEntityReferences(
     for (const auto& child : element->children) {
       if (const auto* nested = std::get_if<ast::Element*>(&child)) {
         if (*nested) pending.push_back(*nested);
-      } else if (const auto text = std::get<std::string_view>(child); text.starts_with('&')) {
-        const auto offset = static_cast<std::size_t>(text.data() - source.data());
-        if (offset < 9 || source.substr(offset - 9, 9) != "<![CDATA[") check(text);
+      } else if (const auto text = std::get<std::string_view>(child);
+                 text.starts_with('&')) {
+        const auto offset =
+            static_cast<std::size_t>(text.data() - source.data());
+        if (offset < 9 || source.substr(offset - 9, 9) != "<![CDATA[")
+          check(text);
       }
     }
   }
@@ -155,16 +174,10 @@ void XmlValidator::checkEntityReferences(
 void register_validation_checks(XmlCoreServices& services) {
   using V = XmlValidator;
   services.validator = std::make_unique<const V>(services);
-  const V& validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-          &V::checkCloseTagMatches>(validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-          &V::checkUniqueAttributes>(validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-          &V::checkDeclaration>(validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-          &V::checkEntityReferences>(validator)});
+  services.validationRegistry
+      ->registerChecks<&V::checkCloseTagMatches, &V::checkUniqueAttributes,
+                       &V::checkDeclaration, &V::checkEntityReferences>(
+          *services.validator);
 }
 
 }  // namespace xml

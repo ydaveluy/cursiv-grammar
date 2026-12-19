@@ -28,9 +28,9 @@ std::string read_file(const char* path) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      karel::KarelCoreServices, karel::KarelSharedCoreServices,
-      karel::install_core_module>();
+  const auto language = cursiv::createLanguage<karel::KarelCoreServices,
+                                               karel::KarelSharedCoreServices,
+                                               karel::install_core_module>();
 
   // example1.karel: one subroutine, two top-level statements (an ITERATE and
   // a call that nothing requires to resolve).
@@ -38,7 +38,8 @@ int main() {
     const std::string text = read_file(CURSIV_EXAMPLE1);
     if (text.empty()) return fail("example1.karel is not readable");
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail("example1.karel does not parse clean");
 
@@ -62,7 +63,8 @@ int main() {
     const std::string text = read_file(CURSIV_PATROL);
     if (text.empty()) return fail("patrol.karel is not readable");
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail("patrol.karel does not parse clean");
 
@@ -74,8 +76,7 @@ int main() {
     const auto& program = *static_cast<const karel::ast::Program*>(root);
     if (program.definitions.size() != 2)
       return fail("patrol.karel: wrong definition count");
-    if (program.statements.empty())
-      return fail("patrol.karel: no statements");
+    if (program.statements.empty()) return fail("patrol.karel: no statements");
 
     // The dangling ELSE binds to the nearer IF (LEFT-IS-CLEAR), not the
     // outer one (FRONT-IS-CLEAR): the nested BEGIN block holds one
@@ -97,33 +98,49 @@ int main() {
   {
     const auto result = language.language.parser->parse(
         "BEGINNING-OF-PROGRAM DEFINE MOVE-CUSTOM AS MOVE "
-        "BEGINNING-OF-EXECUTION ITERATE 000123456789012345678901234567890 TIMES "
-        "MOVE-CUSTOM END-OF-EXECUTION END-OF-PROGRAM");
+        "BEGINNING-OF-EXECUTION ITERATE 000123456789012345678901234567890 "
+        "TIMES "
+        "MOVE-CUSTOM END-OF-EXECUTION END-OF-PROGRAM",
+        cursiv::kNoCancel);
     const auto* program = result.valueAs<karel::ast::Program>();
-    const auto* iteration = program && program->statements.size() == 1
-        ? std::get_if<karel::ast::Iteration*>(&program->statements[0]) : nullptr;
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty() ||
-        !program || program->definitions.size() != 1 ||
-        program->definitions[0]->name != "MOVE-CUSTOM" || !iteration || !*iteration ||
+    const auto* iteration =
+        program && program->statements.size() == 1
+            ? std::get_if<karel::ast::Iteration*>(&program->statements[0])
+            : nullptr;
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty() || !program ||
+        program->definitions.size() != 1 ||
+        program->definitions[0]->name != "MOVE-CUSTOM" || !iteration ||
+        !*iteration ||
         (*iteration)->count != "000123456789012345678901234567890")
-      return fail("native identifier or arbitrary decimal iteration count lost");
+      return fail(
+          "native identifier or arbitrary decimal iteration count lost");
   }
   {
     const auto result = language.language.parser->parse(
         "BEGINNING-OF-PROGRAM BEGINNING-OF-EXECUTION ITERATE 1 2 TIMES MOVE "
-        "END-OF-EXECUTION END-OF-PROGRAM");
+        "END-OF-EXECUTION END-OF-PROGRAM",
+        cursiv::kNoCancel);
     const auto* program = result.valueAs<karel::ast::Program>();
-    const auto* iteration = program && program->statements.size() == 1
-        ? std::get_if<karel::ast::Iteration*>(&program->statements[0]) : nullptr;
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty() ||
-        !iteration || !*iteration || (*iteration)->count != "12")
-      return fail("native digit rule joins an iteration count across whitespace");
+    const auto* iteration =
+        program && program->statements.size() == 1
+            ? std::get_if<karel::ast::Iteration*>(&program->statements[0])
+            : nullptr;
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty() || !iteration || !*iteration ||
+        (*iteration)->count != "12")
+      return fail(
+          "native digit rule joins an iteration count across whitespace");
   }
-  for (const char* reserved : {"MOVE", "BEGIN", "FRONT-IS-CLEAR", "END-OF-PROGRAM"}) {
+  for (const char* reserved :
+       {"MOVE", "BEGIN", "FRONT-IS-CLEAR", "END-OF-PROGRAM"}) {
     const auto source = std::string("BEGINNING-OF-PROGRAM DEFINE ") + reserved +
-        " AS MOVE BEGINNING-OF-EXECUTION TURNOFF END-OF-EXECUTION END-OF-PROGRAM";
-    const auto result = language.language.parser->parse(source);
-    if (result.accepted && !result.cst().recovered() && result.diagnostics.empty())
+                        " AS MOVE BEGINNING-OF-EXECUTION TURNOFF "
+                        "END-OF-EXECUTION END-OF-PROGRAM";
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    if (result.accepted && !result.cst().recovered() &&
+        result.diagnostics.empty())
       return fail("reserved keyword accepted as a definition name");
   }
 

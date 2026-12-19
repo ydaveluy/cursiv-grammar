@@ -14,7 +14,6 @@ class RestructuredtextValidator final : public cursiv::DefaultCoreService {
 
   void checkLiteralNotEmpty(const ast::Literal& literal,
                             cursiv::ValidationAcceptor& accept) const;
-
 };
 
 struct RestructuredtextCoreServices;

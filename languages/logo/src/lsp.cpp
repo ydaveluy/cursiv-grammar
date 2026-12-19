@@ -5,7 +5,6 @@
 #include "logo/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      logo::LogoSharedServices>(
+  return cursiv::runLanguageServerMain<logo::LogoSharedServices>(
       argc, argv, "logo-lsp", &logo::register_lsp_services);
 }

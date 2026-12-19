@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "hexpat/CoreServices.hpp"
-#include "hexpat/validation/HexpatValidator.hpp"
 #include "hexpat/generated/Hexpat/Module.hpp"
+#include "hexpat/validation/HexpatValidator.hpp"
 
 namespace hexpat {
 

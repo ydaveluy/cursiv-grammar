@@ -5,7 +5,6 @@
 #include "propcalc/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      propcalc::PropcalcSharedServices>(
+  return cursiv::runLanguageServerMain<propcalc::PropcalcSharedServices>(
       argc, argv, "propcalc-lsp", &propcalc::register_lsp_services);
 }

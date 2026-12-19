@@ -3,16 +3,17 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
-#include "cursiv/services/CoreLanguage.hpp"
+
 #include "clojure/CoreServices.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
     &cursiv::registerLanguage<clojure::ClojureCoreServices,
-                           clojure::ClojureSharedCoreServices,
-                           clojure::install_core_module>;
+                              clojure::ClojureSharedCoreServices,
+                              clojure::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<clojure::ClojureSharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<clojure::ClojureSharedCoreServices>(argc, argv,
+                                                            kRegister);
 }

@@ -5,7 +5,6 @@
 #include "verilog/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      verilog::VerilogSharedServices>(
+  return cursiv::runLanguageServerMain<verilog::VerilogSharedServices>(
       argc, argv, "verilog-lsp", &verilog::register_lsp_services);
 }

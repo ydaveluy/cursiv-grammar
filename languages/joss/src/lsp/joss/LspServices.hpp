@@ -9,7 +9,7 @@
 namespace joss {
 
 struct JossSharedServices : JossSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct JossServices final
     : cursiv::LspServicesFor<JossCoreServices, JossSharedServices> {

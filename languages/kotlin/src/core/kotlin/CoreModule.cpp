@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "kotlin/CoreServices.hpp"
-#include "kotlin/validation/KotlinValidator.hpp"
 #include "kotlin/generated/Kotlin/Module.hpp"
+#include "kotlin/validation/KotlinValidator.hpp"
 
 namespace kotlin {
 

@@ -3,9 +3,9 @@
 
 #include <memory>
 
+#include "amazonstateslanguage/validation/AmazonStatesLanguageValidator.hpp"
 #include "cursiv/services/CoreServicesFor.hpp"
 #include "cursiv/services/SharedCoreServices.hpp"
-#include "amazonstateslanguage/validation/AmazonStatesLanguageValidator.hpp"
 
 // The shared services belong to the whole workspace, such as its documents.
 // The core services belong to this language. To add a service, declare it in
@@ -13,7 +13,8 @@
 
 namespace amazonstateslanguage {
 
-struct AmazonStatesLanguageSharedCoreServices : virtual cursiv::SharedCoreServices {};
+struct AmazonStatesLanguageSharedCoreServices
+    : virtual cursiv::SharedCoreServices {};
 
 struct AmazonStatesLanguageCoreServices
     : cursiv::CoreServicesFor<AmazonStatesLanguageSharedCoreServices> {
@@ -23,8 +24,8 @@ struct AmazonStatesLanguageCoreServices
 
   // Lists the services after the default ones, so that a missing required
   // service is reported by name. Add a line for each service you add.
-  void visitServices(
-      cursiv::FunctionRef<void(const cursiv::ServiceSlot&)> yield) const override {
+  void visitServices(cursiv::FunctionRef<void(const cursiv::ServiceSlot&)>
+                         yield) const override {
     cursiv::CoreServices::visitServices(yield);
     yield({"validator", true, validator != nullptr});
   }

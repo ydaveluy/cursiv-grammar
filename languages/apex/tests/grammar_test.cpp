@@ -10,11 +10,11 @@
 #include <iterator>
 #include <string>
 
+#include "apex/CoreServices.hpp"
+#include "apex/ast.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "apex/CoreServices.hpp"
-#include "apex/ast.hpp"
 
 namespace {
 
@@ -38,7 +38,7 @@ const T* as(const cursiv::AstNode* node) {
 int check_clean(const cursiv::Parser& parser, const std::filesystem::path& path,
                 std::string* text_out) {
   const std::string text = read(path);
-  const cursiv::ParseResult result = parser.parse(text);
+  const cursiv::ParseResult result = parser.parse(text, cursiv::kNoCancel);
   if (result.cst().recovered())
     return fail(path.filename().string() + " does not parse clean");
   if (!result.diagnostics.empty())
@@ -53,33 +53,43 @@ int check_clean(const cursiv::Parser& parser, const std::filesystem::path& path,
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      apex::ApexCoreServices, apex::ApexSharedCoreServices, apex::install_core_module>();
+  const auto language = cursiv::createLanguage<apex::ApexCoreServices,
+                                               apex::ApexSharedCoreServices,
+                                               apex::install_core_module>();
   const cursiv::Parser& parser = *language.language.parser;
 
   {
-    const auto result = language.language.parser->parse("class C { Integer value = 8 >> 1 >> 1 < 5; }");
+    const auto result = language.language.parser->parse(
+        "class C { Integer value = 8 >> 1 >> 1 < 5; }", cursiv::kNoCancel);
     const apex::ast::BinaryExpr* comparison = nullptr;
     for (const auto* node : result.nodes())
       if (const auto* binary = cursiv::ast_cast<apex::ast::BinaryExpr>(node);
-          binary && binary->op == "<") comparison = binary;
-    const auto* shift = comparison
-        ? cursiv::ast_cast<apex::ast::BinaryExpr>(comparison->left) : nullptr;
-    const auto* left = shift ? cursiv::ast_cast<apex::ast::BinaryExpr>(shift->left) : nullptr;
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty() ||
-        !shift || shift->op != ">>" || !left || left->op != ">>")
+          binary && binary->op == "<")
+        comparison = binary;
+    const auto* shift =
+        comparison ? cursiv::ast_cast<apex::ast::BinaryExpr>(comparison->left)
+                   : nullptr;
+    const auto* left =
+        shift ? cursiv::ast_cast<apex::ast::BinaryExpr>(shift->left) : nullptr;
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty() || !shift || shift->op != ">>" || !left ||
+        left->op != ">>")
       return fail("shift associativity or precedence changed");
   }
   for (const char* op : {">>", ">>>", "<<"}) {
-    const std::string source = std::string("class C { Integer value = 8 ") + op + " 1; }";
-    const auto result = parser.parse(source);
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty())
+    const std::string source =
+        std::string("class C { Integer value = 8 ") + op + " 1; }";
+    const auto result = parser.parse(source, cursiv::kNoCancel);
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty())
       return fail("adjacent shift operator was rejected");
   }
   for (const char* op : {"> >", ">/* gap */>", ">> >", "< <"}) {
-    const std::string source = std::string("class C { Integer value = 8 ") + op + " 1; }";
-    const auto result = parser.parse(source);
-    if (result.accepted && !result.cst().recovered() && result.diagnostics.empty())
+    const std::string source =
+        std::string("class C { Integer value = 8 ") + op + " 1; }";
+    const auto result = parser.parse(source, cursiv::kNoCancel);
+    if (result.accepted && !result.cst().recovered() &&
+        result.diagnostics.empty())
       return fail("separated angle brackets were accepted as a shift");
   }
 
@@ -104,15 +114,18 @@ class NativeForms {
   }
 }
 )";
-    const auto result = parser.parse(source);
+    const auto result = parser.parse(source, cursiv::kNoCancel);
     unsigned queries = 0, exact = 0, switches = 0, modes = 0, merges = 0;
     for (const auto* node : result.nodes()) {
       if (const auto* q = cursiv::ast_cast<apex::ast::SoqlExpr>(node)) {
-        if (q->text.find("square]") == std::string_view::npos || q->text.back() != ']')
+        if (q->text.find("square]") == std::string_view::npos ||
+            q->text.back() != ']')
           return fail("query closed inside a quoted string");
         ++queries;
       }
-      if (const auto* e = cursiv::ast_cast<apex::ast::BinaryExpr>(node); e && e->op == "===") ++exact;
+      if (const auto* e = cursiv::ast_cast<apex::ast::BinaryExpr>(node);
+          e && e->op == "===")
+        ++exact;
       if (const auto* sw = cursiv::ast_cast<apex::ast::SwitchStmt>(node)) {
         if (sw->cases.size() != 3 || sw->cases[0]->values.size() != 2 ||
             !sw->cases[1]->type || sw->cases[1]->name != "account" ||
@@ -131,31 +144,40 @@ class NativeForms {
         ++modes;
       }
       if (const auto* m = cursiv::ast_cast<apex::ast::MergeExpr>(node)) {
-        if (!m->master || !m->duplicates || !m->mode.empty()) return fail("merge operands lost");
+        if (!m->master || !m->duplicates || !m->mode.empty())
+          return fail("merge operands lost");
         ++merges;
       }
     }
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty() ||
-        queries != 2 || exact != 1 || switches != 1 || modes != 2 || merges != 1)
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty() || queries != 2 || exact != 1 ||
+        switches != 1 || modes != 2 || merges != 1)
       return fail("native Apex class forms rejected");
   }
   for (const char* source : {"class C { Object f = x ? .field; }",
                              "class C { String f = 'line\nline'; }"}) {
-    const auto result = parser.parse(source);
-    if (result.accepted && !result.cst().recovered() && result.diagnostics.empty())
-      return fail("split safe-navigation operator or single-line string accepted");
+    const auto result = parser.parse(source, cursiv::kNoCancel);
+    if (result.accepted && !result.cst().recovered() &&
+        result.diagnostics.empty())
+      return fail(
+          "split safe-navigation operator or single-line string accepted");
   }
 
   int count = 0;
-  for (const auto& entry : std::filesystem::directory_iterator(CURSIV_EXAMPLE_DIR)) {
-    if (!entry.is_regular_file() || entry.path().extension() != ".cls") continue;
-    if (const int rc = check_clean(parser, entry.path(), nullptr); rc != 0) return rc;
+  for (const auto& entry :
+       std::filesystem::directory_iterator(CURSIV_EXAMPLE_DIR)) {
+    if (!entry.is_regular_file() || entry.path().extension() != ".cls")
+      continue;
+    if (const int rc = check_clean(parser, entry.path(), nullptr); rc != 0)
+      return rc;
     ++count;
   }
   if (count == 0) return fail("no example files found");
 
   if (const int rc = check_clean(
-          parser, std::filesystem::path(CURSIV_TEST_DIR) / "PackageAndGenerics.cls", nullptr);
+          parser,
+          std::filesystem::path(CURSIV_TEST_DIR) / "PackageAndGenerics.cls",
+          nullptr);
       rc != 0)
     return rc;
 
@@ -164,19 +186,25 @@ class NativeForms {
   // every read of the parsed tree.
   std::string showcaseText;
   if (const int rc = check_clean(
-          parser, std::filesystem::path(CURSIV_TEST_DIR) / "GrammarShowcase.cls", &showcaseText);
+          parser,
+          std::filesystem::path(CURSIV_TEST_DIR) / "GrammarShowcase.cls",
+          &showcaseText);
       rc != 0)
     return rc;
 
   // Read real values back out of it: a converter that silently yields the
   // wrong value passes every structural check above.
-  const cursiv::ParseResult showcaseResult = parser.parse(showcaseText);
+  const cursiv::ParseResult showcaseResult =
+      parser.parse(showcaseText, cursiv::kNoCancel);
   const auto* unit = as<apex::ast::CompilationUnit>(showcaseResult.value);
-  if (unit == nullptr) return fail("GrammarShowcase.cls built no compilation unit");
-  if (unit->types.size() != 1) return fail("GrammarShowcase.cls has more than one type");
+  if (unit == nullptr)
+    return fail("GrammarShowcase.cls built no compilation unit");
+  if (unit->types.size() != 1)
+    return fail("GrammarShowcase.cls has more than one type");
 
   const auto* classDecl = as<apex::ast::ClassDecl>(unit->types[0]);
-  if (classDecl == nullptr) return fail("GrammarShowcase.cls's type is not a class");
+  if (classDecl == nullptr)
+    return fail("GrammarShowcase.cls's type is not a class");
   if (classDecl->name != "GrammarShowcase") return fail("wrong class name");
 
   bool sawPublic = false, sawWithSharing = false;
@@ -225,19 +253,21 @@ class NativeForms {
     return fail("'chained' is not a null-coalescing BinaryExpr");
   const auto* outerLeft = as<apex::ast::BinaryExpr>(outer->left);
   if (outerLeft == nullptr || outerLeft->op != "??")
-    return fail("'a ?? b ?? c' does not bind null-coalescing left-associatively");
+    return fail(
+        "'a ?? b ?? c' does not bind null-coalescing left-associatively");
 
   // `-` is never part of a name, and a letter past ASCII is.
   const std::string minusText =
-      "class A { Integer m(Integer a, Integer b) { Integer caf\u00e9 = a-b; return-1; } }";
-  const cursiv::ParseResult minusResult = parser.parse(minusText);
+      "class A { Integer m(Integer a, Integer b) { Integer caf\u00e9 = a-b; "
+      "return-1; } }";
+  const cursiv::ParseResult minusResult =
+      parser.parse(minusText, cursiv::kNoCancel);
   if (minusResult.cst().recovered() || !minusResult.diagnostics.empty())
     return fail("'a-b; return-1;' does not parse clean");
   const auto* minusUnit = as<apex::ast::CompilationUnit>(minusResult.value);
-  const auto* minusClass =
-      minusUnit != nullptr && minusUnit->types.size() == 1
-          ? as<apex::ast::ClassDecl>(minusUnit->types[0])
-          : nullptr;
+  const auto* minusClass = minusUnit != nullptr && minusUnit->types.size() == 1
+                               ? as<apex::ast::ClassDecl>(minusUnit->types[0])
+                               : nullptr;
   const auto* minusMethod =
       minusClass != nullptr && minusClass->members.size() == 1
           ? as<apex::ast::MethodDecl>(minusClass->members[0])
@@ -245,20 +275,25 @@ class NativeForms {
   if (minusMethod == nullptr || minusMethod->body == nullptr ||
       minusMethod->body->items.size() != 2)
     return fail("'a-b; return-1;' built the wrong statements");
-  const auto* minusDecl = as<apex::ast::LocalVarDecl>(minusMethod->body->items[0]);
+  const auto* minusDecl =
+      as<apex::ast::LocalVarDecl>(minusMethod->body->items[0]);
   if (minusDecl == nullptr || minusDecl->declarators.size() != 1 ||
       minusDecl->declarators[0]->name != "caf\u00e9")
     return fail("a non-ASCII identifier is not a name");
-  const auto* minusInit = as<apex::ast::ExprInit>(minusDecl->declarators[0]->init);
-  const auto* minusBinary =
-      minusInit != nullptr ? as<apex::ast::BinaryExpr>(minusInit->value) : nullptr;
+  const auto* minusInit =
+      as<apex::ast::ExprInit>(minusDecl->declarators[0]->init);
+  const auto* minusBinary = minusInit != nullptr
+                                ? as<apex::ast::BinaryExpr>(minusInit->value)
+                                : nullptr;
   if (minusBinary == nullptr || minusBinary->op != "-" ||
       as<apex::ast::Ident>(minusBinary->left) == nullptr ||
       as<apex::ast::Ident>(minusBinary->right) == nullptr)
     return fail("'a-b' is not a subtraction of two names");
-  const auto* minusReturn = as<apex::ast::ReturnStmt>(minusMethod->body->items[1]);
+  const auto* minusReturn =
+      as<apex::ast::ReturnStmt>(minusMethod->body->items[1]);
   const auto* minusNegation =
-      minusReturn != nullptr ? as<apex::ast::PrefixExpr>(minusReturn->value) : nullptr;
+      minusReturn != nullptr ? as<apex::ast::PrefixExpr>(minusReturn->value)
+                             : nullptr;
   if (minusNegation == nullptr || minusNegation->op != "-")
     return fail("'return-1' is not a return of a negation");
 

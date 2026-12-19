@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "dice/CoreServices.hpp"
-#include "dice/validation/DiceValidator.hpp"
 #include "dice/generated/Dice/Module.hpp"
+#include "dice/validation/DiceValidator.hpp"
 
 namespace dice {
 

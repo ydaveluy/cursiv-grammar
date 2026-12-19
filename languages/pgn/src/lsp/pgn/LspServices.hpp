@@ -8,8 +8,7 @@
 
 namespace pgn {
 
-struct PgnSharedServices : PgnSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct PgnSharedServices : PgnSharedCoreServices, cursiv::SharedLspServices {};
 
 struct PgnServices final
     : cursiv::LspServicesFor<PgnCoreServices, PgnSharedServices> {

@@ -2,14 +2,14 @@
 // the editor services. To add an editor service, declare it here.
 #pragma once
 
+#include "arithmetic/CoreServices.hpp"
 #include "cursiv/services/LspServicesFor.hpp"
 #include "cursiv/services/SharedLspServices.hpp"
-#include "arithmetic/CoreServices.hpp"
 
 namespace arithmetic {
 
 struct ArithmeticSharedServices : ArithmeticSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                  cursiv::SharedLspServices {};
 
 struct ArithmeticServices final
     : cursiv::LspServicesFor<ArithmeticCoreServices, ArithmeticSharedServices> {

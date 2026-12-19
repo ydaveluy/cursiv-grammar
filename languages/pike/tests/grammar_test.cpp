@@ -1,15 +1,14 @@
 
 #include <cstdio>
 
-#include "typedef_cases.hpp"
-#include "enum_cases.hpp"
-
 #include "cursiv/Check.hpp"
 #include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
+#include "enum_cases.hpp"
 #include "pike/CoreServices.hpp"
 #include "pike/ast.hpp"
+#include "typedef_cases.hpp"
 // The smoke test of the language: parse every corpus document, plus a
 // fixture exercising constructs the corpus itself never uses, and read a
 // few real field values back out of the tree.
@@ -31,15 +30,15 @@ int fail(const std::string& what) {
 
 std::string read_file(const std::filesystem::path& path) {
   std::ifstream file(path);
-  return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+  return {std::istreambuf_iterator<char>(file),
+          std::istreambuf_iterator<char>()};
 }
 
 const pike::ast::Program* parse_clean(const auto& language,
                                       const std::string& text,
-                                      const std::string& label,
-                                      int& status) {
+                                      const std::string& label, int& status) {
   static std::vector<cursiv::ParseResult> results;
-  results.push_back(language.parser->parse(text));
+  results.push_back(language.parser->parse(text, cursiv::kNoCancel));
   const auto& result = results.back();
   if (result.cst().recovered()) {
     fail(label + ": the document needed repair");
@@ -65,16 +64,18 @@ const pike::ast::Program* parse_clean(const auto& language,
 
 static int audit_regression() {
   const auto language = cursiv::createLanguage<pike::PikeCoreServices,
-                                                pike::PikeSharedCoreServices,
-                                                pike::install_core_module>();
+                                               pike::PikeSharedCoreServices,
+                                               pike::install_core_module>();
   {
-    const auto r = language.language.parser->parse("int x = 0x4e;");
+    const auto r =
+        language.language.parser->parse("int x = 0x4e;", cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
   }
   {
-    const auto r = language.language.parser->parse("int x = 1; // comment\n");
+    const auto r = language.language.parser->parse("int x = 1; // comment\n",
+                                                   cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
@@ -87,41 +88,43 @@ int main() {
     std::fputs("audit regression failed\n", stderr);
     return 1;
   }
-  const auto language = cursiv::createLanguage<
-      pike::PikeCoreServices, pike::PikeSharedCoreServices,
-      pike::install_core_module>();
+  const auto language = cursiv::createLanguage<pike::PikeCoreServices,
+                                               pike::PikeSharedCoreServices,
+                                               pike::install_core_module>();
 
   if (!pike_typedef::run(language.language)) return 1;
   if (!pike_enum::run(language.language)) return 1;
   // Inputs found by fuzzing that once broke the parser.
   for (const auto& file :
        std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
-    cursiv::test::expectValidTree(
-        *language.language.parser,
-        cursiv::test::readFile(file.path().string()),
-        file.path().filename().string());
+    cursiv::test::expectValidTree(*language.language.parser,
+                                  cursiv::test::readFile(file.path().string()),
+                                  file.path().filename().string());
 
   int status = 0;
 
-  for (const auto source : {"void f(){return;}", "string x=\"a\\\"b\" \"c\";",
-                             "float x=1e3; float y=.5;", "int x='a';", "int x='ab';", R"PK(int x='\x41';int y='\u0041';)PK",
-                             "void f(){import Stdio;constant x=1;}",
-                             "public final int f(){return 1;}", "class C {int x;}",
-                             "int|string x; function(int:int) f; int(0..255) n;",
-                             "void f(){int x,y;foreach(({1,2}),int v){x=v;}}",
-                             "void f(){foreach(([\"a\":1]);string k;int v){}}",
-                             "array x=({1,2});array y=x[..1];array z=x[0..];"}) {
+  for (const auto source :
+       {"void f(){return;}", "string x=\"a\\\"b\" \"c\";",
+        "float x=1e3; float y=.5;", "int x='a';", "int x='ab';",
+        R"PK(int x='\x41';int y='\u0041';)PK",
+        "void f(){import Stdio;constant x=1;}",
+        "public final int f(){return 1;}", "class C {int x;}",
+        "int|string x; function(int:int) f; int(0..255) n;",
+        "void f(){int x,y;foreach(({1,2}),int v){x=v;}}",
+        "void f(){foreach(([\"a\":1]);string k;int v){}}",
+        "array x=({1,2});array y=x[..1];array z=x[0..];"}) {
     parse_clean(language.language, source, source, status);
   }
   if (status) return status;
-  for (const auto source : {"int if;", "int final;", "class C;", "int f(){return 1}",
-                             "void f(){array a;int x;foreach(a:x){}}"}) {
-    const auto r=language.language.parser->parse(source);
+  for (const auto source :
+       {"int if;", "int final;", "class C;", "int f(){return 1}",
+        "void f(){array a;int x;foreach(a:x){}}"}) {
+    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
     if (r.accepted && !r.cst().recovered() && r.diagnostics.empty())
-      return fail(std::string("native-invalid form accepted: ")+source);
+      return fail(std::string("native-invalid form accepted: ") + source);
   }
   {
-    const auto r=language.language.parser->parse(R"PIKE(
+    const auto r = language.language.parser->parse(R"PIKE(
 public final int f(){int x,y;foreach(({1,2}),int v){x=v;}return x;}
 function(int:int) g;
 int|string u;
@@ -130,33 +133,60 @@ class Box(int initial) {int value=initial;}
 string text="a\"b" "c";
 int codepoint='a';
 array xs=({1,2});array ys=xs[..1];
-)PIKE");
-    bool modifiers=false, local=false, each=false, cls=false, type=false;
-    bool range=false, strings=false, character=false, slice=false;
-    for(const auto* node:r.nodes()){
-      if(const auto* n=cursiv::ast_cast<pike::ast::FunctionDefinition>(node))
-        modifiers|=n->modifiers.size()==2 && n->modifiers[0]==pike::ast::Modifier::Public && n->modifiers[1]==pike::ast::Modifier::Final;
-      if(const auto* n=cursiv::ast_cast<pike::ast::LocalDeclaration>(node))
-        if(const auto* v=cursiv::ast_cast<pike::ast::Variables>(n->declaration))local|=v->names.size()==2;
-      if(const auto* n=cursiv::ast_cast<pike::ast::Foreach>(node))each|=cursiv::ast_cast<pike::ast::DeclLValue>(n->variable)!=nullptr;
-      if(const auto* n=cursiv::ast_cast<pike::ast::ClassDef>(node))cls|=n->name=="Box"&&n->body&&n->body->definitions.size()==1&&n->hasConstructorParams&&n->constructorParams.size()==1&&n->constructorParams[0]->name=="initial";
-      if(const auto* n=cursiv::ast_cast<pike::ast::FunctionType>(node))type|=n->returnType&&n->params.size()==1;
-      if(const auto* n=cursiv::ast_cast<pike::ast::SimpleType>(node))range|=n->hasRange&&n->lower=="0"&&n->upper=="255";
-      if(const auto* n=cursiv::ast_cast<pike::ast::StringLit>(node))strings|=n->pieces.size()==2;
-      character|=cursiv::ast_cast<pike::ast::CharLit>(node)!=nullptr;
-      if(const auto* n=cursiv::ast_cast<pike::ast::IndexExpr>(node))slice|=n->range&&!n->index&&n->rangeEnd;
+)PIKE",
+                                                   cursiv::kNoCancel);
+    bool modifiers = false, local = false, each = false, cls = false,
+         type = false;
+    bool range = false, strings = false, character = false, slice = false;
+    for (const auto* node : r.nodes()) {
+      if (const auto* n = cursiv::ast_cast<pike::ast::FunctionDefinition>(node))
+        modifiers |= n->modifiers.size() == 2 &&
+                     n->modifiers[0] == pike::ast::Modifier::Public &&
+                     n->modifiers[1] == pike::ast::Modifier::Final;
+      if (const auto* n = cursiv::ast_cast<pike::ast::LocalDeclaration>(node))
+        if (const auto* v =
+                cursiv::ast_cast<pike::ast::Variables>(n->declaration))
+          local |= v->names.size() == 2;
+      if (const auto* n = cursiv::ast_cast<pike::ast::Foreach>(node))
+        each |= cursiv::ast_cast<pike::ast::DeclLValue>(n->variable) != nullptr;
+      if (const auto* n = cursiv::ast_cast<pike::ast::ClassDef>(node))
+        cls |= n->name == "Box" && n->body &&
+               n->body->definitions.size() == 1 && n->hasConstructorParams &&
+               n->constructorParams.size() == 1 &&
+               n->constructorParams[0]->name == "initial";
+      if (const auto* n = cursiv::ast_cast<pike::ast::FunctionType>(node))
+        type |= n->returnType && n->params.size() == 1;
+      if (const auto* n = cursiv::ast_cast<pike::ast::SimpleType>(node))
+        range |= n->hasRange && n->lower == "0" && n->upper == "255";
+      if (const auto* n = cursiv::ast_cast<pike::ast::StringLit>(node))
+        strings |= n->pieces.size() == 2;
+      character |= cursiv::ast_cast<pike::ast::CharLit>(node) != nullptr;
+      if (const auto* n = cursiv::ast_cast<pike::ast::IndexExpr>(node))
+        slice |= n->range && !n->index && n->rangeEnd;
     }
-    if(!r.accepted||r.cst().recovered()||!r.diagnostics.empty()||!modifiers||!local||!each||!cls||!type||!range||!strings||!character||!slice)
+    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
+        !modifiers || !local || !each || !cls || !type || !range || !strings ||
+        !character || !slice)
       return fail("source-backed native AST capture lost");
   }
 
   {
-    const auto r=language.language.parser->parse("int f(int a,int b){if(a)if(b)return 1;else return 2;return 0;}");
-    const auto* p=r.valueAs<pike::ast::Program>();
-    const auto* fn=p&&!p->definitions.empty()?cursiv::ast_cast<pike::ast::FunctionDefinition>(p->definitions[0]):nullptr;
-    const auto* outer=fn&&fn->body&&!fn->body->statements.empty()?cursiv::ast_cast<pike::ast::If>(fn->body->statements[0]):nullptr;
-    const auto* inner=outer?cursiv::ast_cast<pike::ast::If>(outer->then):nullptr;
-    if(!r.accepted||r.cst().recovered()||!r.diagnostics.empty()||!outer||outer->else_||!inner||!inner->else_)
+    const auto r = language.language.parser->parse(
+        "int f(int a,int b){if(a)if(b)return 1;else return 2;return 0;}",
+        cursiv::kNoCancel);
+    const auto* p = r.valueAs<pike::ast::Program>();
+    const auto* fn =
+        p && !p->definitions.empty()
+            ? cursiv::ast_cast<pike::ast::FunctionDefinition>(p->definitions[0])
+            : nullptr;
+    const auto* outer =
+        fn && fn->body && !fn->body->statements.empty()
+            ? cursiv::ast_cast<pike::ast::If>(fn->body->statements[0])
+            : nullptr;
+    const auto* inner =
+        outer ? cursiv::ast_cast<pike::ast::If>(outer->then) : nullptr;
+    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
+        !outer || outer->else_ || !inner || !inner->else_)
       return fail("else must belong to the nearest if");
   }
 
@@ -165,8 +195,7 @@ array xs=({1,2});array ys=xs[..1];
   std::vector<std::string> texts;
   for (const auto& entry :
        std::filesystem::directory_iterator(CURSIV_EXAMPLE_DIR))
-    if (entry.is_regular_file())
-      texts.push_back(read_file(entry.path()));
+    if (entry.is_regular_file()) texts.push_back(read_file(entry.path()));
   if (texts.empty()) return fail("the example directory is empty");
   for (const std::string& text : texts)
     parse_clean(language.language, text, "example", status);
@@ -176,8 +205,8 @@ array xs=({1,2});array ys=xs[..1];
   // function's name, its return type and the literal `return 0`'s value
   // back out, so a converter that silently mis-reads a NUMBER cannot pass.
   {
-    const std::string text = read_file(
-        std::filesystem::path(CURSIV_EXAMPLE_DIR) / "example1.pike");
+    const std::string text =
+        read_file(std::filesystem::path(CURSIV_EXAMPLE_DIR) / "example1.pike");
     const pike::ast::Program* const program =
         parse_clean(language.language, text, "example1.pike", status);
     if (program == nullptr) return status;
@@ -205,8 +234,7 @@ array xs=({1,2});array ys=xs[..1];
     const auto& commaExpr =
         *static_cast<const pike::ast::CommaExpr*>(ret.value);
     if (commaExpr.items.size() != 1 ||
-        commaExpr.items[0]->type !=
-            &cursiv::kAstTypeTag<pike::ast::NumberLit>)
+        commaExpr.items[0]->type != &cursiv::kAstTypeTag<pike::ast::NumberLit>)
       return fail("example1.pike: expected one NumberLit");
     if (static_cast<const pike::ast::NumberLit*>(commaExpr.items[0])->value !=
         "0")
@@ -216,8 +244,8 @@ array xs=({1,2});array ys=xs[..1];
   // example2.pike exercises the restored `if` condition:
   // confirm the condition and both branches came through.
   {
-    const std::string text = read_file(
-        std::filesystem::path(CURSIV_EXAMPLE_DIR) / "example2.pike");
+    const std::string text =
+        read_file(std::filesystem::path(CURSIV_EXAMPLE_DIR) / "example2.pike");
     const pike::ast::Program* const program =
         parse_clean(language.language, text, "example2.pike", status);
     if (program == nullptr) return status;
@@ -243,9 +271,8 @@ array xs=({1,2});array ys=xs[..1];
   // literals, casts, the whole statement family). One field read back so a
   // silent misconstruction cannot pass.
   {
-    const std::string text =
-        read_file(std::filesystem::path(CURSIV_TEST_DIR) /
-                  "fixtures/kitchen_sink.pike");
+    const std::string text = read_file(std::filesystem::path(CURSIV_TEST_DIR) /
+                                       "fixtures/kitchen_sink.pike");
     const pike::ast::Program* const program =
         parse_clean(language.language, text, "kitchen_sink.pike", status);
     if (program == nullptr) return status;
@@ -269,7 +296,8 @@ array xs=({1,2});array ys=xs[..1];
     const auto binop = [&](const char* src, const char* label) {
       const pike::ast::Program* const program =
           parse_clean(language.language, src, label, status);
-      if (program == nullptr) return static_cast<pike::ast::BinaryExpr*>(nullptr);
+      if (program == nullptr)
+        return static_cast<pike::ast::BinaryExpr*>(nullptr);
       const auto& fn = *static_cast<const pike::ast::FunctionDefinition*>(
           program->definitions[0]);
       const pike::ast::Statement* ret = nullptr;
@@ -284,14 +312,12 @@ array xs=({1,2});array ys=xs[..1];
           static_cast<const pike::ast::Return*>(ret)->value);
       return static_cast<pike::ast::BinaryExpr*>(comma.items[0]);
     };
-    pike::ast::BinaryExpr* const e1 =
-        binop("int f(){return a+b*c;}", "a+b*c");
+    pike::ast::BinaryExpr* const e1 = binop("int f(){return a+b*c;}", "a+b*c");
     if (e1 == nullptr || e1->op != pike::ast::BinOp::Add ||
         static_cast<pike::ast::BinaryExpr*>(e1->right)->op !=
             pike::ast::BinOp::Multiply)
       return fail("a+b*c: expected Add(a, Multiply(b, c))");
-    pike::ast::BinaryExpr* const e2 =
-        binop("int f(){return a|b&c;}", "a|b&c");
+    pike::ast::BinaryExpr* const e2 = binop("int f(){return a|b&c;}", "a|b&c");
     if (e2 == nullptr || e2->op != pike::ast::BinOp::BitOr ||
         static_cast<pike::ast::BinaryExpr*>(e2->right)->op !=
             pike::ast::BinOp::BitAnd)

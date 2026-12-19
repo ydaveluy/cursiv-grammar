@@ -9,7 +9,7 @@
 namespace kuka {
 
 struct KukaSharedServices : KukaSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct KukaServices final
     : cursiv::LspServicesFor<KukaCoreServices, KukaSharedServices> {

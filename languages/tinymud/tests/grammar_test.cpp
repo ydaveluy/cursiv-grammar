@@ -13,9 +13,9 @@
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
+#include "native_followup_cases.hpp"
 #include "tinymud/CoreServices.hpp"
 #include "tinymud/ast.hpp"
-#include "native_followup_cases.hpp"
 
 namespace {
 
@@ -26,7 +26,8 @@ int fail(const char* what) {
 
 std::string read(const char* path) {
   std::ifstream file(path);
-  return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+  return {std::istreambuf_iterator<char>(file),
+          std::istreambuf_iterator<char>()};
 }
 
 template <class T>
@@ -39,15 +40,18 @@ const T* as(const cursiv::AstNode* node) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      tinymud::TinymudCoreServices, tinymud::TinymudSharedCoreServices,
-      tinymud::install_core_module>();
-  if (!tinymud_native_followup::run(language)) return fail("native followup syntax/AST/validation failed");
+  const auto language =
+      cursiv::createLanguage<tinymud::TinymudCoreServices,
+                             tinymud::TinymudSharedCoreServices,
+                             tinymud::install_core_module>();
+  if (!tinymud_native_followup::run(language))
+    return fail("native followup syntax/AST/validation failed");
 
   for (const char* path : {CURSIV_EXAMPLE1, CURSIV_ADMIN, CURSIV_ACTIONS}) {
     const std::string text = read(path);
     if (text.empty()) return fail("an example document is not readable");
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) return fail("an example does not parse");
     if (!result.diagnostics.empty())
       return fail("an example carries a diagnostic");
@@ -60,14 +64,14 @@ int main() {
   // example1: the four lines Igor's own transcript declares.
   {
     const std::string text = read(CURSIV_EXAMPLE1);
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const auto& session = *result.valueAs<tinymud::ast::Session>();
     if (session.lines.size() != 4) return fail("example1 has the wrong shape");
 
     const auto* desc = as<tinymud::ast::DescribeCommand>(session.lines[0]);
     if (desc == nullptr || desc->object != "me" ||
-        desc->description !=
-            "Igor is a ferret with an evil glint in his eye.")
+        desc->description != "Igor is a ferret with an evil glint in his eye.")
       return fail("@desc did not read back");
 
     const auto* lock = as<tinymud::ast::LockCommand>(session.lines[1]);
@@ -83,12 +87,12 @@ int main() {
   // admin: a numeric converter, a variant target, a negated flag.
   {
     const std::string text = read(CURSIV_ADMIN);
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const auto& session = *result.valueAs<tinymud::ast::Session>();
 
     const auto* create = as<tinymud::ast::CreateCommand>(session.lines[2]);
-    if (create == nullptr || !create->cost.has_value() ||
-        *create->cost != 10)
+    if (create == nullptr || !create->cost.has_value() || *create->cost != 10)
       return fail("@create's cost did not convert");
 
     bool sawNumber = false, sawText = false;
@@ -109,12 +113,15 @@ int main() {
     if (!sawNegate) return fail("@set's '!' did not set the flag");
   }
 
-  // The native network input layer drops an empty line without queuing a command.
+  // The native network input layer drops an empty line without queuing a
+  // command.
   {
     const std::string text = read(CURSIV_NEGATIVE_BLANK_LINE);
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const auto* session = result.valueAs<tinymud::ast::Session>();
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty() || !session || session->lines.size() != 2)
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty() || !session || session->lines.size() != 2)
       return fail("a mid-document blank line should preserve the two commands");
   }
 

@@ -3,13 +3,14 @@
 // validation checks.
 
 #include "memcachedprotocol/CoreServices.hpp"
-#include "memcachedprotocol/validation/MemcachedProtocolValidator.hpp"
 #include "memcachedprotocol/generated/MemcachedProtocol/Module.hpp"
+#include "memcachedprotocol/validation/MemcachedProtocolValidator.hpp"
 
 namespace memcachedprotocol {
 
 void install_core_module(MemcachedProtocolCoreServices& services) {
-  memcachedprotocol::generated::MemcachedProtocol::installGeneratedModule(services);
+  memcachedprotocol::generated::MemcachedProtocol::installGeneratedModule(
+      services);
   register_validation_checks(services);
 }
 

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "golang/CoreServices.hpp"
-#include "golang/validation/GolangValidator.hpp"
 #include "golang/generated/Golang/Module.hpp"
+#include "golang/validation/GolangValidator.hpp"
 
 namespace golang {
 

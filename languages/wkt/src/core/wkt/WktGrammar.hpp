@@ -5,8 +5,8 @@
 #include <string_view>
 
 #include "cursiv/grammar/GrammarSpec.hpp"
-#include "wkt/ast.hpp"
 #include "wkt/Numbers.hpp"
+#include "wkt/ast.hpp"
 
 namespace wkt {
 
@@ -40,14 +40,17 @@ struct Wkt : cursiv::GrammarSpec {
   static constexpr auto Ordinate = ref<DECIMAL> | ref<SPECIAL_NUMBER>;
   struct NUMBER : terminal<some(cr<R"(^ \t\r\n(),)">)> {};
 
-  template<cursiv::str Text>
-  static constexpr auto GeometryKeyword = cursiv::detail::Lit<Text, true>{} +
+  template <cursiv::str Text>
+  static constexpr auto GeometryKeyword =
+      cursiv::detail::Lit<Text, true>{} +
       &(option(ikw<"ZM"> | ikw<"Z"> | ikw<"M">) + !w);
 
   struct EMPTY_ : terminal<ikw<"EMPTY">> {};
   struct Z_ : terminal<as<ast::Dim::z>(ikw<"Z">)> {};
-  static constexpr auto DimSpec = as<ast::Dim::zm>(ikw<"ZM">) | ref<Z_> | as<ast::Dim::m>(ikw<"M">);
-  static constexpr auto DimClause = option(assign<&ast::Geometry::dim>(DimSpec));
+  static constexpr auto DimSpec =
+      as<ast::Dim::zm>(ikw<"ZM">) | ref<Z_> | as<ast::Dim::m>(ikw<"M">);
+  static constexpr auto DimClause =
+      option(assign<&ast::Geometry::dim>(DimSpec));
 
   struct QUOTED_LETTERS
       : terminal<as<unquote>(lit<"\""> + some(cr<"a-zA-Z0-9()_.' -">) +
@@ -82,33 +85,29 @@ struct Wkt : cursiv::GrammarSpec {
   struct MultiSurfaceGeometry;
   struct GeometryCollection;
 
-  struct Point
-      : rule<create<ast::Point> +
-             many(append<&ast::Point::ordinates>(ref<NUMBER>))> {};
+  struct Point : rule<create<ast::Point> +
+                      many(append<&ast::Point::ordinates>(ref<NUMBER>))> {};
 
   // A bare "(p, p, ...)" run, used wherever the standard has no keyword of
   // its own: a polygon ring, a multi-line-string's member, a bare curve
   // segment. Zero points means the run came from EMPTY.
   static constexpr auto PointListBodyText =
-      (lit<"("> +
-       some(append<&ast::PointList::points>(ref<Point>), lit<",">) +
+      (lit<"("> + some(append<&ast::PointList::points>(ref<Point>), lit<",">) +
        lit<")">) |
       ref<EMPTY_>;
   struct PointList : rule<create<ast::PointList> +
-                              option(assign<&ast::PointList::dim>(DimSpec)) +
-                              PointListBodyText> {};
-  struct PlainPointList : rule<create<ast::PointList> + PointListBodyText> {
-  };
+                          option(assign<&ast::PointList::dim>(DimSpec)) +
+                          PointListBodyText> {};
+  struct PlainPointList : rule<create<ast::PointList> + PointListBodyText> {};
 
   static constexpr auto BarePolygonBody =
       (lit<"("> +
        some(append<&ast::BarePolygon::rings>(ref<PointList>), lit<",">) +
        lit<")">) |
       ref<EMPTY_>;
-  struct BarePolygon
-      : rule<create<ast::BarePolygon> +
-             option(assign<&ast::BarePolygon::dim>(DimSpec)) +
-             BarePolygonBody> {};
+  struct BarePolygon : rule<create<ast::BarePolygon> +
+                            option(assign<&ast::BarePolygon::dim>(DimSpec)) +
+                            BarePolygonBody> {};
   struct PlainPolygon : rule<create<ast::BarePolygon> + BarePolygonBody> {};
 
   struct MultiPointItem
@@ -135,16 +134,15 @@ struct Wkt : cursiv::GrammarSpec {
   struct VectorEntry
       : rule<create<ast::Vector> + ref<VECTOR_> +
              option(flag<&ast::Vector::hasZ>(ref<Z_>)) +
-             ((lit<"("> + assign<&ast::Vector::value>(ref<Point>) +
-               lit<")">) |
+             ((lit<"("> + assign<&ast::Vector::value>(ref<Point>) + lit<")">) |
               ref<EMPTY_>)> {};
 
   struct ReferenceDirections
       : rule<create<ast::ReferenceDirections> + ref<REFERENCEDIRECTIONS_> +
              ((lit<"("> +
-               some(append<&ast::ReferenceDirections::vectors>(
-                        ref<VectorEntry>),
-                    lit<",">) +
+               some(
+                   append<&ast::ReferenceDirections::vectors>(ref<VectorEntry>),
+                   lit<",">) +
                lit<")">) |
               ref<EMPTY_>)> {};
 
@@ -161,16 +159,16 @@ struct Wkt : cursiv::GrammarSpec {
 
   struct ReferenceLocation
       : rule<create<ast::ReferenceLocation> + ref<REFERENCELOCATION_> +
-             assign<&ast::ReferenceLocation::placement>(
-                 ref<AffinePlacement>)> {};
-
+             assign<&ast::ReferenceLocation::placement>(ref<AffinePlacement>)> {
+  };
 
   struct Angle
       : rule<create<ast::Angle> +
-             assign<&ast::Angle::unit>(as<ast::AngleUnit::degrees>(ikw<"DEGREES">) | as<ast::AngleUnit::gradians>(ikw<"GRADIANS">) |
-                                       as<ast::AngleUnit::radians>(ikw<"RADIANS">)) +
-             lit<"("> + assign<&ast::Angle::value>(ref<DECIMAL>) + lit<")">> {
-  };
+             assign<&ast::Angle::unit>(
+                 as<ast::AngleUnit::degrees>(ikw<"DEGREES">) |
+                 as<ast::AngleUnit::gradians>(ikw<"GRADIANS">) |
+                 as<ast::AngleUnit::radians>(ikw<"RADIANS">)) +
+             lit<"("> + assign<&ast::Angle::value>(ref<DECIMAL>) + lit<")">> {};
 
   struct STARTM_ : terminal<ikw<"STARTM">> {};
   struct ENDM_ : terminal<ikw<"ENDM">> {};
@@ -186,7 +184,8 @@ struct Wkt : cursiv::GrammarSpec {
   struct MULTIPOINT : terminal<GeometryKeyword<"MULTIPOINT">> {};
   struct MULTILINESTRING : terminal<GeometryKeyword<"MULTILINESTRING">> {};
   struct MULTIPOLYGON : terminal<GeometryKeyword<"MULTIPOLYGON">> {};
-  struct GEOMETRYCOLLECTION : terminal<GeometryKeyword<"GEOMETRYCOLLECTION">> {};
+  struct GEOMETRYCOLLECTION : terminal<GeometryKeyword<"GEOMETRYCOLLECTION">> {
+  };
   struct ELLIPTICALCURVE : terminal<GeometryKeyword<"ELLIPTICALCURVE">> {};
   struct NURBSCURVE : terminal<GeometryKeyword<"NURBSCURVE">> {};
   struct CLOTHOID : terminal<GeometryKeyword<"CLOTHOID">> {};
@@ -219,14 +218,13 @@ struct Wkt : cursiv::GrammarSpec {
       : rule<create<ast::LinearRingGeom> + ref<LINEARRING> + DimClause +
              PointListBody> {};
   struct CircularStringGeometry
-      : rule<create<ast::CircularStringGeom> + ref<CIRCULARSTRING> +
-             DimClause + PointListBody> {};
-  struct CircleGeometry
-      : rule<create<ast::CircleGeom> + ref<CIRCLE> + DimClause +
+      : rule<create<ast::CircularStringGeom> + ref<CIRCULARSTRING> + DimClause +
              PointListBody> {};
+  struct CircleGeometry : rule<create<ast::CircleGeom> + ref<CIRCLE> +
+                               DimClause + PointListBody> {};
   struct GeodesicStringGeometry
-      : rule<create<ast::GeodesicStringGeom> + ref<GEODESICSTRING> +
-             DimClause + PointListBody> {};
+      : rule<create<ast::GeodesicStringGeom> + ref<GEODESICSTRING> + DimClause +
+             PointListBody> {};
 
   struct PolygonGeometry
       : rule<create<ast::PolygonGeom> + ref<POLYGON> + DimClause +
@@ -237,18 +235,16 @@ struct Wkt : cursiv::GrammarSpec {
               ref<EMPTY_>)> {};
 
   static constexpr auto TriangleBody =
-      (lit<"("> + append<&ast::TriangleGeom::corners>(ref<Point>) +
-       lit<","> + append<&ast::TriangleGeom::corners>(ref<Point>) +
-       lit<","> + append<&ast::TriangleGeom::corners>(ref<Point>) +
-       lit<")">) |
+      (lit<"("> + append<&ast::TriangleGeom::corners>(ref<Point>) + lit<","> +
+       append<&ast::TriangleGeom::corners>(ref<Point>) + lit<","> +
+       append<&ast::TriangleGeom::corners>(ref<Point>) + lit<")">) |
       (lit<"("> +
        some(append<&ast::TriangleGeom::rings>(ref<PointList>), lit<",">) +
        lit<")">) |
       ref<EMPTY_>;
 
-  struct TriangleGeometry
-      : rule<create<ast::TriangleGeom> + ref<TRIANGLE> + DimClause +
-             TriangleBody> {};
+  struct TriangleGeometry : rule<create<ast::TriangleGeom> + ref<TRIANGLE> +
+                                 DimClause + TriangleBody> {};
   // A TIN's PATCHES list: the same body as TriangleGeometry, no
   // TRIANGLE keyword.
   struct BareTriangle : rule<create<ast::TriangleGeom> + TriangleBody> {};
@@ -256,8 +252,7 @@ struct Wkt : cursiv::GrammarSpec {
   struct MultiPointGeometry
       : rule<create<ast::MultiPointGeom> + ref<MULTIPOINT> + DimClause +
              ((lit<"("> +
-               some(append<&ast::MultiPointGeom::items>(
-                        ref<MultiPointItem>),
+               some(append<&ast::MultiPointGeom::items>(ref<MultiPointItem>),
                     lit<",">) +
                lit<")">) |
               ref<EMPTY_>)> {};
@@ -266,8 +261,7 @@ struct Wkt : cursiv::GrammarSpec {
       : rule<create<ast::MultiLineStringGeom> + ref<MULTILINESTRING> +
              DimClause +
              ((lit<"("> +
-               some(append<&ast::MultiLineStringGeom::lines>(
-                        ref<PointList>),
+               some(append<&ast::MultiLineStringGeom::lines>(ref<PointList>),
                     lit<",">) +
                lit<")">) |
               ref<EMPTY_>)> {};
@@ -275,8 +269,7 @@ struct Wkt : cursiv::GrammarSpec {
   struct MultiPolygonGeometry
       : rule<create<ast::MultiPolygonGeom> + ref<MULTIPOLYGON> + DimClause +
              ((lit<"("> +
-               some(append<&ast::MultiPolygonGeom::polygons>(
-                        ref<BarePolygon>),
+               some(append<&ast::MultiPolygonGeom::polygons>(ref<BarePolygon>),
                     lit<",">) +
                lit<")">) |
               ref<EMPTY_>)> {};
@@ -294,11 +287,11 @@ struct Wkt : cursiv::GrammarSpec {
                    ref<ReferenceLocation>) +
                lit<","> + ref<UAXISLENGTH_> +
                (assign<&ast::EllipticalCurveGeom::uAxisLength>(ref<DECIMAL>) |
-                ref<EMPTY_>) +
-               lit<","> + ref<VAXISLENGTH_> +
+                ref<EMPTY_>)+lit<","> +
+               ref<VAXISLENGTH_> +
                (assign<&ast::EllipticalCurveGeom::vAxisLength>(ref<DECIMAL>) |
-                ref<EMPTY_>) +
-               lit<","> + ref<STARTANGLE_> +
+                ref<EMPTY_>)+lit<","> +
+               ref<STARTANGLE_> +
                assign<&ast::EllipticalCurveGeom::startAngle>(ref<Angle>) +
                lit<","> + ref<ENDANGLE_> +
                assign<&ast::EllipticalCurveGeom::endAngle>(ref<Angle>) +
@@ -328,8 +321,7 @@ struct Wkt : cursiv::GrammarSpec {
 
   struct NurbsPoint
       : rule<create<ast::NurbsPoint> + ref<NURBSPOINT_> +
-             ((lit<"("> +
-               assign<&ast::NurbsPoint::point>(ref<WeightedPoint>) +
+             ((lit<"("> + assign<&ast::NurbsPoint::point>(ref<WeightedPoint>) +
                lit<","> + ref<WEIGHT_> +
                assign<&ast::NurbsPoint::weight>(ref<DECIMAL>) + lit<")">) |
               ref<EMPTY_>)> {};
@@ -351,21 +343,18 @@ struct Wkt : cursiv::GrammarSpec {
                assign<&ast::Knot::multiplicity>(ref<DECIMAL>) + lit<")">) |
               ref<EMPTY_>)> {};
 
-  struct Knots
-      : rule<create<ast::Knots> + ref<KNOTS_> +
-             ((lit<"("> +
-               some(append<&ast::Knots::knots>(ref<Knot>), lit<",">) +
-               lit<")">) |
-              ref<EMPTY_>)> {};
+  struct Knots : rule<create<ast::Knots> + ref<KNOTS_> +
+                      ((lit<"("> +
+                        some(append<&ast::Knots::knots>(ref<Knot>), lit<",">) +
+                        lit<")">) |
+                       ref<EMPTY_>)> {};
 
   struct NurbsCurveGeometry
       : rule<create<ast::NurbsCurveGeom> + ref<NURBSCURVE> + DimClause +
              ((lit<"("> + ref<DEGREE_> +
                assign<&ast::NurbsCurveGeom::degree>(ref<DECIMAL>) + lit<","> +
-               assign<&ast::NurbsCurveGeom::controlPoints>(
-                   ref<ControlPoints>) +
-               lit<","> +
-               assign<&ast::NurbsCurveGeom::knots>(ref<Knots>) +
+               assign<&ast::NurbsCurveGeom::controlPoints>(ref<ControlPoints>) +
+               lit<","> + assign<&ast::NurbsCurveGeom::knots>(ref<Knots>) +
                option(lit<","> + ref<STARTM_> +
                       assign<&ast::NurbsCurveGeom::startM>(ref<DECIMAL>) +
                       lit<","> + ref<ENDM_> +
@@ -387,17 +376,18 @@ struct Wkt : cursiv::GrammarSpec {
                    ref<ReferenceLocation>) +
                lit<","> + ref<SCALEFACTOR_> +
                (assign<&ast::ClothoidGeom::scaleFactor>(ref<DECIMAL>) |
-                ref<EMPTY_>) +
-               lit<","> + ref<STARTDISTANCE_> +
+                ref<EMPTY_>)+lit<","> +
+               ref<STARTDISTANCE_> +
                (assign<&ast::ClothoidGeom::startDistance>(ref<DECIMAL>) |
-                ref<EMPTY_>) +
-               lit<","> + ref<ENDDISTANCE_> +
+                ref<EMPTY_>)+lit<","> +
+               ref<ENDDISTANCE_> +
                (assign<&ast::ClothoidGeom::endDistance>(ref<DECIMAL>) |
-                ref<EMPTY_>) +
-               option(lit<","> + ref<STARTM_> +
-                      assign<&ast::ClothoidGeom::startM>(ref<DECIMAL>) +
-                      lit<","> + ref<ENDM_> +
-                      assign<&ast::ClothoidGeom::endM>(ref<DECIMAL>)) +
+                ref<EMPTY_>)+option(lit<","> + ref<STARTM_> +
+                                    assign<&ast::ClothoidGeom::startM>(
+                                        ref<DECIMAL>) +
+                                    lit<","> + ref<ENDM_> +
+                                    assign<&ast::ClothoidGeom::endM>(
+                                        ref<DECIMAL>)) +
                lit<")">) |
               (lit<"("> + assign<&ast::ClothoidGeom::startKappa>(Ordinate) +
                lit<","> + assign<&ast::ClothoidGeom::endKappa>(Ordinate) +
@@ -423,14 +413,14 @@ struct Wkt : cursiv::GrammarSpec {
                    ref<ReferenceLocation>) +
                lit<","> + ref<LENGTH_> +
                (assign<&ast::SpiralCurveGeom::length>(ref<DECIMAL>) |
-                ref<EMPTY_>) +
-               lit<","> + ref<STARTCURVATURE_> +
+                ref<EMPTY_>)+lit<","> +
+               ref<STARTCURVATURE_> +
                (assign<&ast::SpiralCurveGeom::startCurvature>(ref<DECIMAL>) |
-                ref<EMPTY_>) +
-               lit<","> + ref<ENDCURVATURE_> +
+                ref<EMPTY_>)+lit<","> +
+               ref<ENDCURVATURE_> +
                (assign<&ast::SpiralCurveGeom::endCurvature>(ref<DECIMAL>) |
-                ref<EMPTY_>) +
-               lit<","> + ref<SPIRALTYPE_> +
+                ref<EMPTY_>)+lit<","> +
+               ref<SPIRALTYPE_> +
                assign<&ast::SpiralCurveGeom::spiralType>(
                    ref<SPIRAL_TYPE_NAME>) +
                option(lit<","> + ref<STARTM_> +
@@ -443,18 +433,16 @@ struct Wkt : cursiv::GrammarSpec {
   // A compound curve's member, and a curve polygon's ring: the same set
   // of shapes either way.
   static constexpr auto CurveMemberChoice =
-      ref<PlainPointList> | ref<LineStringGeometry> |
-      ref<LinearRingGeometry> | ref<CircularStringGeometry> |
-      ref<CircleGeometry> | ref<GeodesicStringGeometry> |
-      ref<EllipticalCurveGeometry> | ref<NurbsCurveGeometry> |
-      ref<ClothoidGeometry> | ref<SpiralCurveGeometry> |
-      ref<CompoundCurveGeometry>;
+      ref<PlainPointList> | ref<LineStringGeometry> | ref<LinearRingGeometry> |
+      ref<CircularStringGeometry> | ref<CircleGeometry> |
+      ref<GeodesicStringGeometry> | ref<EllipticalCurveGeometry> |
+      ref<NurbsCurveGeometry> | ref<ClothoidGeometry> |
+      ref<SpiralCurveGeometry> | ref<CompoundCurveGeometry>;
 
   struct CompoundCurveGeometry
       : rule<create<ast::CompoundCurveGeom> + ref<COMPOUNDCURVE> + DimClause +
              ((lit<"("> +
-               some(append<&ast::CompoundCurveGeom::members>(
-                        CurveMemberChoice),
+               some(append<&ast::CompoundCurveGeom::members>(CurveMemberChoice),
                     lit<",">) +
                lit<")">) |
               ref<EMPTY_>)> {};
@@ -462,8 +450,7 @@ struct Wkt : cursiv::GrammarSpec {
   struct CurvePolygonGeometry
       : rule<create<ast::CurvePolygonGeom> + ref<CURVEPOLYGON> + DimClause +
              ((lit<"("> +
-               some(append<&ast::CurvePolygonGeom::members>(
-                        CurveMemberChoice),
+               some(append<&ast::CurvePolygonGeom::members>(CurveMemberChoice),
                     lit<",">) +
                lit<")">) |
               ref<EMPTY_>)> {};
@@ -491,38 +478,51 @@ struct Wkt : cursiv::GrammarSpec {
 
   struct TinElementTypeText
       : rule<create<ast::TinElement> +
-             ((assign<&ast::TinElement::kind>(as<ast::TinElementKind::points>(ikw<"POINTS">)) +
+             ((assign<&ast::TinElement::kind>(
+                   as<ast::TinElementKind::points>(ikw<"POINTS">)) +
                ElementLabelText +
                assign<&ast::TinElement::payload>(ref<MultiPointGeometry>)) |
-              (assign<&ast::TinElement::kind>(as<ast::TinElementKind::groupSpot>(ikw<"GROUPSPOT">)) +
+              (assign<&ast::TinElement::kind>(
+                   as<ast::TinElementKind::groupSpot>(ikw<"GROUPSPOT">)) +
                ElementLabelText +
                assign<&ast::TinElement::payload>(ref<MultiPointGeometry>)) |
-              (assign<&ast::TinElement::kind>(as<ast::TinElementKind::boundary>(ikw<"BOUNDARY">)) +
+              (assign<&ast::TinElement::kind>(
+                   as<ast::TinElementKind::boundary>(ikw<"BOUNDARY">)) +
                ElementLabelText +
                assign<&ast::TinElement::payload>(PatchChoice)) |
-              (assign<&ast::TinElement::kind>(as<ast::TinElementKind::breakline>(ikw<"BREAKLINE">)) +
+              (assign<&ast::TinElement::kind>(
+                   as<ast::TinElementKind::breakline>(ikw<"BREAKLINE">)) +
                ElementLabelText +
                assign<&ast::TinElement::payload>(ref<LineStringGeometry>)) |
-              (assign<&ast::TinElement::kind>(as<ast::TinElementKind::softbreak>(ikw<"SOFTBREAK">)) +
+              (assign<&ast::TinElement::kind>(
+                   as<ast::TinElementKind::softbreak>(ikw<"SOFTBREAK">)) +
                ElementLabelText +
                assign<&ast::TinElement::payload>(ref<LineStringGeometry>)) |
-              (assign<&ast::TinElement::kind>(as<ast::TinElementKind::controlContour>(ikw<"CONTROLCONTOUR">)) +
+              (assign<&ast::TinElement::kind>(
+                   as<ast::TinElementKind::controlContour>(
+                       ikw<"CONTROLCONTOUR">)) +
                ElementLabelText +
                assign<&ast::TinElement::payload>(ref<LineStringGeometry>)) |
-              (assign<&ast::TinElement::kind>(as<ast::TinElementKind::breakVoid>(ikw<"BREAKVOID">)) +
+              (assign<&ast::TinElement::kind>(
+                   as<ast::TinElementKind::breakVoid>(ikw<"BREAKVOID">)) +
                ElementLabelText +
                assign<&ast::TinElement::payload>(PatchChoice)) |
-              (assign<&ast::TinElement::kind>(as<ast::TinElementKind::drapeVoid>(ikw<"DRAPEVOID">)) +
+              (assign<&ast::TinElement::kind>(
+                   as<ast::TinElementKind::drapeVoid>(ikw<"DRAPEVOID">)) +
                ElementLabelText +
                assign<&ast::TinElement::payload>(PatchChoice)) |
-              (assign<&ast::TinElement::kind>(as<ast::TinElementKind::voidElement>(ikw<"VOID">)) + ElementLabelText +
-               assign<&ast::TinElement::payload>(PatchChoice)) |
-              (assign<&ast::TinElement::kind>(as<ast::TinElementKind::hole>(ikw<"HOLE">)) + ElementLabelText +
-               assign<&ast::TinElement::payload>(PatchChoice)) |
-              (assign<&ast::TinElement::kind>(as<ast::TinElementKind::stopline>(ikw<"STOPLINE">)) +
+              (assign<&ast::TinElement::kind>(
+                   as<ast::TinElementKind::voidElement>(ikw<"VOID">)) +
                ElementLabelText +
-               assign<&ast::TinElement::payload>(
-                   ref<LineStringGeometry>)))> {};
+               assign<&ast::TinElement::payload>(PatchChoice)) |
+              (assign<&ast::TinElement::kind>(
+                   as<ast::TinElementKind::hole>(ikw<"HOLE">)) +
+               ElementLabelText +
+               assign<&ast::TinElement::payload>(PatchChoice)) |
+              (assign<&ast::TinElement::kind>(
+                   as<ast::TinElementKind::stopline>(ikw<"STOPLINE">)) +
+               ElementLabelText +
+               assign<&ast::TinElement::payload>(ref<LineStringGeometry>)))> {};
 
   struct PolyhedralSurfaceGeometry
       : rule<create<ast::PolyhedralSurfaceGeom> + ref<POLYHEDRALSURFACE> +
@@ -541,8 +541,7 @@ struct Wkt : cursiv::GrammarSpec {
   struct TinGeometry
       : rule<create<ast::TinGeom> + ref<TIN> + DimClause +
              ((lit<"("> + ref<PATCHES_> + lit<"("> +
-               some(append<&ast::TinGeom::patchTriangles>(
-                        ref<BareTriangle>),
+               some(append<&ast::TinGeom::patchTriangles>(ref<BareTriangle>),
                     lit<",">) +
                lit<")"> +
                option(ref<ELEMENTS_> + lit<"("> +
@@ -578,9 +577,9 @@ struct Wkt : cursiv::GrammarSpec {
   struct MultiSurfaceGeometry
       : rule<create<ast::MultiSurfaceGeom> + ref<MULTISURFACE> + DimClause +
              ((lit<"("> +
-               some(append<&ast::MultiSurfaceGeom::members>(
-                        SurfaceMemberChoice),
-                    lit<",">) +
+               some(
+                   append<&ast::MultiSurfaceGeom::members>(SurfaceMemberChoice),
+                   lit<",">) +
                lit<")">) |
               ref<EMPTY_>)> {};
 
@@ -600,13 +599,12 @@ struct Wkt : cursiv::GrammarSpec {
   // The alternatives are grouped as ISO/IEC 13249-3:2016, 5.1.67 groups
   // them: point, curve, surface, solid, then collection.
   static constexpr auto GeometryChoice =
-      ref<PointGeometry> | ref<LineStringGeometry> |
-      ref<LinearRingGeometry> | ref<CircularStringGeometry> |
-      ref<CircleGeometry> | ref<GeodesicStringGeometry> |
-      ref<EllipticalCurveGeometry> | ref<NurbsCurveGeometry> |
-      ref<ClothoidGeometry> | ref<SpiralCurveGeometry> |
-      ref<CompoundCurveGeometry> | ref<PolygonGeometry> |
-      ref<TriangleGeometry> | ref<CurvePolygonGeometry> |
+      ref<PointGeometry> | ref<LineStringGeometry> | ref<LinearRingGeometry> |
+      ref<CircularStringGeometry> | ref<CircleGeometry> |
+      ref<GeodesicStringGeometry> | ref<EllipticalCurveGeometry> |
+      ref<NurbsCurveGeometry> | ref<ClothoidGeometry> |
+      ref<SpiralCurveGeometry> | ref<CompoundCurveGeometry> |
+      ref<PolygonGeometry> | ref<TriangleGeometry> | ref<CurvePolygonGeometry> |
       ref<PolyhedralSurfaceGeometry> | ref<TinGeometry> |
       ref<CompoundSurfaceGeometry> | ref<BrepSolidGeometry> |
       ref<MultiPointGeometry> | ref<MultiLineStringGeometry> |

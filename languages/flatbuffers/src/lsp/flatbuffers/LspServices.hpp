@@ -9,10 +9,11 @@
 namespace flatbuffers {
 
 struct FlatbuffersSharedServices : FlatbuffersSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                   cursiv::SharedLspServices {};
 
 struct FlatbuffersServices final
-    : cursiv::LspServicesFor<FlatbuffersCoreServices, FlatbuffersSharedServices> {
+    : cursiv::LspServicesFor<FlatbuffersCoreServices,
+                             FlatbuffersSharedServices> {
   using LspServicesFor::LspServicesFor;
 };
 

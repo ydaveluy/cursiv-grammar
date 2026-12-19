@@ -9,7 +9,8 @@
 inline bool java_literal_dimension_cases(const cursiv::Parser& parser) {
   namespace ast = java::ast;
   auto clean = [](const cursiv::ParseResult& r) {
-    return r.accepted && r.value && !r.cst().recovered() && r.diagnostics.empty();
+    return r.accepted && r.value && !r.cst().recovered() &&
+           r.diagnostics.empty();
   };
   auto fail = [](const char* what) {
     std::fprintf(stderr, "java: %s\n", what);
@@ -17,11 +18,10 @@ inline bool java_literal_dimension_cases(const cursiv::Parser& parser) {
   };
   for (unsigned slashes = 0; slashes < 6; ++slashes) {
     const std::string literal = "\"\"\"\ntext " + std::string(slashes, '\\') +
-                                "\"\"\"" +
-                                (slashes % 2 ? " rest\n\"\"\"" : "");
-    const std::string source = "class T {String s=" + literal +
-                               "; int after=1;}";
-    const auto result = parser.parse(source);
+                                "\"\"\"" + (slashes % 2 ? " rest\n\"\"\"" : "");
+    const std::string source =
+        "class T {String s=" + literal + "; int after=1;}";
+    const auto result = parser.parse(source, cursiv::kNoCancel);
     if (!clean(result)) return fail("escaped text-block delimiter");
     unsigned blocks = 0, declarations = 0;
     for (const auto* node : result.nodes()) {
@@ -36,7 +36,7 @@ inline bool java_literal_dimension_cases(const cursiv::Parser& parser) {
   }
   const std::string literal = "\"\"\" \f\t\r\nbody\\\r\nmore\r\n\"\"\"";
   const std::string source = "class T {String s=" + literal + ";}";
-  const auto text = parser.parse(source);
+  const auto text = parser.parse(source, cursiv::kNoCancel);
   if (!clean(text)) return fail("text-block whitespace and CRLF continuation");
   for (const auto* node : text.nodes())
     if (const auto* block = cursiv::ast_cast<ast::TextBlockLit>(node))
@@ -50,7 +50,8 @@ inline bool java_literal_dimension_cases(const cursiv::Parser& parser) {
       "void m(int p @A [], String @A ... args){}"
       "Object n=new int @A [1] @A [];"
       "void loop(int[][] values){for(int item @A []:values){}}"
-      "} record R(String @A ... args){}");
+      "} record R(String @A ... args){}",
+      cursiv::kNoCancel);
   if (!clean(result)) return fail("annotated array dimensions");
   unsigned declarations = 0, methods = 0, parameters = 0, arrays = 0;
   unsigned iterations = 0, components = 0;
@@ -108,5 +109,6 @@ inline bool java_literal_dimension_cases(const cursiv::Parser& parser) {
     }
   }
   return (declarations == 2 && methods == 1 && parameters == 2 && arrays == 1 &&
-          iterations == 1 && components == 1) || fail("dimension AST coverage");
+          iterations == 1 && components == 1) ||
+         fail("dimension AST coverage");
 }

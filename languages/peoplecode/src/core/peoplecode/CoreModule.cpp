@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "peoplecode/CoreServices.hpp"
-#include "peoplecode/validation/PeoplecodeValidator.hpp"
 #include "peoplecode/generated/Peoplecode/Module.hpp"
+#include "peoplecode/validation/PeoplecodeValidator.hpp"
 
 namespace peoplecode {
 

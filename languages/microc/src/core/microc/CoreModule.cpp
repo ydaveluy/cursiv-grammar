@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "microc/CoreServices.hpp"
-#include "microc/validation/MicrocValidator.hpp"
 #include "microc/generated/Microc/Module.hpp"
+#include "microc/validation/MicrocValidator.hpp"
 
 namespace microc {
 

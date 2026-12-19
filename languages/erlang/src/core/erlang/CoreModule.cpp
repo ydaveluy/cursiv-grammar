@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "erlang/CoreServices.hpp"
-#include "erlang/validation/ErlangValidator.hpp"
 #include "erlang/generated/Erlang/Module.hpp"
+#include "erlang/validation/ErlangValidator.hpp"
 
 namespace erlang {
 

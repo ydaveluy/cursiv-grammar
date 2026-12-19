@@ -98,27 +98,28 @@ struct ActionClause : cursiv::Extends<cursiv::AstNode> {
 // state action, transition, comment, doc, textual representation, import
 // and alias: one shape, `kind` naming which.
 struct Element : cursiv::Extends<cursiv::AstNode> {
-  vector<string_view> flags;         // visibility, abstract, direction, ref, var/const...
+  vector<string_view>
+      flags;  // visibility, abstract, direction, ref, var/const...
   vector<string_view> metaPrefixes;  // `#Type` annotations before the element
   string_view kind;                  // the leading keyword(s), or empty
-  boolean isDef = false;              // a trailing `def` after the keyword
-  string shortName;              // `<short>` in `<short> name`
-  string name;                   // the identification's name
-  vector<Spec*> specs;                 // typing/subsetting/redefinition/...
-  string_view multiplicity;            // `[...]`, raw
-  boolean isInitial;                  // := rather than =
-  boolean isDefault;                  // default value
-  boolean isParallel;                 // parallel state body
-  Expr* value = nullptr;               // feature value / condition / result
+  boolean isDef = false;             // a trailing `def` after the keyword
+  string shortName;                  // `<short>` in `<short> name`
+  string name;                       // the identification's name
+  vector<Spec*> specs;               // typing/subsetting/redefinition/...
+  string_view multiplicity;          // `[...]`, raw
+  boolean isInitial;                 // := rather than =
+  boolean isDefault;                 // default value
+  boolean isParallel;                // parallel state body
+  Expr* value = nullptr;             // feature value / condition / result
   vector<Endpoint*> connectorEnds;
   vector<ActionClause*> clauses;
-  vector<string_view> ends;            // connector/flow/dependency endpoints
-  string lang;                    // decoded doc/rep locale or language
-  string text;                    // processed comment/doc/rep body
-  vector<Element*> members;            // body items
-  Expr* result = nullptr;              // a body's trailing bare expression
-  Expr* until = nullptr;              // trailing loop condition
-  Element* alt = nullptr;              // an `if`'s `else` branch
+  vector<string_view> ends;  // connector/flow/dependency endpoints
+  string lang;               // decoded doc/rep locale or language
+  string text;               // processed comment/doc/rep body
+  vector<Element*> members;  // body items
+  Expr* result = nullptr;    // a body's trailing bare expression
+  Expr* until = nullptr;     // trailing loop condition
+  Element* alt = nullptr;    // an `if`'s `else` branch
 };
 
 struct RootNamespace : cursiv::Extends<cursiv::AstNode> {

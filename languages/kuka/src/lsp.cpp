@@ -5,7 +5,6 @@
 #include "kuka/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      kuka::KukaSharedServices>(
+  return cursiv::runLanguageServerMain<kuka::KukaSharedServices>(
       argc, argv, "kuka-lsp", &kuka::register_lsp_services);
 }

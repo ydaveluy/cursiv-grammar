@@ -16,8 +16,7 @@
 namespace json5 {
 
 inline std::string decode_escapes(std::string_view t) {
-  if (t.find('\\') == std::string_view::npos)
-    return std::string(t);
+  if (t.find('\\') == std::string_view::npos) return std::string(t);
   std::string out;
   out.reserve(t.size());
   const auto hex = [](std::string_view digits) {
@@ -32,8 +31,7 @@ inline std::string decode_escapes(std::string_view t) {
     }
     const char escaped = t[++i];
     if (escaped == '\n' || escaped == '\r') {
-      if (escaped == '\r' && i + 1 < t.size() && t[i + 1] == '\n')
-        ++i;
+      if (escaped == '\r' && i + 1 < t.size() && t[i + 1] == '\n') ++i;
       continue;
     }
     if (t.substr(i, 3) == "\xe2\x80\xa8" || t.substr(i, 3) == "\xe2\x80\xa9") {
@@ -61,38 +59,36 @@ inline std::string decode_escapes(std::string_view t) {
           out += static_cast<char>(0xe0 | (cp >> 12));
         else
           out += static_cast<char>(0xc0 | (cp >> 6));
-        if (cp >= 0x10000)
-          out += static_cast<char>(0x80 | ((cp >> 12) & 63));
-        if (cp >= 0x800)
-          out += static_cast<char>(0x80 | ((cp >> 6) & 63));
+        if (cp >= 0x10000) out += static_cast<char>(0x80 | ((cp >> 12) & 63));
+        if (cp >= 0x800) out += static_cast<char>(0x80 | ((cp >> 6) & 63));
         out += static_cast<char>(0x80 | (cp & 63));
       }
     } else {
       switch (escaped) {
-      case '0':
-        out += '\0';
-        break;
-      case 'v':
-        out += '\v';
-        break;
-      case 'b':
-        out += '\b';
-        break;
-      case 'f':
-        out += '\f';
-        break;
-      case 'n':
-        out += '\n';
-        break;
-      case 'r':
-        out += '\r';
-        break;
-      case 't':
-        out += '\t';
-        break;
-      default:
-        out += escaped;
-        break;
+        case '0':
+          out += '\0';
+          break;
+        case 'v':
+          out += '\v';
+          break;
+        case 'b':
+          out += '\b';
+          break;
+        case 'f':
+          out += '\f';
+          break;
+        case 'n':
+          out += '\n';
+          break;
+        case 'r':
+          out += '\r';
+          break;
+        case 't':
+          out += '\t';
+          break;
+        default:
+          out += escaped;
+          break;
       }
     }
   }
@@ -101,23 +97,23 @@ inline std::string decode_escapes(std::string_view t) {
 inline constexpr auto unquote = [](std::string_view t) {
   return decode_escapes(t.substr(1, t.size() - 2));
 };
-inline constexpr auto identifier_value = [](std::string_view t)
-    -> cursiv::ConversionResult<std::string> {
+inline constexpr auto identifier_value =
+    [](std::string_view t) -> cursiv::ConversionResult<std::string> {
   for (std::size_t i = 0; i < t.size(); ++i) {
-    if (t[i] != '\\')
-      continue;
+    if (t[i] != '\\') continue;
     std::uint32_t cp = 0;
     std::from_chars(t.data() + i + 2, t.data() + i + 6, cp, 16);
     using cursiv::unicode::Property;
     const auto category = [cp](Property property) {
-      const auto ranges = cursiv::unicode::kTables[static_cast<unsigned>(property)];
+      const auto ranges =
+          cursiv::unicode::kTables[static_cast<unsigned>(property)];
       return cursiv::unicode::within(ranges.data(), ranges.size(), cp);
     };
     const bool start = cp == '$' || cp == '_' || category(Property::L) ||
                        category(Property::Nl);
-    const bool part = start || category(Property::Mn) || category(Property::Mc) ||
-                      category(Property::Nd) || category(Property::Pc) ||
-                      cp == 0x200c || cp == 0x200d;
+    const bool part = start || category(Property::Mn) ||
+                      category(Property::Mc) || category(Property::Nd) ||
+                      category(Property::Pc) || cp == 0x200c || cp == 0x200d;
     if (!(i == 0 ? start : part))
       return cursiv::ConversionResult<std::string>::err(
           "The Unicode escape is not valid at this position in an identifier.");
@@ -187,9 +183,8 @@ struct Json5 : cursiv::GrammarSpec {
   struct Object;
   struct Array;
   // An unquoted plain identifier is a key, never a value.
-  static constexpr auto value = ref<STRING> | ref<Number> |
-                                ref<Object> | ref<Array> | ref<BOOL> |
-                                ref<NULLK>;
+  static constexpr auto value = ref<STRING> | ref<Number> | ref<Object> |
+                                ref<Array> | ref<BOOL> | ref<NULLK>;
 
   // `true`/`false`/`null` and `Infinity`/`NaN` are themselves
   // identifier-shaped, so IDENTIFIER already reads them as a key.
@@ -199,16 +194,14 @@ struct Json5 : cursiv::GrammarSpec {
 
   struct Object
       : rule<lit<"{"> +
-             option(some(append<&ast::Object::members>(ref<Member>),
-                         lit<",">) +
+             option(some(append<&ast::Object::members>(ref<Member>), lit<",">) +
                     option(lit<",">)) +
              lit<"}">> {};
 
-  struct Array
-      : rule<lit<"["> +
-             option(some(append<&ast::Array::items>(value), lit<",">) +
-                    option(lit<",">)) +
-             lit<"]">> {};
+  struct Array : rule<lit<"["> +
+                      option(some(append<&ast::Array::items>(value), lit<",">) +
+                             option(lit<",">)) +
+                      lit<"]">> {};
 
   struct Doc : rule<assign<&ast::Doc::value>(value)> {};
 
@@ -220,4 +213,4 @@ struct Json5 : cursiv::GrammarSpec {
   static constexpr auto word_boundary = identifier_part_char | cr<R"(\\)">;
 };
 
-} // namespace json5
+}  // namespace json5

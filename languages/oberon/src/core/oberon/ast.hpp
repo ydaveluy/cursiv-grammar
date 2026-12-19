@@ -203,7 +203,7 @@ struct VarDecl : cursiv::Extends<Decl> {
 };
 
 struct ProcDecl : cursiv::Extends<Decl> {
-  string_view name;  // identdef
+  string_view name;      // identdef
   FormalParams* params;  // null: no formal parameter list
   vector<Decl*> decls;
   vector<Stmt*> body;

@@ -9,7 +9,7 @@
 namespace squirrel {
 
 struct SquirrelSharedServices : SquirrelSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                cursiv::SharedLspServices {};
 
 struct SquirrelServices final
     : cursiv::LspServicesFor<SquirrelCoreServices, SquirrelSharedServices> {

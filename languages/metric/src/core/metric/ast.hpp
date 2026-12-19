@@ -76,14 +76,14 @@ struct Measure : cursiv::Extends<Uom> {
 };
 
 struct PowerUom : cursiv::Extends<Uom> {
-  Uom *base;
+  Uom* base;
   string_view exponent;
 };
 
 struct BinaryUom : cursiv::Extends<Uom> {
-  Uom *left;
+  Uom* left;
   Operator op;
-  Uom *right;
+  Uom* right;
 };
 
-} // namespace metric::ast
+}  // namespace metric::ast

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "databank/CoreServices.hpp"
-#include "databank/validation/DatabankValidator.hpp"
 #include "databank/generated/Databank/Module.hpp"
+#include "databank/validation/DatabankValidator.hpp"
 
 namespace databank {
 

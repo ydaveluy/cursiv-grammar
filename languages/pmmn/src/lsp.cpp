@@ -5,7 +5,6 @@
 #include "pmmn/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      pmmn::PmmnSharedServices>(
+  return cursiv::runLanguageServerMain<pmmn::PmmnSharedServices>(
       argc, argv, "pmmn-lsp", &pmmn::register_lsp_services);
 }

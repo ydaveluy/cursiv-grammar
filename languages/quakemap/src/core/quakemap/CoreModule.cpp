@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "quakemap/CoreServices.hpp"
-#include "quakemap/validation/QuakemapValidator.hpp"
 #include "quakemap/generated/Quakemap/Module.hpp"
+#include "quakemap/validation/QuakemapValidator.hpp"
 
 namespace quakemap {
 

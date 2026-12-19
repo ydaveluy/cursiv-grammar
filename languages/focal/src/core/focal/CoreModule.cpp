@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "focal/CoreServices.hpp"
-#include "focal/validation/FocalValidator.hpp"
 #include "focal/generated/Focal/Module.hpp"
+#include "focal/validation/FocalValidator.hpp"
 
 namespace focal {
 

@@ -5,7 +5,6 @@
 #include "peoplecode/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      peoplecode::PeoplecodeSharedServices>(
+  return cursiv::runLanguageServerMain<peoplecode::PeoplecodeSharedServices>(
       argc, argv, "peoplecode-lsp", &peoplecode::register_lsp_services);
 }

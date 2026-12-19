@@ -9,8 +9,17 @@ constexpr long double operator""_μ(long double value) { return value; }
 auto suffixed = 1.0_μ;
 
 [[]] int empty_attribute;
-[[,,,,]] int empty_attributes;
-[[, maybe_unused,,]] int sparse_attributes;
+[[
+  ,
+  ,
+  ,
+  ,
+]] int empty_attributes;
+[[
+  ,
+  maybe_unused,
+  ,
+]] int sparse_attributes;
 
 // Continued comment \
 this text is still inside the comment

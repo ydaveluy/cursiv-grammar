@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "sgf/CoreServices.hpp"
-#include "sgf/validation/SgfValidator.hpp"
 #include "sgf/generated/Sgf/Module.hpp"
+#include "sgf/validation/SgfValidator.hpp"
 
 namespace sgf {
 

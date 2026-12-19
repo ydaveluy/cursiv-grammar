@@ -18,7 +18,7 @@ struct Type : cursiv::Extends<cursiv::AstNode> {};
 // -- Types --------------------------------------------------------------
 
 struct NamedType : cursiv::Extends<Type> {
-  string_view pkg;   // empty when unqualified
+  string_view pkg;  // empty when unqualified
   string_view name;
   vector<Type*> typeArgs;
 };
@@ -28,8 +28,9 @@ struct PointerType : cursiv::Extends<Type> {
 };
 
 struct ArrayType : cursiv::Extends<Type> {
-  Expr* length;       // null when `ellipsisLen`
-  boolean ellipsisLen;  // `[...]T`, only legal inside a composite literal's type
+  Expr* length;  // null when `ellipsisLen`
+  boolean
+      ellipsisLen;  // `[...]T`, only legal inside a composite literal's type
   Type* elem;
 };
 

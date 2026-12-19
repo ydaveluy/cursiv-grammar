@@ -5,7 +5,6 @@
 #include "z/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      z::ZSharedServices>(
+  return cursiv::runLanguageServerMain<z::ZSharedServices>(
       argc, argv, "z-lsp", &z::register_lsp_services);
 }

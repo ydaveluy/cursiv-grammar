@@ -7,8 +7,8 @@
 
 namespace gml {
 
-void GmlValidator::checkEntry(
-    const ast::Kv& entry, cursiv::ValidationAcceptor& accept) const {
+void GmlValidator::checkEntry(const ast::Kv& entry,
+                              cursiv::ValidationAcceptor& accept) const {
   const auto letter = [](char c) {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
   };
@@ -19,17 +19,16 @@ void GmlValidator::checkEntry(
     accept.error(entry, "A key must start with an ASCII letter.", "gml.key")
         .property<&ast::Kv::key>();
   if (!entry.quoted && std::holds_alternative<std::string>(entry.value) &&
-      entry.key != "id" && entry.key != "label" &&
-      entry.key != "source" && entry.key != "target")
+      entry.key != "id" && entry.key != "label" && entry.key != "source" &&
+      entry.key != "target")
     accept.error(entry, "Quote a text value.", "gml.value")
         .property<&ast::Kv::value>();
 }
 
 void register_validation_checks(GmlCoreServices& services) {
   services.validator = std::make_unique<const GmlValidator>(services);
-  services.validationRegistry->registerChecks({
-      cursiv::ValidationRegistry::makeValidationCheck<&GmlValidator::checkEntry>(
-          *services.validator)});
+  services.validationRegistry->registerChecks<&GmlValidator::checkEntry>(
+      *services.validator);
 }
 
 }  // namespace gml

@@ -9,10 +9,11 @@
 namespace memcachedprotocol {
 
 struct MemcachedProtocolSharedServices : MemcachedProtocolSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                         cursiv::SharedLspServices {};
 
 struct MemcachedProtocolServices final
-    : cursiv::LspServicesFor<MemcachedProtocolCoreServices, MemcachedProtocolSharedServices> {
+    : cursiv::LspServicesFor<MemcachedProtocolCoreServices,
+                             MemcachedProtocolSharedServices> {
   using LspServicesFor::LspServicesFor;
 };
 

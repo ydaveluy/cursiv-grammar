@@ -8,8 +8,7 @@
 
 namespace stl {
 
-struct StlSharedServices : StlSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct StlSharedServices : StlSharedCoreServices, cursiv::SharedLspServices {};
 
 struct StlServices final
     : cursiv::LspServicesFor<StlCoreServices, StlSharedServices> {

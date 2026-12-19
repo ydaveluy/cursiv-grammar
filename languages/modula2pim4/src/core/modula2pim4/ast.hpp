@@ -39,7 +39,7 @@ struct CallExpr : cursiv::Extends<Expr> {
 };
 
 struct IntLit : cursiv::Extends<Expr> {
-  boolean character; // octal C literal has native type CHAR
+  boolean character;  // octal C literal has native type CHAR
   int64 value;
 };
 
@@ -160,7 +160,7 @@ struct EnumType : cursiv::Extends<TypeNode> {
 };
 
 struct SubrangeType : cursiv::Extends<TypeNode> {
-  string_view base; // optional PIM4 base identifier before [low..high]
+  string_view base;  // optional PIM4 base identifier before [low..high]
   Expr* low;
   Expr* high;
 };
@@ -204,8 +204,8 @@ struct PointerType : cursiv::Extends<TypeNode> {
 };
 
 struct ProcTypeParam : cursiv::Extends<cursiv::AstNode> {
-  boolean byRef;   // VAR
-  string type;  // formalType: (ARRAY OF)? qualident, as text
+  boolean byRef;  // VAR
+  string type;    // formalType: (ARRAY OF)? qualident, as text
 };
 
 struct FormalTypeList : cursiv::Extends<cursiv::AstNode> {
@@ -266,8 +266,8 @@ struct Import : cursiv::Extends<cursiv::AstNode> {
 
 struct Block : cursiv::Extends<cursiv::AstNode> {
   vector<Decl*> decls;  // CONST/TYPE/VAR items, ProcDecl, ModuleDecl -- in
-                         // the order the source declared them
-  vector<Stmt*> body;    // empty: no BEGIN (`BEGIN END` holds an EmptyStmt)
+                        // the order the source declared them
+  vector<Stmt*> body;   // empty: no BEGIN (`BEGIN END` holds an EmptyStmt)
 };
 
 // A nested (local) module declaration, itself a Decl of an enclosing block.

@@ -8,8 +8,7 @@
 
 namespace vba {
 
-struct VbaSharedServices : VbaSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct VbaSharedServices : VbaSharedCoreServices, cursiv::SharedLspServices {};
 
 struct VbaServices final
     : cursiv::LspServicesFor<VbaCoreServices, VbaSharedServices> {

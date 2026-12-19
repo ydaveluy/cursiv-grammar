@@ -8,8 +8,7 @@ namespace b {
 
 inline constexpr auto stringValue = [](std::string_view text) -> std::string {
   text = text.substr(1, text.size() - 2);
-  if (text.find('*') == text.npos)
-    return std::string(text);
+  if (text.find('*') == text.npos) return std::string(text);
   std::string out;
   out.reserve(text.size());
   for (std::size_t i = 0; i < text.size(); ++i) {
@@ -70,8 +69,7 @@ struct B : cursiv::GrammarSpec {
   struct StringLit : rule<assign<&ast::StringLit::text>(ref<STRING1>)> {};
   struct CharLit : rule<assign<&ast::CharLit::text>(ref<STRING2>)> {};
 
-  struct Constant
-      : rule<ref<IntegerLit> | ref<StringLit> | ref<CharLit>> {};
+  struct Constant : rule<ref<IntegerLit> | ref<StringLit> | ref<CharLit>> {};
 
   struct Ival : rule<ref<Constant> | ref<Identifier>> {};
 
@@ -108,7 +106,7 @@ struct B : cursiv::GrammarSpec {
       : rule<create<ast::CondExpr>(
                  assign<&ast::CondExpr::cond>(ref<BinaryExpr>) + lit<"?"> +
                  assign<&ast::CondExpr::thenValue>(ref<Rvalue>) + lit<":"> +
-                 assign<&ast::CondExpr::elseValue>(ref<Ternary>)) //
+                 assign<&ast::CondExpr::elseValue>(ref<Ternary>))  //
              | ref<BinaryExpr>> {};
 
   static constexpr auto CompoundOp = lit<"*"> | lit<"%"> | lit<"/", !lit<"*">> |
@@ -122,8 +120,7 @@ struct B : cursiv::GrammarSpec {
               &ast::AssignExpr::target, &ast::AssignExpr::op,
               &ast::AssignExpr::value> {};
 
-  struct Rvalue
-      : infix<Assignment, ast::BinaryExpr, right(lit<",">)> {};
+  struct Rvalue : infix<Assignment, ast::BinaryExpr, right(lit<",">)> {};
 
   struct NullStmt : rule<create<ast::NullStmt>(lit<";">)> {};
 
@@ -157,7 +154,9 @@ struct B : cursiv::GrammarSpec {
   struct IfStmt
       : rule<kw<"if"> + lit<"("> + assign<&ast::IfStmt::cond>(ref<Rvalue>) +
              lit<")"> + assign<&ast::IfStmt::thenBranch>(ref<Statement>) +
-             option(commit(kw<"else">, assign<&ast::IfStmt::elseBranch>(ref<Statement>)))> {};
+             option(commit(kw<"else">,
+                           assign<&ast::IfStmt::elseBranch>(ref<Statement>)))> {
+  };
 
   struct CaseStmt
       : rule<kw<"case"> + assign<&ast::CaseLabel::value>(ref<Constant>) +
@@ -185,17 +184,17 @@ struct B : cursiv::GrammarSpec {
              some(append<&ast::AutoStmt::vars>(ref<AutoVar>), lit<",">) +
              lit<";">> {};
 
-  struct Statement : rule<ref<ExternStmt>    //
-                          | ref<AutoStmt>    //
-                          | ref<LabeledStmt> //
-                          | ref<CaseStmt>    //
-                          | ref<Block>       //
-                          | ref<IfStmt>      //
-                          | ref<WhileStmt>   //
-                          | ref<SwitchStmt>  //
-                          | ref<GotoStmt>    //
-                          | ref<ReturnStmt>  //
-                          | ref<ExprStmt>    //
+  struct Statement : rule<ref<ExternStmt>     //
+                          | ref<AutoStmt>     //
+                          | ref<LabeledStmt>  //
+                          | ref<CaseStmt>     //
+                          | ref<Block>        //
+                          | ref<IfStmt>       //
+                          | ref<WhileStmt>    //
+                          | ref<SwitchStmt>   //
+                          | ref<GotoStmt>     //
+                          | ref<ReturnStmt>   //
+                          | ref<ExprStmt>     //
                           | ref<NullStmt>> {};
 
   struct FunctionDef
@@ -223,4 +222,4 @@ struct B : cursiv::GrammarSpec {
   using ignored = list<WS, BLOCKCOMMENT>;
 };
 
-} // namespace b
+}  // namespace b

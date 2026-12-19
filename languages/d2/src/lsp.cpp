@@ -5,7 +5,6 @@
 #include "d2/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      d2::D2SharedServices>(
+  return cursiv::runLanguageServerMain<d2::D2SharedServices>(
       argc, argv, "d2-lsp", &d2::register_lsp_services);
 }

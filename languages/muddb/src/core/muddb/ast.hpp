@@ -12,12 +12,12 @@ struct LegacyKey : cursiv::Extends<KeyExpr> {
   string_view text;
 };
 struct KeyNot : cursiv::Extends<KeyExpr> {
-  KeyExpr *operand = nullptr;
+  KeyExpr* operand = nullptr;
 };
 struct KeyBinary : cursiv::Extends<KeyExpr> {
   string_view op;
-  KeyExpr *left = nullptr;
-  KeyExpr *right = nullptr;
+  KeyExpr* left = nullptr;
+  KeyExpr* right = nullptr;
 };
 struct ExtraLine : cursiv::Extends<cursiv::AstNode> {
   string_view text;
@@ -31,7 +31,7 @@ struct Room : cursiv::Extends<cursiv::AstNode> {
   optional<string_view> contents;
   optional<string_view> exits;
   optional<string_view> next_room;
-  KeyExpr *key = nullptr;
+  KeyExpr* key = nullptr;
   optional<string_view> fail_message;
   optional<string_view> succ_message;
   optional<string_view> ofail;
@@ -40,11 +40,11 @@ struct Room : cursiv::Extends<cursiv::AstNode> {
   optional<string_view> pennies;
   optional<string_view> flags;
   optional<string_view> password;
-  vector<ExtraLine *> extras;
+  vector<ExtraLine*> extras;
 };
 
 struct Db : cursiv::Extends<cursiv::AstNode> {
-  vector<Room *> rooms;
+  vector<Room*> rooms;
 };
 
-} // namespace muddb::ast
+}  // namespace muddb::ast

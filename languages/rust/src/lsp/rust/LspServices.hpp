@@ -9,7 +9,7 @@
 namespace rust {
 
 struct RustSharedServices : RustSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct RustServices final
     : cursiv::LspServicesFor<RustCoreServices, RustSharedServices> {

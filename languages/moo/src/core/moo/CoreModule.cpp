@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "moo/CoreServices.hpp"
-#include "moo/validation/MooValidator.hpp"
 #include "moo/generated/Moo/Module.hpp"
+#include "moo/validation/MooValidator.hpp"
 
 namespace moo {
 

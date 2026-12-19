@@ -5,7 +5,7 @@
 #include "postalcode/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::bench::runLanguage<
-      postalcode::PostalcodeSharedServices,
-      postalcode::register_lsp_services>(argc, argv);
+  return cursiv::bench::runLanguage<postalcode::PostalcodeSharedServices,
+                                    postalcode::register_lsp_services>(argc,
+                                                                       argv);
 }

@@ -23,11 +23,11 @@ struct HspStmt : cursiv::Extends<Statement> {
 };
 
 struct OutputStmt : cursiv::Extends<Statement> {
-  vector<FileBinding *> files;
+  vector<FileBinding*> files;
 };
 
 struct InputStmt : cursiv::Extends<Statement> {
-  vector<FileBinding *> files;
+  vector<FileBinding*> files;
 };
 
 struct JumpToStmt : cursiv::Extends<Statement> {
@@ -79,17 +79,17 @@ struct Value : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct MoveStmt : cursiv::Extends<Statement> {
-  Value *source = nullptr;
-  Value *destination = nullptr;
+  Value* source = nullptr;
+  Value* destination = nullptr;
 };
 
 enum class ArithmeticOp : std::uint8_t { add, subtract, multiply, divide };
 
 struct ArithmeticStmt : cursiv::Extends<Statement> {
   ArithmeticOp op;
-  Value *left = nullptr;
-  Value *right = nullptr;
-  Value *result = nullptr;
+  Value* left = nullptr;
+  Value* right = nullptr;
+  Value* result = nullptr;
 };
 
 struct PrintItemStmt : cursiv::Extends<Statement> {
@@ -111,7 +111,7 @@ struct SetStmt : cursiv::Extends<Statement> {
 struct TestStmt : cursiv::Extends<Statement> {
   string_view field;
   string_view file;
-  Value *against = nullptr;
+  Value* against = nullptr;
 };
 
 struct CloseOutStmt : cursiv::Extends<Statement> {
@@ -120,12 +120,12 @@ struct CloseOutStmt : cursiv::Extends<Statement> {
 
 struct Line : cursiv::Extends<cursiv::AstNode> {
   string_view label;
-  vector<Statement *> statements;
+  vector<Statement*> statements;
 };
 
 struct Program : cursiv::Extends<cursiv::AstNode> {
   boolean hasEnd;
-  vector<Line *> lines;
+  vector<Line*> lines;
 };
 
-} // namespace flowmatic::ast
+}  // namespace flowmatic::ast

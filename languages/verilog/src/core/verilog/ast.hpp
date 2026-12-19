@@ -22,9 +22,15 @@ struct Stmt : cursiv::Extends<cursiv::AstNode> {
   vector<AttributeInstance*> attributes;
 };
 
-struct PreprocessorItem : cursiv::Extends<Item> { string_view text; };
-struct PreprocessorStmt : cursiv::Extends<Stmt> { string_view text; };
-struct PreprocessorExpr : cursiv::Extends<Expr> { string_view text; };
+struct PreprocessorItem : cursiv::Extends<Item> {
+  string_view text;
+};
+struct PreprocessorStmt : cursiv::Extends<Stmt> {
+  string_view text;
+};
+struct PreprocessorExpr : cursiv::Extends<Expr> {
+  string_view text;
+};
 
 // Expressions.
 

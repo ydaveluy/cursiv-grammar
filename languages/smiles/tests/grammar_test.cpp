@@ -33,9 +33,9 @@ std::string read_file(const std::string& path) {
 }
 
 const char* const kExamples[] = {
-    "biphenyl.smi",   "dinitrogen.smi", "hydronium.smi", "hydroxide.smi",
-    "imidazole.smi",  "mequitazine.smi", "methane.smi",   "MIC.smi",
-    "nicotine.smi",   "scandium.smi",   "sulfercarbon.smi", "uranium.smi",
+    "biphenyl.smi",  "dinitrogen.smi",  "hydronium.smi",    "hydroxide.smi",
+    "imidazole.smi", "mequitazine.smi", "methane.smi",      "MIC.smi",
+    "nicotine.smi",  "scandium.smi",    "sulfercarbon.smi", "uranium.smi",
 };
 
 // One (bond-before, atom) pair per position of a flat chain with no
@@ -60,7 +60,8 @@ template <class T>
 std::vector<const T*> suffixes(const smiles::ast::BranchedAtom& atom) {
   std::vector<const T*> values;
   for (const auto* suffix : atom.suffixes)
-    if (const auto* value = cursiv::ast_cast<T>(suffix)) values.push_back(value);
+    if (const auto* value = cursiv::ast_cast<T>(suffix))
+      values.push_back(value);
   return values;
 }
 
@@ -68,16 +69,17 @@ std::vector<const T*> suffixes(const smiles::ast::BranchedAtom& atom) {
 
 int main() {
   if (!audit_regressions::run()) return 1;
-  const auto language = cursiv::createLanguage<
-      smiles::SmilesCoreServices, smiles::SmilesSharedCoreServices,
-      smiles::install_core_module>();
+  const auto language = cursiv::createLanguage<smiles::SmilesCoreServices,
+                                               smiles::SmilesSharedCoreServices,
+                                               smiles::install_core_module>();
 
   for (const char* const name : kExamples) {
     const std::string path = std::string(CURSIV_EXAMPLE_DIR) + "/" + name;
     const std::string text = read_file(path);
     if (text.empty()) return fail(std::string(name) + ": empty or unreadable");
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(std::string(name) + ": does not parse clean");
     if (!result.diagnostics.empty())
@@ -99,7 +101,8 @@ int main() {
   {
     const std::string text =
         read_file(std::string(CURSIV_EXAMPLE_DIR) + "/dinitrogen.smi");
-    const cursiv::ParseResult r = language.language.parser->parse(text);
+    const cursiv::ParseResult r =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const auto& doc = *static_cast<const smiles::ast::Smiles*>(r.value);
     const Flat flat = flatten(*doc.chain);
     if (flat.atoms.size() != 2) return fail("dinitrogen: expected 2 atoms");
@@ -115,11 +118,13 @@ int main() {
   {
     const std::string text =
         read_file(std::string(CURSIV_EXAMPLE_DIR) + "/MIC.smi");
-    const cursiv::ParseResult r = language.language.parser->parse(text);
+    const cursiv::ParseResult r =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const auto& doc = *static_cast<const smiles::ast::Smiles*>(r.value);
     const Flat flat = flatten(*doc.chain);
     if (flat.atoms.size() != 4) return fail("MIC: expected 4 atoms");
-    if (flat.bonds[1].has_value()) return fail("MIC: C-N bond should be implicit");
+    if (flat.bonds[1].has_value())
+      return fail("MIC: C-N bond should be implicit");
     if (!flat.bonds[2].has_value() ||
         *flat.bonds[2] != smiles::ast::Bond::Double)
       return fail("MIC: expected a double bond at position 2");
@@ -133,7 +138,8 @@ int main() {
   {
     const std::string text =
         read_file(std::string(CURSIV_EXAMPLE_DIR) + "/hydronium.smi");
-    const cursiv::ParseResult r = language.language.parser->parse(text);
+    const cursiv::ParseResult r =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const auto& doc = *static_cast<const smiles::ast::Smiles*>(r.value);
     const smiles::ast::Atom& atom = *doc.chain->first->atom;
     if (!atom.bracket) return fail("hydronium: expected a bracket atom");
@@ -148,7 +154,8 @@ int main() {
   {
     const std::string text =
         read_file(std::string(CURSIV_EXAMPLE_DIR) + "/hydroxide.smi");
-    const cursiv::ParseResult r = language.language.parser->parse(text);
+    const cursiv::ParseResult r =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const auto& doc = *static_cast<const smiles::ast::Smiles*>(r.value);
     const smiles::ast::Atom& atom = *doc.chain->first->atom;
     if (!atom.hcount.has_value() || *atom.hcount != "H")
@@ -162,18 +169,22 @@ int main() {
   {
     const std::string text =
         read_file(std::string(CURSIV_EXAMPLE_DIR) + "/biphenyl.smi");
-    const cursiv::ParseResult r = language.language.parser->parse(text);
+    const cursiv::ParseResult r =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const auto& doc = *static_cast<const smiles::ast::Smiles*>(r.value);
     const Flat flat = flatten(*doc.chain);
     if (flat.atoms.size() != 12) return fail("biphenyl: expected 12 atoms");
     int explicitBonds = 0;
     for (const auto& b : flat.bonds)
       if (b.has_value()) ++explicitBonds;
-    if (explicitBonds != 1) return fail("biphenyl: expected exactly one explicit bond");
+    if (explicitBonds != 1)
+      return fail("biphenyl: expected exactly one explicit bond");
     const smiles::ast::Chain& chain = *doc.chain;
-    int ringbonds = static_cast<int>(suffixes<smiles::ast::RingBond>(*chain.first).size());
+    int ringbonds =
+        static_cast<int>(suffixes<smiles::ast::RingBond>(*chain.first).size());
     for (const smiles::ast::ChainLink* const link : chain.rest)
-      ringbonds += static_cast<int>(suffixes<smiles::ast::RingBond>(*link->atom).size());
+      ringbonds +=
+          static_cast<int>(suffixes<smiles::ast::RingBond>(*link->atom).size());
     if (ringbonds != 4) return fail("biphenyl: expected 4 ring-closure digits");
   }
 
@@ -182,14 +193,16 @@ int main() {
   {
     const std::string text =
         read_file(std::string(CURSIV_EXAMPLE_DIR) + "/mequitazine.smi");
-    const cursiv::ParseResult r = language.language.parser->parse(text);
+    const cursiv::ParseResult r =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const auto& doc = *static_cast<const smiles::ast::Smiles*>(r.value);
     const smiles::ast::Chain& chain = *doc.chain;
     bool sawBranch = false;
     if (!suffixes<smiles::ast::Branch>(*chain.first).empty()) sawBranch = true;
     for (const smiles::ast::ChainLink* const link : chain.rest)
       if (!suffixes<smiles::ast::Branch>(*link->atom).empty()) sawBranch = true;
-    if (!sawBranch) return fail("mequitazine: expected a branch somewhere in the chain");
+    if (!sawBranch)
+      return fail("mequitazine: expected a branch somewhere in the chain");
   }
 
   // The coverage document: constructs the 12-file corpus never exercises.
@@ -197,9 +210,12 @@ int main() {
     const std::string text =
         read_file(std::string(CURSIV_TEST_DIR) + "/coverage.smi");
     if (text.empty()) return fail("coverage.smi: empty or unreadable");
-    const cursiv::ParseResult result = language.language.parser->parse(text);
-    if (result.cst().recovered()) return fail("coverage.smi: does not parse clean");
-    if (!result.diagnostics.empty()) return fail("coverage.smi: has diagnostics");
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    if (result.cst().recovered())
+      return fail("coverage.smi: does not parse clean");
+    if (!result.diagnostics.empty())
+      return fail("coverage.smi: has diagnostics");
 
     const cursiv::AstNode* const root = result.value;
     if (root == nullptr ||
@@ -207,7 +223,8 @@ int main() {
       return fail("coverage.smi: built no Smiles");
     const auto& doc = *static_cast<const smiles::ast::Smiles*>(root);
 
-    if (!doc.hasTerminator) return fail("coverage.smi: expected a trailing terminator");
+    if (!doc.hasTerminator)
+      return fail("coverage.smi: expected a trailing terminator");
 
     const Flat flat = flatten(*doc.chain);
     if (flat.atoms.size() != 22)
@@ -243,8 +260,10 @@ int main() {
       return fail("coverage.smi: expected charge -2 (--)");
 
     // [se], [as]: aromatic symbols with no organic-subset spelling.
-    if (flat.atoms[6]->symbol != "se") return fail("coverage.smi: expected symbol se");
-    if (flat.atoms[7]->symbol != "as") return fail("coverage.smi: expected symbol as");
+    if (flat.atoms[6]->symbol != "se")
+      return fail("coverage.smi: expected symbol se");
+    if (flat.atoms[7]->symbol != "as")
+      return fail("coverage.smi: expected symbol as");
 
     // C%12C%12: both ring bonds read number 12.
     if (flat.atoms[8]->symbol != "C" || flat.atoms[9]->symbol != "C")
@@ -260,17 +279,21 @@ int main() {
       ring1 = flatAtoms[8];
       ring2 = flatAtoms[9];
     }
-    if (suffixes<smiles::ast::RingBond>(*ring1).size() != 1 || suffixes<smiles::ast::RingBond>(*ring1)[0]->number != "%12")
+    if (suffixes<smiles::ast::RingBond>(*ring1).size() != 1 ||
+        suffixes<smiles::ast::RingBond>(*ring1)[0]->number != "%12")
       return fail("coverage.smi: expected ring bond 12 on the first ring atom");
-    if (suffixes<smiles::ast::RingBond>(*ring2).size() != 1 || suffixes<smiles::ast::RingBond>(*ring2)[0]->number != "%12")
-      return fail("coverage.smi: expected ring bond 12 on the second ring atom");
+    if (suffixes<smiles::ast::RingBond>(*ring2).size() != 1 ||
+        suffixes<smiles::ast::RingBond>(*ring2)[0]->number != "%12")
+      return fail(
+          "coverage.smi: expected ring bond 12 on the second ring atom");
 
     // C$C:C/C=C\C (atoms 10-15, bonds[10] is the implicit link from the
     // ring pair before it): the four bond kinds the earlier checks never
     // used.
     using Bond = smiles::ast::Bond;
     if (flat.bonds[10].has_value())
-      return fail("coverage.smi: expected an implicit bond before the bond-kind run");
+      return fail(
+          "coverage.smi: expected an implicit bond before the bond-kind run");
     if (!flat.bonds[11].has_value() || *flat.bonds[11] != Bond::Quad)
       return fail("coverage.smi: expected a quadruple bond");
     if (!flat.bonds[12].has_value() || *flat.bonds[12] != Bond::Aromatic)
@@ -283,12 +306,13 @@ int main() {
       return fail("coverage.smi: expected a down bond");
 
     // The six chirality tags, raw text kept as written.
-    const char* const wantChiral[] = {"@@", "@TH1", "@AL2",
+    const char* const wantChiral[] = {"@@",   "@TH1", "@AL2",
                                       "@SP3", "@TB5", "@OH77"};
     for (int i = 0; i < 6; ++i) {
       const smiles::ast::Atom& atom = *flat.atoms[16 + i];
       if (!atom.chiral.has_value() || *atom.chiral != wantChiral[i])
-        return fail(std::string("coverage.smi: expected chiral ") + wantChiral[i]);
+        return fail(std::string("coverage.smi: expected chiral ") +
+                    wantChiral[i]);
     }
   }
 

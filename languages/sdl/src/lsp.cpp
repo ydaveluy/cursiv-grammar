@@ -5,7 +5,6 @@
 #include "sdl/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      sdl::SdlSharedServices>(
+  return cursiv::runLanguageServerMain<sdl::SdlSharedServices>(
       argc, argv, "sdl-lsp", &sdl::register_lsp_services);
 }

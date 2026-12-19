@@ -9,11 +9,12 @@ struct Suokif : cursiv::GrammarSpec {
   struct COMMENT : terminal<lit<";"> + many(cr<R"(^\r\n)">)> {};
   static constexpr auto wordchar = cr<"a-zA-Z0-9_-">;
   struct WORD : terminal<lit<"<=>"> | lit<"=>"> | lit<"="> |
-      (cr<"a-zA-Z"> + many(wordchar))> {};
+                         (cr<"a-zA-Z"> + many(wordchar))> {};
   struct VARIABLE : terminal<cr<"?@"> + some(wordchar)> {};
   struct STRING : terminal<lit<"\""> + many(cr<R"(^")">) + lit<"\"">> {};
-  struct NUMBER : terminal<option(lit<"-">) + some(d) +
-      option(cr<".,"> + some(d)) + option(lit<"e"> + option(lit<"-">) + some(d))> {};
+  struct NUMBER
+      : terminal<option(lit<"-">) + some(d) + option(cr<".,"> + some(d)) +
+                 option(lit<"e"> + option(lit<"-">) + some(d))> {};
 
   struct Term;
   struct Word : rule<assign<&ast::Word::name>(ref<WORD>)> {};
@@ -21,11 +22,11 @@ struct Suokif : cursiv::GrammarSpec {
   struct String : rule<assign<&ast::Str::literal>(ref<STRING>)> {};
   struct Number : rule<assign<&ast::Number::value>(ref<NUMBER>)> {};
   struct List : rule<create<ast::List> + lit<"("> +
-      many(append<&ast::List::items>(ref<Term>)) + lit<")">> {};
-  struct Term : rule<ref<List> | ref<String> | ref<Number> |
-                         ref<Variable> | ref<Word>> {};
+                     many(append<&ast::List::items>(ref<Term>)) + lit<")">> {};
+  struct Term : rule<ref<List> | ref<String> | ref<Number> | ref<Variable> |
+                     ref<Word>> {};
   struct Doc : rule<create<ast::Document> +
-      many(append<&ast::Document::sentences>(ref<Term>))> {};
+                    many(append<&ast::Document::sentences>(ref<Term>))> {};
   using entry = Doc;
   using ignored = list<WHITE, COMMENT>;
 };

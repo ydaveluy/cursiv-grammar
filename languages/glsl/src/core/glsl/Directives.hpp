@@ -20,8 +20,7 @@ inline DirectiveText read_directive(std::string_view source) {
       }
       if (source[i + 1] == '\r') {
         ++i;
-        if (i + 1 < source.size() && source[i + 1] == '\n')
-          ++i;
+        if (i + 1 < source.size() && source[i + 1] == '\n') ++i;
         continue;
       }
       if (quoted) {
@@ -30,11 +29,9 @@ inline DirectiveText read_directive(std::string_view source) {
         continue;
       }
     }
-    if (c == '"')
-      quoted = !quoted;
+    if (c == '"') quoted = !quoted;
     if (!quoted && c == '/' && i + 1 < source.size()) {
-      if (source[i + 1] == '/')
-        break;
+      if (source[i + 1] == '/') break;
       if (source[i + 1] == '*') {
         const auto end = source.find("*/", i + 2);
         text += ' ';
@@ -49,19 +46,16 @@ inline DirectiveText read_directive(std::string_view source) {
   };
   std::size_t i = text.find('#');
   i = i == text.npos ? 0 : i + 1;
-  while (i < text.size() && space(text[i]))
-    ++i;
+  while (i < text.size() && space(text[i])) ++i;
   const auto start = i;
   while (i < text.size() &&
          (std::isalnum(static_cast<unsigned char>(text[i])) || text[i] == '_'))
     ++i;
   DirectiveText result{text.substr(start, i - start), {}};
-  while (i < text.size() && space(text[i]))
-    ++i;
+  while (i < text.size() && space(text[i])) ++i;
   auto end = text.size();
-  while (end > i && space(text[end - 1]))
-    --end;
+  while (end > i && space(text[end - 1])) --end;
   result.arguments = text.substr(i, end - i);
   return result;
 }
-} // namespace glsl
+}  // namespace glsl

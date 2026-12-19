@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "mps/CoreServices.hpp"
-#include "mps/validation/MpsValidator.hpp"
 #include "mps/generated/Mps/Module.hpp"
+#include "mps/validation/MpsValidator.hpp"
 
 namespace mps {
 

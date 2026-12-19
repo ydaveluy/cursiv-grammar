@@ -7,13 +7,13 @@
 #include <iterator>
 #include <string>
 
+#include "cayenne/CoreServices.hpp"
+#include "cayenne/ast.hpp"
 #include "cursiv/Check.hpp"
 #include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "cayenne/CoreServices.hpp"
-#include "cayenne/ast.hpp"
 
 namespace {
 
@@ -28,14 +28,16 @@ bool check(const fs::path& file) {
   const std::string text((std::istreambuf_iterator<char>(stream)),
                          std::istreambuf_iterator<char>());
 
-  const auto language = cursiv::createLanguage<
-      cayenne::CayenneCoreServices, cayenne::CayenneSharedCoreServices,
-      cayenne::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<cayenne::CayenneCoreServices,
+                             cayenne::CayenneSharedCoreServices,
+                             cayenne::install_core_module>();
 
-  const cursiv::ParseResult result = language.language.parser->parse(text);
+  const cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   if (result.cst().recovered()) {
     std::fprintf(stderr, "cayenne: %s: does not parse clean\n",
-                file.string().c_str());
+                 file.string().c_str());
     return false;
   }
 
@@ -43,7 +45,7 @@ bool check(const fs::path& file) {
   if (root == nullptr ||
       !root->type->derivesFrom(&cursiv::kAstTypeTag<cayenne::ast::Expr>)) {
     std::fprintf(stderr, "cayenne: %s: did not build an Expr\n",
-                file.string().c_str());
+                 file.string().c_str());
     return false;
   }
   return true;
@@ -53,9 +55,10 @@ bool check(const fs::path& file) {
 
 int main() {
   {
-    const auto language = cursiv::createLanguage<
-        cayenne::CayenneCoreServices, cayenne::CayenneSharedCoreServices,
-        cayenne::install_core_module>();
+    const auto language =
+        cursiv::createLanguage<cayenne::CayenneCoreServices,
+                               cayenne::CayenneSharedCoreServices,
+                               cayenne::install_core_module>();
     // Inputs found by fuzzing that once broke the parser.
     for (const auto& file :
          std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
@@ -76,7 +79,7 @@ int main() {
 
   if (count == 0) {
     std::fprintf(stderr, "cayenne: no examples found under %s\n",
-                CURSIV_TEST_DIR);
+                 CURSIV_TEST_DIR);
     return 1;
   }
   if (!ok) return 1;

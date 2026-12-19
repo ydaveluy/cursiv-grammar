@@ -5,7 +5,6 @@
 #include "ocl/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::bench::runLanguage<
-      ocl::OclSharedServices,
-      ocl::register_lsp_services>(argc, argv);
+  return cursiv::bench::runLanguage<ocl::OclSharedServices,
+                                    ocl::register_lsp_services>(argc, argv);
 }

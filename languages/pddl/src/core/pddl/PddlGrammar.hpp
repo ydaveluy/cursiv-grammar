@@ -17,7 +17,8 @@ struct Pddl : cursiv::GrammarSpec {
   struct WS : terminal<some(cr<R"( \t\r\n)">)> {};
   // The trailing newline is optional, so a file ending in a comment with no
   // final newline still lexes.
-  struct LineComment : terminal<lit<";"> + many(cr<R"(^\r\n)">) + option(eol)> {};
+  struct LineComment : terminal<lit<";"> + many(cr<R"(^\r\n)">) + option(eol)> {
+  };
 
   struct NAME : terminal<cr<"a-zA-Z"> + many(NameCont)> {};
   struct VARIABLE : terminal<lit<"?"> + cr<"a-zA-Z"> + many(NameCont)> {};
@@ -25,33 +26,40 @@ struct Pddl : cursiv::GrammarSpec {
   struct NUMBER : terminal<some(d) + option(lit<"."> + some(d))> {};
 
   struct REQUIRE_KEY
-      : terminal<ikw<":strips"> | ikw<":typing"> |
-                 ikw<":negative-preconditions"> |
-                 ikw<":disjunctive-preconditions"> | ikw<":equality"> |
-                 ikw<":existential-preconditions"> |
-                 ikw<":universal-preconditions"> |
-                 ikw<":quantified-preconditions"> | ikw<":conditional-effects"> |
-                 ikw<":fluents"> | ikw<":numeric-fluents"> |
-                 ikw<":action-costs"> | ikw<":non-deterministic"> |
-                 ikw<":adl"> | ikw<":durative-actions"> |
-                 ikw<":derived-predicates"> | ikw<":timed-initial-literals"> |
-                 ikw<":preferences"> | ikw<":constraints">> {};
+      : terminal<
+            ikw<":strips"> | ikw<":typing"> | ikw<":negative-preconditions"> |
+            ikw<":disjunctive-preconditions"> | ikw<":equality"> |
+            ikw<":existential-preconditions"> |
+            ikw<":universal-preconditions"> | ikw<":quantified-preconditions"> |
+            ikw<":conditional-effects"> | ikw<":fluents"> |
+            ikw<":numeric-fluents"> | ikw<":action-costs"> |
+            ikw<":non-deterministic"> | ikw<":adl"> | ikw<":durative-actions"> |
+            ikw<":derived-predicates"> | ikw<":timed-initial-literals"> |
+            ikw<":preferences"> | ikw<":constraints">> {};
 
   static constexpr auto OPEN = lit<"(">;
   static constexpr auto CLOSE = lit<")">;
 
   static constexpr auto BinaryComp =
-      as<ast::CompareOp::Ge>(lit<">=">) | as<ast::CompareOp::Le>(lit<"<=">) | as<ast::CompareOp::Gt>(lit<">">) | as<ast::CompareOp::Lt>(lit<"<">) | as<ast::CompareOp::Eq>(lit<"=">);
+      as<ast::CompareOp::Ge>(lit<">=">) | as<ast::CompareOp::Le>(lit<"<=">) |
+      as<ast::CompareOp::Gt>(lit<">">) | as<ast::CompareOp::Lt>(lit<"<">) |
+      as<ast::CompareOp::Eq>(lit<"=">);
   // A duration constraint's comparator: only <=, >= and =, all already
   // spelled above.
-  static constexpr auto DurOp = as<ast::CompareOp::Ge>(lit<">=">) | as<ast::CompareOp::Le>(lit<"<=">) | as<ast::CompareOp::Eq>(lit<"=">);
+  static constexpr auto DurOp = as<ast::CompareOp::Ge>(lit<">=">) |
+                                as<ast::CompareOp::Le>(lit<"<=">) |
+                                as<ast::CompareOp::Eq>(lit<"=">);
 
   static constexpr auto BinaryOp =
-      as<ast::ArithOp::Mul>(lit<"*">) | as<ast::ArithOp::Add>(lit<"+">) | as<ast::ArithOp::Sub>(lit<"-">) | as<ast::ArithOp::Div>(lit<"/">);
+      as<ast::ArithOp::Mul>(lit<"*">) | as<ast::ArithOp::Add>(lit<"+">) |
+      as<ast::ArithOp::Sub>(lit<"-">) | as<ast::ArithOp::Div>(lit<"/">);
 
-  static constexpr auto AssignOp = as<ast::AssignKind::Assign>(ikw<"assign">) | as<ast::AssignKind::ScaleUp>(ikw<"scale-up">) |
-                                    as<ast::AssignKind::ScaleDown>(ikw<"scale-down">) | as<ast::AssignKind::Increase>(ikw<"increase">) |
-                                    as<ast::AssignKind::Decrease>(ikw<"decrease">);
+  static constexpr auto AssignOp =
+      as<ast::AssignKind::Assign>(ikw<"assign">) |
+      as<ast::AssignKind::ScaleUp>(ikw<"scale-up">) |
+      as<ast::AssignKind::ScaleDown>(ikw<"scale-down">) |
+      as<ast::AssignKind::Increase>(ikw<"increase">) |
+      as<ast::AssignKind::Decrease>(ikw<"decrease">);
 
   struct TimeStart : terminal<ikw<"start">> {};
   struct TimeEnd : terminal<ikw<"end">> {};
@@ -74,24 +82,22 @@ struct Pddl : cursiv::GrammarSpec {
   struct DaEffect;
   struct Effect;
 
-  struct Term
-      : rule<assign<&ast::Term::name>(ref<NAME> | ref<VARIABLE>)> {};
+  struct Term : rule<assign<&ast::Term::name>(ref<NAME> | ref<VARIABLE>)> {};
   // A primitive type name, a by-name predicate/function argument, or a
   // metric's function-application argument: a name only, never a variable.
   struct NameTerm : rule<assign<&ast::Term::name>(ref<NAME>)> {};
 
-  struct Type
-      : rule<create<ast::Type> +
-             ((OPEN + ikw<"either"> +
-               some(append<&ast::Type::names>(ref<NAME>)) + CLOSE) |
-              append<&ast::Type::names>(ref<NAME>))> {};
+  struct Type : rule<create<ast::Type> +
+                     ((OPEN + ikw<"either"> +
+                       some(append<&ast::Type::names>(ref<NAME>)) + CLOSE) |
+                      append<&ast::Type::names>(ref<NAME>))> {};
 
   struct TypedNameGroup
       : rule<some(append<&ast::TypedGroup::names>(ref<NAME>)) + lit<"-"> +
              assign<&ast::TypedGroup::type>(ref<Type>)> {};
   struct TypedVarGroup
-      : rule<some(append<&ast::TypedGroup::names>(ref<VARIABLE>)) +
-             lit<"-"> + assign<&ast::TypedGroup::type>(ref<Type>)> {};
+      : rule<some(append<&ast::TypedGroup::names>(ref<VARIABLE>)) + lit<"-"> +
+             assign<&ast::TypedGroup::type>(ref<Type>)> {};
 
   // A typed list of names: typed groups (if any) always come first, then
   // untyped names.
@@ -111,14 +117,12 @@ struct Pddl : cursiv::GrammarSpec {
   struct AtomicTermFormula
       : rule<OPEN +
              assign<&ast::AtomicFormula::predicate>(ref<NAME> | ikw<"at">) +
-             many(append<&ast::AtomicFormula::args>(ref<Term>)) +
-             CLOSE> {};
+             many(append<&ast::AtomicFormula::args>(ref<Term>)) + CLOSE> {};
   // Same soft-keyword spelling, for the by-name form.
   struct AtomicNameFormula
       : rule<OPEN +
              assign<&ast::AtomicFormula::predicate>(ref<NAME> | ikw<"at">) +
-             many(append<&ast::AtomicFormula::args>(ref<NameTerm>)) +
-             CLOSE> {};
+             many(append<&ast::AtomicFormula::args>(ref<NameTerm>)) + CLOSE> {};
   struct AtomicFormulaSkeleton
       : rule<OPEN + assign<&ast::PredicateDecl::name>(ref<NAME>) +
              assign<&ast::PredicateDecl::parameters>(ref<TypedVarList>) +
@@ -127,24 +131,21 @@ struct Pddl : cursiv::GrammarSpec {
       : rule<OPEN + assign<&ast::FunctionDecl::name>(ref<NAME>) +
              assign<&ast::FunctionDecl::parameters>(ref<TypedVarList>) +
              CLOSE> {};
-  struct TypedFunctionGroup
-      : rule<some(append<&ast::FunctionGroup::functions>(
-                 ref<AtomicFunctionSkeleton>)) +
-             flag<&ast::FunctionGroup::isNumberTyped>(lit<"-"> +
-                                                            ikw<"number">)> {};
+  struct TypedFunctionGroup : rule<some(append<&ast::FunctionGroup::functions>(
+                                       ref<AtomicFunctionSkeleton>)) +
+                                   flag<&ast::FunctionGroup::isNumberTyped>(
+                                       lit<"-"> + ikw<"number">)> {};
   struct UntypedFunctionGroup
       : rule<some(append<&ast::FunctionGroup::functions>(
             ref<AtomicFunctionSkeleton>))> {};
 
   struct FHead
       : rule<(OPEN + assign<&ast::AtomicFormula::predicate>(ref<NAME>) +
-              many(append<&ast::AtomicFormula::args>(ref<Term>)) +
-              CLOSE) |
+              many(append<&ast::AtomicFormula::args>(ref<Term>)) + CLOSE) |
              assign<&ast::AtomicFormula::predicate>(ref<NAME>)> {};
   struct MetricFHead
       : rule<(OPEN + assign<&ast::AtomicFormula::predicate>(ref<NAME>) +
-              many(append<&ast::AtomicFormula::args>(ref<NameTerm>)) +
-              CLOSE) |
+              many(append<&ast::AtomicFormula::args>(ref<NameTerm>)) + CLOSE) |
              assign<&ast::AtomicFormula::predicate>(ref<NAME>)> {};
 
   // Parse the complete operand list; the validator checks operator arity.
@@ -154,11 +155,9 @@ struct Pddl : cursiv::GrammarSpec {
       OPEN + assign<&ast::Expr::arith>(BinaryOp) +
       many(append<&ast::Expr::operands>(ref<Operand>)) + CLOSE;
 
-  struct FExp
-      : rule<assign<&ast::Expr::number>(ref<NUMBER>) |
-             Arithmetic<FExp> |
-             assign<&ast::Expr::head>(ref<FHead>) |
-             assign<&ast::Expr::variable>(ref<VARIABLE>)> {};
+  struct FExp : rule<assign<&ast::Expr::number>(ref<NUMBER>) |
+                     Arithmetic<FExp> | assign<&ast::Expr::head>(ref<FHead>) |
+                     assign<&ast::Expr::variable>(ref<VARIABLE>)> {};
 
   // Self-contained rather than falling back to `ref<FExp>`: every
   // shape a numeric expression admits is spelled again here, so
@@ -166,8 +165,7 @@ struct Pddl : cursiv::GrammarSpec {
   struct FExpDA
       : rule<flag<&ast::Expr::isDuration>(ikw<"?duration">) |
              assign<&ast::Expr::number>(ref<NUMBER>) |
-             assign<&ast::Expr::head>(ref<FHead>) |
-             Arithmetic<FExpDA>> {};
+             assign<&ast::Expr::head>(ref<FHead>) | Arithmetic<FExpDA>> {};
 
   struct MetricFExp
       : rule<assign<&ast::Expr::number>(ref<NUMBER>) |
@@ -186,33 +184,30 @@ struct Pddl : cursiv::GrammarSpec {
        assign<&ast::GoalFormula::quantBody>(ref<Operand>) + CLOSE);
 
   static constexpr auto OrdinaryGoal =
-             (OPEN + flag<&ast::GoalFormula::isOr>(ikw<"or">) +
-              many(append<&ast::GoalFormula::operands>(ref<GoalDesc>)) +
-              CLOSE) |
-             (OPEN + ikw<"not"> +
-              assign<&ast::GoalFormula::notBody>(ref<GoalDesc>) +
-              CLOSE) |
-             (OPEN + ikw<"imply"> +
-              assign<&ast::GoalFormula::left>(ref<GoalDesc>) +
-              assign<&ast::GoalFormula::right>(ref<GoalDesc>) + CLOSE) |
-             (OPEN + ikw<"exists"> + OPEN +
-              assign<&ast::GoalFormula::parameters>(ref<TypedVarList>) +
-              CLOSE + assign<&ast::GoalFormula::quantBody>(ref<GoalDesc>) +
-              CLOSE) |
-             (OPEN + assign<&ast::GoalFormula::compareOp>(BinaryComp) +
-              assign<&ast::GoalFormula::leftExpr>(ref<FExp>) +
-              assign<&ast::GoalFormula::rightExpr>(ref<FExp>) +
-              CLOSE) |
-             assign<&ast::GoalFormula::atom>(ref<AtomicTermFormula>);
+      (OPEN + flag<&ast::GoalFormula::isOr>(ikw<"or">) +
+       many(append<&ast::GoalFormula::operands>(ref<GoalDesc>)) + CLOSE) |
+      (OPEN + ikw<"not"> + assign<&ast::GoalFormula::notBody>(ref<GoalDesc>) +
+       CLOSE) |
+      (OPEN + ikw<"imply"> + assign<&ast::GoalFormula::left>(ref<GoalDesc>) +
+       assign<&ast::GoalFormula::right>(ref<GoalDesc>) + CLOSE) |
+      (OPEN + ikw<"exists"> + OPEN +
+       assign<&ast::GoalFormula::parameters>(ref<TypedVarList>) + CLOSE +
+       assign<&ast::GoalFormula::quantBody>(ref<GoalDesc>) + CLOSE) |
+      (OPEN + assign<&ast::GoalFormula::compareOp>(BinaryComp) +
+       assign<&ast::GoalFormula::leftExpr>(ref<FExp>) +
+       assign<&ast::GoalFormula::rightExpr>(ref<FExp>) + CLOSE) |
+      assign<&ast::GoalFormula::atom>(ref<AtomicTermFormula>);
 
   struct GoalDesc : rule<GoalAndForall<GoalDesc> | OrdinaryGoal> {};
   // Only pre-GD admits preferences, under its own and/forall wrappers.
   // A preference's body and the other logical operators still use plain GD.
-  struct PreGoal : rule<GoalAndForall<PreGoal> |
-      (OPEN + flag<&ast::GoalFormula::isPreference>(ikw<"preference">) +
-       option(assign<&ast::GoalFormula::preferenceName>(ref<NAME>)) +
-       assign<&ast::GoalFormula::preferenceBody>(ref<GoalDesc>) + CLOSE) |
-      OrdinaryGoal> {};
+  struct PreGoal
+      : rule<GoalAndForall<PreGoal> |
+             (OPEN + flag<&ast::GoalFormula::isPreference>(ikw<"preference">) +
+              option(assign<&ast::GoalFormula::preferenceName>(ref<NAME>)) +
+              assign<&ast::GoalFormula::preferenceBody>(ref<GoalDesc>) +
+              CLOSE) |
+             OrdinaryGoal> {};
 
   // `op` names which of the twelve operators an alternative is: several
   // pairs (AtEnd/Always/Sometime/AtMostOnce; Within/HoldAfter;
@@ -222,65 +217,76 @@ struct Pddl : cursiv::GrammarSpec {
       : rule<(OPEN + ikw<"and"> +
               many(append<&ast::Constraint::operands>(ref<Constraint>)) +
               CLOSE) |
-             (OPEN + assign<&ast::Constraint::op>(as<ast::ConstraintOp::Forall>(ikw<"forall">)) +
-              OPEN +
-              assign<&ast::Constraint::parameters>(ref<TypedVarList>) +
-              CLOSE + assign<&ast::Constraint::body>(ref<Constraint>) +
-              CLOSE) |
-             (OPEN + assign<&ast::Constraint::op>(as<ast::ConstraintOp::AtEnd>(ikw<"at"> + ikw<"end">)) +
+             (OPEN +
+              assign<&ast::Constraint::op>(
+                  as<ast::ConstraintOp::Forall>(ikw<"forall">)) +
+              OPEN + assign<&ast::Constraint::parameters>(ref<TypedVarList>) +
+              CLOSE + assign<&ast::Constraint::body>(ref<Constraint>) + CLOSE) |
+             (OPEN +
+              assign<&ast::Constraint::op>(
+                  as<ast::ConstraintOp::AtEnd>(ikw<"at"> + ikw<"end">)) +
               assign<&ast::Constraint::goal1>(ref<GoalDesc>) + CLOSE) |
-             (OPEN + assign<&ast::Constraint::op>(as<ast::ConstraintOp::Always>(ikw<"always">)) +
+             (OPEN +
+              assign<&ast::Constraint::op>(
+                  as<ast::ConstraintOp::Always>(ikw<"always">)) +
               assign<&ast::Constraint::goal1>(ref<GoalDesc>) + CLOSE) |
-             (OPEN + assign<&ast::Constraint::op>(as<ast::ConstraintOp::Sometime>(ikw<"sometime">)) +
+             (OPEN +
+              assign<&ast::Constraint::op>(
+                  as<ast::ConstraintOp::Sometime>(ikw<"sometime">)) +
               assign<&ast::Constraint::goal1>(ref<GoalDesc>) + CLOSE) |
-             (OPEN + assign<&ast::Constraint::op>(as<ast::ConstraintOp::Within>(ikw<"within">)) +
+             (OPEN +
+              assign<&ast::Constraint::op>(
+                  as<ast::ConstraintOp::Within>(ikw<"within">)) +
               assign<&ast::Constraint::num1>(ref<NUMBER>) +
               assign<&ast::Constraint::goal1>(ref<GoalDesc>) + CLOSE) |
              (OPEN +
-              assign<&ast::Constraint::op>(as<ast::ConstraintOp::AtMostOnce>(ikw<"at-most-once">)) +
+              assign<&ast::Constraint::op>(
+                  as<ast::ConstraintOp::AtMostOnce>(ikw<"at-most-once">)) +
               assign<&ast::Constraint::goal1>(ref<GoalDesc>) + CLOSE) |
              (OPEN +
-              assign<&ast::Constraint::op>(as<ast::ConstraintOp::SometimeAfter>(ikw<"sometime-after">)) +
+              assign<&ast::Constraint::op>(
+                  as<ast::ConstraintOp::SometimeAfter>(ikw<"sometime-after">)) +
               assign<&ast::Constraint::goal1>(ref<GoalDesc>) +
               assign<&ast::Constraint::goal2>(ref<GoalDesc>) + CLOSE) |
              (OPEN +
-              assign<&ast::Constraint::op>(as<ast::ConstraintOp::SometimeBefore>(ikw<"sometime-before">)) +
+              assign<&ast::Constraint::op>(
+                  as<ast::ConstraintOp::SometimeBefore>(
+                      ikw<"sometime-before">)) +
               assign<&ast::Constraint::goal1>(ref<GoalDesc>) +
               assign<&ast::Constraint::goal2>(ref<GoalDesc>) + CLOSE) |
              (OPEN +
-              assign<&ast::Constraint::op>(as<ast::ConstraintOp::AlwaysWithin>(ikw<"always-within">)) +
+              assign<&ast::Constraint::op>(
+                  as<ast::ConstraintOp::AlwaysWithin>(ikw<"always-within">)) +
               assign<&ast::Constraint::num1>(ref<NUMBER>) +
               assign<&ast::Constraint::goal1>(ref<GoalDesc>) +
               assign<&ast::Constraint::goal2>(ref<GoalDesc>) + CLOSE) |
              (OPEN +
-              assign<&ast::Constraint::op>(as<ast::ConstraintOp::HoldDuring>(ikw<"hold-during">)) +
+              assign<&ast::Constraint::op>(
+                  as<ast::ConstraintOp::HoldDuring>(ikw<"hold-during">)) +
               assign<&ast::Constraint::num1>(ref<NUMBER>) +
               assign<&ast::Constraint::num2>(ref<NUMBER>) +
               assign<&ast::Constraint::goal1>(ref<GoalDesc>) + CLOSE) |
-             (OPEN + assign<&ast::Constraint::op>(as<ast::ConstraintOp::HoldAfter>(ikw<"hold-after">)) +
+             (OPEN +
+              assign<&ast::Constraint::op>(
+                  as<ast::ConstraintOp::HoldAfter>(ikw<"hold-after">)) +
               assign<&ast::Constraint::num1>(ref<NUMBER>) +
-              assign<&ast::Constraint::goal1>(ref<GoalDesc>) +
-              CLOSE)> {};
+              assign<&ast::Constraint::goal1>(ref<GoalDesc>) + CLOSE)> {};
 
   struct PrefConstraint
       : rule<(OPEN + ikw<"and"> +
-              many(append<&ast::PrefConstraint::operands>(
-                  ref<PrefConstraint>)) +
+              many(
+                  append<&ast::PrefConstraint::operands>(ref<PrefConstraint>)) +
               CLOSE) |
              (OPEN + ikw<"forall"> + OPEN +
-              assign<&ast::PrefConstraint::parameters>(
-                  ref<TypedVarList>) +
-              CLOSE +
-              assign<&ast::PrefConstraint::body>(ref<PrefConstraint>) +
+              assign<&ast::PrefConstraint::parameters>(ref<TypedVarList>) +
+              CLOSE + assign<&ast::PrefConstraint::body>(ref<PrefConstraint>) +
               CLOSE) |
              (OPEN +
-              flag<&ast::PrefConstraint::isPreference>(
-                  ikw<"preference">) +
+              flag<&ast::PrefConstraint::isPreference>(ikw<"preference">) +
               option(assign<&ast::PrefConstraint::name>(ref<NAME>)) +
               assign<&ast::PrefConstraint::constraint>(ref<Constraint>) +
               CLOSE) |
-             assign<&ast::PrefConstraint::constraint>(ref<Constraint>)> {
-  };
+             assign<&ast::PrefConstraint::constraint>(ref<Constraint>)> {};
 
   static constexpr auto TimedGDBody =
       (OPEN + ikw<"at"> + assign<&ast::DaGoal::timeSpecifier>(TimeSpecifier) +
@@ -292,11 +298,10 @@ struct Pddl : cursiv::GrammarSpec {
   struct DaGoal
       : rule<TimedGDBody |
              (OPEN + ikw<"and"> +
-              many(append<&ast::DaGoal::operands>(ref<DaGoal>)) +
-              CLOSE) |
+              many(append<&ast::DaGoal::operands>(ref<DaGoal>)) + CLOSE) |
              (OPEN + ikw<"forall"> + OPEN +
-              assign<&ast::DaGoal::parameters>(ref<TypedVarList>) +
-              CLOSE + assign<&ast::DaGoal::body>(ref<DaGoal>) + CLOSE) |
+              assign<&ast::DaGoal::parameters>(ref<TypedVarList>) + CLOSE +
+              assign<&ast::DaGoal::body>(ref<DaGoal>) + CLOSE) |
              (OPEN + ikw<"preference"> +
               option(assign<&ast::DaGoal::name>(ref<NAME>)) +
               assign<&ast::DaGoal::body>(ref<TimedGD>) + CLOSE)> {};
@@ -316,8 +321,8 @@ struct Pddl : cursiv::GrammarSpec {
   struct PEffect : rule<PEffectBody> {};
 
   static constexpr auto CondEffectBody =
-      (OPEN + ikw<"and"> +
-       many(append<&ast::Effect::operands>(ref<PEffect>)) + CLOSE) |
+      (OPEN + ikw<"and"> + many(append<&ast::Effect::operands>(ref<PEffect>)) +
+       CLOSE) |
       PEffectBody;
   struct CondEffect : rule<CondEffectBody> {};
 
@@ -325,8 +330,7 @@ struct Pddl : cursiv::GrammarSpec {
       (OPEN + ikw<"forall"> + OPEN +
        assign<&ast::Effect::parameters>(ref<TypedVarList>) + CLOSE +
        assign<&ast::Effect::body>(ref<Effect>) + CLOSE) |
-      (OPEN + ikw<"when"> +
-       assign<&ast::Effect::condition>(ref<GoalDesc>) +
+      (OPEN + ikw<"when"> + assign<&ast::Effect::condition>(ref<GoalDesc>) +
        assign<&ast::Effect::consequence>(ref<CondEffect>) + CLOSE) |
       (OPEN + flag<&ast::Effect::isOneOf>(ikw<"oneof">) +
        many(append<&ast::Effect::operands>(ref<Effect>)) + CLOSE) |
@@ -335,8 +339,7 @@ struct Pddl : cursiv::GrammarSpec {
 
   struct Effect
       : rule<(OPEN + ikw<"and"> +
-              many(append<&ast::Effect::operands>(ref<CEffect>)) +
-              CLOSE) |
+              many(append<&ast::Effect::operands>(ref<CEffect>)) + CLOSE) |
              CEffectBody> {};
 
   static constexpr auto TimedEffectBody =
@@ -349,19 +352,15 @@ struct Pddl : cursiv::GrammarSpec {
   struct TimedEffect : rule<TimedEffectBody> {};
 
   struct DaEffect
-      : rule<TimedEffectBody |
-             AtomicEffectBody |
+      : rule<TimedEffectBody | AtomicEffectBody |
              (OPEN + ikw<"and"> +
-              many(append<&ast::Effect::operands>(ref<DaEffect>)) +
-              CLOSE) |
+              many(append<&ast::Effect::operands>(ref<DaEffect>)) + CLOSE) |
              (OPEN + ikw<"forall"> + OPEN +
-              assign<&ast::Effect::parameters>(ref<TypedVarList>) +
-              CLOSE + assign<&ast::Effect::body>(ref<DaEffect>) +
-              CLOSE) |
+              assign<&ast::Effect::parameters>(ref<TypedVarList>) + CLOSE +
+              assign<&ast::Effect::body>(ref<DaEffect>) + CLOSE) |
              (OPEN + ikw<"when"> +
               assign<&ast::Effect::daCondition>(ref<DaGoal>) +
-              assign<&ast::Effect::consequence>(ref<TimedEffect>) +
-              CLOSE) |
+              assign<&ast::Effect::consequence>(ref<TimedEffect>) + CLOSE) |
              (OPEN + assign<&ast::Effect::assignOp>(AssignOp) +
               assign<&ast::Effect::head>(ref<FHead>) +
               assign<&ast::Effect::value>(ref<FExpDA>) + CLOSE)> {};
@@ -372,22 +371,20 @@ struct Pddl : cursiv::GrammarSpec {
               CLOSE) |
              (create<ast::Duration> + OPEN + CLOSE) |
              (OPEN + assign<&ast::Duration::compareOp>(DurOp) +
-              ikw<"?duration"> +
-              assign<&ast::Duration::value>(ref<FExp>) + CLOSE) |
+              ikw<"?duration"> + assign<&ast::Duration::value>(ref<FExp>) +
+              CLOSE) |
              (OPEN + ikw<"at"> +
               assign<&ast::Duration::timeSpecifier>(TimeSpecifier) +
               assign<&ast::Duration::body>(ref<DurationRule>) + CLOSE)> {};
 
   struct ActionDef
-      : rule<OPEN + ikw<":action"> +
-             assign<&ast::ActionDef::name>(ref<NAME>) + ikw<":parameters"> +
-             OPEN +
-             assign<&ast::ActionDef::parameters>(ref<TypedVarList>) +
-             CLOSE +
-             option(flag<&ast::ActionDef::hasPrecondition>(ikw<":precondition">) +
-                    ((OPEN + CLOSE) |
-                     assign<&ast::ActionDef::precondition>(
-                         ref<PreGoal>))) +
+      : rule<OPEN + ikw<":action"> + assign<&ast::ActionDef::name>(ref<NAME>) +
+             ikw<":parameters"> + OPEN +
+             assign<&ast::ActionDef::parameters>(ref<TypedVarList>) + CLOSE +
+             option(
+                 flag<&ast::ActionDef::hasPrecondition>(ikw<":precondition">) +
+                 ((OPEN + CLOSE) |
+                  assign<&ast::ActionDef::precondition>(ref<PreGoal>))) +
              option(flag<&ast::ActionDef::hasEffect>(ikw<":effect">) +
                     ((OPEN + CLOSE) |
                      assign<&ast::ActionDef::effect>(ref<Effect>))) +
@@ -399,43 +396,37 @@ struct Pddl : cursiv::GrammarSpec {
       : rule<OPEN + ikw<":durative-action"> +
              assign<&ast::DurativeActionDef::name>(ref<NAME>) +
              ikw<":parameters"> + OPEN +
-             assign<&ast::DurativeActionDef::parameters>(
-                 ref<TypedVarList>) +
+             assign<&ast::DurativeActionDef::parameters>(ref<TypedVarList>) +
              CLOSE +
-             option(ikw<":duration"> +
-                    assign<&ast::DurativeActionDef::duration>(
-                        ref<DurationRule>)) +
-             option(flag<&ast::DurativeActionDef::hasCondition>(ikw<":condition">) +
+             option(
+                 ikw<":duration"> +
+                 assign<&ast::DurativeActionDef::duration>(ref<DurationRule>)) +
+             option(flag<&ast::DurativeActionDef::hasCondition>(
+                        ikw<":condition">) +
                     ((OPEN + CLOSE) |
-                     assign<&ast::DurativeActionDef::condition>(
-                         ref<DaGoal>))) +
+                     assign<&ast::DurativeActionDef::condition>(ref<DaGoal>))) +
              option(flag<&ast::DurativeActionDef::hasEffect>(ikw<":effect">) +
                     ((OPEN + CLOSE) |
-                     assign<&ast::DurativeActionDef::effect>(
-                         ref<DaEffect>))) +
+                     assign<&ast::DurativeActionDef::effect>(ref<DaEffect>))) +
              CLOSE> {};
 
   struct DerivedDef
       : rule<OPEN + ikw<":derived"> + OPEN +
              assign<&ast::DerivedDef::name>(ref<NAME>) +
-             assign<&ast::DerivedDef::parameters>(ref<TypedVarList>) +
-             CLOSE + assign<&ast::DerivedDef::body>(ref<GoalDesc>) +
-             CLOSE> {};
+             assign<&ast::DerivedDef::parameters>(ref<TypedVarList>) + CLOSE +
+             assign<&ast::DerivedDef::body>(ref<GoalDesc>) + CLOSE> {};
 
-  static constexpr auto StructureAlt = ref<ActionDef> |
-                                        ref<DurativeActionDef> |
-                                        ref<DerivedDef>;
+  static constexpr auto StructureAlt =
+      ref<ActionDef> | ref<DurativeActionDef> | ref<DerivedDef>;
 
   struct DomainRule
       : rule<OPEN + ikw<"define"> + OPEN + ikw<"domain"> +
              assign<&ast::Domain::name>(ref<NAME>) + CLOSE +
              option(OPEN + ikw<":requirements"> +
-                    some(append<&ast::Domain::requirements>(
-                        ref<REQUIRE_KEY>)) +
+                    some(append<&ast::Domain::requirements>(ref<REQUIRE_KEY>)) +
                     CLOSE) +
              option(OPEN + ikw<":types"> +
-                    assign<&ast::Domain::types>(ref<TypedNameList>) +
-                    CLOSE) +
+                    assign<&ast::Domain::types>(ref<TypedNameList>) + CLOSE) +
              option(OPEN + ikw<":constants"> +
                     assign<&ast::Domain::constants>(ref<TypedNameList>) +
                     CLOSE) +
@@ -452,8 +443,7 @@ struct Pddl : cursiv::GrammarSpec {
              option(OPEN + ikw<":constraints"> +
                     assign<&ast::Domain::constraints>(ref<Constraint>) +
                     CLOSE) +
-             many(append<&ast::Domain::structures>(StructureAlt)) +
-             CLOSE> {};
+             many(append<&ast::Domain::structures>(StructureAlt)) + CLOSE> {};
 
   struct NameLiteral
       : rule<assign<&ast::NameLiteral::atom>(ref<AtomicNameFormula>) |
@@ -463,44 +453,37 @@ struct Pddl : cursiv::GrammarSpec {
 
   struct InitEl
       : rule<assign<&ast::InitElement::literal>(ref<NameLiteral>) |
-             (OPEN + lit<"="> +
-              assign<&ast::InitElement::head>(ref<FHead>) +
+             (OPEN + lit<"="> + assign<&ast::InitElement::head>(ref<FHead>) +
               assign<&ast::InitElement::value>(ref<NUMBER>) + CLOSE) |
              (OPEN + flag<&ast::InitElement::isTimed>(ikw<"at">) +
               assign<&ast::InitElement::timestamp>(ref<NUMBER>) +
-              assign<&ast::InitElement::literal>(ref<NameLiteral>) +
-              CLOSE)> {};
+              assign<&ast::InitElement::literal>(ref<NameLiteral>) + CLOSE)> {};
 
   struct Problem
-      : rule<OPEN + ikw<"define"> + OPEN + ikw<"problem"> +
-             assign<&ast::Problem::name>(ref<NAME>) + CLOSE + OPEN +
-             ikw<":domain"> +
-             assign<&ast::Problem::domainName>(ref<NAME>) + CLOSE +
-             option(OPEN + ikw<":requirements"> +
-                    some(append<&ast::Problem::requirements>(
-                        ref<REQUIRE_KEY>)) +
-                    CLOSE) +
-             option(OPEN + ikw<":objects"> +
-                    assign<&ast::Problem::objects>(ref<TypedNameList>) +
-                    CLOSE) +
-             OPEN + ikw<":init"> +
-             many(append<&ast::Problem::init>(ref<InitEl>)) + CLOSE +
-             OPEN + ikw<":goal"> +
-             assign<&ast::Problem::goal>(ref<PreGoal>) + CLOSE +
-             option(OPEN + ikw<":constraints"> +
-                    assign<&ast::Problem::constraints>(
-                        ref<PrefConstraint>) +
-                    CLOSE) +
-             option(flag<&ast::Problem::hasMetric>(OPEN + ikw<":metric">) +
-                    assign<&ast::Problem::metricOptimization>(
-                        Optimization) +
-                    assign<&ast::Problem::metricExpr>(ref<MetricFExp>) +
-                    CLOSE) +
-             CLOSE> {};
+      : rule<
+            OPEN + ikw<"define"> + OPEN + ikw<"problem"> +
+            assign<&ast::Problem::name>(ref<NAME>) + CLOSE + OPEN +
+            ikw<":domain"> + assign<&ast::Problem::domainName>(ref<NAME>) +
+            CLOSE +
+            option(OPEN + ikw<":requirements"> +
+                   some(append<&ast::Problem::requirements>(ref<REQUIRE_KEY>)) +
+                   CLOSE) +
+            option(OPEN + ikw<":objects"> +
+                   assign<&ast::Problem::objects>(ref<TypedNameList>) + CLOSE) +
+            OPEN + ikw<":init"> +
+            many(append<&ast::Problem::init>(ref<InitEl>)) + CLOSE + OPEN +
+            ikw<":goal"> + assign<&ast::Problem::goal>(ref<PreGoal>) + CLOSE +
+            option(OPEN + ikw<":constraints"> +
+                   assign<&ast::Problem::constraints>(ref<PrefConstraint>) +
+                   CLOSE) +
+            option(flag<&ast::Problem::hasMetric>(OPEN + ikw<":metric">) +
+                   assign<&ast::Problem::metricOptimization>(Optimization) +
+                   assign<&ast::Problem::metricExpr>(ref<MetricFExp>) + CLOSE) +
+            CLOSE> {};
 
   struct Document
-      : rule<assign<&ast::Document::content>(ref<DomainRule> |
-                                              ref<Problem>)> {};
+      : rule<assign<&ast::Document::content>(ref<DomainRule> | ref<Problem>)> {
+  };
 
   using entry = Document;
   using ignored = list<WS, LineComment>;

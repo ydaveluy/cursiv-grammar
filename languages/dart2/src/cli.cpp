@@ -3,16 +3,16 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
+
 #include "cursiv/services/CoreLanguage.hpp"
 #include "dart2/CoreServices.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
     &cursiv::registerLanguage<dart2::Dart2CoreServices,
-                           dart2::Dart2SharedCoreServices,
-                           dart2::install_core_module>;
+                              dart2::Dart2SharedCoreServices,
+                              dart2::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<dart2::Dart2SharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<dart2::Dart2SharedCoreServices>(argc, argv, kRegister);
 }

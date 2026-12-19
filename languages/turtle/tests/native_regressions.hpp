@@ -6,8 +6,8 @@
 #include <string_view>
 #include <unordered_set>
 
-#include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/ValidationHelper.hpp"
+#include "cursiv/syntax-tree/AstReflection.hpp"
 
 namespace turtle_native_regressions {
 namespace ast = turtle::ast;
@@ -126,31 +126,30 @@ inline constexpr Case cases[] = {
     {"form-feed-gap", "<urn:s>\f<urn:p> <urn:o> .", false, true, 0, 0},
     {"form-feed-string", "<urn:s> <urn:p> \"a\fb\" .", false, false, 0, 0},
 };
-template <class T> const T *as(const cursiv::AstNode *n) {
+template <class T>
+const T* as(const cursiv::AstNode* n) {
   return cursiv::ast_cast<T>(n);
 }
-inline const ast::Triples *triple(const ast::Document &doc, std::size_t i = 0) {
+inline const ast::Triples* triple(const ast::Document& doc, std::size_t i = 0) {
   return i < doc.statements.size() ? as<ast::Triples>(doc.statements[i])
                                    : nullptr;
 }
-inline const ast::Term *object(const ast::Triples *t, std::size_t p = 0,
+inline const ast::Term* object(const ast::Triples* t, std::size_t p = 0,
                                std::size_t i = 0) {
   return t && t->properties && p < t->properties->items.size() &&
                  i < t->properties->items[p]->objects.size()
              ? t->properties->items[p]->objects[i]
              : nullptr;
 }
-inline bool iri_is(const ast::Term *t, std::string_view value) {
-  const auto *n = as<ast::IriRef>(t);
+inline bool iri_is(const ast::Term* t, std::string_view value) {
+  const auto* n = as<ast::IriRef>(t);
   return n && n->value == value;
 }
-inline bool typed(const Case &c, const ast::Document &doc) {
-  const auto *t = triple(doc);
-  const auto *literal = as<ast::RdfLiteral>(object(t));
-  if (c.name == "replacement-literal")
-    return literal && literal->value == "�";
-  if (c.name == "replacement-iri")
-    return t && iri_is(t->subject, "urn:�");
+inline bool typed(const Case& c, const ast::Document& doc) {
+  const auto* t = triple(doc);
+  const auto* literal = as<ast::RdfLiteral>(object(t));
+  if (c.name == "replacement-literal") return literal && literal->value == "�";
+  if (c.name == "replacement-iri") return t && iri_is(t->subject, "urn:�");
   if (c.name == "maximal-scalar")
     return literal && literal->value == std::string_view("\xF4\x8F\xBF\xBF", 4);
   if (c.name == "nul-literal")
@@ -160,12 +159,10 @@ inline bool typed(const Case &c, const ast::Document &doc) {
   if (c.name == "literal-backslash-surrogate")
     return literal && literal->value == "\\uD800";
   if (c.name == "unicode-all-quotes") {
-    if (!t || !t->properties || t->properties->items.size() != 4)
-      return false;
+    if (!t || !t->properties || t->properties->items.size() != 4) return false;
     for (std::size_t i = 0; i < 4; ++i) {
-      const auto *n = as<ast::RdfLiteral>(object(t, i));
-      if (!n || n->value != "λ")
-        return false;
+      const auto* n = as<ast::RdfLiteral>(object(t, i));
+      if (!n || n->value != "λ") return false;
     }
     return true;
   }
@@ -176,14 +173,13 @@ inline bool typed(const Case &c, const ast::Document &doc) {
         t->properties->items[0]->objects.size() != 7)
       return false;
     for (std::size_t i = 0; i < 7; ++i) {
-      const auto *n = as<ast::NumberLit>(object(t, 0, i));
-      if (!n || n->text != expected[i])
-        return false;
+      const auto* n = as<ast::NumberLit>(object(t, 0, i));
+      if (!n || n->text != expected[i]) return false;
     }
     return true;
   }
   if (c.name == "huge-integer") {
-    const auto *n = as<ast::NumberLit>(object(t));
+    const auto* n = as<ast::NumberLit>(object(t));
     return n && n->text.size() == 400 &&
            n->text.find_first_not_of('9') == std::string_view::npos;
   }
@@ -199,14 +195,13 @@ inline bool typed(const Case &c, const ast::Document &doc) {
     if (!t || !t->properties || t->properties->items[0]->objects.size() != 4)
       return false;
     for (std::size_t i = 0; i < 4; ++i) {
-      const auto *n = as<ast::RdfLiteral>(object(t, 0, i));
-      if (!n || !n->value.empty())
-        return false;
+      const auto* n = as<ast::RdfLiteral>(object(t, 0, i));
+      if (!n || !n->value.empty()) return false;
     }
     return true;
   }
   if (c.name == "collection-order") {
-    const auto *n = as<ast::Collection>(object(t));
+    const auto* n = as<ast::Collection>(object(t));
     return n && n->items.size() == 3 && iri_is(n->items[0], "urn:a") &&
            iri_is(n->items[1], "urn:b") && iri_is(n->items[2], "urn:a");
   }
@@ -220,71 +215,64 @@ inline bool typed(const Case &c, const ast::Document &doc) {
            iri_is(t->properties->items[1]->predicate, "urn:q") &&
            iri_is(t->properties->items[2]->predicate, "urn:p");
   if (c.name == "blank-label-reuse") {
-    const auto *s = t ? as<ast::BlankNode>(t->subject) : nullptr;
-    const auto *o = as<ast::BlankNode>(object(t));
-    const auto *t2 = triple(doc, 1);
-    const auto *s2 = t2 ? as<ast::BlankNode>(t2->subject) : nullptr;
+    const auto* s = t ? as<ast::BlankNode>(t->subject) : nullptr;
+    const auto* o = as<ast::BlankNode>(object(t));
+    const auto* t2 = triple(doc, 1);
+    const auto* s2 = t2 ? as<ast::BlankNode>(t2->subject) : nullptr;
     return doc.statements.size() == 2 && s && o && s2 && s->label == "same" &&
            o->label == "same" && s2->label == "same";
   }
   if (c.name == "anonymous-distinct") {
-    const auto *t2 = triple(doc, 1);
-    const auto *s = t ? as<ast::BlankNode>(t->subject) : nullptr;
-    const auto *o = as<ast::BlankNode>(object(t));
-    const auto *s2 = t2 ? as<ast::BlankNode>(t2->subject) : nullptr;
-    const auto *o2 = as<ast::BlankNode>(object(t2));
+    const auto* t2 = triple(doc, 1);
+    const auto* s = t ? as<ast::BlankNode>(t->subject) : nullptr;
+    const auto* o = as<ast::BlankNode>(object(t));
+    const auto* s2 = t2 ? as<ast::BlankNode>(t2->subject) : nullptr;
+    const auto* o2 = as<ast::BlankNode>(object(t2));
     return doc.statements.size() == 2 && s && o && s2 && o2 &&
            s->label.empty() && o->label.empty() && s2->label.empty() &&
            o2->label.empty() && s != o && s != s2 && s != o2 && o != s2 &&
            o != o2 && s2 != o2;
   }
-  if (c.name == "form-feed-string")
-    return literal && literal->value == "a\fb";
+  if (c.name == "form-feed-string") return literal && literal->value == "a\fb";
   return true;
 }
 inline bool run() {
-  const auto language =
-      cursiv::createLanguage<turtle::TurtleCoreServices,
-                              turtle::TurtleSharedCoreServices,
-                              turtle::install_core_module>();
+  const auto language = cursiv::createLanguage<turtle::TurtleCoreServices,
+                                               turtle::TurtleSharedCoreServices,
+                                               turtle::install_core_module>();
   const auto factory = turtle::generated::Turtle::createParser();
-  for (const auto &c : cases) {
+  for (const auto& c : cases) {
     const std::string source(c.source);
-    const auto check = [&](const cursiv::ParseResult &r) {
-      const auto *doc = r.valueAs<ast::Document>();
+    const auto check = [&](const cursiv::ParseResult& r) {
+      const auto* doc = r.valueAs<ast::Document>();
       if (r.cst().text() != source ||
           (!c.formFeed && (!r.accepted || r.cst().recovered() ||
                            !r.diagnostics.empty() || !doc)))
         return false;
-      if (!doc)
-        return c.formFeed;
+      if (!doc) return c.formFeed;
       bool owned = !doc->parent;
-      std::unordered_set<const cursiv::AstNode *> seen;
+      std::unordered_set<const cursiv::AstNode*> seen;
       const auto captured = [&](std::string_view text) {
-        if (text.empty())
-          return true;
+        if (text.empty()) return true;
         const auto at = reinterpret_cast<std::uintptr_t>(text.data()),
                    base = reinterpret_cast<std::uintptr_t>(source.data());
         return at >= base && at - base <= source.size() &&
                text.size() <= source.size() - (at - base);
       };
-      const auto walk = [&](auto &&self, const cursiv::AstNode &n) -> void {
+      const auto walk = [&](auto&& self, const cursiv::AstNode& n) -> void {
         if (!seen.insert(&n).second || n.cstNodeId >= r.cst().size()) {
           owned = false;
           return;
         }
-        const auto &span = r.cst()[n.cstNodeId];
+        const auto& span = r.cst()[n.cstNodeId];
         owned &= span.begin <= span.end && span.end <= source.size();
-        if (const auto *x = as<ast::NumberLit>(&n))
-          owned &= captured(x->text);
-        if (const auto *x = as<ast::PrefixedTerm>(&n))
+        if (const auto* x = as<ast::NumberLit>(&n)) owned &= captured(x->text);
+        if (const auto* x = as<ast::PrefixedTerm>(&n))
           owned &= captured(x->value);
-        if (const auto *x = as<ast::BlankNode>(&n))
-          owned &= captured(x->label);
-        if (const auto *x = as<ast::RdfLiteral>(&n))
-          owned &= captured(x->lang);
+        if (const auto* x = as<ast::BlankNode>(&n)) owned &= captured(x->label);
+        if (const auto* x = as<ast::RdfLiteral>(&n)) owned &= captured(x->lang);
         language.language.astReflection->visitProperties(
-            n, [&](std::string_view, std::uint32_t, cursiv::AstNode &child) {
+            n, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
               owned &= child.parent == &n &&
                        r.cst().contains(n.cstNodeId, child.cstNodeId);
               self(self, child);
@@ -293,8 +281,8 @@ inline bool run() {
       walk(walk, *doc);
       return owned && seen.size() == r.nodes().size() && typed(c, *doc);
     };
-    const auto a = language.language.parser->parse(source);
-    const auto b = factory->parse(source);
+    const auto a = language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto b = factory->parse(source, cursiv::kNoCancel);
     if (!check(a) || !check(b)) {
       std::fprintf(stderr, "turtle native AST/source: %.*s\n",
                    int(c.name.size()), c.name.data());
@@ -302,23 +290,21 @@ inline bool run() {
     }
     const auto validation =
         cursiv::test::validationHelper(language.language, source);
-    for (const auto &d : validation.diagnostics)
+    for (const auto& d : validation.diagnostics)
       if (d.range.begin > d.range.end || d.range.end > source.size())
         return false;
     if (c.unicodeError) {
-      if (validation.diagnostics.size() != 1)
-        return false;
-      const auto &d = validation.diagnostics[0];
+      if (validation.diagnostics.size() != 1) return false;
+      const auto& d = validation.diagnostics[0];
       if (!d.code || !d.code->isString() ||
           d.code->string() != "turtle.unicode-scalar" ||
           d.range.begin != c.begin || d.range.end != c.begin + c.length)
         return false;
     } else if (c.formFeed) {
-      if (validation.diagnostics.empty())
-        return false;
+      if (validation.diagnostics.empty()) return false;
     } else if (!validation.diagnostics.empty())
       return false;
   }
   return true;
 }
-} // namespace turtle_native_regressions
+}  // namespace turtle_native_regressions

@@ -18,19 +18,19 @@ struct Sici : cursiv::GrammarSpec {
   struct VERSION : terminal<some(d)> {};
   struct CHECK : terminal<cr<"0-9A-Za-z#">> {};
 
-  struct Issn : rule<repeat<4>(ref<DIGIT>) + lit<"-"> +
-                     repeat<3>(ref<DIGIT>) + cr<"0-9Xx">> {};
+  struct Issn : rule<repeat<4>(ref<DIGIT>) + lit<"-"> + repeat<3>(ref<DIGIT>) +
+                     cr<"0-9Xx">> {};
   struct ChronologyRun : rule<some(ref<DIGIT> | lit<"/">)> {};
   struct Mfi : rule<repeat<2>(ref<LETTER>)> {};
 
   struct Enumeration
       : rule<(assign<&ast::Enumeration::volume>(ref<ENUM_PART>) +
-                 option(lit<":"> +
-                        assign<&ast::Enumeration::issue>(ref<ENUM_PART>)) +
-                 many(lit<":"> +
-                      append<&ast::Enumeration::additional>(ref<ENUM_PART>)) +
-                 option(option(lit<":">) +
-                        assign<&ast::Enumeration::supplement>(cr<"+*">))) |
+              option(lit<":"> +
+                     assign<&ast::Enumeration::issue>(ref<ENUM_PART>)) +
+              many(lit<":"> +
+                   append<&ast::Enumeration::additional>(ref<ENUM_PART>)) +
+              option(option(lit<":">) +
+                     assign<&ast::Enumeration::supplement>(cr<"+*">))) |
              assign<&ast::Enumeration::supplement>(cr<"+*">)> {};
 
   struct ItemRule

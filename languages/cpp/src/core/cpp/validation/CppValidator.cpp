@@ -1,15 +1,14 @@
 #include "cpp/validation/CppValidator.hpp"
 
-#include <memory>
 #include <algorithm>
 #include <array>
-#include <type_traits>
-
-#include "cpp/CppGrammar.hpp"
+#include <memory>
 #include <string>
 #include <string_view>
+#include <type_traits>
 
 #include "cpp/CoreServices.hpp"
+#include "cpp/CppGrammar.hpp"
 #include "cursiv/grammar/Grammar.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
 #include "cursiv/syntax-tree/CstLeaf.hpp"
@@ -22,17 +21,22 @@ namespace {
 template <class L>
 inline constexpr std::string_view spelling{};
 template <cursiv::str S, bool CI, class G>
-inline constexpr std::string_view spelling<cursiv::detail::Lit<S, CI, G>> = S.view();
-template <class E> struct Words;
-template <class... Es> struct Words<cursiv::detail::Choice<Es...>> {
-  static constexpr std::array<std::string_view, sizeof...(Es)> value{spelling<Es>...};
+inline constexpr std::string_view spelling<cursiv::detail::Lit<S, CI, G>> =
+    S.view();
+template <class E>
+struct Words;
+template <class... Es>
+struct Words<cursiv::detail::Choice<Es...>> {
+  static constexpr std::array<std::string_view, sizeof...(Es)> value{
+      spelling<Es>...};
 };
 constexpr const auto& reserved =
     Words<std::remove_cvref_t<decltype(Cpp::ReservedWord)>>::value;
-}
+}  // namespace
 
-void CppValidator::checkReservedNames(const ast::TranslationUnit& unit,
-                                    cursiv::ValidationAcceptor& accept) const {
+void CppValidator::checkReservedNames(
+    const ast::TranslationUnit& unit,
+    cursiv::ValidationAcceptor& accept) const {
   const auto* document = unit.getDocument();
   if (!document) return;
   const auto& cst = document->parseResult.cst();
@@ -53,18 +57,17 @@ void CppValidator::checkReservedNames(const ast::TranslationUnit& unit,
 }
 
 void CppValidator::checkClass(const ast::ClassType& type,
-                             cursiv::ValidationAcceptor& accept) const {
+                              cursiv::ValidationAcceptor& accept) const {
   if (type.keyword == "union" && !type.bases.empty())
     accept.error(type, "A union cannot have base classes.")
         .property<&ast::ClassType::bases>();
 }
 
 void CppValidator::checkPureSpecifier(
-    const ast::MemberDeclarator &member,
-    cursiv::ValidationAcceptor &accept) const {
-  if (!member.isPure || !member.init)
-    return;
-  const auto *value = cursiv::ast_cast<ast::IntLit>(member.init);
+    const ast::MemberDeclarator& member,
+    cursiv::ValidationAcceptor& accept) const {
+  if (!member.isPure || !member.init) return;
+  const auto* value = cursiv::ast_cast<ast::IntLit>(member.init);
   if (!value || value->text != "0")
     accept.error(member, "A pure-specifier must be exactly '= 0'.")
         .property<&ast::MemberDeclarator::init>();
@@ -72,35 +75,38 @@ void CppValidator::checkPureSpecifier(
 namespace {
 bool longRawDelimiter(std::string_view text) {
   const auto quote = text.find('"');
-  if (quote == std::string_view::npos || quote == 0 || text[quote - 1] != 'R') return false;
+  if (quote == std::string_view::npos || quote == 0 || text[quote - 1] != 'R')
+    return false;
   const auto open = text.find('(', quote + 1);
   return open != std::string_view::npos && open - quote - 1 > 16;
 }
-}
+}  // namespace
 
-void CppValidator::checkStringLiteral(const ast::StringLit& literal,
-                                    cursiv::ValidationAcceptor& accept) const {
+void CppValidator::checkStringLiteral(
+    const ast::StringLit& literal, cursiv::ValidationAcceptor& accept) const {
   for (std::size_t i = 0; i < literal.pieces.size(); ++i)
     if (longRawDelimiter(literal.pieces[i]))
-      accept.error(literal, "A raw-string delimiter may contain at most 16 characters.")
+      accept
+          .error(literal,
+                 "A raw-string delimiter may contain at most 16 characters.")
           .property<&ast::StringLit::pieces>(i);
 }
-void CppValidator::checkUserDefinedLiteral(const ast::UserDefinedLit& literal,
-                                         cursiv::ValidationAcceptor& accept) const {
+void CppValidator::checkUserDefinedLiteral(
+    const ast::UserDefinedLit& literal,
+    cursiv::ValidationAcceptor& accept) const {
   if (longRawDelimiter(literal.text))
-    accept.error(literal, "A raw-string delimiter may contain at most 16 characters.")
+    accept
+        .error(literal,
+               "A raw-string delimiter may contain at most 16 characters.")
         .property<&ast::UserDefinedLit::text>();
 }
 
 void register_validation_checks(CppCoreServices& services) {
   services.validator = std::make_unique<const CppValidator>(services);
-  const auto& validator = *services.validator;
-  services.validationRegistry->registerChecks({
-      cursiv::ValidationRegistry::makeValidationCheck<&CppValidator::checkReservedNames>(validator),
-      cursiv::ValidationRegistry::makeValidationCheck<&CppValidator::checkClass>(validator),
-      cursiv::ValidationRegistry::makeValidationCheck<&CppValidator::checkPureSpecifier>(validator),
-      cursiv::ValidationRegistry::makeValidationCheck<&CppValidator::checkStringLiteral>(validator),
-      cursiv::ValidationRegistry::makeValidationCheck<&CppValidator::checkUserDefinedLiteral>(validator)});
+  services.validationRegistry->registerChecks<
+      &CppValidator::checkReservedNames, &CppValidator::checkClass,
+      &CppValidator::checkPureSpecifier, &CppValidator::checkStringLiteral,
+      &CppValidator::checkUserDefinedLiteral>(*services.validator);
 }
 
 }  // namespace cpp

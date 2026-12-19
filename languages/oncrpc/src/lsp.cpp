@@ -5,7 +5,6 @@
 #include "oncrpc/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      oncrpc::OncrpcSharedServices>(
+  return cursiv::runLanguageServerMain<oncrpc::OncrpcSharedServices>(
       argc, argv, "oncrpc-lsp", &oncrpc::register_lsp_services);
 }

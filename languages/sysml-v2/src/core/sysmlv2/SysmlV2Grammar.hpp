@@ -5,21 +5,25 @@
 // expression language. Shared shapes and deviations are documented inline.
 #pragma once
 
+#include <string>
+
 #include "cursiv/grammar/GrammarSpec.hpp"
 #include "sysmlv2/ast.hpp"
-#include <string>
 
 namespace sysmlv2 {
 
 // Decode an atomic unrestricted name, while preserving qualified/feature
 // chains as source spellings (their components need a richer path AST).
 inline constexpr auto decoded_text = [](std::string_view text) -> std::string {
-  if (text.empty() || (text[0] != '\'' && text[0] != '"')) return std::string(text);
+  if (text.empty() || (text[0] != '\'' && text[0] != '"'))
+    return std::string(text);
   const char quote = text[0];
   std::size_t end = 1;
   for (; end < text.size(); ++end) {
-    if (text[end] == '\\') ++end;
-    else if (text[end] == quote) break;
+    if (text[end] == '\\')
+      ++end;
+    else if (text[end] == quote)
+      break;
   }
   if (end + 1 != text.size()) return std::string(text);
   text = text.substr(1, text.size() - 2);
@@ -31,9 +35,21 @@ inline constexpr auto decoded_text = [](std::string_view text) -> std::string {
     if (c == '\\' && i + 1 < text.size()) {
       c = text[++i];
       switch (c) {
-        case 'b': c = '\b'; break; case 't': c = '\t'; break;
-        case 'n': c = '\n'; break; case 'f': c = '\f'; break;
-        case 'r': c = '\r'; break;
+        case 'b':
+          c = '\b';
+          break;
+        case 't':
+          c = '\t';
+          break;
+        case 'n':
+          c = '\n';
+          break;
+        case 'f':
+          c = '\f';
+          break;
+        case 'r':
+          c = '\r';
+          break;
       }
     }
     out += c;
@@ -45,7 +61,9 @@ inline constexpr auto decoded_text = [](std::string_view text) -> std::string {
 inline constexpr auto comment_body = [](std::string_view text) {
   text = text.substr(2, text.size() - 4);
   std::size_t start = 0;
-  while (start < text.size() && (text[start] == ' ' || text[start] == '\t' || text[start] == '\f')) ++start;
+  while (start < text.size() &&
+         (text[start] == ' ' || text[start] == '\t' || text[start] == '\f'))
+    ++start;
   bool lineStart = false;
   if (start < text.size() && (text[start] == '\r' || text[start] == '\n')) {
     start += text.substr(start).starts_with("\r\n") ? 2 : 1;
@@ -56,13 +74,16 @@ inline constexpr auto comment_body = [](std::string_view text) {
   out.reserve(text.size());
   for (std::size_t i = 0; i < text.size();) {
     if (lineStart) {
-      while (i < text.size() && (text[i] == ' ' || text[i] == '\t' || text[i] == '\f')) ++i;
+      while (i < text.size() &&
+             (text[i] == ' ' || text[i] == '\t' || text[i] == '\f'))
+        ++i;
       if (i < text.size() && text[i] == '*') ++i;
       if (i < text.size() && text[i] == ' ') ++i;
       lineStart = false;
     }
     if (i == text.size()) break;
-    const char c = text[i++]; out += c;
+    const char c = text[i++];
+    out += c;
     if (c == '\r' && i < text.size() && text[i] == '\n') out += text[i++];
     lineStart = c == '\r' || c == '\n';
   }
@@ -79,21 +100,24 @@ struct SysmlV2 : cursiv::GrammarSpec {
 
   struct IDENTIFIER : terminal<cr<"a-zA-Z_"> + many(w)> {};
   struct STRING
-      : terminal<lit<"'"> + many((lit<"\\"> + cr<R"(btnfr"'\\)">) | cr<R"(^'\\)">) + lit<"'">> {
-  };
+      : terminal<lit<"'"> +
+                 many((lit<"\\"> + cr<R"(btnfr"'\\)">) | cr<R"(^'\\)">) +
+                 lit<"'">> {};
   struct DOUBLE_STRING
-      : terminal<lit<"\""> + many((lit<"\\"> + cr<R"(btnfr"'\\)">) | cr<R"(^"\\)">) +
+      : terminal<lit<"\""> +
+                 many((lit<"\\"> + cr<R"(btnfr"'\\)">) | cr<R"(^"\\)">) +
                  lit<"\"">> {};
   struct INTEGER : terminal<some(d)> {};
-  struct EXPONENTIAL : terminal<some(d) + cr<"eE"> + option(cr<"+-">) + some(d)> {};
-  struct REAL : rule<(option(ref<INTEGER>) + lit<"."> + (ref<INTEGER> | ref<EXPONENTIAL>)) |
+  struct EXPONENTIAL
+      : terminal<some(d) + cr<"eE"> + option(cr<"+-">) + some(d)> {};
+  struct REAL : rule<(option(ref<INTEGER>) + lit<"."> +
+                      (ref<INTEGER> | ref<EXPONENTIAL>)) |
                      ref<EXPONENTIAL>> {};
 
-  // A regular block comment is a real terminal, not trivia: `comment`, `doc` and
-  // `rep` elements consume it explicitly, and so may an expression (a
+  // A regular block comment is a real terminal, not trivia: `comment`, `doc`
+  // and `rep` elements consume it explicitly, and so may an expression (a
   // comment used as a placeholder).
-  struct REGULAR_COMMENT
-      : terminal<through(lit<"/*">, lit<"*/">)> {};
+  struct REGULAR_COMMENT : terminal<through(lit<"/*">, lit<"*/">)> {};
 
   // Compatibility name spellings from earlier SysML/KerML examples. Some
   // (language, locale, crosses, metadata) are reserved by formal SysML2.0;
@@ -123,17 +147,15 @@ struct SysmlV2 : cursiv::GrammarSpec {
   struct Element;
   struct Argument;
 
-  struct LiteralText
-      : rule<kw<"true"> | kw<"false"> | ref<DOUBLE_STRING> | ref<REAL> |
-             ref<INTEGER> | lit<"*">> {};
+  struct LiteralText : rule<kw<"true"> | kw<"false"> | ref<DOUBLE_STRING> |
+                            ref<REAL> | ref<INTEGER> | lit<"*">> {};
 
   struct EmptyParens : rule<lit<"("> + lit<")">> {};
 
   static constexpr auto ElementBody =
       lit<";"> |
       (lit<"{"> + many(append<&ast::Element::members>(ref<BodyItem>)) +
-       option(assign<&ast::Element::result>(ref<OwnedExpression>)) +
-       lit<"}">);
+       option(assign<&ast::Element::result>(ref<OwnedExpression>)) + lit<"}">);
 
   // A `{ ... }` used as an expression (a function/calc/case body read as a
   // value): items, then an optional trailing result expression.
@@ -142,8 +164,7 @@ struct SysmlV2 : cursiv::GrammarSpec {
              option(assign<&ast::Body::result>(ref<OwnedExpression>))> {};
 
   struct BaseExpression
-      : rule<create<ast::Literal>(assign<&ast::Literal::text>(
-                 kw<"null">))  //
+      : rule<create<ast::Literal>(assign<&ast::Literal::text>(kw<"null">))  //
              | create<ast::Literal>(
                    assign<&ast::Literal::text>(ref<EmptyParens>))  //
              | create<ast::Literal>(
@@ -156,24 +177,24 @@ struct SysmlV2 : cursiv::GrammarSpec {
              | create<ast::Postfix>(
                    assign<&ast::Postfix::op>(kw<"new">) +
                    assign<&ast::Postfix::name>(ref<Chain>) + lit<"("> +
-                   option(some(append<&ast::Postfix::args>(
-                                   ref<Argument>),
+                   option(some(append<&ast::Postfix::args>(ref<Argument>),
                                lit<",">)) +
-                   lit<")">)  //
+                   lit<")">)                                  //
              | (lit<"{"> + ref<FunctionBodyPart> + lit<"}">)  //
              | create<ast::Seq>(
                    lit<"("> +
                    some(append<&ast::Seq::items>(ref<OwnedExpression>),
-                        lit<",">) + option(lit<",">) +
-                   lit<")">)  //
-             | create<ast::NameRef>(
-                   assign<&ast::NameRef::name>(ref<Chain>))> {};
+                        lit<",">) +
+                   option(lit<",">) + lit<")">)  //
+             | create<ast::NameRef>(assign<&ast::NameRef::name>(ref<Chain>))> {
+  };
 
   // An operand: `istype`, `@`, `@@` or `all` and a bare name, or a base
   // expression and its postfix chain.
   struct PrimaryExpression
       : rule<create<ast::Unary>(
-                 assign<&ast::Unary::op>(kw<"istype"> | kw<"hastype"> | kw<"as">) +
+                 assign<&ast::Unary::op>(kw<"istype"> | kw<"hastype"> |
+                                         kw<"as">) +
                  assign<&ast::Unary::operand>(create<ast::NameRef>(
                      assign<&ast::NameRef::name>(ref<QualifiedName>))))  //
              | create<ast::Unary>(
@@ -184,41 +205,51 @@ struct SysmlV2 : cursiv::GrammarSpec {
                    assign<&ast::Unary::op>(kw<"all">) +
                    assign<&ast::Unary::operand>(create<ast::NameRef>(
                        assign<&ast::NameRef::name>(ref<Chain>))))  //
-             | (ref<BaseExpression> +
-             many(nest<ast::Postfix, &ast::Postfix::base>(
-                      assign<&ast::Postfix::op>(lit<".">) +
-                      assign<&ast::Postfix::name>(ref<QualifiedName>))  //
-                  | nest<ast::Postfix, &ast::Postfix::base>(
-                        assign<&ast::Postfix::op>(lit<".">) + lit<"{"> +
-                        assign<&ast::Postfix::body>(ref<FunctionBodyPart>) + lit<"}">)  //
-                  | nest<ast::Postfix, &ast::Postfix::base>(
-                        assign<&ast::Postfix::op>(lit<".?">) + lit<"{"> +
-                        assign<&ast::Postfix::body>(ref<FunctionBodyPart>) +
-                        lit<"}">)  //
-                  | nest<ast::Postfix, &ast::Postfix::base>(
-                        assign<&ast::Postfix::op>(lit<"->">) +
-                        assign<&ast::Postfix::name>(ref<QualifiedName>) +
-                        ((lit<"{"> + assign<&ast::Postfix::body>(ref<FunctionBodyPart>) + lit<"}">) |
-                         (lit<"("> + option(some(append<&ast::Postfix::args>(ref<Argument>), lit<",">)) + lit<")">) |
-                         assign<&ast::Postfix::functionReference>(ref<QualifiedName>)))  //
-                  | nest<ast::Postfix, &ast::Postfix::base>(
-                        assign<&ast::Postfix::op>(lit<"[">) +
-                        option(some(append<&ast::Postfix::args>(
-                                        ref<OwnedExpression>),
-                                    lit<",">) + option(lit<",">)) +
-                        lit<"]">)  //
-                  | nest<ast::Postfix, &ast::Postfix::base>(
-                        assign<&ast::Postfix::op>(lit<"#">) + lit<"("> +
-                        option(some(append<&ast::Postfix::args>(
-                                        ref<OwnedExpression>),
-                                    lit<",">) + option(lit<",">)) +
-                        lit<")">)  //
-                  | nest<ast::Postfix, &ast::Postfix::base>(
-                        assign<&ast::Postfix::op>(lit<"(">) +
-                        option(some(append<&ast::Postfix::args>(
-                                        ref<Argument>),
-                                    lit<",">)) +
-                        lit<")">)))> {};
+             |
+             (ref<BaseExpression> +
+              many(nest<ast::Postfix, &ast::Postfix::base>(
+                       assign<&ast::Postfix::op>(lit<".">) +
+                       assign<&ast::Postfix::name>(ref<QualifiedName>))  //
+                   | nest<ast::Postfix, &ast::Postfix::base>(
+                         assign<&ast::Postfix::op>(lit<".">) + lit<"{"> +
+                         assign<&ast::Postfix::body>(ref<FunctionBodyPart>) +
+                         lit<"}">)  //
+                   | nest<ast::Postfix, &ast::Postfix::base>(
+                         assign<&ast::Postfix::op>(lit<".?">) + lit<"{"> +
+                         assign<&ast::Postfix::body>(ref<FunctionBodyPart>) +
+                         lit<"}">)  //
+                   |
+                   nest<ast::Postfix, &ast::Postfix::base>(
+                       assign<&ast::Postfix::op>(lit<"->">) +
+                       assign<&ast::Postfix::name>(ref<QualifiedName>) +
+                       ((lit<"{"> +
+                         assign<&ast::Postfix::body>(ref<FunctionBodyPart>) +
+                         lit<"}">) |
+                        (lit<"("> +
+                         option(some(append<&ast::Postfix::args>(ref<Argument>),
+                                     lit<",">)) +
+                         lit<")">) |
+                        assign<&ast::Postfix::functionReference>(
+                            ref<QualifiedName>)))  //
+                   | nest<ast::Postfix, &ast::Postfix::base>(
+                         assign<&ast::Postfix::op>(lit<"[">) +
+                         option(some(append<&ast::Postfix::args>(
+                                         ref<OwnedExpression>),
+                                     lit<",">) +
+                                option(lit<",">)) +
+                         lit<"]">)  //
+                   | nest<ast::Postfix, &ast::Postfix::base>(
+                         assign<&ast::Postfix::op>(lit<"#">) + lit<"("> +
+                         option(some(append<&ast::Postfix::args>(
+                                         ref<OwnedExpression>),
+                                     lit<",">) +
+                                option(lit<",">)) +
+                         lit<")">)  //
+                   | nest<ast::Postfix, &ast::Postfix::base>(
+                         assign<&ast::Postfix::op>(lit<"(">) +
+                         option(some(append<&ast::Postfix::args>(ref<Argument>),
+                                     lit<",">)) +
+                         lit<")">)))> {};
 
   static constexpr auto OpUnary = lit<"+"> | lit<"-"> | lit<"~"> | kw<"not">;
 
@@ -228,8 +259,7 @@ struct SysmlV2 : cursiv::GrammarSpec {
   // IMPLIES, COALESCE, loosest.
   struct OperatorExpression
       : infix<PrimaryExpression, ast::Binary,
-              levels(prefix<ast::Unary>(OpUnary),
-                     right(lit<"**"> | lit<"^">),
+              levels(prefix<ast::Unary>(OpUnary), right(lit<"**"> | lit<"^">),
                      left(lit<"*"> | lit<"/"> | lit<"%">),
                      left(lit<"+"> | lit<"-">), left(lit<"..">),
                      left(lit<"<="> | lit<">="> | lit<"<"> | lit<">">),
@@ -242,17 +272,16 @@ struct SysmlV2 : cursiv::GrammarSpec {
 
   struct OwnedExpression
       : rule<create<ast::Ternary>(
-                 kw<"if"> +
-                 assign<&ast::Ternary::cond>(ref<OwnedExpression>) +
-                 lit<"?"> +
-                 assign<&ast::Ternary::then_>(ref<OwnedExpression>) +
+                 kw<"if"> + assign<&ast::Ternary::cond>(ref<OwnedExpression>) +
+                 lit<"?"> + assign<&ast::Ternary::then_>(ref<OwnedExpression>) +
                  kw<"else"> +
                  assign<&ast::Ternary::else_>(ref<OwnedExpression>))  //
              | ref<OperatorExpression>> {};
 
   struct Argument
       : rule<create<ast::NamedArgument>(
-                 assign<&ast::NamedArgument::name>(ref<QualifiedName>) + lit<"="> +
+                 assign<&ast::NamedArgument::name>(ref<QualifiedName>) +
+                 lit<"="> +
                  assign<&ast::NamedArgument::value>(ref<OwnedExpression>)) |
              ref<OwnedExpression>> {};
 
@@ -277,11 +306,10 @@ struct SysmlV2 : cursiv::GrammarSpec {
   struct IncludeKw : rule<kw<"include"> + option(ref<UseCaseKw>)> {};
   struct AssertKw
       : rule<kw<"assert"> + option(kw<"not">) + option(kw<"constraint">)> {};
-  struct SatisfyKw
-      : rule<option(kw<"assert"> + option(kw<"not">)) + kw<"satisfy"> +
-             option(kw<"requirement">)> {};
+  struct SatisfyKw : rule<option(kw<"assert"> + option(kw<"not">)) +
+                          kw<"satisfy"> + option(kw<"requirement">)> {};
   struct RequireKw
-      : rule<(kw<"assume"> | kw<"require">) + option(kw<"constraint">)> {};
+      : rule<(kw<"assume"> | kw<"require">)+option(kw<"constraint">)> {};
   struct FrameKw : rule<kw<"frame"> + option(kw<"concern">)> {};
   struct VerifyKw : rule<kw<"verify"> + option(kw<"requirement">)> {};
   struct RenderKw : rule<kw<"render"> + option(kw<"rendering">)> {};
@@ -300,15 +328,14 @@ struct SysmlV2 : cursiv::GrammarSpec {
       kw<"constraint"> | ref<RequireKw> | kw<"requirement"> | kw<"concern"> |
       kw<"case"> | kw<"analysis"> | kw<"verification"> | kw<"view"> |
       kw<"viewpoint"> | kw<"rendering"> | kw<"metadata"> | lit<"@"> |
-      kw<"connector"> | kw<"binding"> | kw<"succession"> |
-      kw<"multiplicity"> | ref<PerformKw> | ref<ExhibitKw> |
-      ref<IncludeKw> | ref<AssertKw> | ref<SatisfyKw> | kw<"variant"> |
-      kw<"subject"> | kw<"actor"> | kw<"stakeholder"> | kw<"objective"> |
-      ref<FrameKw> | ref<VerifyKw> | ref<RenderKw> |
-      kw<"merge"> | kw<"decide"> | kw<"join"> | kw<"fork"> | kw<"accept"> |
-      kw<"send"> | kw<"assign"> | kw<"terminate"> | kw<"transition"> |
-      kw<"entry"> | kw<"do"> | kw<"exit"> | kw<"individual"> |
-      kw<"return">;
+      kw<"connector"> | kw<"binding"> | kw<"succession"> | kw<"multiplicity"> |
+      ref<PerformKw> | ref<ExhibitKw> | ref<IncludeKw> | ref<AssertKw> |
+      ref<SatisfyKw> | kw<"variant"> | kw<"subject"> | kw<"actor"> |
+      kw<"stakeholder"> | kw<"objective"> | ref<FrameKw> | ref<VerifyKw> |
+      ref<RenderKw> | kw<"merge"> | kw<"decide"> | kw<"join"> | kw<"fork"> |
+      kw<"accept"> | kw<"send"> | kw<"assign"> | kw<"terminate"> |
+      kw<"transition"> | kw<"entry"> | kw<"do"> | kw<"exit"> |
+      kw<"individual"> | kw<"return">;
 
   struct TypedByKw : rule<kw<"typed"> + kw<"by">> {};
   struct DefinedByKw : rule<kw<"defined"> + kw<"by">> {};
@@ -320,8 +347,8 @@ struct SysmlV2 : cursiv::GrammarSpec {
   struct SpecItem
       : rule<create<ast::Spec>(
             assign<&ast::Spec::kind>(
-                lit<":>>"> | lit<"::>"> | lit<":>"> | lit<"~"> |
-                lit<"=>"> | lit<":"> | kw<"specializes"> | kw<"subsets"> |
+                lit<":>>"> | lit<"::>"> | lit<":>"> | lit<"~"> | lit<"=>"> |
+                lit<":"> | kw<"specializes"> | kw<"subsets"> |
                 kw<"references"> | kw<"crosses"> | kw<"redefines"> |
                 kw<"conjugates"> | ref<TypedByKw> | ref<DefinedByKw>) +
             option(flag<&ast::Spec::isConjugated>(lit<"~">)) +
@@ -337,7 +364,9 @@ struct SysmlV2 : cursiv::GrammarSpec {
   // dotted feature chain respectively; folded into one `name` slot here
   // that accepts a chain everywhere -- over-acceptance.
   static constexpr auto Identification =
-      (lit<"<"> + assign<&ast::Element::shortName>(as<decoded_text>(ref<Name>)) + lit<">"> +
+      (lit<"<"> +
+       assign<&ast::Element::shortName>(as<decoded_text>(ref<Name>)) +
+       lit<">"> +
        option(assign<&ast::Element::name>(as<decoded_text>(ref<Chain>))))  //
       | assign<&ast::Element::name>(as<decoded_text>(ref<Chain>));
 
@@ -349,22 +378,25 @@ struct SysmlV2 : cursiv::GrammarSpec {
 
   static constexpr auto ChainCSV =
       some(append<&ast::Element::ends>(ref<Chain>), lit<",">);
-  struct ConnectorEnd : rule<option(assign<&ast::Endpoint::multiplicity>(ref<MultiplicityBounds>)) +
-                             option(assign<&ast::Endpoint::declaredName>(as<decoded_text>(ref<Name>)) +
-                                    (lit<"::>"> | kw<"references">)) +
-                             option(flag<&ast::Endpoint::isEnd>(kw<"end">)) +
-                             assign<&ast::Endpoint::name>(ref<Chain>) +
-                             many(append<&ast::Endpoint::specs>(ref<SpecItem>))> {};
+  struct ConnectorEnd
+      : rule<option(assign<&ast::Endpoint::multiplicity>(
+                 ref<MultiplicityBounds>)) +
+             option(assign<&ast::Endpoint::declaredName>(
+                        as<decoded_text>(ref<Name>)) +
+                    (lit<"::>"> | kw<"references">)) +
+             option(flag<&ast::Endpoint::isEnd>(kw<"end">)) +
+             assign<&ast::Endpoint::name>(ref<Chain>) +
+             many(append<&ast::Endpoint::specs>(ref<SpecItem>))> {};
   static constexpr auto ConnectorEnds =
       (append<&ast::Element::connectorEnds>(ref<ConnectorEnd>) + kw<"to"> +
        append<&ast::Element::connectorEnds>(ref<ConnectorEnd>)) |
-      (lit<"("> +
-       append<&ast::Element::connectorEnds>(ref<ConnectorEnd>) + lit<","> +
+      (lit<"("> + append<&ast::Element::connectorEnds>(ref<ConnectorEnd>) +
+       lit<","> +
        some(append<&ast::Element::connectorEnds>(ref<ConnectorEnd>), lit<",">) +
        lit<")">);
   static constexpr auto EndsPart =
-      (kw<"from"> + ChainCSV + option(kw<"to"> + ChainCSV)) | (kw<"to"> + ChainCSV) |
-      ConnectorEnds                                       //
+      (kw<"from"> + ChainCSV + option(kw<"to"> + ChainCSV)) |
+      (kw<"to"> + ChainCSV) | ConnectorEnds               //
       | ((kw<"connect"> | kw<"allocate">)+ConnectorEnds)  //
       | (kw<"about"> + ChainCSV)                          //
       // `accept`'s/`send`'s trigger and receiver, folded to a chain rather
@@ -375,8 +407,9 @@ struct SysmlV2 : cursiv::GrammarSpec {
       | (kw<"by"> + ChainCSV);
 
   struct ActionClause
-      : rule<(assign<&ast::ActionClause::kind>(kw<"first"> | kw<"then"> | kw<"accept"> |
-                                               kw<"send"> | kw<"via"> | kw<"to">) +
+      : rule<(assign<&ast::ActionClause::kind>(kw<"first"> | kw<"then"> |
+                                               kw<"accept"> | kw<"send"> |
+                                               kw<"via"> | kw<"to">) +
               assign<&ast::ActionClause::endpoint>(ref<ConnectorEnd>)) |
              (assign<&ast::ActionClause::kind>(kw<"if"> | kw<"do">) +
               assign<&ast::ActionClause::expression>(ref<OwnedExpression>))> {};
@@ -387,9 +420,9 @@ struct SysmlV2 : cursiv::GrammarSpec {
   // rather than replaying the operator it continues.
   static constexpr auto SpecWithContinuations =
       append<&ast::Element::specs>(ref<SpecItem>) +
-      many(append<&ast::Element::specs>(create<ast::Spec>(
-          assign<&ast::Spec::kind>(lit<",">) +
-          assign<&ast::Spec::target>(ref<Chain>))));
+      many(append<&ast::Element::specs>(
+          create<ast::Spec>(assign<&ast::Spec::kind>(lit<",">) +
+                            assign<&ast::Spec::target>(ref<Chain>))));
 
   // The shape every definition, usage, action node, state action and
   // in-body relationship shares: prefixes, an optional keyword pair
@@ -403,17 +436,21 @@ struct SysmlV2 : cursiv::GrammarSpec {
               kw<"allocate">)+option(assign<&ast::Element::kind>(Kind)) +
             option(flag<&ast::Element::isDef>(kw<"def">)) +
             option(Identification) + many(SpecWithContinuations) +
-            option(assign<&ast::Element::multiplicity>(ref<MultiplicityBounds>) +
-                   many(SpecWithContinuations)) +
-            many(append<&ast::Element::flags>(kw<"ordered"> | kw<"nonunique">)) +
+            option(
+                assign<&ast::Element::multiplicity>(ref<MultiplicityBounds>) +
+                many(SpecWithContinuations)) +
+            many(
+                append<&ast::Element::flags>(kw<"ordered"> | kw<"nonunique">)) +
             option(ValuePart) + option(EndsPart) +
             many(append<&ast::Element::clauses>(ref<ActionClause>)) +
-            option(flag<&ast::Element::isParallel>(kw<"parallel">)) + ElementBody)> {};
+            option(flag<&ast::Element::isParallel>(kw<"parallel">)) +
+            ElementBody)> {};
 
-  struct ConnectItem : rule<create<ast::Element>(
-                           many(append<&ast::Element::flags>(Flag)) +
-                           assign<&ast::Element::kind>(kw<"connect"> | kw<"allocate">) +
-                           ConnectorEnds + ElementBody)> {};
+  struct ConnectItem
+      : rule<create<ast::Element>(
+            many(append<&ast::Element::flags>(Flag)) +
+            assign<&ast::Element::kind>(kw<"connect"> | kw<"allocate">) +
+            ConnectorEnds + ElementBody)> {};
 
   // `bind a = b;`: the shortcut form of a binding connector, its two ends
   // joined by `=` instead of the usual identification.
@@ -437,15 +474,13 @@ struct SysmlV2 : cursiv::GrammarSpec {
             many(append<&ast::Element::flags>(VisibilityFlags)) +
             assign<&ast::Element::kind>(kw<"import">) +
             option(append<&ast::Element::flags>(kw<"all">)) +
-            append<&ast::Element::ends>(ref<ImportTarget>) + ElementBody)> {
-  };
+            append<&ast::Element::ends>(ref<ImportTarget>) + ElementBody)> {};
 
   // `expose` shares an import target's shape (`Ns::*`, `Ns::**`).
   struct ExposeItem
       : rule<create<ast::Element>(
             assign<&ast::Element::kind>(kw<"expose">) +
-            append<&ast::Element::ends>(ref<ImportTarget>) + ElementBody)> {
-  };
+            append<&ast::Element::ends>(ref<ImportTarget>) + ElementBody)> {};
 
   // `library package Foo { }`: kind stays "package" (a library package is a
   // package), `library`/`standard` become flags, so a reader filtering by
@@ -454,8 +489,7 @@ struct SysmlV2 : cursiv::GrammarSpec {
       : rule<create<ast::Element>(
             option(append<&ast::Element::flags>(kw<"standard">)) +
             append<&ast::Element::flags>(kw<"library">) +
-            many(lit<"#"> +
-                 append<&ast::Element::metaPrefixes>(ref<Chain>)) +
+            many(lit<"#"> + append<&ast::Element::metaPrefixes>(ref<Chain>)) +
             assign<&ast::Element::kind>(kw<"package">) +
             option(Identification) + ElementBody)> {};
 
@@ -474,8 +508,10 @@ struct SysmlV2 : cursiv::GrammarSpec {
   struct RelationshipItem
       : rule<create<ast::Element>(
             option((kw<"specialization"> | kw<"conjugation"> |
-                    kw<"disjoining"> | kw<"inverting">) +
-                   option(assign<&ast::Element::shortName>(as<decoded_text>(ref<Name>)))) +
+                    kw<"disjoining"> |
+                    kw<"inverting">)+option(assign<&ast::Element::
+                                                       shortName>(
+                as<decoded_text>(ref<Name>)))) +
             ((assign<&ast::Element::kind>(kw<"subtype">) +
               assign<&ast::Element::name>(ref<Chain>) +
               append<&ast::Element::specs>(ref<SpecItem>))  //
@@ -498,8 +534,7 @@ struct SysmlV2 : cursiv::GrammarSpec {
                 assign<&ast::Element::name>(ref<Chain>) + kw<"from"> +
                 append<&ast::Element::ends>(ref<Chain>))  //
              | (assign<&ast::Element::kind>(kw<"featuring">) +
-                option(assign<&ast::Element::name>(ref<Chain>) +
-                       kw<"of">) +
+                option(assign<&ast::Element::name>(ref<Chain>) + kw<"of">) +
                 append<&ast::Element::ends>(ref<Chain>) + kw<"by"> +
                 append<&ast::Element::ends>(ref<Chain>))  //
              | (assign<&ast::Element::kind>(kw<"inverse">) +
@@ -511,53 +546,59 @@ struct SysmlV2 : cursiv::GrammarSpec {
       : rule<create<ast::Element>(
             many(append<&ast::Element::flags>(VisibilityFlags)) +
             assign<&ast::Element::kind>(kw<"alias">) +
-            option(lit<"<"> + assign<&ast::Element::shortName>(as<decoded_text>(ref<Name>)) +
-                   lit<">">) +
-            option(assign<&ast::Element::name>(as<decoded_text>(ref<Name>))) + kw<"for"> +
-            append<&ast::Element::ends>(ref<Chain>) + ElementBody)> {};
+            option(
+                lit<"<"> +
+                assign<&ast::Element::shortName>(as<decoded_text>(ref<Name>)) +
+                lit<">">) +
+            option(assign<&ast::Element::name>(as<decoded_text>(ref<Name>))) +
+            kw<"for"> + append<&ast::Element::ends>(ref<Chain>) +
+            ElementBody)> {};
 
   struct DependencyItem
       : rule<create<ast::Element>(
-            many(lit<"#"> +
-                 append<&ast::Element::metaPrefixes>(ref<Chain>)) +
+            many(lit<"#"> + append<&ast::Element::metaPrefixes>(ref<Chain>)) +
             assign<&ast::Element::kind>(kw<"dependency">) +
-            option(Identification) + option(kw<"from">) + ChainCSV +
-            kw<"to"> + ChainCSV + ElementBody)> {};
+            option(Identification) + option(kw<"from">) + ChainCSV + kw<"to"> +
+            ChainCSV + ElementBody)> {};
 
-  static constexpr auto About =
-      option(kw<"about"> + ChainCSV);
+  static constexpr auto About = option(kw<"about"> + ChainCSV);
 
   struct CommentItem
       : rule<create<ast::Element>(
             option(assign<&ast::Element::kind>(kw<"comment">) +
                    option(Identification) + About) +
-            option(kw<"locale"> +
-                   assign<&ast::Element::lang>(as<decoded_text>(ref<DOUBLE_STRING>))) +
-            assign<&ast::Element::text>(as<comment_body>(ref<REGULAR_COMMENT>)))> {};
+            option(kw<"locale"> + assign<&ast::Element::lang>(
+                                      as<decoded_text>(ref<DOUBLE_STRING>))) +
+            assign<&ast::Element::text>(
+                as<comment_body>(ref<REGULAR_COMMENT>)))> {};
 
   struct DocItem
       : rule<create<ast::Element>(
-            assign<&ast::Element::kind>(kw<"doc">) +
-            option(Identification) +
-            option(kw<"locale"> +
-                   assign<&ast::Element::lang>(as<decoded_text>(ref<DOUBLE_STRING>))) +
-            assign<&ast::Element::text>(as<comment_body>(ref<REGULAR_COMMENT>)))> {};
+            assign<&ast::Element::kind>(kw<"doc">) + option(Identification) +
+            option(kw<"locale"> + assign<&ast::Element::lang>(
+                                      as<decoded_text>(ref<DOUBLE_STRING>))) +
+            assign<&ast::Element::text>(
+                as<comment_body>(ref<REGULAR_COMMENT>)))> {};
 
   struct RepItem
       : rule<create<ast::Element>(
             option(kw<"rep"> + option(Identification)) +
-            assign<&ast::Element::kind>(as<[](std::string_view) { return std::string_view("rep"); }>(kw<"language">)) +
+            assign<&ast::Element::kind>(as<[](std::string_view) {
+              return std::string_view("rep");
+            }>(kw<"language">)) +
             assign<&ast::Element::lang>(as<decoded_text>(ref<DOUBLE_STRING>)) +
-            assign<&ast::Element::text>(as<comment_body>(ref<REGULAR_COMMENT>)))> {};
+            assign<&ast::Element::text>(
+                as<comment_body>(ref<REGULAR_COMMENT>)))> {};
 
   // `first x;` names an action's initial node; `then y;` a target
   // succession from the (here implicit) node before it. The combined
   // `first a then b;` form retains both targets in source order.
-  struct FirstItem : rule<create<ast::Element>(
-                         assign<&ast::Element::kind>(kw<"first">) +
-                         append<&ast::Element::ends>(ref<Chain>) +
-                         option(kw<"then"> + append<&ast::Element::ends>(ref<Chain>)) +
-                         ElementBody)> {};
+  struct FirstItem
+      : rule<create<ast::Element>(
+            assign<&ast::Element::kind>(kw<"first">) +
+            append<&ast::Element::ends>(ref<Chain>) +
+            option(kw<"then"> + append<&ast::Element::ends>(ref<Chain>)) +
+            ElementBody)> {};
   struct ThenItem
       : rule<create<ast::Element>(assign<&ast::Element::kind>(kw<"then">) +
                                   append<&ast::Element::ends>(ref<Chain>) +
@@ -575,17 +616,19 @@ struct SysmlV2 : cursiv::GrammarSpec {
                    (assign<&ast::Element::alt>(ref<IfItem>) |
                     assign<&ast::Element::alt>(create<ast::Element>(
                         lit<"{"> +
-                        many(append<&ast::Element::members>(
-                            ref<BodyItem>)) +
+                        many(append<&ast::Element::members>(ref<BodyItem>)) +
                         lit<"}">)))))> {};
 
   struct WhileItem
       : rule<create<ast::Element>(
             ((assign<&ast::Element::kind>(kw<"while">) +
               assign<&ast::Element::value>(ref<OwnedExpression>)) |
-             assign<&ast::Element::kind>(kw<"loop">)) + lit<"{"> +
-            many(append<&ast::Element::members>(ref<BodyItem>)) + lit<"}"> +
-            option(kw<"until"> + assign<&ast::Element::until>(ref<OwnedExpression>) + lit<";">))> {};
+             assign<&ast::Element::kind>(kw<"loop">)) +
+            lit<"{"> + many(append<&ast::Element::members>(ref<BodyItem>)) +
+            lit<"}"> +
+            option(kw<"until"> +
+                   assign<&ast::Element::until>(ref<OwnedExpression>) +
+                   lit<";">))> {};
 
   struct FilterItem
       : rule<create<ast::Element>(
@@ -596,15 +639,16 @@ struct SysmlV2 : cursiv::GrammarSpec {
   struct ForItem
       : rule<create<ast::Element>(
             assign<&ast::Element::kind>(kw<"for">) +
-            assign<&ast::Element::name>(as<decoded_text>(ref<Name>)) + kw<"in"> +
-            assign<&ast::Element::value>(ref<OwnedExpression>) + lit<"{"> +
-            many(append<&ast::Element::members>(ref<BodyItem>)) +
+            assign<&ast::Element::name>(as<decoded_text>(ref<Name>)) +
+            kw<"in"> + assign<&ast::Element::value>(ref<OwnedExpression>) +
+            lit<"{"> + many(append<&ast::Element::members>(ref<BodyItem>)) +
             lit<"}">)> {};
 
   struct BodyItem
-      : rule<ref<ImportItem> | ref<ExposeItem> | ref<AliasItem> | ref<DependencyItem> |
-             ref<DocItem> | ref<RepItem> | ref<CommentItem> | ref<FirstItem> |
-             ref<ThenItem> | ref<IfItem> | ref<WhileItem> | ref<ForItem> | ref<FilterItem> |
+      : rule<ref<ImportItem> | ref<ExposeItem> | ref<AliasItem> |
+             ref<DependencyItem> | ref<DocItem> | ref<RepItem> |
+             ref<CommentItem> | ref<FirstItem> | ref<ThenItem> | ref<IfItem> |
+             ref<WhileItem> | ref<ForItem> | ref<FilterItem> |
              ref<LibraryPackageItem> | ref<RelationshipItem> | ref<BindItem> |
              ref<ConnectItem> | ref<DeclItem>> {};
 

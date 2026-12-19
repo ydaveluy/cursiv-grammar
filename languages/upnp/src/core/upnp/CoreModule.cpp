@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "upnp/CoreServices.hpp"
-#include "upnp/validation/UpnpValidator.hpp"
 #include "upnp/generated/Upnp/Module.hpp"
+#include "upnp/validation/UpnpValidator.hpp"
 
 namespace upnp {
 

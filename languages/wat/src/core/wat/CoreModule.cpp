@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "wat/CoreServices.hpp"
-#include "wat/validation/WatValidator.hpp"
 #include "wat/generated/Wat/Module.hpp"
+#include "wat/validation/WatValidator.hpp"
 
 namespace wat {
 

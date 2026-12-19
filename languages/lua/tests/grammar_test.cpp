@@ -7,18 +7,18 @@
 #include <string>
 #include <string_view>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
 #include "cursiv/syntax-tree/CstNode.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
 #include "cursiv/workspace/Document.hpp"
-#include "cursiv/Check.hpp"
-#include "lua/ast.hpp"
 #include "lua/CoreServices.hpp"
-#include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/ValidationHelper.hpp"
-#include "cursiv/ValidationResult.hpp"
+#include "lua/ast.hpp"
 #include "lua/generated/Lua/Module.hpp"
 
 namespace {
@@ -26,8 +26,9 @@ namespace {
 namespace ast = lua::ast;
 
 const auto& services() {
-  static const auto language = cursiv::createLanguage<lua::LuaCoreServices,
-      lua::LuaSharedCoreServices, lua::install_core_module>();
+  static const auto language =
+      cursiv::createLanguage<lua::LuaCoreServices, lua::LuaSharedCoreServices,
+                             lua::install_core_module>();
   return language.language;
 }
 const cursiv::Parser& engine() { return *services().parser; }
@@ -48,7 +49,9 @@ std::string_view kept(std::string text) {
   return documents.back();
 }
 
-cursiv::ParseResult parse(std::string_view text) { return engine().parse(text); }
+cursiv::ParseResult parse(std::string_view text) {
+  return engine().parse(text, cursiv::kNoCancel);
+}
 
 bool clean(std::string_view text) {
   const cursiv::ParseResult r = parse(text);
@@ -56,16 +59,16 @@ bool clean(std::string_view text) {
 }
 
 const char* const kExamples[] = {
-    "3885-example1.lua",       "bitwise.lua", "closure.lua",
-    "comments-galore.lua",     "factorial.lua", "goto.lua",
-    "helloworld.lua",          "pz.lua",
-    "stats.lua",               "tabWidth.lua",        "shebang.lua",
+    "3885-example1.lua",   "bitwise.lua",   "closure.lua",
+    "comments-galore.lua", "factorial.lua", "goto.lua",
+    "helloworld.lua",      "pz.lua",        "stats.lua",
+    "tabWidth.lua",        "shebang.lua",
 };
 
 void every_example_parses_clean() {
   for (const char* const name : kExamples) {
-    const std::string text = cursiv::test::readFile(
-        std::string(CURSIV_EXAMPLE_DIR) + "/" + name);
+    const std::string text =
+        cursiv::test::readFile(std::string(CURSIV_EXAMPLE_DIR) + "/" + name);
     CHECK(!text.empty());
     const cursiv::ParseResult r = parse(kept(text));
     CHECK(r.accepted);
@@ -94,8 +97,8 @@ void long_brackets_every_level() {
 
   // A level-six comment and a level-eight string, the string holding false
   // closers up to level six that must not end it early.
-  const std::string text = cursiv::test::readFile(
-      std::string(CURSIV_TEST_DIR) + "/long-bracket-level6.lua");
+  const std::string text = cursiv::test::readFile(std::string(CURSIV_TEST_DIR) +
+                                                  "/long-bracket-level6.lua");
   CHECK(!text.empty());
   CHECK(clean(kept(text)));
 }
@@ -122,7 +125,8 @@ void pow_against_unary() {
 // on from what came before, chaining a call onto it rather than starting a
 // new statement -- the trap `stats.lua` itself exercises.
 void no_newline_significance() {
-  const cursiv::ParseResult r = parse("a = b + c\n(print or io.write)('done')\n");
+  const cursiv::ParseResult r =
+      parse("a = b + c\n(print or io.write)('done')\n");
   CHECK(r.accepted && !r.cst().recovered());
   ast::Block* const block = as<ast::Block>(r.value);
   CHECK(block != nullptr && block->statements.size() == 1);
@@ -190,7 +194,8 @@ void keywords_may_name() {
 void whitespace_and_line_endings() {
   CHECK(clean("local\vx = 1\n"));
   for (const std::string_view newline : {"\n", "\r", "\r\n", "\n\r"}) {
-    const std::string_view escaped = kept("x = \"a\\" + std::string(newline) + "b\"");
+    const std::string_view escaped =
+        kept("x = \"a\\" + std::string(newline) + "b\"");
     CHECK(clean(escaped));
     const std::string_view zapped =
         kept("x = \"a\\z\v" + std::string(newline) + "b\"");
@@ -212,8 +217,8 @@ void whitespace_and_line_endings() {
 
 void numeral_forms() {
   for (const std::string_view numeral :
-       {"1", "1.", ".5", "1.25", "1e2", "1.e-2", ".5E+3", "0x1",
-        "0X1.", "0x.8", "0x1.fp+2", "0x1p-2", "0X.8P2"}) {
+       {"1", "1.", ".5", "1.25", "1e2", "1.e-2", ".5E+3", "0x1", "0X1.", "0x.8",
+        "0x1.fp+2", "0x1p-2", "0X.8P2"}) {
     const std::string_view text = kept("x = " + std::string(numeral));
     const auto result = parse(text);
     CHECK(result.accepted && !result.cst().recovered());
@@ -229,28 +234,36 @@ void numeral_forms() {
 }
 
 void native_reader_constraints() {
-  for (const auto source : {"x=1foo()", "x=0x1g()", "x=1..2", "local x<close>=nil"})
+  for (const auto source :
+       {"x=1foo()", "x=0x1g()", "x=1..2", "local x<close>=nil"})
     CHECK(!clean(source));
-  for (const auto source : {R"(x="\q")", R"(x="\256")", R"(x="\xF")",
-                            R"(x="\u{80000000}")", R"(x="\u{}")",
-                            "local x<invalid> = 1", "local a<close>,b<close> = nil,nil",
-                            "break", "while true do local f=function() break end end",
-                            "function f() return ... end"}) {
+  for (const auto source :
+       {R"(x="\q")", R"(x="\256")", R"(x="\xF")", R"(x="\u{80000000}")",
+        R"(x="\u{}")", "local x<invalid> = 1",
+        "local a<close>,b<close> = nil,nil", "break",
+        "while true do local f=function() break end end",
+        "function f() return ... end"}) {
     const auto result = parse(source);
-    CHECK(result.accepted && !result.cst().recovered() && result.diagnostics.empty());
-    CHECK(!cursiv::test::validationHelper(services(), source).diagnostics.empty());
+    CHECK(result.accepted && !result.cst().recovered() &&
+          result.diagnostics.empty());
+    CHECK(!cursiv::test::validationHelper(services(), source)
+               .diagnostics.empty());
   }
-  for (const auto source : {R"(x="\xFF\2559\u{7FFFFFFF}\u{D800}")",
-                            R"(x=[[\q\256\u{FFFFFFFF}]])", "x=1 .. 2",
-                            "local a<close>,b<const> = nil,1", "while true do break end",
-                            "function f(...) return ... end", "return ...", "\ufeffreturn 1"})
-    CHECK(cursiv::test::validationHelper(services(), source).diagnostics.empty());
+  for (const auto source :
+       {R"(x="\xFF\2559\u{7FFFFFFF}\u{D800}")", R"(x=[[\q\256\u{FFFFFFFF}]])",
+        "x=1 .. 2", "local a<close>,b<const> = nil,1",
+        "while true do break end", "function f(...) return ... end",
+        "return ...", "\ufeffreturn 1"})
+    CHECK(
+        cursiv::test::validationHelper(services(), source).diagnostics.empty());
   const auto result = parse(R"(x=[[\q]])");
   const auto* root = result.valueAs<ast::Block>();
   const auto* assignment = root && root->statements.size() == 1
-      ? as<ast::AssignStat>(root->statements[0]) : nullptr;
+                               ? as<ast::AssignStat>(root->statements[0])
+                               : nullptr;
   const auto* value = assignment && assignment->values.size() == 1
-      ? as<ast::StringExpr>(assignment->values[0]) : nullptr;
+                          ? as<ast::StringExpr>(assignment->values[0])
+                          : nullptr;
   CHECK(value && value->longForm && value->value == R"(\q)");
 
   for (const auto source : {"goto done\nlocal a\n::done::\nprint(a)",
@@ -258,23 +271,29 @@ void native_reader_constraints() {
                             "goto done\nlocal function f() end\n::done::\nf()",
                             "repeat goto done; local a; ::done:: until a"}) {
     const auto v = cursiv::test::validationHelper(services(), source);
-    CHECK(v.document->parseResult.accepted && !v.document->parseResult.cst().recovered());
-    CHECK(v.diagnostics.size() == 1 && v.diagnostics[0].code == "lua.goto-scope");
+    CHECK(v.document->parseResult.accepted &&
+          !v.document->parseResult.cst().recovered());
+    CHECK(v.diagnostics.size() == 1 &&
+          v.diagnostics[0].code == "lua.goto-scope");
   }
-  for (const auto source : {"goto done\nlocal a\n::done::;\n::tail::",
-                            "local a\ndo goto done end\n::done::\nprint(a)",
-                            "::again::\nlocal a\ngoto again",
-                            "do ::label:: end; do ::label:: end",
-                            "do goto done; ::done:: end\nlocal a\n::done::\nprint(a)"})
-    CHECK(cursiv::test::validationHelper(services(), source).diagnostics.empty());
+  for (const auto source :
+       {"goto done\nlocal a\n::done::;\n::tail::",
+        "local a\ndo goto done end\n::done::\nprint(a)",
+        "::again::\nlocal a\ngoto again", "do ::label:: end; do ::label:: end",
+        "do goto done; ::done:: end\nlocal a\n::done::\nprint(a)"})
+    CHECK(
+        cursiv::test::validationHelper(services(), source).diagnostics.empty());
   for (const auto source : {"goto absent", "goto inner; do ::inner:: end",
                             "local function f() goto label end\n::label::"}) {
     const auto v = cursiv::test::validationHelper(services(), source);
-    CHECK(v.diagnostics.size() == 1 && v.diagnostics[0].code == "lua.goto-label");
+    CHECK(v.diagnostics.size() == 1 &&
+          v.diagnostics[0].code == "lua.goto-label");
   }
-  for (const auto source : {"::label::; ::label::", "::label::; do ::label:: end"}) {
+  for (const auto source :
+       {"::label::; ::label::", "::label::; do ::label:: end"}) {
     const auto v = cursiv::test::validationHelper(services(), source);
-    CHECK(v.diagnostics.size() == 1 && v.diagnostics[0].code == "lua.duplicate-label");
+    CHECK(v.diagnostics.size() == 1 &&
+          v.diagnostics[0].code == "lua.duplicate-label");
   }
 }
 

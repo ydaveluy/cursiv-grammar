@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "sysmlv2/CoreServices.hpp"
-#include "sysmlv2/validation/SysmlV2Validator.hpp"
 #include "sysmlv2/generated/SysmlV2/Module.hpp"
+#include "sysmlv2/validation/SysmlV2Validator.hpp"
 
 namespace sysmlv2 {
 

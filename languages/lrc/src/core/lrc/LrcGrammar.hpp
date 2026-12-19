@@ -56,4 +56,4 @@ struct Lrc : cursiv::GrammarSpec {
   using entry = Document;
 };
 
-} // namespace lrc
+}  // namespace lrc

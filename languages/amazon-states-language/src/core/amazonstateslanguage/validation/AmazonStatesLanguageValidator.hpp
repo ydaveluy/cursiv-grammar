@@ -11,7 +11,7 @@ class AmazonStatesLanguageValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
   template <class T>
-  void checkMembers(const T &, cursiv::ValidationAcceptor &) const;
+  void checkMembers(const T&, cursiv::ValidationAcceptor&) const;
   void checkProgram(const ast::Program&, cursiv::ValidationAcceptor&) const;
   void checkState(const ast::State&, cursiv::ValidationAcceptor&) const;
 };

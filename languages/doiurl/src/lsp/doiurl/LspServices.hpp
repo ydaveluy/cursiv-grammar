@@ -9,7 +9,7 @@
 namespace doiurl {
 
 struct DoiurlSharedServices : DoiurlSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct DoiurlServices final
     : cursiv::LspServicesFor<DoiurlCoreServices, DoiurlSharedServices> {

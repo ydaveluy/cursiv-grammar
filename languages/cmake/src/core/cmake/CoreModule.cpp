@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "cmake/CoreServices.hpp"
-#include "cmake/validation/CmakeValidator.hpp"
 #include "cmake/generated/Cmake/Module.hpp"
+#include "cmake/validation/CmakeValidator.hpp"
 
 namespace cmake {
 

@@ -4,7 +4,7 @@
 
 namespace lisp::ast {
 struct SExpr : cursiv::Extends<cursiv::AstNode> {};
-using Value = SExpr *;
+using Value = SExpr*;
 struct Symbol : cursiv::Extends<SExpr> {
   string_view text;
 };
@@ -40,4 +40,4 @@ struct Conditional : cursiv::Extends<SExpr> {
 struct Doc : cursiv::Extends<cursiv::AstNode> {
   vector<Value> expressions;
 };
-} // namespace lisp::ast
+}  // namespace lisp::ast

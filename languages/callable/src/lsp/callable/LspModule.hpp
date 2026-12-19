@@ -1,7 +1,7 @@
 #pragma once
 
-#include "cursiv/services/SharedCoreServices.hpp"
 #include "callable/LspServices.hpp"
+#include "cursiv/services/SharedCoreServices.hpp"
 
 namespace callable {
 

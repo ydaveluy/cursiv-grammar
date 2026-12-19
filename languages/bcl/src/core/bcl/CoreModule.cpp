@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "bcl/CoreServices.hpp"
-#include "bcl/validation/BclValidator.hpp"
 #include "bcl/generated/Bcl/Module.hpp"
+#include "bcl/validation/BclValidator.hpp"
 
 namespace bcl {
 

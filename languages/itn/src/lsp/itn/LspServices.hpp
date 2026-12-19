@@ -8,8 +8,7 @@
 
 namespace itn {
 
-struct ItnSharedServices : ItnSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct ItnSharedServices : ItnSharedCoreServices, cursiv::SharedLspServices {};
 
 struct ItnServices final
     : cursiv::LspServicesFor<ItnCoreServices, ItnSharedServices> {

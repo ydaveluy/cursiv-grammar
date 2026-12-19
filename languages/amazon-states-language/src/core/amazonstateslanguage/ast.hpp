@@ -18,7 +18,7 @@ namespace amazonstateslanguage::ast {
 struct Value : cursiv::Extends<cursiv::AstNode> {};
 struct Binding;
 using Val = std::variant<std::monostate, bool, std::int64_t, double,
-                          std::string, Value*, Binding*>;
+                         std::string, Value*, Binding*>;
 
 struct Object : cursiv::Extends<Value> {
   vector<Binding*> members;

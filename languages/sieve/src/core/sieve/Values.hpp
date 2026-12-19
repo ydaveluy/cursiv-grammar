@@ -9,10 +9,9 @@
 #include "sieve/ast.hpp"
 
 namespace sieve {
-inline std::optional<std::uint64_t> number_value(const ast::Number &number) {
+inline std::optional<std::uint64_t> number_value(const ast::Number& number) {
   auto text = number.text;
-  if (text.empty())
-    return std::nullopt;
+  if (text.empty()) return std::nullopt;
   unsigned shift = 0;
   if (!text.empty()) {
     const char suffix = text.back() | 0x20;
@@ -29,44 +28,37 @@ inline std::optional<std::uint64_t> number_value(const ast::Number &number) {
     return std::nullopt;
   return value << shift;
 }
-inline std::string string_value(const ast::String &string) {
+inline std::string string_value(const ast::String& string) {
   auto raw = string.raw;
   std::string result;
-  if (raw.empty())
-    return result;
+  if (raw.empty()) return result;
   const bool quoted = raw.front() == '"';
   if (quoted) {
-    if (raw.size() < 2)
-      return result;
+    if (raw.size() < 2) return result;
     raw.remove_prefix(1);
     raw.remove_suffix(1);
   } else {
     const auto first = raw.find('\n');
-    if (first == std::string_view::npos)
-      return result;
+    if (first == std::string_view::npos) return result;
     raw.remove_prefix(first + 1);
     if (raw.ends_with("\r\n"))
       raw.remove_suffix(2);
     else if (raw.ends_with("\n"))
       raw.remove_suffix(1);
-    if (!raw.empty())
-      raw.remove_suffix(1);
+    if (!raw.empty()) raw.remove_suffix(1);
   }
   bool line_start = true;
   for (std::size_t i = 0; i < raw.size(); ++i) {
     char c = raw[i];
-    if (quoted && c == '\\' && i + 1 < raw.size())
-      c = raw[++i];
+    if (quoted && c == '\\' && i + 1 < raw.size()) c = raw[++i];
     if (!quoted && line_start && c == '.' && i + 1 < raw.size() &&
         raw[i + 1] == '.')
       ++i;
-    if (c == '\r' && i + 1 < raw.size() && raw[i + 1] == '\n')
-      continue;
-    if (c == '\n')
-      result += '\r';
+    if (c == '\r' && i + 1 < raw.size() && raw[i + 1] == '\n') continue;
+    if (c == '\n') result += '\r';
     result += c;
     line_start = c == '\n';
   }
   return result;
 }
-} // namespace sieve
+}  // namespace sieve

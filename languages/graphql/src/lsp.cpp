@@ -5,7 +5,6 @@
 #include "graphql/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      graphql::GraphqlSharedServices>(
+  return cursiv::runLanguageServerMain<graphql::GraphqlSharedServices>(
       argc, argv, "graphql-lsp", &graphql::register_lsp_services);
 }

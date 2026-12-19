@@ -8,11 +8,11 @@
 #include <string>
 #include <vector>
 
+#include "abnf/CoreServices.hpp"
+#include "abnf/ast.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "abnf/CoreServices.hpp"
-#include "abnf/ast.hpp"
 #include "native_regressions.hpp"
 
 namespace {
@@ -31,10 +31,9 @@ int main() {
       if (entry.path().extension() == ".abnf") files.push_back(entry.path());
   if (files.empty()) return fail(CURSIV_EXAMPLE_DIR, "no example found");
 
-  const auto language = cursiv::createLanguage<
-      abnf::AbnfCoreServices,
-      abnf::AbnfSharedCoreServices,
-      abnf::install_core_module>();
+  const auto language = cursiv::createLanguage<abnf::AbnfCoreServices,
+                                               abnf::AbnfSharedCoreServices,
+                                               abnf::install_core_module>();
 
   if (!native_regressions(language.language)) return 1;
 
@@ -45,7 +44,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     // `recovered()` is set when the parser had to repair the input to keep
     // going: a clean document leaves it false.
     if (result.cst().recovered()) return fail(path.string(), "does not parse");

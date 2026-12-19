@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "postalcode/CoreServices.hpp"
-#include "postalcode/validation/PostalcodeValidator.hpp"
 #include "postalcode/generated/Postalcode/Module.hpp"
+#include "postalcode/validation/PostalcodeValidator.hpp"
 
 namespace postalcode {
 

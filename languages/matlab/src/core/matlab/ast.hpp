@@ -56,70 +56,70 @@ struct FunctionHandle : cursiv::Extends<Expr> {
 
 struct AnonymousFunction : cursiv::Extends<Expr> {
   vector<string_view> parameters;
-  Expr *body;
+  Expr* body;
 };
 
 // `(expr)`: kept as its own node, like the grouping every level below it
 // could otherwise have absorbed.
 struct ParenExpr : cursiv::Extends<Expr> {
-  Expr *inner;
+  Expr* inner;
 };
 
 // Matrix rows are separated by semicolons or line breaks; each row keeps
 // its columns in order, including whitespace-separated entries.
 struct ArrayRow : cursiv::Extends<cursiv::AstNode> {
-  vector<Expr *> elements;
+  vector<Expr*> elements;
 };
 struct ArrayLit : cursiv::Extends<Expr> {
-  vector<ArrayRow *> rows;
+  vector<ArrayRow*> rows;
 };
 
 struct CellLit : cursiv::Extends<Expr> {
-  vector<ArrayRow *> rows;
+  vector<ArrayRow*> rows;
 };
 
 // One argument of an indexed/called name: `:` alone (the whole range along
 // that dimension) or an expression.
 struct IndexArg : cursiv::Extends<cursiv::AstNode> {
-  boolean all; // the bare `:` form; `value` is null when set
-  Expr *value;
+  boolean all;  // the bare `:` form; `value` is null when set
+  Expr* value;
 };
 
 // `name(args)`: MATLAB writes array indexing and a function call with the
 // same syntax, and nothing at the grammar level tells them apart.
 struct IndexExpr : cursiv::Extends<Expr> {
   string_view name;
-  vector<IndexArg *> args;
+  vector<IndexArg*> args;
 };
 
 // A documented suffix after cell-content access: braces select contents,
 // parentheses select or call the value held in a cell.
 struct SubscriptExpr : cursiv::Extends<Expr> {
-  Expr *object;
-  vector<IndexArg *> args;
+  Expr* object;
+  vector<IndexArg*> args;
   boolean braces;
 };
 
 struct MemberExpr : cursiv::Extends<Expr> {
-  Expr *object;
+  Expr* object;
   string_view name;
 };
 
 struct UnaryExpr : cursiv::Extends<Expr> {
-  string_view op; // + - ~
-  Expr *operand;
+  string_view op;  // + - ~
+  Expr* operand;
 };
 
 // `x'`, `x .'`: a postfix transpose operator.
 struct PostfixOpExpr : cursiv::Extends<Expr> {
-  Expr *operand;
+  Expr* operand;
   string_view op;
 };
 
 struct BinaryExpr : cursiv::Extends<Expr> {
-  Expr *left;
+  Expr* left;
   Operator op;
-  Expr *right;
+  Expr* right;
 };
 
 struct GlobalStmt : cursiv::Extends<Statement> {
@@ -133,39 +133,39 @@ struct ClearStmt : cursiv::Extends<Statement> {
 // `target = value`: the target is restricted to what a postfix_expression
 // can spell -- a name, an index/call, a transpose, or a parenthesised form.
 struct AssignStmt : cursiv::Extends<Statement> {
-  Expr *target;
-  Expr *value;
+  Expr* target;
+  Expr* value;
 };
 
 // A bare separator alone (`;`, `,`, a line break) is a statement with
 // nothing in it; `value` stays null for that case.
 struct ExprStmt : cursiv::Extends<Statement> {
-  Expr *value;
+  Expr* value;
 };
 
 struct ElseIfClause : cursiv::Extends<cursiv::AstNode> {
-  Expr *cond;
-  vector<Statement *> body;
+  Expr* cond;
+  vector<Statement*> body;
 };
 
 struct IfStmt : cursiv::Extends<Statement> {
-  Expr *cond;
-  vector<Statement *> thenBody;
-  vector<ElseIfClause *> elseIfs;
-  vector<Statement *> elseBody;
+  Expr* cond;
+  vector<Statement*> thenBody;
+  vector<ElseIfClause*> elseIfs;
+  vector<Statement*> elseBody;
 };
 
 struct WhileStmt : cursiv::Extends<Statement> {
-  Expr *cond;
-  vector<Statement *> body;
+  Expr* cond;
+  vector<Statement*> body;
 };
 
 // `for i = range ... end`, parens around the header optional: both forms
 // reach this one node.
 struct ForStmt : cursiv::Extends<Statement> {
   string_view var;
-  Expr *range;
-  vector<Statement *> body;
+  Expr* range;
+  vector<Statement*> body;
 };
 
 struct BreakStmt : cursiv::Extends<Statement> {};
@@ -180,7 +180,7 @@ struct FunctionDef : cursiv::Extends<Statement> {
 };
 
 struct File : cursiv::Extends<cursiv::AstNode> {
-  vector<Statement *> statements;
+  vector<Statement*> statements;
 };
 
-} // namespace matlab::ast
+}  // namespace matlab::ast

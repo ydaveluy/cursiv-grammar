@@ -9,7 +9,7 @@
 namespace pmmn {
 
 struct PmmnSharedServices : PmmnSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct PmmnServices final
     : cursiv::LspServicesFor<PmmnCoreServices, PmmnSharedServices> {

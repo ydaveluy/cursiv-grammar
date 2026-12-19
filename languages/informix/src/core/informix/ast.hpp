@@ -94,10 +94,14 @@ struct StringLit : cursiv::Extends<Expr> {
 };
 struct StarExpr : cursiv::Extends<Expr> {};
 
-enum class TemporalKind : std::uint8_t { datetime_literal, interval_literal, current };
+enum class TemporalKind : std::uint8_t {
+  datetime_literal,
+  interval_literal,
+  current
+};
 struct TemporalExpr : cursiv::Extends<Expr> {
   TemporalKind kind;
-  string_view payload; // Parenthesized source; empty for CURRENT.
+  string_view payload;  // Parenthesized source; empty for CURRENT.
   TimeUnit from;
   optional<int64> fromPrecision;
   TimeUnit to;
@@ -201,7 +205,15 @@ struct InExpr : cursiv::Extends<Expr> {
   struct SelectStmt* subquery;
 };
 
-enum class FormatOperator : std::uint8_t { ascii, column, ord, clipped, spaces, wordwrap, using_ };
+enum class FormatOperator : std::uint8_t {
+  ascii,
+  column,
+  ord,
+  clipped,
+  spaces,
+  wordwrap,
+  using_
+};
 struct FormatExpr : cursiv::Extends<Expr> {
   FormatOperator op;
   Expr* operand;
@@ -465,7 +477,7 @@ struct ConstructStmt : cursiv::Extends<Stmt> {
 struct MenuEvent : cursiv::Extends<cursiv::AstNode> {
   boolean beforeMenu;
   vector<Expr*> keys;
-  Expr* optionName; // null for a hidden COMMAND KEY option
+  Expr* optionName;  // null for a hidden COMMAND KEY option
   Expr* description;
   NumberLit* help;
   vector<Stmt*> body;
@@ -581,9 +593,9 @@ enum class WindowLinePosition : std::uint8_t { absolute, first, last, off };
 
 struct WindowAttrClause : cursiv::Extends<cursiv::AstNode> {
   WindowClauseKind kind;
-  Expr* line; // absolute line number or variable
+  Expr* line;  // absolute line number or variable
   WindowLinePosition position;
-  Expr* offset; // added to FIRST or subtracted from LAST
+  Expr* offset;  // added to FIRST or subtracted from LAST
 };
 
 struct OpenWindowStmt : cursiv::Extends<Stmt> {
@@ -669,7 +681,7 @@ struct SelectItem : cursiv::Extends<cursiv::AstNode> {
 
 struct FromItem : cursiv::Extends<cursiv::AstNode> {
   boolean outer;
-  TableRef* table;             // null when `select` is set
+  TableRef* table;            // null when `select` is set
   struct SelectStmt* select;  // parenthesised sub-select
   string_view alias;
 };

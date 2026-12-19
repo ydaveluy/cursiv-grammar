@@ -136,9 +136,8 @@ void GtinValidator::checkCode(const ast::Gtin& code,
 void register_validation_checks(GtinCoreServices& services) {
   using V = GtinValidator;
   services.validator = std::make_unique<const V>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkCode>(
-          *services.validator)});
+  services.validationRegistry->registerChecks<&V::checkCode>(
+      *services.validator);
 }
 
 }  // namespace gtin

@@ -43,7 +43,8 @@ void string(const cursiv::AstNode& node, std::string_view property,
   if (text.empty() || text[0] != '"') return;
   for (std::size_t i = 1; i + 1 < text.size(); ++i) {
     auto start = i;
-    bool invalid = static_cast<unsigned char>(text[i]) < 0x20 || text[i] == '\x7f';
+    bool invalid =
+        static_cast<unsigned char>(text[i]) < 0x20 || text[i] == '\x7f';
     if (text[i] == '\\') {
       if (++i + 1 >= text.size())
         invalid = true;
@@ -56,8 +57,8 @@ void string(const cursiv::AstNode& node, std::string_view property,
         continue;
       } else if (text[i] == 'u' && i + 1 < text.size() && text[i + 1] == '{') {
         auto end = text.find('}', i + 2);
-        invalid = end == text.npos ||
-                  !unicodeScalar(text.substr(i + 2, end - i - 2));
+        invalid =
+            end == text.npos || !unicodeScalar(text.substr(i + 2, end - i - 2));
         if (end != text.npos) i = end;
       } else
         invalid = true;
@@ -76,16 +77,22 @@ void strings(const auto& node, std::string_view property, const auto& values,
 bool validUtf8(std::string_view text) {
   for (std::size_t i = 0; i < text.size();) {
     const auto lead = static_cast<unsigned char>(text[i]);
-    if (lead < 0x80) { ++i; continue; }
-    const unsigned width = lead >= 0xc2 && lead <= 0xdf ? 2 :
-                           lead >= 0xe0 && lead <= 0xef ? 3 :
-                           lead >= 0xf0 && lead <= 0xf4 ? 4 : 0;
+    if (lead < 0x80) {
+      ++i;
+      continue;
+    }
+    const unsigned width = lead >= 0xc2 && lead <= 0xdf   ? 2
+                           : lead >= 0xe0 && lead <= 0xef ? 3
+                           : lead >= 0xf0 && lead <= 0xf4 ? 4
+                                                          : 0;
     if (!width || width > text.size() - i) return false;
     for (unsigned j = 1; j < width; ++j)
-      if ((static_cast<unsigned char>(text[i + j]) & 0xc0) != 0x80) return false;
+      if ((static_cast<unsigned char>(text[i + j]) & 0xc0) != 0x80)
+        return false;
     const auto next = static_cast<unsigned char>(text[i + 1]);
     if ((lead == 0xe0 && next < 0xa0) || (lead == 0xed && next >= 0xa0) ||
-        (lead == 0xf0 && next < 0x90) || (lead == 0xf4 && next >= 0x90)) return false;
+        (lead == 0xf0 && next < 0x90) || (lead == 0xf4 && next >= 0x90))
+      return false;
     i += width;
   }
   return true;
@@ -95,8 +102,10 @@ void name(const cursiv::AstNode& node, std::string_view property,
           cursiv::ValidationAcceptor& accept) {
   string(node, property, index, accept);
   if (!validUtf8(value))
-    accept.error(node, "A text name must decode to valid UTF-8", "wat.name-utf8")
-        .range(accept.propertySpan(node, property, index).value_or(accept.spanOf(node)));
+    accept
+        .error(node, "A text name must decode to valid UTF-8", "wat.name-utf8")
+        .range(accept.propertySpan(node, property, index)
+                   .value_or(accept.spanOf(node)));
 }
 void names(const auto& node, std::string_view property, const auto& values,
            cursiv::ValidationAcceptor& accept) {
@@ -297,24 +306,10 @@ void WatValidator::checkRegister(const ast::Register& node,
 void register_validation_checks(WatCoreServices& services) {
   services.validator = std::make_unique<const WatValidator>(services);
   using V = WatValidator;
-  services.validationRegistry->registerChecks({
-#define CHECK(Name) \
-  cursiv::ValidationRegistry::makeValidationCheck<&V::Name>(*services.validator)
-      CHECK(checkInstruction),
-      CHECK(checkType),
-      CHECK(checkMemory),
-      CHECK(checkTable),
-      CHECK(checkImport),
-      CHECK(checkExport),
-      CHECK(checkFunction),
-      CHECK(checkGlobal),
-      CHECK(checkData),
-      CHECK(checkBinary),
-      CHECK(checkAction),
-      CHECK(checkAssertion),
-      CHECK(checkRegister),
-
-#undef CHECK
-  });
+  services.validationRegistry->registerChecks<
+      &V::checkInstruction, &V::checkType, &V::checkMemory, &V::checkTable,
+      &V::checkImport, &V::checkExport, &V::checkFunction, &V::checkGlobal,
+      &V::checkData, &V::checkBinary, &V::checkAction, &V::checkAssertion,
+      &V::checkRegister>(*services.validator);
 }
 }  // namespace wat

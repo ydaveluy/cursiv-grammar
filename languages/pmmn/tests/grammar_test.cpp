@@ -9,13 +9,13 @@
 #include <string>
 #include <vector>
 
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "pmmn/CoreServices.hpp"
 #include "pmmn/ast.hpp"
-#include "cursiv/ValidationHelper.hpp"
-#include "cursiv/ValidationResult.hpp"
 
 namespace {
 
@@ -28,26 +28,38 @@ int fail(const std::string& what) {
 
 int main() {
   // The whole language in one call: the defaults, then `install_core_module`.
-  const auto language = cursiv::createLanguage<
-      pmmn::PmmnCoreServices, pmmn::PmmnSharedCoreServices,
-      pmmn::install_core_module>();
+  const auto language = cursiv::createLanguage<pmmn::PmmnCoreServices,
+                                               pmmn::PmmnSharedCoreServices,
+                                               pmmn::install_core_module>();
 
   {
-    const auto r=language.language.parser->parse("/* head */inc(1);if /* gap */(dec(2000000000)){dec(1);}");
-    const auto* p=r.valueAs<pmmn::ast::Program>();
-    const auto* inc=p&&p->commands.size()==2?cursiv::ast_cast<pmmn::ast::Inc>(p->commands[0]):nullptr;
-    const auto* cond=p&&p->commands.size()==2?cursiv::ast_cast<pmmn::ast::If>(p->commands[1]):nullptr;
-    if(!r.accepted||r.cst().recovered()||!r.diagnostics.empty()||!inc||inc->counter!=1||!cond||!cond->test||cond->test->counter!=2000000000ULL)
+    const auto r = language.language.parser->parse(
+        "/* head */inc(1);if /* gap */(dec(2000000000)){dec(1);}",
+        cursiv::kNoCancel);
+    const auto* p = r.valueAs<pmmn::ast::Program>();
+    const auto* inc = p && p->commands.size() == 2
+                          ? cursiv::ast_cast<pmmn::ast::Inc>(p->commands[0])
+                          : nullptr;
+    const auto* cond = p && p->commands.size() == 2
+                           ? cursiv::ast_cast<pmmn::ast::If>(p->commands[1])
+                           : nullptr;
+    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() || !inc ||
+        inc->counter != 1 || !cond || !cond->test ||
+        cond->test->counter != 2000000000ULL)
       return fail("native comments or counter AST lost");
   }
-  for(const auto source:{"inc(2000000000);", "dec(0000000000000000000000000000000000001);"})
-    if(!cursiv::test::validationHelper(language.language,source).diagnostics.empty())return fail("native boundary counter rejected");
-  for(const auto source:{"inc(2000000001);", "if(dec(2000000001)){inc(0);}"})
-    if(cursiv::test::validationHelper(language.language,source).diagnostics.empty())return fail("native counter bound needs a diagnostic");
+  for (const auto source :
+       {"inc(2000000000);", "dec(0000000000000000000000000000000000001);"})
+    if (!cursiv::test::validationHelper(language.language, source)
+             .diagnostics.empty())
+      return fail("native boundary counter rejected");
+  for (const auto source : {"inc(2000000001);", "if(dec(2000000001)){inc(0);}"})
+    if (cursiv::test::validationHelper(language.language, source)
+            .diagnostics.empty())
+      return fail("native counter bound needs a diagnostic");
 
   std::vector<std::filesystem::path> files;
-  for (const auto& entry :
-       std::filesystem::directory_iterator(CURSIV_TEST_DIR))
+  for (const auto& entry : std::filesystem::directory_iterator(CURSIV_TEST_DIR))
     if (entry.is_regular_file() && entry.path().extension() == ".pmmn")
       files.push_back(entry.path());
   if (files.empty()) return fail("no example document found");
@@ -59,7 +71,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     // `recovered()` is set when the parser had to repair the input to keep
     // going: a clean document leaves it false.
     if (result.cst().recovered())

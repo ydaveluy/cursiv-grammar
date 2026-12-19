@@ -24,7 +24,9 @@ struct DecimalLiteral : cursiv::Extends<Expr> {
   boolean isDouble;
 };
 
-struct BooleanLiteral : cursiv::Extends<Expr> { boolean value; };
+struct BooleanLiteral : cursiv::Extends<Expr> {
+  boolean value;
+};
 
 struct StringLiteral : cursiv::Extends<Expr> {
   string value;
@@ -75,15 +77,16 @@ struct Param;
 // empty for a bare choice type.
 struct ItemType : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  vector<string> names;      // node-type nameTestUnion; enum's string values
-  vector<SequenceType*> params;   // typed array element type; typed map value type
-  vector<ItemType*> itemParams;   // map key, document node test, choice branches
-  vector<Param*> functionParams; // named or unnamed typed function parameters
-  string_view typeName;         // element/attribute type, separate from name union
-  bool wildcard = false;        // explicit function(*), record(*) or jnode(*)
-  bool nillable = false;        // element(..., type?)
-  bool rootSelector = false;    // jnode(())
-  vector<FieldDecl*> fields;      // typed record fields
+  vector<string> names;  // node-type nameTestUnion; enum's string values
+  vector<SequenceType*>
+      params;  // typed array element type; typed map value type
+  vector<ItemType*> itemParams;  // map key, document node test, choice branches
+  vector<Param*> functionParams;  // named or unnamed typed function parameters
+  string_view typeName;   // element/attribute type, separate from name union
+  bool wildcard = false;  // explicit function(*), record(*) or jnode(*)
+  bool nillable = false;  // element(..., type?)
+  bool rootSelector = false;  // jnode(())
+  vector<FieldDecl*> fields;  // typed record fields
   SequenceType* returnType = nullptr;
   vector<Annotation*> annotations;
 };
@@ -190,13 +193,13 @@ struct ArrowExpr : cursiv::Extends<Expr> {
 struct NodeTest : cursiv::Extends<cursiv::AstNode> {
   vector<string_view> names;
   vector<ItemType*> types;
-  Expr* dynamic = nullptr;    // dynamicNodeTest: '{' expr '}'
+  Expr* dynamic = nullptr;  // dynamicNodeTest: '{' expr '}'
 };
 
 struct AxisStep : cursiv::Extends<Expr> {
   bool isParentShortcut = false;     // '..'
   bool isAttributeShortcut = false;  // '@' nodeTest
-  string_view axis;                  // a named axis word, when neither shortcut applies
+  string_view axis;  // a named axis word, when neither shortcut applies
   NodeTest* test = nullptr;
   vector<Expr*> predicates;
 };
@@ -227,7 +230,7 @@ struct CallExpr : cursiv::Extends<Expr> {
 };
 
 struct Lookup : cursiv::Extends<Expr> {
-  string key;      // NCName/QName/'*' spelling, or a literal's raw text
+  string key;  // NCName/QName/'*' spelling, or a literal's raw text
   Expr* keyExpr = nullptr;  // parenthesizedExpr/varRef/contextValueRef form
   bool wildcard = false;
 };
@@ -248,7 +251,8 @@ struct PostfixExpr : cursiv::Extends<Expr> {
 // ------------------------------------------------------------- constructors
 
 struct CompName : cursiv::Extends<cursiv::AstNode> {
-  string_view literal;  // qNameLiteral/unreservedName/markedNCName/unreservedNCName spelling
+  string_view literal;  // qNameLiteral/unreservedName/markedNCName/unreservedNCName
+                        // spelling
   Expr* dynamic = nullptr;
 };
 
@@ -280,8 +284,9 @@ struct DirElemConstructor : cursiv::Extends<Expr> {
   string_view name;
   vector<DirAttr*> attributes;
   bool selfClosing = false;
-  vector<DirContentPart> content;  // string_view text, DirElemConstructor* or Expr*
-  string_view closeName;           // empty when self-closing
+  vector<DirContentPart>
+      content;            // string_view text, DirElemConstructor* or Expr*
+  string_view closeName;  // empty when self-closing
 };
 
 struct DirComment : cursiv::Extends<Expr> {
@@ -303,7 +308,7 @@ struct MapConstructor : cursiv::Extends<Expr> {
 
 struct ArrayConstructor : cursiv::Extends<Expr> {
   bool curly = false;
-  vector<Expr*> items;   // square form
+  vector<Expr*> items;           // square form
   SequenceExpr* body = nullptr;  // curly form
 };
 
@@ -349,10 +354,10 @@ struct ForClause : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct LetBinding : cursiv::Extends<cursiv::AstNode> {
-  string_view destructuring;     // empty/value, (, [ or {
-  string_view name;              // value form
+  string_view destructuring;  // empty/value, (, [ or {
+  string_view name;           // value form
   SequenceType* type = nullptr;
-  vector<Param*> names;           // destructuring forms: sequence/array/map
+  vector<Param*> names;  // destructuring forms: sequence/array/map
   Expr* value = nullptr;
 };
 

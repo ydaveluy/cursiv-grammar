@@ -8,8 +8,8 @@
 
 #include "c/CoreServices.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/validation/Diagnostic.hpp"
 #include "cursiv/services/SharedCoreServices.hpp"
+#include "cursiv/validation/Diagnostic.hpp"
 #include "cursiv/workspace/Document.hpp"
 #include "cursiv/workspace/DocumentBuilder.hpp"
 #include "cursiv/workspace/DocumentFactory.hpp"
@@ -24,14 +24,15 @@ int failures = 0;
 std::size_t errors(std::string_view text) {
   static const auto language =
       cursiv::createLanguage<c::CCoreServices, c::CSharedCoreServices,
-                              c::install_core_module>();
+                             c::install_core_module>();
   static unsigned n = 0;
   auto document = language.shared->documentFactory->fromString(
-      std::string(text), "file:///reserved" + std::to_string(n++) + ".c");
+      std::string(text), "file:///reserved" + std::to_string(n++) + ".c",
+      cursiv::kNoCancel);
   cursiv::Document* const raw = document.get();
   language.shared->documents->addDocument(std::move(document));
   cursiv::Document* const set[] = {raw};
-  language.shared->documentBuilder->build(set, {});
+  language.shared->documentBuilder->build(set, cursiv::kNoCancel);
   std::size_t count = 0;
   for (const cursiv::Diagnostic& d : raw->diagnostics)
     if (d.severity == cursiv::DiagnosticSeverity::Error) ++count;

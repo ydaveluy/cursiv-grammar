@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "modula2pim4/CoreServices.hpp"
-#include "modula2pim4/validation/Modula2pim4Validator.hpp"
 #include "modula2pim4/generated/Modula2pim4/Module.hpp"
+#include "modula2pim4/validation/Modula2pim4Validator.hpp"
 
 namespace modula2pim4 {
 

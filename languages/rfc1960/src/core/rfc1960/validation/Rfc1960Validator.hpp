@@ -7,17 +7,16 @@
 namespace rfc1960 {
 
 class Rfc1960Validator final : public cursiv::DefaultCoreService {
-public:
+ public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkSimple(const ast::Simple &, cursiv::ValidationAcceptor &) const;
-  void checkSubstring(const ast::Substring &,
-                      cursiv::ValidationAcceptor &) const;
-  void checkExtensible(const ast::Extensible &,
-                       cursiv::ValidationAcceptor &) const;
-  void checkNot(const ast::Not &, cursiv::ValidationAcceptor &) const;
+  void checkSimple(const ast::Simple&, cursiv::ValidationAcceptor&) const;
+  void checkSubstring(const ast::Substring&, cursiv::ValidationAcceptor&) const;
+  void checkExtensible(const ast::Extensible&,
+                       cursiv::ValidationAcceptor&) const;
+  void checkNot(const ast::Not&, cursiv::ValidationAcceptor&) const;
 };
 
 struct Rfc1960CoreServices;
-void register_validation_checks(Rfc1960CoreServices &services);
+void register_validation_checks(Rfc1960CoreServices& services);
 
-} // namespace rfc1960
+}  // namespace rfc1960

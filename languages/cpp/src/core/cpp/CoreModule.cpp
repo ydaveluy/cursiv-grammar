@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "cpp/CoreServices.hpp"
-#include "cpp/validation/CppValidator.hpp"
 #include "cpp/generated/Cpp/Module.hpp"
+#include "cpp/validation/CppValidator.hpp"
 
 namespace cpp {
 

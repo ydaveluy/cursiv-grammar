@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "flowmatic/CoreServices.hpp"
-#include "flowmatic/validation/FlowmaticValidator.hpp"
 #include "flowmatic/generated/Flowmatic/Module.hpp"
+#include "flowmatic/validation/FlowmaticValidator.hpp"
 
 namespace flowmatic {
 

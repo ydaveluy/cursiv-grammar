@@ -25,10 +25,9 @@ int fail(const std::filesystem::path& file, const char* what) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      tsv::TsvCoreServices,
-      tsv::TsvSharedCoreServices,
-      tsv::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<tsv::TsvCoreServices, tsv::TsvSharedCoreServices,
+                             tsv::install_core_module>();
 
   if (value_regressions::run(language)) return 1;
 
@@ -48,7 +47,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(in)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) return fail(file, "does not parse clean");
 
     const cursiv::AstNode* const root = result.value;

@@ -11,8 +11,7 @@
 namespace turtledoc {
 
 inline std::string decode(std::string_view text, bool strings = false) {
-  if (text.find('\\') == std::string_view::npos)
-    return std::string(text);
+  if (text.find('\\') == std::string_view::npos) return std::string(text);
   std::string out;
   out.reserve(text.size());
   for (std::size_t i = 0; i < text.size(); ++i) {
@@ -26,8 +25,7 @@ inline std::string decode(std::string_view text, bool strings = false) {
       std::uint32_t cp = 0;
       std::from_chars(text.data() + i + 1, text.data() + i + 1 + count, cp, 16);
       i += count;
-      if (cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff))
-        cp = 0xfffd;
+      if (cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) cp = 0xfffd;
       if (cp < 0x80)
         out += static_cast<char>(cp);
       else {
@@ -37,10 +35,8 @@ inline std::string decode(std::string_view text, bool strings = false) {
           out += static_cast<char>(0xe0 | (cp >> 12));
         else
           out += static_cast<char>(0xc0 | (cp >> 6));
-        if (cp >= 0x10000)
-          out += static_cast<char>(0x80 | ((cp >> 12) & 63));
-        if (cp >= 0x800)
-          out += static_cast<char>(0x80 | ((cp >> 6) & 63));
+        if (cp >= 0x10000) out += static_cast<char>(0x80 | ((cp >> 12) & 63));
+        if (cp >= 0x800) out += static_cast<char>(0x80 | ((cp >> 6) & 63));
         out += static_cast<char>(0x80 | (cp & 63));
       }
     } else if (!strings) {
@@ -48,24 +44,24 @@ inline std::string decode(std::string_view text, bool strings = false) {
       out += escaped;
     } else
       switch (escaped) {
-      case 't':
-        out += '\t';
-        break;
-      case 'b':
-        out += '\b';
-        break;
-      case 'n':
-        out += '\n';
-        break;
-      case 'r':
-        out += '\r';
-        break;
-      case 'f':
-        out += '\f';
-        break;
-      default:
-        out += escaped;
-        break;
+        case 't':
+          out += '\t';
+          break;
+        case 'b':
+          out += '\b';
+          break;
+        case 'n':
+          out += '\n';
+          break;
+        case 'r':
+          out += '\r';
+          break;
+        case 'f':
+          out += '\f';
+          break;
+        default:
+          out += escaped;
+          break;
       }
   }
   return out;
@@ -147,11 +143,13 @@ struct TurtleDoc : cursiv::GrammarSpec {
   };
 
   static constexpr auto dquote_short =
-      lit<"\""> + many(echar | uchar | source_except<cr<R"("\\\r\n)">>) + lit<"\"">;
+      lit<"\""> + many(echar | uchar | source_except<cr<R"("\\\r\n)">>) +
+      lit<"\"">;
   struct STRING_QUOTE : terminal<as<string_text>(dquote_short)> {};
 
   static constexpr auto squote_short =
-      lit<"'"> + many(echar | uchar | source_except<cr<R"('\\\r\n)">>) + lit<"'">;
+      lit<"'"> + many(echar | uchar | source_except<cr<R"('\\\r\n)">>) +
+      lit<"'">;
   struct STRING_SINGLE_QUOTE : terminal<as<string_text>(squote_short)> {};
 
   static constexpr auto long_single_inner =
@@ -169,7 +167,8 @@ struct TurtleDoc : cursiv::GrammarSpec {
                                  lit<"\"\"\"">)> {};
 
   static constexpr auto iriref_body =
-      lit<"<"> + many(uchar | source_except<cr<R"(\x00- <>"{}|`\\^)">>) + lit<">">;
+      lit<"<"> + many(uchar | source_except<cr<R"(\x00- <>"{}|`\\^)">>) +
+      lit<">">;
   struct IRIREF : terminal<as<iri_text>(iriref_body)> {};
 
   // Only PN_CHARS/underscore/digits may abut a keyword: '.', ':' and '#'
@@ -191,17 +190,15 @@ struct TurtleDoc : cursiv::GrammarSpec {
       IriTerm | ref<BlankNode> | ref<Collection>;
   static constexpr auto VerbTerm = IriTerm | ref<IsA>;
   static constexpr auto ObjectTerm =
-      IriTerm | ref<BlankNode> | ref<Collection> |
-      ref<BlankNodePropertyList> | ref<RdfLiteral> |
-      ref<NumberLit> | ref<BoolLit>;
+      IriTerm | ref<BlankNode> | ref<Collection> | ref<BlankNodePropertyList> |
+      ref<RdfLiteral> | ref<NumberLit> | ref<BoolLit>;
 
   struct PrefixName : rule<as<strip_colon>(ref<PNAME_NS>)> {};
   struct IriRef : rule<assign<&ast::IriRef::value>(ref<IRIREF>)> {};
   struct PrefixedTerm : rule<assign<&ast::PrefixedTerm::value>(
-                                ref<PrefixedName> | ref<PNAME_NS>)> {};
+                            ref<PrefixedName> | ref<PNAME_NS>)> {};
   struct BlankNode : rule<assign<&ast::BlankNode::label>(ref<BLANK_NODE>) |
-                              (create<ast::BlankNode> + lit<"["> + lit<"]">)> {
-  };
+                          (create<ast::BlankNode> + lit<"["> + lit<"]">)> {};
   struct IsA : rule<create<ast::RdfType> + kw<"a">> {};
 
   struct Collection
@@ -215,8 +212,8 @@ struct TurtleDoc : cursiv::GrammarSpec {
              option(
                  assign<&ast::RdfLiteral::lang>(ref<LANGTAG>) |
                  (lit<"^^"> + assign<&ast::RdfLiteral::datatype>(IriTerm)))> {};
-  struct NumberLit
-      : rule<assign<&ast::NumberLit::text>(ref<NUMERIC_LITERAL>)> {};
+  struct NumberLit : rule<assign<&ast::NumberLit::text>(ref<NUMERIC_LITERAL>)> {
+  };
   struct BoolLit
       : rule<create<ast::BoolLit> +
              (flag<&ast::BoolLit::value>(ikw<"true">) | ikw<"false">)> {};
@@ -227,8 +224,7 @@ struct TurtleDoc : cursiv::GrammarSpec {
                   lit<",">)> {};
 
   struct PredicateObjectList
-      : rule<append<&ast::PredicateObjectList::items>(
-                 ref<PredicateObject>) +
+      : rule<append<&ast::PredicateObjectList::items>(ref<PredicateObject>) +
              many(lit<";"> + option(append<&ast::PredicateObjectList::items>(
                                  ref<PredicateObject>)))> {};
 
@@ -239,17 +235,16 @@ struct TurtleDoc : cursiv::GrammarSpec {
              lit<"]">> {};
 
   struct Triples : rule<assign<&ast::Triples::subject>(
-                                SubjectTerm | ref<BlankNodePropertyList>) +
-                            option(assign<&ast::Triples::properties>(
-                                ref<PredicateObjectList>))> {};
+                            SubjectTerm | ref<BlankNodePropertyList>) +
+                        option(assign<&ast::Triples::properties>(
+                            ref<PredicateObjectList>))> {};
 
   struct PrefixID
       : rule<ikw<"@prefix"> +
              assign<&ast::PrefixDecl::prefix>(ref<PrefixName>) +
              assign<&ast::PrefixDecl::iri>(ref<IRIREF>) + lit<".">> {};
-  struct Base : rule<ikw<"@base"> +
-                         assign<&ast::BaseDecl::iri>(ref<IRIREF>) + lit<".">> {
-  };
+  struct Base : rule<ikw<"@base"> + assign<&ast::BaseDecl::iri>(ref<IRIREF>) +
+                     lit<".">> {};
   struct SparqlPrefix
       : rule<ikw<"PREFIX"> +
              assign<&ast::SparqlPrefixDecl::prefix>(ref<PrefixName>) +
@@ -257,11 +252,11 @@ struct TurtleDoc : cursiv::GrammarSpec {
   struct SparqlBase
       : rule<ikw<"BASE"> + assign<&ast::SparqlBaseDecl::iri>(ref<IRIREF>)> {};
 
-  struct Directive : rule<ref<PrefixID> | ref<Base> |
-                              ref<SparqlPrefix> | ref<SparqlBase>> {};
+  struct Directive
+      : rule<ref<PrefixID> | ref<Base> | ref<SparqlPrefix> | ref<SparqlBase>> {
+  };
 
-  struct Statement
-      : rule<ref<Directive> | (ref<Triples> + lit<".">)> {};
+  struct Statement : rule<ref<Directive> | (ref<Triples> + lit<".">)> {};
 
   struct Document
       : rule<create<ast::Document> +
@@ -272,4 +267,4 @@ struct TurtleDoc : cursiv::GrammarSpec {
   using hidden = list<LC>;
 };
 
-} // namespace turtledoc
+}  // namespace turtledoc

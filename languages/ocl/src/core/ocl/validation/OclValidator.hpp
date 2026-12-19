@@ -10,7 +10,8 @@ namespace ocl {
 class OclValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkTupleLiteral(const ast::TupleLiteral&, cursiv::ValidationAcceptor&) const;
+  void checkTupleLiteral(const ast::TupleLiteral&,
+                         cursiv::ValidationAcceptor&) const;
   void checkTupleType(const ast::TupleType&, cursiv::ValidationAcceptor&) const;
 };
 

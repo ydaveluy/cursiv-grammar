@@ -76,7 +76,8 @@ struct Grouping : cursiv::Extends<cursiv::AstNode> {
   boolean ignoring;  // false = ON, true = IGNORING
   vector<string_view> labels;
   boolean hasSide;
-  boolean groupRight;  // true = GROUP_RIGHT, false = GROUP_LEFT (only if hasSide)
+  boolean
+      groupRight;  // true = GROUP_RIGHT, false = GROUP_LEFT (only if hasSide)
   vector<string_view> sideLabels;
 };
 
@@ -89,15 +90,15 @@ struct UnaryExpr : cursiv::Extends<Expression> {
 struct Subquery : cursiv::Extends<Expression> {
   Expression* operand;
   string_view range;
-  string_view step;    // empty when the query has no downsampling step
+  string_view step;  // empty when the query has no downsampling step
   string_view offset;
 };
 
 struct BinaryExpr : cursiv::Extends<Expression> {
   Expression* left;
   Operator op;
-  boolean boolMod;      // the BOOL modifier -- comparisons only
-  Grouping* matching;   // the vector-matching clause, or null
+  boolean boolMod;     // the BOOL modifier -- comparisons only
+  Grouping* matching;  // the vector-matching clause, or null
   Expression* right;
 };
 

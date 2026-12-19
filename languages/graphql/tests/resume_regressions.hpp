@@ -19,35 +19,43 @@ inline bool run(const graphql::GraphqlCoreServices& language) {
     good &= ok;
   };
   const auto positive = [&](std::string_view source) {
-    auto result = language.parser->parse(source);
+    auto result = language.parser->parse(source, cursiv::kNoCancel);
     check(result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty() && result.value, "clean source");
+              result.diagnostics.empty() && result.value,
+          "clean source");
     check(result.cst().text() == source, "exact source bytes");
     std::unordered_set<const cursiv::AstNode*> seen;
     const auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
-      if (!seen.insert(&node).second) { check(false, "duplicate AST child"); return; }
+      if (!seen.insert(&node).second) {
+        check(false, "duplicate AST child");
+        return;
+      }
       check(node.cstNodeId < result.cst().size(), "CST node");
       if (node.cstNodeId < result.cst().size()) {
         const auto span = result.cst()[node.cstNodeId];
-        check(span.begin <= span.end && span.end <= source.size(), "source bounds");
+        check(span.begin <= span.end && span.end <= source.size(),
+              "source bounds");
       }
-      language.astReflection->visitProperties(node, [&](auto, auto, auto& child) {
-        check(child.parent == &node, "AST parent");
-        check(result.cst().contains(node.cstNodeId, child.cstNodeId), "CST containment");
-        self(self, child);
-      });
+      language.astReflection->visitProperties(
+          node, [&](auto, auto, auto& child) {
+            check(child.parent == &node, "AST parent");
+            check(result.cst().contains(node.cstNodeId, child.cstNodeId),
+                  "CST containment");
+            self(self, child);
+          });
     };
     if (result.value) {
       check(result.value->parent == nullptr, "root parent");
       walk(walk, *result.value);
     }
-    check(seen.size() == result.nodes().size(), "all allocations are reachable");
+    check(seen.size() == result.nodes().size(),
+          "all allocations are reachable");
     return result;
   };
-  for (std::string_view number : {
-           "-0", "9223372036854775808", "-9223372036854775809",
-           "9007199254740993", "1234567890123456789012345678901234567890",
-           "-0.00", "1e4000", "1e-4000", "1.234567890123456789"}) {
+  for (std::string_view number :
+       {"-0", "9223372036854775808", "-9223372036854775809", "9007199254740993",
+        "1234567890123456789012345678901234567890", "-0.00", "1e4000",
+        "1e-4000", "1.234567890123456789"}) {
     const std::string source = "{f(x:" + std::string(number) + ")}";
     const auto result = positive(source);
     unsigned found = 0;
@@ -91,11 +99,14 @@ inline bool run(const graphql::GraphqlCoreServices& language) {
     cursiv::Document document(cursiv::TextDocument::create(
         "file:///native.graphql", "graphql", 0, std::string(source)));
     document.language = &language;
-    document.parseResult = language.parser->parse(source);
-    if (document.parseResult.value) document.parseResult.value->parent = &document;
+    document.parseResult = language.parser->parse(source, cursiv::kNoCancel);
+    if (document.parseResult.value)
+      document.parseResult.value->parent = &document;
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.documentValidator->validateDocument(document, diagnostics);
-    bool found = !document.parseResult.diagnostics.empty() || document.parseRecovered();
+    language.documentValidator->validateDocument(document, diagnostics,
+                                                 cursiv::kNoCancel);
+    bool found =
+        !document.parseResult.diagnostics.empty() || document.parseRecovered();
     if (!code.empty()) {
       found = false;
       for (const auto& d : diagnostics)
@@ -104,44 +115,48 @@ inline bool run(const graphql::GraphqlCoreServices& language) {
           check(d.range.begin <= d.range.end && d.range.end <= source.size(),
                 "diagnostic range");
         }
-    } else found |= !diagnostics.empty();
+    } else
+      found |= !diagnostics.empty();
     check(found, "native-invalid syntax must have a diagnostic");
   };
-  for (std::string_view source : {
-           R"({f(x:"\uD800")})", R"({f(x:"\uDC00")})",
-           R"({f(x:"\uD800\u0041")})", R"({f(x:"\u{D800}")})",
-           R"({f(x:"\u{110000}")})", R"({f(x:"\u{FFFFFFFF}")})",
-           R"({f(x:"\u{000000041}")})", "{f(x:\"a\nb\")}",
-           "{f(x:[123abc])}", "{f(x:[01])}", "{f(x:[1.2.3])}"})
+  for (std::string_view source :
+       {R"({f(x:"\uD800")})", R"({f(x:"\uDC00")})", R"({f(x:"\uD800\u0041")})",
+        R"({f(x:"\u{D800}")})", R"({f(x:"\u{110000}")})",
+        R"({f(x:"\u{FFFFFFFF}")})", R"({f(x:"\u{000000041}")})",
+        "{f(x:\"a\nb\")}", "{f(x:[123abc])}", "{f(x:[01])}", "{f(x:[1.2.3])}"})
     negative(source, {});
-  for (std::string_view source : {
-           "query Q($x:Int=$y){f}", "query Q($x:[Int]=[1,$y]){f}",
-           "query Q($x:Int @d(a:$y)){f}", "type T @d(a:$x){f:Int}",
-           "input I{f:Int={a:$x}}", "directive @d(a:Int=$x) on FIELD",
-           "schema @d(a:$x){query:T}"})
+  for (std::string_view source :
+       {"query Q($x:Int=$y){f}", "query Q($x:[Int]=[1,$y]){f}",
+        "query Q($x:Int @d(a:$y)){f}", "type T @d(a:$x){f:Int}",
+        "input I{f:Int={a:$x}}", "directive @d(a:Int=$x) on FIELD",
+        "schema @d(a:$x){query:T}"})
     negative(source, "graphql.constant-value");
-  for (std::string_view source : {
-           "extend schema", "extend scalar S", "extend type T",
-           "extend interface I", "extend union U", "extend enum E", "extend input I"})
+  for (std::string_view source :
+       {"extend schema", "extend scalar S", "extend type T",
+        "extend interface I", "extend union U", "extend enum E",
+        "extend input I"})
     negative(source, "graphql.empty-extension");
   negative("fragment on on T{f}", "graphql.fragment-name");
   negative("{...on}", {});
-  for (std::string_view source : {"enum E{true}", "enum E{false}", "enum E{null}"})
+  for (std::string_view source :
+       {"enum E{true}", "enum E{false}", "enum E{null}"})
     negative(source, "graphql.enum-value");
-  for (std::string_view source : {
-           "{f(x:$y) @d(a:$z)}", "query Q($x:Int=0){f(x:$x)}",
-           "input I{f:Int=null}", "fragment F on T{on type true}",
-           "extend scalar S @d", "extend type T implements I"}) {
+  for (std::string_view source :
+       {"{f(x:$y) @d(a:$z)}", "query Q($x:Int=0){f(x:$x)}",
+        "input I{f:Int=null}", "fragment F on T{on type true}",
+        "extend scalar S @d", "extend type T implements I"}) {
     const auto result = positive(source);
     cursiv::Document document(cursiv::TextDocument::create(
         "file:///valid.graphql", "graphql", 0, std::string(source)));
     document.language = &language;
-    document.parseResult = language.parser->parse(source);
-    if (document.parseResult.value) document.parseResult.value->parent = &document;
+    document.parseResult = language.parser->parse(source, cursiv::kNoCancel);
+    if (document.parseResult.value)
+      document.parseResult.value->parent = &document;
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.documentValidator->validateDocument(document, diagnostics);
+    language.documentValidator->validateDocument(document, diagnostics,
+                                                 cursiv::kNoCancel);
     check(diagnostics.empty(), "valid runtime control");
   }
   return good;
 }
-} // namespace graphql_resume
+}  // namespace graphql_resume

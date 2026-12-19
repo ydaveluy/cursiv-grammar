@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "modelica/CoreServices.hpp"
-#include "modelica/validation/ModelicaValidator.hpp"
 #include "modelica/generated/Modelica/Module.hpp"
+#include "modelica/validation/ModelicaValidator.hpp"
 
 namespace modelica {
 

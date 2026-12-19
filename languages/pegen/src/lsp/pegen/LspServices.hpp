@@ -9,7 +9,7 @@
 namespace pegen {
 
 struct PegenSharedServices : PegenSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct PegenServices final
     : cursiv::LspServicesFor<PegenCoreServices, PegenSharedServices> {

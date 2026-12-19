@@ -373,7 +373,7 @@ struct IndexedColumn : cursiv::Extends<cursiv::AstNode> {
 struct ForeignKeyAction : cursiv::Extends<cursiv::AstNode> {
   FkActionKind kind;
   FkRefAction refAction;  // kind != match
-  string matchName;  // kind == match
+  string matchName;       // kind == match
 };
 
 struct ForeignKeyClause : cursiv::Extends<cursiv::AstNode> {
@@ -393,7 +393,7 @@ struct ColumnConstraint : cursiv::Extends<cursiv::AstNode> {
   optional<ConflictAction>
       conflict;                  // kind == primary_key | nullability | unique
   Expr* expr;                    // kind == check | default_ | generated
-  string collation;         // kind == collate
+  string collation;              // kind == collate
   ForeignKeyClause* foreignKey;  // kind == foreign_key
   boolean notDeferrable;
   InitiallyMode initially;
@@ -413,9 +413,9 @@ struct TableConstraint : cursiv::Extends<cursiv::AstNode> {
   boolean autoincrement;
   vector<IndexedColumn*> columns;  // kind == primary_key | unique
   optional<ConflictAction> conflict;
-  Expr* checkExpr;                // kind == check
-  vector<string> fkColumns;  // kind == foreign_key
-  ForeignKeyClause* foreignKey;   // kind == foreign_key
+  Expr* checkExpr;               // kind == check
+  vector<string> fkColumns;      // kind == foreign_key
+  ForeignKeyClause* foreignKey;  // kind == foreign_key
 };
 
 struct UpsertAssignment : cursiv::Extends<cursiv::AstNode> {
@@ -504,7 +504,9 @@ struct CreateTableStmt : cursiv::Extends<Stmt> {
   string name;
   vector<ColumnDef*> columns;
   vector<TableConstraint*> constraints;
-  bool withoutRowid() const { return has_modifier(options, TableOption::withoutRowid); }
+  bool withoutRowid() const {
+    return has_modifier(options, TableOption::withoutRowid);
+  }
   bool strict() const { return has_modifier(options, TableOption::strict); }
   Select* asSelect;
 };

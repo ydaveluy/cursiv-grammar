@@ -9,7 +9,7 @@
 namespace toml {
 
 struct TomlSharedServices : TomlSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct TomlServices final
     : cursiv::LspServicesFor<TomlCoreServices, TomlSharedServices> {

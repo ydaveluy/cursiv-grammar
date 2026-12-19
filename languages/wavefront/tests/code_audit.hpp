@@ -15,8 +15,8 @@ namespace ast = wavefront::ast;
 inline bool run() {
   const auto language =
       cursiv::createLanguage<wavefront::WavefrontCoreServices,
-                              wavefront::WavefrontSharedCoreServices,
-                              wavefront::install_core_module>();
+                             wavefront::WavefrontSharedCoreServices,
+                             wavefront::install_core_module>();
   bool ok = true;
   auto check = [&](bool value, const char* message) {
     if (!value) {
@@ -25,7 +25,7 @@ inline bool run() {
     }
   };
   auto parse = [&](std::string_view source) {
-    auto r = language.language.parser->parse(source);
+    auto r = language.language.parser->parse(source, cursiv::kNoCancel);
     check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
           "clean parse");
     check(r.valueAs<ast::Document>() != nullptr, "Document root");

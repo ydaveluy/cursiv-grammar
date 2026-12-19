@@ -29,8 +29,12 @@ struct Xpath : cursiv::GrammarSpec {
   static constexpr auto Scalar = cr<R"(\x00-\u{10FFFF})">;
   // Xpath's NCName is XML's Name production without the colon, which QName
   // spells separately.
-  static constexpr auto NameStartChar = cr<"A-Z_a-zÀ-ÖØ-öø-˿Ͱ-ͽͿ-῿‌-‍⁰-↏Ⰰ-⿯、-퟿豈-﷏ﷰ-�𐀀-󯿿">;
-  static constexpr auto NameContChar = cr<"A-Z_a-zÀ-ÖØ-öø-˿Ͱ-ͽͿ-῿‌-‍⁰-↏Ⰰ-⿯、-퟿豈-﷏ﷰ-�𐀀-󯿿0-9.·̀-ͯ‿-⁀-">;
+  static constexpr auto NameStartChar =
+      cr<"A-Z_a-zÀ-ÖØ-öø-˿Ͱ-ͽͿ-῿‌-‍⁰-↏Ⰰ-⿯、-퟿豈-﷏ﷰ-�𐀀-"
+         "󯿿">;
+  static constexpr auto NameContChar =
+      cr<"A-Z_a-zÀ-ÖØ-öø-˿Ͱ-ͽͿ-῿‌-‍⁰-↏Ⰰ-⿯、-퟿豈-﷏ﷰ-�𐀀-󯿿0-9.·̀-ͯ‿-"
+         "⁀-">;
 
   // A name's own continuation class, not `w`: `following-sibling` must lex
   // as one name, so a keyword guarded by the default `w` boundary would
@@ -44,24 +48,24 @@ struct Xpath : cursiv::GrammarSpec {
                  lit<":)">> {};
 
   struct NCName : terminal<NameStartChar + many(NameContChar)> {};
-  struct QName : terminal<NameStartChar + many(NameContChar) +
-                          option(lit<":"> + NameStartChar + many(NameContChar))> {};
+  struct QName
+      : terminal<NameStartChar + many(NameContChar) +
+                 option(lit<":"> + NameStartChar + many(NameContChar))> {};
   static constexpr auto BracedURI =
       lit<"Q"> + lit<"{"> + many(~(cr<"{}"> | ~Scalar)) + lit<"}">;
   struct BracedURILiteral : terminal<BracedURI> {};
   struct URIQualifiedName
       : terminal<BracedURI + NameStartChar + many(NameContChar) +
-                option(lit<":"> + NameStartChar + many(NameContChar))> {};
+                 option(lit<":"> + NameStartChar + many(NameContChar))> {};
 
   struct IntegerLiteral : terminal<some(d)> {};
   struct UINT_TEXT : terminal<some(d)> {};
   static constexpr auto DecimalBody =
       (lit<"."> + some(d)) | (some(d) + lit<"."> + many(d));
   struct DecimalLiteral : terminal<DecimalBody> {};
-  struct DoubleLiteral
-      : terminal<((lit<"."> + some(d)) |
-                 (some(d) + option(lit<"."> + many(d)))) +
-                     cr<"eE"> + option(cr<"+-">) + some(d)> {};
+  struct DoubleLiteral : terminal<((lit<"."> + some(d)) |
+                                   (some(d) + option(lit<"."> + many(d)))) +
+                                  cr<"eE"> + option(cr<"+-">) + some(d)> {};
 
   static constexpr auto dq_body = lit<"\"\""> | ~(cr<R"(")"> | ~Scalar);
   static constexpr auto sq_body = lit<"''"> | ~(cr<"'"> | ~Scalar);
@@ -81,23 +85,22 @@ struct Xpath : cursiv::GrammarSpec {
   // EQName also admits every keyword below: the spec's own grammar omits
   // them, but the spec text (and every implementation) reads them as names.
   struct EqName
-      : rule<ref<QName> | ref<URIQualifiedName> |
-             kw<"ancestor"> | kw<"ancestor-or-self"> | kw<"and"> | kw<"array"> |
-             kw<"as"> | kw<"attribute"> | kw<"cast"> | kw<"castable"> |
-             kw<"child"> | kw<"comment"> | kw<"descendant"> |
-             kw<"descendant-or-self"> | kw<"div"> | kw<"document-node"> |
-             kw<"element"> | kw<"else"> | kw<"empty-sequence"> | kw<"eq"> |
-             kw<"every"> | kw<"except"> | kw<"following"> |
-             kw<"following-sibling"> | kw<"for"> | kw<"function"> | kw<"ge"> |
-             kw<"gt"> | kw<"idiv"> | kw<"if"> | kw<"in"> | kw<"instance"> |
-             kw<"intersect"> | kw<"is"> | kw<"item"> | kw<"le"> | kw<"let"> |
-             kw<"lt"> | kw<"map"> | kw<"mod"> | kw<"namespace"> |
-             kw<"namespace-node"> | kw<"ne"> | kw<"node"> | kw<"of"> | kw<"or"> |
-             kw<"parent"> | kw<"preceding"> | kw<"preceding-sibling"> |
-             kw<"processing-instruction"> | kw<"return"> | kw<"satisfies"> |
-             kw<"schema-attribute"> | kw<"schema-element"> | kw<"self"> |
-             kw<"some"> | kw<"text"> | kw<"then"> | kw<"treat"> |
-             kw<"union">> {};
+      : rule<ref<QName> | ref<URIQualifiedName> | kw<"ancestor"> |
+             kw<"ancestor-or-self"> | kw<"and"> | kw<"array"> | kw<"as"> |
+             kw<"attribute"> | kw<"cast"> | kw<"castable"> | kw<"child"> |
+             kw<"comment"> | kw<"descendant"> | kw<"descendant-or-self"> |
+             kw<"div"> | kw<"document-node"> | kw<"element"> | kw<"else"> |
+             kw<"empty-sequence"> | kw<"eq"> | kw<"every"> | kw<"except"> |
+             kw<"following"> | kw<"following-sibling"> | kw<"for"> |
+             kw<"function"> | kw<"ge"> | kw<"gt"> | kw<"idiv"> | kw<"if"> |
+             kw<"in"> | kw<"instance"> | kw<"intersect"> | kw<"is"> |
+             kw<"item"> | kw<"le"> | kw<"let"> | kw<"lt"> | kw<"map"> |
+             kw<"mod"> | kw<"namespace"> | kw<"namespace-node"> | kw<"ne"> |
+             kw<"node"> | kw<"of"> | kw<"or"> | kw<"parent"> | kw<"preceding"> |
+             kw<"preceding-sibling"> | kw<"processing-instruction"> |
+             kw<"return"> | kw<"satisfies"> | kw<"schema-attribute"> |
+             kw<"schema-element"> | kw<"self"> | kw<"some"> | kw<"text"> |
+             kw<"then"> | kw<"treat"> | kw<"union">> {};
 
   // ----------------------------------------------------------------- types
 
@@ -112,9 +115,8 @@ struct Xpath : cursiv::GrammarSpec {
       : rule<create<ast::ItemType>(assign<&ast::ItemType::name>(kw<"text">) +
                                    lit<"("> + lit<")">)> {};
   struct CommentTest
-      : rule<create<ast::ItemType>(
-            assign<&ast::ItemType::name>(kw<"comment">) + lit<"("> + lit<")">)> {
-  };
+      : rule<create<ast::ItemType>(assign<&ast::ItemType::name>(kw<"comment">) +
+                                   lit<"("> + lit<")">)> {};
   struct NamespaceNodeTest
       : rule<create<ast::ItemType>(
             assign<&ast::ItemType::name>(kw<"namespace-node">) + lit<"("> +
@@ -146,8 +148,7 @@ struct Xpath : cursiv::GrammarSpec {
             option(append<&ast::ItemType::names>(ref<ElementNameOrWildcard>) +
                    option(lit<","> +
                           assign<&ast::ItemType::typeName>(ref<EqName>) +
-                          option(flag<&ast::ItemType::nillable>(
-                              lit<"?">)))) +
+                          option(flag<&ast::ItemType::nillable>(lit<"?">)))) +
             lit<")">)> {};
   struct SchemaElementTest
       : rule<create<ast::ItemType>(
@@ -157,8 +158,8 @@ struct Xpath : cursiv::GrammarSpec {
   struct DocumentTest
       : rule<create<ast::ItemType>(
             assign<&ast::ItemType::name>(kw<"document-node">) + lit<"("> +
-            option(assign<&ast::ItemType::inner>(
-                ref<ElementTest> | ref<SchemaElementTest>)) +
+            option(assign<&ast::ItemType::inner>(ref<ElementTest> |
+                                                 ref<SchemaElementTest>)) +
             lit<")">)> {};
 
   struct KindTest
@@ -170,19 +171,18 @@ struct Xpath : cursiv::GrammarSpec {
   struct AnyItemTest
       : rule<create<ast::ItemType>(assign<&ast::ItemType::name>(kw<"item">) +
                                    lit<"("> + lit<")">)> {};
-  struct AtomicOrUnionType
-      : rule<assign<&ast::ItemType::name>(ref<EqName>)> {
-  };
+  struct AtomicOrUnionType : rule<assign<&ast::ItemType::name>(ref<EqName>)> {};
 
   struct SequenceType;
 
-  struct AnyFunctionTest
-      : rule<create<ast::ItemType>(assign<&ast::ItemType::name>(kw<"function">) +
-                                   lit<"("> + lit<"*"> + lit<")">)> {};
+  struct AnyFunctionTest : rule<create<ast::ItemType>(
+                               assign<&ast::ItemType::name>(kw<"function">) +
+                               lit<"("> + lit<"*"> + lit<")">)> {};
   struct TypedFunctionTest
       : rule<create<ast::ItemType>(
             assign<&ast::ItemType::name>(kw<"function">) + lit<"("> +
-            option(some(append<&ast::ItemType::params>(ref<SequenceType>), lit<",">)) +
+            option(some(append<&ast::ItemType::params>(ref<SequenceType>),
+                        lit<",">)) +
             lit<")"> + kw<"as"> +
             assign<&ast::ItemType::returnType>(ref<SequenceType>))> {};
   struct FunctionTest : rule<ref<TypedFunctionTest> | ref<AnyFunctionTest>> {};
@@ -194,8 +194,7 @@ struct Xpath : cursiv::GrammarSpec {
       : rule<create<ast::ItemType>(
             assign<&ast::ItemType::name>(kw<"map">) + lit<"("> +
             assign<&ast::ItemType::typeName>(ref<EqName>) + lit<","> +
-            append<&ast::ItemType::params>(ref<SequenceType>) + lit<")">)> {
-  };
+            append<&ast::ItemType::params>(ref<SequenceType>) + lit<")">)> {};
   struct MapTest : rule<ref<TypedMapTest> | ref<AnyMapTest>> {};
 
   struct AnyArrayTest
@@ -204,48 +203,43 @@ struct Xpath : cursiv::GrammarSpec {
   struct TypedArrayTest
       : rule<create<ast::ItemType>(
             assign<&ast::ItemType::name>(kw<"array">) + lit<"("> +
-            append<&ast::ItemType::params>(ref<SequenceType>) + lit<")">)> {
-  };
+            append<&ast::ItemType::params>(ref<SequenceType>) + lit<")">)> {};
   struct ArrayTest : rule<ref<TypedArrayTest> | ref<AnyArrayTest>> {};
 
   struct ParenthesizedItemType
-      : rule<create<ast::ItemType>(lit<"("> +
-                                   assign<&ast::ItemType::inner>(
-                                       ref<ItemType>) +
-                                   lit<")">)> {};
+      : rule<create<ast::ItemType>(
+            lit<"("> + assign<&ast::ItemType::inner>(ref<ItemType>) +
+            lit<")">)> {};
 
-  struct ItemType
-      : rule<ref<KindTest> | ref<AnyItemTest> | ref<FunctionTest> |
-             ref<MapTest> | ref<ArrayTest> | ref<AtomicOrUnionType> |
-             ref<ParenthesizedItemType>> {};
+  struct ItemType : rule<ref<KindTest> | ref<AnyItemTest> | ref<FunctionTest> |
+                         ref<MapTest> | ref<ArrayTest> |
+                         ref<AtomicOrUnionType> | ref<ParenthesizedItemType>> {
+  };
 
   struct SequenceType
       : rule<create<ast::SequenceType>(
-                 flag<&ast::SequenceType::emptySequence>(
-                     kw<"empty-sequence">) +
+                 flag<&ast::SequenceType::emptySequence>(kw<"empty-sequence">) +
                  lit<"("> + lit<")">) |
              create<ast::SequenceType>(
                  assign<&ast::SequenceType::itemType>(ref<ItemType>) +
                  option(assign<&ast::SequenceType::occurrence>(
                      ref<OccurrenceIndicator>)))> {};
 
-  struct SingleType
-      : rule<create<ast::SingleType>(
-            assign<&ast::SingleType::name>(ref<EqName>) +
-            option(flag<&ast::SingleType::optional>(lit<"?">)))> {};
+  struct SingleType : rule<create<ast::SingleType>(
+                          assign<&ast::SingleType::name>(ref<EqName>) +
+                          option(flag<&ast::SingleType::optional>(lit<"?">)))> {
+  };
 
   // --------------------------------------------------------- node tests
 
   struct NameTest
       : rule<ref<EqName> | lit<"*"> | (ref<NCName> + lit<":*">) |
-             (lit<"*:"> + ref<NCName>) | (ref<BracedURILiteral> + lit<"*">)> {
-  };
+             (lit<"*:"> + ref<NCName>) | (ref<BracedURILiteral> + lit<"*">)> {};
 
-  struct NodeTest
-      : rule<create<ast::NodeTest>(assign<&ast::NodeTest::kind>(
-                ref<KindTest>)) |
-             create<ast::NodeTest>(
-                 assign<&ast::NodeTest::name>(ref<NameTest>))> {};
+  struct NodeTest : rule<create<ast::NodeTest>(
+                             assign<&ast::NodeTest::kind>(ref<KindTest>)) |
+                         create<ast::NodeTest>(
+                             assign<&ast::NodeTest::name>(ref<NameTest>))> {};
 
   struct ForwardAxisWord
       : rule<kw<"child"> | kw<"descendant-or-self"> | kw<"descendant"> |
@@ -256,14 +250,12 @@ struct Xpath : cursiv::GrammarSpec {
              kw<"preceding-sibling"> | kw<"preceding">> {};
 
   static constexpr auto PredicateListFrag =
-      many(lit<"["> + append<&ast::AxisStep::predicates>(ref<Expr>) +
-           lit<"]">);
+      many(lit<"["> + append<&ast::AxisStep::predicates>(ref<Expr>) + lit<"]">);
 
   struct AxisStep
       : rule<create<ast::AxisStep>(
                  assign<&ast::AxisStep::axis>(ref<ForwardAxisWord>) +
-                 lit<"::"> +
-                 assign<&ast::AxisStep::test>(ref<NodeTest>) +
+                 lit<"::"> + assign<&ast::AxisStep::test>(ref<NodeTest>) +
                  PredicateListFrag) |
              create<ast::AxisStep>(
                  option(assign<&ast::AxisStep::axis>(lit<"@">)) +
@@ -271,8 +263,7 @@ struct Xpath : cursiv::GrammarSpec {
                  PredicateListFrag) |
              create<ast::AxisStep>(
                  assign<&ast::AxisStep::axis>(ref<ReverseAxisWord>) +
-                 lit<"::"> +
-                 assign<&ast::AxisStep::test>(ref<NodeTest>) +
+                 lit<"::"> + assign<&ast::AxisStep::test>(ref<NodeTest>) +
                  PredicateListFrag) |
              create<ast::AxisStep>(assign<&ast::AxisStep::axis>(lit<"..">) +
                                    PredicateListFrag)> {};
@@ -284,7 +275,8 @@ struct Xpath : cursiv::GrammarSpec {
   struct Arguments
       : rule<create<ast::Arguments>(
             lit<"("> +
-            option(some(append<&ast::Arguments::positional>(ref<Argument>), lit<",">)) +
+            option(some(append<&ast::Arguments::positional>(ref<Argument>),
+                        lit<",">)) +
             lit<")">)> {};
 
   struct KeySpecifier
@@ -292,21 +284,18 @@ struct Xpath : cursiv::GrammarSpec {
              create<ast::Lookup>(assign<&ast::Lookup::key>(ref<UINT_TEXT>)) |
              create<ast::Lookup>(
                  assign<&ast::Lookup::keyExpr>(ref<ParenExpr>)) |
-             create<ast::Lookup>(
-                 flag<&ast::Lookup::wildcard>(lit<"*">))> {};
+             create<ast::Lookup>(flag<&ast::Lookup::wildcard>(lit<"*">))> {};
   struct Lookup : rule<lit<"?"> + ref<KeySpecifier>> {};
 
-  struct VarRef
-      : rule<create<ast::VarRef>(lit<"$"> +
-                                 assign<&ast::VarRef::name>(ref<EqName>))> {};
+  struct VarRef : rule<create<ast::VarRef>(
+                      lit<"$"> + assign<&ast::VarRef::name>(ref<EqName>))> {};
 
   struct ParenExpr
       : rule<create<ast::ParenExpr>(
             lit<"("> + option(assign<&ast::ParenExpr::body>(ref<Expr>)) +
             lit<")">)> {};
 
-  struct ContextItemExpr : rule<create<ast::ContextItemExpr> + lit<".">> {
-  };
+  struct ContextItemExpr : rule<create<ast::ContextItemExpr> + lit<".">> {};
 
   // A name this grammar may not read as a call: elsewhere in this same step
   // position it introduces a kind test, `if`, or a constructor, and a call
@@ -331,20 +320,18 @@ struct Xpath : cursiv::GrammarSpec {
   struct Param
       : rule<create<ast::Param>(
             lit<"$"> + assign<&ast::Param::name>(ref<EqName>) +
-            option(kw<"as"> +
-                   assign<&ast::Param::type>(ref<SequenceType>)))> {};
+            option(kw<"as"> + assign<&ast::Param::type>(ref<SequenceType>)))> {
+  };
 
   struct InlineFunctionExpr
       : rule<create<ast::InlineFunctionExpr>(
             kw<"function"> + lit<"("> +
             option(append<&ast::InlineFunctionExpr::params>(ref<Param>) +
                    many(lit<","> +
-                        append<&ast::InlineFunctionExpr::params>(
-                            ref<Param>))) +
+                        append<&ast::InlineFunctionExpr::params>(ref<Param>))) +
             lit<")"> +
-            option(kw<"as"> +
-                   assign<&ast::InlineFunctionExpr::returnType>(
-                       ref<SequenceType>)) +
+            option(kw<"as"> + assign<&ast::InlineFunctionExpr::returnType>(
+                                  ref<SequenceType>)) +
             lit<"{"> +
             option(assign<&ast::InlineFunctionExpr::body>(ref<Expr>)) +
             lit<"}">)> {};
@@ -361,22 +348,18 @@ struct Xpath : cursiv::GrammarSpec {
             kw<"map"> + lit<"{"> +
             option(append<&ast::MapConstructor::entries>(ref<MapEntry>) +
                    many(lit<","> +
-                        append<&ast::MapConstructor::entries>(
-                            ref<MapEntry>))) +
+                        append<&ast::MapConstructor::entries>(ref<MapEntry>))) +
             lit<"}">)> {};
 
   struct ArrayConstructor
       : rule<create<ast::ArrayConstructor>(
                  lit<"["> +
-                 option(append<&ast::ArrayConstructor::items>(
-                            ref<ExprSingle>) +
-                        many(lit<","> +
-                             append<&ast::ArrayConstructor::items>(
-                                 ref<ExprSingle>))) +
+                 option(append<&ast::ArrayConstructor::items>(ref<ExprSingle>) +
+                        many(lit<","> + append<&ast::ArrayConstructor::items>(
+                                            ref<ExprSingle>))) +
                  lit<"]">) |
              create<ast::ArrayConstructor>(
-                 flag<&ast::ArrayConstructor::curly>(kw<"array">) +
-                 lit<"{"> +
+                 flag<&ast::ArrayConstructor::curly>(kw<"array">) + lit<"{"> +
                  option(assign<&ast::ArrayConstructor::body>(ref<Expr>)) +
                  lit<"}">)> {};
 
@@ -387,20 +370,17 @@ struct Xpath : cursiv::GrammarSpec {
                  assign<&ast::DecimalLit::raw>(ref<DecimalLiteral>)) |
              create<ast::DoubleLit>(
                  assign<&ast::DoubleLit::raw>(ref<DoubleLiteral>))> {};
-  struct Literal
-      : rule<ref<NumericLiteral> |
-             create<ast::StringLit>(
-                 assign<&ast::StringLit::value>(ref<STRING>))> {};
+  struct Literal : rule<ref<NumericLiteral> |
+                        create<ast::StringLit>(
+                            assign<&ast::StringLit::value>(ref<STRING>))> {};
 
   struct PrimaryExpr
       : rule<ref<Literal> | ref<VarRef> | ref<ParenExpr> |
-             ref<ContextItemExpr> | ref<FunctionCall> |
-             ref<FunctionItemExpr> | ref<MapConstructor> |
-             ref<ArrayConstructor> | ref<Lookup>> {};
+             ref<ContextItemExpr> | ref<FunctionCall> | ref<FunctionItemExpr> |
+             ref<MapConstructor> | ref<ArrayConstructor> | ref<Lookup>> {};
 
   static constexpr auto PostfixSuffixAlt =
-      (lit<"["> + append<&ast::PostfixExpr::suffixes>(ref<Expr>) +
-       lit<"]">) |
+      (lit<"["> + append<&ast::PostfixExpr::suffixes>(ref<Expr>) + lit<"]">) |
       append<&ast::PostfixExpr::suffixes>(ref<Arguments>) |
       append<&ast::PostfixExpr::suffixes>(ref<Lookup>);
 
@@ -416,20 +396,18 @@ struct Xpath : cursiv::GrammarSpec {
 
   // ---------------------------------------------------------------- paths
 
-
   struct RelativePathExpr
       : infix<StepExpr, ast::BinaryExpr,
-              left(as<ast::BinOp::path_child>(lit<"/">) | as<ast::BinOp::path_descendant>(lit<"//">))> {};
+              left(as<ast::BinOp::path_child>(lit<"/">) |
+                   as<ast::BinOp::path_descendant>(lit<"//">))> {};
 
   struct PathExpr
       : rule<create<ast::AbsolutePathExpr>(
                  flag<&ast::AbsolutePathExpr::doubleSlash>(lit<"//">) +
-                 assign<&ast::AbsolutePathExpr::rest>(
-                     ref<RelativePathExpr>)) |
+                 assign<&ast::AbsolutePathExpr::rest>(ref<RelativePathExpr>)) |
              create<ast::AbsolutePathExpr>(
-                 lit<"/"> +
-                 option(assign<&ast::AbsolutePathExpr::rest>(
-                     ref<RelativePathExpr>))) |
+                 lit<"/"> + option(assign<&ast::AbsolutePathExpr::rest>(
+                                ref<RelativePathExpr>))) |
              ref<RelativePathExpr>> {};
 
   struct SimpleMapExpr : infix<PathExpr, ast::BinaryExpr,
@@ -447,8 +425,7 @@ struct Xpath : cursiv::GrammarSpec {
       : rule<create<ast::ArrowStep>(
             lit<"=>"> +
             (assign<&ast::ArrowStep::name>(ref<EqName>) |
-             assign<&ast::ArrowStep::target>(ref<VarRef> |
-                                             ref<ParenExpr>)) +
+             assign<&ast::ArrowStep::target>(ref<VarRef> | ref<ParenExpr>)) +
             assign<&ast::ArrowStep::args>(ref<Arguments>))> {};
 
   struct ArrowExpr
@@ -459,11 +436,11 @@ struct Xpath : cursiv::GrammarSpec {
 
   // --------------------------------------------------- the precedence ladder
 
-  struct CastExpr
-      : rule<ref<ArrowExpr> +
-             option(nest<ast::CastExpr, &ast::CastExpr::operand>(
-                 kw<"cast"> + kw<"as"> +
-                 assign<&ast::CastExpr::type>(ref<SingleType>)))> {};
+  struct CastExpr : rule<ref<ArrowExpr> +
+                         option(nest<ast::CastExpr, &ast::CastExpr::operand>(
+                             kw<"cast"> + kw<"as"> +
+                             assign<&ast::CastExpr::type>(ref<SingleType>)))> {
+  };
 
   struct CastableExpr
       : rule<ref<CastExpr> +
@@ -481,31 +458,36 @@ struct Xpath : cursiv::GrammarSpec {
       : rule<ref<TreatExpr> +
              option(nest<ast::InstanceOfExpr, &ast::InstanceOfExpr::operand>(
                  kw<"instance"> + kw<"of"> +
-                 assign<&ast::InstanceOfExpr::type>(
-                     ref<SequenceType>)))> {};
-
-
+                 assign<&ast::InstanceOfExpr::type>(ref<SequenceType>)))> {};
 
   static constexpr auto CompareOp =
-      as<ast::BinOp::value_eq>(kw<"eq">) | as<ast::BinOp::value_ne>(kw<"ne">) | as<ast::BinOp::value_lt>(kw<"lt">) | as<ast::BinOp::value_le>(kw<"le">) |
-      as<ast::BinOp::value_gt>(kw<"gt">) | as<ast::BinOp::value_ge>(kw<"ge">) | as<ast::BinOp::eq>(lit<"=">) | as<ast::BinOp::ne>(lit<"!=">) |
-      as<ast::BinOp::le>(lit<"<=">) | as<ast::BinOp::lt>(lit<"<">) | as<ast::BinOp::ge>(lit<">=">) |
-      as<ast::BinOp::gt>(lit<">">) | as<ast::BinOp::node_is>(kw<"is">) | as<ast::BinOp::node_precedes>(lit<"<<">) |
+      as<ast::BinOp::value_eq>(kw<"eq">) | as<ast::BinOp::value_ne>(kw<"ne">) |
+      as<ast::BinOp::value_lt>(kw<"lt">) | as<ast::BinOp::value_le>(kw<"le">) |
+      as<ast::BinOp::value_gt>(kw<"gt">) | as<ast::BinOp::value_ge>(kw<"ge">) |
+      as<ast::BinOp::eq>(lit<"=">) | as<ast::BinOp::ne>(lit<"!=">) |
+      as<ast::BinOp::le>(lit<"<=">) | as<ast::BinOp::lt>(lit<"<">) |
+      as<ast::BinOp::ge>(lit<">=">) | as<ast::BinOp::gt>(lit<">">) |
+      as<ast::BinOp::node_is>(kw<"is">) |
+      as<ast::BinOp::node_precedes>(lit<"<<">) |
       as<ast::BinOp::node_follows>(lit<">>">);
 
   // The binary levels, from union and intersection up to `or`; `to` and the
   // comparisons do not chain.
   struct OrExpr
       : infix<InstanceOfExpr, ast::BinaryExpr,
-              levels(left(as<ast::BinOp::intersect>(kw<"intersect">) | as<ast::BinOp::except>(kw<"except">)),
-                     left(as<ast::BinOp::union_>(lit<"|">) | as<ast::BinOp::union_>(kw<"union">)),
-                     left(as<ast::BinOp::mul>(lit<"*">) | as<ast::BinOp::div_>(kw<"div">) | as<ast::BinOp::idiv>(kw<"idiv">) |
+              levels(left(as<ast::BinOp::intersect>(kw<"intersect">) |
+                          as<ast::BinOp::except>(kw<"except">)),
+                     left(as<ast::BinOp::union_>(lit<"|">) |
+                          as<ast::BinOp::union_>(kw<"union">)),
+                     left(as<ast::BinOp::mul>(lit<"*">) |
+                          as<ast::BinOp::div_>(kw<"div">) |
+                          as<ast::BinOp::idiv>(kw<"idiv">) |
                           as<ast::BinOp::mod>(kw<"mod">)),
-                     left(as<ast::BinOp::add>(lit<"+">) | as<ast::BinOp::sub>(lit<"-">)),
+                     left(as<ast::BinOp::add>(lit<"+">) |
+                          as<ast::BinOp::sub>(lit<"-">)),
                      nonassoc(as<ast::BinOp::to>(kw<"to">)),
                      left(as<ast::BinOp::concat>(lit<"||">)),
-                     nonassoc(CompareOp),
-                     left(as<ast::BinOp::and_>(kw<"and">)),
+                     nonassoc(CompareOp), left(as<ast::BinOp::and_>(kw<"and">)),
                      left(as<ast::BinOp::or_>(kw<"or">)))> {};
 
   // ------------------------------------------------------------ flow control
@@ -514,8 +496,7 @@ struct Xpath : cursiv::GrammarSpec {
       : rule<create<ast::IfExpr>(
             kw<"if"> + lit<"("> + assign<&ast::IfExpr::cond>(ref<Expr>) +
             lit<")"> + kw<"then"> +
-            assign<&ast::IfExpr::thenBranch>(ref<ExprSingle>) +
-            kw<"else"> +
+            assign<&ast::IfExpr::thenBranch>(ref<ExprSingle>) + kw<"else"> +
             assign<&ast::IfExpr::elseBranch>(ref<ExprSingle>))> {};
 
   struct QuantifierBinding
@@ -526,43 +507,39 @@ struct Xpath : cursiv::GrammarSpec {
   struct QuantifiedExpr
       : rule<create<ast::QuantifiedExpr>(
             (flag<&ast::QuantifiedExpr::every>(kw<"every">) |
-             kw<"some">) +
-            append<&ast::QuantifiedExpr::bindings>(ref<QuantifierBinding>) +
-            many(lit<","> +
-                 append<&ast::QuantifiedExpr::bindings>(
-                     ref<QuantifierBinding>)) +
+             kw<"some">)+append<&ast::QuantifiedExpr::
+                                    bindings>(ref<QuantifierBinding>) +
+            many(lit<","> + append<&ast::QuantifiedExpr::bindings>(
+                                ref<QuantifierBinding>)) +
             kw<"satisfies"> +
             assign<&ast::QuantifiedExpr::predicate>(ref<ExprSingle>))> {};
 
   struct LetBinding
       : rule<create<ast::LetBinding>(
-            lit<"$"> + assign<&ast::LetBinding::name>(ref<EqName>) +
-            lit<":="> +
+            lit<"$"> + assign<&ast::LetBinding::name>(ref<EqName>) + lit<":="> +
             assign<&ast::LetBinding::value>(ref<ExprSingle>))> {};
   struct LetExpr
       : rule<create<ast::LetExpr>(
-            kw<"let"> + some(append<&ast::LetExpr::bindings>(ref<LetBinding>), lit<",">) +
-            kw<"return"> +
-            assign<&ast::LetExpr::result>(ref<ExprSingle>))> {};
+            kw<"let"> +
+            some(append<&ast::LetExpr::bindings>(ref<LetBinding>), lit<",">) +
+            kw<"return"> + assign<&ast::LetExpr::result>(ref<ExprSingle>))> {};
 
   struct ForBinding
       : rule<create<ast::ForBinding>(
-            lit<"$"> + assign<&ast::ForBinding::name>(ref<EqName>) +
-            kw<"in"> +
+            lit<"$"> + assign<&ast::ForBinding::name>(ref<EqName>) + kw<"in"> +
             assign<&ast::ForBinding::source>(ref<ExprSingle>))> {};
   struct ForExpr
       : rule<create<ast::ForExpr>(
-            kw<"for"> + some(append<&ast::ForExpr::bindings>(ref<ForBinding>), lit<",">) +
-            kw<"return"> +
-            assign<&ast::ForExpr::result>(ref<ExprSingle>))> {};
+            kw<"for"> +
+            some(append<&ast::ForExpr::bindings>(ref<ForBinding>), lit<",">) +
+            kw<"return"> + assign<&ast::ForExpr::result>(ref<ExprSingle>))> {};
 
-  struct ExprSingle
-      : rule<ref<ForExpr> | ref<LetExpr> | ref<QuantifiedExpr> |
-             ref<IfExpr> | ref<OrExpr>> {};
+  struct ExprSingle : rule<ref<ForExpr> | ref<LetExpr> | ref<QuantifiedExpr> |
+                           ref<IfExpr> | ref<OrExpr>> {};
 
   struct Expr
-      : rule<create<ast::SequenceExpr>(
-            some(append<&ast::SequenceExpr::items>(ref<ExprSingle>), lit<",">))> {};
+      : rule<create<ast::SequenceExpr>(some(
+            append<&ast::SequenceExpr::items>(ref<ExprSingle>), lit<",">))> {};
 
   // -------------------------------------------------------------- document
 

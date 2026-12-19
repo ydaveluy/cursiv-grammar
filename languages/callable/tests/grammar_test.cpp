@@ -9,11 +9,11 @@
 #include <string>
 #include <vector>
 
+#include "callable/CoreServices.hpp"
+#include "callable/ast.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "callable/CoreServices.hpp"
-#include "callable/ast.hpp"
 
 namespace {
 
@@ -24,15 +24,17 @@ int fail(const std::string& what) {
 
 std::string read(const std::filesystem::path& path) {
   std::ifstream file(path);
-  return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+  return {std::istreambuf_iterator<char>(file),
+          std::istreambuf_iterator<char>()};
 }
 
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      callable::CallableCoreServices, callable::CallableSharedCoreServices,
-      callable::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<callable::CallableCoreServices,
+                             callable::CallableSharedCoreServices,
+                             callable::install_core_module>();
 
   std::vector<std::filesystem::path> examples;
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
@@ -44,7 +46,8 @@ int main() {
 
   for (const std::filesystem::path& path : examples) {
     const std::string text = read(path);
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     // `recovered()` is set when the parser had to repair the input to keep
     // going: a clean document leaves it false.
     if (result.cst().recovered())

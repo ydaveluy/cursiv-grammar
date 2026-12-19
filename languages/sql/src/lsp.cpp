@@ -5,7 +5,6 @@
 #include "sqlite/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      sqlite::SqliteSharedServices>(
+  return cursiv::runLanguageServerMain<sqlite::SqliteSharedServices>(
       argc, argv, "sqlite-lsp", &sqlite::register_lsp_services);
 }

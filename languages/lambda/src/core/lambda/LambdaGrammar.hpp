@@ -17,10 +17,9 @@ struct Lambda : cursiv::GrammarSpec {
   struct Function;
   struct Application;
 
-  struct Expression
-      : rule<create<ast::Variable>(
-                 assign<&ast::Variable::name>(ref<VARIABLE>)) |
-             ref<Function> | ref<Application>> {};
+  struct Expression : rule<create<ast::Variable>(
+                               assign<&ast::Variable::name>(ref<VARIABLE>)) |
+                           ref<Function> | ref<Application>> {};
 
   struct Function
       : rule<lit<"λ"> + assign<&ast::Function::param>(ref<VARIABLE>) +
@@ -28,8 +27,7 @@ struct Lambda : cursiv::GrammarSpec {
 
   struct Application
       : rule<lit<"("> + assign<&ast::Application::func>(ref<Expression>) +
-             assign<&ast::Application::arg>(ref<Expression>) +
-             lit<")">> {};
+             assign<&ast::Application::arg>(ref<Expression>) + lit<")">> {};
 
   using entry = Expression;
   using ignored = WS;

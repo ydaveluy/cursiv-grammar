@@ -23,7 +23,8 @@ struct Pascal : cursiv::GrammarSpec {
   static constexpr auto identifier_text = [](std::string_view text) {
     return text.starts_with('&') ? text.substr(1) : text;
   };
-  // Core reserved words in the retained FPC profile; directives remain identifiers.
+  // Core reserved words in the retained FPC profile; directives remain
+  // identifiers.
   static constexpr auto Reserved =
       ikw<"and"> | ikw<"array"> | ikw<"asm"> | ikw<"begin"> | ikw<"case"> |
       ikw<"const"> | ikw<"div"> | ikw<"do"> | ikw<"downto"> | ikw<"else"> |
@@ -33,8 +34,8 @@ struct Pascal : cursiv::GrammarSpec {
       ikw<"program"> | ikw<"record"> | ikw<"repeat"> | ikw<"set"> | ikw<"shl"> |
       ikw<"shr"> | ikw<"then"> | ikw<"to"> | ikw<"type"> | ikw<"until"> |
       ikw<"var"> | ikw<"while"> | ikw<"with"> | ikw<"xor">;
-  struct IDENT : terminal<as<identifier_text>(
-      !Reserved + option(lit<"&">) + cr<"A-Za-z_"> + many(w))> {};
+  struct IDENT : terminal<as<identifier_text>(!Reserved + option(lit<"&">) +
+                                              cr<"A-Za-z_"> + many(w))> {};
   struct NUM_INT : terminal<(lit<"$"> + some(cr<"0-9a-fA-F">)) |
                             (lit<"%"> + some(cr<"01">)) |
                             (lit<"&"> + some(cr<"0-7">)) | some(d)> {};
@@ -88,26 +89,23 @@ struct Pascal : cursiv::GrammarSpec {
       : rule<assign<&ast::StringLit::spelling>(ref<STRING_LITERAL>)> {};
   struct NameExpr : rule<assign<&ast::NameExpr::name>(ref<IDENT>)> {};
   struct NilLit : rule<create<ast::NilLit> + ikw<"nil">> {};
-  struct ActualArg
-      : rule<assign<&ast::ActualArg::value>(ref<Expression>) +
-             many(lit<":"> +
-                  append<&ast::ActualArg::widths>(ref<Expression>))> {};
-  struct SetElement
-      : rule<assign<&ast::SetElement::low>(ref<Expression>) +
-             option(lit<".."> +
-                    assign<&ast::SetElement::high>(ref<Expression>))> {};
+  struct ActualArg : rule<assign<&ast::ActualArg::value>(ref<Expression>) +
+                          many(lit<":"> + append<&ast::ActualArg::widths>(
+                                              ref<Expression>))> {};
+  struct SetElement : rule<assign<&ast::SetElement::low>(ref<Expression>) +
+                           option(lit<".."> + assign<&ast::SetElement::high>(
+                                                  ref<Expression>))> {};
   struct SetLit
-      : rule<(lit<"["> | lit<"(.">)+many(append<&ast::SetLit::elements>(ref<SetElement>),
-                      lit<",">) +
+      : rule<(lit<"["> | lit<"(.">)+many(
+                 append<&ast::SetLit::elements>(ref<SetElement>), lit<",">) +
              (lit<"]"> | lit<".)">)> {};
   struct Postfix
-      : rule<(ref<NameExpr> | ref<NumberLit> | ref<StringLit> |
-              ref<NilLit> | ref<SetLit> |
-              (lit<"("> + ref<Expression> + lit<")">)) +
+      : rule<(ref<NameExpr> | ref<NumberLit> | ref<StringLit> | ref<NilLit> |
+              ref<SetLit> | (lit<"("> + ref<Expression> + lit<")">)) +
              many(nest<ast::CallExpr, &ast::CallExpr::callee>(
                       lit<"("> +
                       many(append<&ast::CallExpr::args>(ref<ActualArg>),
-                               lit<",">) +
+                           lit<",">) +
                       lit<")">) |
                   nest<ast::IndexExpr, &ast::IndexExpr::array>(
                       (lit<"["> | lit<"(.">)+some(
@@ -137,25 +135,23 @@ struct Pascal : cursiv::GrammarSpec {
              ikw<"end">> {};
   struct SimpleStatement
       : rule<create<ast::AssignStmt>(
-                 assign<&ast::AssignStmt::target>(ref<Expression>) +
-                 lit<":="> +
+                 assign<&ast::AssignStmt::target>(ref<Expression>) + lit<":="> +
                  assign<&ast::AssignStmt::value>(ref<Expression>)) |
              create<ast::ExprStmt>(
                  assign<&ast::ExprStmt::value>(ref<Expression>))> {};
   struct IfStmt
       : rule<ikw<"if"> + assign<&ast::IfStmt::cond>(ref<Expression>) +
-             ikw<"then"> +
-             assign<&ast::IfStmt::thenBranch>(ref<Statement>) +
-             option(commit(ikw<"else">, assign<&ast::IfStmt::elseBranch>(ref<Statement>)))> {};
+             ikw<"then"> + assign<&ast::IfStmt::thenBranch>(ref<Statement>) +
+             option(commit(ikw<"else">,
+                           assign<&ast::IfStmt::elseBranch>(ref<Statement>)))> {
+  };
   struct CaseArm
-      : rule<some(append<&ast::CaseArm::labels>(ref<SetElement>),
-                  lit<",">) +
+      : rule<some(append<&ast::CaseArm::labels>(ref<SetElement>), lit<",">) +
              lit<":"> + assign<&ast::CaseArm::body>(ref<Statement>)> {};
   struct CaseStmt
       : rule<ikw<"case"> + assign<&ast::CaseStmt::value>(ref<Expression>) +
              ikw<"of"> +
-             many(append<&ast::CaseStmt::arms>(ref<CaseArm>),
-                         lit<";">) +
+             many(append<&ast::CaseStmt::arms>(ref<CaseArm>), lit<";">) +
              option(lit<";">) +
              option(ikw<"else"> +
                     some(append<&ast::CaseStmt::elseBody>(ref<Statement>),
@@ -166,36 +162,30 @@ struct Pascal : cursiv::GrammarSpec {
              ikw<"do"> + assign<&ast::WhileStmt::body>(ref<Statement>)> {};
   struct RepeatStmt
       : rule<ikw<"repeat"> +
-             some(append<&ast::RepeatStmt::body>(ref<Statement>),
-                  lit<";">) +
-             ikw<"until"> +
-             assign<&ast::RepeatStmt::cond>(ref<Expression>)> {};
+             some(append<&ast::RepeatStmt::body>(ref<Statement>), lit<";">) +
+             ikw<"until"> + assign<&ast::RepeatStmt::cond>(ref<Expression>)> {};
   struct ForStmt
       : rule<ikw<"for"> + assign<&ast::ForStmt::variable>(ref<IDENT>) +
              ((lit<":="> + assign<&ast::ForStmt::from>(ref<Expression>) +
                (flag<&ast::ForStmt::downto>(ikw<"downto">) |
                 ikw<"to">)+assign<&ast::ForStmt::to>(ref<Expression>)) |
-              (ikw<"in"> +
-               assign<&ast::ForStmt::iterable>(ref<Expression>))) +
+              (ikw<"in"> + assign<&ast::ForStmt::iterable>(ref<Expression>))) +
              ikw<"do"> + assign<&ast::ForStmt::body>(ref<Statement>)> {};
   struct WithStmt
       : rule<ikw<"with"> +
-             some(append<&ast::WithStmt::records>(ref<Expression>),
-                  lit<",">) +
+             some(append<&ast::WithStmt::records>(ref<Expression>), lit<",">) +
              ikw<"do"> + assign<&ast::WithStmt::body>(ref<Statement>)> {};
   struct GotoStmt : rule<ikw<"goto"> + assign<&ast::GotoStmt::target>(
-                                               ref<NUM_INT> | ref<IDENT>)> {};
+                                           ref<NUM_INT> | ref<IDENT>)> {};
   struct UnlabelledStatement
-      : rule<ref<CompoundStmt> | ref<IfStmt> | ref<CaseStmt> |
-             ref<WhileStmt> | ref<RepeatStmt> | ref<ForStmt> |
-             ref<WithStmt> | ref<GotoStmt> | ref<SimpleStatement> |
-             create<ast::EmptyStmt>> {};
+      : rule<ref<CompoundStmt> | ref<IfStmt> | ref<CaseStmt> | ref<WhileStmt> |
+             ref<RepeatStmt> | ref<ForStmt> | ref<WithStmt> | ref<GotoStmt> |
+             ref<SimpleStatement> | create<ast::EmptyStmt>> {};
   struct Statement
       : rule<create<ast::LabeledStmt>(
                  assign<&ast::LabeledStmt::label>(ref<NUM_INT> | ref<IDENT>) +
                  lit<":"> +
-                 assign<&ast::LabeledStmt::body>(
-                     ref<UnlabelledStatement>)) |
+                 assign<&ast::LabeledStmt::body>(ref<UnlabelledStatement>)) |
              ref<UnlabelledStatement>> {};
 
   struct NamedType
@@ -209,11 +199,10 @@ struct Pascal : cursiv::GrammarSpec {
              assign<&ast::SubrangeType::high>(ref<Expression>)> {};
   struct StringType
       : rule<ikw<"string"> +
-             option(lit<"["> +
-                    assign<&ast::StringType::size>(ref<Expression>) +
+             option(lit<"["> + assign<&ast::StringType::size>(ref<Expression>) +
                     lit<"]">)> {};
-  struct SimpleType : rule<ref<SubrangeType> | ref<EnumType> |
-                               ref<StringType> | ref<NamedType>> {};
+  struct SimpleType : rule<ref<SubrangeType> | ref<EnumType> | ref<StringType> |
+                           ref<NamedType>> {};
   struct ArrayType
       : rule<option(flag<&ast::ArrayType::packed>(ikw<"packed">)) +
              ikw<"array"> +
@@ -240,8 +229,7 @@ struct Pascal : cursiv::GrammarSpec {
   struct VariantPart
       : rule<ikw<"case"> +
              option(assign<&ast::VariantPart::tagName>(ref<IDENT>) + lit<":">) +
-             assign<&ast::VariantPart::tagType>(ref<NamedType>) +
-             ikw<"of"> +
+             assign<&ast::VariantPart::tagType>(ref<NamedType>) + ikw<"of"> +
              some(append<&ast::VariantPart::cases>(ref<VariantCase>),
                   lit<";">)> {};
   struct RecordType
@@ -251,20 +239,17 @@ struct Pascal : cursiv::GrammarSpec {
                               &ast::RecordType::variant> +
              ikw<"end">> {};
   struct SetType
-      : rule<option(flag<&ast::SetType::packed>(ikw<"packed">)) +
-             ikw<"set"> + ikw<"of"> +
-             assign<&ast::SetType::base>(ref<SimpleType>)> {};
+      : rule<option(flag<&ast::SetType::packed>(ikw<"packed">)) + ikw<"set"> +
+             ikw<"of"> + assign<&ast::SetType::base>(ref<SimpleType>)> {};
   struct FileType
-      : rule<option(flag<&ast::FileType::packed>(ikw<"packed">)) +
-             ikw<"file"> +
-             option(ikw<"of"> +
-                    assign<&ast::FileType::component>(ref<Type>))> {};
+      : rule<option(flag<&ast::FileType::packed>(ikw<"packed">)) + ikw<"file"> +
+             option(ikw<"of"> + assign<&ast::FileType::component>(ref<Type>))> {
+  };
   struct PointerType
       : rule<lit<"^"> + assign<&ast::PointerType::target>(ref<Type>)> {};
   template <auto Member>
   static constexpr auto Params =
-      option(lit<"("> + many(append<Member>(ref<Param>), lit<";">) +
-             lit<")">);
+      option(lit<"("> + many(append<Member>(ref<Param>), lit<";">) + lit<")">);
   template <class T>
   static constexpr auto ProcHead =
       ikw<"procedure"> + assign<&T::name>(ref<IDENT>) + Params<&T::params>;
@@ -292,25 +277,24 @@ struct Pascal : cursiv::GrammarSpec {
                                                   ikw<"constref">)) +
                  some(append<&ast::Param::names>(ref<IDENT>), lit<",">) +
                  option(lit<":"> + assign<&ast::Param::type>(ref<Type>)) +
-                 option(lit<"="> + assign<&ast::Param::defaultValue>(
-                                       ref<Expression>)))> {};
+                 option(lit<"="> +
+                        assign<&ast::Param::defaultValue>(ref<Expression>)))> {
+  };
   struct Type
-      : rule<ref<SimpleType> | ref<RecordType> | ref<ArrayType> |
-             ref<SetType> | ref<FileType> | ref<PointerType> |
-             ref<ProcType>> {};
+      : rule<ref<SimpleType> | ref<RecordType> | ref<ArrayType> | ref<SetType> |
+             ref<FileType> | ref<PointerType> | ref<ProcType>> {};
 
   struct ConstDecl
       : rule<assign<&ast::ConstDecl::name>(ref<IDENT>) +
              option(lit<":"> + assign<&ast::ConstDecl::type>(ref<Type>)) +
              lit<"="> + assign<&ast::ConstDecl::value>(ref<Expression>)> {};
-  struct TypeDecl
-      : rule<assign<&ast::TypeDecl::name>(ref<IDENT>) + lit<"="> +
-             assign<&ast::TypeDecl::type>(ref<Type>)> {};
+  struct TypeDecl : rule<assign<&ast::TypeDecl::name>(ref<IDENT>) + lit<"="> +
+                         assign<&ast::TypeDecl::type>(ref<Type>)> {};
   struct VarDecl
       : rule<some(append<&ast::VarDecl::names>(ref<IDENT>), lit<",">) +
              lit<":"> + assign<&ast::VarDecl::type>(ref<Type>) +
-             option(lit<"="> +
-                    assign<&ast::VarDecl::value>(ref<Expression>))> {};
+             option(lit<"="> + assign<&ast::VarDecl::value>(ref<Expression>))> {
+  };
   struct LabelDecl
       : rule<ikw<"label"> +
              some(append<&ast::LabelDecl::labels>(ref<NUM_INT> | ref<IDENT>),
@@ -347,18 +331,18 @@ struct Pascal : cursiv::GrammarSpec {
   struct InterfaceFunc
       : rule<FuncHead<ast::FuncDecl> + lit<";"> + Directives<ast::FuncDecl>> {};
   template <auto Member>
-  static constexpr auto Declarations = many(
-      append<Member>(ref<LabelDecl> | ref<UsesDecl>) |
-      (ikw<"const"> + some(append<Member>(ref<ConstDecl>) + lit<";">)) |
-      (ikw<"type"> + some(append<Member>(ref<TypeDecl>) + lit<";">)) |
-      (ikw<"var"> + some(append<Member>(ref<VarDecl>) + lit<";">)));
+  static constexpr auto Declarations =
+      many(append<Member>(ref<LabelDecl> | ref<UsesDecl>) |
+           (ikw<"const"> + some(append<Member>(ref<ConstDecl>) + lit<";">)) |
+           (ikw<"type"> + some(append<Member>(ref<TypeDecl>) + lit<";">)) |
+           (ikw<"var"> + some(append<Member>(ref<VarDecl>) + lit<";">)));
   template <auto Member>
   static constexpr auto BodyDeclarations =
       many(Declarations<Member> +
            append<Member>(ref<ProcDecl> | ref<FuncDecl>)) +
       Declarations<Member>;
   struct Block : rule<BodyDeclarations<&ast::Block::decls> +
-                          assign<&ast::Block::body>(ref<CompoundStmt>)> {};
+                      assign<&ast::Block::body>(ref<CompoundStmt>)> {};
   struct Program
       : rule<option((ikw<"program"> |
                      flag<&ast::Program::library>(ikw<"library">)) +
@@ -381,10 +365,9 @@ struct Pascal : cursiv::GrammarSpec {
              ((ikw<"begin"> +
                some(append<&ast::Unit::initialization>(ref<Statement>),
                     lit<";">)) |
-              (option(
-                   ikw<"initialization"> +
-                   some(append<&ast::Unit::initialization>(ref<Statement>),
-                        lit<";">)) +
+              (option(ikw<"initialization"> +
+                      some(append<&ast::Unit::initialization>(ref<Statement>),
+                           lit<";">)) +
                option(ikw<"finalization"> +
                       some(append<&ast::Unit::finalization>(ref<Statement>),
                            lit<";">)))) +

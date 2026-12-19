@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "csv/CoreServices.hpp"
-#include "csv/validation/CsvValidator.hpp"
 #include "csv/generated/Csv/Module.hpp"
+#include "csv/validation/CsvValidator.hpp"
 
 namespace csv {
 

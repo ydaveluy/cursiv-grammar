@@ -5,7 +5,6 @@
 #include "muddb/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      muddb::MuddbSharedServices>(
+  return cursiv::runLanguageServerMain<muddb::MuddbSharedServices>(
       argc, argv, "muddb-lsp", &muddb::register_lsp_services);
 }

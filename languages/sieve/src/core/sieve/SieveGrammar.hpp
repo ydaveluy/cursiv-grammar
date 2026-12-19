@@ -27,8 +27,7 @@ struct Sieve : cursiv::GrammarSpec {
   struct Tag : rule<assign<&ast::Tag::text>(ref<TAG>)> {};
   struct StringList
       : rule<lit<"["> +
-             many(append<&ast::StringList::strings>(ref<String>),
-                  lit<",">) +
+             many(append<&ast::StringList::strings>(ref<String>), lit<",">) +
              lit<"]">> {};
   struct Test;
   static constexpr auto argument =
@@ -36,26 +35,23 @@ struct Sieve : cursiv::GrammarSpec {
   static constexpr auto trailing_tests =
       append<&ast::Arguments::tests>(ref<Test>) |
       flag<&ast::Arguments::test_list>(
-          lit<"("> +
-          many(append<&ast::Arguments::tests>(ref<Test>), lit<",">) +
+          lit<"("> + many(append<&ast::Arguments::tests>(ref<Test>), lit<",">) +
           lit<")">);
   struct Arguments : rule<create<ast::Arguments> +
-                              many(append<&ast::Arguments::items>(argument)) +
-                              option(trailing_tests)> {};
+                          many(append<&ast::Arguments::items>(argument)) +
+                          option(trailing_tests)> {};
   struct Test : rule<assign<&ast::Test::name>(ref<IDENTIFIER>) +
-                         assign<&ast::Test::arguments>(ref<Arguments>)> {};
+                     assign<&ast::Test::arguments>(ref<Arguments>)> {};
   struct Command
       : rule<assign<&ast::Command::name>(ref<IDENTIFIER>) +
              assign<&ast::Command::arguments>(ref<Arguments>) +
              (lit<";"> |
               flag<&ast::Command::has_block>(
-                  lit<"{"> +
-                  many(append<&ast::Command::body>(ref<Command>)) +
+                  lit<"{"> + many(append<&ast::Command::body>(ref<Command>)) +
                   lit<"}">))> {};
-  struct Script
-      : rule<create<ast::Script> +
-             many(append<&ast::Script::commands>(ref<Command>))> {};
+  struct Script : rule<create<ast::Script> +
+                       many(append<&ast::Script::commands>(ref<Command>))> {};
   using entry = Script;
   using ignored = list<WS, LINECOMMENT, BLOCKCOMMENT>;
 };
-} // namespace sieve
+}  // namespace sieve

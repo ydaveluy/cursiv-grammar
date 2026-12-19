@@ -10,11 +10,11 @@
 #include <string>
 #include <vector>
 
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "cursiv/ValidationHelper.hpp"
-#include "cursiv/ValidationResult.hpp"
 #include "fen/CoreServices.hpp"
 #include "fen/ast.hpp"
 
@@ -30,11 +30,10 @@ int main() {
   if (!code_audit::run()) return 1;
   {
     const auto audit_language =
-        cursiv::createLanguage<fen::FenCoreServices,
-                                fen::FenSharedCoreServices,
-                                fen::install_core_module>();
-    const auto audit_result =
-        audit_language.language.parser->parse("8/8/8/8/8/8/8/8 w KK - 0 1");
+        cursiv::createLanguage<fen::FenCoreServices, fen::FenSharedCoreServices,
+                               fen::install_core_module>();
+    const auto audit_result = audit_language.language.parser->parse(
+        "8/8/8/8/8/8/8/8 w KK - 0 1", cursiv::kNoCancel);
     if (!audit_result.accepted || audit_result.cst().recovered() ||
         !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
       std::fprintf(stderr, "audit regression: clean parse expected\n");
@@ -50,15 +49,18 @@ int main() {
   }
 
   {
-    const auto language = cursiv::createLanguage<fen::FenCoreServices,
-        fen::FenSharedCoreServices, fen::install_core_module>();
-    const auto parsed = language.language.parser->parse("8/8/8/8/8/8/8/8 w - - +0 -0");
+    const auto language =
+        cursiv::createLanguage<fen::FenCoreServices, fen::FenSharedCoreServices,
+                               fen::install_core_module>();
+    const auto parsed = language.language.parser->parse(
+        "8/8/8/8/8/8/8/8 w - - +0 -0", cursiv::kNoCancel);
     const auto* value = parsed.valueAs<fen::ast::Fen>();
-    const auto checked = cursiv::test::validationHelper(language.language,
-        "8/8/8/8/8/8/8/8 w - - +0 -0");
-    if (!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty() ||
-        !value || value->halfmoveClock != "+0" || value->fullmoveClock != "-0" ||
-        !checked.diagnostics.empty()) return 1;
+    const auto checked = cursiv::test::validationHelper(
+        language.language, "8/8/8/8/8/8/8/8 w - - +0 -0");
+    if (!parsed.accepted || parsed.cst().recovered() ||
+        !parsed.diagnostics.empty() || !value || value->halfmoveClock != "+0" ||
+        value->fullmoveClock != "-0" || !checked.diagnostics.empty())
+      return 1;
   }
 
   std::vector<std::filesystem::path> examples;
@@ -75,7 +77,7 @@ int main() {
   // The whole language in one call: the defaults, then `install_core_module`.
   const auto language =
       cursiv::createLanguage<fen::FenCoreServices, fen::FenSharedCoreServices,
-                              fen::install_core_module>();
+                             fen::install_core_module>();
 
   int failures = 0;
   for (const std::filesystem::path& example : examples) {
@@ -89,7 +91,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     // `recovered()` is set when the parser had to repair the input to keep
     // going: a clean document leaves it false.
     if (result.cst().recovered()) {

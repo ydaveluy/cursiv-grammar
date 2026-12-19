@@ -103,19 +103,11 @@ void LangiumValidator::checkRegexToken(const ast::RegexToken& n,
 }
 void register_validation_checks(LangiumCoreServices& services) {
   services.validator = std::make_unique<const LangiumValidator>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-           &LangiumValidator::checkKeyword>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &LangiumValidator::checkCharacterRange>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &LangiumValidator::checkParserRule>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &LangiumValidator::checkTerminalRule>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &LangiumValidator::checkUnorderedGroup>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &LangiumValidator::checkRegexToken>(*services.validator)});
+  services.validationRegistry->registerChecks<
+      &LangiumValidator::checkKeyword, &LangiumValidator::checkCharacterRange,
+      &LangiumValidator::checkParserRule, &LangiumValidator::checkTerminalRule,
+      &LangiumValidator::checkUnorderedGroup,
+      &LangiumValidator::checkRegexToken>(*services.validator);
 }
 
 }  // namespace langium

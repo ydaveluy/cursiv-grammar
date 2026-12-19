@@ -41,10 +41,10 @@ int main() {
   {
     const auto audit_language =
         cursiv::createLanguage<langium::LangiumCoreServices,
-                                langium::LangiumSharedCoreServices,
-                                langium::install_core_module>();
+                               langium::LangiumSharedCoreServices,
+                               langium::install_core_module>();
     const auto audit_result = audit_language.language.parser->parse(
-        "grammar Test\nentry Model: =>\"a\" ->\"b\";\n");
+        "grammar Test\nentry Model: =>\"a\" ->\"b\";\n", cursiv::kNoCancel);
     if (!audit_result.accepted || audit_result.cst().recovered() ||
         !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
       std::fprintf(stderr, "audit regression: clean parse expected\n");
@@ -61,29 +61,43 @@ int main() {
 
   const auto language =
       cursiv::createLanguage<langium::LangiumCoreServices,
-                              langium::LangiumSharedCoreServices,
-                              langium::install_core_module>();
+                             langium::LangiumSharedCoreServices,
+                             langium::install_core_module>();
 
   for (const auto source : {"grammar grammar", "type string=number", "R: true;",
                             "R<true>: 'x';", "interface I{EOF:string;}",
                             "R: \"a\\\nb\";", "terminal R: /a\\\nb/;"}) {
-    const auto result = language.language.parser->parse(source);
-    if (result.accepted && !result.cst().recovered() && result.diagnostics.empty())
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    if (result.accepted && !result.cst().recovered() &&
+        result.diagnostics.empty())
       return fail("native reserved word or escaped-newline form accepted");
   }
   {
     const auto result = language.language.parser->parse(
-        "grammar ^grammar type X=string; interface I{entry:string;} R<a>: <true> 'x';");
+        "grammar ^grammar type X=string; interface I{entry:string;} R<a>: "
+        "<true> 'x';",
+        cursiv::kNoCancel);
     const auto* g = result.valueAs<langium::ast::Grammar>();
-    const auto* type = g && g->types.size() == 1
-        ? cursiv::ast_cast<langium::ast::SimpleType>(g->types[0]->type) : nullptr;
-    const auto* rule = g && g->rules.size() == 1
-        ? cursiv::ast_cast<langium::ast::ParserRule>(g->rules[0]) : nullptr;
-    const auto* group = rule ? cursiv::ast_cast<langium::ast::Group>(rule->definition) : nullptr;
-    const auto* condition = group ? cursiv::ast_cast<langium::ast::BooleanLiteral>(group->guardCondition) : nullptr;
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty() ||
-        !g || g->name != "grammar" || !type || type->primitiveType != "string" ||
-        !type->typeRef.empty() || !condition || !condition->value)
+    const auto* type =
+        g && g->types.size() == 1
+            ? cursiv::ast_cast<langium::ast::SimpleType>(g->types[0]->type)
+            : nullptr;
+    const auto* rule =
+        g && g->rules.size() == 1
+            ? cursiv::ast_cast<langium::ast::ParserRule>(g->rules[0])
+            : nullptr;
+    const auto* group =
+        rule ? cursiv::ast_cast<langium::ast::Group>(rule->definition)
+             : nullptr;
+    const auto* condition =
+        group ? cursiv::ast_cast<langium::ast::BooleanLiteral>(
+                    group->guardCondition)
+              : nullptr;
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty() || !g || g->name != "grammar" || !type ||
+        type->primitiveType != "string" || !type->typeRef.empty() ||
+        !condition || !condition->value)
       return fail("native primitive/Boolean/escaped-name AST was lost");
   }
   for (const char* const name : kExamples) {
@@ -92,7 +106,8 @@ int main() {
     if (text.empty())
       return fail((std::string(name) + ": empty or unreadable").c_str());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail((std::string(name) + ": does not parse clean").c_str());
     if (!result.diagnostics.empty())
@@ -116,7 +131,8 @@ int main() {
     const std::string text =
         read_file(std::string(CURSIV_TEST_DIR) + "/features.langium");
     if (text.empty()) return fail("features.langium: empty or unreadable");
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail("features.langium: does not parse clean");
     if (!result.diagnostics.empty())
@@ -130,7 +146,8 @@ int main() {
   // sql.langium, read back field by field.
   const std::string sqlText =
       read_file(std::string(CURSIV_EXAMPLE_DIR) + "/sql.langium");
-  const cursiv::ParseResult result = language.language.parser->parse(sqlText);
+  const cursiv::ParseResult result =
+      language.language.parser->parse(sqlText, cursiv::kNoCancel);
   const auto& sql = *static_cast<const langium::ast::Grammar*>(result.value);
   if (sql.name != "Sql") return fail("sql.langium: wrong grammar name");
 
@@ -166,7 +183,8 @@ int main() {
     const std::string text =
         "grammar T\ninterface X {\n a: number = 3.14\n b?: string\n}\n"
         "entry R:\n 'x'\n;\n";
-    const cursiv::ParseResult r = language.language.parser->parse(text);
+    const cursiv::ParseResult r =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (r.cst().recovered() || !r.diagnostics.empty())
       return fail("inline interface: does not parse clean");
     const auto& g = *static_cast<const langium::ast::Grammar*>(r.value);
@@ -205,7 +223,8 @@ int main() {
       return p != nullptr && p->parameter == name;
     };
     const std::string chainText = "entry Model: <a & b & c> 'x';";
-    const auto chainResult = language.language.parser->parse(chainText);
+    const auto chainResult =
+        language.language.parser->parse(chainText, cursiv::kNoCancel);
     const auto* chain = cursiv::ast_cast<langium::ast::Conjunction>(
         guard_condition(chainResult));
     if (!chain || !param_named(chain->right, "c"))
@@ -216,7 +235,8 @@ int main() {
         !param_named(chainLeft->right, "b"))
       return fail("guard 'a & b & c': middle operand lost");
     const std::string mixText = "entry Model: <a & b | c> 'x';";
-    const auto mixResult = language.language.parser->parse(mixText);
+    const auto mixResult =
+        language.language.parser->parse(mixText, cursiv::kNoCancel);
     const auto* mix =
         cursiv::ast_cast<langium::ast::Disjunction>(guard_condition(mixResult));
     if (!mix || !param_named(mix->right, "c") ||

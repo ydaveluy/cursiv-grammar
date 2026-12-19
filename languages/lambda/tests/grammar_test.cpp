@@ -22,14 +22,14 @@ void fail(const std::filesystem::path& file, const char* what) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      lambda::LambdaCoreServices, lambda::LambdaSharedCoreServices,
-      lambda::install_core_module>();
+  const auto language = cursiv::createLanguage<lambda::LambdaCoreServices,
+                                               lambda::LambdaSharedCoreServices,
+                                               lambda::install_core_module>();
 
   int total = 0;
   int failures = 0;
   for (const auto& entry :
-      std::filesystem::directory_iterator(CURSIV_EXAMPLE_DIR)) {
+       std::filesystem::directory_iterator(CURSIV_EXAMPLE_DIR)) {
     if (!entry.is_regular_file()) continue;
     ++total;
     const std::filesystem::path path = entry.path();
@@ -44,7 +44,8 @@ int main() {
 
     // `recovered()` is set when the parser had to repair the input to keep
     // going: a clean document leaves it false.
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) {
       fail(path, "the parse was recovered");
       ++failures;
@@ -54,17 +55,21 @@ int main() {
     // The root is one of Variable, Function or Application -- whichever the
     // top-level term is -- so the test asks the family, not the exact class.
     const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        !root->type->derivesFrom(&cursiv::kAstTypeTag<lambda::ast::Expression>)) {
+    if (root == nullptr || !root->type->derivesFrom(
+                               &cursiv::kAstTypeTag<lambda::ast::Expression>)) {
       fail(path, "the parse built no Expression");
       ++failures;
     }
   }
 
   for (const char* invalid : {"a\v", "a\f", "(a b) extra"}) {
-    const auto result = language.language.parser->parse(invalid);
-    if (result.accepted && !result.cst().recovered() && result.diagnostics.empty()) {
-      std::fprintf(stderr, "lambda: native whitespace or trailing-text restriction lost\n");
+    const auto result =
+        language.language.parser->parse(invalid, cursiv::kNoCancel);
+    if (result.accepted && !result.cst().recovered() &&
+        result.diagnostics.empty()) {
+      std::fprintf(
+          stderr,
+          "lambda: native whitespace or trailing-text restriction lost\n");
       return 1;
     }
   }

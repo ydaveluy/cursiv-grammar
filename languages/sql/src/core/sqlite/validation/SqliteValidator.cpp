@@ -52,12 +52,8 @@ void SqliteValidator::checkJoin(const ast::JoinStep& n,
 }
 void register_validation_checks(SqliteCoreServices& services) {
   services.validator = std::make_unique<const SqliteValidator>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-           &SqliteValidator::checkBlob>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &SqliteValidator::checkBind>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &SqliteValidator::checkJoin>(*services.validator)});
+  services.validationRegistry
+      ->registerChecks<&SqliteValidator::checkBlob, &SqliteValidator::checkBind,
+                       &SqliteValidator::checkJoin>(*services.validator);
 }
 }  // namespace sqlite

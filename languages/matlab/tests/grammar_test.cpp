@@ -10,31 +10,31 @@
 #include <string_view>
 #include <vector>
 
+#include "cell_cases.hpp"
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "cursiv/Check.hpp"
+#include "function_handle_cases.hpp"
 #include "matlab/ast.hpp"
 #include "matlab/generated/Matlab/Module.hpp"
-#include "function_handle_cases.hpp"
-#include "cell_cases.hpp"
-#include "row_sign_cases.hpp"
 #include "row_call_cases.hpp"
+#include "row_sign_cases.hpp"
 
 namespace {
 
 namespace ast = matlab::ast;
 namespace fs = std::filesystem;
 
-const cursiv::Parser &engine() {
+const cursiv::Parser& engine() {
   static const std::unique_ptr<cursiv::Parser> p =
       matlab::generated::Matlab::createParser();
   return *p;
 }
 
-const cursiv::AstReflection &reflection() {
+const cursiv::AstReflection& reflection() {
   static const std::unique_ptr<cursiv::AstReflection> r =
       matlab::generated::Matlab::createAstReflection();
   return *r;
@@ -43,18 +43,19 @@ const cursiv::AstReflection &reflection() {
 // The membership probe: the engine repairs by default, and what this suite
 // pins is what the grammar refuses.
 bool accepts(std::string_view text) {
-  const cursiv::ParseResult r = engine().parse(text);
+  const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   return r.accepted && !r.cst().recovered();
 }
 
-template <class T> T *as(cursiv::AstNode *n) {
+template <class T>
+T* as(cursiv::AstNode* n) {
   return (n != nullptr && reflection().isInstance(*n, &cursiv::kAstTypeTag<T>))
-             ? static_cast<T *>(n)
+             ? static_cast<T*>(n)
              : nullptr;
 }
 
 cursiv::ParseResult build(std::string_view text) {
-  cursiv::ParseResult r = engine().parse(text);
+  cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   CHECK(r.accepted);
   return r;
 }
@@ -64,8 +65,8 @@ void accepted_texts() {
   CHECK(accepts("x = 1;\n"));
   CHECK(accepts("x = 1,\n"));
   CHECK(accepts("1 + 2\n"));
-  CHECK(accepts("\n")); // a bare separator is a valid, empty statement
-  CHECK(accepts(""));   // statement_list is optional
+  CHECK(accepts("\n"));  // a bare separator is a valid, empty statement
+  CHECK(accepts(""));    // statement_list is optional
   // Literals.
   CHECK(accepts("x = 1.5\n"));
   CHECK(accepts("x = 1.5e10\n"));
@@ -121,13 +122,13 @@ void accepted_texts() {
 }
 
 void refused_texts() {
-  CHECK(!accepts("x = \n")); // no right-hand side
+  CHECK(!accepts("x = \n"));  // no right-hand side
   // A line break right after the header is itself a valid (empty) body
   // statement, so an empty-looking body needs no separator at all to fail.
   CHECK(!accepts("if a end\n"));
   CHECK(!accepts("while a end\n"));
-  CHECK(!accepts("x = (1\n")); // unbalanced parenthesis
-  CHECK(accepts("x()\n"));     // native zero-argument function call
+  CHECK(!accepts("x = (1\n"));  // unbalanced parenthesis
+  CHECK(accepts("x()\n"));      // native zero-argument function call
   CHECK(!accepts("x = 'unterminated\n"));
   CHECK(accepts("x = .5\n"));  // native fractional literal
 }
@@ -135,21 +136,21 @@ void refused_texts() {
 void operator_precedence() {
   // `1 + 2 * 3` is `1 + (2 * 3)`: multiplicative is the tighter level.
   cursiv::ParseResult r = build("x = 1 + 2 * 3\n");
-  ast::AssignStmt *const assign =
+  ast::AssignStmt* const assign =
       as<ast::AssignStmt>(r.valueAs<ast::File>()->statements[0]);
   CHECK(assign != nullptr);
-  ast::BinaryExpr *const add =
+  ast::BinaryExpr* const add =
       assign != nullptr ? as<ast::BinaryExpr>(assign->value) : nullptr;
   CHECK(add != nullptr && add->op == ast::Operator::add);
-  ast::BinaryExpr *const mul =
+  ast::BinaryExpr* const mul =
       add != nullptr ? as<ast::BinaryExpr>(add->right) : nullptr;
   CHECK(mul != nullptr && mul->op == ast::Operator::multiply);
 
   // A left level folds left: `1 - 2 - 3` is `(1 - 2) - 3`.
   cursiv::ParseResult l = build("x = 1 - 2 - 3\n");
-  ast::AssignStmt *const la =
+  ast::AssignStmt* const la =
       as<ast::AssignStmt>(l.valueAs<ast::File>()->statements[0]);
-  ast::BinaryExpr *const outer =
+  ast::BinaryExpr* const outer =
       la != nullptr ? as<ast::BinaryExpr>(la->value) : nullptr;
   CHECK(outer != nullptr && outer->op == ast::Operator::subtract &&
         as<ast::BinaryExpr>(outer->left) != nullptr &&
@@ -157,9 +158,9 @@ void operator_precedence() {
 
   // The range operator binds looser than addition: `1:2+3` is `1:(2+3)`.
   cursiv::ParseResult ra = build("x = 1:2+3\n");
-  ast::AssignStmt *const rassign =
+  ast::AssignStmt* const rassign =
       as<ast::AssignStmt>(ra.valueAs<ast::File>()->statements[0]);
-  ast::BinaryExpr *const range =
+  ast::BinaryExpr* const range =
       rassign != nullptr ? as<ast::BinaryExpr>(rassign->value) : nullptr;
   CHECK(range != nullptr && range->op == ast::Operator::range);
   CHECK(range != nullptr && as<ast::BinaryExpr>(range->right) != nullptr);
@@ -167,52 +168,51 @@ void operator_precedence() {
   // Power binds tighter than multiplication: `2 + 3 * 2 ^ 2` is
   // `2 + (3 * (2 ^ 2))`.
   cursiv::ParseResult p = build("x = 2 + 3 * 2 ^ 2\n");
-  ast::AssignStmt *const pAssign =
+  ast::AssignStmt* const pAssign =
       as<ast::AssignStmt>(p.valueAs<ast::File>()->statements[0]);
-  ast::BinaryExpr *const pAdd =
+  ast::BinaryExpr* const pAdd =
       pAssign != nullptr ? as<ast::BinaryExpr>(pAssign->value) : nullptr;
   CHECK(pAdd != nullptr && pAdd->op == ast::Operator::add);
-  ast::BinaryExpr *const pMul =
+  ast::BinaryExpr* const pMul =
       pAdd != nullptr ? as<ast::BinaryExpr>(pAdd->right) : nullptr;
   CHECK(pMul != nullptr && pMul->op == ast::Operator::multiply);
-  ast::BinaryExpr *const pPow =
+  ast::BinaryExpr* const pPow =
       pMul != nullptr ? as<ast::BinaryExpr>(pMul->right) : nullptr;
   CHECK(pPow != nullptr && pPow->op == ast::Operator::power);
 
   // Colon binds tighter than a relational operator: `a < 1:5` is
   // `a < (1:5)`, never `(a < 1):5`.
   cursiv::ParseResult c = build("x = a < 1:5\n");
-  ast::AssignStmt *const cAssign =
+  ast::AssignStmt* const cAssign =
       as<ast::AssignStmt>(c.valueAs<ast::File>()->statements[0]);
-  ast::BinaryExpr *const cLess =
+  ast::BinaryExpr* const cLess =
       cAssign != nullptr ? as<ast::BinaryExpr>(cAssign->value) : nullptr;
   CHECK(cLess != nullptr && cLess->op == ast::Operator::less);
-  ast::BinaryExpr *const cRange =
+  ast::BinaryExpr* const cRange =
       cLess != nullptr ? as<ast::BinaryExpr>(cLess->right) : nullptr;
   CHECK(cRange != nullptr && cRange->op == ast::Operator::range);
 
   // Relational and equality operators are one precedence tier, so they fold
   // left like any other same-tier run: `1 == 2 < 3` is `(1 == 2) < 3`.
   cursiv::ParseResult e = build("x = 1 == 2 < 3\n");
-  ast::AssignStmt *const eAssign =
+  ast::AssignStmt* const eAssign =
       as<ast::AssignStmt>(e.valueAs<ast::File>()->statements[0]);
-  ast::BinaryExpr *const eLess =
+  ast::BinaryExpr* const eLess =
       eAssign != nullptr ? as<ast::BinaryExpr>(eAssign->value) : nullptr;
   CHECK(eLess != nullptr && eLess->op == ast::Operator::less);
-  ast::BinaryExpr *const eEqual =
+  ast::BinaryExpr* const eEqual =
       eLess != nullptr ? as<ast::BinaryExpr>(eLess->left) : nullptr;
   CHECK(eEqual != nullptr && eEqual->op == ast::Operator::equal);
 }
 
 void index_args_and_colon() {
   cursiv::ParseResult r = build("y = x(1:2, :)\n");
-  ast::AssignStmt *const assign =
+  ast::AssignStmt* const assign =
       as<ast::AssignStmt>(r.valueAs<ast::File>()->statements[0]);
-  ast::IndexExpr *const idx =
+  ast::IndexExpr* const idx =
       assign != nullptr ? as<ast::IndexExpr>(assign->value) : nullptr;
   CHECK(idx != nullptr && idx->name == "x" && idx->args.size() == 2);
-  if (idx == nullptr || idx->args.size() != 2)
-    return;
+  if (idx == nullptr || idx->args.size() != 2) return;
   CHECK(!idx->args[0]->all && idx->args[0]->value != nullptr);
   CHECK(idx->args[1]->all && idx->args[1]->value == nullptr);
 }
@@ -221,8 +221,8 @@ void signed_matrix_columns() {
   // MathWorks' squarebrackets and creating-and-concatenating-matrices
   // examples retain a signed last column; it is not binary subtraction.
   struct Case {
-    const char *source;
-    const char *target;
+    const char* source;
+    const char* target;
     std::vector<std::vector<int>> rows;
   };
   const Case cases[] = {
@@ -230,36 +230,38 @@ void signed_matrix_columns() {
       {"A = [12 62 93 -8];\n", "A", {{12, 62, 93, -8}}},
       {"A = [12 62; 93 -8];\n", "A", {{12, 62}, {93, -8}}},
   };
-  for (const auto &test : cases) {
-    cursiv::ParseResult result = engine().parse(test.source);
-    const auto *file = result.valueAs<ast::File>();
+  for (const auto& test : cases) {
+    cursiv::ParseResult result = engine().parse(test.source, cursiv::kNoCancel);
+    const auto* file = result.valueAs<ast::File>();
     CHECK(result.accepted && !result.cst().recovered() &&
           result.diagnostics.empty() && file);
-    const auto *assignment = file && !file->statements.empty()
-        ? as<ast::AssignStmt>(file->statements[0]) : nullptr;
-    const auto *target = assignment ? as<ast::Ident>(assignment->target) : nullptr;
-    const auto *matrix = assignment ? as<ast::ArrayLit>(assignment->value) : nullptr;
+    const auto* assignment = file && !file->statements.empty()
+                                 ? as<ast::AssignStmt>(file->statements[0])
+                                 : nullptr;
+    const auto* target =
+        assignment ? as<ast::Ident>(assignment->target) : nullptr;
+    const auto* matrix =
+        assignment ? as<ast::ArrayLit>(assignment->value) : nullptr;
     CHECK(target && target->name == test.target);
     CHECK(matrix && matrix->rows.size() == test.rows.size());
-    if (!matrix || matrix->rows.size() != test.rows.size())
-      continue;
+    if (!matrix || matrix->rows.size() != test.rows.size()) continue;
     for (std::size_t rowIndex = 0; rowIndex < test.rows.size(); ++rowIndex) {
-      const auto *row = matrix->rows[rowIndex];
-      const auto &expected = test.rows[rowIndex];
+      const auto* row = matrix->rows[rowIndex];
+      const auto& expected = test.rows[rowIndex];
       if (!row || row->elements.size() != expected.size())
         std::fprintf(stderr,
-                     "matlab signed matrix row %zu: expected %zu columns, got %zu; source=%s",
+                     "matlab signed matrix row %zu: expected %zu columns, got "
+                     "%zu; source=%s",
                      rowIndex, expected.size(), row ? row->elements.size() : 0,
                      test.source);
       CHECK(row && row->elements.size() == expected.size());
-      if (!row || row->elements.size() != expected.size())
-        continue;
+      if (!row || row->elements.size() != expected.size()) continue;
       for (std::size_t column = 0; column < expected.size(); ++column) {
         const int value = expected[column];
-        const auto *unary = as<ast::UnaryExpr>(row->elements[column]);
-        const auto *number = value < 0
-            ? (unary ? as<ast::NumberLit>(unary->operand) : nullptr)
-            : as<ast::NumberLit>(row->elements[column]);
+        const auto* unary = as<ast::UnaryExpr>(row->elements[column]);
+        const auto* number =
+            value < 0 ? (unary ? as<ast::NumberLit>(unary->operand) : nullptr)
+                      : as<ast::NumberLit>(row->elements[column]);
         CHECK(value >= 0 || (unary && unary->op == "-"));
         CHECK(number && !number->imaginary &&
               number->value == (value < 0 ? -value : value));
@@ -274,13 +276,13 @@ void signed_matrix_columns() {
 void if_elseif_else_shape() {
   cursiv::ParseResult r =
       build("if a b = 1; elseif c d = 2; elseif e f = 3; else g = 4; end\n");
-  ast::IfStmt *const ifs =
+  ast::IfStmt* const ifs =
       as<ast::IfStmt>(r.valueAs<ast::File>()->statements[0]);
   CHECK(ifs != nullptr && ifs->thenBody.size() == 1 &&
         ifs->elseIfs.size() == 2 && ifs->elseBody.size() == 1);
 }
 
-std::string load_example(const fs::path &path) {
+std::string load_example(const fs::path& path) {
   return cursiv::test::readFile(path.string());
 }
 
@@ -290,15 +292,14 @@ std::string load_example(const fs::path &path) {
 // checked on its own.
 void corpus() {
   std::size_t seen = 0;
-  for (const fs::path &dir :
+  for (const fs::path& dir :
        {fs::path(CURSIV_EXAMPLE_DIR) / "example", fs::path(CURSIV_TEST_DIR)}) {
-    for (const fs::directory_entry &entry : fs::directory_iterator(dir)) {
-      if (entry.path().extension() != ".matlab")
-        continue;
+    for (const fs::directory_entry& entry : fs::directory_iterator(dir)) {
+      if (entry.path().extension() != ".matlab") continue;
       ++seen;
       const std::string src = load_example(entry.path());
       CHECK(!src.empty());
-      const cursiv::ParseResult r = engine().parse(src);
+      const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
       if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty()) {
         std::printf("FAIL %s did not parse clean\n",
                     entry.path().filename().string().c_str());
@@ -319,31 +320,29 @@ void field_values_from_control_flow() {
   const std::string src = load_example(path);
   CHECK(!src.empty());
   const cursiv::ParseResult r = build(src);
-  ast::File *const file = r.valueAs<ast::File>();
+  ast::File* const file = r.valueAs<ast::File>();
   CHECK(file != nullptr);
-  if (file == nullptr)
-    return;
+  if (file == nullptr) return;
 
-  ast::GlobalStmt *const g = as<ast::GlobalStmt>(file->statements[0]);
+  ast::GlobalStmt* const g = as<ast::GlobalStmt>(file->statements[0]);
   CHECK(g != nullptr && g->names.size() == 3 && g->names[0] == "a" &&
         g->names[1] == "b" && g->names[2] == "c");
 
-  ast::ClearStmt *const c = as<ast::ClearStmt>(file->statements[1]);
+  ast::ClearStmt* const c = as<ast::ClearStmt>(file->statements[1]);
   CHECK(c != nullptr && c->names.size() == 2 && c->names[0] == "x" &&
         c->names[1] == "y");
 
   // The first `for`: the classic header, no parentheses.
-  ast::ForStmt *forStmt = nullptr;
-  for (ast::Statement *s : file->statements) {
+  ast::ForStmt* forStmt = nullptr;
+  for (ast::Statement* s : file->statements) {
     forStmt = as<ast::ForStmt>(s);
-    if (forStmt != nullptr)
-      break;
+    if (forStmt != nullptr) break;
   }
   CHECK(forStmt != nullptr && forStmt->var == "i");
   CHECK(forStmt != nullptr && as<ast::BinaryExpr>(forStmt->range) != nullptr);
 }
 
-} // namespace
+}  // namespace
 
 int main() {
   CHECK(matlab_handles_cases::run(engine(), reflection()));
@@ -351,12 +350,12 @@ int main() {
   CHECK(matlab_row_sign_cases::run(engine(), reflection()));
   CHECK(matlab_row_call_cases::run(engine(), reflection()));
   {
-    const auto result =
-        engine().parse("x = [1,2;3,4]\ny = [5 6\n7 8]\nt = x'\n");
+    const auto result = engine().parse(
+        "x = [1,2;3,4]\ny = [5 6\n7 8]\nt = x'\n", cursiv::kNoCancel);
     CHECK(result.accepted && !result.cst().recovered());
     int matrices = 0;
-    for (const auto *node : result.nodes())
-      if (const auto *a = cursiv::ast_cast<ast::ArrayLit>(node)) {
+    for (const auto* node : result.nodes())
+      if (const auto* a = cursiv::ast_cast<ast::ArrayLit>(node)) {
         CHECK(a->rows.size() == 2);
         CHECK(a->rows[0]->elements.size() == 2 &&
               a->rows[1]->elements.size() == 2);
@@ -365,15 +364,25 @@ int main() {
     CHECK(matrices == 2);
   }
 
-  for (const auto source : {"x=.5; y=1.; z=2e-3;", "x=1i; y=2.5j;", "x=1.*2;", "x=2^-1;", "x=-2^2;", "x=--2;", "x=1 && 2 || 3;", "% comment\nx=1+... ignored\n2", "function [a,b]=pair(x,~)\na=x; b=x+1;\nend\n", "function f()\nreturn\n"})
+  for (const auto source :
+       {"x=.5; y=1.; z=2e-3;", "x=1i; y=2.5j;", "x=1.*2;", "x=2^-1;", "x=-2^2;",
+        "x=--2;", "x=1 && 2 || 3;", "% comment\nx=1+... ignored\n2",
+        "function [a,b]=pair(x,~)\na=x; b=x+1;\nend\n",
+        "function f()\nreturn\n"})
     CHECK(accepts(source));
-  for (const auto source : {"function=1;", "end=1;", "x=1e2.5;"}) CHECK(!accepts(source));
+  for (const auto source : {"function=1;", "end=1;", "x=1e2.5;"})
+    CHECK(!accepts(source));
   {
-    const auto r = engine().parse("a=-2^2; b=2^-1; c=2^3^4; d=2^3'; e=1.*2; f=2j;");
+    const auto r = engine().parse(
+        "a=-2^2; b=2^-1; c=2^3^4; d=2^3'; e=1.*2; f=2j;", cursiv::kNoCancel);
     const auto* root = r.valueAs<ast::File>();
-    CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty() && root && root->statements.size() == 6);
+    CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty() && root &&
+          root->statements.size() == 6);
     if (root && root->statements.size() == 6) {
-      const auto value = [&](unsigned i) { auto* a = cursiv::ast_cast<ast::AssignStmt>(root->statements[i]); return a ? a->value : nullptr; };
+      const auto value = [&](unsigned i) {
+        auto* a = cursiv::ast_cast<ast::AssignStmt>(root->statements[i]);
+        return a ? a->value : nullptr;
+      };
       const auto* u = cursiv::ast_cast<ast::UnaryExpr>(value(0));
       CHECK(u && cursiv::ast_cast<ast::BinaryExpr>(u->operand));
       const auto* p = cursiv::ast_cast<ast::BinaryExpr>(value(1));
@@ -389,10 +398,15 @@ int main() {
     }
   }
   {
-    const auto r = engine().parse("function [a,b]=pair(x,~)\na=x; b=x+1;\nend\n");
+    const auto r = engine().parse(
+        "function [a,b]=pair(x,~)\na=x; b=x+1;\nend\n", cursiv::kNoCancel);
     const auto* root = r.valueAs<ast::File>();
-    const auto* f = root && !root->statements.empty() ? cursiv::ast_cast<ast::FunctionDef>(root->statements[0]) : nullptr;
-    CHECK(f && f->name == "pair" && f->outputs.size() == 2 && f->parameters.size() == 2 && f->parameters[1] == "~");
+    const auto* f =
+        root && !root->statements.empty()
+            ? cursiv::ast_cast<ast::FunctionDef>(root->statements[0])
+            : nullptr;
+    CHECK(f && f->name == "pair" && f->outputs.size() == 2 &&
+          f->parameters.size() == 2 && f->parameters[1] == "~");
   }
   accepted_texts();
   refused_texts();

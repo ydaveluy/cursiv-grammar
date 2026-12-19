@@ -9,7 +9,7 @@
 namespace pcre {
 
 struct PcreSharedServices : PcreSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct PcreServices final
     : cursiv::LspServicesFor<PcreCoreServices, PcreSharedServices> {

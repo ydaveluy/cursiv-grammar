@@ -9,7 +9,7 @@
 namespace rexx {
 
 struct RexxSharedServices : RexxSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct RexxServices final
     : cursiv::LspServicesFor<RexxCoreServices, RexxSharedServices> {

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "plucid/CoreServices.hpp"
-#include "plucid/validation/PlucidValidator.hpp"
 #include "plucid/generated/Plucid/Module.hpp"
+#include "plucid/validation/PlucidValidator.hpp"
 
 namespace plucid {
 

@@ -9,7 +9,7 @@
 namespace gdscript {
 
 struct GdscriptSharedServices : GdscriptSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                cursiv::SharedLspServices {};
 
 struct GdscriptServices final
     : cursiv::LspServicesFor<GdscriptCoreServices, GdscriptSharedServices> {

@@ -5,7 +5,6 @@
 #include "sharc/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      sharc::SharcSharedServices>(
+  return cursiv::runLanguageServerMain<sharc::SharcSharedServices>(
       argc, argv, "sharc-lsp", &sharc::register_lsp_services);
 }

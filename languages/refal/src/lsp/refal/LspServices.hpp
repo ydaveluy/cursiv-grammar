@@ -9,7 +9,7 @@
 namespace refal {
 
 struct RefalSharedServices : RefalSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct RefalServices final
     : cursiv::LspServicesFor<RefalCoreServices, RefalSharedServices> {

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "pbm/CoreServices.hpp"
-#include "pbm/validation/PbmValidator.hpp"
 #include "pbm/generated/Pbm/Module.hpp"
+#include "pbm/validation/PbmValidator.hpp"
 
 namespace pbm {
 

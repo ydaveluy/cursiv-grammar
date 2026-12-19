@@ -95,12 +95,13 @@ struct Sapf : cursiv::GrammarSpec {
 
   static constexpr auto digits = some(d);
   static constexpr auto mantissa = (digits + lit<"."> + digits) |
-                                    (digits + lit<".">) |
-                                    (lit<"."> + digits) | digits;
+                                   (digits + lit<".">) | (lit<"."> + digits) |
+                                   digits;
   static constexpr auto signedMantissa = option(cr<"+-">) + mantissa;
-  struct NUMBER : terminal<as<sapf_parse_number>(
-                      signedMantissa + option((cr<"eE"> + option(cr<"+-">) + digits) |
-                                              (lit<"/"> + signedMantissa)))> {};
+  struct NUMBER
+      : terminal<as<sapf_parse_number>(
+            signedMantissa + option((cr<"eE"> + option(cr<"+-">) + digits) |
+                                    (lit<"/"> + signedMantissa)))> {};
   struct SUFFIX
       : terminal<as<sapf_suffix_of>(lit<"pi"> | lit<"M"> | lit<"k"> | lit<"h"> |
                                     lit<"c"> | lit<"m"> | lit<"u">)> {};
@@ -110,57 +111,52 @@ struct Sapf : cursiv::GrammarSpec {
 
   struct Item;
 
-  struct Operator
-      : rule<create<ast::Operator>(assign<&ast::Operator::kind>(
-            as<ast::OpKind::add>(lit<"+">) | as<ast::OpKind::subtract>(lit<"-">) | as<ast::OpKind::multiply>(lit<"*">) | as<ast::OpKind::divide>(lit<"/">)))> {};
+  struct Operator : rule<create<ast::Operator>(assign<&ast::Operator::kind>(
+                        as<ast::OpKind::add>(lit<"+">) |
+                        as<ast::OpKind::subtract>(lit<"-">) |
+                        as<ast::OpKind::multiply>(lit<"*">) |
+                        as<ast::OpKind::divide>(lit<"/">)))> {};
 
-  struct Number
-      : rule<create<ast::NumberLiteral>(
-            assign<&ast::NumberLiteral::value>(ref<NUMBER>) +
-            option(gap::none +
-                   assign<&ast::NumberLiteral::suffix>(ref<SUFFIX>)))> {};
+  struct Number : rule<create<ast::NumberLiteral>(
+                      assign<&ast::NumberLiteral::value>(ref<NUMBER>) +
+                      option(gap::none + assign<&ast::NumberLiteral::suffix>(
+                                             ref<SUFFIX>)))> {};
 
-  struct String
-      : rule<assign<&ast::StringLiteral::value>(ref<STRING>)> {};
+  struct String : rule<assign<&ast::StringLiteral::value>(ref<STRING>)> {};
 
   struct Word
-      : rule<create<ast::Word>(
-            (assign<&ast::Word::prefix>(ref<WORD_PREFIX>) +
-             assign<&ast::Word::name>(ref<SYMBOL>)) |
-            assign<&ast::Word::name>(ref<LITERAL>))> {};
+      : rule<create<ast::Word>((assign<&ast::Word::prefix>(ref<WORD_PREFIX>) +
+                                assign<&ast::Word::name>(ref<SYMBOL>)) |
+                               assign<&ast::Word::name>(ref<LITERAL>))> {};
 
   struct Binding
       : rule<kw<"="> +
-             ((assign<&ast::Binding::kind>(as<ast::BindingKind::stack>(lit<"(">)) +
+             ((assign<&ast::Binding::kind>(
+                   as<ast::BindingKind::stack>(lit<"(">)) +
                some(append<&ast::Binding::names>(ref<SYMBOL>)) + lit<")">) |
-              (assign<&ast::Binding::kind>(as<ast::BindingKind::list>(lit<"[">)) +
+              (assign<&ast::Binding::kind>(
+                   as<ast::BindingKind::list>(lit<"[">)) +
                some(append<&ast::Binding::names>(ref<SYMBOL>)) + lit<"]">) |
               append<&ast::Binding::names>(ref<SYMBOL>))> {};
 
-  struct Group
-      : rule<create<ast::Group>(
-            lit<"("> + many(append<&ast::Group::items>(ref<Item>)) +
-            lit<")">)> {};
+  struct Group : rule<create<ast::Group>(
+                     lit<"("> + many(append<&ast::Group::items>(ref<Item>)) +
+                     lit<")">)> {};
 
   struct List
       : rule<create<ast::ListLiteral>(
-            option(flag<&ast::ListLiteral::hashPrefix>(lit<"#">)) +
-            lit<"["> +
-            many(append<&ast::ListLiteral::items>(ref<Item>)) +
-            lit<"]">)> {};
+            option(flag<&ast::ListLiteral::hashPrefix>(lit<"#">)) + lit<"["> +
+            many(append<&ast::ListLiteral::items>(ref<Item>)) + lit<"]">)> {};
 
-  struct Key
-      : rule<create<ast::Key>(lit<":"> +
-                              assign<&ast::Key::name>(ref<SYMBOL>))> {};
+  struct Key : rule<create<ast::Key>(lit<":"> +
+                                     assign<&ast::Key::name>(ref<SYMBOL>))> {};
 
   struct Form
       : rule<create<ast::FormLiteral>(
             lit<"{"> +
-            many(append<&ast::FormLiteral::items>(ref<Key> |
-                                                  ref<Item>)) +
+            many(append<&ast::FormLiteral::items>(ref<Key> | ref<Item>)) +
             lit<"}"> +
-            option(kw<"="> +
-                   assign<&ast::FormLiteral::name>(ref<Word>)))> {};
+            option(kw<"="> + assign<&ast::FormLiteral::name>(ref<Word>)))> {};
 
   struct Function
       : rule<create<ast::FunctionLiteral>(
@@ -168,17 +164,15 @@ struct Sapf : cursiv::GrammarSpec {
             many(append<&ast::FunctionLiteral::params>(ref<SYMBOL>)) +
             option(assign<&ast::FunctionLiteral::doc>(ref<STRING>)) +
             assign<&ast::FunctionLiteral::body>(ref<List>) +
-            option(kw<"="> +
-                   assign<&ast::FunctionLiteral::name>(ref<Word>)))> {};
+            option(kw<"="> + assign<&ast::FunctionLiteral::name>(ref<Word>)))> {
+  };
 
-  struct Item
-      : rule<ref<Operator> | ref<Number> | ref<String> | ref<Word> |
-             ref<Group> | ref<List> | ref<Form> |
-             ref<Function> | ref<Binding>> {};
+  struct Item : rule<ref<Operator> | ref<Number> | ref<String> | ref<Word> |
+                     ref<Group> | ref<List> | ref<Form> | ref<Function> |
+                     ref<Binding>> {};
 
   struct File
-      : rule<create<ast::File> +
-             many(append<&ast::File::items>(ref<Item>))> {};
+      : rule<create<ast::File> + many(append<&ast::File::items>(ref<Item>))> {};
 
   using entry = File;
   using ignored = list<WS, COMMENT>;

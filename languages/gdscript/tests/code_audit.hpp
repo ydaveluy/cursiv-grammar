@@ -12,8 +12,8 @@ namespace ast = gdscript::ast;
 inline bool run() {
   const auto language =
       cursiv::createLanguage<gdscript::GdscriptCoreServices,
-                              gdscript::GdscriptSharedCoreServices,
-                              gdscript::install_core_module>();
+                             gdscript::GdscriptSharedCoreServices,
+                             gdscript::install_core_module>();
   bool ok = true;
   auto check = [&](bool value, const char* message) {
     if (!value) {
@@ -22,7 +22,7 @@ inline bool run() {
     }
   };
   auto parse = [&](std::string_view source) {
-    auto result = language.language.parser->parse(source);
+    auto result = language.language.parser->parse(source, cursiv::kNoCancel);
     check(result.accepted && !result.cst().recovered() &&
               result.diagnostics.empty(),
           "clean parse");
@@ -52,8 +52,8 @@ inline bool run() {
     if (document.parseResult.value)
       document.parseResult.value->parent = &document;
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document,
-                                                          diagnostics);
+    language.language.documentValidator->validateDocument(document, diagnostics,
+                                                          cursiv::kNoCancel);
     return diagnostics;
   };
   const std::string source =
@@ -209,8 +209,8 @@ inline bool run() {
         "extends Reference\nextends Reference\n",
         "var value = 1\nvar value = 2\n", "var value = \"\\q\"\n",
         "const X = 1E3\n", "func f(): return yield(1)\n",
-        "var value = preload()\n", "const X = 1e___\n",
-        "const X = 1._\n", "const X = 0x___\n", "const X = 0b___\n",
+        "var value = preload()\n", "const X = 1e___\n", "const X = 1._\n",
+        "const X = 0x___\n", "const X = 0b___\n",
         "func f(value): return value as Node as Node\n",
         "func f(value): value as Node = value\n"}) {
     const auto diagnostics = validate(bad);
@@ -223,7 +223,8 @@ inline bool run() {
   }
   for (std::string_view text : {"const X = 1.2_\n", "const X = 1e__-2_\n",
                                 "const X = 0x__FF_\n", "const X = 0b__10_\n"}) {
-    check(validate(text).empty(), "Godot 3 ignores internal/trailing numeric underscores");
+    check(validate(text).empty(),
+          "Godot 3 ignores internal/trailing numeric underscores");
   }
   return ok;
 }

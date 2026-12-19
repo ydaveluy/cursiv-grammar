@@ -30,7 +30,7 @@ int main() {
   // The whole language in one call: the defaults, then `install_core_module`.
   const auto language =
       cursiv::createLanguage<url::UrlCoreServices, url::UrlSharedCoreServices,
-                              url::install_core_module>();
+                             url::install_core_module>();
   if (!uri_component_cases(language)) return 1;
 
   int total = 0;
@@ -51,7 +51,8 @@ int main() {
       const std::string text((std::istreambuf_iterator<char>(in)),
                              std::istreambuf_iterator<char>());
 
-      const cursiv::ParseResult result = language.language.parser->parse(text);
+      const cursiv::ParseResult result =
+          language.language.parser->parse(text, cursiv::kNoCancel);
       // `recovered()` is set when the parser had to repair the input to keep
       // going: a clean document leaves it false.
       if (result.cst().recovered()) {
@@ -60,8 +61,7 @@ int main() {
       }
 
       const cursiv::AstNode* const root = result.value;
-      if (root == nullptr ||
-          root->type != &cursiv::kAstTypeTag<url::ast::Url>)
+      if (root == nullptr || root->type != &cursiv::kAstTypeTag<url::ast::Url>)
         failures += fail(file, "the parse built no Url");
     }
 

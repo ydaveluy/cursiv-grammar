@@ -1,16 +1,17 @@
 #pragma once
+#include <algorithm>
+
 #include "cursiv/utils/JsonValue.hpp"
 #include "lrc/Time.hpp"
 #include "lrc/ast.hpp"
-#include <algorithm>
 using J = cursiv::JsonValue;
-inline J lyric_view(const lrc::ast::Document &doc) {
+inline J lyric_view(const lrc::ast::Document& doc) {
   J::Object meta{{"artist", ""}, {"album", ""},       {"title", ""},
                  {"author", ""}, {"lrc_creator", ""}, {"length", ""},
                  {"editor", ""}, {"version", ""}};
   std::int64_t offset = 0;
-  for (auto *r : doc.lines)
-    if (auto *m = cursiv::ast_cast<lrc::ast::Metadata>(r)) {
+  for (auto* r : doc.lines)
+    if (auto* m = cursiv::ast_cast<lrc::ast::Metadata>(r)) {
       std::string key;
       if (m->key == "ar")
         key = "artist";
@@ -29,16 +30,14 @@ inline J lyric_view(const lrc::ast::Document &doc) {
       else if (m->key == "ve")
         key = "version";
       auto value = lrc::trim_left(m->value);
-      if (!key.empty())
-        meta[key] = J(value);
+      if (!key.empty()) meta[key] = J(value);
       if (m->key == "offset")
-        if (auto x = lrc::integer(m->value))
-          offset = *x;
+        if (auto x = lrc::integer(m->value)) offset = *x;
     }
   std::vector<std::pair<std::int64_t, std::string_view>> rows;
-  for (auto *r : doc.lines)
-    if (auto *l = cursiv::ast_cast<lrc::ast::Line>(r))
-      for (auto *t : l->timestamps)
+  for (auto* r : doc.lines)
+    if (auto* l = cursiv::ast_cast<lrc::ast::Line>(r))
+      for (auto* t : l->timestamps)
         if (auto ms = lrc::milliseconds(*t)) {
           if (offset > 0 &&
               *ms > std::numeric_limits<std::int64_t>::max() - offset)
@@ -48,7 +47,7 @@ inline J lyric_view(const lrc::ast::Document &doc) {
             continue;
           rows.emplace_back(*ms + offset, l->text);
         }
-  std::stable_sort(rows.begin(), rows.end(), [](const auto &a, const auto &b) {
+  std::stable_sort(rows.begin(), rows.end(), [](const auto& a, const auto& b) {
     return a.first < b.first;
   });
   J::Array lines;
@@ -59,24 +58,24 @@ inline J lyric_view(const lrc::ast::Document &doc) {
                    {"lyrics", std::move(lines)}};
 }
 
-inline J source_view(const lrc::ast::Document &doc) {
+inline J source_view(const lrc::ast::Document& doc) {
   J::Array rows;
-  for (auto *r : doc.lines) {
-    if (auto *l = cursiv::ast_cast<lrc::ast::Line>(r)) {
+  for (auto* r : doc.lines) {
+    if (auto* l = cursiv::ast_cast<lrc::ast::Line>(r)) {
       J::Array ts;
-      for (auto *t : l->timestamps)
+      for (auto* t : l->timestamps)
         ts.emplace_back(J::Object{
             {"minutes", t->minutes},
             {"seconds", t->seconds},
             {"fraction", t->fraction ? J(*t->fraction) : J(nullptr)}});
       rows.emplace_back(J::Object{
           {"kind", "line"}, {"text", l->text}, {"timestamps", std::move(ts)}});
-    } else if (auto *m = cursiv::ast_cast<lrc::ast::Metadata>(r))
+    } else if (auto* m = cursiv::ast_cast<lrc::ast::Metadata>(r))
       rows.emplace_back(J::Object{{"kind", "metadata"},
                                   {"key", m->key},
                                   {"value", m->value},
                                   {"tail", m->tail}});
-    else if (auto *l = cursiv::ast_cast<lrc::ast::RawLine>(r))
+    else if (auto* l = cursiv::ast_cast<lrc::ast::RawLine>(r))
       rows.emplace_back(J::Object{{"kind", "raw"}, {"text", l->text}});
   }
   return rows;

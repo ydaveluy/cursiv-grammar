@@ -8,8 +8,8 @@
 
 namespace lrc {
 
-void LrcValidator::checkTimestamp(const ast::Timestamp &stamp,
-                                  cursiv::ValidationAcceptor &accept) const {
+void LrcValidator::checkTimestamp(const ast::Timestamp& stamp,
+                                  cursiv::ValidationAcceptor& accept) const {
   const auto minutes = unsigned_integer(stamp.minutes),
              seconds = unsigned_integer(stamp.seconds);
   if (!minutes || *minutes < 0)
@@ -20,8 +20,7 @@ void LrcValidator::checkTimestamp(const ast::Timestamp &stamp,
   if (!seconds || *seconds < 0 || *seconds >= 60) {
     auto diagnostic = accept.error(
         stamp, "Seconds must be an integer from 0 to 59.", "lrc.seconds");
-    if (!stamp.seconds.empty())
-      diagnostic.property<&ast::Timestamp::seconds>();
+    if (!stamp.seconds.empty()) diagnostic.property<&ast::Timestamp::seconds>();
   }
   if (stamp.fraction && !fraction_digits(*stamp.fraction)) {
     auto diagnostic = accept.error(
@@ -36,8 +35,8 @@ void LrcValidator::checkTimestamp(const ast::Timestamp &stamp,
                  "lrc.timestamp-range");
 }
 
-void LrcValidator::checkMetadata(const ast::Metadata &meta,
-                                 cursiv::ValidationAcceptor &accept) const {
+void LrcValidator::checkMetadata(const ast::Metadata& meta,
+                                 cursiv::ValidationAcceptor& accept) const {
   if (meta.key == "offset" && !integer(meta.value))
     accept
         .error(meta,
@@ -51,13 +50,11 @@ void LrcValidator::checkMetadata(const ast::Metadata &meta,
         .property<&ast::Metadata::tail>();
 }
 
-void register_validation_checks(LrcCoreServices &services) {
+void register_validation_checks(LrcCoreServices& services) {
   services.validator = std::make_unique<const LrcValidator>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-           &LrcValidator::checkTimestamp>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &LrcValidator::checkMetadata>(*services.validator)});
+  services.validationRegistry->registerChecks<&LrcValidator::checkTimestamp,
+                                              &LrcValidator::checkMetadata>(
+      *services.validator);
 }
 
-} // namespace lrc
+}  // namespace lrc

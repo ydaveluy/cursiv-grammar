@@ -13,7 +13,7 @@ namespace ast = sgf::ast;
 inline bool run() {
   auto language =
       cursiv::createLanguage<sgf::SgfCoreServices, sgf::SgfSharedCoreServices,
-                              sgf::install_core_module>();
+                             sgf::install_core_module>();
   bool ok = true;
   auto check = [&](bool b, const char* message) {
     if (!b) {
@@ -22,7 +22,7 @@ inline bool run() {
     }
   };
   auto parse = [&](std::string_view source) {
-    auto r = language.language.parser->parse(source);
+    auto r = language.language.parser->parse(source, cursiv::kNoCancel);
     check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
           "clean parse");
     const auto* root = r.valueAs<ast::Collection>();

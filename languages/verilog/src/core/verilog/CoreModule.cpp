@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "verilog/CoreServices.hpp"
-#include "verilog/validation/VerilogValidator.hpp"
 #include "verilog/generated/Verilog/Module.hpp"
+#include "verilog/validation/VerilogValidator.hpp"
 
 namespace verilog {
 

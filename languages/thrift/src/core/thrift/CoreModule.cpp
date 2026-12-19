@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "thrift/CoreServices.hpp"
-#include "thrift/validation/ThriftValidator.hpp"
 #include "thrift/generated/Thrift/Module.hpp"
+#include "thrift/validation/ThriftValidator.hpp"
 
 namespace thrift {
 

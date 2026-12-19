@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "rfc1960/CoreServices.hpp"
-#include "rfc1960/validation/Rfc1960Validator.hpp"
 #include "rfc1960/generated/Rfc1960/Module.hpp"
+#include "rfc1960/validation/Rfc1960Validator.hpp"
 
 namespace rfc1960 {
 

@@ -22,9 +22,9 @@ void fail(const std::filesystem::path& file, const char* what) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      lrc::LrcCoreServices, lrc::LrcSharedCoreServices,
-      lrc::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<lrc::LrcCoreServices, lrc::LrcSharedCoreServices,
+                             lrc::install_core_module>();
 
   int total = 0;
   int failures = 0;
@@ -45,7 +45,8 @@ int main() {
 
       // `recovered()` is set when the parser had to repair the input to keep
       // going: a clean document leaves it false.
-      const cursiv::ParseResult result = language.language.parser->parse(text);
+      const cursiv::ParseResult result =
+          language.language.parser->parse(text, cursiv::kNoCancel);
       if (result.cst().recovered()) {
         fail(path, "the parse was recovered");
         ++failures;

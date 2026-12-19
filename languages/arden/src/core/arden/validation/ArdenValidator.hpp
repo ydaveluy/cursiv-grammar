@@ -2,9 +2,9 @@
 // not. None yet.
 #pragma once
 
+#include "arden/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "arden/ast.hpp"
 
 namespace arden {
 

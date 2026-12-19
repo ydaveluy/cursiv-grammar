@@ -5,7 +5,6 @@
 #include "sici/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      sici::SiciSharedServices>(
+  return cursiv::runLanguageServerMain<sici::SiciSharedServices>(
       argc, argv, "sici-lsp", &sici::register_lsp_services);
 }

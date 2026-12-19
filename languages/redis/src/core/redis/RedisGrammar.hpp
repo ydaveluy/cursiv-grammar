@@ -13,14 +13,14 @@ struct Redis : cursiv::GrammarSpec {
       option(lit<"\"">);
   static constexpr auto singleQuoted =
       lit<"'"> + many(lit<"\\'"> | cr<R"(^'\n\x00)">) + option(lit<"'">);
-  struct WORD
-      : terminal<((unquotedStart + many(unquoted) + option(doubleQuoted | singleQuoted)) |
-                  doubleQuoted | singleQuoted) +
-                 quoteEnd> {};
+  struct WORD : terminal<((unquotedStart + many(unquoted) +
+                           option(doubleQuoted | singleQuoted)) |
+                          doubleQuoted | singleQuoted) +
+                         quoteEnd> {};
   struct Argument : rule<assign<&ast::Argument::raw>(ref<WORD>)> {};
-  struct Command
-      : rule<assign<&ast::Command::name>(ref<Argument>) +
-             many(append<&ast::Command::arguments>(ref<Argument>))> {};
+  struct Command : rule<assign<&ast::Command::name>(ref<Argument>) +
+                        many(append<&ast::Command::arguments>(ref<Argument>))> {
+  };
   struct Root
       : rule<create<ast::Document>(
                  many(ref<NEWLINE>) +
@@ -31,4 +31,4 @@ struct Redis : cursiv::GrammarSpec {
   using entry = Root;
   using ignored = SPACE;
 };
-} // namespace redis
+}  // namespace redis

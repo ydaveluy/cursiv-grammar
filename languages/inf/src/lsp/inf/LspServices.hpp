@@ -8,8 +8,7 @@
 
 namespace inf {
 
-struct InfSharedServices : InfSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct InfSharedServices : InfSharedCoreServices, cursiv::SharedLspServices {};
 
 struct InfServices final
     : cursiv::LspServicesFor<InfCoreServices, InfSharedServices> {

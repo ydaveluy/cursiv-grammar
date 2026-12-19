@@ -5,7 +5,6 @@
 #include "srt/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      srt::SrtSharedServices>(
+  return cursiv::runLanguageServerMain<srt::SrtSharedServices>(
       argc, argv, "srt-lsp", &srt::register_lsp_services);
 }

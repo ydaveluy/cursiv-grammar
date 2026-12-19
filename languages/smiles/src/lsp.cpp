@@ -5,7 +5,6 @@
 #include "smiles/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      smiles::SmilesSharedServices>(
+  return cursiv::runLanguageServerMain<smiles::SmilesSharedServices>(
       argc, argv, "smiles-lsp", &smiles::register_lsp_services);
 }

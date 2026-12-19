@@ -9,7 +9,7 @@
 namespace erlang {
 
 struct ErlangSharedServices : ErlangSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct ErlangServices final
     : cursiv::LspServicesFor<ErlangCoreServices, ErlangSharedServices> {

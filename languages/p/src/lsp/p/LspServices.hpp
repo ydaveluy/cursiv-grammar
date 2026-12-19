@@ -8,8 +8,7 @@
 
 namespace p {
 
-struct PSharedServices : PSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct PSharedServices : PSharedCoreServices, cursiv::SharedLspServices {};
 
 struct PServices final
     : cursiv::LspServicesFor<PCoreServices, PSharedServices> {

@@ -8,8 +8,7 @@
 
 namespace ply {
 
-struct PlySharedServices : PlySharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct PlySharedServices : PlySharedCoreServices, cursiv::SharedLspServices {};
 
 struct PlyServices final
     : cursiv::LspServicesFor<PlyCoreServices, PlySharedServices> {

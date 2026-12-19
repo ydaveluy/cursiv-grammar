@@ -5,15 +5,13 @@
 #include <memory>
 #include <string_view>
 
+#include "audit_regressions.hpp"
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "cursiv/Check.hpp"
 #include "muparser/ast.hpp"
 #include "muparser/generated/Muparser/Module.hpp"
-
-
-#include "audit_regressions.hpp"
 
 namespace {
 
@@ -32,7 +30,9 @@ T* as(cursiv::AstNode* n) {
              : nullptr;
 }
 
-cursiv::ParseResult parse(std::string_view text) { return engine().parse(text); }
+cursiv::ParseResult parse(std::string_view text) {
+  return engine().parse(text, cursiv::kNoCancel);
+}
 
 const char* const kExamples[] = {
     "example1.muparser",
@@ -40,8 +40,8 @@ const char* const kExamples[] = {
 
 void every_example_parses_clean() {
   for (const char* const name : kExamples) {
-    const std::string text = cursiv::test::readFile(
-        std::string(CURSIV_EXAMPLE_DIR) + "/" + name);
+    const std::string text =
+        cursiv::test::readFile(std::string(CURSIV_EXAMPLE_DIR) + "/" + name);
     CHECK(!text.empty());
     const cursiv::ParseResult r = parse(text);
     CHECK(r.accepted);
@@ -54,8 +54,8 @@ void every_example_parses_clean() {
 // The corpus example never exercises assignment, equality, `&&`/`||`,
 // `<=`/`>=`/`<`, or a bare variable reference: constructs.muparser does.
 void own_constructs_parse_clean() {
-  const std::string text = cursiv::test::readFile(
-      std::string(CURSIV_TEST_DIR) + "/constructs.muparser");
+  const std::string text = cursiv::test::readFile(std::string(CURSIV_TEST_DIR) +
+                                                  "/constructs.muparser");
   CHECK(!text.empty());
   const cursiv::ParseResult r = parse(text);
   CHECK(r.accepted);

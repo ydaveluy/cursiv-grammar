@@ -9,10 +9,11 @@
 namespace evmbytecode {
 
 struct EvmBytecodeSharedServices : EvmBytecodeSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                   cursiv::SharedLspServices {};
 
 struct EvmBytecodeServices final
-    : cursiv::LspServicesFor<EvmBytecodeCoreServices, EvmBytecodeSharedServices> {
+    : cursiv::LspServicesFor<EvmBytecodeCoreServices,
+                             EvmBytecodeSharedServices> {
   using LspServicesFor::LspServicesFor;
 };
 

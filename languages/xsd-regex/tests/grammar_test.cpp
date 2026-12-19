@@ -23,9 +23,10 @@ int fail(const std::string& what) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      xsdregex::XsdRegexCoreServices, xsdregex::XsdRegexSharedCoreServices,
-      xsdregex::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<xsdregex::XsdRegexCoreServices,
+                             xsdregex::XsdRegexSharedCoreServices,
+                             xsdregex::install_core_module>();
 
   int seen = 0;
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
@@ -39,7 +40,7 @@ int main() {
                              std::istreambuf_iterator<char>());
 
       const cursiv::ParseResult result =
-          language.language.parser->parse(text);
+          language.language.parser->parse(text, cursiv::kNoCancel);
       if (result.cst().recovered())
         return fail(entry.path().string() + ": does not parse clean");
       if (!result.diagnostics.empty())
@@ -50,16 +51,21 @@ int main() {
           root->type != &cursiv::kAstTypeTag<xsdregex::ast::RegExp>)
         return fail(entry.path().string() + ": did not build a RegExp");
     }
-  for (const std::string& text : {std::string("\xc3", 1), std::string("\x80", 1),
-      std::string("\xc0\xaf", 2), std::string("\xed\xa0\x80", 3),
-      std::string("[\xc3]", 3), std::string("\xf4\x90\x80\x80", 4)}) {
-    const auto result = language.language.parser->parse(text);
-    if (result.accepted && !result.cst().recovered() && result.diagnostics.empty())
+  for (const std::string& text :
+       {std::string("\xc3", 1), std::string("\x80", 1),
+        std::string("\xc0\xaf", 2), std::string("\xed\xa0\x80", 3),
+        std::string("[\xc3]", 3), std::string("\xf4\x90\x80\x80", 4)}) {
+    const auto result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    if (result.accepted && !result.cst().recovered() &&
+        result.diagnostics.empty())
       return fail("malformed UTF-8 accepted as a literal character");
   }
   for (const auto text : {"é", "😀", "[😀-🙏]"}) {
-    const auto result = language.language.parser->parse(text);
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty())
+    const auto result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty())
       return fail("valid Unicode scalar rejected");
   }
   if (seen == 0) return fail("no example found");

@@ -2,8 +2,8 @@
 
 #include <memory>
 #include <string>
-#include <unordered_set>
 #include <type_traits>
+#include <unordered_set>
 
 #include "amazonstateslanguage/CoreServices.hpp"
 #include "cursiv/validation/ValidationRegistry.hpp"
@@ -12,7 +12,7 @@ namespace amazonstateslanguage {
 
 template <class T>
 void AmazonStatesLanguageValidator::checkMembers(
-    const T &object, cursiv::ValidationAcceptor &accept) const {
+    const T& object, cursiv::ValidationAcceptor& accept) const {
   std::unordered_set<std::string_view> seen;
   for (std::size_t i = 0; i < object.members.size(); ++i)
     if (!seen.insert(object.members[i]).second)
@@ -23,14 +23,18 @@ void AmazonStatesLanguageValidator::checkMembers(
   if constexpr (requires { object.extensions; })
     for (const auto* binding : object.extensions)
       if (!seen.insert(binding->key).second)
-        accept.error(*binding, "Duplicate object member: " +
-                                  std::string(binding->key))
+        accept
+            .error(*binding,
+                   "Duplicate object member: " + std::string(binding->key))
             .template property<&ast::Binding::key>();
   if constexpr (std::is_same_v<T, ast::ChoiceRule>) {
     if (const auto* rule = cursiv::ast_cast<ast::ComparisonRule>(&object)) {
       if (rule->variable.size() != 1 || rule->comparison_op.size() != 1)
-        accept.error(object, "A comparison rule requires one Variable and one comparison operator.");
-    } else if (const auto* rule = cursiv::ast_cast<ast::CompositeRule>(&object)) {
+        accept.error(object,
+                     "A comparison rule requires one Variable and one "
+                     "comparison operator.");
+    } else if (const auto* rule =
+                   cursiv::ast_cast<ast::CompositeRule>(&object)) {
       if (rule->logical_op.size() != 1)
         accept.error(object, "A composite rule requires one logical operator.");
     } else if (const auto* rule =
@@ -40,10 +44,10 @@ void AmazonStatesLanguageValidator::checkMembers(
       for (const auto& condition : rule->conditions)
         if (!std::holds_alternative<bool>(condition) &&
             !std::holds_alternative<std::string>(condition))
-          accept.error(object, "Condition must be a boolean or a JSONata string.");
+          accept.error(object,
+                       "Condition must be a boolean or a JSONata string.");
     }
   }
-
 }
 
 void AmazonStatesLanguageValidator::checkProgram(
@@ -60,10 +64,11 @@ void AmazonStatesLanguageValidator::checkProgram(
       accept.error(*state, "Duplicate state name.", "asl.state-name")
           .property<&ast::State::name>();
   }
-  if (program.start_at.size() == 1 &&
-      !names.contains(program.start_at[0]))
-    accept.error(program, "StartAt must name a state in this machine.",
-                 "asl.start-at").property<&ast::Program::start_at>();
+  if (program.start_at.size() == 1 && !names.contains(program.start_at[0]))
+    accept
+        .error(program, "StartAt must name a state in this machine.",
+               "asl.start-at")
+        .property<&ast::Program::start_at>();
   for (auto language : program.query_languages)
     if (language != "JSONPath" && language != "JSONata")
       accept.error(program, "QueryLanguage must be JSONPath or JSONata.",
@@ -82,27 +87,14 @@ void AmazonStatesLanguageValidator::checkState(
                    "asl.query-language");
 }
 
-void register_validation_checks(AmazonStatesLanguageCoreServices &services) {
+void register_validation_checks(AmazonStatesLanguageCoreServices& services) {
   using V = AmazonStatesLanguageValidator;
   services.validator = std::make_unique<const V>(services);
-  const V &validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-           &V::checkProgram>(validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &V::checkState>(validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &V::checkMembers<ast::ReaderConfig>>(validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &V::checkMembers<ast::ItemReader>>(validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &V::checkMembers<ast::ProcessorConfig>>(validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &V::checkMembers<ast::Catcher>>(validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &V::checkMembers<ast::ChoiceRule>>(validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &V::checkMembers<ast::Program>>(validator)});
+  services.validationRegistry->registerChecks<
+      &V::checkProgram, &V::checkState, &V::checkMembers<ast::ReaderConfig>,
+      &V::checkMembers<ast::ItemReader>, &V::checkMembers<ast::ProcessorConfig>,
+      &V::checkMembers<ast::Catcher>, &V::checkMembers<ast::ChoiceRule>,
+      &V::checkMembers<ast::Program>>(*services.validator);
 }
 
-} // namespace amazonstateslanguage
+}  // namespace amazonstateslanguage

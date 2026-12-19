@@ -2,7 +2,6 @@
 
 #include "cursiv/Check.hpp"
 #include "cursiv/ValidationHelper.hpp"
-
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
@@ -32,11 +31,11 @@ int fail(const std::string& what) {
 static int audit_regression() {
   const auto language =
       cursiv::createLanguage<rfc3080::Rfc3080CoreServices,
-                              rfc3080::Rfc3080SharedCoreServices,
-                              rfc3080::install_core_module>();
+                             rfc3080::Rfc3080SharedCoreServices,
+                             rfc3080::install_core_module>();
   {
-    const auto r =
-        language.language.parser->parse("MSG 0 0 . 0 3\r\nENDEND\r\n");
+    const auto r = language.language.parser->parse(
+        "MSG 0 0 . 0 3\r\nENDEND\r\n", cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
@@ -45,19 +44,19 @@ static int audit_regression() {
   }
   {
     auto doc = language.shared->documentFactory->fromString(
-        "MSG 0 0 . 0 2\r\nxEND\r\n", "file:///audit.beep");
+        "MSG 0 0 . 0 2\r\nxEND\r\n", "file:///audit.beep", cursiv::kNoCancel);
     if (!doc->parseResult.accepted || doc->parseResult.cst().recovered() ||
         !doc->parseResult.diagnostics.empty())
       return 1;
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(*doc, diagnostics);
+    language.language.documentValidator->validateDocument(*doc, diagnostics,
+                                                          cursiv::kNoCancel);
     if (diagnostics.empty()) return 1;
   }
-  for (const std::string_view text : {"MSG\t0 0 . 0 1\r\nxEND\r\n",
-                                    " MSG 0 0 . 0 1\r\nxEND\r\n",
-                                    "MSG 0 0 . 0 1 \r\nxEND\r\n",
-                                    "MSG  0 0 . 0 1\r\nxEND\r\n"}) {
-    const auto r = language.language.parser->parse(text);
+  for (const std::string_view text :
+       {"MSG\t0 0 . 0 1\r\nxEND\r\n", " MSG 0 0 . 0 1\r\nxEND\r\n",
+        "MSG 0 0 . 0 1 \r\nxEND\r\n", "MSG  0 0 . 0 1\r\nxEND\r\n"}) {
+    const auto r = language.language.parser->parse(text, cursiv::kNoCancel);
     if (r.accepted && !r.cst().recovered() && r.diagnostics.empty()) return 1;
   }
   return 0;
@@ -75,8 +74,8 @@ int main() {
 
   const auto language =
       cursiv::createLanguage<rfc3080::Rfc3080CoreServices,
-                              rfc3080::Rfc3080SharedCoreServices,
-                              rfc3080::install_core_module>();
+                             rfc3080::Rfc3080SharedCoreServices,
+                             rfc3080::install_core_module>();
 
   int count = 0;
   for (const fs::directory_entry& entry :
@@ -90,7 +89,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(path.filename().string() + " does not parse clean");
 

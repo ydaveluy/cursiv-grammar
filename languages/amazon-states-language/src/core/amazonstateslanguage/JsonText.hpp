@@ -13,7 +13,8 @@ namespace amazonstateslanguage {
 inline auto json_string_value(std::string_view text) {
   using Result = cursiv::ConversionResult<std::string>;
   const auto body = text.substr(1, text.size() - 2);
-  if (body.find('\\') == std::string_view::npos) return Result::ok(std::string(body));
+  if (body.find('\\') == std::string_view::npos)
+    return Result::ok(std::string(body));
   std::string out;
   out.reserve(body.size());
   const auto unit = [&](std::size_t offset) {
@@ -32,12 +33,24 @@ inline auto json_string_value(std::string_view text) {
     const auto escaped = body[++i];
     if (escaped != 'u') {
       switch (escaped) {
-        case 'b': out += '\b'; break;
-        case 'f': out += '\f'; break;
-        case 'n': out += '\n'; break;
-        case 'r': out += '\r'; break;
-        case 't': out += '\t'; break;
-        default: out += escaped; break;
+        case 'b':
+          out += '\b';
+          break;
+        case 'f':
+          out += '\f';
+          break;
+        case 'n':
+          out += '\n';
+          break;
+        case 'r':
+          out += '\r';
+          break;
+        case 't':
+          out += '\t';
+          break;
+        default:
+          out += escaped;
+          break;
       }
       continue;
     }
@@ -54,7 +67,8 @@ inline auto json_string_value(std::string_view text) {
     } else if (cp >= 0xdc00 && cp <= 0xdfff) {
       return Result::err("A low surrogate requires a high surrogate.");
     }
-    if (cp < 0x80) out += static_cast<char>(cp);
+    if (cp < 0x80)
+      out += static_cast<char>(cp);
     else if (cp < 0x800) {
       out += static_cast<char>(0xc0 | (cp >> 6));
       out += static_cast<char>(0x80 | (cp & 63));
@@ -76,7 +90,8 @@ inline auto json_string_value(std::string_view text) {
 // the same field. Spell each ASCII character once, with its JSON escape.
 template <cursiv::str Name, std::size_t I = 0>
 constexpr auto json_name_tail() {
-  if constexpr (I == Name.size()) return cursiv::GrammarSpec::lit<"\"">;
+  if constexpr (I == Name.size())
+    return cursiv::GrammarSpec::lit<"\"">;
   else {
     constexpr auto plain = [] {
       const char text[] = {Name[I], '\0'};
@@ -84,24 +99,26 @@ constexpr auto json_name_tail() {
     }();
     constexpr auto hex = [] {
       constexpr auto digits = "0123456789abcdef";
-      const char text[] = {'0', '0', digits[Name[I] >> 4],
-                           digits[Name[I] & 15], '\0'};
+      const char text[] = {'0', '0', digits[Name[I] >> 4], digits[Name[I] & 15],
+                           '\0'};
       return cursiv::str{text};
     }();
     constexpr auto hex_upper = [] {
       constexpr auto digits = "0123456789ABCDEF";
-      const char text[] = {'0', '0', digits[Name[I] >> 4],
-                           digits[Name[I] & 15], '\0'};
+      const char text[] = {'0', '0', digits[Name[I] >> 4], digits[Name[I] & 15],
+                           '\0'};
       return cursiv::str{text};
     }();
     return (cursiv::GrammarSpec::lit<plain> |
-            (cursiv::GrammarSpec::lit<"\\u"> + (cursiv::GrammarSpec::lit<hex> | cursiv::GrammarSpec::lit<hex_upper>))) +
+            (cursiv::GrammarSpec::lit<"\\u"> +
+             (cursiv::GrammarSpec::lit<hex> |
+              cursiv::GrammarSpec::lit<hex_upper>))) +
            json_name_tail<Name, I + 1>();
   }
 }
 
 template <cursiv::str Name>
-inline constexpr auto json_name =
-    cursiv::GrammarSpec::as<json_string_value>(cursiv::GrammarSpec::lit<"\""> + json_name_tail<Name>());
+inline constexpr auto json_name = cursiv::GrammarSpec::as<json_string_value>(
+    cursiv::GrammarSpec::lit<"\""> + json_name_tail<Name>());
 
 }  // namespace amazonstateslanguage

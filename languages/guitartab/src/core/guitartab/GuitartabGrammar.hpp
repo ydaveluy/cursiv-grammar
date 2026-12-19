@@ -14,17 +14,15 @@ struct Guitartab : cursiv::GrammarSpec {
 
   // A segment is one or more marks; trivia may separate them (`x - o`), so
   // each mark is its own token rather than one run swallowed by the lexer.
-  struct Position
-      : rule<some(append<&ast::Position::marks>(ref<MARK>))> {};
+  struct Position : rule<some(append<&ast::Position::marks>(ref<MARK>))> {};
 
-  struct String
-      : rule<assign<&ast::StringLine::note>(ref<NOTE>) +
-             some(append<&ast::StringLine::positions>(ref<Position>) +
-                  lit<"|">)> {};
+  struct String : rule<assign<&ast::StringLine::note>(ref<NOTE>) +
+                       some(append<&ast::StringLine::positions>(ref<Position>) +
+                            lit<"|">)> {};
 
   struct Tab
-      : rule<create<ast::Tab> +
-             some(append<&ast::Tab::strings>(ref<String>))> {};
+      : rule<create<ast::Tab> + some(append<&ast::Tab::strings>(ref<String>))> {
+  };
 
   using entry = Tab;
   using ignored = WS;

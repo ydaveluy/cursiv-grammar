@@ -5,9 +5,9 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
-#include "cursiv/grammar/Conversion.hpp"
 #include <string_view>
 
+#include "cursiv/grammar/Conversion.hpp"
 #include "cursiv/grammar/GrammarSpec.hpp"
 #include "rpn/ast.hpp"
 
@@ -33,14 +33,18 @@ inline double decimal_value(std::string_view text) {
   bool nonzero = false;
   for (char c : mantissa) {
     if (c == '.') continue;
-    if (c != '0') { nonzero = true; break; }
+    if (c != '0') {
+      nonzero = true;
+      break;
+    }
     ++zeros;
   }
   const auto dot = mantissa.find('.');
-  const auto order = static_cast<std::int64_t>(dot == mantissa.npos ? mantissa.size() : dot) -
+  const auto order =
+      static_cast<std::int64_t>(dot == mantissa.npos ? mantissa.size() : dot) -
       zeros - 1 + exponent;
-  const double magnitude = !nonzero || order < 0 ? 0.0 :
-      std::numeric_limits<double>::infinity();
+  const double magnitude =
+      !nonzero || order < 0 ? 0.0 : std::numeric_limits<double>::infinity();
   return std::copysign(magnitude, negative ? -1.0 : 1.0);
 }
 
@@ -66,18 +70,21 @@ struct Rpn : cursiv::GrammarSpec {
   // Each operator denotes its own constant; `signs` below reuses the same
   // terminals (and the same enumerators) for the unary +/- prefix, since
   // `+`/`-` is one token read in two rules, never two tokens for one glyph.
-  static constexpr auto oper = as<ast::Operator::pow>(lit<"^">) | as<ast::Operator::plus>(lit<"+">) | as<ast::Operator::minus>(lit<"-">) | as<ast::Operator::times>(lit<"*">) | as<ast::Operator::div>(lit<"/">);
+  static constexpr auto oper =
+      as<ast::Operator::pow>(lit<"^">) | as<ast::Operator::plus>(lit<"+">) |
+      as<ast::Operator::minus>(lit<"-">) | as<ast::Operator::times>(lit<"*">) |
+      as<ast::Operator::div>(lit<"/">);
 
-  struct SignedAtom
-      : rule<many(append<&ast::SignedAtom::signs>(as<ast::Operator::plus>(lit<"+">) | as<ast::Operator::minus>(lit<"-">))) +
-             assign<&ast::SignedAtom::value>(ref<SCIENTIFIC_NUMBER> |
-                                             ref<VARIABLE>)> {};
+  struct SignedAtom : rule<many(append<&ast::SignedAtom::signs>(
+                               as<ast::Operator::plus>(lit<"+">) |
+                               as<ast::Operator::minus>(lit<"-">))) +
+                           assign<&ast::SignedAtom::value>(
+                               ref<SCIENTIFIC_NUMBER> | ref<VARIABLE>)> {};
 
   static constexpr auto term = ref<SignedAtom> | oper;
 
-  struct Expression
-      : rule<append<&ast::Expression::items>(ref<SignedAtom>) +
-             many(append<&ast::Expression::items>(term))> {};
+  struct Expression : rule<append<&ast::Expression::items>(ref<SignedAtom>) +
+                           many(append<&ast::Expression::items>(term))> {};
 
   using entry = Expression;
   using ignored = WS;

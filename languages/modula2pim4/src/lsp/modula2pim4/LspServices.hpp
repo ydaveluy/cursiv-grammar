@@ -9,10 +9,11 @@
 namespace modula2pim4 {
 
 struct Modula2pim4SharedServices : Modula2pim4SharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                   cursiv::SharedLspServices {};
 
 struct Modula2pim4Services final
-    : cursiv::LspServicesFor<Modula2pim4CoreServices, Modula2pim4SharedServices> {
+    : cursiv::LspServicesFor<Modula2pim4CoreServices,
+                             Modula2pim4SharedServices> {
   using LspServicesFor::LspServicesFor;
 };
 

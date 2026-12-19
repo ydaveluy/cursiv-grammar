@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "gql/CoreServices.hpp"
-#include "gql/validation/GqlValidator.hpp"
 #include "gql/generated/Gql/Module.hpp"
+#include "gql/validation/GqlValidator.hpp"
 
 namespace gql {
 

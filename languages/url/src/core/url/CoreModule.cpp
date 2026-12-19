@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "url/CoreServices.hpp"
-#include "url/validation/UrlValidator.hpp"
 #include "url/generated/Url/Module.hpp"
+#include "url/validation/UrlValidator.hpp"
 
 namespace url {
 

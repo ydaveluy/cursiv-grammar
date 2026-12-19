@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "powerbuilder/CoreServices.hpp"
-#include "powerbuilder/validation/PowerbuilderValidator.hpp"
 #include "powerbuilder/generated/Powerbuilder/Module.hpp"
+#include "powerbuilder/validation/PowerbuilderValidator.hpp"
 
 namespace powerbuilder {
 

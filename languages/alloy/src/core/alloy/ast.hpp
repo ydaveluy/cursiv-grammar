@@ -73,7 +73,7 @@ struct Expr : cursiv::Extends<cursiv::AstNode> {};
 struct Paragraph : cursiv::Extends<cursiv::AstNode> {};
 
 struct Block : cursiv::Extends<Expr> {
-  vector<Expr *> exprs;
+  vector<Expr*> exprs;
 };
 
 struct Decl : cursiv::Extends<cursiv::AstNode> {
@@ -82,12 +82,12 @@ struct Decl : cursiv::Extends<cursiv::AstNode> {
   bool namesDisjoint;
   vector<string_view> names;
   bool typeDisjoint;
-  Expr *type;
+  Expr* type;
 };
 
 struct LetDecl : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  Expr *value;
+  Expr* value;
 };
 
 // const_: '-'? number | 'none' | 'univ' | 'iden'
@@ -115,59 +115,59 @@ struct ThisExpr : cursiv::Extends<Expr> {};
 // expr '[' expr (',' expr)* ']': box join, read left to right so
 // `r[a][b]` nests as ((r[a])[b]).
 struct BoxJoinExpr : cursiv::Extends<Expr> {
-  Expr *callee;
-  vector<Expr *> args;
+  Expr* callee;
+  vector<Expr*> args;
 };
 
 struct UnaryExpr : cursiv::Extends<Expr> {
   UnaryOp op;
-  Expr *operand;
+  Expr* operand;
 };
 
 struct BinaryExpr : cursiv::Extends<Expr> {
-  Expr *left;
+  Expr* left;
   BinOp op;
-  Expr *right;
+  Expr* right;
 };
 
 // (mult|'set')? '->' (mult|'set')?: multiplicities decorate the arrow
 // itself, not either operand, so they sit beside left/right rather than
 // folded into an operator value.
 struct ArrowExpr : cursiv::Extends<Expr> {
-  Expr *left;
+  Expr* left;
   optional<Mult> leftMult;
   optional<Mult> rightMult;
-  Expr *right;
+  Expr* right;
 };
 
 struct CompareExpr : cursiv::Extends<Expr> {
-  Expr *left;
+  Expr* left;
   CompareOp op;
-  Expr *right;
+  Expr* right;
 };
 
 // An implication, with an optional else branch.
 struct IfExpr : cursiv::Extends<Expr> {
-  Expr *cond;
-  Expr *then;
-  Expr *else_;
+  Expr* cond;
+  Expr* then;
+  Expr* else_;
 };
 
 struct LetExpr : cursiv::Extends<Expr> {
-  vector<LetDecl *> decls;
-  Block *body;
+  vector<LetDecl*> decls;
+  Block* body;
 };
 
 struct QuantExpr : cursiv::Extends<Expr> {
   Quantifier quant;
-  vector<Decl *> decls;
-  Block *body;
+  vector<Decl*> decls;
+  Block* body;
 };
 
 // '{' decl (',' decl)* blockOrBar '}': a relation comprehension.
 struct SetComprExpr : cursiv::Extends<Expr> {
-  vector<Decl *> decls;
-  Block *body;
+  vector<Decl*> decls;
+  Block* body;
 };
 
 struct ModuleParam : cursiv::Extends<cursiv::AstNode> {
@@ -177,7 +177,7 @@ struct ModuleParam : cursiv::Extends<cursiv::AstNode> {
 
 struct ModuleDecl : cursiv::Extends<cursiv::AstNode> {
   string_view path;
-  vector<ModuleParam *> names;
+  vector<ModuleParam*> names;
 };
 
 struct Import : cursiv::Extends<cursiv::AstNode> {
@@ -201,36 +201,36 @@ enum class SigQualifier : std::uint8_t { abstract_, lone, one, some, private_ };
 struct SigDecl : cursiv::Extends<Paragraph> {
   vector<SigQualifier> qualifiers;
   vector<string_view> names;
-  SigExt *ext;
-  vector<Decl *> decls;
-  Block *facts;
+  SigExt* ext;
+  vector<Decl*> decls;
+  Block* facts;
 };
 
 struct FactDecl : cursiv::Extends<Paragraph> {
   optional<string> name;
-  Block *body;
+  Block* body;
 };
 
 struct PredDecl : cursiv::Extends<Paragraph> {
   bool private_;
   optional<string_view> qualifier;
   string_view name;
-  vector<Decl *> params;
-  Block *body;
+  vector<Decl*> params;
+  Block* body;
 };
 
 struct FunDecl : cursiv::Extends<Paragraph> {
   bool private_;
   optional<string_view> qualifier;
   string_view name;
-  vector<Decl *> params;
-  Expr *returnType;
-  Block *body;
+  vector<Decl*> params;
+  Expr* returnType;
+  Block* body;
 };
 
 struct AssertDecl : cursiv::Extends<Paragraph> {
   optional<string> name;
-  Block *body;
+  Block* body;
 };
 
 struct EnumDecl : cursiv::Extends<Paragraph> {
@@ -243,7 +243,7 @@ struct MacroDecl : cursiv::Extends<Paragraph> {
   bool private_;
   string_view name;
   vector<string_view> params;
-  Expr *body;
+  Expr* body;
 };
 
 struct TypeScope : cursiv::Extends<cursiv::AstNode> {
@@ -256,7 +256,7 @@ struct TypeScope : cursiv::Extends<cursiv::AstNode> {
 
 struct Scope : cursiv::Extends<cursiv::AstNode> {
   optional<int64> overall;
-  vector<TypeScope *> typescopes;
+  vector<TypeScope*> typescopes;
 };
 
 enum class CmdKind : std::uint8_t { run, check };
@@ -264,16 +264,16 @@ enum class CmdKind : std::uint8_t { run, check };
 struct CmdDecl : cursiv::Extends<Paragraph> {
   optional<string_view> name;
   optional<CmdKind> kind;
-  variant<string_view, Block *> target;
-  Scope *scope;
+  variant<string_view, Block*> target;
+  Scope* scope;
   optional<int64> expects;
-  CmdDecl *next;
+  CmdDecl* next;
 };
 
 struct Module : cursiv::Extends<cursiv::AstNode> {
-  ModuleDecl *moduleDecl;
-  vector<Import *> imports;
-  vector<Paragraph *> paragraphs;
+  ModuleDecl* moduleDecl;
+  vector<Import*> imports;
+  vector<Paragraph*> paragraphs;
 };
 
-} // namespace alloy::ast
+}  // namespace alloy::ast

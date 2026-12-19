@@ -344,9 +344,9 @@ struct ImplicitMemberExpr : cursiv::Extends<Expr> {
   string_view name;
 };
 
-// A flat chain: Swift's real operator precedence is a declaration-defined table (user
-// `precedencegroup`s), not something a static grammar can climb, so binary
-// expressions stay unassociated here.
+// A flat chain: Swift's real operator precedence is a declaration-defined table
+// (user `precedencegroup`s), not something a static grammar can climb, so
+// binary expressions stay unassociated here.
 struct BinaryOpItem : cursiv::Extends<cursiv::AstNode> {};
 struct BinaryOp : cursiv::Extends<BinaryOpItem> {
   string_view op;
@@ -379,7 +379,8 @@ struct AvailabilityArg : cursiv::Extends<cursiv::AstNode> {
   boolean wildcard;
 };
 struct Condition : cursiv::Extends<cursiv::AstNode> {
-  string_view bindingKeyword;  // "let" or "var" for an optional-binding condition, else empty
+  string_view bindingKeyword;  // "let" or "var" for an optional-binding
+                               // condition, else empty
   boolean isCase;              // case pattern = expr
   boolean isAvailability;
   boolean isUnavailable;
@@ -552,7 +553,8 @@ struct EnumCaseElement : cursiv::Extends<cursiv::AstNode> {
   string_view name;
   TypeRef* associatedValue;
   Expr* rawValue;
-  TypeRef* opaqueBase;  // Legacy slot; associated values belong to associatedValue.
+  TypeRef*
+      opaqueBase;  // Legacy slot; associated values belong to associatedValue.
 };
 struct EnumCaseDecl : cursiv::Extends<Decl> {
   vector<EnumCaseElement*> cases;
@@ -637,7 +639,9 @@ struct PrecedenceGroupDecl : cursiv::Extends<Decl> {
   vector<string_view> higherThan;
   vector<string_view> lowerThan;
   vector<boolean> assignments;
-  bool isAssignment() const { return !assignments.empty() && assignments.back(); }
+  bool isAssignment() const {
+    return !assignments.empty() && assignments.back();
+  }
   optional<string_view> associativity;
 };
 

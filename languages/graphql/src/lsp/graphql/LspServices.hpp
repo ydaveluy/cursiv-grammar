@@ -9,7 +9,7 @@
 namespace graphql {
 
 struct GraphqlSharedServices : GraphqlSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                               cursiv::SharedLspServices {};
 
 struct GraphqlServices final
     : cursiv::LspServicesFor<GraphqlCoreServices, GraphqlSharedServices> {

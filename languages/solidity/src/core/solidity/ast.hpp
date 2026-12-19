@@ -40,9 +40,9 @@ struct ImportAlias : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct ImportDirective : cursiv::Extends<Item> {
-  string_view path;       // the quoted literal, as written
-  string_view unitAlias;  // `as name`, single- or star-import form
-  boolean isStar;         // `import * as name from "path"`
+  string_view path;              // the quoted literal, as written
+  string_view unitAlias;         // `as name`, single- or star-import form
+  boolean isStar;                // `import * as name from "path"`
   vector<ImportAlias*> symbols;  // `import {a, b as c} from "path"`
 };
 
@@ -52,10 +52,10 @@ struct UsingAlias : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct UsingDirective : cursiv::Extends<Item> {
-  string_view libraryPath;    // `using A for ...`
+  string_view libraryPath;      // `using A for ...`
   vector<UsingAlias*> aliases;  // `using {a, b as +} for ...`
-  TypeName* forType;           // null when `forAny`
-  boolean forAny;              // `using ... for *`
+  TypeName* forType;            // null when `forAny`
+  boolean forAny;               // `using ... for *`
   boolean isGlobal;
 };
 
@@ -127,7 +127,7 @@ struct ConstructorDefinition : cursiv::Extends<Item> {
 struct ModifierDefinition : cursiv::Extends<Item> {
   string_view name;
   vector<Parameter*> parameters;
-  boolean hasParameters;  // tells `mod` apart from `mod()`
+  boolean hasParameters;               // tells `mod` apart from `mod()`
   vector<FunctionModifier> modifiers;  // virtual | override
   Stmt* body;
 };

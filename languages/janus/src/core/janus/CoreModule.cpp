@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "janus/CoreServices.hpp"
-#include "janus/validation/JanusValidator.hpp"
 #include "janus/generated/Janus/Module.hpp"
+#include "janus/validation/JanusValidator.hpp"
 
 namespace janus {
 

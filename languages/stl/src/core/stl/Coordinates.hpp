@@ -1,5 +1,4 @@
 #pragma once
-#include "stl/ast.hpp"
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -9,6 +8,8 @@
 #include <limits>
 #include <optional>
 #include <string_view>
+
+#include "stl/ast.hpp"
 namespace stl {
 inline std::uint32_t little_u32(std::string_view bytes) {
   std::uint32_t value = 0;
@@ -18,29 +19,22 @@ inline std::uint32_t little_u32(std::string_view bytes) {
 }
 inline std::optional<double> coordinate(std::string_view text, bool binary) {
   if (binary) {
-    if (text.size() != 4)
-      return {};
+    if (text.size() != 4) return {};
     return static_cast<double>(std::bit_cast<float>(little_u32(text)));
   }
-  if (text.empty())
-    return {};
+  if (text.empty()) return {};
   if (text.starts_with('+')) {
     text.remove_prefix(1);
-    if (text.starts_with('-') || text.starts_with('+'))
-      return {};
+    if (text.starts_with('-') || text.starts_with('+')) return {};
   }
   double value = 0;
   const auto result = std::from_chars(text.data(), text.data() + text.size(),
                                       value, std::chars_format::general);
-  if (result.ptr != text.data() + text.size())
-    return {};
-  if (result.ec == std::errc{})
-    return value;
-  if (result.ec != std::errc::result_out_of_range)
-    return {};
+  if (result.ptr != text.data() + text.size()) return {};
+  if (result.ec == std::errc{}) return value;
+  if (result.ec != std::errc::result_out_of_range) return {};
   const bool negative = text.starts_with('-');
-  if (negative)
-    text.remove_prefix(1);
+  if (negative) text.remove_prefix(1);
   const auto e = text.find_first_of("eE");
   auto mantissa = text.substr(0, e);
   std::int64_t exponent = 0;
@@ -52,32 +46,28 @@ inline std::optional<double> coordinate(std::string_view text, bool binary) {
     for (char c : digits)
       exponent =
           std::min<std::int64_t>(1000000000000LL, exponent * 10 + c - '0');
-    if (minus)
-      exponent = -exponent;
+    if (minus) exponent = -exponent;
   }
   const auto dot = mantissa.find('.');
   std::int64_t zeros = 0;
   for (char c : mantissa) {
-    if (c == '.')
-      continue;
-    if (c != '0')
-      break;
+    if (c == '.') continue;
+    if (c != '0') break;
     ++zeros;
   }
   const auto order =
       static_cast<std::int64_t>(dot == mantissa.npos ? mantissa.size() : dot) -
       zeros - 1 + exponent;
-  return std::copysign(order < 0 ? 0.0
-                                 : std::numeric_limits<double>::infinity(),
-                       negative ? -1.0 : 1.0);
+  return std::copysign(
+      order < 0 ? 0.0 : std::numeric_limits<double>::infinity(),
+      negative ? -1.0 : 1.0);
 }
-inline std::optional<std::array<double, 3>>
-coordinates(const ast::Triple &triple) {
+inline std::optional<std::array<double, 3>> coordinates(
+    const ast::Triple& triple) {
   const auto i = coordinate(triple.i, triple.binary),
              j = coordinate(triple.j, triple.binary),
              k = coordinate(triple.k, triple.binary);
-  if (!i || !j || !k)
-    return {};
+  if (!i || !j || !k) return {};
   return std::array<double, 3>{*i, *j, *k};
 }
-} // namespace stl
+}  // namespace stl

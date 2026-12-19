@@ -9,7 +9,7 @@
 namespace modelica {
 
 struct ModelicaSharedServices : ModelicaSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                cursiv::SharedLspServices {};
 
 struct ModelicaServices final
     : cursiv::LspServicesFor<ModelicaCoreServices, ModelicaSharedServices> {

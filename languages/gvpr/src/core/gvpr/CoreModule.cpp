@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "gvpr/CoreServices.hpp"
-#include "gvpr/validation/GvprValidator.hpp"
 #include "gvpr/generated/Gvpr/Module.hpp"
+#include "gvpr/validation/GvprValidator.hpp"
 
 namespace gvpr {
 

@@ -3,16 +3,17 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
+
 #include "cursiv/services/CoreLanguage.hpp"
 #include "ruleworks/CoreServices.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
     &cursiv::registerLanguage<ruleworks::RuleworksCoreServices,
-                           ruleworks::RuleworksSharedCoreServices,
-                           ruleworks::install_core_module>;
+                              ruleworks::RuleworksSharedCoreServices,
+                              ruleworks::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<ruleworks::RuleworksSharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<ruleworks::RuleworksSharedCoreServices>(argc, argv,
+                                                                kRegister);
 }

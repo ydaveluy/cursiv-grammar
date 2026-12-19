@@ -3,9 +3,9 @@
 #include <string_view>
 namespace wkt_local_cases {
 struct Case {
-  const char *name;
-  const char *source;
-  const char *expected;
+  const char* name;
+  const char* source;
+  const char* expected;
   std::string_view markers;
   bool markerError;
 };
@@ -72,7 +72,10 @@ inline constexpr std::array<Case, 72> cases = {{
      "GEOMETRYCOLLECTION Z(MULTILINESTRING(Z(0 0 3,1 0 3)))",
      R"wkt({"empty":false,"geometries":[{"empty":false,"geometries":[{"coordinates":[[0,0,3],[1,0,3]],"empty":false,"m":false,"type":"LineString","z":true}],"m":false,"type":"MultiLineString","z":true}],"m":false,"type":"GeometryCollection","z":true})wkt",
      "1", false},
-    {"collection-nested-Z", "GEOMETRYCOLLECTION Z(GEOMETRYCOLLECTION Z(MULTIPOLYGON(Z((0 0 3,1 0 3,1 1 3,0 0 3)))))", R"wkt({"empty":false,"geometries":[{"empty":false,"geometries":[{"empty":false,"geometries":[{"empty":false,"m":false,"rings":[{"coordinates":[[0,0,3],[1,0,3],[1,1,3],[0,0,3]],"empty":false,"m":false,"type":"LinearRing","z":true}],"type":"Polygon","z":true}],"m":false,"type":"MultiPolygon","z":true}],"m":false,"type":"GeometryCollection","z":true}],"m":false,"type":"GeometryCollection","z":true})wkt",
+    {"collection-nested-Z",
+     "GEOMETRYCOLLECTION Z(GEOMETRYCOLLECTION Z(MULTIPOLYGON(Z((0 0 3,1 0 3,1 "
+     "1 3,0 0 3)))))",
+     R"wkt({"empty":false,"geometries":[{"empty":false,"geometries":[{"empty":false,"geometries":[{"empty":false,"m":false,"rings":[{"coordinates":[[0,0,3],[1,0,3],[1,1,3],[0,0,3]],"empty":false,"m":false,"type":"LinearRing","z":true}],"type":"Polygon","z":true}],"m":false,"type":"MultiPolygon","z":true}],"m":false,"type":"GeometryCollection","z":true}],"m":false,"type":"GeometryCollection","z":true})wkt",
      "1", false},
     {"bad-marker-after-coordinate-Z",
      "MULTILINESTRING((0 0 3,1 0 3),Z(0 0 3,1 0 3))", R"wkt()wkt", "1", true},
@@ -80,8 +83,7 @@ inline constexpr std::array<Case, 72> cases = {{
      "11", true},
     {"bad-marker-after-outer-Z", "MULTIPOLYGON Z(Z((0 0 3,1 0 3,1 1 3,0 0 3)))",
      R"wkt()wkt", "1", true},
-    {"multipoint-M", "MULTIPOINT(M(0 0 3),(1 0 3))",
-     R"wkt({"empty":false,"geometries":[{"coordinates":[[0,0,3]],"empty":false,"m":true,"type":"Point","z":false},{"coordinates":[[1,0,3]],"empty":false,"m":true,"type":"Point","z":false}],"m":true,"type":"MultiPoint","z":false})wkt",
+    {"multipoint-M", "MULTIPOINT(M(0 0 3),(1 0 3))", R"wkt({"empty":false,"geometries":[{"coordinates":[[0,0,3]],"empty":false,"m":true,"type":"Point","z":false},{"coordinates":[[1,0,3]],"empty":false,"m":true,"type":"Point","z":false}],"m":true,"type":"MultiPoint","z":false})wkt",
      "2", false},
     {"multipoint-empty-M", "MULTIPOINT(M EMPTY,(0 0 3),EMPTY)",
      R"wkt({"empty":false,"geometries":[{"coordinates":[],"empty":true,"m":true,"type":"Point","z":false},{"coordinates":[[0,0,3]],"empty":false,"m":true,"type":"Point","z":false},{"coordinates":[],"empty":true,"m":true,"type":"Point","z":false}],"m":true,"type":"MultiPoint","z":false})wkt",
@@ -113,8 +115,8 @@ inline constexpr std::array<Case, 72> cases = {{
      "2", false},
     {"multipolygon-M",
      "MULTIPOLYGON(M((0 0 3,1 0 3,1 1 3,0 0 3)),((0 0 3,1 0 3,1 1 3,0 0 3)))",
-     R"wkt({"empty":false,"geometries":[{"empty":false,"m":true,"rings":[{"coordinates":[[0,0,3],[1,0,3],[1,1,3],[0,0,3]],"empty":false,"m":true,"type":"LinearRing","z":false}],"type":"Polygon","z":false},{"empty":false,"m":true,"rings":[{"coordinates":[[0,0,3],[1,0,3],[1,1,3],[0,0,3]],"empty":false,"m":true,"type":"LinearRing","z":false}],"type":"Polygon","z":false}],"m":true,"type":"MultiPolygon","z":false})wkt", "2",
-     false},
+     R"wkt({"empty":false,"geometries":[{"empty":false,"m":true,"rings":[{"coordinates":[[0,0,3],[1,0,3],[1,1,3],[0,0,3]],"empty":false,"m":true,"type":"LinearRing","z":false}],"type":"Polygon","z":false},{"empty":false,"m":true,"rings":[{"coordinates":[[0,0,3],[1,0,3],[1,1,3],[0,0,3]],"empty":false,"m":true,"type":"LinearRing","z":false}],"type":"Polygon","z":false}],"m":true,"type":"MultiPolygon","z":false})wkt",
+     "2", false},
     {"multipolygon-ring-M",
      "MULTIPOLYGON((M(0 0 3,1 0 3,1 1 3,0 0 3)),((0 0 3,1 0 3,1 1 3,0 0 3)))",
      R"wkt({"empty":false,"geometries":[{"empty":false,"m":true,"rings":[{"coordinates":[[0,0,3],[1,0,3],[1,1,3],[0,0,3]],"empty":false,"m":true,"type":"LinearRing","z":false}],"type":"Polygon","z":false},{"empty":false,"m":true,"rings":[{"coordinates":[[0,0,3],[1,0,3],[1,1,3],[0,0,3]],"empty":false,"m":true,"type":"LinearRing","z":false}],"type":"Polygon","z":false}],"m":true,"type":"MultiPolygon","z":false})wkt",
@@ -222,7 +224,10 @@ inline constexpr std::array<Case, 72> cases = {{
      "GEOMETRYCOLLECTION ZM(MULTILINESTRING(ZM(0 0 3 4,1 0 3 4)))",
      R"wkt({"empty":false,"geometries":[{"empty":false,"geometries":[{"coordinates":[[0,0,3,4],[1,0,3,4]],"empty":false,"m":true,"type":"LineString","z":true}],"m":true,"type":"MultiLineString","z":true}],"m":true,"type":"GeometryCollection","z":true})wkt",
      "3", false},
-    {"collection-nested-ZM", "GEOMETRYCOLLECTION ZM(GEOMETRYCOLLECTION ZM(MULTIPOLYGON(ZM((0 0 3 4,1 0 3 4,1 1 3 4,0 0 3 4)))))", R"wkt({"empty":false,"geometries":[{"empty":false,"geometries":[{"empty":false,"geometries":[{"empty":false,"m":true,"rings":[{"coordinates":[[0,0,3,4],[1,0,3,4],[1,1,3,4],[0,0,3,4]],"empty":false,"m":true,"type":"LinearRing","z":true}],"type":"Polygon","z":true}],"m":true,"type":"MultiPolygon","z":true}],"m":true,"type":"GeometryCollection","z":true}],"m":true,"type":"GeometryCollection","z":true})wkt",
+    {"collection-nested-ZM",
+     "GEOMETRYCOLLECTION ZM(GEOMETRYCOLLECTION ZM(MULTIPOLYGON(ZM((0 0 3 4,1 0 "
+     "3 4,1 1 3 4,0 0 3 4)))))",
+     R"wkt({"empty":false,"geometries":[{"empty":false,"geometries":[{"empty":false,"geometries":[{"empty":false,"m":true,"rings":[{"coordinates":[[0,0,3,4],[1,0,3,4],[1,1,3,4],[0,0,3,4]],"empty":false,"m":true,"type":"LinearRing","z":true}],"type":"Polygon","z":true}],"m":true,"type":"MultiPolygon","z":true}],"m":true,"type":"GeometryCollection","z":true}],"m":true,"type":"GeometryCollection","z":true})wkt",
      "3", false},
     {"bad-marker-after-coordinate-ZM",
      "MULTILINESTRING((0 0 3 4,1 0 3 4),ZM(0 0 3 4,1 0 3 4))", R"wkt()wkt", "3",
@@ -251,4 +256,4 @@ inline constexpr std::array<Case, 72> cases = {{
     {"bad-bare-surface-marker", "MULTISURFACE(M((0 0 1,1 0 2,1 1 3,0 0 1)))",
      R"wkt()wkt", "2", false},
 }};
-} // namespace wkt_local_cases
+}  // namespace wkt_local_cases

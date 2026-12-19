@@ -24,33 +24,45 @@ int fail(const std::filesystem::path& file, const char* what) {
 
 int main() {
   // The whole language in one call: the defaults, then `install_core_module`.
-  const auto language = cursiv::createLanguage<
-      p::PCoreServices, p::PSharedCoreServices, p::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<p::PCoreServices, p::PSharedCoreServices,
+                             p::install_core_module>();
 
   {
-    const auto result = language.language.parser->parse("R(λ(R))λ");
+    const auto result =
+        language.language.parser->parse("R(λ(R))λ", cursiv::kNoCancel);
     const auto* root = result.valueAs<p::ast::Prog>();
     const auto* first = root && root->symbols.size() == 3
-                            ? cursiv::ast_cast<p::ast::Atom>(root->symbols[0]) : nullptr;
-    const auto* group = root && root->symbols.size() == 3
-                            ? cursiv::ast_cast<p::ast::Iterate>(root->symbols[1]) : nullptr;
+                            ? cursiv::ast_cast<p::ast::Atom>(root->symbols[0])
+                            : nullptr;
+    const auto* group =
+        root && root->symbols.size() == 3
+            ? cursiv::ast_cast<p::ast::Iterate>(root->symbols[1])
+            : nullptr;
     const auto* lambda = group && group->symbols.size() == 2
-                            ? cursiv::ast_cast<p::ast::Atom>(group->symbols[0]) : nullptr;
-    const auto* inner = group && group->symbols.size() == 2
-                            ? cursiv::ast_cast<p::ast::Iterate>(group->symbols[1]) : nullptr;
+                             ? cursiv::ast_cast<p::ast::Atom>(group->symbols[0])
+                             : nullptr;
+    const auto* inner =
+        group && group->symbols.size() == 2
+            ? cursiv::ast_cast<p::ast::Iterate>(group->symbols[1])
+            : nullptr;
     const auto* nested = inner && inner->symbols.size() == 1
-                            ? cursiv::ast_cast<p::ast::Atom>(inner->symbols[0]) : nullptr;
+                             ? cursiv::ast_cast<p::ast::Atom>(inner->symbols[0])
+                             : nullptr;
     if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !first || first->kind != p::ast::AtomKind::r ||
-        !lambda || lambda->kind != p::ast::AtomKind::l ||
-        !nested || nested->kind != p::ast::AtomKind::r ||
-        first->parent != root || group->parent != root ||
-        lambda->parent != group || inner->parent != group || nested->parent != inner)
+        !result.diagnostics.empty() || !first ||
+        first->kind != p::ast::AtomKind::r || !lambda ||
+        lambda->kind != p::ast::AtomKind::l || !nested ||
+        nested->kind != p::ast::AtomKind::r || first->parent != root ||
+        group->parent != root || lambda->parent != group ||
+        inner->parent != group || nested->parent != inner)
       return fail("AST", "atom values, nesting, order or parents differ");
   }
   for (const auto* invalid : {"", "()", "(R", "R)", "L", "r"}) {
-    const auto result = language.language.parser->parse(invalid);
-    if (result.accepted && !result.cst().recovered() && result.diagnostics.empty())
+    const auto result =
+        language.language.parser->parse(invalid, cursiv::kNoCancel);
+    if (result.accepted && !result.cst().recovered() &&
+        result.diagnostics.empty())
       return fail(invalid, "outside the retained p.g4 text profile");
   }
 
@@ -70,7 +82,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(in)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     // `recovered()` is set when the parser had to repair the input to keep
     // going: a clean document leaves it false.
     if (result.cst().recovered()) {

@@ -10,15 +10,15 @@
 
 #include "cursiv/Check.hpp"
 #include "cursiv/ParseHelper.hpp"
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "maml/ast.hpp"
 #include "maml/CoreServices.hpp"
-#include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/ValidationHelper.hpp"
-#include "cursiv/ValidationResult.hpp"
+#include "maml/ast.hpp"
 #include "maml/generated/Maml/Module.hpp"
 
 namespace {
@@ -26,26 +26,28 @@ namespace {
 namespace ast = maml::ast;
 
 const auto& services() {
-  static const auto language = cursiv::createLanguage<maml::MamlCoreServices,
-      maml::MamlSharedCoreServices, maml::install_core_module>();
+  static const auto language =
+      cursiv::createLanguage<maml::MamlCoreServices,
+                             maml::MamlSharedCoreServices,
+                             maml::install_core_module>();
   return language.language;
 }
 const cursiv::Parser& engine() { return *services().parser; }
 
 bool accepts(std::string_view text) {
-  const cursiv::ParseResult r = engine().parse(text);
+  const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   return r.accepted && !r.cst().recovered();
 }
 
 cursiv::ParseResult build(std::string_view text) {
-  cursiv::ParseResult r = engine().parse(text);
+  cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   CHECK(r.accepted && !r.cst().recovered());
   return r;
 }
 
 std::string load(std::string_view name) {
   return cursiv::test::readFile(std::string(CURSIV_EXAMPLE_DIR) + "/" +
-                                  std::string(name));
+                                std::string(name));
 }
 
 ast::Object* obj(const ast::Val& v) {
@@ -62,7 +64,8 @@ ast::Array* arr(const ast::Val& v) {
 }
 double number(const ast::Val& v) {
   if (const auto* d = std::get_if<double>(&v)) return *d;
-  if (const auto* i = std::get_if<std::int64_t>(&v)) return static_cast<double>(*i);
+  if (const auto* i = std::get_if<std::int64_t>(&v))
+    return static_cast<double>(*i);
   return -1.0;
 }
 std::string_view str(const ast::Val& v) {
@@ -198,8 +201,7 @@ void strings_document() {
   CHECK(m != nullptr &&
         str(m->value) == "line1\nline2\ttabbed \"quoted\" back\\slash");
   m = member(root, 1, "unicode");
-  CHECK(m != nullptr &&
-        str(m->value) == "snowman ☃ and emoji 😀");
+  CHECK(m != nullptr && str(m->value) == "snowman ☃ and emoji 😀");
   m = member(root, 2, "notes");
   CHECK(m != nullptr &&
         str(m->value) ==
@@ -232,17 +234,20 @@ void refused_texts() {
   CHECK(!accepts("[1 2]"));            // two items on one line
   CHECK(!accepts("\"\"\"\"\"\"\""));
   CHECK(!accepts("\"\"\"\"\"\"\"\""));
-  CHECK(!accepts("\"\"\"\"\"\""));     // an empty raw string
+  CHECK(!accepts("\"\"\"\"\"\""));  // an empty raw string
 }
 
 void native_semantics() {
-  for (const auto source : {"9223372036854775807", "-9223372036854775808", "9007199254740993"}) {
+  for (const auto source :
+       {"9223372036854775807", "-9223372036854775808", "9007199254740993"}) {
     const auto parsed = build(source);
     const auto* doc = parsed.valueAs<ast::Doc>();
     const auto* value = doc ? std::get_if<std::int64_t>(&doc->value) : nullptr;
-    CHECK(value && std::to_string(*value) == source && parsed.diagnostics.empty());
+    CHECK(value && std::to_string(*value) == source &&
+          parsed.diagnostics.empty());
   }
-  for (const auto source : {"[1\n,2]", "{a:1\n,b:2}", "\"\"\"\n\"\"\"", "{-3: true}"})
+  for (const auto source :
+       {"[1\n,2]", "{a:1\n,b:2}", "\"\"\"\n\"\"\"", "{-3: true}"})
     CHECK(accepts(source));
   {
     const auto parsed = build(R"({"\u{61}": "\u{1F600}\n"})");
@@ -252,13 +257,17 @@ void native_semantics() {
           str(root->members[0]->value) == "😀\n");
   }
   for (const auto source : {R"({a:1,a:2})", R"({a:1,"\u{61}":2})"})
-    CHECK(!cursiv::test::validationHelper(services(), source).diagnostics.empty());
-  for (const auto source : {"9223372036854775808", R"("\u{D800}")", R"("\u{110000}")",
-                            "{1.2:true}", "\"\x7f\"", "#\x7f\nnull"}) {
-    const auto parsed = engine().parse(source);
-    CHECK(!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty());
+    CHECK(!cursiv::test::validationHelper(services(), source)
+               .diagnostics.empty());
+  for (const auto source :
+       {"9223372036854775808", R"("\u{D800}")", R"("\u{110000}")", "{1.2:true}",
+        "\"\x7f\"", "#\x7f\nnull"}) {
+    const auto parsed = engine().parse(source, cursiv::kNoCancel);
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
   }
-  const auto nul = engine().parse(std::string_view("#\0\nnull", 7));
+  const auto nul =
+      engine().parse(std::string_view("#\0\nnull", 7), cursiv::kNoCancel);
   CHECK(!nul.accepted || nul.cst().recovered() || !nul.diagnostics.empty());
 }
 
@@ -268,10 +277,9 @@ int main() {
   // Inputs found by fuzzing that once broke the parser.
   for (const auto& file :
        std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
-    cursiv::test::expectValidTree(
-        engine(),
-        cursiv::test::readFile(file.path().string()),
-        file.path().filename().string());
+    cursiv::test::expectValidTree(engine(),
+                                  cursiv::test::readFile(file.path().string()),
+                                  file.path().filename().string());
   corpus_parses_clean();
   basic_document();
   nested_document();

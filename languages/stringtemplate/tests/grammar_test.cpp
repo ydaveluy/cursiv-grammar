@@ -1,6 +1,6 @@
 #include "audit_regressions.hpp"
-#include "native_cases.hpp"
 #include "builtin_cases.hpp"
+#include "native_cases.hpp"
 // The grammar itself: the upstream corpus parses clean, a hand-written
 // document exercises every construct the language accepts, and a few field
 // values are read back out of the tree.
@@ -28,19 +28,19 @@ std::string read_file(const char* path) {
   std::ifstream file(path);
   if (!file) return {};
   return std::string((std::istreambuf_iterator<char>(file)),
-                      std::istreambuf_iterator<char>());
+                     std::istreambuf_iterator<char>());
 }
 
 }  // namespace
 
 int main() {
   if (!audit_regressions::run()) return 1;
-  const auto language = cursiv::createLanguage<
-      stringtemplate::StringtemplateCoreServices,
-      stringtemplate::StringtemplateSharedCoreServices,
-      stringtemplate::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<stringtemplate::StringtemplateCoreServices,
+                             stringtemplate::StringtemplateSharedCoreServices,
+                             stringtemplate::install_core_module>();
 
-  if(native_regressions::run(language)) return 1;
+  if (native_regressions::run(language)) return 1;
   if (!stringtemplate_builtins::run(language.language)) return 1;
 
   // The upstream corpus: one file, `<title>`.
@@ -48,8 +48,10 @@ int main() {
   if (corpus.empty()) return fail("the upstream example is not readable");
 
   {
-    const cursiv::ParseResult result = language.language.parser->parse(corpus);
-    if (result.cst().recovered()) return fail("the upstream example does not parse");
+    const cursiv::ParseResult result =
+        language.language.parser->parse(corpus, cursiv::kNoCancel);
+    if (result.cst().recovered())
+      return fail("the upstream example does not parse");
     if (!result.diagnostics.empty())
       return fail("the upstream example raised a diagnostic");
 
@@ -59,8 +61,14 @@ int main() {
       return fail("the upstream example built no template");
 
     const auto& tmpl = *static_cast<const stringtemplate::ast::Template*>(root);
-    if (tmpl.elements.size() != 2 || tmpl.elements[1]->type != &cursiv::kAstTypeTag<stringtemplate::ast::Text> || static_cast<const stringtemplate::ast::Text*>(tmpl.elements[1])->value != "\n\n")
-      return fail("the upstream example must keep its expression tag and trailing newlines");
+    if (tmpl.elements.size() != 2 ||
+        tmpl.elements[1]->type !=
+            &cursiv::kAstTypeTag<stringtemplate::ast::Text> ||
+        static_cast<const stringtemplate::ast::Text*>(tmpl.elements[1])
+                ->value != "\n\n")
+      return fail(
+          "the upstream example must keep its expression tag and trailing "
+          "newlines");
     const stringtemplate::ast::Element* el = tmpl.elements[0];
     if (el == nullptr ||
         el->type != &cursiv::kAstTypeTag<stringtemplate::ast::ExprTag>)
@@ -77,7 +85,8 @@ int main() {
       return fail("<title> did not read back as a bare name");
     const auto& name =
         *static_cast<const stringtemplate::ast::NameExpr*>(map.sources[0]);
-    if (name.name != "title") return fail("the name did not read back as title");
+    if (name.name != "title")
+      return fail("the name did not read back as title");
   }
 
   // A document of this port's own: every construct the language accepts
@@ -86,10 +95,10 @@ int main() {
   if (full.empty()) return fail("full.st is not readable");
 
   {
-    const cursiv::ParseResult result = language.language.parser->parse(full);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(full, cursiv::kNoCancel);
     if (result.cst().recovered()) return fail("full.st does not parse");
-    if (!result.diagnostics.empty())
-      return fail("full.st raised a diagnostic");
+    if (!result.diagnostics.empty()) return fail("full.st raised a diagnostic");
 
     const cursiv::AstNode* const root = result.value;
     if (root == nullptr ||
@@ -107,7 +116,8 @@ int main() {
         sawIf = true;
       }
       if (el->type == &cursiv::kAstTypeTag<stringtemplate::ast::Region>) {
-        const auto& region = *static_cast<const stringtemplate::ast::Region*>(el);
+        const auto& region =
+            *static_cast<const stringtemplate::ast::Region*>(el);
         if (region.name != "header")
           return fail("the region name did not read back");
         sawRegion = true;

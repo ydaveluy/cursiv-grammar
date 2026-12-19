@@ -31,9 +31,10 @@ int main() {
     if (entry.path().extension() == ".hypertalk") files.push_back(entry.path());
   if (files.empty()) return fail("no coverage files found");
 
-  const auto language = cursiv::createLanguage<
-      hypertalk::HypertalkCoreServices, hypertalk::HypertalkSharedCoreServices,
-      hypertalk::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<hypertalk::HypertalkCoreServices,
+                             hypertalk::HypertalkSharedCoreServices,
+                             hypertalk::install_core_module>();
 
   bool sawIfElse = false;
   bool sawFindNumber = false;
@@ -43,7 +44,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(path.string() + ": the parse needed repair");
     if (!result.diagnostics.empty())
@@ -67,15 +69,18 @@ int main() {
       if (outer == nullptr || outer->statement == nullptr ||
           outer->statement->type !=
               &cursiv::kAstTypeTag<hypertalk::ast::IfStmt>)
-        return fail(path.string() + ": expected the last statement to be an if");
+        return fail(path.string() +
+                    ": expected the last statement to be an if");
       const auto& outerIf =
           *static_cast<const hypertalk::ast::IfStmt*>(outer->statement);
       if (outerIf.hasElse)
-        return fail(path.string() + ": outer if should have no else of its own");
+        return fail(path.string() +
+                    ": outer if should have no else of its own");
       if (outerIf.thenBody.size() != 1 ||
           outerIf.thenBody[0]->type !=
               &cursiv::kAstTypeTag<hypertalk::ast::IfStmt>)
-        return fail(path.string() + ": expected the outer if's body to be an inner if");
+        return fail(path.string() +
+                    ": expected the outer if's body to be an inner if");
       const auto& innerIf =
           *static_cast<const hypertalk::ast::IfStmt*>(outerIf.thenBody[0]);
       if (!innerIf.hasElse)
@@ -112,17 +117,21 @@ int main() {
       if (!is(object, &cursiv::kAstTypeTag<ast::PutCmd>) ||
           object->values.size() != 1 ||
           !is(object->values[0], &cursiv::kAstTypeTag<ast::PropertyRef>))
-        return fail(path.string() + ": `the number of this card` is no property");
+        return fail(path.string() +
+                    ": `the number of this card` is no property");
       const auto* const counted =
           static_cast<const ast::PutCmd*>(doc.items[3]->statement);
       if (!is(counted, &cursiv::kAstTypeTag<ast::PutCmd>) ||
           counted->values.size() != 1 ||
           !is(counted->values[0], &cursiv::kAstTypeTag<ast::FuncCall>))
         return fail(path.string() + ": `the number of cards` is no function");
-      const auto* unscoped = cursiv::ast_cast<ast::FindCmd>(doc.items[4]->statement);
-      if (!unscoped || !cursiv::ast_cast<ast::NameRef>(unscoped->what) || unscoped->field)
+      const auto* unscoped =
+          cursiv::ast_cast<ast::FindCmd>(doc.items[4]->statement);
+      if (!unscoped || !cursiv::ast_cast<ast::NameRef>(unscoped->what) ||
+          unscoped->field)
         return fail(path.string() + ": unscoped find acquired a field");
-      const auto* grouped = cursiv::ast_cast<ast::FindCmd>(doc.items[5]->statement);
+      const auto* grouped =
+          cursiv::ast_cast<ast::FindCmd>(doc.items[5]->statement);
       if (!grouped || !cursiv::ast_cast<ast::PropertyRef>(grouped->what) ||
           !cursiv::ast_cast<ast::FieldPartRef>(grouped->field))
         return fail(path.string() + ": grouped property lost its field scope");

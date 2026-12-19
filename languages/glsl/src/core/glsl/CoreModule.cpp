@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "glsl/CoreServices.hpp"
-#include "glsl/validation/GlslValidator.hpp"
 #include "glsl/generated/Glsl/Module.hpp"
+#include "glsl/validation/GlslValidator.hpp"
 
 namespace glsl {
 

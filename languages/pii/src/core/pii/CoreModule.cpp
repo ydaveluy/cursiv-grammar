@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "pii/CoreServices.hpp"
-#include "pii/validation/PiiValidator.hpp"
 #include "pii/generated/Pii/Module.hpp"
+#include "pii/validation/PiiValidator.hpp"
 
 namespace pii {
 

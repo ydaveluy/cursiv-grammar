@@ -8,8 +8,7 @@
 
 namespace moo {
 
-struct MooSharedServices : MooSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct MooSharedServices : MooSharedCoreServices, cursiv::SharedLspServices {};
 
 struct MooServices final
     : cursiv::LspServicesFor<MooCoreServices, MooSharedServices> {

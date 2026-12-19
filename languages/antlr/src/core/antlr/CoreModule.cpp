@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "antlr/CoreServices.hpp"
-#include "antlr/validation/AntlrValidator.hpp"
 #include "antlr/generated/Antlr/Module.hpp"
+#include "antlr/validation/AntlrValidator.hpp"
 
 namespace antlr {
 

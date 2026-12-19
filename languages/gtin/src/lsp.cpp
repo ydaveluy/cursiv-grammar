@@ -5,7 +5,6 @@
 #include "gtin/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      gtin::GtinSharedServices>(
+  return cursiv::runLanguageServerMain<gtin::GtinSharedServices>(
       argc, argv, "gtin-lsp", &gtin::register_lsp_services);
 }

@@ -8,8 +8,7 @@
 
 namespace vb6 {
 
-struct Vb6SharedServices : Vb6SharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct Vb6SharedServices : Vb6SharedCoreServices, cursiv::SharedLspServices {};
 
 struct Vb6Services final
     : cursiv::LspServicesFor<Vb6CoreServices, Vb6SharedServices> {

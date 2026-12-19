@@ -39,11 +39,10 @@ struct Fol : cursiv::GrammarSpec {
 
   struct FuncCall;
 
-  struct Term
-      : rule<create<ast::IndConstant>(
-                 assign<&ast::IndConstant::name>(ref<IND_CONSTANT>))  //
-             | ref<Variable>                                     //
-             | ref<FuncCall>> {};
+  struct Term : rule<create<ast::IndConstant>(
+                         assign<&ast::IndConstant::name>(ref<IND_CONSTANT>))  //
+                     | ref<Variable>                                          //
+                     | ref<FuncCall>> {};
 
   struct FuncCall
       : rule<assign<&ast::FuncCall::func>(ref<FUNC_CONSTANT>) + lit<"("> +
@@ -54,14 +53,17 @@ struct Fol : cursiv::GrammarSpec {
 
   struct Formula
       : infix<PrimaryFormula, ast::BinaryFormula,
-              left(ref<CONJ> | ref<DISJ> | as<ast::BinOp::impl>(lit<"->">) | as<ast::BinOp::bicond>(lit<"<->">))> {};
+              left(ref<CONJ> | ref<DISJ> | as<ast::BinOp::impl>(lit<"->">) |
+                   as<ast::BinOp::bicond>(lit<"<->">))> {};
 
   struct PrimaryFormula
       : rule<create<ast::BinaryFormula>(
                  assign<&ast::BinaryFormula::left>(create<ast::Negation>(
-                     lit<"!"> + assign<&ast::Negation::formula>(ref<Formula>))) +
-                 assign<&ast::BinaryFormula::op>(ref<CONJ> | ref<DISJ> |
-                                                as<ast::BinOp::impl>(lit<"->">) | as<ast::BinOp::bicond>(lit<"<->">)) +
+                     lit<"!"> +
+                     assign<&ast::Negation::formula>(ref<Formula>))) +
+                 assign<&ast::BinaryFormula::op>(
+                     ref<CONJ> | ref<DISJ> | as<ast::BinOp::impl>(lit<"->">) |
+                     as<ast::BinOp::bicond>(lit<"<->">)) +
                  assign<&ast::BinaryFormula::right>(ref<Formula>)) |
              create<ast::Negation>(
                  lit<"!"> + assign<&ast::Negation::formula>(ref<Formula>))  //
@@ -85,10 +87,9 @@ struct Fol : cursiv::GrammarSpec {
                    assign<&ast::EqualityAtom::left>(ref<Term>) + lit<"="> +
                    assign<&ast::EqualityAtom::right>(ref<Term>))> {};
 
-  struct Condition
-      : rule<some(append<&ast::Condition::formulas>(ref<Formula>),
-                  ref<ENDLINE>) +
-             many(ref<ENDLINE>)> {};
+  struct Condition : rule<some(append<&ast::Condition::formulas>(ref<Formula>),
+                               ref<ENDLINE>) +
+                          many(ref<ENDLINE>)> {};
 
   using entry = Condition;
   using ignored = WHITESPACE;

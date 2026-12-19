@@ -8,8 +8,7 @@
 
 namespace v {
 
-struct VSharedServices : VSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct VSharedServices : VSharedCoreServices, cursiv::SharedLspServices {};
 
 struct VServices final
     : cursiv::LspServicesFor<VCoreServices, VSharedServices> {

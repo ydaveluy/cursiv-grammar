@@ -37,19 +37,21 @@ std::string read(const fs::path& path) {
 
 int main() {
   {
-    const auto audit_language = cursiv::createLanguage<
-      jpa::JpaCoreServices, jpa::JpaSharedCoreServices,
-      jpa::install_core_module>();
-    const auto audit_result = audit_language.language.parser->parse("select e from Employee e\n");
-    if (!audit_result.accepted || audit_result.cst().recovered() || !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
+    const auto audit_language =
+        cursiv::createLanguage<jpa::JpaCoreServices, jpa::JpaSharedCoreServices,
+                               jpa::install_core_module>();
+    const auto audit_result = audit_language.language.parser->parse(
+        "select e from Employee e\n", cursiv::kNoCancel);
+    if (!audit_result.accepted || audit_result.cst().recovered() ||
+        !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
       std::fprintf(stderr, "audit regression: clean parse expected\n");
       return 1;
     }
   }
 
-  const auto language = cursiv::createLanguage<
-      jpa::JpaCoreServices, jpa::JpaSharedCoreServices,
-      jpa::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<jpa::JpaCoreServices, jpa::JpaSharedCoreServices,
+                             jpa::install_core_module>();
 
   if (!jpa_native_followup::run(language)) return 1;
 
@@ -68,12 +70,13 @@ int main() {
     const bool wantsDiagnostic = entry.path().filename() == kExpectedFailure;
 
     const std::string text = read(entry.path());
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const bool clean = !result.cst().recovered() && result.diagnostics.empty();
     if (clean == wantsDiagnostic) {
       failures += fail(entry.path(), wantsDiagnostic
-                                          ? "the document parses clean now"
-                                          : "the document does not parse clean");
+                                         ? "the document parses clean now"
+                                         : "the document does not parse clean");
       continue;
     }
     if (wantsDiagnostic) continue;
@@ -92,9 +95,9 @@ int main() {
   // This port's own coverage documents, one statement per file: never
   // counted as corpus, so they live here rather than under example/.
   static constexpr const char* kCoverage[] = {
-      "coverage_select.jpql",   "coverage_functions.jpql",
-      "coverage_joins.jpql",    "coverage_subquery_alias.jpql",
-      "coverage_update.jpql",   "coverage_delete.jpql",
+      "coverage_select.jpql", "coverage_functions.jpql",
+      "coverage_joins.jpql",  "coverage_subquery_alias.jpql",
+      "coverage_update.jpql", "coverage_delete.jpql",
   };
   for (const char* const name : kCoverage) {
     const fs::path path = fs::path(CURSIV_TEST_DIR) / name;
@@ -103,7 +106,8 @@ int main() {
       failures += fail(path, "not readable");
       continue;
     }
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) {
       failures += fail(path, "the document does not parse clean");
       continue;
@@ -126,10 +130,12 @@ int main() {
   {
     const fs::path path = fs::path(CURSIV_TEST_DIR) / "coverage_select.jpql";
     const std::string text = read(path);
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const auto& doc = *static_cast<const jpa::ast::Document*>(result.value);
     if (doc.statement == nullptr ||
-        doc.statement->type != &cursiv::kAstTypeTag<jpa::ast::SelectStatement>) {
+        doc.statement->type !=
+            &cursiv::kAstTypeTag<jpa::ast::SelectStatement>) {
       failures += fail(path, "the statement is not a SelectStatement");
     } else {
       const auto& select =
@@ -161,15 +167,17 @@ int main() {
   // same way `o.a = o.b AND o.b = o.c` would have to be spelled out.
   {
     const std::string text = "SELECT o FROM Order o WHERE o.a = o.b = o.c";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (!result.cst().recovered() && result.diagnostics.empty())
       failures += fail("<chained comparison>",
-                        "o.a = o.b = o.c parses clean, should not chain");
+                       "o.a = o.b = o.c parses clean, should not chain");
   }
 
   if (failures > 0) return 1;
 
-  std::printf("jpa: %d example documents and %zu coverage documents parse clean\n",
-              count, sizeof(kCoverage) / sizeof(kCoverage[0]));
+  std::printf(
+      "jpa: %d example documents and %zu coverage documents parse clean\n",
+      count, sizeof(kCoverage) / sizeof(kCoverage[0]));
   return 0;
 }

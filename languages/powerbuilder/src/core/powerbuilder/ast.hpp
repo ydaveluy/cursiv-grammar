@@ -56,7 +56,8 @@ struct BindParam : cursiv::Extends<Expression> {
 };
 
 struct NumberLit : cursiv::Extends<Expression> {
-  string_view value;  // exact native integer/decimal lexeme, without binary rounding
+  string_view
+      value;  // exact native integer/decimal lexeme, without binary rounding
 };
 
 struct BoolLit : cursiv::Extends<Expression> {
@@ -164,10 +165,10 @@ struct CreateExpr : cursiv::Extends<Expression> {
 };
 
 struct DescribeExpr : cursiv::Extends<Expression> {
-  Path* qualifier;    // the `identifier DOT` prefix; null if none
+  Path* qualifier;  // the `identifier DOT` prefix; null if none
   vector<Argument*> args;
-  Path* target;        // the `DESCRIBE identifier` form's target; null otherwise
-  Path* into;          // the `DESCRIBE identifier INTO identifier` form
+  Path* target;  // the `DESCRIBE identifier` form's target; null otherwise
+  Path* into;    // the `DESCRIBE identifier INTO identifier` form
 };
 
 // One `[bound (TO bound)?]` array bound; `to` is empty text with no upper
@@ -192,16 +193,16 @@ struct Declarator : cursiv::Extends<cursiv::AstNode> {
 // run of assignment statements sharing one leading data type; `eventName`
 // covers a bare `EVENT name` declaration with no type at all.
 struct VariableDecl : cursiv::Extends<Stmt> {
-  string_view accessType;      // PUBLIC/PRIVATE/PROTECTED; empty if none
+  string_view accessType;  // PUBLIC/PRIVATE/PROTECTED; empty if none
   boolean indirect;
   string_view accessModifPart;  // PUBLIC/PRIVATE/PRIVATEREAD/...; empty if none
   string_view scope;            // GLOBAL/LOCAL; empty if none
   boolean isConstant;
-  TypeSpec* type;                // null for the event form
+  TypeSpec* type;  // null for the event form
   vector<Declarator*> declarators;
-  Expression* sharedInit;         // sub0's one initializer for the whole name list
-  vector<Stmt*> assigns;         // AssignStmt*, the sub1 form
-  Path* eventName;               // the event form
+  Expression* sharedInit;  // sub0's one initializer for the whole name list
+  vector<Stmt*> assigns;   // AssignStmt*, the sub1 form
+  Path* eventName;         // the event form
   boolean isEventForm;
 };
 
@@ -222,9 +223,10 @@ struct Parameter : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct EventForwardDecl : cursiv::Extends<cursiv::AstNode> {
-  string_view name;       // the event name, or CREATE/DESTROY
-  string_view basedOn;    // the first form's second, optional identifier_name; empty if none
-  TypeSpec* type;         // the `TYPE data_type_name` form's type; null otherwise
+  string_view name;     // the event name, or CREATE/DESTROY
+  string_view basedOn;  // the first form's second, optional identifier_name;
+                        // empty if none
+  TypeSpec* type;       // the `TYPE data_type_name` form's type; null otherwise
   vector<Parameter*> params;
   boolean hasParens;
   boolean varargs;
@@ -233,11 +235,12 @@ struct EventForwardDecl : cursiv::Extends<cursiv::AstNode> {
 struct TypeDecl : cursiv::Extends<Stmt> {
   string_view scope;  // GLOBAL/LOCAL; empty if none
   string_view name;
-  string_view libraryQualifier;  // the `identifier_name TICK` prefix; empty if none
+  string_view
+      libraryQualifier;  // the `identifier_name TICK` prefix; empty if none
   TypeSpec* super_;
   string_view within;  // empty if no WITHIN clause
   boolean autoInstantiate;
-  string descriptorKey;    // empty when no DESCRIPTOR clause
+  string descriptorKey;  // empty when no DESCRIPTOR clause
   string descriptorValue;
   vector<cursiv::AstNode*> members;  // VariableDecl*/EventForwardDecl*
 };
@@ -248,7 +251,7 @@ struct TypeVariablesDecl : cursiv::Extends<Stmt> {
 
 struct GlobalVariablesDecl : cursiv::Extends<Stmt> {
   boolean shared_;
-  VariableDecl* single;         // the `GLOBAL variable_decl` form; null otherwise
+  VariableDecl* single;  // the `GLOBAL variable_decl` form; null otherwise
   vector<VariableDecl*> items;  // the VARIABLES-block form
 };
 
@@ -290,9 +293,10 @@ struct OnBody : cursiv::Extends<Stmt> {
 };
 
 struct EventBody : cursiv::Extends<Stmt> {
-  TypeSpec* type;    // the `TYPE data_type_name` form; null otherwise
-  string_view qualifier;  // the `identifier_name COLONCOLON` prefix; empty if none
-  string_view name;       // the event name, or OPEN/CLOSE
+  TypeSpec* type;  // the `TYPE data_type_name` form; null otherwise
+  string_view
+      qualifier;     // the `identifier_name COLONCOLON` prefix; empty if none
+  string_view name;  // the event name, or OPEN/CLOSE
   vector<Parameter*> params;
   boolean hasParens;
   boolean varargs;
@@ -306,9 +310,10 @@ struct AtAssignStmt : cursiv::Extends<Stmt> {
 };
 
 struct AssignStmt : cursiv::Extends<Stmt> {
-  Expression* target;   // a Path, or `call.` prefixed Path via receiver
-  string_view op;        // "=", "+=", "-=", "*=", "/="
-  vector<Expression*> rhs;  // 1, or several for the comma-list assignment_rhs form
+  Expression* target;  // a Path, or `call.` prefixed Path via receiver
+  string_view op;      // "=", "+=", "-=", "*=", "/="
+  vector<Expression*>
+      rhs;  // 1, or several for the comma-list assignment_rhs form
 };
 
 struct IncDecStmt : cursiv::Extends<Stmt> {
@@ -422,8 +427,9 @@ struct ExitStmt : cursiv::Extends<Stmt> {};
 // ------------------------------------------------------------- Embedded SQL
 
 struct WhereClause : cursiv::Extends<cursiv::AstNode> {
-  vector<Expression*> setValues;  // the comma-list form (IsNullTest*/BindAssign*)
-  Expression* cond;                // the general-condition form; null if setValues is used
+  vector<Expression*>
+      setValues;     // the comma-list form (IsNullTest*/BindAssign*)
+  Expression* cond;  // the general-condition form; null if setValues is used
 };
 
 struct SqlInsertStmt : cursiv::Extends<Stmt> {
@@ -440,7 +446,7 @@ struct SqlDeleteStmt : cursiv::Extends<Stmt> {
 struct SqlSelectStmt : cursiv::Extends<Stmt> {
   boolean isBlob;
   vector<Path*> columns;  // the plain-column form; empty when funcCall is set
-  Call* funcCall;          // the select_clause function-call form; null otherwise
+  Call* funcCall;  // the select_clause function-call form; null otherwise
   vector<BindParam*> into;
   vector<Path*> from;
   WhereClause* where;
@@ -469,9 +475,10 @@ struct SqlCommitStmt : cursiv::Extends<Stmt> {
 
 struct ExecuteStmt : cursiv::Extends<Stmt> {
   boolean immediate;
-  Expression* value;   // the value/variable_name/bind_param form; null when identifier form is used
+  Expression* value;  // the value/variable_name/bind_param form; null when
+                      // identifier form is used
   boolean dynamic;
-  Path* identifier;     // the identifier form's target; null otherwise
+  Path* identifier;  // the identifier form's target; null otherwise
   boolean usingDescriptor;
   boolean usingSqlca;
   Path* usingName;
@@ -498,13 +505,15 @@ struct OpenCursorStmt : cursiv::Extends<Stmt> {
   Path* cursor;
   boolean usingDescriptor;
   Path* usingName;
-  Path* trailingIdent;  // the optional bare identifier that may follow USING; null otherwise
+  Path* trailingIdent;  // the optional bare identifier that may follow USING;
+                        // null otherwise
 };
 
 struct FetchStmt : cursiv::Extends<Stmt> {
-  Path* cursor;               // the `variable_name INTO bind_param` form
+  Path* cursor;  // the `variable_name INTO bind_param` form
   BindParam* into;
-  boolean usingDescriptorForm;  // the `identifier USING DESCRIPTOR? identifier` form
+  boolean usingDescriptorForm;  // the `identifier USING DESCRIPTOR? identifier`
+                                // form
   boolean usingDescriptor;
   Path* usingIdent;
   Path* usingTarget;

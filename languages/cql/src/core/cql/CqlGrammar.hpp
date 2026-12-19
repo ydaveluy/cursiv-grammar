@@ -53,9 +53,8 @@ struct Cql : cursiv::GrammarSpec {
   // A single terminal covers every position that takes a prefix, a URI, a
   // modifier name or value, a search term, or an index: an identifier, or
   // one of the reserved words read back as a plain word.
-  struct Term
-      : rule<as<word_text>(ref<Identifier> | ref<AND> | ref<OR> | ref<NOT> |
-                           ref<PROX> | ref<SORTBY>)> {};
+  struct Term : rule<as<word_text>(ref<Identifier> | ref<AND> | ref<OR> |
+                                   ref<NOT> | ref<PROX> | ref<SORTBY>)> {};
 
   struct Comparitor
       : rule<as<word_text>(ref<COMPARITOR_SYMBOL> | ref<Identifier>)> {};

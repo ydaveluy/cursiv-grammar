@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "zig/CoreServices.hpp"
-#include "zig/validation/ZigValidator.hpp"
 #include "zig/generated/Zig/Module.hpp"
+#include "zig/validation/ZigValidator.hpp"
 
 namespace zig {
 

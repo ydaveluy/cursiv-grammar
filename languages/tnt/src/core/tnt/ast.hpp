@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+
 #include "cursiv/syntax-tree/AstNode.hpp"
 
 namespace tnt::ast {
@@ -20,7 +21,9 @@ struct BinaryExpression : cursiv::Extends<Term> {
   BinaryOp op;
   Term* right = nullptr;
 };
-struct GroupedExpression : cursiv::Extends<Term> { Term* expression = nullptr; };
+struct GroupedExpression : cursiv::Extends<Term> {
+  Term* expression = nullptr;
+};
 
 struct Formula : cursiv::Extends<cursiv::AstNode> {};
 struct Equation : cursiv::Extends<Formula> {

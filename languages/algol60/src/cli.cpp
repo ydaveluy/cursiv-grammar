@@ -3,16 +3,17 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
-#include "cursiv/services/CoreLanguage.hpp"
+
 #include "algol60/CoreServices.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
     &cursiv::registerLanguage<algol60::Algol60CoreServices,
-                           algol60::Algol60SharedCoreServices,
-                           algol60::install_core_module>;
+                              algol60::Algol60SharedCoreServices,
+                              algol60::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<algol60::Algol60SharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<algol60::Algol60SharedCoreServices>(argc, argv,
+                                                            kRegister);
 }

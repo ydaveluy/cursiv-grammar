@@ -5,7 +5,6 @@
 #include "gedcom/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      gedcom::GedcomSharedServices>(
+  return cursiv::runLanguageServerMain<gedcom::GedcomSharedServices>(
       argc, argv, "gedcom-lsp", &gedcom::register_lsp_services);
 }

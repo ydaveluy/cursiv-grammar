@@ -35,33 +35,41 @@ const char* const kExamples[] = {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      modula2pim4::Modula2pim4CoreServices,
-      modula2pim4::Modula2pim4SharedCoreServices,
-      modula2pim4::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<modula2pim4::Modula2pim4CoreServices,
+                             modula2pim4::Modula2pim4SharedCoreServices,
+                             modula2pim4::install_core_module>();
   if (!modula2pim4_native::run(*language.language.parser)) return 1;
-  for (const std::string_view number : {"9223372036854775808", "08000000000000000H", "1000000000000000000000B"}) {
-    const std::string source = "MODULE M; CONST x = " + std::string(number) + "; END M.";
-    const auto result = language.language.parser->parse(source);
+  for (const std::string_view number :
+       {"9223372036854775808", "08000000000000000H",
+        "1000000000000000000000B"}) {
+    const std::string source =
+        "MODULE M; CONST x = " + std::string(number) + "; END M.";
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
     if (!result.accepted || result.cst().recovered() ||
         result.diagnostics.size() != 1 ||
         result.diagnostics[0].kind != cursiv::DiagnosticKind::ConversionError)
       return 1;
   }
-  for (const std::string_view number : {"9223372036854775807", "07FFFFFFFFFFFFFFFH"}) {
-    const std::string source = "MODULE M; CONST x = " + std::string(number) + "; END M.";
-    const auto result = language.language.parser->parse(source);
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty())
+  for (const std::string_view number :
+       {"9223372036854775807", "07FFFFFFFFFFFFFFFH"}) {
+    const std::string source =
+        "MODULE M; CONST x = " + std::string(number) + "; END M.";
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty())
       return 1;
   }
-
 
   for (const char* const name : kExamples) {
     const std::string path = std::string(CURSIV_EXAMPLE_DIR) + "/" + name;
     const std::string text = read_file(path);
     if (text.empty()) return fail(std::string(name) + ": empty or unreadable");
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(std::string(name) + ": does not parse clean");
     if (!result.diagnostics.empty())
@@ -77,7 +85,7 @@ int main() {
   const std::string defText =
       read_file(std::string(CURSIV_TEST_DIR) + "/definition.mod");
   const cursiv::ParseResult defResult =
-      language.language.parser->parse(defText);
+      language.language.parser->parse(defText, cursiv::kNoCancel);
   if (defResult.cst().recovered())
     return fail("definition.mod: does not parse clean");
   if (!defResult.diagnostics.empty())
@@ -103,7 +111,7 @@ int main() {
   const std::string implText =
       read_file(std::string(CURSIV_TEST_DIR) + "/implementation.mod");
   const cursiv::ParseResult implResult =
-      language.language.parser->parse(implText);
+      language.language.parser->parse(implText, cursiv::kNoCancel);
   if (implResult.cst().recovered())
     return fail("implementation.mod: does not parse clean");
   if (!implResult.diagnostics.empty())
@@ -121,7 +129,7 @@ int main() {
   const std::string featuresText =
       read_file(std::string(CURSIV_TEST_DIR) + "/features.mod");
   const cursiv::ParseResult featuresResult =
-      language.language.parser->parse(featuresText);
+      language.language.parser->parse(featuresText, cursiv::kNoCancel);
   if (featuresResult.cst().recovered())
     return fail("features.mod: does not parse clean");
   if (!featuresResult.diagnostics.empty())
@@ -131,9 +139,8 @@ int main() {
           &cursiv::kAstTypeTag<modula2pim4::ast::ProgramModule>)
     return fail("features.mod: built no ProgramModule");
 
-  const auto& features =
-      *static_cast<const modula2pim4::ast::ProgramModule*>(
-          featuresResult.value);
+  const auto& features = *static_cast<const modula2pim4::ast::ProgramModule*>(
+      featuresResult.value);
   if (features.name != "Features" || features.endName != "Features")
     return fail("features.mod: wrong module name");
   if (features.priority == nullptr)
@@ -158,19 +165,22 @@ int main() {
   if (hex.name != "Hex") return fail("features.mod: expected Hex at decls[1]");
   const auto& hexValue =
       *static_cast<const modula2pim4::ast::IntLit*>(hex.value);
-  if (hexValue.value != 255) return fail("features.mod: 0FFH did not convert to 255");
+  if (hexValue.value != 255)
+    return fail("features.mod: 0FFH did not convert to 255");
 
   const auto& oct =
       *static_cast<const modula2pim4::ast::ConstDecl*>(block.decls[2]);
   if (oct.name != "Oct") return fail("features.mod: expected Oct at decls[2]");
   const auto& octValue =
       *static_cast<const modula2pim4::ast::IntLit*>(oct.value);
-  if (octValue.value != 15) return fail("features.mod: 17B did not convert to 15");
+  if (octValue.value != 15)
+    return fail("features.mod: 17B did not convert to 15");
 
   // A string literal with a '/': guards the printable-byte fix.
   const auto& path =
       *static_cast<const modula2pim4::ast::ConstDecl*>(block.decls[5]);
-  if (path.name != "Path") return fail("features.mod: expected Path at decls[5]");
+  if (path.name != "Path")
+    return fail("features.mod: expected Path at decls[5]");
   const auto& pathValue =
       *static_cast<const modula2pim4::ast::StringLit*>(path.value);
   if (pathValue.value != "a/b/c")
@@ -221,7 +231,8 @@ int main() {
   if (helper.heading->name != "Helper")
     return fail("features.mod: expected Helper at decls[24]");
   const auto& params = *helper.heading->params;
-  if (params.params.size() != 3) return fail("features.mod: wrong Helper arity");
+  if (params.params.size() != 3)
+    return fail("features.mod: wrong Helper arity");
   if (params.params[1]->byRef != true || params.params[1]->names[0] != "y")
     return fail("features.mod: wrong VAR parameter");
   if (params.resultType != "BOOLEAN")
@@ -234,7 +245,7 @@ int main() {
   // An empty statement is a statement, an empty field list a field: `BEGIN
   // END` holds one, a block with no BEGIN holds none.
   const auto parse = [&](const char* text) {
-    return language.language.parser->parse(text);
+    return language.language.parser->parse(text, cursiv::kNoCancel);
   };
   const cursiv::ParseResult bare = parse("MODULE M; END M.");
   const cursiv::ParseResult empty =

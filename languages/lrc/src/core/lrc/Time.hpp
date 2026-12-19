@@ -51,10 +51,8 @@ inline std::string_view trim(std::string_view raw) {
 
 inline std::optional<std::int64_t> integer(std::string_view raw) {
   raw = trim(raw);
-  if (raw.starts_with('+'))
-    raw.remove_prefix(1);
-  if (raw.empty())
-    return std::nullopt;
+  if (raw.starts_with('+')) raw.remove_prefix(1);
+  if (raw.empty()) return std::nullopt;
   std::int64_t value = 0;
   const auto parsed =
       std::from_chars(raw.data(), raw.data() + raw.size(), value);
@@ -71,7 +69,7 @@ inline std::optional<std::int64_t> unsigned_integer(std::string_view raw) {
   return fraction_digits(raw) ? integer(raw) : std::nullopt;
 }
 
-inline std::optional<std::int64_t> milliseconds(const ast::Timestamp &stamp) {
+inline std::optional<std::int64_t> milliseconds(const ast::Timestamp& stamp) {
   const auto minutes = unsigned_integer(stamp.minutes),
              seconds = unsigned_integer(stamp.seconds);
   if (!minutes || *minutes < 0 || !seconds || *seconds < 0 || *seconds >= 60 ||
@@ -88,4 +86,4 @@ inline std::optional<std::int64_t> milliseconds(const ast::Timestamp &stamp) {
   return *minutes * 60000 + remainder;
 }
 
-} // namespace lrc
+}  // namespace lrc

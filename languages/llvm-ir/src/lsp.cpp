@@ -5,7 +5,6 @@
 #include "llvmir/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      llvmir::LlvmIrSharedServices>(
+  return cursiv::runLanguageServerMain<llvmir::LlvmIrSharedServices>(
       argc, argv, "llvmir-lsp", &llvmir::register_lsp_services);
 }

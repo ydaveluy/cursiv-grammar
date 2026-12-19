@@ -4,9 +4,9 @@
 #include <string>
 #include <vector>
 
+#include "cursiv/ValidationHelper.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/workspace/Document.hpp"
-#include "cursiv/ValidationHelper.hpp"
 #include "rego/CoreServices.hpp"
 #include "rego/generated/Rego/Module.hpp"
 namespace code_audit {
@@ -14,13 +14,14 @@ namespace ast = rego::ast;
 inline unsigned validate(const rego::RegoCoreServices& services,
                          std::string_view source) {
   // Exercise the registered checks rather than duplicating a stale list.
-  return static_cast<unsigned>(cursiv::test::validationHelper(
-      services, std::string(source)).diagnostics.size());
+  return static_cast<unsigned>(
+      cursiv::test::validationHelper(services, std::string(source))
+          .diagnostics.size());
 }
 inline bool run() {
   auto language = cursiv::createLanguage<rego::RegoCoreServices,
-                                          rego::RegoSharedCoreServices,
-                                          rego::install_core_module>();
+                                         rego::RegoSharedCoreServices,
+                                         rego::install_core_module>();
   auto reflection = rego::generated::Rego::createAstReflection();
   bool ok = true;
   auto check = [&](bool b, const char* s) {
@@ -138,7 +139,7 @@ p if {
   };
   unsigned numberCase = 0;
   for (const char* text : cases) {
-    const auto r = language.language.parser->parse(text);
+    const auto r = language.language.parser->parse(text, cursiv::kNoCancel);
     check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
           "native input parses clean");
     check(validate(language.language, text) == 0, "native input validates");
@@ -174,8 +175,8 @@ p if {
   }
   check(numberCase == 4, "four exact numeric literals");
   {
-    const auto r =
-        language.language.parser->parse("p := 1 + 2 * 3 < 8 in [true]\n");
+    const auto r = language.language.parser->parse(
+        "p := 1 + 2 * 3 < 8 in [true]\n", cursiv::kNoCancel);
     const auto* d = r.valueAs<ast::Document>();
     const auto* rule = d && !d->statements.empty()
                            ? cursiv::ast_cast<ast::Rule>(d->statements[0])
@@ -194,15 +195,15 @@ p if {
   }
   // Native-invalid forms may be refused syntactically or diagnosed by the
   // runtime. In particular p {} is no longer an empty, silently built Query.
-  for(const auto* invalid : {
-      "a = +1\n", "b = 01\n", "p {}\n", "q { not some x }\n",
-      "r { some 1 }\n", "s { every 1,2,3 in xs { true } }\n",
-      "t { a = b = c }\n", "u(x) contains 1 { true }\n",
-      "default f(1) = 2\n", "v { x with 1 as 2 }\n",
-      "w { not every x in xs { true } }\n"}) {
-    if(validate(language.language,invalid)==0) {
-      std::fprintf(stderr,"rego native-invalid form undiagnosed: %s\n",invalid);
-      ok=false;
+  for (const auto* invalid :
+       {"a = +1\n", "b = 01\n", "p {}\n", "q { not some x }\n",
+        "r { some 1 }\n", "s { every 1,2,3 in xs { true } }\n",
+        "t { a = b = c }\n", "u(x) contains 1 { true }\n", "default f(1) = 2\n",
+        "v { x with 1 as 2 }\n", "w { not every x in xs { true } }\n"}) {
+    if (validate(language.language, invalid) == 0) {
+      std::fprintf(stderr, "rego native-invalid form undiagnosed: %s\n",
+                   invalid);
+      ok = false;
     }
   }
   return ok;

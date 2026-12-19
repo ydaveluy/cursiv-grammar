@@ -9,7 +9,7 @@
 namespace lambda {
 
 struct LambdaSharedServices : LambdaSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct LambdaServices final
     : cursiv::LspServicesFor<LambdaCoreServices, LambdaSharedServices> {

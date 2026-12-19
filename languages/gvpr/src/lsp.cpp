@@ -5,7 +5,6 @@
 #include "gvpr/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      gvpr::GvprSharedServices>(
+  return cursiv::runLanguageServerMain<gvpr::GvprSharedServices>(
       argc, argv, "gvpr-lsp", &gvpr::register_lsp_services);
 }

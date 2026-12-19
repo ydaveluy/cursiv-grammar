@@ -20,8 +20,7 @@ inline std::optional<std::string> label_value(std::string_view raw) {
     }
     unsigned byte = 0;
     for (unsigned j = 0; j < 3; ++j, ++i) {
-      if (i == raw.size() || raw[i] < '0' || raw[i] > '9')
-        return std::nullopt;
+      if (i == raw.size() || raw[i] < '0' || raw[i] > '9') return std::nullopt;
       byte = byte * 10 + static_cast<unsigned>(raw[i] - '0');
     }
     if (byte > 255) return std::nullopt;

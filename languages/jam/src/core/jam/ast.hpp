@@ -10,7 +10,19 @@ namespace jam::ast {
 
 enum class Accidental : std::uint8_t { none, flat, sharp };
 // Written quality spellings stay distinct; this is not harmonic normalization.
-enum class Quality : std::uint8_t { none, m, M, P, d, maj, min, dim, aug, sus, aug_plus };
+enum class Quality : std::uint8_t {
+  none,
+  m,
+  M,
+  P,
+  d,
+  maj,
+  min,
+  dim,
+  aug,
+  sus,
+  aug_plus
+};
 enum class Sign : std::uint8_t { none, plus, minus };
 
 struct Note : cursiv::Extends<cursiv::AstNode> {
@@ -42,7 +54,7 @@ struct RepeatChord : cursiv::Extends<Item> {};
 struct Rest : cursiv::Extends<Item> {};
 struct ExtendChord : cursiv::Extends<Item> {};
 struct RepeatMeasure : cursiv::Extends<Item> {
-  std::int64_t count; // %% repeats the preceding two measures, not one twice.
+  std::int64_t count;  // %% repeats the preceding two measures, not one twice.
 };
 
 struct Meter : cursiv::Extends<cursiv::AstNode> {

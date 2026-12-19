@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "fusiontables/CoreServices.hpp"
-#include "fusiontables/validation/FusionTablesValidator.hpp"
 #include "fusiontables/generated/FusionTables/Module.hpp"
+#include "fusiontables/validation/FusionTablesValidator.hpp"
 
 namespace fusiontables {
 

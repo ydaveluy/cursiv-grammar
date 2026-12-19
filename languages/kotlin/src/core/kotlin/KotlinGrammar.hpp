@@ -91,39 +91,50 @@ struct Kotlin : cursiv::GrammarSpec {
 
   static constexpr auto NumberEnd = !cr<"0-9_">;
   struct DoubleLiteral : terminal<DoubleBody + NumberEnd> {};
-  struct FloatLiteral : terminal<(DoubleBody | Digits) + cr<"fF"> + NumberEnd> {};
+  struct FloatLiteral : terminal<(DoubleBody | Digits) + cr<"fF"> + NumberEnd> {
+  };
   static constexpr auto IntegerSuffix = option(cr<"uU">) + option(lit<"L">);
-  struct IntegerLiteral : terminal<DecimalInteger + IntegerSuffix + NumberEnd> {};
+  struct IntegerLiteral : terminal<DecimalInteger + IntegerSuffix + NumberEnd> {
+  };
   struct HexLiteral : terminal<HexBody + IntegerSuffix + NumberEnd> {};
   struct BinLiteral : terminal<BinBody + IntegerSuffix + NumberEnd> {};
   struct BooleanLiteral : terminal<kw<"true"> | kw<"false">> {};
   struct NullLiteral : terminal<kw<"null">> {};
 
-  static constexpr auto UnicodeEscape =
-      lit<"\\u"> + repeat<4>(cr<"0-9a-fA-F">);
+  static constexpr auto UnicodeEscape = lit<"\\u"> + repeat<4>(cr<"0-9a-fA-F">);
   static constexpr auto SimpleEscape = lit<"\\"> + cr<R"(tbrn'"\\$)">;
-  struct CharacterLiteral
-      : terminal<lit<"'"> + (UnicodeEscape | SimpleEscape | cr<R"(^'\\\r\n)">) +
-                 lit<"'">> {};
+  struct CharacterLiteral : terminal<lit<"'"> + (UnicodeEscape | SimpleEscape |
+                                                 cr<R"(^'\\\r\n)">)+lit<"'">> {
+  };
 
   // NAMES
   // =====
 
   static constexpr auto IdentifierBody =
-      ((Letter | lit<"_">) + many(Letter | lit<"_"> | uc::Nd)) |
+      ((Letter | lit<"_">)+many(Letter | lit<"_"> | uc::Nd)) |
       (lit<"`"> + some(cr<R"(^`\r\n)">) + lit<"`">);
-  static constexpr auto HardKeywords = kw<"as"> | kw<"break"> | kw<"class"> | kw<"continue"> | kw<"do"> | kw<"else"> | kw<"false"> | kw<"for"> | kw<"fun"> | kw<"if"> | kw<"in"> | kw<"interface"> | kw<"is"> | kw<"null"> | kw<"object"> | kw<"package"> | kw<"return"> | kw<"super"> | kw<"this"> | kw<"throw"> | kw<"true"> | kw<"try"> | kw<"typealias"> | kw<"typeof"> | kw<"val"> | kw<"var"> | kw<"when"> | kw<"while">;
+  static constexpr auto HardKeywords =
+      kw<"as"> | kw<"break"> | kw<"class"> | kw<"continue"> | kw<"do"> |
+      kw<"else"> | kw<"false"> | kw<"for"> | kw<"fun"> | kw<"if"> | kw<"in"> |
+      kw<"interface"> | kw<"is"> | kw<"null"> | kw<"object"> | kw<"package"> |
+      kw<"return"> | kw<"super"> | kw<"this"> | kw<"throw"> | kw<"true"> |
+      kw<"try"> | kw<"typealias"> | kw<"typeof"> | kw<"val"> | kw<"var"> |
+      kw<"when"> | kw<"while">;
   struct Identifier : terminal<!HardKeywords + IdentifierBody> {};
-  struct LabelReference : terminal<lit<"@"> + !HardKeywords + IdentifierBody> {};
-  struct LabelDefinition : terminal<!HardKeywords + IdentifierBody + lit<"@">> {};
+  struct LabelReference : terminal<lit<"@"> + !HardKeywords + IdentifierBody> {
+  };
+  struct LabelDefinition : terminal<!HardKeywords + IdentifierBody + lit<"@">> {
+  };
   struct FieldIdentifier : terminal<lit<"$"> + IdentifierBody> {};
 
-  struct ReturnAtLabel
-      : terminal<as<strip_return_at>(lit<"return@"> + !HardKeywords + IdentifierBody)> {};
+  struct ReturnAtLabel : terminal<as<strip_return_at>(
+                             lit<"return@"> + !HardKeywords + IdentifierBody)> {
+  };
   struct ContinueAtLabel
-      : terminal<as<strip_continue_at>(lit<"continue@"> + !HardKeywords + IdentifierBody)> {};
-  struct BreakAtLabel
-      : terminal<as<strip_break_at>(lit<"break@"> + !HardKeywords + IdentifierBody)> {};
+      : terminal<as<strip_continue_at>(lit<"continue@"> + !HardKeywords +
+                                       IdentifierBody)> {};
+  struct BreakAtLabel : terminal<as<strip_break_at>(
+                            lit<"break@"> + !HardKeywords + IdentifierBody)> {};
 
   static constexpr auto word_boundary = Letter | uc::Nd | cr<"_">;
   struct NOT_IS : terminal<lit<"!is", !word_boundary>> {};
@@ -250,12 +261,11 @@ struct Kotlin : cursiv::GrammarSpec {
              ref<OPEN> | ref<OPERATOR> | ref<OUT> | ref<OVERRIDE> |
              ref<PRIVATE> | ref<PROTECTED> | ref<PUBLIC> | ref<REIFIED> |
              ref<SEALED> | ref<TAILREC> | ref<SETTER> | ref<VARARG> |
-             ref<WHERE> | ref<CONST> | ref<SUSPEND> | ref<VALUE> |
-             ref<EXPECT> | ref<ACTUAL>> {};
+             ref<WHERE> | ref<CONST> | ref<SUSPEND> | ref<VALUE> | ref<EXPECT> |
+             ref<ACTUAL>> {};
 
   struct DottedName
-      : rule<ref<SimpleIdentifier> + many(lit<"."> + ref<SimpleIdentifier>)> {
-  };
+      : rule<ref<SimpleIdentifier> + many(lit<"."> + ref<SimpleIdentifier>)> {};
   struct AtDottedName
       : rule<as<strip_first>(ref<LabelReference> +
                              many(lit<"."> + ref<SimpleIdentifier>))> {};
@@ -303,17 +313,20 @@ struct Kotlin : cursiv::GrammarSpec {
        assign<&ast::Annotation::name>(ref<AtDottedName>)) +
       option(AnnotationTypeArguments);
   struct Annotation
-      : rule<create<ast::Annotation>(annotation_head +
-                 option(value_arguments<&ast::Annotation::arguments>))> {};
+      : rule<create<ast::Annotation>(
+            annotation_head +
+            option(value_arguments<&ast::Annotation::arguments>))> {};
   template <auto End>
   struct TypeAnnotation
-      : rule<create<ast::Annotation>(annotation_head +
-                 (value_arguments<&ast::Annotation::arguments> | End))> {};
+      : rule<create<ast::Annotation>(
+            annotation_head +
+            (value_arguments<&ast::Annotation::arguments> | End))> {};
   struct AnnotationGroup
       : rule<create<ast::AnnotationGroup>(
             ((assign<&ast::AnnotationGroup::useSiteTarget>(SiteTarget) +
               lit<":">) |
-             (lit<"@"> + gap::none)) + lit<"["> +
+             (lit<"@"> + gap::none)) +
+            lit<"["> +
             some(append<&ast::AnnotationGroup::annotations>(
                 ref<UnescapedAnnotation>)) +
             lit<"]">)> {};
@@ -342,8 +355,8 @@ struct Kotlin : cursiv::GrammarSpec {
   struct TypeProjection
       : rule<create<ast::TypeProjection>(
             flag<&ast::TypeProjection::isStar>(lit<"*">) |
-            (option(assign<&ast::TypeProjection::variance>(ref<IN> |
-                                                             ref<OUT>)) +
+            (option(
+                 assign<&ast::TypeProjection::variance>(ref<IN> | ref<OUT>)) +
              assign<&ast::TypeProjection::type>(ref<Type>)))> {};
 
   struct TypeSegment
@@ -386,11 +399,12 @@ struct Kotlin : cursiv::GrammarSpec {
       annotation_modifier<&ast::Type::annotations, A>;
   template <class A>
   static constexpr auto type_modifiers =
-      many(type_annotation<A>) + option(flag<&ast::Type::isSuspend>(
+      many(type_annotation<A>) +
+      option(flag<&ast::Type::isSuspend>(
           ref<SUSPEND> + many(type_annotation<A> | ref<SUSPEND>)));
 
-  static constexpr auto simple_type =
-      create<ast::UserType>(user_type_body) | create<ast::DynamicType>(kw<"dynamic">);
+  static constexpr auto simple_type = create<ast::UserType>(user_type_body) |
+                                      create<ast::DynamicType>(kw<"dynamic">);
   template <auto Inner>
   static constexpr auto grouped = lit<"("> + Inner + lit<")">;
   static constexpr auto question_marks = some(lit<"?">);
@@ -402,29 +416,34 @@ struct Kotlin : cursiv::GrammarSpec {
       assign<&ast::IntersectionType::left>(Base) + lit<"&"> +
       assign<&ast::IntersectionType::right>(ref<Type>));
   template <class T>
-  static constexpr auto grouped_type = grouped<ref<T>> +
+  static constexpr auto grouped_type =
+      grouped<ref<T>> +
       option(nest<ast::NullableType, &ast::NullableType::base>(question_marks));
 
   using SpacedAnnotation = TypeAnnotation<(!lit<"(">) | (!gap::none)>;
   using ClosedAnnotation = TypeAnnotation<!lit<"(">>;
   static constexpr auto distinct_type =
-      create<ast::FunctionType>(function_type_body) | nullable_type<simple_type> |
+      create<ast::FunctionType>(function_type_body) |
+      nullable_type<simple_type> |
       intersection_type<nullable_type<simple_type> | simple_type>;
   // These parenthesized types cannot be an annotation's argument expression.
   struct TypeOnly
       : rule<(type_modifiers<SpacedAnnotation> + distinct_type) |
-             intersection_type<grouped_type<Type>> | nullable_type<grouped<ref<Type>>> |
-             grouped<ref<TypeOnly>>> {};
+             intersection_type<grouped_type<Type>> |
+             nullable_type<grouped<ref<Type>>> | grouped<ref<TypeOnly>>> {};
   template <class A, class T>
   static constexpr auto modified_group =
-      &(ref<LabelReference> | lit<"@"> | ref<SUSPEND>) + type_modifiers<A> +
+      &(ref<LabelReference> | lit<"@"> | ref<SUSPEND>)+type_modifiers<A> +
       (intersection_type<grouped_type<T>> | nullable_type<grouped<ref<T>>> |
-       create<ast::ParenthesizedType>(grouped<assign<&ast::ParenthesizedType::type>(ref<T>)>));
+       create<ast::ParenthesizedType>(
+           grouped<assign<&ast::ParenthesizedType::type>(ref<T>)>));
 
   struct Type
-      : rule<(type_modifiers<SpacedAnnotation> + (distinct_type | simple_type)) |
+      : rule<(type_modifiers<SpacedAnnotation> +
+              (distinct_type | simple_type)) |
              intersection_type<grouped_type<Type>> | grouped_type<Type> |
-             modified_group<ClosedAnnotation, Type> | modified_group<SpacedAnnotation, TypeOnly>> {};
+             modified_group<ClosedAnnotation, Type> |
+             modified_group<SpacedAnnotation, TypeOnly>> {};
 
   // PARAMETERS / DECLARATORS
   // ========================
@@ -445,44 +464,50 @@ struct Kotlin : cursiv::GrammarSpec {
       : rule<create<ast::Param>(
             modifiers<&ast::Param::modifiers, &ast::Param::annotations> +
             assign<&ast::Param::name>(ref<SimpleIdentifier>) +
-            option(lit<":"> +
-                   assign<&ast::Param::type>(ref<Type>)))> {};
+            option(lit<":"> + assign<&ast::Param::type>(ref<Type>)))> {};
 
   struct ClassParam
       : rule<create<ast::ClassParam>(
             modifiers<&ast::ClassParam::modifiers,
                       &ast::ClassParam::annotations> +
             option(assign<&ast::ClassParam::valOrVar>(ref<VAL> | ref<VAR>)) +
-            assign<&ast::ClassParam::name>(ref<SimpleIdentifier>) +
-            lit<":"> + assign<&ast::ClassParam::type>(ref<Type>) +
-            option(lit<"="> + assign<&ast::ClassParam::defaultValue>(
-                                   ref<Expression>)))> {};
+            assign<&ast::ClassParam::name>(ref<SimpleIdentifier>) + lit<":"> +
+            assign<&ast::ClassParam::type>(ref<Type>) +
+            option(lit<"="> +
+                   assign<&ast::ClassParam::defaultValue>(ref<Expression>)))> {
+  };
 
   static constexpr auto variable_declarator_body =
-            assign<&ast::VariableDeclarator::name>(ref<SimpleIdentifier>) +
-            option(lit<":"> +
-                   assign<&ast::VariableDeclarator::type>(ref<Type>));
-  struct VariableDeclarator : rule<create<ast::VariableDeclarator>(
-      variable_declarator_body)> {};
+      assign<&ast::VariableDeclarator::name>(ref<SimpleIdentifier>) +
+      option(lit<":"> + assign<&ast::VariableDeclarator::type>(ref<Type>));
+  struct VariableDeclarator
+      : rule<create<ast::VariableDeclarator>(variable_declarator_body)> {};
 
   enum class DestructuringMode { short_form, full, values };
-  template<DestructuringMode Mode> static constexpr auto destructuring_prefix = [] {
+  template <DestructuringMode Mode>
+  static constexpr auto destructuring_prefix = [] {
     if constexpr (Mode == DestructuringMode::short_form)
       return modifiers<&ast::VariableDeclarator::modifiers,
                        &ast::VariableDeclarator::annotations>;
     else if constexpr (Mode == DestructuringMode::full)
       return assign<&ast::VariableDeclarator::valOrVar>(ref<VAL> | ref<VAR>);
-    else return assign<&ast::VariableDeclarator::valOrVar>(ref<VAL>);
+    else
+      return assign<&ast::VariableDeclarator::valOrVar>(ref<VAL>);
   }();
-  template<bool Named> static constexpr auto destructuring_entry_body = [] {
-    if constexpr (Named) return variable_declarator_body + option(lit<"="> +
-        assign<&ast::VariableDeclarator::sourceName>(ref<SimpleIdentifier>));
-    else return variable_declarator_body;
+  template <bool Named>
+  static constexpr auto destructuring_entry_body = [] {
+    if constexpr (Named)
+      return variable_declarator_body +
+             option(lit<"="> + assign<&ast::VariableDeclarator::sourceName>(
+                                   ref<SimpleIdentifier>));
+    else
+      return variable_declarator_body;
   }();
-  template<bool Named, DestructuringMode Mode> struct DestructuringEntry
-      : rule<create<ast::VariableDeclarator>(destructuring_prefix<Mode> +
-             destructuring_entry_body<Named>)> {};
-  template<auto Entries, auto Kind, DestructuringMode Mode>
+  template <bool Named, DestructuringMode Mode>
+  struct DestructuringEntry
+      : rule<create<ast::VariableDeclarator>(
+            destructuring_prefix<Mode> + destructuring_entry_body<Named>)> {};
+  template <auto Entries, auto Kind, DestructuringMode Mode>
   static constexpr auto destructuring_list =
       (assign<Kind>(as<ast::DestructuringKind::named>(lit<"(">)) +
        some(append<Entries>(ref<DestructuringEntry<true, Mode>>), lit<",">) +
@@ -497,57 +522,59 @@ struct Kotlin : cursiv::GrammarSpec {
                       &ast::TypeParam::annotations> +
             (flag<&ast::TypeParam::isStar>(lit<"*">) |
              assign<&ast::TypeParam::name>(ref<SimpleIdentifier>)) +
-            option(lit<":"> +
-                   assign<&ast::TypeParam::bound>(ref<Type>)))> {};
+            option(lit<":"> + assign<&ast::TypeParam::bound>(ref<Type>)))> {};
 
   template <auto Ptr>
   static constexpr auto type_parameters =
-      lit<"<"> + some(append<Ptr>(ref<TypeParam>), lit<",">) + option(lit<",">) +
-      lit<">">;
+      lit<"<"> + some(append<Ptr>(ref<TypeParam>), lit<",">) +
+      option(lit<",">) + lit<">">;
 
   struct TypeConstraint
       : rule<create<ast::TypeConstraint>(
             many(annotation_modifier<&ast::TypeConstraint::annotations>) +
             assign<&ast::TypeConstraint::name>(ref<SimpleIdentifier>) +
-            lit<":"> +
-            assign<&ast::TypeConstraint::bound>(ref<Type>))> {};
+            lit<":"> + assign<&ast::TypeConstraint::bound>(ref<Type>))> {};
 
   template <auto Ptr>
   static constexpr auto type_constraints =
       ref<WHERE> + some(append<Ptr>(ref<TypeConstraint>), lit<",">);
 
   struct LambdaParam
-      : rule<create<ast::LambdaParam>(
-            (append<&ast::LambdaParam::declarators>(
-                 ref<VariableDeclarator>) |
-             destructuring_list<&ast::LambdaParam::declarators,
-                                &ast::LambdaParam::destructuring, DestructuringMode::short_form> |
-             destructuring_list<&ast::LambdaParam::declarators,
-                                &ast::LambdaParam::destructuring, DestructuringMode::values>) +
-            option(lit<":"> +
-                   assign<&ast::LambdaParam::type>(ref<Type>)))> {};
+      : rule<create<ast::LambdaParam>((
+            append<&ast::LambdaParam::declarators>(ref<VariableDeclarator>) |
+            destructuring_list<&ast::LambdaParam::declarators,
+                               &ast::LambdaParam::destructuring,
+                               DestructuringMode::short_form> |
+            destructuring_list<
+                &ast::LambdaParam::declarators,
+                &ast::LambdaParam::destructuring,
+                DestructuringMode::values>)+option(lit<":"> +
+                                                   assign<
+                                                       &ast::LambdaParam::type>(
+                                                       ref<Type>)))> {};
 
   // SUPERTYPES
   // ==========
 
   // A function type as a supertype: `interface F : (Int) -> Unit`.
   struct SupertypeFunctionType
-      : rule<type_modifiers<Annotation> + create<ast::FunctionType>(function_type_body)> {};
+      : rule<type_modifiers<Annotation> +
+             create<ast::FunctionType>(function_type_body)> {};
 
   struct SuperTypeSpecifier
       : rule<create<ast::SuperTypeDelegate>(
                  many(annotation_modifier<&ast::SuperType::annotations>) +
                  assign<&ast::SuperTypeDelegate::type>(ref<UserType>) + NLs +
-                 ref<BY> + assign<&ast::SuperTypeDelegate::delegate>(
-                               ref<Expression>)) |
-            create<ast::SuperTypeCall>(
-                many(annotation_modifier<&ast::SuperType::annotations>) +
-                assign<&ast::SuperTypeCall::type>(ref<UserType>) +
-                value_arguments<&ast::SuperTypeCall::arguments>) |
-            create<ast::SuperTypeEntry>(
-                many(annotation_modifier<&ast::SuperType::annotations>) +
-                assign<&ast::SuperTypeEntry::type>(
-                    ref<UserType> | ref<SupertypeFunctionType>))> {};
+                 ref<BY> +
+                 assign<&ast::SuperTypeDelegate::delegate>(ref<Expression>)) |
+             create<ast::SuperTypeCall>(
+                 many(annotation_modifier<&ast::SuperType::annotations>) +
+                 assign<&ast::SuperTypeCall::type>(ref<UserType>) +
+                 value_arguments<&ast::SuperTypeCall::arguments>) |
+             create<ast::SuperTypeEntry>(
+                 many(annotation_modifier<&ast::SuperType::annotations>) +
+                 assign<&ast::SuperTypeEntry::type>(
+                     ref<UserType> | ref<SupertypeFunctionType>))> {};
 
   template <auto Ptr>
   static constexpr auto super_types =
@@ -571,8 +598,9 @@ struct Kotlin : cursiv::GrammarSpec {
   inline static constexpr auto drop_closing_quotes = [](std::string_view text) {
     return text.substr(0, text.size() - 3);
   };
-  struct MultiLineClose : terminal<as<drop_closing_quotes>(
-                              repeat<3, cursiv::GrammarSpec::kUnbounded>(lit<"\"">))> {};
+  struct MultiLineClose
+      : terminal<as<drop_closing_quotes>(
+            repeat<3, cursiv::GrammarSpec::kUnbounded>(lit<"\"">))> {};
 
   static constexpr auto StringReferencePart =
       append<&ast::StringLiteral::parts>(
@@ -581,10 +609,10 @@ struct Kotlin : cursiv::GrammarSpec {
               create<ast::Ident>(assign<&ast::Ident::name>(ref<StrRef>)))));
 
   static constexpr auto StringExprPart =
-      append<&ast::StringLiteral::parts>(create<ast::StringPart>(
-          skip(ignore<WS, NL_TRIVIA>, hide<DelimitedComment, LineComment>,
-               ref<LineStrExprStart> +
-               assign<&ast::StringPart::expr>(ref<Expression>) + lit<"}">)));
+      append<&ast::StringLiteral::parts>(create<ast::StringPart>(skip(
+          ignore<WS, NL_TRIVIA>, hide<DelimitedComment, LineComment>,
+          ref<LineStrExprStart> +
+              assign<&ast::StringPart::expr>(ref<Expression>) + lit<"}">)));
 
   struct StringLiteral
       : rule<create<ast::StringLiteral>(tight(
@@ -624,8 +652,7 @@ struct Kotlin : cursiv::GrammarSpec {
   struct SuperExpr
       : rule<create<ast::SuperExpr>(
             kw<"super"> +
-            option(lit<"<"> +
-                   assign<&ast::SuperExpr::targetType>(ref<Type>) +
+            option(lit<"<"> + assign<&ast::SuperExpr::targetType>(ref<Type>) +
                    lit<">">) +
             option(assign<&ast::SuperExpr::label>(ref<LabelReference>)))> {};
 
@@ -648,12 +675,11 @@ struct Kotlin : cursiv::GrammarSpec {
 
   struct BreakExpr
       : rule<create<ast::BreakExpr>(
-            kw<"break"> |
-            assign<&ast::BreakExpr::label>(ref<BreakAtLabel>))> {};
-  struct ContinueExpr
-      : rule<create<ast::ContinueExpr>(
-            kw<"continue"> |
-            assign<&ast::ContinueExpr::label>(ref<ContinueAtLabel>))> {};
+            kw<"break"> | assign<&ast::BreakExpr::label>(ref<BreakAtLabel>))> {
+  };
+  struct ContinueExpr : rule<create<ast::ContinueExpr>(
+                            kw<"continue"> | assign<&ast::ContinueExpr::label>(
+                                                 ref<ContinueAtLabel>))> {};
 
   // A `{` in a control body opens a block, or a lambda when it has an arrow.
   static constexpr auto BraceBody = ref<Block> | ref<ArrowLambda>;
@@ -679,17 +705,15 @@ struct Kotlin : cursiv::GrammarSpec {
                  flag<&ast::Ident::hasValPrefix>(ref<VAL>) +
                  assign<&ast::Ident::name>(ref<SimpleIdentifier>))> {};
 
-  struct AtomicExpr
-      : rule<ref<AtomicExprNoIdent> |
-            create<ast::Ident>(
-                assign<&ast::Ident::name>(ref<SimpleIdentifier>))> {};
+  struct AtomicExpr : rule<ref<AtomicExprNoIdent> |
+                           create<ast::Ident>(assign<&ast::Ident::name>(
+                               ref<SimpleIdentifier>))> {};
 
   // What may follow a `.`: an atomic expression, or one that reads its own
   // tail (see `PrefixUnaryExpr`).
-  struct MemberRhsExpr
-      : rule<ref<AtomicExprNoIdent> | ref<IfExpr> | ref<ForExpr> |
-             ref<WhileExpr> | ref<DoWhileExpr> | ref<ReturnExpr> |
-             ref<ThrowExpr>> {};
+  struct MemberRhsExpr : rule<ref<AtomicExprNoIdent> | ref<IfExpr> |
+                              ref<ForExpr> | ref<WhileExpr> | ref<DoWhileExpr> |
+                              ref<ReturnExpr> | ref<ThrowExpr>> {};
 
   static constexpr auto CallableReferenceTarget =
       flag<&ast::CallableReferenceExpr::isClass>(kw<"class">) |
@@ -701,10 +725,8 @@ struct Kotlin : cursiv::GrammarSpec {
                         ref<UserType>) +
                     many(lit<"?">)) +
              (flag<&ast::CallableReferenceExpr::safe>(lit<"?::">) |
-              lit<"::">) +
-             CallableReferenceTarget) |
-            (flag<&ast::CallableReferenceExpr::isThisReceiver>(
-                 kw<"this">) +
+              lit<"::">)+CallableReferenceTarget) |
+            (flag<&ast::CallableReferenceExpr::isThisReceiver>(kw<"this">) +
              lit<"::"> + CallableReferenceTarget))> {};
 
   static constexpr auto ArgumentsCallBody =
@@ -713,63 +735,61 @@ struct Kotlin : cursiv::GrammarSpec {
                           &ast::CallExpr::trailingLambdas>;
   static constexpr auto LambdasCall =
       nest<ast::CallExpr, &ast::CallExpr::callee>(
-          some(append<&ast::CallExpr::trailingLambdas>(
-              ref<TrailingLambda>)));
+          some(append<&ast::CallExpr::trailingLambdas>(ref<TrailingLambda>)));
 
   // Lambdas alone never make a call after another call: it takes them itself.
   struct PostfixUnaryExpr
-      : rule<(ref<AtomicExpr> | ref<CallableReferenceExpr>) +
-            option(LambdasCall) +
-            many(((nest<ast::PostfixExpr, &ast::PostfixExpr::operand>(
-                       assign<&ast::PostfixExpr::op>(
-                           lit<"++"> | lit<"--"> | lit<"!!">)) |
-                   nest<ast::IndexExpr, &ast::IndexExpr::array>(
-                       lit<"["> +
-                       append<&ast::IndexExpr::indices>(ref<Expression>) +
-                       many(lit<","> + append<&ast::IndexExpr::indices>(
+      : rule<(ref<AtomicExpr> |
+              ref<CallableReferenceExpr>)+option(LambdasCall) +
+             many(((nest<ast::PostfixExpr, &ast::PostfixExpr::operand>(
+                        assign<&ast::PostfixExpr::op>(lit<"++"> | lit<"--"> |
+                                                      lit<"!!">)) |
+                    nest<ast::IndexExpr, &ast::IndexExpr::array>(
+                        lit<"["> +
+                        append<&ast::IndexExpr::indices>(ref<Expression>) +
+                        many(lit<","> + append<&ast::IndexExpr::indices>(
                                             ref<Expression>)) +
-                       option(lit<",">) + lit<"]">) |
-                   nest<ast::MemberExpr, &ast::MemberExpr::object>(
-                       NLs +
-                       (flag<&ast::MemberExpr::safe>(lit<"?"> + lit<".">) |
-                        lit<".">) +
-                       (assign<&ast::MemberExpr::member>(
-                            ref<SimpleIdentifier>) |
-                        assign<&ast::MemberExpr::memberExpr>(
-                            ref<MemberRhsExpr>))) |
-                   nest<ast::CallableReferenceExpr,
-                        &ast::CallableReferenceExpr::receiver>(
-                       lit<"::"> + CallableReferenceTarget)) +
-                  option(LambdasCall)) |
-                 nest<ast::CallExpr, &ast::CallExpr::callee>(
-                     ArgumentsCallBody))> {};
+                        option(lit<",">) + lit<"]">) |
+                    nest<ast::MemberExpr, &ast::MemberExpr::object>(
+                        NLs +
+                        (flag<&ast::MemberExpr::safe>(lit<"?"> + lit<".">) |
+                         lit<".">)+(assign<&ast::MemberExpr::
+                                               member>(ref<SimpleIdentifier>) |
+                                    assign<&ast::MemberExpr::memberExpr>(
+                                        ref<MemberRhsExpr>))) |
+                    nest<ast::CallableReferenceExpr,
+                         &ast::CallableReferenceExpr::receiver>(
+                        lit<"::"> + CallableReferenceTarget)) +
+                   option(LambdasCall)) |
+                  nest<ast::CallExpr, &ast::CallExpr::callee>(
+                      ArgumentsCallBody))> {};
 
   // `if` ending in an expression, loops, `return` and `throw` read to the end
   // of the expression, so no postfix or call suffix follows them.
   struct PrefixUnaryExpr
       : rule<create<ast::PrefixExpr>(
-                 assign<&ast::PrefixExpr::op>(lit<"++"> | lit<"--"> |
-                                               lit<"+"> | lit<"-"> |
-                                               lit<"!">) +
+                 assign<&ast::PrefixExpr::op>(lit<"++"> | lit<"--"> | lit<"+"> |
+                                              lit<"-"> | lit<"!">) +
                  assign<&ast::PrefixExpr::operand>(ref<PrefixUnaryExpr>)) |
-            create<ast::AnnotatedExpr>(
-                some(annotation_modifier<&ast::AnnotatedExpr::annotations, ClosedAnnotation>) +
-                assign<&ast::AnnotatedExpr::operand>(ref<PrefixUnaryExpr>)) |
-            create<ast::LabeledExpr>(
-                assign<&ast::LabeledExpr::label>(ref<LabelDefinition>) +
-                assign<&ast::LabeledExpr::operand>(ref<PrefixUnaryExpr>)) |
-            ref<IfExpr> | ref<ForExpr> | ref<WhileExpr> | ref<DoWhileExpr> |
-            ref<ReturnExpr> | ref<ThrowExpr> | ref<PostfixUnaryExpr>> {};
+             create<ast::AnnotatedExpr>(
+                 some(annotation_modifier<&ast::AnnotatedExpr::annotations,
+                                          ClosedAnnotation>) +
+                 assign<&ast::AnnotatedExpr::operand>(ref<PrefixUnaryExpr>)) |
+             create<ast::LabeledExpr>(
+                 assign<&ast::LabeledExpr::label>(ref<LabelDefinition>) +
+                 assign<&ast::LabeledExpr::operand>(ref<PrefixUnaryExpr>)) |
+             ref<IfExpr> | ref<ForExpr> | ref<WhileExpr> | ref<DoWhileExpr> |
+             ref<ReturnExpr> | ref<ThrowExpr> | ref<PostfixUnaryExpr>> {};
 
   // typeRHS(as/as?/:) sits outside the infix table: its right side is a
   // `Type`, not another expression, so it cannot share `BinaryExpr`'s
   // uniform left/right member pair the way every other level does.
   struct TypeOpChain
       : rule<ref<PrefixUnaryExpr> +
-            many(nest<ast::CastExpr, &ast::CastExpr::operand>(
-                NLs + assign<&ast::CastExpr::op>(ref<AS> | lit<"as?"> |
-                                                  lit<":">) +
-                assign<&ast::CastExpr::type>(ref<Type>)))> {};
+             many(nest<ast::CastExpr, &ast::CastExpr::operand>(
+                 NLs +
+                 assign<&ast::CastExpr::op>(ref<AS> | lit<"as?"> | lit<":">) +
+                 assign<&ast::CastExpr::type>(ref<Type>)))> {};
 
   struct ElvisChain
       : infix<TypeOpChain, ast::BinaryExpr,
@@ -779,47 +799,47 @@ struct Kotlin : cursiv::GrammarSpec {
 
   struct NamedInfixExpr
       : rule<ref<ElvisChain> +
-            option(
-                some(nest<ast::BinaryExpr, &ast::BinaryExpr::left>(
-                    assign<&ast::BinaryExpr::op>(ref<IN> | ref<NOT_IN>) +
-                    assign<&ast::BinaryExpr::right>(ref<ElvisChain>))) |
-                nest<ast::TypeTestExpr, &ast::TypeTestExpr::operand>(
-                    (flag<&ast::TypeTestExpr::negated>(ref<NOT_IS>) |
-                     ref<IS>) +
-                    assign<&ast::TypeTestExpr::type>(ref<Type>)))> {};
+             option(
+                 some(nest<ast::BinaryExpr, &ast::BinaryExpr::left>(
+                     assign<&ast::BinaryExpr::op>(ref<IN> | ref<NOT_IN>) +
+                     assign<&ast::BinaryExpr::right>(ref<ElvisChain>))) |
+                 nest<ast::TypeTestExpr, &ast::TypeTestExpr::operand>(
+                     (flag<&ast::TypeTestExpr::negated>(ref<NOT_IS>) |
+                      ref<IS>)+assign<&ast::TypeTestExpr::type>(ref<Type>)))> {
+  };
 
   // comparison > equality > &&; `&&` may begin a line.
   struct ConjChain
       : infix<NamedInfixExpr, ast::BinaryExpr,
-             levels(left(lit<"<="> | lit<">="> | lit<"<"> | lit<">">),
-                    left(lit<"!=="> | lit<"!="> | lit<"==="> | lit<"==">),
-                    left(as<and_text>(NLs + lit<"&&">)))> {};
+              levels(left(lit<"<="> | lit<">="> | lit<"<"> | lit<">">),
+                     left(lit<"!=="> | lit<"!="> | lit<"==="> | lit<"==">),
+                     left(as<and_text>(NLs + lit<"&&">)))> {};
 
   // `||` may begin a line.
   struct DisjChain
-      : infix<ConjChain, ast::BinaryExpr, left(as<or_text>(NLs + lit<"||">))> {};
+      : infix<ConjChain, ast::BinaryExpr, left(as<or_text>(NLs + lit<"||">))> {
+  };
 
   // DisjChain > assignment
-  struct Expression
-      : infix<DisjChain, ast::BinaryExpr,
-             right(lit<"+="> | lit<"-="> | lit<"*="> | lit<"/="> |
-                   lit<"%="> | lit<"=">)> {};
+  struct Expression : infix<DisjChain, ast::BinaryExpr,
+                            right(lit<"+="> | lit<"-="> | lit<"*="> |
+                                  lit<"/="> | lit<"%="> | lit<"=">)> {};
 
   // WhenEntry conditions reuse the binary/type-test nodes with an implicit
   // (null) left operand.
   struct WhenConditionExpr
       : rule<ref<Expression> |
-            create<ast::BinaryExpr>(
-                assign<&ast::BinaryExpr::op>(ref<IN> | ref<NOT_IN>) +
-                assign<&ast::BinaryExpr::right>(ref<Expression>)) |
-            create<ast::TypeTestExpr>(
-                (flag<&ast::TypeTestExpr::negated>(ref<NOT_IS>) |
-                 ref<IS>) +
-                assign<&ast::TypeTestExpr::type>(ref<Type>))> {};
+             create<ast::BinaryExpr>(
+                 assign<&ast::BinaryExpr::op>(ref<IN> | ref<NOT_IN>) +
+                 assign<&ast::BinaryExpr::right>(ref<Expression>)) |
+             create<ast::TypeTestExpr>(
+                 (flag<&ast::TypeTestExpr::negated>(ref<NOT_IS>) |
+                  ref<IS>)+assign<&ast::TypeTestExpr::type>(ref<Type>))> {};
 
   struct WhenEntryRule
       : rule<create<ast::WhenEntry>(
-            (some(append<&ast::WhenEntry::conditions>(ref<WhenConditionExpr>), lit<",">) +
+            (some(append<&ast::WhenEntry::conditions>(ref<WhenConditionExpr>),
+                  lit<",">) +
              option(lit<",">) +
              option(kw<"if"> +
                     assign<&ast::WhenEntry::guard>(ref<Expression>)) +
@@ -842,16 +862,15 @@ struct Kotlin : cursiv::GrammarSpec {
             many(append<&ast::WhenExpr::entries>(ref<WhenEntryRule>)) +
             lit<"}">)> {};
 
-  static constexpr auto if_head =
-      kw<"if"> + lit<"("> + assign<&ast::IfExpr::cond>(ref<Expression>) +
-      lit<")"> + NLs;
+  static constexpr auto if_head = kw<"if"> + lit<"("> +
+                                  assign<&ast::IfExpr::cond>(ref<Expression>) +
+                                  lit<")"> + NLs;
   // `else` may start a line; `else ->` is a `when` entry. A branch may be
   // empty before `;` or `else`, which stay with the statement list.
-  static constexpr auto if_else =
-      NLs + option(Semicolon + NLs + &kw<"else">) + kw<"else"> + !lit<"->"> +
-      NLs;
+  static constexpr auto if_else = NLs + option(Semicolon + NLs + &kw<"else">) +
+                                  kw<"else"> + !lit<"->"> + NLs;
   static constexpr auto if_empty_else =
-      &(Semicolon | kw<"else">) + option(Semicolon + NLs + &kw<"else">) +
+      &(Semicolon | kw<"else">)+option(Semicolon + NLs + &kw<"else">) +
       kw<"else"> + !lit<"->"> + NLs;
   static constexpr auto if_no_else = !(kw<"else"> + !lit<"->">);
 
@@ -878,9 +897,9 @@ struct Kotlin : cursiv::GrammarSpec {
       : rule<create<ast::CatchClause>(
             ref<CATCH> + lit<"("> +
             many(annotation_modifier<&ast::CatchClause::annotations>) +
-            assign<&ast::CatchClause::name>(ref<SimpleIdentifier>) +
-            lit<":"> + assign<&ast::CatchClause::type>(ref<Type>) +
-            option(lit<",">) + lit<")"> + assign<&ast::CatchClause::body>(ref<Block>))> {};
+            assign<&ast::CatchClause::name>(ref<SimpleIdentifier>) + lit<":"> +
+            assign<&ast::CatchClause::type>(ref<Type>) + option(lit<",">) +
+            lit<")"> + assign<&ast::CatchClause::body>(ref<Block>))> {};
 
   struct TryExpr
       : rule<create<ast::TryExpr>(
@@ -905,7 +924,8 @@ struct Kotlin : cursiv::GrammarSpec {
             lit<"["> +
             option(append<&ast::CollectionLiteral::items>(ref<Expression>) +
                    many(lit<","> + append<&ast::CollectionLiteral::items>(
-                                        ref<Expression>)) + option(lit<",">)) +
+                                       ref<Expression>)) +
+                   option(lit<",">)) +
             lit<"]">)> {};
 
   struct ForExpr
@@ -915,18 +935,19 @@ struct Kotlin : cursiv::GrammarSpec {
             option(assign<&ast::ForExpr::valOrVar>(ref<VAL> | ref<VAR>)) +
             (append<&ast::ForExpr::declarators>(ref<VariableDeclarator>) |
              destructuring_list<&ast::ForExpr::declarators,
-                                &ast::ForExpr::destructuring, DestructuringMode::short_form> |
+                                &ast::ForExpr::destructuring,
+                                DestructuringMode::short_form> |
              destructuring_list<&ast::ForExpr::declarators,
-                                &ast::ForExpr::destructuring, DestructuringMode::values>) +
-            ref<IN> + assign<&ast::ForExpr::iterable>(ref<Expression>) +
-            lit<")"> + NLs +
+                                &ast::ForExpr::destructuring,
+                                DestructuringMode::values>)+ref<IN> +
+            assign<&ast::ForExpr::iterable>(ref<Expression>) + lit<")"> + NLs +
             (assign<&ast::ForExpr::body>(ControlBody) | &Semicolon))> {};
 
   struct WhileExpr
       : rule<create<ast::WhileExpr>(
             kw<"while"> + lit<"("> +
-            assign<&ast::WhileExpr::cond>(ref<Expression>) + lit<")"> +
-            NLs + (assign<&ast::WhileExpr::body>(ControlBody) | &Semicolon))> {};
+            assign<&ast::WhileExpr::cond>(ref<Expression>) + lit<")"> + NLs +
+            (assign<&ast::WhileExpr::body>(ControlBody) | &Semicolon))> {};
 
   struct DoWhileExpr
       : rule<create<ast::DoWhileExpr>(
@@ -942,17 +963,22 @@ struct Kotlin : cursiv::GrammarSpec {
   // syntax (unused, but not refused) on any of the four, at statement level
   // only (`topLevelObject` has no such prefix).
   static constexpr auto FullDestructuringHead =
-      (lit<"("> | lit<"[">) + (ref<VAL> | ref<VAR>);
-  static constexpr auto LocalDeclarationBody = ref<ClassDeclaration> | ref<FunctionDeclaration> |
+      (lit<"("> | lit<"[">)+(ref<VAL> | ref<VAR>);
+  static constexpr auto LocalDeclarationBody =
+      ref<ClassDeclaration> | ref<FunctionDeclaration> |
       ref<PropertyDeclaration> | ref<TypeAlias>;
-  struct LocalDeclaration : rule<
-      create<ast::LabeledDeclaration>(some(append<&ast::LabeledDeclaration::labels>(ref<LabelDefinition>)) +
-          assign<&ast::LabeledDeclaration::declaration>(LocalDeclarationBody)) | LocalDeclarationBody> {};
+  struct LocalDeclaration
+      : rule<create<ast::LabeledDeclaration>(
+                 some(append<&ast::LabeledDeclaration::labels>(
+                     ref<LabelDefinition>)) +
+                 assign<&ast::LabeledDeclaration::declaration>(
+                     LocalDeclarationBody)) |
+             LocalDeclarationBody> {};
 
   static constexpr auto StatementItem =
-      ref<LocalDeclaration> | ref<ObjectDeclaration> |
-      ref<CompanionObject> | ref<SecondaryConstructor> |
-      ref<InitBlock> | (!FullDestructuringHead + ref<Expression>);
+      ref<LocalDeclaration> | ref<ObjectDeclaration> | ref<CompanionObject> |
+      ref<SecondaryConstructor> | ref<InitBlock> |
+      (!FullDestructuringHead + ref<Expression>);
 
   template <auto Ptr>
   static constexpr auto statements_into =
@@ -960,9 +986,8 @@ struct Kotlin : cursiv::GrammarSpec {
       option(some(append<Ptr>(StatementItem), some(Anysemi)) + many(Anysemi));
 
   struct Block
-      : rule<create<ast::Block>(lit<"{"> +
-                                statements_into<&ast::Block::statements> +
-                                lit<"}">)> {};
+      : rule<create<ast::Block>(
+            lit<"{"> + statements_into<&ast::Block::statements> + lit<"}">)> {};
 
   static constexpr auto lambda_head =
       (some(append<&ast::FunctionLiteral::parameters>(ref<LambdaParam>),
@@ -996,8 +1021,7 @@ struct Kotlin : cursiv::GrammarSpec {
             modifiers<&ast::PrimaryConstructor::modifiers,
                       &ast::PrimaryConstructor::annotations> +
             option(ref<CONSTRUCTOR>) + lit<"("> +
-            many(append<&ast::PrimaryConstructor::params>(
-                     ref<ClassParam>),
+            many(append<&ast::PrimaryConstructor::params>(ref<ClassParam>),
                  lit<",">) +
             option(lit<",">) + lit<")">)> {};
 
@@ -1009,10 +1033,11 @@ struct Kotlin : cursiv::GrammarSpec {
             many(append<&ast::SecondaryConstructor::params>(ref<Param>),
                  lit<",">) +
             option(lit<",">) + lit<")"> +
-            option(lit<":"> +
-                   assign<&ast::SecondaryConstructor::delegationKind>(
-                       kw<"this"> | kw<"super">) +
-                   value_arguments<&ast::SecondaryConstructor::delegationArgs>) +
+            option(
+                lit<":"> +
+                assign<&ast::SecondaryConstructor::delegationKind>(
+                    kw<"this"> | kw<"super">) +
+                value_arguments<&ast::SecondaryConstructor::delegationArgs>) +
             option(assign<&ast::SecondaryConstructor::body>(ref<Block>)))> {};
 
   struct EnumEntry
@@ -1031,10 +1056,9 @@ struct Kotlin : cursiv::GrammarSpec {
 
   struct ClassMember
       : rule<(ref<ClassDeclaration> | ref<FunctionDeclaration> |
-             ref<ObjectDeclaration> | ref<CompanionObject> |
-             ref<PropertyDeclaration> | ref<InitBlock> |
-             ref<SecondaryConstructor> | ref<TypeAlias>) +
-            many(Anysemi)> {};
+              ref<ObjectDeclaration> | ref<CompanionObject> |
+              ref<PropertyDeclaration> | ref<InitBlock> |
+              ref<SecondaryConstructor> | ref<TypeAlias>)+many(Anysemi)> {};
 
   static constexpr auto class_modifiers =
       many(append<&ast::ClassDecl::modifiers>(NonEnumModifierKw) |
@@ -1042,11 +1066,9 @@ struct Kotlin : cursiv::GrammarSpec {
            context_parameters<&ast::ClassDecl::contextParameters>);
   static constexpr auto class_head =
       (flag<&ast::ClassDecl::isInterface>(kw<"interface">) |
-       kw<"class">) +
-      assign<&ast::ClassDecl::name>(ref<SimpleIdentifier>) + NLs +
-      option(type_parameters<&ast::ClassDecl::typeParameters> + NLs) +
-      option(assign<&ast::ClassDecl::primaryCtor>(
-                 ref<PrimaryConstructor>) +
+       kw<"class">)+assign<&ast::ClassDecl::name>(ref<SimpleIdentifier>) +
+      NLs + option(type_parameters<&ast::ClassDecl::typeParameters> + NLs) +
+      option(assign<&ast::ClassDecl::primaryCtor>(ref<PrimaryConstructor>) +
              NLs) +
       option(super_types<&ast::ClassDecl::superTypes> + NLs) +
       option(type_constraints<&ast::ClassDecl::typeConstraints> + NLs);
@@ -1059,29 +1081,27 @@ struct Kotlin : cursiv::GrammarSpec {
   struct ClassDeclaration
       : rule<create<ast::ClassDecl>(
             class_modifiers +
-            ((append<&ast::ClassDecl::modifiers>(ref<ENUM>) +
-              class_modifiers + class_head +
-              option(lit<"{"> +
-                     many(append<&ast::ClassDecl::enumEntries>(
-                         ref<EnumEntry>)) +
-                     option(Semicolon + class_members) + lit<"}">)) |
-             (class_head +
-              option(lit<"{"> + option(Semicolon) + class_members +
-                     lit<"}">))))> {};
+            ((append<&ast::ClassDecl::modifiers>(ref<ENUM>) + class_modifiers +
+              class_head +
+              option(
+                  lit<"{"> +
+                  many(append<&ast::ClassDecl::enumEntries>(ref<EnumEntry>)) +
+                  option(Semicolon + class_members) + lit<"}">)) |
+             (class_head + option(lit<"{"> + option(Semicolon) + class_members +
+                                  lit<"}">))))> {};
 
   struct ObjectDeclaration
       : rule<create<ast::ObjectDecl>(
             modifiers<&ast::ObjectDecl::modifiers,
                       &ast::ObjectDecl::annotations> +
-            kw<"object"> + assign<&ast::ObjectDecl::name>(ref<SimpleIdentifier>) +
-            NLs +
-            option(assign<&ast::ObjectDecl::primaryCtor>(
-                       ref<PrimaryConstructor>) +
-                   NLs) +
+            kw<"object"> +
+            assign<&ast::ObjectDecl::name>(ref<SimpleIdentifier>) + NLs +
+            option(
+                assign<&ast::ObjectDecl::primaryCtor>(ref<PrimaryConstructor>) +
+                NLs) +
             option(super_types<&ast::ObjectDecl::superTypes> + NLs) +
             option(lit<"{"> +
-                   many(append<&ast::ObjectDecl::members>(
-                       ref<ClassMember>)) +
+                   many(append<&ast::ObjectDecl::members>(ref<ClassMember>)) +
                    lit<"}">))> {};
 
   struct CompanionObject
@@ -1092,9 +1112,9 @@ struct Kotlin : cursiv::GrammarSpec {
             modifiers<&ast::CompanionObjectDecl::modifiers,
                       &ast::CompanionObjectDecl::annotations> +
             kw<"object"> + NLs +
-            option(assign<&ast::CompanionObjectDecl::name>(
-                       ref<SimpleIdentifier>) +
-                   NLs) +
+            option(
+                assign<&ast::CompanionObjectDecl::name>(ref<SimpleIdentifier>) +
+                NLs) +
             option(super_types<&ast::CompanionObjectDecl::superTypes> + NLs) +
             option(lit<"{"> +
                    many(append<&ast::CompanionObjectDecl::members>(
@@ -1106,8 +1126,8 @@ struct Kotlin : cursiv::GrammarSpec {
   // the mandatory `.` that follows it here.
   struct ReceiverType
       : rule<ref<Type> +
-            option(nest<ast::NullableType, &ast::NullableType::base>(
-                some(lit<"?">)))> {};
+             option(nest<ast::NullableType, &ast::NullableType::base>(
+                 some(lit<"?">)))> {};
 
   struct FunctionDeclaration
       : rule<create<ast::FunctionDecl>(
@@ -1125,8 +1145,7 @@ struct Kotlin : cursiv::GrammarSpec {
                  lit<",">) +
             option(lit<",">) + lit<")"> + NLs +
             option(lit<":"> +
-                   assign<&ast::FunctionDecl::returnType>(ref<Type>) +
-                   NLs) +
+                   assign<&ast::FunctionDecl::returnType>(ref<Type>) + NLs) +
             option(type_constraints<&ast::FunctionDecl::typeConstraints> +
                    NLs) +
             option(assign<&ast::FunctionDecl::body>(
@@ -1155,26 +1174,32 @@ struct Kotlin : cursiv::GrammarSpec {
       : rule<create<ast::Getter>(
             modifiers<&ast::Getter::modifiers, &ast::Getter::annotations> +
             ref<GETTER> +
-            option(lit<"("> + lit<")"> +
-                   option(lit<":"> +
-                          assign<&ast::Getter::returnType>(ref<Type>)) +
-                   assign<&ast::Getter::body>(
-                       ref<Block> | (lit<"="> + ref<Expression>))))> {};
+            option(
+                lit<"("> + lit<")"> +
+                option(lit<":"> + assign<&ast::Getter::returnType>(ref<Type>)) +
+                assign<&ast::Getter::body>(ref<Block> |
+                                           (lit<"="> + ref<Expression>))))> {};
 
   struct Setter
       : rule<create<ast::Setter>(
             modifiers<&ast::Setter::modifiers, &ast::Setter::annotations> +
             ref<SETTER> +
-            option(lit<"("> + assign<&ast::Setter::param>(ref<OptionalTypeParam>) +
-                   option(lit<",">) + lit<")"> +
-                   option(lit<":"> + assign<&ast::Setter::returnType>(ref<Type>)) +
-                   assign<&ast::Setter::body>(
-                       ref<Block> | (lit<"="> + ref<Expression>))))> {};
+            option(
+                lit<"("> + assign<&ast::Setter::param>(ref<OptionalTypeParam>) +
+                option(lit<",">) + lit<")"> +
+                option(lit<":"> + assign<&ast::Setter::returnType>(ref<Type>)) +
+                assign<&ast::Setter::body>(ref<Block> |
+                                           (lit<"="> + ref<Expression>))))> {};
 
-  struct ExplicitBackingField : rule<create<ast::ExplicitBackingField>(
-      modifiers<&ast::ExplicitBackingField::modifiers, &ast::ExplicitBackingField::annotations> +
-      ref<FIELD> + option(lit<":"> + assign<&ast::ExplicitBackingField::type>(ref<Type>)) +
-      option(lit<"="> + assign<&ast::ExplicitBackingField::initializer>(ref<Expression>)))> {};
+  struct ExplicitBackingField
+      : rule<create<ast::ExplicitBackingField>(
+            modifiers<&ast::ExplicitBackingField::modifiers,
+                      &ast::ExplicitBackingField::annotations> +
+            ref<FIELD> +
+            option(lit<":"> +
+                   assign<&ast::ExplicitBackingField::type>(ref<Type>)) +
+            option(lit<"="> + assign<&ast::ExplicitBackingField::initializer>(
+                                  ref<Expression>)))> {};
 
   struct PropertyDeclaration
       : rule<create<ast::PropertyDecl>(
@@ -1182,25 +1207,31 @@ struct Kotlin : cursiv::GrammarSpec {
                                  &ast::PropertyDecl::annotations,
                                  &ast::PropertyDecl::contextParameters> +
             (((flag<&ast::PropertyDecl::isVar>(ref<VAR>) | ref<VAL>)+option(
-                type_parameters<&ast::PropertyDecl::typeParameters>) +
-            option(assign<&ast::PropertyDecl::receiverType>(ref<ReceiverType>) +
-                   lit<".">) +
-            (destructuring_list<&ast::PropertyDecl::declarators,
-                                &ast::PropertyDecl::destructuring, DestructuringMode::short_form> |
-             append<&ast::PropertyDecl::declarators>(
-                 ref<VariableDeclarator>))) |
+                  type_parameters<&ast::PropertyDecl::typeParameters>) +
+              option(
+                  assign<&ast::PropertyDecl::receiverType>(ref<ReceiverType>) +
+                  lit<".">) +
+              (destructuring_list<&ast::PropertyDecl::declarators,
+                                  &ast::PropertyDecl::destructuring,
+                                  DestructuringMode::short_form> |
+               append<&ast::PropertyDecl::declarators>(
+                   ref<VariableDeclarator>))) |
              destructuring_list<&ast::PropertyDecl::declarators,
-                                &ast::PropertyDecl::destructuring, DestructuringMode::full>) +
-            NLs +
+                                &ast::PropertyDecl::destructuring,
+                                DestructuringMode::full>)+NLs +
             option(type_constraints<&ast::PropertyDecl::typeConstraints> +
                    NLs) +
             option((flag<&ast::PropertyDecl::isDelegate>(ref<BY>) |
                     lit<"=">)+assign<&ast::PropertyDecl::
                                          initializer>(ref<Expression>) +
                    NLs) +
-            unordered(option(assign<&ast::PropertyDecl::getter>(ref<Getter>) + option(Semi)),
-                      option(assign<&ast::PropertyDecl::setter>(ref<Setter>) + option(Semi)),
-                      option(assign<&ast::PropertyDecl::backingField>(ref<ExplicitBackingField>) + option(Semi))))> {};
+            unordered(option(assign<&ast::PropertyDecl::getter>(ref<Getter>) +
+                             option(Semi)),
+                      option(assign<&ast::PropertyDecl::setter>(ref<Setter>) +
+                             option(Semi)),
+                      option(assign<&ast::PropertyDecl::backingField>(
+                                 ref<ExplicitBackingField>) +
+                             option(Semi))))> {};
 
   struct TypeAlias
       : rule<create<ast::TypeAliasDecl>(
@@ -1209,8 +1240,7 @@ struct Kotlin : cursiv::GrammarSpec {
             kw<"typealias"> +
             assign<&ast::TypeAliasDecl::name>(ref<SimpleIdentifier>) +
             option(type_parameters<&ast::TypeAliasDecl::typeParameters>) +
-            lit<"="> +
-            assign<&ast::TypeAliasDecl::type>(ref<Type>))> {};
+            lit<"="> + assign<&ast::TypeAliasDecl::type>(ref<Type>))> {};
 
   // A declaration needs no separator before a declaration on its line. Any
   // other member is followed by one: a property would otherwise read what
@@ -1220,8 +1250,8 @@ struct Kotlin : cursiv::GrammarSpec {
       ref<FunctionDeclaration> | ref<TypeAlias>;
   static constexpr auto DeclarationStart =
       &(AllModifierKw | ref<LabelReference> | SiteTarget | lit<"@"> |
-        kw<"class"> | kw<"interface"> | kw<"object"> | kw<"fun"> |
-        kw<"val"> | kw<"var"> | kw<"typealias"> | ref<CONTEXT>);
+        kw<"class"> | kw<"interface"> | kw<"object"> | kw<"fun"> | kw<"val"> |
+        kw<"var"> | kw<"typealias"> | ref<CONTEXT>);
 
   // FILE
   // ====
@@ -1229,10 +1259,9 @@ struct Kotlin : cursiv::GrammarSpec {
   struct ImportHeader
       : rule<create<ast::ImportHeader>(
             ref<IMPORT> + assign<&ast::ImportHeader::path>(ref<DottedName>) +
-            option((lit<"."> +
-                    flag<&ast::ImportHeader::wildcard>(lit<"*">)) |
-                   (kw<"as"> + assign<&ast::ImportHeader::alias>(
-                                   ref<SimpleIdentifier>))) +
+            option((lit<"."> + flag<&ast::ImportHeader::wildcard>(lit<"*">)) |
+                   (kw<"as"> +
+                    assign<&ast::ImportHeader::alias>(ref<SimpleIdentifier>))) +
             option(Semi))> {};
 
   struct KotlinFile
@@ -1240,15 +1269,18 @@ struct Kotlin : cursiv::GrammarSpec {
             many(ref<NEWLINE>) +
             many(ref<FILE_SITE> + lit<":"> +
                  ((lit<"["> +
-                      some(append<&ast::KotlinFile::fileAnnotations>(
-                          ref<UnescapedAnnotation>)) + lit<"]">) |
+                   some(append<&ast::KotlinFile::fileAnnotations>(
+                       ref<UnescapedAnnotation>)) +
+                   lit<"]">) |
                   append<&ast::KotlinFile::fileAnnotations>(
-                      ref<UnescapedAnnotation>)) + NLs) +
-            option(many(&SiteTarget +
-                        annotation_modifier<&ast::KotlinFile::fileAnnotations>) +
+                      ref<UnescapedAnnotation>)) +
+                 NLs) +
+            option(many(&SiteTarget + annotation_modifier<
+                                          &ast::KotlinFile::fileAnnotations>) +
                    option(AllModifierKw +
                           many(AllModifierKw |
-                               annotation_modifier<&ast::KotlinFile::fileAnnotations>)) +
+                               annotation_modifier<
+                                   &ast::KotlinFile::fileAnnotations>)) +
                    kw<"package"> +
                    assign<&ast::KotlinFile::packageName>(ref<DottedName>) +
                    option(some(ref<NEWLINE>) | (Semicolon + NLs))) +

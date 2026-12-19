@@ -1,10 +1,12 @@
 #include "wln/validation/WlnValidator.hpp"
+
+#include <memory>
+
 #include "cursiv/validation/ValidationRegistry.hpp"
 #include "wln/CoreServices.hpp"
-#include <memory>
 namespace wln {
-void WlnValidator::checkGroup(const ast::Group &node,
-                              cursiv::ValidationAcceptor &accept) const {
+void WlnValidator::checkGroup(const ast::Group& node,
+                              cursiv::ValidationAcceptor& accept) const {
   if (node.separator.size() > 1)
     accept
         .error(node, "WLN uses a single separator space.",
@@ -26,20 +28,18 @@ void WlnValidator::checkGroup(const ast::Group &node,
       }
   }
 }
-void WlnValidator::checkRecord(const ast::Record &node,
-                               cursiv::ValidationAcceptor &accept) const {
+void WlnValidator::checkRecord(const ast::Record& node,
+                               cursiv::ValidationAcceptor& accept) const {
   if (!node.trailing.empty())
     accept
         .error(node, "WLN notation cannot end with a separator space.",
                "wln.trailing-space")
         .property<&ast::Record::trailing>();
 }
-void register_validation_checks(WlnCoreServices &services) {
+void register_validation_checks(WlnCoreServices& services) {
   services.validator = std::make_unique<const WlnValidator>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-           &WlnValidator::checkGroup>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &WlnValidator::checkRecord>(*services.validator)});
+  services.validationRegistry
+      ->registerChecks<&WlnValidator::checkGroup, &WlnValidator::checkRecord>(
+          *services.validator);
 }
-} // namespace wln
+}  // namespace wln

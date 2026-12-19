@@ -9,8 +9,7 @@ struct Romannumerals : cursiv::GrammarSpec {
   struct WS : terminal<some(s)> {};
   struct LETTERS : terminal<some(cr<"IVXLCDMNivxlcdmn">)> {};
 
-  struct RomanNumeral
-      : rule<assign<&ast::RomanNumeral::text>(ref<LETTERS>)> {};
+  struct RomanNumeral : rule<assign<&ast::RomanNumeral::text>(ref<LETTERS>)> {};
 
   using entry = RomanNumeral;
   using ignored = WS;

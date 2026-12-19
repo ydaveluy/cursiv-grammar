@@ -169,14 +169,8 @@ void CapnprotoValidator::checkTargets(const ast::AnnotationDef& n,
 void register_validation_checks(CapnprotoCoreServices& services) {
   using V = CapnprotoValidator;
   services.validator = std::make_unique<const V>(services);
-  const auto& v = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkDocument>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkDeclaration>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkId>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkInteger>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkBytes>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkNegative>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkTargets>(v)});
+  services.validationRegistry->registerChecks<
+      &V::checkDocument, &V::checkDeclaration, &V::checkId, &V::checkInteger,
+      &V::checkBytes, &V::checkNegative, &V::checkTargets>(*services.validator);
 }
 }  // namespace capnproto

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "wavefront/CoreServices.hpp"
-#include "wavefront/validation/WavefrontValidator.hpp"
 #include "wavefront/generated/Wavefront/Module.hpp"
+#include "wavefront/validation/WavefrontValidator.hpp"
 
 namespace wavefront {
 

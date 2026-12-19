@@ -5,7 +5,6 @@
 #include "pii/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      pii::PiiSharedServices>(
+  return cursiv::runLanguageServerMain<pii::PiiSharedServices>(
       argc, argv, "pii-lsp", &pii::register_lsp_services);
 }

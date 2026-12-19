@@ -258,9 +258,9 @@ struct ParamList : cursiv::Extends<cursiv::AstNode> {
 
 struct VarInit : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  InitList* initList;   // `= initlist`
-  Expr* initExpr;       // `= expr`
-  ArgList* ctorArgs;     // direct-init `arglist` form
+  InitList* initList;  // `= initlist`
+  Expr* initExpr;      // `= expr`
+  ArgList* ctorArgs;   // direct-init `arglist` form
 };
 
 struct VarDecl : cursiv::Extends<Item> {
@@ -275,7 +275,7 @@ struct ImportDecl : cursiv::Extends<Item> {
   string_view name;
   ParamList* params;
   vector<string_view> attr;  // every function attribute, in source order
-  string_view source;  // the `from STRING` target
+  string_view source;        // the `from STRING` target
 };
 
 struct EnumValue : cursiv::Extends<cursiv::AstNode> {
@@ -322,7 +322,7 @@ struct VirtPropDecl : cursiv::Extends<Item> {
 struct FuncDecl : cursiv::Extends<Item> {
   vector<string_view> modifiers;
   string_view visibility;
-  TypeRef* returnType;   // null for a constructor
+  TypeRef* returnType;  // null for a constructor
   boolean returnByRef;
   boolean isDestructor;
   string_view name;

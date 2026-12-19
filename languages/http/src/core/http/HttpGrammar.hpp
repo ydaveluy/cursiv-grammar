@@ -50,7 +50,8 @@ struct Http : cursiv::GrammarSpec {
   struct StatusLine
       : rule<lit<"HTTP/"> + assign<&ast::StatusLine::version>(ref<VERSION>) +
              ref<SP> + assign<&ast::StatusLine::status>(ref<STATUS>) +
-             option(ref<SP> + option(assign<&ast::StatusLine::reason>(ref<REASON>))) +
+             option(ref<SP> +
+                    option(assign<&ast::StatusLine::reason>(ref<REASON>))) +
              ref<CRLF>> {};
 
   struct HeaderField
@@ -72,4 +73,4 @@ struct Http : cursiv::GrammarSpec {
   using entry = Message;
 };
 
-} // namespace http
+}  // namespace http

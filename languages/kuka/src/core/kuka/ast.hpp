@@ -15,11 +15,22 @@ struct Stmt : cursiv::Extends<cursiv::AstNode> {};
 struct Item : cursiv::Extends<cursiv::AstNode> {};
 
 enum class Op : std::uint8_t {
-  eq, ne, le, ge, lt, gt,
-  log_or, bit_or,
-  log_exor, bit_exor,
-  log_and, bit_and,
-  add, sub, mul, div,
+  eq,
+  ne,
+  le,
+  ge,
+  lt,
+  gt,
+  log_or,
+  bit_or,
+  log_exor,
+  bit_exor,
+  log_and,
+  bit_and,
+  add,
+  sub,
+  mul,
+  div,
   geom,
 };
 
@@ -101,11 +112,12 @@ struct TypeRef : cursiv::Extends<cursiv::AstNode> {
 
 struct ParamType : cursiv::Extends<cursiv::AstNode> {
   TypeRef* type;
-  string_view callType;  // a `:`-prefixed call type, e.g. `:IN`; empty when absent
+  string_view
+      callType;  // a `:`-prefixed call type, e.g. `:IN`; empty when absent
 };
 
 struct ForwardDecl : cursiv::Extends<Item> {
-  boolean isFunction;   // EXTFCT vs EXT
+  boolean isFunction;  // EXTFCT vs EXT
   string_view name;
   TypeRef* returnType;  // null for a procedure
   vector<ParamType*> params;
@@ -243,15 +255,22 @@ struct InterruptCtrlStmt : cursiv::Extends<Stmt> {
   Expr* number;      // null when the optional operand is absent
 };
 
-enum class MotionKind : std::uint8_t { ptp, ptp_rel, lin, lin_rel, circ, circ_rel };
+enum class MotionKind : std::uint8_t {
+  ptp,
+  ptp_rel,
+  lin,
+  lin_rel,
+  circ,
+  circ_rel
+};
 enum class MotionMod : std::uint8_t { none, dis, ori, vel };
 
 struct MotionStmt : cursiv::Extends<Stmt> {
   MotionKind kind;
   Expr* target;
-  Expr* auxTarget;    // CIRC's second point; null otherwise
-  boolean continuous;  // PTP's C_PTP marker
-  MotionMod approx;    // C_DIS / C_ORI / C_VEL, none if absent
+  Expr* auxTarget;      // CIRC's second point; null otherwise
+  boolean continuous;   // PTP's C_PTP marker
+  MotionMod approx;     // C_DIS / C_ORI / C_VEL, none if absent
   string_view auxName;  // CIRC's optional `, IDENTIFIER primary`
   Expr* auxValue;
   EnumLit* status;  // LIN_REL's optional trailing enumElement
@@ -271,10 +290,11 @@ struct AnalogParam : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct AnalogStmt : cursiv::Extends<Stmt> {
-  boolean isInput;      // ANIN vs ANOUT
+  boolean isInput;  // ANIN vs ANOUT
   string_view channel;
-  Expr* value;          // set for `ANOUT channel <expr>`; null otherwise
-  string_view linkName;  // set for `ANOUT channel otherChannel`; empty otherwise
+  Expr* value;  // set for `ANOUT channel <expr>`; null otherwise
+  string_view
+      linkName;  // set for `ANOUT channel otherChannel`; empty otherwise
   vector<AnalogParam*> params;  // ANOUT's extra `IDENTIFIER '=' literal`*
 };
 

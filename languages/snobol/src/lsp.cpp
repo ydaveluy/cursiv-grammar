@@ -5,7 +5,6 @@
 #include "snobol/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      snobol::SnobolSharedServices>(
+  return cursiv::runLanguageServerMain<snobol::SnobolSharedServices>(
       argc, argv, "snobol-lsp", &snobol::register_lsp_services);
 }

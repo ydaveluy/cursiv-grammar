@@ -15,8 +15,8 @@
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "sharc/ast.hpp"
 #include "sharc/CoreServices.hpp"
+#include "sharc/ast.hpp"
 #include "sharc/generated/Sharc/Module.hpp"
 
 namespace {
@@ -45,17 +45,20 @@ std::string read_file(const std::string& path) {
 
 // A document parses clean: accepted, no repair, no diagnostics.
 cursiv::ParseResult parse_clean(const std::string& text, const char* label) {
-  cursiv::ParseResult r = engine().parse(text);
+  cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   check(r.accepted, label);
   check(!r.cst().recovered(), label);
   check(r.diagnostics.empty(), label);
   if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty()) {
-    std::fprintf(stderr, "sharc: source=%s accepted=%d recovered=%d diagnostics=%zu\n",
+    std::fprintf(stderr,
+                 "sharc: source=%s accepted=%d recovered=%d diagnostics=%zu\n",
                  label, r.accepted, r.cst().recovered(), r.diagnostics.size());
     for (const auto& diagnostic : r.diagnostics)
-      std::fprintf(stderr, "sharc: kind=%d begin=%u end=%u element=%u message=[%s]\n",
-          static_cast<int>(diagnostic.kind), diagnostic.begin, diagnostic.end,
-          static_cast<unsigned>(diagnostic.element), diagnostic.message.c_str());
+      std::fprintf(stderr,
+                   "sharc: kind=%d begin=%u end=%u element=%u message=[%s]\n",
+                   static_cast<int>(diagnostic.kind), diagnostic.begin,
+                   diagnostic.end, static_cast<unsigned>(diagnostic.element),
+                   diagnostic.message.c_str());
     std::fprintf(stderr, "sharc: full source=[%s]\n", text.c_str());
   }
   return r;
@@ -67,22 +70,21 @@ void document(const char* name) {
   check(!text.empty(), name);
   cursiv::ParseResult r = parse_clean(text, name);
   const cursiv::AstNode* const root = r.value;
-  check(root != nullptr &&
-            root->type == &cursiv::kAstTypeTag<ast::Program>,
+  check(root != nullptr && root->type == &cursiv::kAstTypeTag<ast::Program>,
         name);
 }
 
 void declarations_field_values() {
-  const std::string text = read_file(std::string(CURSIV_TEST_DIR) +
-                                     "/values.dsp");
+  const std::string text =
+      read_file(std::string(CURSIV_TEST_DIR) + "/values.dsp");
   cursiv::ParseResult r = parse_clean(text, "values.dsp readback");
   auto* const program = r.valueAs<ast::Program>();
   check(program != nullptr && program->statements.size() == 2,
         "values.dsp: two statements");
   if (program == nullptr || program->statements.size() != 2) return;
 
-  const auto* const first = cursiv::ast_cast<ast::Declaration>(
-      program->statements[0]->atom);
+  const auto* const first =
+      cursiv::ast_cast<ast::Declaration>(program->statements[0]->atom);
   check(first != nullptr, "values.dsp: first statement is a declaration");
   if (first != nullptr) {
     check(first->names.size() == 1 && first->names[0] == "offset",
@@ -96,8 +98,8 @@ void declarations_field_values() {
     }
   }
 
-  const auto* const second = cursiv::ast_cast<ast::Declaration>(
-      program->statements[1]->atom);
+  const auto* const second =
+      cursiv::ast_cast<ast::Declaration>(program->statements[1]->atom);
   check(second != nullptr, "values.dsp: second statement is a declaration");
   if (second != nullptr) {
     check(second->is_array, "values.dsp: vec is an array");
@@ -119,9 +121,10 @@ void declarations_field_values() {
 }
 
 void refused_texts() {
-  check(!engine().parse("").accepted || engine().parse("").cst().recovered(),
+  check(!engine().parse("", cursiv::kNoCancel).accepted ||
+            engine().parse("", cursiv::kNoCancel).cst().recovered(),
         "an empty document does not parse clean");
-  cursiv::ParseResult r = engine().parse("r0 = ;\n");
+  cursiv::ParseResult r = engine().parse("r0 = ;\n", cursiv::kNoCancel);
   check(r.cst().recovered() || !r.diagnostics.empty(),
         "a missing right operand is caught");
 }
@@ -131,9 +134,9 @@ void refused_texts() {
 int main() {
   if (!audit_regressions::run()) return 1;
   if (!sharc_directive_cases::run(engine())) return 1;
-  const auto language = cursiv::createLanguage<
-      sharc::SharcCoreServices, sharc::SharcSharedCoreServices,
-      sharc::install_core_module>();
+  const auto language = cursiv::createLanguage<sharc::SharcCoreServices,
+                                               sharc::SharcSharedCoreServices,
+                                               sharc::install_core_module>();
   if (!sharc_precision_cases::run(language.language)) return 1;
   document("declarations.dsp");
   document("directives.dsp");

@@ -41,18 +41,21 @@ struct Jam : cursiv::GrammarSpec {
   struct KEY : terminal<cr<"A-G">> {};
   struct NUM : terminal<as<std::int64_t>(some(d))> {};
   struct ACCIDENTAL : terminal<as<accidental_of>(lit<"b"> | lit<"#">)> {};
-  struct QUALITY : terminal<as<quality_of>(lit<"maj"> | lit<"min"> |
-                                           lit<"dim"> | lit<"aug"> | lit<"m"> |
-                                           lit<"M"> | lit<"P"> | lit<"d"> |
-                                           lit<"sus"> | lit<"+", !d>)> {};
+  struct QUALITY
+      : terminal<as<quality_of>(lit<"maj"> | lit<"min"> | lit<"dim"> |
+                                lit<"aug"> | lit<"m"> | lit<"M"> | lit<"P"> |
+                                lit<"d"> | lit<"sus"> | lit<"+", !d>)> {};
   struct SIGN : terminal<as<sign_of>(lit<"+"> | lit<"-">)> {};
 
-  struct Note
-      : rule<assign<&ast::Note::key>(ref<KEY>) +
-             option(gap::none + assign<&ast::Note::accidental>(ref<ACCIDENTAL>))> {};
+  struct Note : rule<assign<&ast::Note::key>(ref<KEY>) +
+                     option(gap::none +
+                            assign<&ast::Note::accidental>(ref<ACCIDENTAL>))> {
+  };
 
   struct Bass : rule<lit<"/"> + gap::none + assign<&ast::Bass::key>(ref<KEY>) +
-      option(gap::none + assign<&ast::Bass::accidental>(ref<ACCIDENTAL>))> {};
+                     option(gap::none +
+                            assign<&ast::Bass::accidental>(ref<ACCIDENTAL>))> {
+  };
 
   // Both optional groups below share their opening token ('-' and '/') with a
   // sibling item: "C - /" needs the '-' read as a Rest once '/' proves it is
@@ -72,13 +75,13 @@ struct Jam : cursiv::GrammarSpec {
   struct RestRule : rule<create<ast::Rest> + lit<"-">> {};
   struct ExtendChord : rule<create<ast::ExtendChord> + lit<"=">> {};
   struct PERCENT_RUN : terminal<as<[](std::string_view text) {
-      return static_cast<std::int64_t>(text.size());
-    }>(some(lit<"%">))> {};
-  struct RepeatMeasure : rule<assign<&ast::RepeatMeasure::count>(ref<PERCENT_RUN>)> {};
+    return static_cast<std::int64_t>(text.size());
+  }>(some(lit<"%">))> {};
+  struct RepeatMeasure
+      : rule<assign<&ast::RepeatMeasure::count>(ref<PERCENT_RUN>)> {};
 
-  struct Item
-      : rule<ref<Chord> | ref<RepeatChord> | ref<RestRule> |
-             ref<ExtendChord> | ref<RepeatMeasure>> {};
+  struct Item : rule<ref<Chord> | ref<RepeatChord> | ref<RestRule> |
+                     ref<ExtendChord> | ref<RepeatMeasure>> {};
 
   struct Meter
       : rule<lit<"["> + assign<&ast::Meter::numerator>(ref<NUM>) + lit<"/"> +
@@ -88,8 +91,8 @@ struct Jam : cursiv::GrammarSpec {
       some(append<&ast::Measure::items>(ref<Item>));
 
   struct Measure
-      : rule<option(assign<&ast::Measure::meter>(ref<Meter>)) +
-             measureItems> {};
+      : rule<option(assign<&ast::Measure::meter>(ref<Meter>)) + measureItems> {
+  };
 
   struct MeteredMeasure
       : rule<assign<&ast::Measure::meter>(ref<Meter>) + measureItems> {};
@@ -98,8 +101,7 @@ struct Jam : cursiv::GrammarSpec {
       many(lit<"|"> + append<&ast::Section::measures>(ref<Measure>));
 
   struct Section
-      : rule<append<&ast::Section::measures>(ref<Measure>) +
-             barredMeasures> {};
+      : rule<append<&ast::Section::measures>(ref<Measure>) + barredMeasures> {};
 
   struct MeteredSection
       : rule<append<&ast::Section::measures>(ref<MeteredMeasure>) +
@@ -110,8 +112,7 @@ struct Jam : cursiv::GrammarSpec {
   struct JamRule
       : rule<option(gap::none + ref<COMMENT>) +
              option(append<&ast::Jam::sections>(ref<Section>) +
-                    many(append<&ast::Jam::sections>(
-                        ref<MeteredSection>)))> {};
+                    many(append<&ast::Jam::sections>(ref<MeteredSection>)))> {};
 
   using entry = JamRule;
   using ignored = list<WS, LINE_BREAK>;

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "karel/CoreServices.hpp"
-#include "karel/validation/KarelValidator.hpp"
 #include "karel/generated/Karel/Module.hpp"
+#include "karel/validation/KarelValidator.hpp"
 
 namespace karel {
 

@@ -8,8 +8,7 @@
 
 namespace lpc {
 
-struct LpcSharedServices : LpcSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct LpcSharedServices : LpcSharedCoreServices, cursiv::SharedLspServices {};
 
 struct LpcServices final
     : cursiv::LspServicesFor<LpcCoreServices, LpcSharedServices> {

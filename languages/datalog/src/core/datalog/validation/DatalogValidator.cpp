@@ -19,9 +19,8 @@ void DatalogValidator::checkClauseHead(
 void register_validation_checks(DatalogCoreServices& services) {
   using V = DatalogValidator;
   services.validator = std::make_unique<const V>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkClauseHead>(
-          *services.validator)});
+  services.validationRegistry->registerChecks<&V::checkClauseHead>(
+      *services.validator);
 }
 
 }  // namespace datalog

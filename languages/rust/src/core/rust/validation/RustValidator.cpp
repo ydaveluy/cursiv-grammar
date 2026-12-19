@@ -26,21 +26,23 @@ bool comparison(ast::Operator op) {
 }  // namespace
 
 void RustValidator::checkComparisonChain(
-    const ast::BinaryExpr& expression, cursiv::ValidationAcceptor& accept) const {
+    const ast::BinaryExpr& expression,
+    cursiv::ValidationAcceptor& accept) const {
   const auto* left = cursiv::ast_cast<ast::BinaryExpr>(expression.left);
   if (comparison(expression.op) && left && comparison(left->op))
-    accept.error(expression, "Comparison operators cannot be chained; "
-                             "parenthesize the comparison.",
-                 "comparison-chain")
+    accept
+        .error(expression,
+               "Comparison operators cannot be chained; "
+               "parenthesize the comparison.",
+               "comparison-chain")
         .property<&ast::BinaryExpr::op>();
 }
 
 void register_validation_checks(RustCoreServices& services) {
   using V = RustValidator;
   services.validator = std::make_unique<const V>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkComparisonChain>(
-          *services.validator)});
+  services.validationRegistry->registerChecks<&V::checkComparisonChain>(
+      *services.validator);
 }
 
 }  // namespace rust

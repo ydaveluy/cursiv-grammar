@@ -5,7 +5,6 @@
 #include "moo/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      moo::MooSharedServices>(
+  return cursiv::runLanguageServerMain<moo::MooSharedServices>(
       argc, argv, "moo-lsp", &moo::register_lsp_services);
 }

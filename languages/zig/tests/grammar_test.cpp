@@ -1,6 +1,6 @@
-#include "native_followup.hpp"
 #include "audit_regressions.hpp"
 #include "modern_cases.hpp"
+#include "native_followup.hpp"
 // The grammar itself: every document in example/ parses clean (one is
 // deliberately broken and must not), and one document's fields read back
 // the values the source actually wrote.
@@ -26,16 +26,17 @@ int fail(const std::string& what) {
 
 std::string read_file(const std::filesystem::path& path) {
   std::ifstream file(path);
-  return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+  return {std::istreambuf_iterator<char>(file),
+          std::istreambuf_iterator<char>()};
 }
 
 }  // namespace
 
 int main() {
   if (!audit_regressions::run()) return 1;
-  const auto language = cursiv::createLanguage<
-      zig::ZigCoreServices, zig::ZigSharedCoreServices,
-      zig::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<zig::ZigCoreServices, zig::ZigSharedCoreServices,
+                             zig::install_core_module>();
   if (!zig_audit::modern_cases(language.language)) return 1;
   if (!zig_native_followup::run(language.language)) return 1;
 
@@ -45,18 +46,21 @@ int main() {
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR}) {
     for (const auto& entry : std::filesystem::directory_iterator(dir)) {
       if (entry.path().extension() != ".zig") continue;
-      if (entry.path() == std::filesystem::path(CURSIV_INVALID_SAMPLE)) continue;
+      if (entry.path() == std::filesystem::path(CURSIV_INVALID_SAMPLE))
+        continue;
       ++total;
       const std::string name = entry.path().filename().string();
       const std::string text = read_file(entry.path());
-      const cursiv::ParseResult result = language.language.parser->parse(text);
+      const cursiv::ParseResult result =
+          language.language.parser->parse(text, cursiv::kNoCancel);
 
       if (result.cst().recovered())
         return fail(name + " does not parse clean (recovered)");
       if (!result.diagnostics.empty())
         return fail(name + " carries an unexpected diagnostic");
       if (result.value == nullptr ||
-          result.value->type != &cursiv::kAstTypeTag<zig::ast::ContainerMembers>)
+          result.value->type !=
+              &cursiv::kAstTypeTag<zig::ast::ContainerMembers>)
         return fail(name + " built no ContainerMembers root");
     }
   }
@@ -67,7 +71,8 @@ int main() {
   // change that stops reporting it fails here too.
   {
     const std::string text = read_file(CURSIV_INVALID_SAMPLE);
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (!result.cst().recovered() && result.diagnostics.empty())
       return fail("invalid.zig should carry a diagnostic and does not");
   }
@@ -76,9 +81,10 @@ int main() {
   // `const v = "";` -- a converter that silently dropped a value would still
   // pass every check above.
   {
-    const std::string text = read_file(
-        std::filesystem::path(CURSIV_EXAMPLE_DIR) / "f1.zig");
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const std::string text =
+        read_file(std::filesystem::path(CURSIV_EXAMPLE_DIR) / "f1.zig");
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty())
       return fail("f1.zig does not parse clean");
     const auto* const root = result.valueAs<zig::ast::ContainerMembers>();
@@ -104,13 +110,15 @@ int main() {
   // f2.zig: a statement without `comptime` is no ComptimeStmt; the inner
   // while's body is the assignment, the for is a statement of its own.
   {
-    const std::string text = read_file(
-        std::filesystem::path(CURSIV_EXAMPLE_DIR) / "f2.zig");
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const std::string text =
+        read_file(std::filesystem::path(CURSIV_EXAMPLE_DIR) / "f2.zig");
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const auto* const root = result.valueAs<zig::ast::ContainerMembers>();
-    const auto* const main = root == nullptr || root->members.empty()
-                                 ? nullptr
-                                 : static_cast<const zig::ast::Decl*>(root->members[0]);
+    const auto* const main =
+        root == nullptr || root->members.empty()
+            ? nullptr
+            : static_cast<const zig::ast::Decl*>(root->members[0]);
     if (main == nullptr || main->body == nullptr ||
         main->body->statements.size() != 6)
       return fail("f2.zig's main does not hold its six statements");
@@ -137,15 +145,17 @@ int main() {
   // An if-expression's else takes the whole expression after it.
   {
     const cursiv::ParseResult result = language.language.parser->parse(
-        "const y = if (a) b else c + 1;");
+        "const y = if (a) b else c + 1;", cursiv::kNoCancel);
     const auto* const root = result.valueAs<zig::ast::ContainerMembers>();
     if (result.cst().recovered() || !result.diagnostics.empty() ||
         root == nullptr || root->members.size() != 1)
       return fail("the if-expression document does not parse clean");
-    const auto* const decl = static_cast<const zig::ast::Decl*>(root->members[0]);
+    const auto* const decl =
+        static_cast<const zig::ast::Decl*>(root->members[0]);
     const auto* const value =
         decl->varDecl == nullptr ? nullptr : decl->varDecl->value;
-    if (value == nullptr || value->type != &cursiv::kAstTypeTag<zig::ast::IfExpr> ||
+    if (value == nullptr ||
+        value->type != &cursiv::kAstTypeTag<zig::ast::IfExpr> ||
         static_cast<const zig::ast::IfExpr*>(value)->elseBranch->type !=
             &cursiv::kAstTypeTag<zig::ast::BinaryExpr>)
       return fail("`else c + 1` did not stay in the if-expression");

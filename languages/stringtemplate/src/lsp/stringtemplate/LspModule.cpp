@@ -11,9 +11,8 @@ void install_lsp_module(StringtemplateServices& /*services*/) {}
 // defaults, then the core module, then the LSP module.
 void register_lsp_services(cursiv::SharedCoreServices& sharedServices) {
   cursiv::registerLspLanguage<StringtemplateServices,
-                                StringtemplateSharedServices,
-                                install_core_module, install_lsp_module>(
-      sharedServices);
+                              StringtemplateSharedServices, install_core_module,
+                              install_lsp_module>(sharedServices);
 }
 
 }  // namespace stringtemplate

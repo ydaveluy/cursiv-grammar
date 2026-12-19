@@ -9,7 +9,7 @@ const T* as(const cursiv::AstNode* node) {
 
 template <class Parser, class Check>
 bool inspect(const Parser& parser, const std::string& text, Check check) {
-  const auto result = parser.parse(text);
+  const auto result = parser.parse(text, cursiv::kNoCancel);
   const auto* program = as<r::ast::Program>(result.value);
   if (!result.accepted || result.cst().recovered() ||
       !result.diagnostics.empty() || !program) {
@@ -43,7 +43,8 @@ bool run(const Parser& parser) {
   // A letter is what R reads as one in a UTF-8 locale: it holds the signs
   // that spell a sound, such as the Devanagari vowel sign in भारत.
   if (!inspect(parser, "भारत <- 1\n", [](const Program& p) {
-        const auto* a = p.body.size() == 1 ? as<AssignExpr>(p.body[0]) : nullptr;
+        const auto* a =
+            p.body.size() == 1 ? as<AssignExpr>(p.body[0]) : nullptr;
         const auto* name = a ? as<Ident>(a->target) : nullptr;
         return name && name->name == "भारत";
       }))
@@ -55,27 +56,26 @@ bool run(const Parser& parser) {
     const char* name;
     bool quoted;
   };
-  for (const auto& c : {
-           NameCase{"\u0345 <- 1", "\u0345", false},
-           NameCase{"e\u0345 <- 1", "e\u0345", false},
-           NameCase{"TRUE\u0345 <- 1", "TRUE\u0345", false},
-           NameCase{".\u0345 <- 1", ".\u0345", false},
-           NameCase{"\u0301 <- 1", nullptr, false},
-           NameCase{"e\u0301 <- 1", nullptr, false},
-           NameCase{"TRUE\u0301 <- 1", nullptr, false},
-           NameCase{"`e\u0301` <- 1", "e\u0301", true},
-           NameCase{"\u2160 <- 1", "\u2160", false},
-           NameCase{"_name <- 1", nullptr, false}}) {
+  for (const auto& c : {NameCase{"\u0345 <- 1", "\u0345", false},
+                        NameCase{"e\u0345 <- 1", "e\u0345", false},
+                        NameCase{"TRUE\u0345 <- 1", "TRUE\u0345", false},
+                        NameCase{".\u0345 <- 1", ".\u0345", false},
+                        NameCase{"\u0301 <- 1", nullptr, false},
+                        NameCase{"e\u0301 <- 1", nullptr, false},
+                        NameCase{"TRUE\u0301 <- 1", nullptr, false},
+                        NameCase{"`e\u0301` <- 1", "e\u0301", true},
+                        NameCase{"\u2160 <- 1", "\u2160", false},
+                        NameCase{"_name <- 1", nullptr, false}}) {
     if (!c.name) {
-      const auto parsed = parser.parse(c.source);
+      const auto parsed = parser.parse(c.source, cursiv::kNoCancel);
       if (parsed.accepted && !parsed.cst().recovered() &&
           parsed.diagnostics.empty()) {
         std::fprintf(stderr, "R invalid name accepted: %s\n", c.source);
         return false;
       }
     } else if (!inspect(parser, c.source, [&](const Program& p) {
-                 const auto* a = p.body.size() == 1
-                     ? as<AssignExpr>(p.body[0]) : nullptr;
+                 const auto* a =
+                     p.body.size() == 1 ? as<AssignExpr>(p.body[0]) : nullptr;
                  const auto* name = a ? as<Ident>(a->target) : nullptr;
                  const auto* number = a ? as<FloatLit>(a->value) : nullptr;
                  return a && a->op == "<-" && a->parent == &p && name &&
@@ -153,20 +153,20 @@ bool run(const Parser& parser) {
   // `{ }`, also inside a call; `[[` sets `listAccess`.
   if (!inspect(parser, "f({ a\nb })\n(a\n+ b)\n{ a\n+ b }\nx[[1]]\nx[1]\n",
                [](const Program& p) {
-        if (p.body.size() != 5) return false;
-        const auto* call = as<CallExpr>(p.body[0]);
-        const auto* inner = call && call->args.size() == 1
-                                ? as<Block>(call->args[0]->value)
-                                : nullptr;
-        const auto* paren = as<ParenExpr>(p.body[1]);
-        const auto* block = as<Block>(p.body[2]);
-        const auto* list = as<IndexExpr>(p.body[3]);
-        const auto* index = as<IndexExpr>(p.body[4]);
-        return inner && inner->body.size() == 2 && paren &&
-               as<BinaryExpr>(paren->inner) && block &&
-               block->body.size() == 2 && list && list->listAccess && index &&
-               !index->listAccess;
-      }))
+                 if (p.body.size() != 5) return false;
+                 const auto* call = as<CallExpr>(p.body[0]);
+                 const auto* inner = call && call->args.size() == 1
+                                         ? as<Block>(call->args[0]->value)
+                                         : nullptr;
+                 const auto* paren = as<ParenExpr>(p.body[1]);
+                 const auto* block = as<Block>(p.body[2]);
+                 const auto* list = as<IndexExpr>(p.body[3]);
+                 const auto* index = as<IndexExpr>(p.body[4]);
+                 return inner && inner->body.size() == 2 && paren &&
+                        as<BinaryExpr>(paren->inner) && block &&
+                        block->body.size() == 2 && list && list->listAccess &&
+                        index && !index->listAccess;
+               }))
     return false;
   if (!inspect(parser, "\\(`a b`, . = 1, ... = 2) `a b`\n",
                [](const Program& p) {

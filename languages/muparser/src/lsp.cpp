@@ -5,7 +5,6 @@
 #include "muparser/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      muparser::MuparserSharedServices>(
+  return cursiv::runLanguageServerMain<muparser::MuparserSharedServices>(
       argc, argv, "muparser-lsp", &muparser::register_lsp_services);
 }

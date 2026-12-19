@@ -2,8 +2,8 @@
 // The smoke test of the language: build the container the way a workspace
 // does, parse every example, and check each tree.
 
-#include <cstdio>
 #include <cstddef>
+#include <cstdio>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -43,16 +43,17 @@ constexpr Sample kSamples[] = {
 int main() {
   if (!audit_regressions::run()) return 1;
   // The whole language in one call: the defaults, then `install_core_module`.
-  const auto language = cursiv::createLanguage<
-      dif::DifCoreServices, dif::DifSharedCoreServices,
-      dif::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<dif::DifCoreServices, dif::DifSharedCoreServices,
+                             dif::install_core_module>();
 
   for (const Sample& sample : kSamples) {
     const std::string path = std::string(CURSIV_EXAMPLE_DIR) + sample.file;
     const std::string text = read_file(path);
     if (text.empty()) return fail("an example is not readable");
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     // `recovered()` is set when the parser had to repair the input to keep
     // going: a clean document leaves it false.
     if (result.cst().recovered()) return fail("an example does not parse");
@@ -67,7 +68,8 @@ int main() {
       return fail("the document is missing a header section");
     const std::string_view topics[]{"TABLE", "VECTORS", "TUPLES", "DATA"};
     for (std::size_t i = 0; i < 4; ++i)
-      if (!doc.header->sections[i] || doc.header->sections[i]->topic != topics[i])
+      if (!doc.header->sections[i] ||
+          doc.header->sections[i]->topic != topics[i])
         return fail("the document is missing a header section");
     if (doc.items.size() != sample.items)
       return fail("the document does not hold every data item");

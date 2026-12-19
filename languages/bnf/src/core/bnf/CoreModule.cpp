@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "bnf/CoreServices.hpp"
-#include "bnf/validation/BnfValidator.hpp"
 #include "bnf/generated/Bnf/Module.hpp"
+#include "bnf/validation/BnfValidator.hpp"
 
 namespace bnf {
 

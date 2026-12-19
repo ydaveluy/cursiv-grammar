@@ -13,30 +13,27 @@
 namespace metamath {
 namespace {
 bool validLabel(std::string_view label) {
-  if (label.empty())
-    return false;
+  if (label.empty()) return false;
   for (char c : label)
     if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
           (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-'))
       return false;
   return true;
 }
-bool known(const auto &items) {
-  for (const auto &item : items)
-    if (std::holds_alternative<ast::IncludeStmt *>(item))
-      return false;
+bool known(const auto& items) {
+  for (const auto& item : items)
+    if (std::holds_alternative<ast::IncludeStmt*>(item)) return false;
   return true;
 }
 bool whitespace(unsigned char c) {
   return c == ' ' || (c >= '\t' && c <= '\r');
 }
-} // namespace
+}  // namespace
 
 void MetamathValidator::checkDatabase(
-    const ast::Database &node, cursiv::ValidationAcceptor &accept) const {
-  const auto *document = node.getDocument();
-  if (!document)
-    return;
+    const ast::Database& node, cursiv::ValidationAcceptor& accept) const {
+  const auto* document = node.getDocument();
+  if (!document) return;
   std::unordered_set<std::string_view> labels;
   std::vector<cursiv::TextRange> filenames;
   for (auto child : document->parseResult.nodes()) {
@@ -50,11 +47,11 @@ void MetamathValidator::checkDatabase(
       if (auto range = accept.propertySpan(*include, "filename", 0))
         filenames.push_back(*range);
   }
-  std::vector<const ast::ScopeOpen *> scopes;
-  const cursiv::AstNode *previous = nullptr;
-  for (const auto &statement : node.stmts) {
+  std::vector<const ast::ScopeOpen*> scopes;
+  const cursiv::AstNode* previous = nullptr;
+  for (const auto& statement : node.stmts) {
     std::visit(
-        [&](const cursiv::AstNode *child) {
+        [&](const cursiv::AstNode* child) {
           if (auto labeled = cursiv::ast_cast<ast::LabeledStatement>(child))
             if (labeled->label.empty() &&
                 !cursiv::ast_cast<ast::IncludeStmt>(previous))
@@ -97,12 +94,9 @@ void MetamathValidator::checkDatabase(
                  "metamath.character")
           .range({static_cast<cursiv::TextOffset>(i),
                   static_cast<cursiv::TextOffset>(i + 1)});
-    if (c != '$' || i + 1 == text.size())
-      continue;
-    while (filename != filenames.end() && filename->end <= i)
-      ++filename;
-    if (filename != filenames.end() && filename->begin <= i)
-      continue;
+    if (c != '$' || i + 1 == text.size()) continue;
+    while (filename != filenames.end() && filename->end <= i) ++filename;
+    if (filename != filenames.end() && filename->begin <= i) continue;
     if ((!comment || text[i + 1] == ')') &&
         ((i && !whitespace(static_cast<unsigned char>(text[i - 1]))) ||
          (i + 2 < text.size() &&
@@ -126,17 +120,16 @@ void MetamathValidator::checkDatabase(
   }
 }
 
-void MetamathValidator::checkMath(const ast::MathStatement &node,
-                                  cursiv::ValidationAcceptor &accept) const {
-  const auto *labeled = cursiv::ast_cast<ast::LabeledStatement>(&node);
+void MetamathValidator::checkMath(const ast::MathStatement& node,
+                                  cursiv::ValidationAcceptor& accept) const {
+  const auto* labeled = cursiv::ast_cast<ast::LabeledStatement>(&node);
   if (labeled && !labeled->label.empty() && !validLabel(labeled->label))
     accept
         .error(*labeled,
                "A label must contain letters, digits, '.', '_' or '-'",
                "metamath.label")
         .property<&ast::LabeledStatement::label>();
-  if (!known(node.math))
-    return;
+  if (!known(node.math)) return;
   if (cursiv::ast_cast<ast::FloatingStmt>(&node)) {
     if (node.math.size() != 2)
       accept.error(node, "A floating hypothesis needs exactly two math symbols",
@@ -151,8 +144,8 @@ void MetamathValidator::checkMath(const ast::MathStatement &node,
   }
 }
 
-void MetamathValidator::checkStep(const ast::ProofStep &node,
-                                  cursiv::ValidationAcceptor &accept) const {
+void MetamathValidator::checkStep(const ast::ProofStep& node,
+                                  cursiv::ValidationAcceptor& accept) const {
   if ((node.label != "?" && !validLabel(node.label)) ||
       (!node.local.empty() && !validLabel(node.local)) ||
       (!node.target.empty() && !validLabel(node.target)))
@@ -161,8 +154,8 @@ void MetamathValidator::checkStep(const ast::ProofStep &node,
                  "metamath.proof-label");
 }
 
-void MetamathValidator::checkPlain(const ast::UncompressedProof &node,
-                                   cursiv::ValidationAcceptor &accept) const {
+void MetamathValidator::checkPlain(const ast::UncompressedProof& node,
+                                   cursiv::ValidationAcceptor& accept) const {
   if (node.steps.empty())
     accept.error(node, "An empty proof must be written as '?'",
                  "metamath.proof-empty");
@@ -177,8 +170,8 @@ void MetamathValidator::checkPlain(const ast::UncompressedProof &node,
 }
 
 void MetamathValidator::checkCompressed(
-    const ast::CompressedProof &node,
-    cursiv::ValidationAcceptor &accept) const {
+    const ast::CompressedProof& node,
+    cursiv::ValidationAcceptor& accept) const {
   for (std::size_t i = 0; i < node.labels.size(); ++i)
     if (auto text = std::get_if<std::string_view>(&node.labels[i]);
         text && !validLabel(*text))
@@ -202,20 +195,13 @@ void MetamathValidator::checkCompressed(
         }
 }
 
-void register_validation_checks(MetamathCoreServices &services) {
+void register_validation_checks(MetamathCoreServices& services) {
   services.validator = std::make_unique<const MetamathValidator>(services);
   using V = MetamathValidator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkDatabase>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkMath>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkStep>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkPlain>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkCompressed>(
-           *services.validator)});
+  services.validationRegistry
+      ->registerChecks<&V::checkDatabase, &V::checkMath, &V::checkStep,
+                       &V::checkPlain, &V::checkCompressed>(
+          *services.validator);
 }
 
-} // namespace metamath
+}  // namespace metamath

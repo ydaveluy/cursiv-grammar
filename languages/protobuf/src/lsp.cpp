@@ -5,7 +5,6 @@
 #include "protobuf/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      protobuf::ProtobufSharedServices>(
+  return cursiv::runLanguageServerMain<protobuf::ProtobufSharedServices>(
       argc, argv, "protobuf-lsp", &protobuf::register_lsp_services);
 }

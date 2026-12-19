@@ -2,14 +2,13 @@
 // the editor services. To add an editor service, declare it here.
 #pragma once
 
+#include "clu/CoreServices.hpp"
 #include "cursiv/services/LspServicesFor.hpp"
 #include "cursiv/services/SharedLspServices.hpp"
-#include "clu/CoreServices.hpp"
 
 namespace clu {
 
-struct CluSharedServices : CluSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct CluSharedServices : CluSharedCoreServices, cursiv::SharedLspServices {};
 
 struct CluServices final
     : cursiv::LspServicesFor<CluCoreServices, CluSharedServices> {

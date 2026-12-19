@@ -1,8 +1,9 @@
 #pragma once
-#include "cursiv/utils/JsonValue.hpp"
 #include <string>
+
+#include "cursiv/utils/JsonValue.hpp"
 using J = cursiv::JsonValue;
-inline J model_sets(const J::Array &input) {
+inline J model_sets(const J::Array& input) {
   J::Array sets, items;
   J descriptor = nullptr;
   std::size_t records = 0, pos = 0;
@@ -10,18 +11,19 @@ inline J model_sets(const J::Array &input) {
     if (!descriptor.isNull() || records) {
       J type = nullptr;
       if (!descriptor.isNull())
-        for (const auto &f : descriptor.array())
+        for (const auto& f : descriptor.array())
           if (f.object().at("kind").string() == "field" &&
               f.object().at("name").string() == "%rec") {
             auto v = std::string_view(f.object().at("value").string());
             auto start = v.find_first_of(
                 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz%");
             if (start != v.npos) {
-              auto end = v.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg"
-                                             "hijklmnopqrstuvwxyz0123456789_",
-                                             start + 1);
-              type = J(v.substr(start, end == v.npos ? v.size() - start
-                                                     : end - start));
+              auto end = v.find_first_not_of(
+                  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg"
+                  "hijklmnopqrstuvwxyz0123456789_",
+                  start + 1);
+              type = J(v.substr(
+                  start, end == v.npos ? v.size() - start : end - start));
             }
             break;
           }
@@ -36,13 +38,13 @@ inline J model_sets(const J::Array &input) {
     records = 0;
     pos = 0;
   };
-  for (const auto &i : input) {
+  for (const auto& i : input) {
     if (i.object().at("kind").string() == "comment") {
       items.push_back(i);
       continue;
     }
     bool desc = false;
-    for (const auto &f : i.object().at("entries").array())
+    for (const auto& f : i.object().at("entries").array())
       if (f.object().at("kind").string() == "field" &&
           f.object().at("name").string() == "%rec")
         desc = true;

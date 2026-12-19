@@ -20,20 +20,25 @@ inline std::string decode_escapes(std::string_view t) {
     return cp;
   };
   const auto append = [&](std::uint32_t cp) {
-    if (cp < 0x80) out += static_cast<char>(cp);
+    if (cp < 0x80)
+      out += static_cast<char>(cp);
     else {
-      if (cp >= 0x10000) out += static_cast<char>(0xf0 | (cp >> 18));
-      else if (cp >= 0x800) out += static_cast<char>(0xe0 | (cp >> 12));
-      else out += static_cast<char>(0xc0 | (cp >> 6));
       if (cp >= 0x10000)
-        out += static_cast<char>(0x80 | ((cp >> 12) & 63));
-      if (cp >= 0x800)
-        out += static_cast<char>(0x80 | ((cp >> 6) & 63));
+        out += static_cast<char>(0xf0 | (cp >> 18));
+      else if (cp >= 0x800)
+        out += static_cast<char>(0xe0 | (cp >> 12));
+      else
+        out += static_cast<char>(0xc0 | (cp >> 6));
+      if (cp >= 0x10000) out += static_cast<char>(0x80 | ((cp >> 12) & 63));
+      if (cp >= 0x800) out += static_cast<char>(0x80 | ((cp >> 6) & 63));
       out += static_cast<char>(0x80 | (cp & 63));
     }
   };
   for (std::size_t i = 0; i < t.size(); ++i) {
-    if (t[i] != '\\') { out += t[i]; continue; }
+    if (t[i] != '\\') {
+      out += t[i];
+      continue;
+    }
     const char escaped = t[++i];
     if (escaped >= '0' && escaped <= '7') {
       unsigned value = escaped - '0';
@@ -57,12 +62,24 @@ inline std::string decode_escapes(std::string_view t) {
       append(cp);
     } else {
       switch (escaped) {
-      case 'b': out += '\b'; break;
-      case 'f': out += '\f'; break;
-      case 'n': out += '\n'; break;
-      case 'r': out += '\r'; break;
-      case 't': out += '\t'; break;
-      default: out += escaped; break;
+        case 'b':
+          out += '\b';
+          break;
+        case 'f':
+          out += '\f';
+          break;
+        case 'n':
+          out += '\n';
+          break;
+        case 'r':
+          out += '\r';
+          break;
+        case 't':
+          out += '\t';
+          break;
+        default:
+          out += escaped;
+          break;
       }
     }
   }
@@ -77,17 +94,16 @@ inline constexpr auto regex_text = [](std::string_view t) {
 
 struct Clojure : cursiv::GrammarSpec {
   // java.lang.Character.isWhitespace excludes these three Zs characters.
-  static constexpr auto Space =
-      cr<R"(\x09-\x0d\x1c-\x20,\u1680\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000)">;
+  static constexpr auto Space = cr<
+      R"(\x09-\x0d\x1c-\x20,\u1680\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000)">;
   static constexpr auto Stop = Space | cr<R"(";\\()[]{}@^`~)">;
   static constexpr auto word_boundary = ~Stop;
   static constexpr auto EndToken = &Stop | eof;
   static constexpr auto ParamBody =
       lit<"%"> + option((cr<"1-9"> + many(d)) | lit<"&">);
-  struct SYMBOL
-      : terminal<!(cr<"+-"> + d) + !(ParamBody + EndToken) +
-                 ~(Stop | d | cr<R"(#:')">) + many(~Stop)> {};
-  struct KEYWORD_NAME : terminal<~(Stop | cr<":">) + many(~Stop)> {};
+  struct SYMBOL : terminal<!(cr<"+-"> + d) + !(ParamBody + EndToken) +
+                           ~(Stop | d | cr<R"(#:')">)+many(~Stop)> {};
+  struct KEYWORD_NAME : terminal<~(Stop | cr<":">)+many(~Stop)> {};
   static constexpr auto symbol_text = ref<SYMBOL>;
 
   static constexpr auto hexd = cr<"0-9a-fA-F">;
@@ -96,14 +112,13 @@ struct Clojure : cursiv::GrammarSpec {
   // early only at whitespace or a reader macro, and rejects values > 0377.
   static constexpr auto OctalStop = Space | cr<R"(";'@^`~()[]{}\\%#)">;
   static constexpr auto StringOctal =
-      (cr<"0-3"> + repeat<2>(octald)) |
-      (repeat<1, 2>(octald) + &OctalStop);
+      (cr<"0-3"> + repeat<2>(octald)) | (repeat<1, 2>(octald) + &OctalStop);
   static constexpr auto StringEscape =
-      lit<"\\"> + (cr<R"(trn\\"bf)"> | (lit<"u"> + repeat<4>(hexd)) |
-                       StringOctal);
+      lit<"\\"> +
+      (cr<R"(trn\\"bf)"> | (lit<"u"> + repeat<4>(hexd)) | StringOctal);
   struct STRING
-      : terminal<as<unquote>(
-            lit<"\""> + many(StringEscape | cr<R"(^"\\)">) + lit<"\"">)> {};
+      : terminal<as<unquote>(lit<"\""> + many(StringEscape | cr<R"(^"\\)">) +
+                             lit<"\"">)> {};
   struct REGEX
       : terminal<as<regex_text>(
             lit<"#\""> + many((lit<"\\"> + any) | cr<R"(^"\\)">) + lit<"\"">)> {
@@ -113,12 +128,14 @@ struct Clojure : cursiv::GrammarSpec {
   static constexpr auto float_exp = cr<"eE"> + option(cr<"+-">) + some(d);
   static constexpr auto float_tail =
       (float_decimal + option(float_exp)) | float_exp;
-  struct FLOAT : terminal<option(cr<"+-">) + some(d) + float_tail + EndToken> {};
+  struct FLOAT : terminal<option(cr<"+-">) + some(d) + float_tail + EndToken> {
+  };
   struct SYMBOLIC_FLOAT
-      : terminal<lit<"##"> + (lit<"Inf"> | lit<"-Inf"> | lit<"NaN">) + EndToken> {};
+      : terminal<lit<"##"> + (lit<"Inf"> | lit<"-Inf"> | lit<"NaN">)+EndToken> {
+  };
 
-  struct RATIO : terminal<option(cr<"+-">) + some(d) + lit<"/"> + many(lit<"0">) +
-                                 cr<"1-9"> + many(d) + EndToken> {};
+  struct RATIO : terminal<option(cr<"+-">) + some(d) + lit<"/"> +
+                          many(lit<"0">) + cr<"1-9"> + many(d) + EndToken> {};
   struct DECIMAL
       : terminal<option(cr<"+-">) + some(d) + option(lit<"."> + many(d)) +
                  option(float_exp) + lit<"M"> + EndToken> {};
@@ -130,28 +147,31 @@ struct Clojure : cursiv::GrammarSpec {
   static constexpr auto IntegerBody =
       (lit<"0"> + many(octald)) | (cr<"1-9"> + many(d));
   struct LONG : terminal<option(cr<"+-">) + IntegerBody + EndToken> {};
-  struct BIGN : terminal<option(cr<"+-">) + IntegerBody + lit<"N"> + EndToken> {};
+  struct BIGN : terminal<option(cr<"+-">) + IntegerBody + lit<"N"> + EndToken> {
+  };
 
   struct RADIX : terminal<option(cr<"+-">) + cr<"1-9"> + option(d) + cr<"rR"> +
                           some(cr<"0-9a-zA-Z">) + EndToken> {};
-  struct CHAR_OCT : terminal<lit<"\\o"> + ((cr<"0-3"> + repeat<2>(octald)) |
-                                       repeat<1, 2>(octald)) + EndToken> {};
-  struct CHAR_U : terminal<lit<"\\u"> +
-                           !(cr<"dD"> + cr<"8-9a-fA-F">) +
-                           repeat<4>(hexd) + EndToken> {};
+  struct CHAR_OCT
+      : terminal<lit<"\\o"> +
+                 ((cr<"0-3"> + repeat<2>(octald)) | repeat<1, 2>(octald)) +
+                 EndToken> {};
+  struct CHAR_U
+      : terminal<lit<"\\u"> + !(cr<"dD"> + cr<"8-9a-fA-F">)+repeat<4>(hexd) +
+                 EndToken> {};
   struct CHAR_NAMED
       : terminal<lit<"\\"> + (kw<"newline"> | kw<"return"> | kw<"space"> |
-                              kw<"tab"> | kw<"formfeed"> | kw<"backspace">) + EndToken> {};
+                              kw<"tab"> | kw<"formfeed"> |
+                              kw<"backspace">)+EndToken> {};
   struct CHAR_ANY : terminal<lit<"\\"> + any + EndToken> {};
 
   struct NIL : terminal<kw<"nil">> {};
   struct BOOLEAN : terminal<as<bool>(kw<"true"> | kw<"false">)> {};
 
-  struct PARAM_NAME
-      : terminal<ParamBody + EndToken> {};
+  struct PARAM_NAME : terminal<ParamBody + EndToken> {};
 
   static constexpr auto not_eol = ~cr<R"(\r\n)">;
-  struct COMMENT : terminal<(lit<";"> | lit<"#!">) + many(not_eol)> {};
+  struct COMMENT : terminal<(lit<";"> | lit<"#!">)+many(not_eol)> {};
   struct WS : terminal<some(Space)> {};
 
   struct StringLit;
@@ -186,14 +206,12 @@ struct Clojure : cursiv::GrammarSpec {
   struct RadixLit;
 
   static constexpr auto undiscarded_form =
-      ref<RatioLit> | ref<DecimalLit> | ref<StringLit> |
-      ref<FloatLit> | ref<HexLit> | ref<BignLit> |
-      ref<LongLit> | ref<CharLit> | ref<NilLit> | ref<BoolLit> |
-      ref<Keyword> | ref<Symbol> | ref<ParamName> | ref<List> |
-      ref<Vector> | ref<Map> | ref<Set> | ref<Lambda> |
-      ref<MetaData> | ref<Regex> | ref<VarQuote> |
-      ref<Eval> | ref<Tag> | ref<Dispatch> | ref<Deref> |
-      ref<Quote> | ref<Backtick> | ref<Unquote> |
+      ref<RatioLit> | ref<DecimalLit> | ref<StringLit> | ref<FloatLit> |
+      ref<HexLit> | ref<BignLit> | ref<LongLit> | ref<CharLit> | ref<NilLit> |
+      ref<BoolLit> | ref<Keyword> | ref<Symbol> | ref<ParamName> | ref<List> |
+      ref<Vector> | ref<Map> | ref<Set> | ref<Lambda> | ref<MetaData> |
+      ref<Regex> | ref<VarQuote> | ref<Eval> | ref<Tag> | ref<Dispatch> |
+      ref<Deref> | ref<Quote> | ref<Backtick> | ref<Unquote> |
       ref<UnquoteSplicing> | ref<Conditional> | ref<RadixLit>;
 
   static constexpr auto form = undiscarded_form | ref<Discard>;
@@ -220,23 +238,20 @@ struct Clojure : cursiv::GrammarSpec {
              option(flag<&ast::Keyword::macro>(lit<":">)) + gap::none +
              assign<&ast::Keyword::name>(ref<KEYWORD_NAME>)> {};
   struct Symbol : rule<assign<&ast::Symbol::text>(symbol_text)> {};
-  struct ParamName : rule<assign<&ast::ParamName::text>(ref<PARAM_NAME>)> {
-  };
+  struct ParamName : rule<assign<&ast::ParamName::text>(ref<PARAM_NAME>)> {};
 
   struct List
       : rule<lit<"("> + many(append<&ast::ListForm::items>(form)) + lit<")">> {
   };
-  struct Vector
-      : rule<lit<"["> + many(append<&ast::VectorForm::items>(form)) +
-             lit<"]">> {};
+  struct Vector : rule<lit<"["> + many(append<&ast::VectorForm::items>(form)) +
+                       lit<"]">> {};
   struct Set
       : rule<lit<"#{"> + many(append<&ast::SetForm::items>(form)) + lit<"}">> {
   };
 
-  struct MapEntry
-      : rule<assign<&ast::MapEntry::key>(undiscarded_form) +
-             many(append<&ast::MapEntry::discards>(ref<Discard>)) +
-             assign<&ast::MapEntry::value>(undiscarded_form)> {};
+  struct MapEntry : rule<assign<&ast::MapEntry::key>(undiscarded_form) +
+                         many(append<&ast::MapEntry::discards>(ref<Discard>)) +
+                         assign<&ast::MapEntry::value>(undiscarded_form)> {};
   struct Map
       : rule<option(lit<"#:"> + gap::none +
                     ((flag<&ast::MapForm::autoNamespace>(lit<":">) +
@@ -249,35 +264,31 @@ struct Clojure : cursiv::GrammarSpec {
              lit<"}">> {};
 
   struct Quote : rule<lit<"'"> + OperandInto<&ast::QuoteForm::form>> {};
-  struct Backtick : rule<lit<"`"> + OperandInto<&ast::BacktickForm::form>> {
-  };
+  struct Backtick : rule<lit<"`"> + OperandInto<&ast::BacktickForm::form>> {};
   struct UnquoteSplicing
       : rule<lit<"~@"> + OperandInto<&ast::UnquoteSplicingForm::form>> {};
   struct Unquote : rule<lit<"~"> + OperandInto<&ast::UnquoteForm::form>> {};
   struct Tag : rule<lit<"^"> + OperandInto<&ast::TagForm::tag> +
-                        OperandInto<&ast::TagForm::form>> {};
+                    OperandInto<&ast::TagForm::form>> {};
   struct Deref : rule<lit<"@"> + OperandInto<&ast::DerefForm::form>> {};
-  struct Lambda
-      : rule<lit<"#("> + many(append<&ast::LambdaForm::items>(form)) +
-             lit<")">> {};
+  struct Lambda : rule<lit<"#("> + many(append<&ast::LambdaForm::items>(form)) +
+                       lit<")">> {};
   struct MetaData : rule<lit<"#^"> + OperandInto<&ast::MetaDataForm::meta> +
-                             OperandInto<&ast::MetaDataForm::form>> {};
+                         OperandInto<&ast::MetaDataForm::form>> {};
   struct Conditional
       : rule<lit<"#?"> +
              option(flag<&ast::ConditionalForm::splicing>(lit<"@">)) +
              OperandInto<&ast::ConditionalForm::form>> {};
-  struct VarQuote
-      : rule<lit<"#'"> + OperandInto<&ast::VarQuoteForm::target>> {};
-  struct Eval : rule<lit<"#="> + OperandInto<&ast::EvalForm::form>> {};
-  struct Discard : rule<lit<"#_"> + OperandInto<&ast::DiscardForm::form>> {
+  struct VarQuote : rule<lit<"#'"> + OperandInto<&ast::VarQuoteForm::target>> {
   };
+  struct Eval : rule<lit<"#="> + OperandInto<&ast::EvalForm::form>> {};
+  struct Discard : rule<lit<"#_"> + OperandInto<&ast::DiscardForm::form>> {};
   struct Dispatch
       : rule<lit<"#"> + assign<&ast::DispatchForm::tag>(ref<Symbol>) +
              OperandInto<&ast::DispatchForm::form>> {};
   struct RegexPattern : rule<create<ast::StringLit> +
-                                 assign<&ast::StringLit::text>(ref<REGEX>)> {};
-  struct Regex
-      : rule<assign<&ast::RegexForm::pattern>(ref<RegexPattern>)> {};
+                             assign<&ast::StringLit::text>(ref<REGEX>)> {};
+  struct Regex : rule<assign<&ast::RegexForm::pattern>(ref<RegexPattern>)> {};
 
   struct File : rule<many(append<&ast::File::forms>(form))> {};
 
@@ -285,4 +296,4 @@ struct Clojure : cursiv::GrammarSpec {
   using hidden = list<WS, COMMENT>;
 };
 
-} // namespace clojure
+}  // namespace clojure

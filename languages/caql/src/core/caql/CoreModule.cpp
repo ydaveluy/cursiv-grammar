@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "caql/CoreServices.hpp"
-#include "caql/validation/CaqlValidator.hpp"
 #include "caql/generated/Caql/Module.hpp"
+#include "caql/validation/CaqlValidator.hpp"
 
 namespace caql {
 

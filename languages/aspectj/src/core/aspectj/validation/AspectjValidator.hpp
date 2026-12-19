@@ -2,9 +2,9 @@
 // does not.
 #pragma once
 
+#include "aspectj/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "aspectj/ast.hpp"
 
 namespace aspectj {
 
@@ -12,8 +12,8 @@ class AspectjValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
 
-  void checkRecordComponentVarargsIsLast(const ast::RecordDecl& record,
-                                         cursiv::ValidationAcceptor& accept) const;
+  void checkRecordComponentVarargsIsLast(
+      const ast::RecordDecl& record, cursiv::ValidationAcceptor& accept) const;
 };
 
 struct AspectjCoreServices;

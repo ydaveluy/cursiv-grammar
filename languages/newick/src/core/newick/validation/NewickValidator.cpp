@@ -14,8 +14,7 @@ void NewickValidator::checkClade(const ast::Clade& n,
 }
 void register_validation_checks(NewickCoreServices& services) {
   services.validator = std::make_unique<const NewickValidator>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-          &NewickValidator::checkClade>(*services.validator)});
+  services.validationRegistry->registerChecks<&NewickValidator::checkClade>(
+      *services.validator);
 }
 }  // namespace newick

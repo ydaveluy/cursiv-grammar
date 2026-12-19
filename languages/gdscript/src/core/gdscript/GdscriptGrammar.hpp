@@ -1,5 +1,6 @@
-// The gdscript language: its grammar. Godot 3.x/GDScript 1.x class bodies, statements
-// and expressions, with suites delimited by indentation (`indent`/`dedent`).
+// The gdscript language: its grammar. Godot 3.x/GDScript 1.x class bodies,
+// statements and expressions, with suites delimited by indentation
+// (`indent`/`dedent`).
 #pragma once
 
 #include "cursiv/grammar/GrammarSpec.hpp"
@@ -144,8 +145,8 @@ struct Gdscript : cursiv::GrammarSpec {
   struct FloatLit : rule<assign<&ast::FloatLit::text>(ref<FLOAT>)> {};
   struct Name : rule<assign<&ast::Name::id>(ref<Ident>)> {};
 
-  struct Literal : rule<ref<StringLit> | ref<FloatLit> |
-                        ref<IntLit> | ref<Name>> {};
+  struct Literal
+      : rule<ref<StringLit> | ref<FloatLit> | ref<IntLit> | ref<Name>> {};
 
   struct ArrayDecl
       : rule<create<ast::ListExpr>(
@@ -166,9 +167,9 @@ struct Gdscript : cursiv::GrammarSpec {
   struct DictDecl
       : rule<create<ast::DictExpr>(
             lit<"{"> +
-            option(some(append<&ast::DictExpr::items>(ref<KeyValue>),
-                        lit<",">) +
-                   option(lit<",">)) +
+            option(
+                some(append<&ast::DictExpr::items>(ref<KeyValue>), lit<",">) +
+                option(lit<",">)) +
             lit<"}">)> {};
 
   struct GetNode
@@ -186,16 +187,15 @@ struct Gdscript : cursiv::GrammarSpec {
   struct Atom
       : rule<create<ast::NodePathLit>(
                  lit<"@"> + assign<&ast::NodePathLit::text>(ref<STRING>)) |
-             create<ast::BoolLit>(
-                 flag<&ast::BoolLit::value>(kw<"true">))  //
-             | create<ast::BoolLit>(kw<"false">)               //
-             | create<ast::NullLit>(kw<"null">)                //
-             | create<ast::SelfExpr>(kw<"self">)               //
-             | ref<Literal>                                    //
-             | ref<ArrayDecl>                                  //
-             | ref<DictDecl>                                   //
-             | (lit<"("> + ref<Expression> + lit<")">)         //
-             | ref<GetNode>                                    //
+             create<ast::BoolLit>(flag<&ast::BoolLit::value>(kw<"true">))  //
+             | create<ast::BoolLit>(kw<"false">)                           //
+             | create<ast::NullLit>(kw<"null">)                            //
+             | create<ast::SelfExpr>(kw<"self">)                           //
+             | ref<Literal>                                                //
+             | ref<ArrayDecl>                                              //
+             | ref<DictDecl>                                               //
+             | (lit<"("> + ref<Expression> + lit<")">)                     //
+             | ref<GetNode>                                                //
              | ref<SuperCall>> {};
 
   // EXPRESSIONS: POSTFIX CHAIN AND PRECEDENCE
@@ -277,7 +277,8 @@ struct Gdscript : cursiv::GrammarSpec {
       : rule<create<ast::BindingPattern>(
             kw<"var"> + assign<&ast::BindingPattern::name>(ref<Ident>))> {};
 
-  template<auto Items, auto Rest, class Item> static constexpr auto pattern_items =
+  template <auto Items, auto Rest, class Item>
+  static constexpr auto pattern_items =
       many(append<Items>(ref<Item>) + lit<",">) +
       option(append<Items>(ref<Item>) |
              (flag<Rest>(lit<"."> + lit<".">) + option(lit<",">)));
@@ -292,8 +293,8 @@ struct Gdscript : cursiv::GrammarSpec {
   struct DictKeyValuePattern
       : rule<create<ast::DictKeyValuePattern>(
             assign<&ast::DictKeyValuePattern::key>(ref<Expression>) +
-            option(lit<":"> + assign<&ast::DictKeyValuePattern::value>(
-                                  ref<Pattern>)))> {};
+            option(lit<":"> +
+                   assign<&ast::DictKeyValuePattern::value>(ref<Pattern>)))> {};
 
   struct DictPattern
       : rule<create<ast::DictPattern>(
@@ -331,29 +332,26 @@ struct Gdscript : cursiv::GrammarSpec {
             kw<"elif"> + assign<&ast::ElifClause::test>(ref<Expression>) +
             lit<":"> + stmtOrSuite<&ast::ElifClause::body>)> {};
 
-  struct IfStmt
-      : rule<create<ast::IfStmt>(
-            kw<"if"> + assign<&ast::IfStmt::test>(ref<Expression>) + lit<":"> +
-            stmtOrSuite<&ast::IfStmt::body> +
-            many(append<&ast::IfStmt::elifs>(ref<ElifClause>)) +
-            option(kw<"else"> + lit<":"> +
-                   stmtOrSuite<&ast::IfStmt::orelse>))> {};
+  struct IfStmt : rule<create<ast::IfStmt>(
+                      kw<"if"> + assign<&ast::IfStmt::test>(ref<Expression>) +
+                      lit<":"> + stmtOrSuite<&ast::IfStmt::body> +
+                      many(append<&ast::IfStmt::elifs>(ref<ElifClause>)) +
+                      option(kw<"else"> + lit<":"> +
+                             stmtOrSuite<&ast::IfStmt::orelse>))> {};
 
   struct WhileStmt
       : rule<create<ast::WhileStmt>(
             kw<"while"> + assign<&ast::WhileStmt::test>(ref<Expression>) +
             lit<":"> + stmtOrSuite<&ast::WhileStmt::body>)> {};
 
-  struct ForStmt
-      : rule<create<ast::ForStmt>(
-            kw<"for"> + assign<&ast::ForStmt::target>(ref<Ident>) + kw<"in"> +
-            assign<&ast::ForStmt::iter>(ref<Expression>) + lit<":"> +
-            stmtOrSuite<&ast::ForStmt::body>)> {};
+  struct ForStmt : rule<create<ast::ForStmt>(
+                       kw<"for"> + assign<&ast::ForStmt::target>(ref<Ident>) +
+                       kw<"in"> + assign<&ast::ForStmt::iter>(ref<Expression>) +
+                       lit<":"> + stmtOrSuite<&ast::ForStmt::body>)> {};
 
   struct MatchCase
       : rule<create<ast::MatchCase>(
-            some(append<&ast::MatchCase::patterns>(ref<Pattern>),
-                 lit<",">) +
+            some(append<&ast::MatchCase::patterns>(ref<Pattern>), lit<",">) +
             lit<":"> + stmtOrSuite<&ast::MatchCase::body>)> {};
 
   // Given the same `:` every other compound statement has before its suite
@@ -361,8 +359,7 @@ struct Gdscript : cursiv::GrammarSpec {
       : rule<create<ast::MatchStmt>(
             kw<"match"> + assign<&ast::MatchStmt::subject>(ref<Expression>) +
             lit<":"> + ref<NEWLINE> + indent +
-            some(append<&ast::MatchStmt::cases>(ref<MatchCase>)) +
-            dedent)> {};
+            some(append<&ast::MatchStmt::cases>(ref<MatchCase>)) + dedent)> {};
 
   struct ContinueStmt
       : rule<create<ast::ContinueStmt>(kw<"continue"> + stmtEnd)> {};
@@ -399,11 +396,10 @@ struct Gdscript : cursiv::GrammarSpec {
   struct PassStmt : rule<create<ast::PassStmt>(kw<"pass"> + stmtEnd)> {};
 
   struct Stmt
-      : rule<ref<VarDeclStmt> | ref<IfStmt> | ref<ForStmt> |
-             ref<WhileStmt> | ref<MatchStmt> | ref<ContinueStmt> |
-             ref<BreakStmt> | ref<ReturnStmt> | ref<AssignStmt> |
-             ref<AssertStmt> | ref<ExprStmt> | ref<BreakpointStmt> |
-             ref<PassStmt>> {};
+      : rule<ref<VarDeclStmt> | ref<IfStmt> | ref<ForStmt> | ref<WhileStmt> |
+             ref<MatchStmt> | ref<ContinueStmt> | ref<BreakStmt> |
+             ref<ReturnStmt> | ref<AssignStmt> | ref<AssertStmt> |
+             ref<ExprStmt> | ref<BreakpointStmt> | ref<PassStmt>> {};
 
   // TOP-LEVEL DECLARATIONS (class members)
   // ========================================
@@ -434,8 +430,7 @@ struct Gdscript : cursiv::GrammarSpec {
 
   struct ClassVarDecl
       : rule<create<ast::ClassVarDecl>(
-            option(
-                assign<&ast::ClassVarDecl::exportDecl>(ref<ExportDecl>)) +
+            option(assign<&ast::ClassVarDecl::exportDecl>(ref<ExportDecl>)) +
             option(flag<&ast::ClassVarDecl::isOnready>(kw<"onready">) |
                    assign<&ast::ClassVarDecl::rpcMode>(RpcMode)) +
             kw<"var"> + assign<&ast::ClassVarDecl::name>(ref<Ident>) +
@@ -468,9 +463,9 @@ struct Gdscript : cursiv::GrammarSpec {
             stmtEnd)> {};
 
   struct EnumItem : rule<create<ast::EnumItem>(
-                            assign<&ast::EnumItem::name>(ref<Ident>) +
-                            option(lit<"="> + assign<&ast::EnumItem::value>(
-                                                  ref<Expression>)))> {};
+                        assign<&ast::EnumItem::name>(ref<Ident>) +
+                        option(lit<"="> + assign<&ast::EnumItem::value>(
+                                              ref<Expression>)))> {};
 
   struct EnumDecl
       : rule<create<ast::EnumDecl>(
@@ -493,12 +488,11 @@ struct Gdscript : cursiv::GrammarSpec {
             option(assign<&ast::MethodDecl::rpcMode>(RpcMode)) +
             option(flag<&ast::MethodDecl::isStatic>(kw<"static">)) +
             kw<"func"> + assign<&ast::MethodDecl::name>(ref<Ident>) + lit<"("> +
-            option(some(append<&ast::MethodDecl::params>(ref<Param>),
-                        lit<",">) +
-                   option(lit<",">)) +
+            option(
+                some(append<&ast::MethodDecl::params>(ref<Param>), lit<",">) +
+                option(lit<",">)) +
             lit<")"> +
-            option(flag<&ast::MethodDecl::hasSuperCall>(lit<".">) +
-                   lit<"("> +
+            option(flag<&ast::MethodDecl::hasSuperCall>(lit<".">) + lit<"("> +
                    many(append<&ast::MethodDecl::superArgs>(ref<Expression>),
                         lit<",">) +
                    option(lit<",">) + lit<")">) +
@@ -516,24 +510,23 @@ struct Gdscript : cursiv::GrammarSpec {
              (ref<NEWLINE> + indent +
               many(append<&ast::InnerClassDecl::body>(ref<TopLevelDecl>)) +
               dedent)))> {};
-  struct ToolDecl
-      : rule<create<ast::ToolDecl>(kw<"tool"> + option(stmtEnd))> {};
+  struct ToolDecl : rule<create<ast::ToolDecl>(kw<"tool"> + option(stmtEnd))> {
+  };
   struct ClassNameDecl
       : rule<kw<"class_name"> + assign<&ast::ClassNameDecl::name>(ref<Ident>) +
              option(lit<","> + assign<&ast::ClassNameDecl::icon>(ref<STRING>)) +
              option(stmtEnd)> {};
   struct PassDecl : rule<create<ast::PassDecl>(kw<"pass"> + stmtEnd)> {};
-  struct TopLevelDecl
-      : rule<(ref<Inheritance> + stmtEnd) | ref<ClassNameDecl> |
-             ref<ToolDecl> | ref<PassDecl> | ref<ClassVarDecl> |
-             ref<ConstDecl> | ref<SignalDecl> | ref<EnumDecl> |
-             ref<MethodDecl> | ref<InnerClassDecl>> {};
+  struct TopLevelDecl : rule<(ref<Inheritance> + stmtEnd) | ref<ClassNameDecl> |
+                             ref<ToolDecl> | ref<PassDecl> | ref<ClassVarDecl> |
+                             ref<ConstDecl> | ref<SignalDecl> | ref<EnumDecl> |
+                             ref<MethodDecl> | ref<InnerClassDecl>> {};
   // The blank and comment lines before the first declaration end with a
   // NEWLINE.
-  struct Program
-      : rule<create<ast::Program>(
-            option(lit<"\xef\xbb\xbf">) + option(ref<NEWLINE>) +
-            many(append<&ast::Program::body>(ref<TopLevelDecl>)))> {};
+  struct Program : rule<create<ast::Program>(
+                       option(lit<"\xef\xbb\xbf">) + option(ref<NEWLINE>) +
+                       many(append<&ast::Program::body>(ref<TopLevelDecl>)))> {
+  };
 
   using entry = Program;
   using ignored = list<WS, NL_TRIVIA>;

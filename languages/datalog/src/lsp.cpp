@@ -5,7 +5,6 @@
 #include "datalog/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      datalog::DatalogSharedServices>(
+  return cursiv::runLanguageServerMain<datalog::DatalogSharedServices>(
       argc, argv, "datalog-lsp", &datalog::register_lsp_services);
 }

@@ -9,7 +9,7 @@
 namespace racketbsl {
 
 struct RacketBslSharedServices : RacketBslSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                 cursiv::SharedLspServices {};
 
 struct RacketBslServices final
     : cursiv::LspServicesFor<RacketBslCoreServices, RacketBslSharedServices> {

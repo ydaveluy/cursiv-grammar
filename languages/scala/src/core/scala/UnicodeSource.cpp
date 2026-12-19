@@ -17,9 +17,10 @@ int hex_digit(char c) {
 }  // namespace
 
 std::optional<UnicodeSourceEscape> unicode_escape_at(std::string_view source,
-                                                   std::size_t begin) {
+                                                     std::size_t begin) {
   if (begin >= source.size() || source[begin] != '\\' ||
-      source.size() - begin < 2 || source[begin + 1] != 'u') return {};
+      source.size() - begin < 2 || source[begin + 1] != 'u')
+    return {};
   auto prefix = begin;
   while (prefix > 0 && source[prefix - 1] == '\\') --prefix;
   if ((begin - prefix) % 2 != 0) return {};
@@ -34,14 +35,17 @@ std::optional<UnicodeSourceEscape> unicode_escape_at(std::string_view source,
     ++count;
   }
   if (count != 4) {
-    const auto end = pos + count < source.size() ? pos + count + 1 : source.size();
+    const auto end =
+        pos + count < source.size() ? pos + count + 1 : source.size();
     return UnicodeSourceEscape{end, 0, false};
   }
   return UnicodeSourceEscape{pos + 4, static_cast<std::uint16_t>(value), true};
 }
 
-void translate_unicode_source(std::string_view source,
-                              cursiv::SourceTranslation& out) {
+void UnicodeEscapeTranslator::translate(
+    std::string_view /*uri*/, std::string_view source,
+    cursiv::SourceTranslation& out,
+    const cursiv::CancellationToken& /*cancelToken*/) const {
   std::size_t pos = 0;
   while ((pos = source.find('\\', pos)) != source.npos) {
     const auto begin = pos++;
@@ -49,7 +53,9 @@ void translate_unicode_source(std::string_view source,
     if (!escape) continue;
     pos = escape->end;
     if (!escape->valid) {
-      out.error(begin, pos, "Invalid Scala Unicode escape: expected four hexadecimal digits.");
+      out.error(
+          begin, pos,
+          "Invalid Scala Unicode escape: expected four hexadecimal digits.");
       continue;
     }
     // Scala literals and quoted names can contain a single UTF16 surrogate

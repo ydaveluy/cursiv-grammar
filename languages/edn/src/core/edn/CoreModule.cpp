@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "edn/CoreServices.hpp"
-#include "edn/validation/EdnValidator.hpp"
 #include "edn/generated/Edn/Module.hpp"
+#include "edn/validation/EdnValidator.hpp"
 
 namespace edn {
 

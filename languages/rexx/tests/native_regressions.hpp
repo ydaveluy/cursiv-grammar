@@ -2,20 +2,26 @@
 #include <cstdio>
 #include <string>
 #include <vector>
+
 #include "cursiv/parser/Parser.hpp"
-#include "rexx/ast.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/DocumentFactory.hpp"
+#include "rexx/ast.hpp"
 
 inline bool rexx_native_regressions(const auto& language) {
   namespace ast = rexx::ast;
   bool ok = true;
   auto check = [&](bool condition, const char* message) {
-    if (!condition) { std::fprintf(stderr, "rexx native: %s\n", message); ok = false; }
+    if (!condition) {
+      std::fprintf(stderr, "rexx native: %s\n", message);
+      ok = false;
+    }
   };
   const auto result = language.language.parser->parse(
-      "drop x\nfoo\noptions\n'start':\nsay 1.2.3\nsay 1e2\nsay ''x\nsay ''b\n");
-  check(result.accepted && !result.cst().recovered() && result.diagnostics.empty(),
+      "drop x\nfoo\noptions\n'start':\nsay 1.2.3\nsay 1e2\nsay ''x\nsay ''b\n",
+      cursiv::kNoCancel);
+  check(result.accepted && !result.cst().recovered() &&
+            result.diagnostics.empty(),
         "native DROP/command/OPTIONS/labels/symbols/empty encoded strings");
   const auto* root = result.template valueAs<ast::Block>();
   check(root && root->body.size() == 8, "all native clauses retained");
@@ -25,47 +31,68 @@ inline bool rexx_native_regressions(const auto& language) {
     const auto* options = cursiv::ast_cast<ast::OptionsStmt>(root->body[2]);
     const auto* label = cursiv::ast_cast<ast::Label>(root->body[3]);
     const auto* symbolSay = cursiv::ast_cast<ast::SayStmt>(root->body[4]);
-    const auto* symbol = symbolSay ? cursiv::ast_cast<ast::NameRef>(symbolSay->value) : nullptr;
+    const auto* symbol =
+        symbolSay ? cursiv::ast_cast<ast::NameRef>(symbolSay->value) : nullptr;
     const auto* numberSay = cursiv::ast_cast<ast::SayStmt>(root->body[5]);
-    const auto* number = numberSay ? cursiv::ast_cast<ast::NumberLit>(numberSay->value) : nullptr;
+    const auto* number =
+        numberSay ? cursiv::ast_cast<ast::NumberLit>(numberSay->value)
+                  : nullptr;
     const auto* hexSay = cursiv::ast_cast<ast::SayStmt>(root->body[6]);
     const auto* binarySay = cursiv::ast_cast<ast::SayStmt>(root->body[7]);
-    check(drop && drop->vars.size() == 1 && drop->vars[0]->name == "x" && command &&
-              options && !options->value && label && label->name == "start",
-          "DROP keyword is not a dropped variable and bare commands are not DROP");
-    check(symbol && symbol->name == "1.2.3" && number && number->text == "1e2" &&
-              hexSay && cursiv::ast_cast<ast::HexLit>(hexSay->value) &&
-              binarySay && cursiv::ast_cast<ast::BinaryLit>(binarySay->value),
-          "nonnumeric/numeric symbol categories and empty encoded literal kinds");
+    check(drop && drop->vars.size() == 1 && drop->vars[0]->name == "x" &&
+              command && options && !options->value && label &&
+              label->name == "start",
+          "DROP keyword is not a dropped variable and bare commands are not "
+          "DROP");
+    check(
+        symbol && symbol->name == "1.2.3" && number && number->text == "1e2" &&
+            hexSay && cursiv::ast_cast<ast::HexLit>(hexSay->value) &&
+            binarySay && cursiv::ast_cast<ast::BinaryLit>(binarySay->value),
+        "nonnumeric/numeric symbol categories and empty encoded literal kinds");
   }
   for (const char* source : {"say length ('x')\n", "say length/* c */('x')\n",
                              "say length/*outer /* inner */ tail*/('x')\n",
                              "say 'length'/*c*/('x')\n"}) {
-    const auto parsed = language.language.parser->parse(source);
+    const auto parsed =
+        language.language.parser->parse(source, cursiv::kNoCancel);
     const auto* block = parsed.template valueAs<ast::Block>();
     const auto* say = block && block->body.size() == 1
-        ? cursiv::ast_cast<ast::SayStmt>(block->body[0]) : nullptr;
-    const bool commentCall = std::string_view(source).find("/*") != std::string_view::npos;
+                          ? cursiv::ast_cast<ast::SayStmt>(block->body[0])
+                          : nullptr;
+    const bool commentCall =
+        std::string_view(source).find("/*") != std::string_view::npos;
     const auto* call = say ? cursiv::ast_cast<ast::Call>(say->value) : nullptr;
-    const auto* concat = say ? cursiv::ast_cast<ast::Concat>(say->value) : nullptr;
+    const auto* concat =
+        say ? cursiv::ast_cast<ast::Concat>(say->value) : nullptr;
     check(parsed.accepted && !parsed.cst().recovered() &&
-              (commentCall ? (call && call->name == "length" && call->args.size() == 1) :
-                             (concat && concat->blank && cursiv::ast_cast<ast::ParenExpr>(concat->right))),
-          "comments preserve function adjacency, a real blank produces concatenation");
+              (commentCall
+                   ? (call && call->name == "length" && call->args.size() == 1)
+                   : (concat && concat->blank &&
+                      cursiv::ast_cast<ast::ParenExpr>(concat->right))),
+          "comments preserve function adjacency, a real blank produces "
+          "concatenation");
   }
-  for (const char* source : {"say 'a'/*c*/'b'\n", "say 'a' /*c*/'b'\n", "say 'a'/*c*/ 'b'\n"}) {
-    const auto parsed = language.language.parser->parse(source);
+  for (const char* source :
+       {"say 'a'/*c*/'b'\n", "say 'a' /*c*/'b'\n", "say 'a'/*c*/ 'b'\n"}) {
+    const auto parsed =
+        language.language.parser->parse(source, cursiv::kNoCancel);
     const auto* block = parsed.template valueAs<ast::Block>();
     const auto* say = block && block->body.size() == 1
-        ? cursiv::ast_cast<ast::SayStmt>(block->body[0]) : nullptr;
-    const auto* concat = say ? cursiv::ast_cast<ast::Concat>(say->value) : nullptr;
+                          ? cursiv::ast_cast<ast::SayStmt>(block->body[0])
+                          : nullptr;
+    const auto* concat =
+        say ? cursiv::ast_cast<ast::Concat>(say->value) : nullptr;
     check(parsed.accepted && !parsed.cst().recovered() && concat &&
-              concat->blank == (std::string_view(source).find(" ", 4) != std::string_view::npos),
+              concat->blank == (std::string_view(source).find(" ", 4) !=
+                                std::string_view::npos),
           "comments do not create blanks or erase surrounding blanks");
   }
-  for (const char* source : {"say 1 ^= 2\n", "say ~0\n", "say '1'xylophone\n"}) {
-    const auto parsed = language.language.parser->parse(source);
-    check(parsed.accepted && !parsed.cst().recovered() && parsed.diagnostics.empty(),
+  for (const char* source :
+       {"say 1 ^= 2\n", "say ~0\n", "say '1'xylophone\n"}) {
+    const auto parsed =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    check(parsed.accepted && !parsed.cst().recovered() &&
+              parsed.diagnostics.empty(),
           "native NOT aliases and word-followed suffix name");
   }
   const char* invalid[] = {
@@ -89,20 +116,27 @@ inline bool rexx_native_regressions(const auto& language) {
       "hex_bad3  = \"d e af\"x\n",
       "hex_bad4  = 'de a f'X\n",
       "hex_bad5  = \"hi mom!\"x\t/* Not a hex string - invalid characters */\n",
-      "say 'C1\"x\n", "say ' C1 'x\n"
-  };
+      "say 'C1\"x\n",
+      "say ' C1 'x\n"};
   for (const char* source : invalid) {
-    const auto parsed = language.language.parser->parse(source);
-    check(!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty(),
-          "original malformed encoded literal must not become string/name concatenation");
+    const auto parsed =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    check(!parsed.accepted || parsed.cst().recovered() ||
+              !parsed.diagnostics.empty(),
+          "original malformed encoded literal must not become string/name "
+          "concatenation");
   }
   int index = 0;
-  for (const char* source : {"1.2.3 = 4\n", "do i = 1 to 2\nend j\n", "do\nend i\n"}) {
+  for (const char* source :
+       {"1.2.3 = 4\n", "do i = 1 to 2\nend j\n", "do\nend i\n"}) {
     auto doc = language.shared->documentFactory->fromString(
-        source, "file:///native-rexx/" + std::to_string(index++) + ".rex");
+        source, "file:///native-rexx/" + std::to_string(index++) + ".rex",
+        cursiv::kNoCancel);
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(*doc, diagnostics);
-    check(!diagnostics.empty(), "constant assignment and mismatched END need diagnostics");
+    language.language.documentValidator->validateDocument(*doc, diagnostics,
+                                                          cursiv::kNoCancel);
+    check(!diagnostics.empty(),
+          "constant assignment and mismatched END need diagnostics");
   }
   return ok;
 }

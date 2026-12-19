@@ -5,7 +5,6 @@
 #include "mdx/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::bench::runLanguage<
-      mdx::MdxSharedServices,
-      mdx::register_lsp_services>(argc, argv);
+  return cursiv::bench::runLanguage<mdx::MdxSharedServices,
+                                    mdx::register_lsp_services>(argc, argv);
 }

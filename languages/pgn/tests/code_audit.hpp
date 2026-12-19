@@ -19,7 +19,7 @@ namespace ast = pgn::ast;
 inline bool run() {
   auto language =
       cursiv::createLanguage<pgn::PgnCoreServices, pgn::PgnSharedCoreServices,
-                              pgn::install_core_module>();
+                             pgn::install_core_module>();
   bool ok = true;
   auto check = [&](bool b, const char* message) {
     if (!b) {
@@ -28,7 +28,7 @@ inline bool run() {
     }
   };
   auto parse = [&](std::string_view source) {
-    auto r = language.language.parser->parse(source);
+    auto r = language.language.parser->parse(source, cursiv::kNoCancel);
     check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
           "clean parse");
     check(r.valueAs<ast::Database>() != nullptr, "Database root");
@@ -92,8 +92,8 @@ inline bool run() {
               hd->games[1]->tags[0]->value == "Two",
           "header-only games stay distinct");
     for (const std::string end : {"\r", "\n", "\r\n"}) {
-      const auto source = "[Event \"One\"]" + end + "[Result \"*\"]" + end + end +
-                          "1. e4 e5 *" + end;
+      const auto source = "[Event \"One\"]" + end + "[Result \"*\"]" + end +
+                          end + "1. e4 e5 *" + end;
       const auto game = parse(source);
       const auto* db = game.valueAs<ast::Database>();
       check(db && db->games.size() == 1 && db->games[0]->tags.size() == 2 &&
@@ -208,8 +208,10 @@ inline bool run() {
   }
   // PGN1994 requires equality even when exactly one marker is '*'. The
   // forgiving python-chess reader does not itself diagnose all conflicts.
-  for (const char* source : {"[Result \"1-0\"]\n\n1.e4 *", "[Result \"*\"]\n\n1.e4 1-0"}) {
-    cursiv::Document doc(cursiv::TextDocument::create("memory:result", "pgn", 0, source));
+  for (const char* source :
+       {"[Result \"1-0\"]\n\n1.e4 *", "[Result \"*\"]\n\n1.e4 1-0"}) {
+    cursiv::Document doc(
+        cursiv::TextDocument::create("memory:result", "pgn", 0, source));
     doc.parseResult = parse(source);
     unsigned errors = 0;
     auto sink = [&](cursiv::Diagnostic&&) { ++errors; };
@@ -217,15 +219,18 @@ inline bool run() {
     for (const auto* node : doc.parseResult.nodes())
       if (const auto* game = cursiv::ast_cast<ast::Game>(node))
         language.language.validator->checkGame(*game, accept);
-    check(errors==1, "star versus decisive Result mismatch reports a diagnostic");
+    check(errors == 1,
+          "star versus decisive Result mismatch reports a diagnostic");
   }
   {
-    const auto r=parse("% initial\n\n% escaped\n1.e4\n% ignored e5\ne5 *");
-    unsigned moves=0;
-    for(const auto* node:r.nodes()) moves+=cursiv::ast_cast<ast::SanMove>(node)!=nullptr;
-    check(moves==2, "physical percent escape lines preserve following moves");
-    const auto bad=language.language.parser->parse("1.e4 % garbage e5 *");
-    check(!bad.accepted||bad.cst().recovered()||!bad.diagnostics.empty(),
+    const auto r = parse("% initial\n\n% escaped\n1.e4\n% ignored e5\ne5 *");
+    unsigned moves = 0;
+    for (const auto* node : r.nodes())
+      moves += cursiv::ast_cast<ast::SanMove>(node) != nullptr;
+    check(moves == 2, "physical percent escape lines preserve following moves");
+    const auto bad = language.language.parser->parse("1.e4 % garbage e5 *",
+                                                     cursiv::kNoCancel);
+    check(!bad.accepted || bad.cst().recovered() || !bad.diagnostics.empty(),
           "inline percent cannot silently discard the remaining movetext");
   }
   return ok;

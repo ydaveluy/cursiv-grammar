@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "pdn/CoreServices.hpp"
-#include "pdn/validation/PdnValidator.hpp"
 #include "pdn/generated/Pdn/Module.hpp"
+#include "pdn/validation/PdnValidator.hpp"
 
 namespace pdn {
 

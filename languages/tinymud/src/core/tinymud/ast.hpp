@@ -63,7 +63,7 @@ struct LockCommand : cursiv::Extends<Command> {
 
 struct NameCommand : cursiv::Extends<Command> {
   string object;
-  string name; // Complete RHS; player-password split needs the object's type.
+  string name;  // Complete RHS; player-password split needs the object's type.
   string_view password;  // legacy slot; complete RHS retained in name
 };
 
@@ -101,7 +101,7 @@ struct PcreateCommand : cursiv::Extends<Command> {
 struct SetCommand : cursiv::Extends<Command> {
   string object;
   boolean negate;
-  int64 flag; // legacy numeric syntax; native flags are names
+  int64 flag;  // legacy numeric syntax; native flags are names
   string_view flagName;
 };
 

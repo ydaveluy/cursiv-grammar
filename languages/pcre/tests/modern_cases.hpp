@@ -1,21 +1,23 @@
 #pragma once
-#include "cursiv/parser/Parser.hpp"
-#include "cursiv/validation/DocumentValidator.hpp"
-#include "cursiv/workspace/Document.hpp"
-#include "pcre/ast.hpp"
 #include <cstdio>
 #include <iterator>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 #include <vector>
+
+#include "cursiv/parser/Parser.hpp"
+#include "cursiv/validation/DocumentValidator.hpp"
+#include "cursiv/workspace/Document.hpp"
+#include "pcre/ast.hpp"
 namespace pcre_audit {
-template <class Language> bool modern_cases(const Language &language) {
+template <class Language>
+bool modern_cases(const Language& language) {
   namespace ast = pcre::ast;
-  const auto &parser = *language.language.parser;
+  const auto& parser = *language.language.parser;
   bool ok = true;
   unsigned checks = 0;
-  auto check = [&](bool condition, const char *message) {
+  auto check = [&](bool condition, const char* message) {
     ++checks;
     if (!condition) {
       std::fprintf(stderr, "pcre audit: %s\n", message);
@@ -81,60 +83,47 @@ template <class Language> bool modern_cases(const Language &language) {
       {"heap-option.pcre", R"PC((*LIMIT_HEAP=10)a)PC"},
       {"notempty-option.pcre", R"PC((*NOTEMPTY)a)PC"},
   };
-  for (const auto &entry : valid) {
-    auto result = parser.parse(entry.source);
+  for (const auto& entry : valid) {
+    auto result = parser.parse(entry.source, cursiv::kNoCancel);
     const bool clean = result.accepted && !result.cst().recovered() &&
                        result.diagnostics.empty();
     if (!clean)
       std::fprintf(stderr, "pcre native form: %.*s\n", int(entry.name.size()),
                    entry.name.data());
     check(clean, "native form parses without repair");
-    std::unordered_set<const cursiv::AstNode *> reachable;
+    std::unordered_set<const cursiv::AstNode*> reachable;
     bool parents = true;
-    auto walk = [&](auto &&self, const cursiv::AstNode *node,
-                    const cursiv::AstNode *parent) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode* node,
+                    const cursiv::AstNode* parent) -> void {
       if (!node || !reachable.insert(node).second) {
         parents = false;
         return;
       }
-      if (node->parent != parent)
-        parents = false;
-      auto visit = [&](const auto &values) {
-        for (auto child : values)
-          self(self, child, node);
+      if (node->parent != parent) parents = false;
+      auto visit = [&](const auto& values) {
+        for (auto child : values) self(self, child, node);
       };
       if (auto x = cursiv::ast_cast<ast::Pcre>(node)) {
-        if (x->pattern)
-          self(self, x->pattern, node);
+        if (x->pattern) self(self, x->pattern, node);
       }
-      if (auto x = cursiv::ast_cast<ast::Alternation>(node))
-        visit(x->branches);
-      if (auto x = cursiv::ast_cast<ast::Sequence>(node))
-        visit(x->items);
-      if (auto x = cursiv::ast_cast<ast::CharacterClass>(node))
-        visit(x->atoms);
+      if (auto x = cursiv::ast_cast<ast::Alternation>(node)) visit(x->branches);
+      if (auto x = cursiv::ast_cast<ast::Sequence>(node)) visit(x->items);
+      if (auto x = cursiv::ast_cast<ast::CharacterClass>(node)) visit(x->atoms);
       if (auto x = cursiv::ast_cast<ast::CharacterClassRange>(node)) {
-        if (x->from)
-          self(self, x->from, node);
-        if (x->to)
-          self(self, x->to, node);
+        if (x->from) self(self, x->from, node);
+        if (x->to) self(self, x->to, node);
       }
       if (auto x = cursiv::ast_cast<ast::Quantified>(node)) {
-        if (x->operand)
-          self(self, x->operand, node);
+        if (x->operand) self(self, x->operand, node);
         visit(x->annotations);
       }
       if (auto x = cursiv::ast_cast<ast::Group>(node)) {
-        if (x->body)
-          self(self, x->body, node);
+        if (x->body) self(self, x->body, node);
       }
       if (auto x = cursiv::ast_cast<ast::ConditionalPattern>(node)) {
-        if (x->conditionNode)
-          self(self, x->conditionNode, node);
-        if (x->thenBranch)
-          self(self, x->thenBranch, node);
-        if (x->elseBranch)
-          self(self, x->elseBranch, node);
+        if (x->conditionNode) self(self, x->conditionNode, node);
+        if (x->thenBranch) self(self, x->thenBranch, node);
+        if (x->elseBranch) self(self, x->elseBranch, node);
       }
     };
     walk(walk, result.value, nullptr);
@@ -142,25 +131,25 @@ template <class Language> bool modern_cases(const Language &language) {
           "every captured node is reachable once with its exact field parent");
   }
   auto parse = [&](std::string_view source) {
-    auto result = parser.parse(source);
+    auto result = parser.parse(source, cursiv::kNoCancel);
     check(result.accepted && !result.cst().recovered() &&
               result.diagnostics.empty(),
           "content fixture parses cleanly");
     return result;
   };
   auto sequence =
-      [](const cursiv::ParseResult &result) -> const ast::Sequence * {
+      [](const cursiv::ParseResult& result) -> const ast::Sequence* {
     auto root = cursiv::ast_cast<ast::Pcre>(result.value);
     return root && root->pattern && root->pattern->branches.size() == 1
                ? root->pattern->branches[0]
                : nullptr;
   };
-  auto item = [&](const cursiv::ParseResult &result,
-                  std::size_t index) -> const cursiv::AstNode * {
+  auto item = [&](const cursiv::ParseResult& result,
+                  std::size_t index) -> const cursiv::AstNode* {
     auto seq = sequence(result);
     return seq && index < seq->items.size() ? seq->items[index] : nullptr;
   };
-  auto literal = [](const cursiv::AstNode *node, std::string_view text) {
+  auto literal = [](const cursiv::AstNode* node, std::string_view text) {
     auto value = cursiv::ast_cast<ast::Literal>(node);
     return value && value->text == text;
   };
@@ -294,9 +283,9 @@ template <class Language> bool modern_cases(const Language &language) {
           "quoted callout matches the native enumerated value");
     check(b && b->stringArgument && b->text == "a}b)c",
           "brace callout matches the native enumerated value");
-    check(empty && empty->stringArgument && empty->text.empty() &&
-              !empty->number,
-          "empty string callout stays distinct from absent argument");
+    check(
+        empty && empty->stringArgument && empty->text.empty() && !empty->number,
+        "empty string callout stays distinct from absent argument");
     check(number && number->number == 7 && !number->stringArgument && absent &&
               !absent->number && !absent->stringArgument,
           "number and implicit-zero callout source fields");
@@ -335,7 +324,8 @@ template <class Language> bool modern_cases(const Language &language) {
   {
     auto result = parse(R"PC((a)\g<1>\g'1'\g<-1>\g'-1')PC");
     for (std::size_t i = 1; i <= 4; ++i) {
-      const auto* call = cursiv::ast_cast<ast::SubroutineReference>(item(result, i));
+      const auto* call =
+          cursiv::ast_cast<ast::SubroutineReference>(item(result, i));
       check(call && call->number == 1 && call->name.empty() &&
                 call->sign == (i <= 2 ? "" : "-") &&
                 call->parent == sequence(result),
@@ -356,16 +346,17 @@ template <class Language> bool modern_cases(const Language &language) {
     cursiv::Document document(cursiv::TextDocument::create(
         "file:///audit.pcre", "pcre", 0, std::move(source)));
     document.language = &language.language;
-    document.parseResult = parser.parse(document.textDocument().getText());
+    document.parseResult =
+        parser.parse(document.textDocument().getText(), cursiv::kNoCancel);
     check(document.parseResult.accepted && !document.parseRecovered(),
           "invalid form reaches AST validation");
     if (document.parseResult.value)
       document.parseResult.value->parent = &document;
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document,
-                                                          diagnostics);
+    language.language.documentValidator->validateDocument(document, diagnostics,
+                                                          cursiv::kNoCancel);
     unsigned count = 0;
-    for (const auto &diagnostic : diagnostics)
+    for (const auto& diagnostic : diagnostics)
       if (diagnostic.code && diagnostic.code->isString() &&
           diagnostic.code->string() == code) {
         ++count;
@@ -398,4 +389,4 @@ template <class Language> bool modern_cases(const Language &language) {
               std::size(valid), checks);
   return ok;
 }
-} // namespace pcre_audit
+}  // namespace pcre_audit

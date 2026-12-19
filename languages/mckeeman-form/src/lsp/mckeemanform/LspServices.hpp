@@ -9,10 +9,11 @@
 namespace mckeemanform {
 
 struct MckeemanFormSharedServices : MckeemanFormSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                    cursiv::SharedLspServices {};
 
 struct MckeemanFormServices final
-    : cursiv::LspServicesFor<MckeemanFormCoreServices, MckeemanFormSharedServices> {
+    : cursiv::LspServicesFor<MckeemanFormCoreServices,
+                             MckeemanFormSharedServices> {
   using LspServicesFor::LspServicesFor;
 };
 

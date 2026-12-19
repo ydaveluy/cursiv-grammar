@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "v/CoreServices.hpp"
-#include "v/validation/VValidator.hpp"
 #include "v/generated/V/Module.hpp"
+#include "v/validation/VValidator.hpp"
 
 namespace v {
 

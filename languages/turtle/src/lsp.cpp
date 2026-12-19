@@ -5,7 +5,6 @@
 #include "turtle/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      turtle::TurtleSharedServices>(
+  return cursiv::runLanguageServerMain<turtle::TurtleSharedServices>(
       argc, argv, "turtle-lsp", &turtle::register_lsp_services);
 }

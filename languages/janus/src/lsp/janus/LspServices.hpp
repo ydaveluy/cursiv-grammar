@@ -9,7 +9,7 @@
 namespace janus {
 
 struct JanusSharedServices : JanusSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct JanusServices final
     : cursiv::LspServicesFor<JanusCoreServices, JanusSharedServices> {

@@ -9,7 +9,7 @@
 namespace typescript {
 
 struct TypeScriptSharedServices : TypeScriptSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                  cursiv::SharedLspServices {};
 
 struct TypeScriptServices final
     : cursiv::LspServicesFor<TypeScriptCoreServices, TypeScriptSharedServices> {

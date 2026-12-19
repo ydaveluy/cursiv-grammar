@@ -11,7 +11,8 @@ struct P : cursiv::GrammarSpec {
 
   struct R : terminal<as<ast::AtomKind::r>(lit<"R">)> {};
 
-  struct Atom : rule<assign<&ast::Atom::kind>(ref<R> | as<ast::AtomKind::l>(lit<"λ">))> {};
+  struct Atom : rule<assign<&ast::Atom::kind>(
+                    ref<R> | as<ast::AtomKind::l>(lit<"λ">))> {};
 
   struct Iterate;
   static constexpr auto symbol = ref<Iterate> | ref<Atom>;

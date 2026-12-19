@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "nasm/CoreServices.hpp"
-#include "nasm/validation/NasmValidator.hpp"
 #include "nasm/generated/Nasm/Module.hpp"
+#include "nasm/validation/NasmValidator.hpp"
 
 namespace nasm {
 

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "tnt/CoreServices.hpp"
-#include "tnt/validation/TntValidator.hpp"
 #include "tnt/generated/Tnt/Module.hpp"
+#include "tnt/validation/TntValidator.hpp"
 
 namespace tnt {
 

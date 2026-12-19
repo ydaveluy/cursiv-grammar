@@ -8,8 +8,7 @@
 
 namespace sdl {
 
-struct SdlSharedServices : SdlSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct SdlSharedServices : SdlSharedCoreServices, cursiv::SharedLspServices {};
 
 struct SdlServices final
     : cursiv::LspServicesFor<SdlCoreServices, SdlSharedServices> {

@@ -5,7 +5,6 @@
 #include "fasta/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      fasta::FastaSharedServices>(
+  return cursiv::runLanguageServerMain<fasta::FastaSharedServices>(
       argc, argv, "fasta-lsp", &fasta::register_lsp_services);
 }

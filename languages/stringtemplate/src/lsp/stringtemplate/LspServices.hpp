@@ -9,10 +9,11 @@
 namespace stringtemplate {
 
 struct StringtemplateSharedServices : StringtemplateSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                      cursiv::SharedLspServices {};
 
 struct StringtemplateServices final
-    : cursiv::LspServicesFor<StringtemplateCoreServices, StringtemplateSharedServices> {
+    : cursiv::LspServicesFor<StringtemplateCoreServices,
+                             StringtemplateSharedServices> {
   using LspServicesFor::LspServicesFor;
 };
 

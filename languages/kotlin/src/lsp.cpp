@@ -5,7 +5,6 @@
 #include "kotlin/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      kotlin::KotlinSharedServices>(
+  return cursiv::runLanguageServerMain<kotlin::KotlinSharedServices>(
       argc, argv, "kotlin-lsp", &kotlin::register_lsp_services);
 }

@@ -14,17 +14,21 @@ namespace {
 std::optional<std::uint32_t> unsignedValue(std::string_view text) {
   if (text.starts_with('+')) text.remove_prefix(1);
   std::uint32_t value = 0;
-  const auto result = std::from_chars(text.data(), text.data() + text.size(), value);
-  if (result.ec != std::errc{} || result.ptr != text.data() + text.size()) return {};
+  const auto result =
+      std::from_chars(text.data(), text.data() + text.size(), value);
+  if (result.ec != std::errc{} || result.ptr != text.data() + text.size())
+    return {};
   return value;
 }
 
 std::optional<int> recordType(std::string_view text) {
   if (text.starts_with('+')) text.remove_prefix(1);
   int value = 0;
-  const auto result = std::from_chars(text.data(), text.data() + text.size(), value);
+  const auto result =
+      std::from_chars(text.data(), text.data() + text.size(), value);
   if (result.ec != std::errc{} || result.ptr != text.data() + text.size() ||
-      value < -1 || value > 1) return {};
+      value < -1 || value > 1)
+    return {};
   return value;
 }
 }  // namespace
@@ -32,13 +36,16 @@ std::optional<int> recordType(std::string_view text) {
 void DifValidator::checkSection(const ast::Section& node,
                                 cursiv::ValidationAcceptor& accept) const {
   if (!node.id || (node.topic != "TABLE" && node.topic != "VECTORS" &&
-                   node.topic != "TUPLES" && node.topic != "DATA")) return;
+                   node.topic != "TUPLES" && node.topic != "DATA"))
+    return;
   if (unsignedValue(node.id->first) != 0)
-    accept.error(*node.id, "This header needs vector number zero.", "dif.headerVector")
+    accept
+        .error(*node.id, "This header needs vector number zero.",
+               "dif.headerVector")
         .property<&ast::Pair::first>();
   const auto value = unsignedValue(node.id->second);
   if (!value || (node.topic == "TABLE" && *value != 1) ||
-                (node.topic == "DATA" && *value != 0))
+      (node.topic == "DATA" && *value != 0))
     accept.error(*node.id, "Invalid header value.", "dif.headerValue")
         .property<&ast::Pair::second>();
 }
@@ -74,8 +81,7 @@ void DifValidator::checkDocument(const ast::Document& node,
       if (item->value == "EOD") ended = true;
       continue;
     }
-    if (!row)
-      accept.error(*item, "A row must start with BOT.", "dif.row");
+    if (!row) accept.error(*item, "A row must start with BOT.", "dif.row");
     if (*type == 1) {
       if (!item->quoted)
         accept.error(*item, "String records need a quoted value.", "dif.string")
@@ -85,8 +91,10 @@ void DifValidator::checkDocument(const ast::Document& node,
             .property<&ast::Pair::second>();
     } else {
       if (item->quoted || (item->value != "V" && item->value != "TRUE" &&
-          item->value != "FALSE" && item->value != "NA" && item->value != "ERROR"))
-        accept.error(*item, "Unknown numeric record indicator.", "dif.indicator")
+                           item->value != "FALSE" && item->value != "NA" &&
+                           item->value != "ERROR"))
+        accept
+            .error(*item, "Unknown numeric record indicator.", "dif.indicator")
             .property<&ast::Datum::value>();
       if (item->id->second.empty())
         accept.error(*item->id, "Numeric record needs a value.", "dif.value")
@@ -97,9 +105,8 @@ void DifValidator::checkDocument(const ast::Document& node,
 
 void register_validation_checks(DifCoreServices& services) {
   services.validator = std::make_unique<const DifValidator>(services);
-  const auto& validator = *services.validator;
-  services.validationRegistry->registerChecks({
-      cursiv::ValidationRegistry::makeValidationCheck<&DifValidator::checkSection>(validator),
-      cursiv::ValidationRegistry::makeValidationCheck<&DifValidator::checkDocument>(validator)});
+  services.validationRegistry->registerChecks<&DifValidator::checkSection,
+                                              &DifValidator::checkDocument>(
+      *services.validator);
 }
 }  // namespace dif

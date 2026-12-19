@@ -10,15 +10,15 @@ namespace csharp_audit {
 namespace ast = csharp::ast;
 
 template <class T, class Result>
-std::vector<const T *> nodes(const Result &result) {
-  std::vector<const T *> found;
-  for (const auto *node : result.nodes())
-    if (const auto *value = cursiv::ast_cast<T>(node))
-      found.push_back(value);
+std::vector<const T*> nodes(const Result& result) {
+  std::vector<const T*> found;
+  for (const auto* node : result.nodes())
+    if (const auto* value = cursiv::ast_cast<T>(node)) found.push_back(value);
   return found;
 }
 
-template <class Parser> bool modern_cases(const Parser &parser) {
+template <class Parser>
+bool modern_cases(const Parser& parser) {
   struct Case {
     std::string_view name;
     std::string_view source;
@@ -31,13 +31,13 @@ template <class Parser> bool modern_cases(const Parser &parser) {
        "struct C { public static C operator checked +(C a,C b) => a; }"},
       {"checked-conversion",
        "struct C { public static explicit operator checked int(C a) => 0; }"},
-      {"compound-operator",
-       "struct C { public void operator +=(C other) {} }"},
+      {"compound-operator", "struct C { public void operator +=(C other) {} }"},
       {"compound-shift-operator",
        "struct C { public void operator >>>=(int count) {} }"},
       {"operator-no-modifiers", "struct C { C operator +(C a,C b) => a; }"},
       {"extended-property",
-       "class C { bool M(object x) => x is { P.Q.R: 1, Other: { Value: 2 } }; }"},
+       "class C { bool M(object x) => x is { P.Q.R: 1, Other: { Value: 2 } }; "
+       "}"},
       {"compat-ws", "class\x1a C {}"},
       {"with-precedence",
        "class C { object M(C a) => -a with { value = 2 }; int value; }"},
@@ -82,8 +82,8 @@ template <class Parser> bool modern_cases(const Parser &parser) {
       {"with",
        R"AUDIT(class C { C M(C c) => c with { value = 2 }; int value; })AUDIT"},
   };
-  for (const auto &test : cases) {
-    const auto result = parser.parse(test.source);
+  for (const auto& test : cases) {
+    const auto result = parser.parse(test.source, cursiv::kNoCancel);
     const auto unit = cursiv::ast_cast<ast::CompilationUnit>(result.value);
     bool ok = result.accepted && !result.cst().recovered() &&
               result.diagnostics.empty() && unit;
@@ -91,40 +91,48 @@ template <class Parser> bool modern_cases(const Parser &parser) {
     const auto classes = nodes<ClassDecl>(result);
     const auto lambdas = nodes<LambdaExpr>(result);
     if (test.name == "checked-operator" || test.name == "checked-conversion" ||
-        test.name == "compound-operator" || test.name == "compound-shift-operator" ||
+        test.name == "compound-operator" ||
+        test.name == "compound-shift-operator" ||
         test.name == "operator-no-modifiers" ||
         test.name == "zero-parameter-increment" ||
         test.name == "checked-zero-parameter-increment") {
       const auto values = nodes<OperatorDecl>(result);
       ok &= values.size() == 1;
       if (values.size() == 1) {
-        const auto *value = values[0];
+        const auto* value = values[0];
         ok &= value->returnType && (value->body || value->exprBody);
         if (test.name == "zero-parameter-increment" ||
             test.name == "checked-zero-parameter-increment")
           ok &= value->op == "++" && value->params.empty() &&
-                value->isChecked == (test.name == "checked-zero-parameter-increment");
+                value->isChecked ==
+                    (test.name == "checked-zero-parameter-increment");
         else if (test.name == "checked-operator")
-          ok &= value->isChecked && value->op == "+" && value->params.size() == 2;
+          ok &=
+              value->isChecked && value->op == "+" && value->params.size() == 2;
         else if (test.name == "checked-conversion")
           ok &= value->isChecked && value->opKind == "explicit" &&
                 value->op.empty() && value->params.size() == 1;
         else if (test.name == "compound-operator")
-          ok &= !value->isChecked && value->op == "+=" && value->params.size() == 1;
+          ok &= !value->isChecked && value->op == "+=" &&
+                value->params.size() == 1;
         else if (test.name == "compound-shift-operator")
-          ok &= !value->isChecked && value->op == ">>>=" && value->params.size() == 1;
+          ok &= !value->isChecked && value->op == ">>>=" &&
+                value->params.size() == 1;
         else
           ok &= value->modifiers.empty() && value->op == "+";
       }
     } else if (test.name == "extended-property") {
       const auto values = nodes<Subpattern>(result);
       bool path = false, other = false, inner = false;
-      for (const auto *value : values) {
-        if (const auto *member = cursiv::ast_cast<MemberExpr>(value->expression)) {
-          const auto *target = cursiv::ast_cast<MemberExpr>(member->target);
-          const auto *root = target ? cursiv::ast_cast<NameExpr>(target->target) : nullptr;
+      for (const auto* value : values) {
+        if (const auto* member =
+                cursiv::ast_cast<MemberExpr>(value->expression)) {
+          const auto* target = cursiv::ast_cast<MemberExpr>(member->target);
+          const auto* root =
+              target ? cursiv::ast_cast<NameExpr>(target->target) : nullptr;
           path |= value->name.empty() && member->member == "R" && target &&
-                  target->member == "Q" && root && root->name == "P" && value->value;
+                  target->member == "Q" && root && root->name == "P" &&
+                  value->value;
         }
         other |= value->name == "Other" && !value->expression &&
                  cursiv::ast_cast<PropertyPattern>(value->value);
@@ -138,7 +146,7 @@ template <class Parser> bool modern_cases(const Parser &parser) {
     } else if (test.name == "switch-chain") {
       const auto values = nodes<SwitchExpr>(result);
       bool nested = false;
-      for (const auto *value : values)
+      for (const auto* value : values)
         nested |= cursiv::ast_cast<SwitchExpr>(value->value) != nullptr;
       ok &= values.size() == 2 && nested;
     } else if (test.name == "array-creation") {
@@ -199,9 +207,9 @@ template <class Parser> bool modern_cases(const Parser &parser) {
       const auto unary = nodes<UnaryPattern>(result);
       const auto relational = nodes<RelationalPattern>(result);
       bool precedence = false;
-      for (const auto *node : binary)
+      for (const auto* node : binary)
         if (node->op == "or")
-          if (const auto *left = cursiv::ast_cast<BinaryPattern>(node->left))
+          if (const auto* left = cursiv::ast_cast<BinaryPattern>(node->left))
             precedence = left->op == "and";
       ok &= binary.size() == 2 && unary.size() == 1 && unary[0]->op == "not" &&
             relational.size() == 2 && precedence;
@@ -226,7 +234,7 @@ template <class Parser> bool modern_cases(const Parser &parser) {
             lambdas[0]->params[0]->defaultValue;
     else if (test.name == "function-pointer") {
       bool found = false;
-      for (const auto *value : nodes<Type>(result))
+      for (const auto* value : nodes<Type>(result))
         if (value->functionPointer)
           found = value->callingConvention == "unmanaged" &&
                   value->callingConventions.size() == 1 &&
@@ -264,4 +272,4 @@ template <class Parser> bool modern_cases(const Parser &parser) {
   }
   return true;
 }
-} // namespace csharp_audit
+}  // namespace csharp_audit

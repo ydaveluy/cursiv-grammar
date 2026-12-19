@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "mdx/CoreServices.hpp"
-#include "mdx/validation/MdxValidator.hpp"
 #include "mdx/generated/Mdx/Module.hpp"
+#include "mdx/validation/MdxValidator.hpp"
 
 namespace mdx {
 

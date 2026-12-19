@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "rfc1035/CoreServices.hpp"
-#include "rfc1035/validation/Rfc1035Validator.hpp"
 #include "rfc1035/generated/Rfc1035/Module.hpp"
+#include "rfc1035/validation/Rfc1035Validator.hpp"
 
 namespace rfc1035 {
 

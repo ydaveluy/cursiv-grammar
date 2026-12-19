@@ -18,7 +18,8 @@ struct NameTerm : cursiv::Extends<Term> {
 };
 
 struct NumeralTerm : cursiv::Extends<Term> {
-  string_view value;  // kept as digits: a CL numeral denotes an individual, not a number to compute with
+  string_view value;  // kept as digits: a CL numeral denotes an individual, not
+                      // a number to compute with
 };
 
 struct StringTerm : cursiv::Extends<Term> {

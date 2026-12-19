@@ -1,11 +1,12 @@
 #pragma once
-#include "wln/ast.hpp"
 #include <ostream>
 #include <string>
+
+#include "wln/ast.hpp"
 namespace native_regressions {
 struct Projection {
-  std::ostream &out;
-  explicit Projection(std::ostream &stream) : out(stream) {}
+  std::ostream& out;
+  explicit Projection(std::ostream& stream) : out(stream) {}
   void q(std::string_view s) {
     out << '"';
     for (unsigned char c : s) {
@@ -22,27 +23,25 @@ struct Projection {
       else if (c == '\f')
         out << "\\f";
       else if (c < 32) {
-        const char *h = "0123456789abcdef";
+        const char* h = "0123456789abcdef";
         out << "\\u00" << h[c >> 4] << h[c & 15];
       } else
         out << char(c);
     }
     out << '"';
   }
-  void groups(const auto &gs) {
+  void groups(const auto& gs) {
     out << '[';
     bool first = true;
-    for (auto *g : gs) {
-      if (!first)
-        out << ',';
+    for (auto* g : gs) {
+      if (!first) out << ',';
       out << "{\"separator\":";
       q(g->separator);
       first = false;
       out << ",\"symbols\":[";
       bool f = true;
       for (auto v : g->symbols) {
-        if (!f)
-          out << ',';
+        if (!f) out << ',';
         f = false;
         q(v);
       }
@@ -50,13 +49,12 @@ struct Projection {
     }
     out << ']';
   }
-  void records(const wln::ast::Document *p) {
+  void records(const wln::ast::Document* p) {
     out << '[';
     if (p) {
       bool first = true;
-      for (auto *r : p->records) {
-        if (!first)
-          out << ',';
+      for (auto* r : p->records) {
+        if (!first) out << ',';
         first = false;
         out << "{\"prefix\":";
         q(r->prefix);
@@ -75,4 +73,4 @@ struct Projection {
     out << ']';
   }
 };
-} // namespace native_regressions
+}  // namespace native_regressions

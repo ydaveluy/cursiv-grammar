@@ -9,7 +9,7 @@
 namespace molecule {
 
 struct MoleculeSharedServices : MoleculeSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                cursiv::SharedLspServices {};
 
 struct MoleculeServices final
     : cursiv::LspServicesFor<MoleculeCoreServices, MoleculeSharedServices> {

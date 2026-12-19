@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "apex/CoreServices.hpp"
-#include "apex/validation/ApexValidator.hpp"
 #include "apex/generated/Apex/Module.hpp"
+#include "apex/validation/ApexValidator.hpp"
 
 namespace apex {
 

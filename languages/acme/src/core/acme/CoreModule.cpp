@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "acme/CoreServices.hpp"
-#include "acme/validation/AcmeValidator.hpp"
 #include "acme/generated/Acme/Module.hpp"
+#include "acme/validation/AcmeValidator.hpp"
 
 namespace acme {
 

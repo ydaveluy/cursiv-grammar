@@ -9,7 +9,7 @@
 namespace newick {
 
 struct NewickSharedServices : NewickSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct NewickServices final
     : cursiv::LspServicesFor<NewickCoreServices, NewickSharedServices> {

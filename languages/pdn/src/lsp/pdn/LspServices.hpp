@@ -8,8 +8,7 @@
 
 namespace pdn {
 
-struct PdnSharedServices : PdnSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct PdnSharedServices : PdnSharedCoreServices, cursiv::SharedLspServices {};
 
 struct PdnServices final
     : cursiv::LspServicesFor<PdnCoreServices, PdnSharedServices> {

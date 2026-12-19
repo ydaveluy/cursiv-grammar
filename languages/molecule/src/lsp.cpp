@@ -5,7 +5,6 @@
 #include "molecule/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      molecule::MoleculeSharedServices>(
+  return cursiv::runLanguageServerMain<molecule::MoleculeSharedServices>(
       argc, argv, "molecule-lsp", &molecule::register_lsp_services);
 }

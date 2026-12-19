@@ -20,10 +20,10 @@ struct Number : cursiv::Extends<Value> {
 
 // Bool, null and string values are inline; structured and numeric values
 // use nodes so their exact source syntax remains available.
-using Val = std::variant<std::monostate, bool, std::string, Value *>;
+using Val = std::variant<std::monostate, bool, std::string, Value*>;
 
 struct Object : cursiv::Extends<Value> {
-  vector<Member *> members;
+  vector<Member*> members;
 };
 
 struct Array : cursiv::Extends<Value> {
@@ -41,4 +41,4 @@ struct Doc : cursiv::Extends<cursiv::AstNode> {
   optional<Val> value;
 };
 
-} // namespace json5::ast
+}  // namespace json5::ast

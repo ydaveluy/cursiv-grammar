@@ -22,16 +22,19 @@ inline constexpr auto extend_optional = [](std::string_view text) {
       unsigned digits = 0;
       while (offset < text.size() && digits < 6) {
         const auto ch = static_cast<unsigned char>(text[offset]);
-        const unsigned digit = ch >= '0' && ch <= '9' ? ch - '0' :
-            ch >= 'a' && ch <= 'f' ? ch - 'a' + 10 :
-            ch >= 'A' && ch <= 'F' ? ch - 'A' + 10 : 16;
+        const unsigned digit = ch >= '0' && ch <= '9'   ? ch - '0'
+                               : ch >= 'a' && ch <= 'f' ? ch - 'a' + 10
+                               : ch >= 'A' && ch <= 'F' ? ch - 'A' + 10
+                                                        : 16;
         if (digit == 16) break;
         value = value * 16 + digit;
         ++offset;
         ++digits;
       }
       if (digits) {
-        if (offset < text.size() && std::string_view(" \t\r\n\f").find(text[offset]) != std::string_view::npos)
+        if (offset < text.size() &&
+            std::string_view(" \t\r\n\f").find(text[offset]) !=
+                std::string_view::npos)
           ++offset;
       } else {
         value = static_cast<unsigned char>(text[offset++]);

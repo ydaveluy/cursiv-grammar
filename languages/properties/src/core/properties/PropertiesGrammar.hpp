@@ -15,19 +15,21 @@ struct Properties : cursiv::GrammarSpec {
   };
   struct NEWLINE : terminal<eol> {};
   struct CONTINUED : terminal<some(continued)> {};
-  inline static constexpr auto decode = [](std::string_view text) -> std::string {
+  inline static constexpr auto decode =
+      [](std::string_view text) -> std::string {
     while (!text.empty() &&
            (text[0] == ' ' || text[0] == '\t' || text[0] == '\f'))
       text.remove_prefix(1);
-    if (text.find('\\') == std::string_view::npos)
-      return std::string(text);
+    if (text.find('\\') == std::string_view::npos) return std::string(text);
     return decode_text(text).text;
   };
   struct HWS : terminal<some(cr<R"( \t\f)">)> {};
   static constexpr auto esc =
       lit<"\\"> + ((eol + many(horizontal)) | any | eof);
-  // At EOF a continued empty line disappears if another byte follows its first CR or LF.
-  static constexpr auto emptyTail = lit<"\\"> +
+  // At EOF a continued empty line disappears if another byte follows its first
+  // CR or LF.
+  static constexpr auto emptyTail =
+      lit<"\\"> +
       ((lit<"\r\n"> + many(horizontal)) | (eol + some(horizontal))) + eof;
 
   struct KEY : terminal<as<decode>(
@@ -41,9 +43,8 @@ struct Properties : cursiv::GrammarSpec {
 
   static constexpr auto row_end = ref<NEWLINE> | eof;
 
-  struct Comment
-      : rule<option(ref<HWS>) + assign<&ast::Comment::text>(ref<COMMENT>) +
-             row_end> {};
+  struct Comment : rule<option(ref<HWS>) +
+                        assign<&ast::Comment::text>(ref<COMMENT>) + row_end> {};
 
   struct EmptyKey : rule<&ref<Delimiter>> {};
   struct Value : rule<option(ref<VALUE>)> {};
@@ -58,8 +59,7 @@ struct Properties : cursiv::GrammarSpec {
              row_end> {};
   struct Document
       : rule<create<ast::Document> +
-             many(append<&ast::Document::rows>(ref<Entry> |
-                                               ref<Comment>) |
+             many(append<&ast::Document::rows>(ref<Entry> | ref<Comment>) |
                   (option(ref<HWS>) + !ref<KEY> + option(ref<CONTINUED>) +
                    ref<NEWLINE>) |
                   (option(ref<HWS>) + !ref<KEY> + ref<CONTINUED> + eof)) +
@@ -68,4 +68,4 @@ struct Properties : cursiv::GrammarSpec {
   using entry = Document;
 };
 
-} // namespace properties
+}  // namespace properties

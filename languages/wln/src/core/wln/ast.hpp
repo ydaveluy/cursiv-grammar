@@ -10,13 +10,13 @@ struct Group : cursiv::Extends<cursiv::AstNode> {
 
 struct Record : cursiv::Extends<cursiv::AstNode> {
   string_view prefix;
-  vector<Group *> groups;
+  vector<Group*> groups;
   string_view trailing;
   optional<string_view> title;
 };
 
 struct Document : cursiv::Extends<cursiv::AstNode> {
-  vector<Record *> records;
+  vector<Record*> records;
 };
 
-} // namespace wln::ast
+}  // namespace wln::ast

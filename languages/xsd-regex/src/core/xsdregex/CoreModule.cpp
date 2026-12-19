@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "xsdregex/CoreServices.hpp"
-#include "xsdregex/validation/XsdRegexValidator.hpp"
 #include "xsdregex/generated/XsdRegex/Module.hpp"
+#include "xsdregex/validation/XsdRegexValidator.hpp"
 
 namespace xsdregex {
 

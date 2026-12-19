@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "aspectj/CoreServices.hpp"
-#include "aspectj/validation/AspectjValidator.hpp"
 #include "aspectj/generated/Aspectj/Module.hpp"
+#include "aspectj/validation/AspectjValidator.hpp"
 
 namespace aspectj {
 

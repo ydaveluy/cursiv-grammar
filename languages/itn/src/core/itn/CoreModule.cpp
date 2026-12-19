@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "itn/CoreServices.hpp"
-#include "itn/validation/ItnValidator.hpp"
 #include "itn/generated/Itn/Module.hpp"
+#include "itn/validation/ItnValidator.hpp"
 
 namespace itn {
 

@@ -94,8 +94,7 @@ bool number(std::string_view source) {
       ++at;
       length = true;
     } else if (!length && !floating &&
-               (suffix.substr(at, 2) == "wb" ||
-                suffix.substr(at, 2) == "WB")) {
+               (suffix.substr(at, 2) == "wb" || suffix.substr(at, 2) == "WB")) {
       at += 2;
       length = true;
     } else {
@@ -144,8 +143,9 @@ std::string_view literalError(std::string_view text, char quote) {
     return "The literal is not closed.";
   const auto prefix = text.substr(0, open);
   const auto end = text.size() - 1;
-  const std::uint32_t limit = prefix == "u" ? 0xFFFFu
-      : prefix == "U" || prefix == "L" ? 0xFFFFFFFFu : 0xFFu;
+  const std::uint32_t limit = prefix == "u"                    ? 0xFFFFu
+                              : prefix == "U" || prefix == "L" ? 0xFFFFFFFFu
+                                                               : 0xFFu;
   unsigned characters = 0;
   for (std::size_t i = open + 1; i < end; ++i) {
     const char c = text[i];
@@ -299,14 +299,8 @@ void ObjcValidator::checkThrow(const ast::ThrowStmt& value,
 void register_validation_checks(ObjcCoreServices& services) {
   services.validator = std::make_unique<const ObjcValidator>(services);
   using V = ObjcValidator;
-  const auto& v = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkNumber>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkGeneric>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkCharacter>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkString>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkTry>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkAvailable>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkThrow>(v)});
+  services.validationRegistry->registerChecks<
+      &V::checkNumber, &V::checkGeneric, &V::checkCharacter, &V::checkString,
+      &V::checkTry, &V::checkAvailable, &V::checkThrow>(*services.validator);
 }
 }  // namespace objc

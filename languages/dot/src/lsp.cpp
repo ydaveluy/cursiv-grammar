@@ -5,7 +5,6 @@
 #include "dot/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      dot::DotSharedServices>(
+  return cursiv::runLanguageServerMain<dot::DotSharedServices>(
       argc, argv, "dot-lsp", &dot::register_lsp_services);
 }

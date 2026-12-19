@@ -9,7 +9,7 @@
 namespace solidity {
 
 struct SoliditySharedServices : SoliditySharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                cursiv::SharedLspServices {};
 
 struct SolidityServices final
     : cursiv::LspServicesFor<SolidityCoreServices, SoliditySharedServices> {

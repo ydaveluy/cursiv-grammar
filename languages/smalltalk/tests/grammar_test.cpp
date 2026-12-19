@@ -9,12 +9,12 @@
 #include <string>
 #include <vector>
 
+#include "amber_script_cases.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "smalltalk/CoreServices.hpp"
 #include "smalltalk/ast.hpp"
-#include "amber_script_cases.hpp"
 
 namespace {
 
@@ -35,9 +35,10 @@ int main() {
   if (!audit_regressions::run()) return 1;
   const auto language =
       cursiv::createLanguage<smalltalk::SmalltalkCoreServices,
-                              smalltalk::SmalltalkSharedCoreServices,
-                              smalltalk::install_core_module>();
-  if (!amber_script_cases::run(language)) return fail("Amber script followup failed");
+                             smalltalk::SmalltalkSharedCoreServices,
+                             smalltalk::install_core_module>();
+  if (!amber_script_cases::run(language))
+    return fail("Amber script followup failed");
 
   std::vector<std::filesystem::path> files;
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
@@ -59,7 +60,7 @@ int main() {
     texts.push_back(read_file(path));
     const std::string& text = texts.back();
 
-    results.push_back(language.language.parser->parse(text));
+    results.push_back(language.language.parser->parse(text, cursiv::kNoCancel));
     const cursiv::ParseResult& result = results.back();
     if (result.cst().recovered())
       return fail(path.string() + ": does not parse");
@@ -93,8 +94,7 @@ int main() {
     return fail("temps-and-blocks.st: first statement is not an assignment");
   const auto& assign = *static_cast<const smalltalk::ast::Assignment*>(first);
   if (assign.name != "sum") return fail("temps-and-blocks.st: wrong lhs");
-  if (assign.value->type !=
-      &cursiv::kAstTypeTag<smalltalk::ast::NumberLiteral>)
+  if (assign.value->type != &cursiv::kAstTypeTag<smalltalk::ast::NumberLiteral>)
     return fail("temps-and-blocks.st: wrong rhs type");
   if (static_cast<const smalltalk::ast::NumberLiteral*>(assign.value)->value !=
       0.0)

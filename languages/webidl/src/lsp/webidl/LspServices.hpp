@@ -9,7 +9,7 @@
 namespace webidl {
 
 struct WebidlSharedServices : WebidlSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct WebidlServices final
     : cursiv::LspServicesFor<WebidlCoreServices, WebidlSharedServices> {

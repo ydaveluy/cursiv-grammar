@@ -7,13 +7,13 @@
 namespace tinyc {
 
 class TinycValidator final : public cursiv::DefaultCoreService {
-public:
+ public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkProgram(const ast::Program &, cursiv::ValidationAcceptor &) const;
-  void checkIdentifier(const ast::Ident &, cursiv::ValidationAcceptor &) const;
+  void checkProgram(const ast::Program&, cursiv::ValidationAcceptor&) const;
+  void checkIdentifier(const ast::Ident&, cursiv::ValidationAcceptor&) const;
 };
 
 struct TinycCoreServices;
-void register_validation_checks(TinycCoreServices &services);
+void register_validation_checks(TinycCoreServices& services);
 
-} // namespace tinyc
+}  // namespace tinyc

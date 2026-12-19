@@ -3,16 +3,17 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
+
 #include "cursiv/services/CoreLanguage.hpp"
 #include "solidity/CoreServices.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
     &cursiv::registerLanguage<solidity::SolidityCoreServices,
-                           solidity::SoliditySharedCoreServices,
-                           solidity::install_core_module>;
+                              solidity::SoliditySharedCoreServices,
+                              solidity::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<solidity::SoliditySharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<solidity::SoliditySharedCoreServices>(argc, argv,
+                                                              kRegister);
 }

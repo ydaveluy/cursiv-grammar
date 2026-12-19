@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "odin/CoreServices.hpp"
-#include "odin/validation/OdinValidator.hpp"
 #include "odin/generated/Odin/Module.hpp"
+#include "odin/validation/OdinValidator.hpp"
 
 namespace odin {
 

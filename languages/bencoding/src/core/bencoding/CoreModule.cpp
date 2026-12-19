@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "bencoding/CoreServices.hpp"
-#include "bencoding/validation/BencodingValidator.hpp"
 #include "bencoding/generated/Bencoding/Module.hpp"
+#include "bencoding/validation/BencodingValidator.hpp"
 
 namespace bencoding {
 

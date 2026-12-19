@@ -9,7 +9,7 @@
 namespace lolcode {
 
 struct LolcodeSharedServices : LolcodeSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                               cursiv::SharedLspServices {};
 
 struct LolcodeServices final
     : cursiv::LspServicesFor<LolcodeCoreServices, LolcodeSharedServices> {

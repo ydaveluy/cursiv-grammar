@@ -5,7 +5,6 @@
 #include "ruleworks/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      ruleworks::RuleworksSharedServices>(
+  return cursiv::runLanguageServerMain<ruleworks::RuleworksSharedServices>(
       argc, argv, "ruleworks-lsp", &ruleworks::register_lsp_services);
 }

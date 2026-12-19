@@ -63,7 +63,7 @@ void every_example_parses_clean(const Language& language) {
     }
 
     const cursiv::ParseResult result =
-        language.language.parser->parse(text);
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) {
       fail(path + ": does not parse clean");
       continue;
@@ -82,16 +82,18 @@ void every_example_parses_clean(const Language& language) {
 // terminator, read back field by field.
 template <class Language>
 void hello_reads_back(const Language& language) {
-  const std::string text = read(std::filesystem::path(CURSIV_EXAMPLE_DIR) /
-                                "hello.sno");
-  cursiv::ParseResult result = language.language.parser->parse(text);
+  const std::string text =
+      read(std::filesystem::path(CURSIV_EXAMPLE_DIR) / "hello.sno");
+  cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   snobol::ast::Program* program = as<snobol::ast::Program>(result.value);
   if (program == nullptr || program->lines.size() != 2) {
     fail("hello.sno: unexpected shape");
     return;
   }
 
-  snobol::ast::Statement* assign = as<snobol::ast::Statement>(program->lines[0]);
+  snobol::ast::Statement* assign =
+      as<snobol::ast::Statement>(program->lines[0]);
   if (assign == nullptr || assign->subject == nullptr ||
       assign->subject->name != "OUTPUT" || assign->replacement.size() != 1) {
     fail("hello.sno: the assignment does not read back");
@@ -110,9 +112,10 @@ void hello_reads_back(const Language& language) {
 // END, each read back.
 template <class Language>
 void example2_reads_back(const Language& language) {
-  const std::string text = read(std::filesystem::path(CURSIV_EXAMPLE_DIR) /
-                                "example2.sno");
-  cursiv::ParseResult result = language.language.parser->parse(text);
+  const std::string text =
+      read(std::filesystem::path(CURSIV_EXAMPLE_DIR) / "example2.sno");
+  cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   snobol::ast::Program* program = as<snobol::ast::Program>(result.value);
   if (program == nullptr) {
     fail("example2.sno: no Program");
@@ -142,8 +145,7 @@ void example2_reads_back(const Language& language) {
   bool sawToEnd = false;
   for (snobol::ast::Line* line : program->lines) {
     snobol::ast::Statement* stmt = as<snobol::ast::Statement>(line);
-    if (stmt != nullptr && stmt->transfer != nullptr &&
-        stmt->transfer->toEnd) {
+    if (stmt != nullptr && stmt->transfer != nullptr && stmt->transfer->toEnd) {
       sawToEnd = true;
     }
   }
@@ -157,7 +159,8 @@ template <class Language>
 void pow_binds_tighter_than_plus(const Language& language) {
   const std::string text =
       read(std::filesystem::path(CURSIV_TEST_DIR) / "features.sno");
-  cursiv::ParseResult result = language.language.parser->parse(text);
+  cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   snobol::ast::Program* program = as<snobol::ast::Program>(result.value);
   if (program == nullptr) {
     fail("features.sno: no Program");
@@ -177,7 +180,8 @@ void pow_binds_tighter_than_plus(const Language& language) {
     fail("features.sno: P = N ^ M + 1 does not read back");
     return;
   }
-  snobol::ast::BinaryExpr* plus = as<snobol::ast::BinaryExpr>(p->replacement[0]);
+  snobol::ast::BinaryExpr* plus =
+      as<snobol::ast::BinaryExpr>(p->replacement[0]);
   snobol::ast::BinaryExpr* pow =
       plus != nullptr ? as<snobol::ast::BinaryExpr>(plus->left) : nullptr;
   if (plus == nullptr || plus->op != snobol::ast::Operator::add ||
@@ -189,9 +193,9 @@ void pow_binds_tighter_than_plus(const Language& language) {
 
 int main() {
   if (!audit_regressions::run()) return 1;
-  const auto language = cursiv::createLanguage<
-      snobol::SnobolCoreServices, snobol::SnobolSharedCoreServices,
-      snobol::install_core_module>();
+  const auto language = cursiv::createLanguage<snobol::SnobolCoreServices,
+                                               snobol::SnobolSharedCoreServices,
+                                               snobol::install_core_module>();
   every_example_parses_clean(language);
   hello_reads_back(language);
   example2_reads_back(language);

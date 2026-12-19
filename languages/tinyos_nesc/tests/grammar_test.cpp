@@ -11,9 +11,9 @@
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
+#include "native_followup_cases.hpp"
 #include "tinyosnesc/CoreServices.hpp"
 #include "tinyosnesc/ast.hpp"
-#include "native_followup_cases.hpp"
 
 namespace {
 
@@ -48,17 +48,20 @@ const char* const kFixtures[] = {
 
 int main() {
   if (!audit_regressions::run()) return 1;
-  const auto language = cursiv::createLanguage<
-      tinyosnesc::TinyosNescCoreServices, tinyosnesc::TinyosNescSharedCoreServices,
-      tinyosnesc::install_core_module>();
-  if (!tinyosnesc_native_followup::run(language)) return fail("native followup syntax/AST/validation failed");
+  const auto language =
+      cursiv::createLanguage<tinyosnesc::TinyosNescCoreServices,
+                             tinyosnesc::TinyosNescSharedCoreServices,
+                             tinyosnesc::install_core_module>();
+  if (!tinyosnesc_native_followup::run(language))
+    return fail("native followup syntax/AST/validation failed");
 
   for (const char* const name : kCleanExamples) {
     const std::string path = std::string(CURSIV_EXAMPLE_DIR) + "/" + name;
     const std::string text = read_file(path);
     if (text.empty()) return fail(std::string(name) + ": empty or unreadable");
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(std::string(name) + ": does not parse clean");
     if (!result.diagnostics.empty())
@@ -78,7 +81,8 @@ int main() {
     const std::string text = read_file(path);
     if (text.empty()) return fail(std::string(name) + ": empty or unreadable");
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(std::string(name) + ": does not parse clean");
     if (!result.diagnostics.empty())
@@ -89,9 +93,12 @@ int main() {
   // one event body's `call` statement.
   const std::string blinkText =
       read_file(std::string(CURSIV_EXAMPLE_DIR) + "/Blink/BlinkC.nc");
-  const cursiv::ParseResult result = language.language.parser->parse(blinkText);
-  const auto& doc = *static_cast<const tinyosnesc::ast::Document*>(result.value);
-  if (doc.components.size() != 1) return fail("BlinkC.nc: expected one component");
+  const cursiv::ParseResult result =
+      language.language.parser->parse(blinkText, cursiv::kNoCancel);
+  const auto& doc =
+      *static_cast<const tinyosnesc::ast::Document*>(result.value);
+  if (doc.components.size() != 1)
+    return fail("BlinkC.nc: expected one component");
 
   const tinyosnesc::ast::Component* const component = doc.components[0];
   if (component == nullptr ||
@@ -113,8 +120,7 @@ int main() {
 
   bool foundCall = false;
   for (const tinyosnesc::ast::Stat* const stat : module.body) {
-    if (stat->type != &cursiv::kAstTypeTag<tinyosnesc::ast::FuncStat>)
-      continue;
+    if (stat->type != &cursiv::kAstTypeTag<tinyosnesc::ast::FuncStat>) continue;
     const auto& func = *static_cast<const tinyosnesc::ast::FuncStat*>(stat);
     for (const tinyosnesc::ast::Stat* const inner : func.body) {
       if (inner->type != &cursiv::kAstTypeTag<tinyosnesc::ast::CallStat>)
@@ -134,7 +140,8 @@ int main() {
     namespace ast = tinyosnesc::ast;
     const std::string text =
         read_file(std::string(CURSIV_TEST_DIR) + "/fixtures/features.nc");
-    const cursiv::ParseResult r = language.language.parser->parse(text);
+    const cursiv::ParseResult r =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (r.cst().recovered() || !r.diagnostics.empty())
       return fail("features.nc: does not parse clean");
     const auto& doc = *static_cast<const ast::Document*>(r.value);
@@ -196,7 +203,8 @@ int main() {
     namespace ast = tinyosnesc::ast;
     const std::string text =
         read_file(std::string(CURSIV_TEST_DIR) + "/fixtures/braces.nc");
-    const cursiv::ParseResult r = language.language.parser->parse(text);
+    const cursiv::ParseResult r =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (r.cst().recovered() || !r.diagnostics.empty())
       return fail("braces.nc: does not parse clean");
     const auto& doc = *static_cast<const ast::Document*>(r.value);
@@ -210,8 +218,7 @@ int main() {
         loops.body[0]->type != &cursiv::kAstTypeTag<ast::AtomicStat>)
       return fail("braces.nc: loops is not one AtomicStat");
     const auto& atomic = *static_cast<const ast::AtomicStat*>(loops.body[0]);
-    if (atomic.body.size() != 1)
-      return fail("braces.nc: atomic lost its body");
+    if (atomic.body.size() != 1) return fail("braces.nc: atomic lost its body");
     if (mod.body[2]->type != &cursiv::kAstTypeTag<ast::FuncStat>)
       return fail("braces.nc: helper is not a FuncStat");
     const auto& deref = *static_cast<const ast::FuncStat*>(mod.body[3]);

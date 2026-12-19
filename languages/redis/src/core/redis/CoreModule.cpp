@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "redis/CoreServices.hpp"
-#include "redis/validation/RedisValidator.hpp"
 #include "redis/generated/Redis/Module.hpp"
+#include "redis/validation/RedisValidator.hpp"
 
 namespace redis {
 

@@ -5,7 +5,6 @@
 #include "rexx/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      rexx::RexxSharedServices>(
+  return cursiv::runLanguageServerMain<rexx::RexxSharedServices>(
       argc, argv, "rexx-lsp", &rexx::register_lsp_services);
 }

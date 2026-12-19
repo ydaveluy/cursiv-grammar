@@ -16,10 +16,10 @@ struct Expr : cursiv::Extends<cursiv::AstNode> {};
 
 struct Aspect : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  Expr *value;
+  Expr* value;
 };
 struct GroupedExpr : cursiv::Extends<Expr> {
-  Expr *value;
+  Expr* value;
 };
 
 // One writer name, one payload: a discriminant, a parameter, a generic
@@ -43,7 +43,7 @@ struct Params : cursiv::Extends<cursiv::AstNode> {
 // A record component, mixed with representation clauses in a component
 // list -- kept apart from Param so that list can hold one Decl vector.
 struct ComponentDecl : cursiv::Extends<Decl> {
-  vector<Aspect *> aspects;
+  vector<Aspect*> aspects;
   vector<string_view> names;
   boolean aliased_;
   Expr* type;
@@ -117,7 +117,7 @@ struct SubtypeIndication : cursiv::Extends<Expr> {
   boolean nullExclusion;
   string_view mark;
   Expr* constraint;  // RangeExpr, DigitsConstraint, DeltaConstraint,
-                      // IndexConstraint, DiscriminantConstraint or null
+                     // IndexConstraint, DiscriminantConstraint or null
 };
 
 struct DigitsConstraint : cursiv::Extends<Expr> {
@@ -334,7 +334,7 @@ struct FormalDerivedDef : cursiv::Extends<Expr> {
 
 struct TypeDecl : cursiv::Extends<Decl> {
   boolean unknownDiscriminants;
-  vector<Aspect *> aspects;
+  vector<Aspect*> aspects;
   string_view name;
   Params* discriminants;
   Expr* def;
@@ -348,7 +348,7 @@ struct TypeDecl : cursiv::Extends<Decl> {
 
 struct ObjectDecl : cursiv::Extends<Decl> {
   boolean nullExclusion;
-  vector<Aspect *> aspects;
+  vector<Aspect*> aspects;
   vector<string_view> names;
   string_view mode;  // formal object declarations only
   boolean aliased_;
@@ -358,16 +358,16 @@ struct ObjectDecl : cursiv::Extends<Decl> {
 };
 
 struct ExceptionDecl : cursiv::Extends<Decl> {
-  vector<Aspect *> aspects;
+  vector<Aspect*> aspects;
   vector<string_view> names;
 };
 
 struct RenameDecl : cursiv::Extends<Decl> {
   boolean nullExclusion;
-  vector<Aspect *> aspects;
+  vector<Aspect*> aspects;
   string_view name;
-  Expr* type;   // object/exception renaming's type mark or access definition
-  Expr* spec;   // a subprogram specification, passed through
+  Expr* type;  // object/exception renaming's type mark or access definition
+  Expr* spec;  // a subprogram specification, passed through
   Expr* target;
   boolean isException;
   boolean isPackage;
@@ -385,7 +385,7 @@ struct SubprogramSpec : cursiv::Extends<Expr> {
 };
 
 struct SubprogramDecl : cursiv::Extends<Decl> {
-  vector<Aspect *> aspects;
+  vector<Aspect*> aspects;
   Expr* spec;
   boolean abstract_;
   boolean isNullProc;
@@ -395,7 +395,7 @@ struct SubprogramDecl : cursiv::Extends<Decl> {
 struct StmtSeq;
 
 struct SubprogramBody : cursiv::Extends<Decl> {
-  vector<Aspect *> aspects;
+  vector<Aspect*> aspects;
   Expr* spec;
   vector<Decl*> decls;
   StmtSeq* body;
@@ -403,7 +403,7 @@ struct SubprogramBody : cursiv::Extends<Decl> {
 };
 
 struct PackageDecl : cursiv::Extends<Decl> {
-  vector<Aspect *> aspects;
+  vector<Aspect*> aspects;
   string_view name;
   vector<Decl*> visible;
   vector<Decl*> private_;
@@ -411,7 +411,7 @@ struct PackageDecl : cursiv::Extends<Decl> {
 };
 
 struct PackageBody : cursiv::Extends<Decl> {
-  vector<Aspect *> aspects;
+  vector<Aspect*> aspects;
   string_view name;
   vector<Decl*> decls;
   StmtSeq* body;
@@ -419,14 +419,14 @@ struct PackageBody : cursiv::Extends<Decl> {
 };
 
 struct GenericDecl : cursiv::Extends<Decl> {
-  vector<Aspect *> aspects;
+  vector<Aspect*> aspects;
   vector<Decl*> formals;
   Expr* subprogSpec;
   Decl* packageSpec;
 };
 
 struct GenericFormalSubprogram : cursiv::Extends<Decl> {
-  vector<Aspect *> aspects;
+  vector<Aspect*> aspects;
   Expr* spec;
   Expr* default_;
   boolean isBox;
@@ -435,7 +435,7 @@ struct GenericFormalSubprogram : cursiv::Extends<Decl> {
 
 struct GenericFormalPackage : cursiv::Extends<Decl> {
   boolean othersBox;
-  vector<Aspect *> aspects;
+  vector<Aspect*> aspects;
   string_view name;
   string_view instantiated;
   vector<Choice*> actuals;
@@ -445,7 +445,7 @@ struct GenericFormalPackage : cursiv::Extends<Decl> {
 struct GenericInstantiation : cursiv::Extends<Decl> {
   boolean overriding_;
   boolean notOverriding;
-  vector<Aspect *> aspects;
+  vector<Aspect*> aspects;
   string_view kind;  // "package"/"procedure"/"function"
   string_view name;
   string_view generic;
@@ -485,7 +485,7 @@ struct AspectClause : cursiv::Extends<Decl> {
 struct EntryDecl : cursiv::Extends<Decl> {
   boolean overriding_;
   boolean notOverriding;
-  vector<Aspect *> aspects;
+  vector<Aspect*> aspects;
   string_view name;
   Expr* familyRange;
   Params* params;
@@ -503,7 +503,7 @@ struct EntryBody : cursiv::Extends<Decl> {
 
 struct TaskSpec : cursiv::Extends<Decl> {
   string_view endName;
-  vector<Aspect *> aspects;
+  vector<Aspect*> aspects;
   string_view name;
   boolean isType;
   Params* discriminants;
@@ -514,7 +514,7 @@ struct TaskSpec : cursiv::Extends<Decl> {
 };
 
 struct TaskBody : cursiv::Extends<Decl> {
-  vector<Aspect *> aspects;
+  vector<Aspect*> aspects;
   string_view name;
   vector<Decl*> decls;
   StmtSeq* body;
@@ -523,7 +523,7 @@ struct TaskBody : cursiv::Extends<Decl> {
 
 struct ProtectedSpec : cursiv::Extends<Decl> {
   string_view endName;
-  vector<Aspect *> aspects;
+  vector<Aspect*> aspects;
   string_view name;
   boolean isType;
   Params* discriminants;
@@ -534,13 +534,13 @@ struct ProtectedSpec : cursiv::Extends<Decl> {
 
 struct ProtectedBody : cursiv::Extends<Decl> {
   string_view endName;
-  vector<Aspect *> aspects;
+  vector<Aspect*> aspects;
   string_view name;
   vector<Decl*> items;
 };
 
 struct BodyStub : cursiv::Extends<Decl> {
-  vector<Aspect *> aspects;
+  vector<Aspect*> aspects;
   Expr* spec;  // subprogram spec, null for package/task/protected stubs
   string_view name;
 };
@@ -689,7 +689,8 @@ struct SelectStmt : cursiv::Extends<Stmt> {
   boolean isConditional;
   boolean isAsynchronous;
   vector<CondBlock*> alts;
-  vector<Stmt*> elseBody;  // ELSE body, or the abortable statements of THEN ABORT
+  vector<Stmt*>
+      elseBody;  // ELSE body, or the abortable statements of THEN ABORT
 };
 
 struct TerminateStmt : cursiv::Extends<Stmt> {};

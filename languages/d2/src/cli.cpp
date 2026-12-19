@@ -3,16 +3,15 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
+
 #include "cursiv/services/CoreLanguage.hpp"
 #include "d2/CoreServices.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
-    &cursiv::registerLanguage<d2::D2CoreServices,
-                           d2::D2SharedCoreServices,
-                           d2::install_core_module>;
+    &cursiv::registerLanguage<d2::D2CoreServices, d2::D2SharedCoreServices,
+                              d2::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<d2::D2SharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<d2::D2SharedCoreServices>(argc, argv, kRegister);
 }

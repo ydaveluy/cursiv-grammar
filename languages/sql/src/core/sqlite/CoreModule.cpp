@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "sqlite/CoreServices.hpp"
-#include "sqlite/validation/SqliteValidator.hpp"
 #include "sqlite/generated/Sqlite/Module.hpp"
+#include "sqlite/validation/SqliteValidator.hpp"
 
 namespace sqlite {
 

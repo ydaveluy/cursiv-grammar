@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "fol/CoreServices.hpp"
-#include "fol/validation/FolValidator.hpp"
 #include "fol/generated/Fol/Module.hpp"
+#include "fol/validation/FolValidator.hpp"
 
 namespace fol {
 

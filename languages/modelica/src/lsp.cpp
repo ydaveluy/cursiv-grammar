@@ -5,7 +5,6 @@
 #include "modelica/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      modelica::ModelicaSharedServices>(
+  return cursiv::runLanguageServerMain<modelica::ModelicaSharedServices>(
       argc, argv, "modelica-lsp", &modelica::register_lsp_services);
 }

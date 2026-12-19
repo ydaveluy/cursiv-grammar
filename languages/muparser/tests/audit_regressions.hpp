@@ -2,6 +2,8 @@
 
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/Document.hpp"
@@ -11,12 +13,12 @@ inline void muparser_regressions() {
   namespace ast = muparser::ast;
   const auto language =
       cursiv::createLanguage<muparser::MuparserCoreServices,
-                              muparser::MuparserSharedCoreServices,
-                              muparser::install_core_module>();
+                             muparser::MuparserSharedCoreServices,
+                             muparser::install_core_module>();
   const auto& services = language.language;
   {
     const std::string source = "+2^-3";
-    const auto result = services.parser->parse(source);
+    const auto result = services.parser->parse(source, cursiv::kNoCancel);
     const auto* root = cursiv::ast_cast<ast::Program>(result.value);
     CHECK(result.accepted && !result.cst().recovered() &&
           result.diagnostics.empty());
@@ -41,7 +43,7 @@ inline void muparser_regressions() {
     CHECK(result.nodes().size() == 6);
   }
   {
-    const auto result = services.parser->parse("1==2<3");
+    const auto result = services.parser->parse("1==2<3", cursiv::kNoCancel);
     const auto* root = cursiv::ast_cast<ast::Program>(result.value);
     const auto* outer = root && root->exprs.size() == 1
                             ? cursiv::ast_cast<ast::BinaryExpr>(root->exprs[0])
@@ -52,7 +54,8 @@ inline void muparser_regressions() {
           outer->op == ast::Operator::lt && inner->op == ast::Operator::eq);
   }
   {
-    const auto result = services.parser->parse("1e3,atan2(1,2),custom0()");
+    const auto result =
+        services.parser->parse("1e3,atan2(1,2),custom0()", cursiv::kNoCancel);
     const auto* root = cursiv::ast_cast<ast::Program>(result.value);
     CHECK(result.accepted && !result.cst().recovered() &&
           result.diagnostics.empty());
@@ -71,19 +74,22 @@ inline void muparser_regressions() {
     cursiv::Document document(
         cursiv::TextDocument::create("memory:rnd", "muparser", 0, "rnd()"));
     document.language = &services;
-    document.parseResult = services.parser->parse("rnd()");
+    document.parseResult = services.parser->parse("rnd()", cursiv::kNoCancel);
     std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(document, diagnostics);
+    services.documentValidator->validateDocument(document, diagnostics,
+                                                 cursiv::kNoCancel);
     CHECK(document.parseResult.accepted &&
           !document.parseResult.cst().recovered() && diagnostics.empty());
   }
-  for (const auto source : {"sin(1,2)", "atan2(1)", "min()", "rnd(1)", "1+x=3"}) {
+  for (const auto source :
+       {"sin(1,2)", "atan2(1)", "min()", "rnd(1)", "1+x=3"}) {
     cursiv::Document document(
         cursiv::TextDocument::create("memory:muparser", "muparser", 0, source));
     document.language = &services;
-    document.parseResult = services.parser->parse(source);
+    document.parseResult = services.parser->parse(source, cursiv::kNoCancel);
     std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(document, diagnostics);
+    services.documentValidator->validateDocument(document, diagnostics,
+                                                 cursiv::kNoCancel);
     CHECK(document.parseResult.accepted &&
           !document.parseResult.cst().recovered() &&
           document.parseResult.diagnostics.empty());

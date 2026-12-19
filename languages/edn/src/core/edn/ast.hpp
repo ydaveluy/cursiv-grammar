@@ -15,7 +15,7 @@ namespace edn::ast {
 // scalar enough to sit inline in Val instead.
 struct Value : cursiv::Extends<cursiv::AstNode> {};
 
-using Val = std::variant<std::monostate, bool, std::string, Value *>;
+using Val = std::variant<std::monostate, bool, std::string, Value*>;
 
 // Raw text, N/M suffix included: an integer or a bigdecimal both overflow
 // int64/double, so the digits are kept as written and never converted.
@@ -36,13 +36,13 @@ struct Symbol : cursiv::Extends<Value> {
 struct Discard;
 
 struct Tag : cursiv::Extends<Value> {
-  vector<Discard *> discards;
+  vector<Discard*> discards;
   string_view name;
   Val value;
 };
 
 struct Discard : cursiv::Extends<Value> {
-  vector<Discard *> discards;
+  vector<Discard*> discards;
   Val value;
 };
 
@@ -64,19 +64,19 @@ struct Set : cursiv::Extends<Value> {
 
 // A map pair is a node of its own so a key and its value are one CST span.
 struct Entry : cursiv::Extends<cursiv::AstNode> {
-  vector<Discard *> discards;
+  vector<Discard*> discards;
   Val key;
   Val value;
 };
 
 struct Map : cursiv::Extends<Value> {
   optional<string_view> namespace_;
-  vector<Discard *> discards;
-  vector<Entry *> entries;
+  vector<Discard*> discards;
+  vector<Entry*> entries;
 };
 
 struct Program : cursiv::Extends<cursiv::AstNode> {
   vector<Val> values;
 };
 
-} // namespace edn::ast
+}  // namespace edn::ast

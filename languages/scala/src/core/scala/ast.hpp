@@ -10,7 +10,8 @@ namespace scala::ast {
 struct Type : cursiv::Extends<cursiv::AstNode> {};
 struct Expr : cursiv::Extends<cursiv::AstNode> {};
 struct Pattern : cursiv::Extends<cursiv::AstNode> {};
-struct Item : cursiv::Extends<cursiv::AstNode> {};  // a top/template/block statement
+struct Item : cursiv::Extends<cursiv::AstNode> {
+};  // a top/template/block statement
 
 // A bare expression used as a statement (`blockStat`'s/`templateStat`'s
 // trailing `expr`/`expr1` alternative) -- `Expr` is not itself an `Item`,
@@ -53,18 +54,18 @@ struct StringLit : cursiv::Extends<Expr> {
 };
 struct InterpolationPart : cursiv::Extends<cursiv::AstNode> {
   string_view text;
-  Expr *expression;
-  Pattern *pattern;
+  Expr* expression;
+  Pattern* pattern;
 };
 struct InterpolatedString : cursiv::Extends<Expr> {
   string_view prefix;
   boolean multiline;
-  vector<InterpolationPart *> parts;
+  vector<InterpolationPart*> parts;
 };
 struct InterpolatedPattern : cursiv::Extends<Pattern> {
   string_view prefix;
   boolean multiline;
-  vector<InterpolationPart *> parts;
+  vector<InterpolationPart*> parts;
 };
 struct SymbolLit : cursiv::Extends<Expr> {
   string_view text;
@@ -476,8 +477,8 @@ struct DefDef : cursiv::Extends<Item> {
   vector<Param*> implicitParams;
   Type* returnType;
   boolean isMacro;  // `= macro expr`
-  Expr* value;   // `= expr`
-  Block* body;   // `{ block }`
+  Expr* value;      // `= expr`
+  Block* body;      // `{ block }`
 };
 
 // `def this(...) = ...` / `{ ... }` -- a secondary constructor.

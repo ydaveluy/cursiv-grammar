@@ -14,8 +14,8 @@
 namespace audit_regressions {
 inline bool run() {
   auto language = cursiv::createLanguage<sici::SiciCoreServices,
-                                          sici::SiciSharedCoreServices,
-                                          sici::install_core_module>();
+                                         sici::SiciSharedCoreServices,
+                                         sici::install_core_module>();
   bool ok = true;
   const auto check = [&](bool value, const char* message) {
     if (!value) {
@@ -35,7 +35,8 @@ inline bool run() {
     cursiv::Document document(
         cursiv::TextDocument::create("memory:sici", "sici", 0, source));
     document.language = &language.language;
-    document.parseResult = language.language.parser->parse(source);
+    document.parseResult =
+        language.language.parser->parse(source, cursiv::kNoCancel);
     const auto& result = document.parseResult;
     const auto* s = cursiv::ast_cast<sici::ast::Sici>(result.value);
     check(result.accepted && !result.cst().recovered() &&
@@ -73,8 +74,8 @@ inline bool run() {
                 s->item->enumeration->supplement == "+",
             "supplement without volume");
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document,
-                                                          diagnostics);
+    language.language.documentValidator->validateDocument(document, diagnostics,
+                                                          cursiv::kNoCancel);
     check(diagnostics.empty(), "valid segments have no runtime errors");
   }
   for (const std::string source :
@@ -86,14 +87,15 @@ inline bool run() {
     cursiv::Document document(
         cursiv::TextDocument::create("memory:sici-invalid", "sici", 0, source));
     document.language = &language.language;
-    document.parseResult = language.language.parser->parse(source);
+    document.parseResult =
+        language.language.parser->parse(source, cursiv::kNoCancel);
     check(document.parseResult.accepted &&
               !document.parseResult.cst().recovered() &&
               document.parseResult.diagnostics.empty(),
           "semantic controls remain parseable");
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document,
-                                                          diagnostics);
+    language.language.documentValidator->validateDocument(document, diagnostics,
+                                                          cursiv::kNoCancel);
     check(!diagnostics.empty(), "semantic controls have runtime diagnostics");
   }
   return ok;

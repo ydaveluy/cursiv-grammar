@@ -2,14 +2,14 @@
 // the editor services. To add an editor service, declare it here.
 #pragma once
 
+#include "cookie/CoreServices.hpp"
 #include "cursiv/services/LspServicesFor.hpp"
 #include "cursiv/services/SharedLspServices.hpp"
-#include "cookie/CoreServices.hpp"
 
 namespace cookie {
 
 struct CookieSharedServices : CookieSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct CookieServices final
     : cursiv::LspServicesFor<CookieCoreServices, CookieSharedServices> {

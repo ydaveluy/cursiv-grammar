@@ -3,16 +3,16 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
+
 #include "cursiv/services/CoreLanguage.hpp"
 #include "sieve/CoreServices.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
     &cursiv::registerLanguage<sieve::SieveCoreServices,
-                           sieve::SieveSharedCoreServices,
-                           sieve::install_core_module>;
+                              sieve::SieveSharedCoreServices,
+                              sieve::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<sieve::SieveSharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<sieve::SieveSharedCoreServices>(argc, argv, kRegister);
 }

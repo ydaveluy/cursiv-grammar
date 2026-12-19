@@ -9,7 +9,7 @@
 namespace rfc822 {
 
 struct Rfc822SharedServices : Rfc822SharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct Rfc822Services final
     : cursiv::LspServicesFor<Rfc822CoreServices, Rfc822SharedServices> {

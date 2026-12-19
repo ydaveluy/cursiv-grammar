@@ -36,10 +36,8 @@ void PostalcodeValidator::checkNoExcludedLetters(
 void register_validation_checks(PostalcodeCoreServices& services) {
   using V = PostalcodeValidator;
   services.validator = std::make_unique<const V>(services);
-  const V& validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-          &V::checkNoExcludedLetters>(validator)});
+  services.validationRegistry->registerChecks<&V::checkNoExcludedLetters>(
+      *services.validator);
 }
 
 }  // namespace postalcode

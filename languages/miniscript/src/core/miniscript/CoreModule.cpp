@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "miniscript/CoreServices.hpp"
-#include "miniscript/validation/MiniscriptValidator.hpp"
 #include "miniscript/generated/Miniscript/Module.hpp"
+#include "miniscript/validation/MiniscriptValidator.hpp"
 
 namespace miniscript {
 

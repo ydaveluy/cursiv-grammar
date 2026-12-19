@@ -38,17 +38,19 @@ const T* as(const cursiv::AstNode* node) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      fusiontables::FusionTablesCoreServices,
-      fusiontables::FusionTablesSharedCoreServices,
-      fusiontables::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<fusiontables::FusionTablesCoreServices,
+                             fusiontables::FusionTablesSharedCoreServices,
+                             fusiontables::install_core_module>();
   const cursiv::Parser& parser = *language.language.parser;
 
   {
-    const std::string source = "INSERT INTO T (X) VALUES (" + std::string(400, '9') + ");";
-    const auto overflow = parser.parse(source);
+    const std::string source =
+        "INSERT INTO T (X) VALUES (" + std::string(400, '9') + ");";
+    const auto overflow = parser.parse(source, cursiv::kNoCancel);
     if (overflow.diagnostics.empty())
-      return fail("an overflowing numeric literal must not silently become zero");
+      return fail(
+          "an overflowing numeric literal must not silently become zero");
   }
 
   const char* const docs[] = {
@@ -62,7 +64,7 @@ int main() {
   cursiv::ParseResult results[std::size(docs)];
   for (std::size_t i = 0; i < std::size(docs); ++i) {
     if (texts[i].empty()) return fail("a document is not readable");
-    results[i] = parser.parse(texts[i]);
+    results[i] = parser.parse(texts[i], cursiv::kNoCancel);
     if (results[i].cst().recovered())
       return fail("a document does not parse clean");
     if (!results[i].diagnostics.empty())
@@ -150,9 +152,12 @@ int main() {
       return fail("select[4]: BETWEEN did not read back");
 
     constexpr ast::TextOp kOps[] = {
-        ast::TextOp::StartsWith,           ast::TextOp::EndsWith,
-        ast::TextOp::ContainsIgnoringCase, ast::TextOp::DoesNotContain,
-        ast::TextOp::NotEqualTo,           ast::TextOp::Matches,
+        ast::TextOp::StartsWith,
+        ast::TextOp::EndsWith,
+        ast::TextOp::ContainsIgnoringCase,
+        ast::TextOp::DoesNotContain,
+        ast::TextOp::NotEqualTo,
+        ast::TextOp::Matches,
         ast::TextOp::Like,
     };
     for (std::size_t i = 0; i < std::size(kOps); ++i) {
@@ -249,12 +254,14 @@ int main() {
         ins6->columns[0] != "col-a" || ins6->columns[1] != "col-b" ||
         as<ast::NumberLit>(ins6->values[0])->value != -3.5 ||
         as<ast::NumberLit>(ins6->values[1])->value != 42.0)
-      return fail("dml[6]: dashed identifiers/signed numbers did not read back");
+      return fail(
+          "dml[6]: dashed identifiers/signed numbers did not read back");
   }
 
   // A statement missing its result column list must not parse clean.
   {
-    const cursiv::ParseResult result = parser.parse("SELECT FROM Cities;");
+    const cursiv::ParseResult result =
+        parser.parse("SELECT FROM Cities;", cursiv::kNoCancel);
     if (!result.cst().recovered() && result.diagnostics.empty())
       return fail("a select with no columns was accepted as clean");
   }
@@ -262,12 +269,13 @@ int main() {
   // A block comment never closed runs to the end of the text, as the
   // reference's `('*/' | EOF)` reads it.
   {
-    const cursiv::ParseResult result =
-        parser.parse("SELECT * FROM Cities; /* unterminated");
+    const cursiv::ParseResult result = parser.parse(
+        "SELECT * FROM Cities; /* unterminated", cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty())
       return fail("an unterminated block comment did not close at the end");
   }
 
-  std::puts("fusiontables: every document parses, field values read back correctly");
+  std::puts(
+      "fusiontables: every document parses, field values read back correctly");
   return 0;
 }

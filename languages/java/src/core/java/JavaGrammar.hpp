@@ -22,10 +22,11 @@ struct Java : cursiv::GrammarSpec {
       kw<"continue"> | kw<"default"> | kw<"do"> | kw<"double"> | kw<"else"> |
       kw<"enum"> | kw<"extends"> | kw<"final"> | kw<"finally"> | kw<"float"> |
       kw<"for"> | kw<"goto"> | kw<"if"> | kw<"implements"> | kw<"import"> |
-      kw<"instanceof"> | kw<"int"> | kw<"interface"> | kw<"long"> | kw<"native"> |
-      kw<"new"> | kw<"package"> | kw<"private"> | kw<"protected"> | kw<"public"> |
-      kw<"return"> | kw<"short"> | kw<"static"> | kw<"strictfp"> | kw<"super"> |
-      kw<"switch"> | kw<"synchronized"> | kw<"this"> | kw<"throw"> | kw<"throws"> |
+      kw<"instanceof"> | kw<"int"> | kw<"interface"> | kw<"long"> |
+      kw<"native"> | kw<"new"> | kw<"package"> | kw<"private"> |
+      kw<"protected"> | kw<"public"> | kw<"return"> | kw<"short"> |
+      kw<"static"> | kw<"strictfp"> | kw<"super"> | kw<"switch"> |
+      kw<"synchronized"> | kw<"this"> | kw<"throw"> | kw<"throws"> |
       kw<"transient"> | kw<"try"> | kw<"void"> | kw<"volatile"> | kw<"while"> |
       kw<"_"> | kw<"true"> | kw<"false"> | kw<"null">;
 
@@ -33,7 +34,8 @@ struct Java : cursiv::GrammarSpec {
   struct LINE_COMMENT : terminal<lit<"//"> + many(cr<R"(^\r\n)">)> {};
   struct COMMENT : terminal<through(lit<"/*">, lit<"*/">)> {};
 
-  struct ID : terminal<!ReservedKeyword + JavaLetter + many(JavaLetterOrDigit)> {};
+  struct ID
+      : terminal<!ReservedKeyword + JavaLetter + many(JavaLetterOrDigit)> {};
 
   static constexpr auto Digits = d + option(many(d | lit<"_">) + d);
   static constexpr auto ExponentPart = cr<"eE"> + option(cr<"+-">) + Digits;
@@ -41,12 +43,14 @@ struct Java : cursiv::GrammarSpec {
   static constexpr auto HexDigits =
       HexDigit + option(many(HexDigit | lit<"_">) + HexDigit);
   // Unicode escapes are translated by the language's translator
-  // (`translate_unicode_escapes`) before lexing. An isolated UTF-16 surrogate keeps a lossless escaped spelling,
-  // because the engine reads UTF-8 scalars. No other Unicode escape is lexical.
+  // (`UnicodeEscapeTranslator`) before lexing. An isolated UTF-16 surrogate
+  // keeps a lossless escaped spelling, because the engine reads UTF-8 scalars.
+  // No other Unicode escape is lexical.
   static constexpr auto EscapeSeq =
-      lit<"\\"> + (cr<R"(bstnfr"'\\)"> |
-                   (option(option(cr<"0-3">) + cr<"0-7">) + cr<"0-7">) |
-                   (lit<"u"> + cr<"dD"> + cr<"89a-fA-F"> + repeat<2>(HexDigit)));
+      lit<"\\"> +
+      (cr<R"(bstnfr"'\\)"> |
+       (option(option(cr<"0-3">) + cr<"0-7">) + cr<"0-7">) |
+       (lit<"u"> + cr<"dD"> + cr<"89a-fA-F"> + repeat<2>(HexDigit)));
 
   struct DECIMAL_LITERAL
       : terminal<(lit<"0"> |
@@ -74,17 +78,18 @@ struct Java : cursiv::GrammarSpec {
                  cr<"pP"> + option(cr<"+-">) + Digits + option(cr<"fFdD">)> {};
   struct BOOL_LITERAL : terminal<kw<"true"> | kw<"false">> {};
   struct CHAR_LITERAL
-      : terminal<lit<"'"> +
-                 (EscapeSeq | cr<R"(\x00-\x09\x0b-\x0c\x0e-\x26\x28-\x5b\x5d-\uffff)">) +
-                 lit<"'">> {};
+      : terminal<
+            lit<"'"> +
+            (EscapeSeq |
+             cr<R"(\x00-\x09\x0b-\x0c\x0e-\x26\x28-\x5b\x5d-\uffff)">)+lit<"'">> {
+  };
   struct STRING_LITERAL
       : terminal<lit<"\""> + many(EscapeSeq | (!cr<R"("\\\r\n)"> + any)) +
                  lit<"\"">> {};
-  struct TEXT_BLOCK
-      : terminal<lit<"\"\"\""> + many(cr<R"( \t\f)">) + eol +
-                 many(EscapeSeq | (lit<"\\"> + eol) |
-                      (!lit<"\"\"\""> + cr<R"(^\\)">)) +
-                 lit<"\"\"\"">> {};
+  struct TEXT_BLOCK : terminal<lit<"\"\"\""> + many(cr<R"( \t\f)">) + eol +
+                               many(EscapeSeq | (lit<"\\"> + eol) |
+                                    (!lit<"\"\"\""> + cr<R"(^\\)">)) +
+                               lit<"\"\"\"">> {};
 
   static constexpr auto ModifierKw =
       kw<"public"> | kw<"protected"> | kw<"private"> | kw<"static"> |
@@ -199,15 +204,16 @@ struct Java : cursiv::GrammarSpec {
              kw<"var">> {};
 
   struct TypeIdentifier
-      : rule<!(kw<"permits"> | kw<"record"> | kw<"sealed"> | kw<"var"> | kw<"yield">) +
-             (ref<ID> | kw<"module"> | kw<"open"> | kw<"requires"> |
-             kw<"exports"> | kw<"opens"> | kw<"to"> | kw<"uses"> |
-             kw<"provides"> | kw<"when"> | kw<"with"> | kw<"transitive">)> {};
+      : rule<!(kw<"permits"> | kw<"record"> | kw<"sealed"> | kw<"var"> |
+               kw<"yield">)+(ref<ID> | kw<"module"> | kw<"open"> |
+                             kw<"requires"> | kw<"exports"> | kw<"opens"> |
+                             kw<"to"> | kw<"uses"> | kw<"provides"> |
+                             kw<"when"> | kw<"with"> | kw<"transitive">)> {};
 
   struct QualifiedName : rule<some(ref<Identifier>, lit<".">)> {};
   // Package-name segments may use a contextual type-restricted word.
-  struct ClassTypeIdentifier : rule<ref<TypeIdentifier> |
-      (ref<Identifier> + &lit<".">)> {};
+  struct ClassTypeIdentifier
+      : rule<ref<TypeIdentifier> | (ref<Identifier> + &lit<".">)> {};
 
   // -- annotations ----
 
@@ -238,7 +244,8 @@ struct Java : cursiv::GrammarSpec {
 
   struct EmptyArrayDimension
       : rule<create<ast::ArrayDimension>(
-            many(append<&ast::ArrayDimension::annotations>(ref<AnnotationUse>)) +
+            many(
+                append<&ast::ArrayDimension::annotations>(ref<AnnotationUse>)) +
             lit<"["> + lit<"]">)> {};
 
   // -- types ----
@@ -291,8 +298,7 @@ struct Java : cursiv::GrammarSpec {
                      ref<AnnotationUse>)) +
                  lit<"?"> +
                  option((kw<"extends"> |
-                         flag<&ast::WildcardTypeArg::superBound>(
-                             kw<"super">)) +
+                         flag<&ast::WildcardTypeArg::superBound>(kw<"super">)) +
                         assign<&ast::WildcardTypeArg::bound>(ref<TypeType>)))> {
   };
 
@@ -301,10 +307,12 @@ struct Java : cursiv::GrammarSpec {
             many(append<&ast::TypeParam::annotations>(ref<AnnotationUse>)) +
             assign<&ast::TypeParam::name>(ref<TypeIdentifier>) +
             option(kw<"extends"> +
-                   some(append<&ast::TypeParam::bounds>(ref<TypeType>), lit<"&">)))> {};
+                   some(append<&ast::TypeParam::bounds>(ref<TypeType>),
+                        lit<"&">)))> {};
 
   // -- patterns (instanceof, switch) ----
-  struct PatternBinding : rule<assign<&ast::VarDeclarator::name>(ref<Identifier>)> {};
+  struct PatternBinding
+      : rule<assign<&ast::VarDeclarator::name>(ref<Identifier>)> {};
 
   struct Pattern
       : rule<create<ast::RecordPattern>(
@@ -320,7 +328,8 @@ struct Java : cursiv::GrammarSpec {
                   assign<&ast::TypePattern::type>(ref<TypeType>)) +
                  many(append<&ast::TypePattern::annotations>(
                      ref<AnnotationUse>)) +
-                 append<&ast::TypePattern::declarators>(ref<PatternBinding>))> {};
+                 append<&ast::TypePattern::declarators>(ref<PatternBinding>))> {
+  };
 
   // -- literals ----
 
@@ -360,12 +369,12 @@ struct Java : cursiv::GrammarSpec {
                        lit<">">) +
                 assign<&ast::ExplicitGenericInvokeExpr::qualifiedMember>(
                     ref<Identifier>) +
-                option(flag<&ast::ExplicitGenericInvokeExpr::invoked>(
-                           lit<"(">) +
-                       many(append<&ast::ExplicitGenericInvokeExpr::args>(
-                                ref<Expression>),
-                            lit<",">) +
-                       lit<")">)))) |
+                option(
+                    flag<&ast::ExplicitGenericInvokeExpr::invoked>(lit<"(">) +
+                    many(append<&ast::ExplicitGenericInvokeExpr::args>(
+                             ref<Expression>),
+                         lit<",">) +
+                    lit<")">)))) |
              (assign<&ast::ExplicitGenericInvokeExpr::target>(kw<"this"> |
                                                               ref<Identifier>) +
               flag<&ast::ExplicitGenericInvokeExpr::invoked>(lit<"(">) +
@@ -408,85 +417,83 @@ struct Java : cursiv::GrammarSpec {
 
   struct PostfixExpr
       : rule<(ref<Primary> | (kw<"new"> + ref<Creator>)) +
-             many(nest<ast::IndexExpr, &ast::IndexExpr::array>(
-                      lit<"["> +
-                      assign<&ast::IndexExpr::index>(ref<Expression>) +
-                      lit<"]">) |
-                  nest<ast::CallExpr, &ast::CallExpr::callee>(
-                      lit<"("> +
-                      many(append<&ast::CallExpr::args>(ref<Expression>),
-                           lit<",">) +
-                      lit<")">) |
-                  nest<ast::MemberExpr, &ast::MemberExpr::object>(
-                      lit<"."> +
-                      option(lit<"<"> +
-                             many(append<&ast::MemberExpr::typeArguments>(
-                                      ref<TypeArgument>),
-                                  lit<",">) +
-                             lit<">">) +
-                      assign<&ast::MemberExpr::field>(
-                          ref<Identifier> | kw<"this"> | kw<"super">)) |
-                  nest<ast::NewObjectExpr, &ast::NewObjectExpr::outer>(
-                      lit<"."> + kw<"new"> +
-                      option(lit<"<"> +
-                             many(append<&ast::NewObjectExpr::typeArguments>(
-                                      ref<TypeArgument>),
-                                  lit<",">) +
-                             lit<">">) +
-                      assign<&ast::NewObjectExpr::type>(ref<CreatedName>) +
-                      lit<"("> +
-                      many(append<&ast::NewObjectExpr::args>(ref<Expression>),
-                           lit<",">) +
-                      lit<")"> +
-                      option(flag<&ast::NewObjectExpr::anonymousBody>(
-                                 lit<"{">) +
-                             many(append<&ast::NewObjectExpr::classBody>(
-                                      ref<ClassBodyDeclaration>) |
-                                  lit<";">) +
-                             lit<"}">)) |
-                  nest<ast::MethodRefExpr, &ast::MethodRefExpr::target>(
-                      lit<"::"> +
-                      option(lit<"<"> +
-                             many(append<&ast::MethodRefExpr::typeArguments>(
-                                      ref<TypeArgument>),
-                                  lit<",">) +
-                             lit<">">) +
-                      assign<&ast::MethodRefExpr::name>(ref<Identifier> |
-                                                        kw<"new">)) |
-                  nest<ast::PostfixExpr, &ast::PostfixExpr::operand>(
-                      assign<&ast::PostfixExpr::op>(lit<"++"> | lit<"--">)))> {
-  };
+             many(
+                 nest<ast::IndexExpr, &ast::IndexExpr::array>(
+                     lit<"["> +
+                     assign<&ast::IndexExpr::index>(ref<Expression>) +
+                     lit<"]">) |
+                 nest<ast::CallExpr, &ast::CallExpr::callee>(
+                     lit<"("> +
+                     many(append<&ast::CallExpr::args>(ref<Expression>),
+                          lit<",">) +
+                     lit<")">) |
+                 nest<ast::MemberExpr, &ast::MemberExpr::object>(
+                     lit<"."> +
+                     option(lit<"<"> +
+                            many(append<&ast::MemberExpr::typeArguments>(
+                                     ref<TypeArgument>),
+                                 lit<",">) +
+                            lit<">">) +
+                     assign<&ast::MemberExpr::field>(
+                         ref<Identifier> | kw<"this"> | kw<"super">)) |
+                 nest<ast::NewObjectExpr, &ast::NewObjectExpr::outer>(
+                     lit<"."> + kw<"new"> +
+                     option(lit<"<"> +
+                            many(append<&ast::NewObjectExpr::typeArguments>(
+                                     ref<TypeArgument>),
+                                 lit<",">) +
+                            lit<">">) +
+                     assign<&ast::NewObjectExpr::type>(ref<CreatedName>) +
+                     lit<"("> +
+                     many(append<&ast::NewObjectExpr::args>(ref<Expression>),
+                          lit<",">) +
+                     lit<")"> +
+                     option(flag<&ast::NewObjectExpr::anonymousBody>(lit<"{">) +
+                            many(append<&ast::NewObjectExpr::classBody>(
+                                     ref<ClassBodyDeclaration>) |
+                                 lit<";">) +
+                            lit<"}">)) |
+                 nest<ast::MethodRefExpr, &ast::MethodRefExpr::target>(
+                     lit<"::"> +
+                     option(lit<"<"> +
+                            many(append<&ast::MethodRefExpr::typeArguments>(
+                                     ref<TypeArgument>),
+                                 lit<",">) +
+                            lit<">">) +
+                     assign<&ast::MethodRefExpr::name>(ref<Identifier> |
+                                                       kw<"new">)) |
+                 nest<ast::PostfixExpr, &ast::PostfixExpr::operand>(
+                     assign<&ast::PostfixExpr::op>(lit<"++"> | lit<"--">)))> {};
 
   struct Creator
-      : rule<
-            create<ast::NewObjectExpr>(
-                option(lit<"<"> +
-                       many(append<&ast::NewObjectExpr::typeArguments>(
-                                ref<TypeArgument>),
-                            lit<",">) +
-                       lit<">">) +
-                assign<&ast::NewObjectExpr::type>(ref<CreatedName>) + lit<"("> +
-                many(append<&ast::NewObjectExpr::args>(ref<Expression>),
-                     lit<",">) +
-                lit<")"> +
-                option(flag<&ast::NewObjectExpr::anonymousBody>(lit<"{">) +
-                       many(append<&ast::NewObjectExpr::classBody>(
-                                ref<ClassBodyDeclaration>) |
-                            lit<";">) +
-                       lit<"}">)) |
-            create<ast::NewArrayExpr>(
-                assign<&ast::NewArrayExpr::elementType>(ref<CreatedName>) +
-                some(append<&ast::NewArrayExpr::dimensions>(
-                    create<ast::ArrayDimension>(
-                        many(append<&ast::ArrayDimension::annotations>(
-                            ref<AnnotationUse>)) +
-                        lit<"["> +
-                        option(assign<&ast::ArrayDimension::size>(
-                            ref<Expression>)) +
-                        lit<"]">))) +
-                option(
-                    assign<&ast::NewArrayExpr::init>(ref<ArrayInitializer>)))> {
-  };
+      : rule<create<ast::NewObjectExpr>(
+                 option(lit<"<"> +
+                        many(append<&ast::NewObjectExpr::typeArguments>(
+                                 ref<TypeArgument>),
+                             lit<",">) +
+                        lit<">">) +
+                 assign<&ast::NewObjectExpr::type>(ref<CreatedName>) +
+                 lit<"("> +
+                 many(append<&ast::NewObjectExpr::args>(ref<Expression>),
+                      lit<",">) +
+                 lit<")"> +
+                 option(flag<&ast::NewObjectExpr::anonymousBody>(lit<"{">) +
+                        many(append<&ast::NewObjectExpr::classBody>(
+                                 ref<ClassBodyDeclaration>) |
+                             lit<";">) +
+                        lit<"}">)) |
+             create<ast::NewArrayExpr>(
+                 assign<&ast::NewArrayExpr::elementType>(ref<CreatedName>) +
+                 some(append<&ast::NewArrayExpr::dimensions>(
+                     create<ast::ArrayDimension>(
+                         many(append<&ast::ArrayDimension::annotations>(
+                             ref<AnnotationUse>)) +
+                         lit<"["> +
+                         option(assign<&ast::ArrayDimension::size>(
+                             ref<Expression>)) +
+                         lit<"]">))) +
+                 option(assign<&ast::NewArrayExpr::init>(
+                     ref<ArrayInitializer>)))> {};
 
   struct CastExpr
       : rule<create<ast::CastExpr>(
@@ -544,10 +551,12 @@ struct Java : cursiv::GrammarSpec {
             ((flag<&ast::LambdaParam::isVar>(kw<"var">) +
               assign<&ast::LambdaParam::name>(ref<Identifier>)) |
              (assign<&ast::LambdaParam::type>(ref<TypeType>) +
-              option(many(append<&ast::LambdaParam::varargsAnnotations>(ref<AnnotationUse>)) +
+              option(many(append<&ast::LambdaParam::varargsAnnotations>(
+                         ref<AnnotationUse>)) +
                      flag<&ast::LambdaParam::varargs>(lit<"...">)) +
               assign<&ast::LambdaParam::name>(ref<Identifier>) +
-              many(append<&ast::LambdaParam::extraDims>(ref<EmptyArrayDimension>)))))> {};
+              many(append<&ast::LambdaParam::extraDims>(
+                  ref<EmptyArrayDimension>)))))> {};
   struct BareLambdaParam
       : rule<assign<&ast::LambdaParam::name>(ref<Identifier>)> {};
 
@@ -657,8 +666,8 @@ struct Java : cursiv::GrammarSpec {
               assign<&ast::Resource::init>(ref<Expression>)) |
              (assign<&ast::Resource::type>(ref<ClassType>) +
               assign<&ast::Resource::name>(ref<Identifier>) +
-              many(append<&ast::Resource::extraDims>(
-                  ref<EmptyArrayDimension>)) +
+              many(
+                  append<&ast::Resource::extraDims>(ref<EmptyArrayDimension>)) +
               lit<"="> + assign<&ast::Resource::init>(ref<Expression>)) |
              assign<&ast::Resource::name>(ref<QualifiedName>)))> {};
 
@@ -719,11 +728,10 @@ struct Java : cursiv::GrammarSpec {
                  kw<"case"> +
                  some(append<&ast::ExprCaseRule::values>(ref<Expression>),
                       lit<",">) +
-                 option(lit<","> + flag<&ast::ExprCaseRule::alsoDefault>(
-                                       kw<"default">)) +
-                 (flag<&ast::ExprCaseRule::arrow>(lit<"->">) |
-                  lit<":">)+assign<&ast::ExprCaseRule::
-                                       body>(ref<SwitchOutcome>)) |
+                 option(lit<","> +
+                        flag<&ast::ExprCaseRule::alsoDefault>(kw<"default">)) +
+                 (flag<&ast::ExprCaseRule::arrow>(lit<"->">) | lit<":">)+assign<
+                     &ast::ExprCaseRule::body>(ref<SwitchOutcome>)) |
              create<ast::PatternCaseRule>(
                  kw<"case"> +
                  some(append<&ast::PatternCaseRule::patterns>(ref<Pattern>),
@@ -764,7 +772,8 @@ struct Java : cursiv::GrammarSpec {
                 kw<"if"> + lit<"("> +
                 assign<&ast::IfStmt::cond>(ref<Expression>) + lit<")"> +
                 assign<&ast::IfStmt::thenBranch>(ref<Statement>) +
-                option(commit(kw<"else">, assign<&ast::IfStmt::elseBranch>(ref<Statement>)))) |
+                option(commit(kw<"else">, assign<&ast::IfStmt::elseBranch>(
+                                              ref<Statement>)))) |
             ref<ForEachStatement> |
             create<ast::ForStmt>(
                 kw<"for"> + lit<"("> +
@@ -884,7 +893,8 @@ struct Java : cursiv::GrammarSpec {
   struct CompactConstructorDeclaration
       : rule<create<ast::CompactConstructorDecl>(
             many(append<&ast::CompactConstructorDecl::modifiers>(ModifierKw) |
-                 append<&ast::CompactConstructorDecl::annotations>(ref<AnnotationUse>)) +
+                 append<&ast::CompactConstructorDecl::annotations>(
+                     ref<AnnotationUse>)) +
             assign<&ast::CompactConstructorDecl::name>(ref<Identifier>) +
             assign<&ast::CompactConstructorDecl::body>(ref<Block>))> {};
 
@@ -1042,7 +1052,8 @@ struct Java : cursiv::GrammarSpec {
                      ref<AnnotationUse>) |
                  append<&ast::AnnotationTypeDecl::modifiers>(ModifierKw)) +
             lit<"@"> + kw<"interface"> +
-            assign<&ast::AnnotationTypeDecl::name>(ref<TypeIdentifier>) + lit<"{"> +
+            assign<&ast::AnnotationTypeDecl::name>(ref<TypeIdentifier>) +
+            lit<"{"> +
             many(append<&ast::AnnotationTypeDecl::members>(
                      ref<AnnotationTypeElementDeclaration>) |
                  lit<";">) +
@@ -1105,9 +1116,8 @@ struct Java : cursiv::GrammarSpec {
   struct ModuleDeclaration
       : rule<create<ast::ModuleDecl>(
             many(append<&ast::ModuleDecl::annotations>(ref<AnnotationUse>)) +
-            option(flag<&ast::ModuleDecl::open>(kw<"open">)) +
-            kw<"module"> + assign<&ast::ModuleDecl::name>(ref<QualifiedName>) +
-            lit<"{"> +
+            option(flag<&ast::ModuleDecl::open>(kw<"open">)) + kw<"module"> +
+            assign<&ast::ModuleDecl::name>(ref<QualifiedName>) + lit<"{"> +
             many(append<&ast::ModuleDecl::directives>(ref<ModuleDirective>)) +
             lit<"}">)> {};
 
@@ -1137,4 +1147,4 @@ struct Java : cursiv::GrammarSpec {
   using hidden = list<LINE_COMMENT, COMMENT>;
 };
 
-} // namespace java
+}  // namespace java

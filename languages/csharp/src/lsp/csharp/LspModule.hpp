@@ -1,7 +1,7 @@
 #pragma once
 
-#include "cursiv/services/SharedCoreServices.hpp"
 #include "csharp/LspServices.hpp"
+#include "cursiv/services/SharedCoreServices.hpp"
 
 namespace csharp {
 

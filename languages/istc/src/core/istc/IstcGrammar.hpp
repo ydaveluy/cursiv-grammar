@@ -18,13 +18,9 @@ struct Istc : cursiv::GrammarSpec {
   struct IstcRule
       : rule<create<ast::Istc> + kw<"ISTC"> + some(lit<" ">) +
              assign<&ast::Istc::registration>(ref<Registration>) +
-             option(ref<SEP>) +
-             assign<&ast::Istc::year>(ref<Year>) +
-             option(ref<SEP>) +
-             assign<&ast::Istc::work>(ref<Work>) +
-             option(ref<SEP>) +
-             assign<&ast::Istc::check>(ref<CHAR>) +
-             eof> {};
+             option(ref<SEP>) + assign<&ast::Istc::year>(ref<Year>) +
+             option(ref<SEP>) + assign<&ast::Istc::work>(ref<Work>) +
+             option(ref<SEP>) + assign<&ast::Istc::check>(ref<CHAR>) + eof> {};
 
   using entry = IstcRule;
   using ignored = WS;

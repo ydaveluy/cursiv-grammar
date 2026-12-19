@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "ttm/CoreServices.hpp"
-#include "ttm/validation/TtmValidator.hpp"
 #include "ttm/generated/Ttm/Module.hpp"
+#include "ttm/validation/TtmValidator.hpp"
 
 namespace ttm {
 

@@ -3,16 +3,17 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
-#include "cursiv/services/CoreLanguage.hpp"
+
 #include "capnproto/CoreServices.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
     &cursiv::registerLanguage<capnproto::CapnprotoCoreServices,
-                           capnproto::CapnprotoSharedCoreServices,
-                           capnproto::install_core_module>;
+                              capnproto::CapnprotoSharedCoreServices,
+                              capnproto::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<capnproto::CapnprotoSharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<capnproto::CapnprotoSharedCoreServices>(argc, argv,
+                                                                kRegister);
 }

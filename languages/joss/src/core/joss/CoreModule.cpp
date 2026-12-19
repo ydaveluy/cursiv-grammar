@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "joss/CoreServices.hpp"
-#include "joss/validation/JossValidator.hpp"
 #include "joss/generated/Joss/Module.hpp"
+#include "joss/validation/JossValidator.hpp"
 
 namespace joss {
 

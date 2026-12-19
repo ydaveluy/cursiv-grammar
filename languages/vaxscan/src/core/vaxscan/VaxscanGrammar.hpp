@@ -10,29 +10,39 @@
 namespace vaxscan {
 inline constexpr auto nameValue = [](std::string_view text) {
   using Result = cursiv::ConversionResult<std::string_view>;
-  if (text.size() > 31) return Result::err("A SCAN name cannot exceed 31 characters.");
+  if (text.size() > 31)
+    return Result::err("A SCAN name cannot exceed 31 characters.");
   constexpr std::string_view reserved[] = {
-      "ALLOCATE", "AND", "ANSWER", "CALL", "CASE", "CLOSE", "COLLATE", "CONSTANT",
-      "DECLARE", "ELSE", "END", "ERROR", "EXTERNAL", "FAIL", "FALSE", "FILE",
-      "FOR", "FORWARD", "FREE", "FROM", "GOTO", "GROUP", "IF", "INCLUDE",
-      "INRANGE", "LIST", "MACRO", "MODULE", "NIL", "NOT", "OPEN", "OR",
-      "OUTRANGE", "PROCEDURE", "PROMPT", "PRUNE", "READ", "REDEFINE", "RETURN",
-      "SCAN", "SET", "START", "STEP", "STOP", "THEN", "TO", "TOKEN", "TRIGGER",
-      "TRUE", "TYPE", "WHILE", "WRITE", "XOR"};
+      "ALLOCATE", "AND",      "ANSWER",   "CALL",      "CASE",   "CLOSE",
+      "COLLATE",  "CONSTANT", "DECLARE",  "ELSE",      "END",    "ERROR",
+      "EXTERNAL", "FAIL",     "FALSE",    "FILE",      "FOR",    "FORWARD",
+      "FREE",     "FROM",     "GOTO",     "GROUP",     "IF",     "INCLUDE",
+      "INRANGE",  "LIST",     "MACRO",    "MODULE",    "NIL",    "NOT",
+      "OPEN",     "OR",       "OUTRANGE", "PROCEDURE", "PROMPT", "PRUNE",
+      "READ",     "REDEFINE", "RETURN",   "SCAN",      "SET",    "START",
+      "STEP",     "STOP",     "THEN",     "TO",        "TOKEN",  "TRIGGER",
+      "TRUE",     "TYPE",     "WHILE",    "WRITE",     "XOR"};
   for (const auto word : reserved) {
     if (word.size() != text.size()) continue;
     bool equal = true;
     for (std::size_t i = 0; i < text.size(); ++i) {
-      const char c = text[i] >= 'a' && text[i] <= 'z' ? char(text[i] - 'a' + 'A') : text[i];
-      if (c != word[i]) { equal = false; break; }
+      const char c = text[i] >= 'a' && text[i] <= 'z'
+                         ? char(text[i] - 'a' + 'A')
+                         : text[i];
+      if (c != word[i]) {
+        equal = false;
+        break;
+      }
     }
-    if (equal) return Result::err("A SCAN reserved word cannot be used as a name.");
+    if (equal)
+      return Result::err("A SCAN reserved word cannot be used as a name.");
   }
   return Result::ok(text);
 };
 inline constexpr auto integerValue = [](std::string_view text) {
   std::int32_t value = 0;
-  const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+  const auto [end, error] =
+      std::from_chars(text.data(), text.data() + text.size(), value);
   using Result = cursiv::ConversionResult<std::int64_t>;
   if (error != std::errc{} || end != text.data() + text.size())
     return Result::err("SCAN integer magnitude cannot exceed 2147483647.");
@@ -45,12 +55,14 @@ struct Vaxscan : cursiv::GrammarSpec {
   struct WS : terminal<some(cr<R"( \t\n\r\f)">)> {};
   struct BangComment : terminal<lit<"!"> + many(cr<R"(^\r\n)">)> {};
   struct BlockComment : terminal<lit<"/*"> + many(!lit<"*/"> + cr<R"(^\r\n)">) +
-      option(lit<"*/">)> {};
+                                 option(lit<"*/">)> {};
 
-  struct NAME : terminal<as<nameValue>(cr<"a-zA-Z"> + many(cr<"a-zA-Z0-9$_">))> {};
+  struct NAME
+      : terminal<as<nameValue>(cr<"a-zA-Z"> + many(cr<"a-zA-Z0-9$_">))> {};
   struct INTEGER_LITERAL : terminal<as<integerValue>(some(d))> {};
 
-  inline static constexpr auto undouble = [](std::string_view t) -> std::string {
+  inline static constexpr auto undouble =
+      [](std::string_view t) -> std::string {
     if (t.size() < 2) return std::string(t);
     const std::string_view body = t.substr(1, t.size() - 2);
     if (body.find('\'') == std::string_view::npos) return std::string(body);
@@ -74,24 +86,20 @@ struct Vaxscan : cursiv::GrammarSpec {
   // terminal: which named lexer rule owned which spelling carries no
   // meaning past the lexer.
   struct CTRL_CHAR_LITERAL
-      : terminal<ikw<"s'nul'"> | ikw<"s'soh'"> | ikw<"s'stx'"> |
-                 ikw<"s'etx'"> | ikw<"s'eot'"> | ikw<"s'enq'"> |
-                 ikw<"s'ack'"> | ikw<"s'bel'"> | ikw<"s'bs'"> |
-                 ikw<"s'ht'"> | ikw<"s'lf'"> | ikw<"s'ff'"> | ikw<"s'vt'"> |
-                 ikw<"s'cr'"> | ikw<"s'so'"> | ikw<"s'si'"> |
-                 ikw<"s'dle'"> | ikw<"s'dc1'"> | ikw<"s'dc2'"> |
-                 ikw<"s'dc3'"> | ikw<"s'dc4'"> | ikw<"s'nak'"> |
-                 ikw<"s'syn'"> | ikw<"s'etb'"> | ikw<"s'can'"> |
-                 ikw<"s'em'"> | ikw<"s'sub'"> | ikw<"s'esc'"> |
+      : terminal<ikw<"s'nul'"> | ikw<"s'soh'"> | ikw<"s'stx'"> | ikw<"s'etx'"> |
+                 ikw<"s'eot'"> | ikw<"s'enq'"> | ikw<"s'ack'"> | ikw<"s'bel'"> |
+                 ikw<"s'bs'"> | ikw<"s'ht'"> | ikw<"s'lf'"> | ikw<"s'ff'"> |
+                 ikw<"s'vt'"> | ikw<"s'cr'"> | ikw<"s'so'"> | ikw<"s'si'"> |
+                 ikw<"s'dle'"> | ikw<"s'dc1'"> | ikw<"s'dc2'"> | ikw<"s'dc3'"> |
+                 ikw<"s'dc4'"> | ikw<"s'nak'"> | ikw<"s'syn'"> | ikw<"s'etb'"> |
+                 ikw<"s'can'"> | ikw<"s'em'"> | ikw<"s'sub'"> | ikw<"s'esc'"> |
                  ikw<"s'fs'"> | ikw<"s'gs'"> | ikw<"s'rs'"> | ikw<"s'us'"> |
-                 ikw<"s'del'"> | ikw<"s'ind'"> | ikw<"s'nel'"> |
-                 ikw<"s'ssa'"> | ikw<"s'esa'"> | ikw<"s'hts'"> |
-                 ikw<"s'htj'"> | ikw<"s'vts'"> | ikw<"s'pid'"> |
-                 ikw<"s'plu'"> | ikw<"s'ri'"> | ikw<"s'ss2'"> |
-                 ikw<"s'ss3'"> | ikw<"s'dcs'"> | ikw<"s'pu1'"> |
-                 ikw<"s'pu2'"> | ikw<"s'sts'"> | ikw<"s'cch'"> |
-                 ikw<"s'mw'"> | ikw<"s'spa'"> | ikw<"s'epa'"> |
-                 ikw<"s'csi'"> | ikw<"s'st'"> | ikw<"s'osc'"> |
+                 ikw<"s'del'"> | ikw<"s'ind'"> | ikw<"s'nel'"> | ikw<"s'ssa'"> |
+                 ikw<"s'esa'"> | ikw<"s'hts'"> | ikw<"s'htj'"> | ikw<"s'vts'"> |
+                 ikw<"s'pid'"> | ikw<"s'plu'"> | ikw<"s'ri'"> | ikw<"s'ss2'"> |
+                 ikw<"s'ss3'"> | ikw<"s'dcs'"> | ikw<"s'pu1'"> | ikw<"s'pu2'"> |
+                 ikw<"s'sts'"> | ikw<"s'cch'"> | ikw<"s'mw'"> | ikw<"s'spa'"> |
+                 ikw<"s'epa'"> | ikw<"s'csi'"> | ikw<"s'st'"> | ikw<"s'osc'"> |
                  ikw<"s'pm'"> | ikw<"s'apc'">> {};
 
   static constexpr auto StringLiteralText =
@@ -148,11 +156,10 @@ struct Vaxscan : cursiv::GrammarSpec {
       ref<NAME> | ref<NATIVE> | ref<ASCII> | ref<EBCDIC> | ref<DEC_MULTI> |
       ref<USER> | ref<TITLE> | ref<ON> | ref<OFF> | ref<PAGE> | ref<OF> |
       ref<TREE> | ref<RECORD> | ref<OVERLAY> | ref<INTEGER> | ref<STRING> |
-      ref<BOOLEAN> | ref<POINTER> | ref<TREEPTR> | ref<FILL> |
-      ref<VARYING> | ref<FIXED> | ref<DYNAMIC> | ref<COMMON> |
-      ref<STATIC> | ref<AUTOMATIC> | ref<GLOBAL> | ref<EXPOSE> |
-      ref<MAIN> | ref<CASELESS> | ref<ALIAS> | ref<VALUE> |
-      ref<REFERENCE> | ref<DESCRIPTOR> | ref<SYNTAX> | ref<INPUT> |
+      ref<BOOLEAN> | ref<POINTER> | ref<TREEPTR> | ref<FILL> | ref<VARYING> |
+      ref<FIXED> | ref<DYNAMIC> | ref<COMMON> | ref<STATIC> | ref<AUTOMATIC> |
+      ref<GLOBAL> | ref<EXPOSE> | ref<MAIN> | ref<CASELESS> | ref<ALIAS> |
+      ref<VALUE> | ref<REFERENCE> | ref<DESCRIPTOR> | ref<SYNTAX> | ref<INPUT> |
       ref<OUTPUT> | ref<DATA> | ref<STACK> | ref<AS> | ref<IDENT> |
       ref<IGNORE> | ref<WIDTH>;
 
@@ -160,7 +167,8 @@ struct Vaxscan : cursiv::GrammarSpec {
 
   static constexpr auto LevelTypeText = ref<STRING> | ref<INTEGER>;
 
-  static constexpr auto PassingMech = ref<VALUE> | ref<REFERENCE> | ref<DESCRIPTOR>;
+  static constexpr auto PassingMech =
+      ref<VALUE> | ref<REFERENCE> | ref<DESCRIPTOR>;
 
   // ---- Expressions ----------------------------------------------------
 
@@ -181,44 +189,36 @@ struct Vaxscan : cursiv::GrammarSpec {
       : rule<ref<NameExpr> +
              many(nest<ast::CallExpr, &ast::CallExpr::callee>(
                       lit<"("> +
-                      many(append<&ast::CallExpr::args>(ref<Arg>),
-                           lit<",">) +
+                      many(append<&ast::CallExpr::args>(ref<Arg>), lit<",">) +
                       lit<")">) |
                   nest<ast::FieldExpr, &ast::FieldExpr::object>(
                       lit<"."> + assign<&ast::FieldExpr::field>(Id)) |
-                  nest<ast::DerefExpr, &ast::DerefExpr::object>(lit<"->">))> {
-  };
+                  nest<ast::DerefExpr, &ast::DerefExpr::object>(lit<"->">))> {};
 
-  struct Arg
-      : rule<ref<Expression> | (create<ast::OmittedArg> + lit<"*">)> {};
+  struct Arg : rule<ref<Expression> | (create<ast::OmittedArg> + lit<"*">)> {};
 
   struct PartRef
       : rule<(assign<&ast::IndexPart::index>(ref<Expression>) + lit<"]">) |
-             (assign<&ast::RangePart::start>(ref<Expression>) + lit<"..">  +
+             (assign<&ast::RangePart::start>(ref<Expression>) + lit<".."> +
               (lit<"]"> |
-               (assign<&ast::RangePart::end>(ref<Expression>) +
-                lit<"]">)))> {};
+               (assign<&ast::RangePart::end>(ref<Expression>) + lit<"]">)))> {};
 
   struct VariableRef
       : rule<create<ast::SubscriptExpr>(
-                 assign<&ast::SubscriptExpr::base>(ref<RefChain>) +
-                 lit<"["> +
+                 assign<&ast::SubscriptExpr::base>(ref<RefChain>) + lit<"["> +
                  assign<&ast::SubscriptExpr::part>(ref<PartRef>)) |
              ref<RefChain>> {};
 
-  struct IntLit : rule<assign<&ast::IntLit::value>(ref<INTEGER_LITERAL>)> {
-  };
+  struct IntLit : rule<assign<&ast::IntLit::value>(ref<INTEGER_LITERAL>)> {};
   struct StrLit : rule<assign<&ast::StrLit::value>(StringLiteralText)> {};
   struct NilLit : rule<create<ast::NilLit> + ikw<"NIL">> {};
   struct BoolLit
       : rule<create<ast::BoolLit> +
-             (flag<&ast::BoolLit::value>(ikw<"TRUE">) |
-              ikw<"FALSE">)> {};
+             (flag<&ast::BoolLit::value>(ikw<"TRUE">) | ikw<"FALSE">)> {};
 
   struct Primary
       : rule<(lit<"("> + ref<Expression> + lit<")">) | ref<IntLit> |
-             ref<StrLit> | ref<NilLit> | ref<BoolLit> |
-             ref<RefChain>> {};
+             ref<StrLit> | ref<NilLit> | ref<BoolLit> | ref<RefChain>> {};
 
   struct Postfix
       : rule<create<ast::SubscriptExpr>(
@@ -230,18 +230,16 @@ struct Vaxscan : cursiv::GrammarSpec {
   struct Compare
       : infix<Postfix, ast::BinaryExpr,
               levels(prefix<ast::UnaryExpr>(lit<"-"> | lit<"+">),
-                     left(lit<"*"> | lit<"/">),
-                     left(lit<"+"> | lit<"-">),
+                     left(lit<"*"> | lit<"/">), left(lit<"+"> | lit<"-">),
                      left(lit<"&">),
                      left(lit<"=="> | lit<"<>"> | lit<"><"> | lit<"<="> |
                           lit<"=<"> | lit<">="> | lit<"=>"> | lit<"="> |
                           lit<"<"> | lit<">">))> {};
 
-  struct NotChain
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(ikw<"NOT">) +
-                 assign<&ast::UnaryExpr::operand>(ref<NotChain>)) |
-             ref<Compare>> {};
+  struct NotChain : rule<create<ast::UnaryExpr>(
+                             assign<&ast::UnaryExpr::op>(ikw<"NOT">) +
+                             assign<&ast::UnaryExpr::operand>(ref<NotChain>)) |
+                         ref<Compare>> {};
 
   struct Expression
       : infix<NotChain, ast::BinaryExpr,
@@ -258,9 +256,9 @@ struct Vaxscan : cursiv::GrammarSpec {
       : rule<create<ast::SimpleType>(assign<&ast::SimpleType::keyword>(
             ref<NAME> | ref<NATIVE> | ref<ASCII> | ref<EBCDIC> |
             ref<DEC_MULTI> | ref<USER> | ref<TITLE> | ref<ON> | ref<OFF> |
-            ref<PAGE> | ref<OF> | ref<EXPOSE> | ref<MAIN> |
-            ref<CASELESS> | ref<ALIAS> | ref<SYNTAX> | ref<INPUT> |
-            ref<OUTPUT> | ref<DATA> | ref<STACK> | ref<WIDTH>))> {};
+            ref<PAGE> | ref<OF> | ref<EXPOSE> | ref<MAIN> | ref<CASELESS> |
+            ref<ALIAS> | ref<SYNTAX> | ref<INPUT> | ref<OUTPUT> | ref<DATA> |
+            ref<STACK> | ref<WIDTH>))> {};
 
   struct Component
       : rule<create<ast::RecordComponent>(
@@ -272,38 +270,31 @@ struct Vaxscan : cursiv::GrammarSpec {
       : rule<create<ast::SimpleType>(
                  assign<&ast::SimpleType::keyword>(ref<INTEGER>)) |
              create<ast::StringType>(
-                 flag<&ast::StringType::varying>(ref<VARYING>) +
-                 ref<STRING> +
+                 flag<&ast::StringType::varying>(ref<VARYING>) + ref<STRING> +
                  assign<&ast::StringType::length>(ref<Length>)) |
              create<ast::StringType>(
-                 ref<STRING> +
-                 assign<&ast::StringType::length>(ref<Length>)) |
+                 ref<STRING> + assign<&ast::StringType::length>(ref<Length>)) |
              create<ast::StringType>(
-                 flag<&ast::StringType::fixed>(ref<FIXED>) +
-                 ref<STRING> +
+                 flag<&ast::StringType::fixed>(ref<FIXED>) + ref<STRING> +
                  assign<&ast::StringType::length>(ref<Length>)) |
              create<ast::SimpleType>(
                  assign<&ast::SimpleType::keyword>(ref<BOOLEAN>)) |
              create<ast::FillType>(
-                 ref<FILL> +
-                 assign<&ast::FillType::length>(ref<Length>)) |
+                 ref<FILL> + assign<&ast::FillType::length>(ref<Length>)) |
              create<ast::PointerType>(
                  ref<POINTER> + ikw<"TO"> +
                  assign<&ast::PointerType::target>(ref<TypeDec>)) |
              create<ast::TreePtrType>(
                  ref<TREEPTR> + lit<"("> +
-                 assign<&ast::TreePtrType::level>(LevelTypeText) +
-                 lit<")"> + ikw<"TO"> +
-                 assign<&ast::TreePtrType::target>(ref<TypeDec>)) |
+                 assign<&ast::TreePtrType::level>(LevelTypeText) + lit<")"> +
+                 ikw<"TO"> + assign<&ast::TreePtrType::target>(ref<TypeDec>)) |
              create<ast::RecordType>(
                  ref<RECORD> +
-                 some(append<&ast::RecordType::components>(
-                     ref<Component>)) +
+                 some(append<&ast::RecordType::components>(ref<Component>)) +
                  ikw<"END"> + ref<RECORD>) |
              create<ast::RecordType>(
                  flag<&ast::RecordType::overlay>(ref<OVERLAY>) +
-                 some(append<&ast::RecordType::components>(
-                     ref<Component>)) +
+                 some(append<&ast::RecordType::components>(ref<Component>)) +
                  ikw<"END"> + ref<OVERLAY>) |
              ref<UserDefinedType>> {};
 
@@ -314,12 +305,10 @@ struct Vaxscan : cursiv::GrammarSpec {
              create<ast::SimpleType>(
                  assign<&ast::SimpleType::keyword>(ikw<"FILE">)) |
              create<ast::StringType>(
-                 flag<&ast::StringType::dynamic>(ref<DYNAMIC>) +
-                 ref<STRING>) |
+                 flag<&ast::StringType::dynamic>(ref<DYNAMIC>) + ref<STRING>) |
              create<ast::TreeType>(
                  ref<TREE> + lit<"("> +
-                 some(append<&ast::TreeType::levels>(LevelTypeText),
-                      lit<",">) +
+                 some(append<&ast::TreeType::levels>(LevelTypeText), lit<",">) +
                  lit<")"> + ref<OF> +
                  assign<&ast::TreeType::of>(ref<TypeDec>))> {};
 
@@ -330,7 +319,7 @@ struct Vaxscan : cursiv::GrammarSpec {
 
   struct SetItem
       : rule<assign<&ast::BoolRef::name>(Id) |
-             (assign<&ast::BoolRange::low>(StringLiteralText) + lit<"..">  +
+             (assign<&ast::BoolRange::low>(StringLiteralText) + lit<".."> +
               assign<&ast::BoolRange::high>(StringLiteralText)) |
              assign<&ast::BoolLiteral::text>(StringLiteralText) |
              (lit<"("> + ref<SetExpr> + lit<")">)> {};
@@ -338,11 +327,10 @@ struct Vaxscan : cursiv::GrammarSpec {
   struct SetPrimary
       : rule<ref<SetItem> |
              create<ast::BoolNot>(
-                 ikw<"NOT"> +
-                 assign<&ast::BoolNot::operand>(ref<SetItem>))> {};
+                 ikw<"NOT"> + assign<&ast::BoolNot::operand>(ref<SetItem>))> {};
 
   struct SetExpr : infix<SetPrimary, ast::BoolBinary,
-      levels(left(ikw<"AND">), left(ikw<"OR">))> {};
+                         levels(left(ikw<"AND">), left(ikw<"OR">))> {};
 
   struct GroupItem
       : rule<assign<&ast::BoolRef::name>(Id) |
@@ -352,11 +340,11 @@ struct Vaxscan : cursiv::GrammarSpec {
   struct GroupPrimary
       : rule<ref<GroupItem> |
              create<ast::BoolNot>(
-                 ikw<"NOT"> +
-                 assign<&ast::BoolNot::operand>(ref<GroupItem>))> {};
+                 ikw<"NOT"> + assign<&ast::BoolNot::operand>(ref<GroupItem>))> {
+  };
 
   struct GroupExpr : infix<GroupPrimary, ast::BoolBinary,
-      levels(left(ikw<"AND">), left(ikw<"OR">))> {};
+                           levels(left(ikw<"AND">), left(ikw<"OR">))> {};
 
   // ---- TOKEN patterns and COLLATE USER sequences -------------------------
 
@@ -378,11 +366,11 @@ struct Vaxscan : cursiv::GrammarSpec {
                  assign<&ast::PatternRepeat::operand>(ref<TokenAtom>) +
                  lit<"...">)> {};
 
-  struct TokenSeq
-      : rule<ref<TokenUnit> |
-             create<ast::PatternSeq>(
-                 assign<&ast::PatternSeq::left>(ref<TokenSeq>) +
-                 assign<&ast::PatternSeq::right>(ref<TokenUnit>))> {};
+  struct TokenSeq : rule<ref<TokenUnit> |
+                         create<ast::PatternSeq>(
+                             assign<&ast::PatternSeq::left>(ref<TokenSeq>) +
+                             assign<&ast::PatternSeq::right>(ref<TokenUnit>))> {
+  };
 
   struct TokenExpr
       : rule<ref<TokenSeq> |
@@ -393,8 +381,7 @@ struct Vaxscan : cursiv::GrammarSpec {
 
   struct UserSeqAtom
       : rule<assign<&ast::PatternRef::name>(Id) |
-             (assign<&ast::PatternRange::low>(StringLiteralText) +
-              lit<"..">  +
+             (assign<&ast::PatternRange::low>(StringLiteralText) + lit<".."> +
               assign<&ast::PatternRange::high>(StringLiteralText)) |
              assign<&ast::PatternLiteral::text>(StringLiteralText) |
              (lit<"{"> + ref<UserSeq> + lit<"}">)> {};
@@ -424,10 +411,8 @@ struct Vaxscan : cursiv::GrammarSpec {
   struct TokenDecl
       : rule<create<ast::TokenDecl>(
             ikw<"TOKEN"> + assign<&ast::TokenDecl::name>(Id) +
-            many(append<&ast::TokenDecl::attrs>(ref<TokenAttr>)) +
-            lit<"{"> +
-            assign<&ast::TokenDecl::pattern>(ref<TokenExpr>) +
-            lit<"}">)> {};
+            many(append<&ast::TokenDecl::attrs>(ref<TokenAttr>)) + lit<"{"> +
+            assign<&ast::TokenDecl::pattern>(ref<TokenExpr>) + lit<"}">)> {};
 
   // ---- MACRO pictures -----------------------------------------------------
 
@@ -436,14 +421,12 @@ struct Vaxscan : cursiv::GrammarSpec {
   struct MacroItem
       : rule<create<ast::PicCall>(
                  assign<&ast::PicCall::name>(Id) + lit<"("> +
-                 many(append<&ast::PicCall::args>(ref<Expression>),
-                      lit<",">) +
+                 many(append<&ast::PicCall::args>(ref<Expression>), lit<",">) +
                  lit<")">) |
              assign<&ast::PicName::name>(Id) |
              assign<&ast::PicAlias::text>(ref<CHARACTER_LITERAL>) |
              create<ast::PicOptional>(
-                 lit<"["> +
-                 assign<&ast::PicOptional::operand>(ref<Picture>) +
+                 lit<"["> + assign<&ast::PicOptional::operand>(ref<Picture>) +
                  lit<"]">) |
              (lit<"{"> + ref<Picture> + lit<"}">)> {};
 
@@ -455,39 +438,32 @@ struct Vaxscan : cursiv::GrammarSpec {
              create<ast::PicBinding>(
                  assign<&ast::PicBinding::name>(Id) + lit<","> +
                  some(append<&ast::PicBinding::names>(PicId), lit<",">) +
-                 lit<":"> +
-                 assign<&ast::PicBinding::item>(ref<MacroItem>)) |
+                 lit<":"> + assign<&ast::PicBinding::item>(ref<MacroItem>)) |
              create<ast::PicBinding>(
-                 flag<&ast::PicBinding::wildcard>(lit<"*">) +
-                 lit<","> +
+                 flag<&ast::PicBinding::wildcard>(lit<"*">) + lit<","> +
                  some(append<&ast::PicBinding::names>(PicId), lit<",">) +
-                 lit<":"> +
-                 assign<&ast::PicBinding::item>(ref<MacroItem>))> {};
+                 lit<":"> + assign<&ast::PicBinding::item>(ref<MacroItem>))> {};
 
   struct Pic3
       : rule<ref<Pic4> |
              create<ast::PicRepeat>(
-                 assign<&ast::PicRepeat::operand>(ref<Pic4>) +
-                 lit<"...">)> {};
+                 assign<&ast::PicRepeat::operand>(ref<Pic4>) + lit<"...">)> {};
 
   struct Pic2
       : rule<ref<Pic3> |
-             create<ast::PicSeq>(
-                 assign<&ast::PicSeq::left>(ref<Pic2>) +
-                 assign<&ast::PicSeq::right>(ref<Pic3>))> {};
+             create<ast::PicSeq>(assign<&ast::PicSeq::left>(ref<Pic2>) +
+                                 assign<&ast::PicSeq::right>(ref<Pic3>))> {};
 
-  struct Pic1
-      : rule<ref<Pic2> |
-             create<ast::PicSplit>(
-                 assign<&ast::PicSplit::left>(ref<Pic2>) + lit<"\\"> +
-                 assign<&ast::PicSplit::right>(ref<Pic2>))> {};
+  struct Pic1 : rule<ref<Pic2> |
+                     create<ast::PicSplit>(
+                         assign<&ast::PicSplit::left>(ref<Pic2>) + lit<"\\"> +
+                         assign<&ast::PicSplit::right>(ref<Pic2>))> {};
 
   struct Picture
       : rule<ref<Pic1> |
-             create<ast::PicAlt>(
-                 assign<&ast::PicAlt::left>(ref<Picture>) +
-                 assign<&ast::PicAlt::op>(lit<"|"> | lit<"/">) +
-                 assign<&ast::PicAlt::right>(ref<Pic1>))> {};
+             create<ast::PicAlt>(assign<&ast::PicAlt::left>(ref<Picture>) +
+                                 assign<&ast::PicAlt::op>(lit<"|"> | lit<"/">) +
+                                 assign<&ast::PicAlt::right>(ref<Pic1>))> {};
 
   // ---- Statements ---------------------------------------------------------
 
@@ -499,8 +475,8 @@ struct Vaxscan : cursiv::GrammarSpec {
   struct ProcedureDecl;
   struct MacroDecl;
 
-  struct FileRef
-      : rule<ikw<"FILE"> + lit<"("> + ref<VariableRef> + lit<")">> {};
+  struct FileRef : rule<ikw<"FILE"> + lit<"("> + ref<VariableRef> + lit<")">> {
+  };
 
   struct Prompt : rule<ikw<"PROMPT"> + lit<"("> + ref<Expression> + lit<")">> {
   };
@@ -511,8 +487,7 @@ struct Vaxscan : cursiv::GrammarSpec {
             ikw<"THEN"> +
             many(append<&ast::IfStmt::thenBody>(ref<ExecListItem>)) +
             option(flag<&ast::IfStmt::hasElse>(ikw<"ELSE">) +
-                   many(append<&ast::IfStmt::elseBody>(
-                       ref<ExecListItem>))) +
+                   many(append<&ast::IfStmt::elseBody>(ref<ExecListItem>))) +
             ikw<"END"> + ikw<"IF">)> {};
 
   struct ForStmt
@@ -520,25 +495,21 @@ struct Vaxscan : cursiv::GrammarSpec {
             ikw<"FOR"> + assign<&ast::ForStmt::var>(Id) + lit<"="> +
             assign<&ast::ForStmt::from>(ref<Expression>) + ikw<"TO"> +
             assign<&ast::ForStmt::to>(ref<Expression>) +
-            option(ikw<"STEP"> +
-                   assign<&ast::ForStmt::step>(ref<Expression>)) +
-            lit<";"> +
-            many(append<&ast::ForStmt::body>(ref<ExecListItem>)) +
+            option(ikw<"STEP"> + assign<&ast::ForStmt::step>(ref<Expression>)) +
+            lit<";"> + many(append<&ast::ForStmt::body>(ref<ExecListItem>)) +
             ikw<"END"> + ikw<"FOR">)> {};
 
   struct WhileStmt
       : rule<create<ast::WhileStmt>(
             ikw<"WHILE"> + assign<&ast::WhileStmt::cond>(ref<Expression>) +
-            lit<";"> +
-            many(append<&ast::WhileStmt::body>(ref<ExecListItem>)) +
+            lit<";"> + many(append<&ast::WhileStmt::body>(ref<ExecListItem>)) +
             ikw<"END"> + ikw<"WHILE">)> {};
 
   struct CallStmt
       : rule<create<ast::CallStmt>(
             ikw<"CALL"> + assign<&ast::CallStmt::name>(Id) +
             option(lit<"("> +
-                   many(append<&ast::CallStmt::args>(ref<Arg>),
-                        lit<",">) +
+                   many(append<&ast::CallStmt::args>(ref<Arg>), lit<",">) +
                    lit<")">))> {};
 
   struct OpenStmt
@@ -546,37 +517,33 @@ struct Vaxscan : cursiv::GrammarSpec {
             ikw<"OPEN"> + assign<&ast::OpenStmt::fileRef>(ref<FileRef>) +
             ref<AS> + assign<&ast::OpenStmt::asExpr>(ref<Expression>) +
             ikw<"FOR"> +
-            (flag<&ast::OpenStmt::forInput>(ikw<"INPUT">) |
-             ikw<"OUTPUT">))> {};
+            (flag<&ast::OpenStmt::forInput>(ikw<"INPUT">) | ikw<"OUTPUT">))> {};
 
   struct CloseStmt
       : rule<create<ast::CloseStmt>(
-            ikw<"CLOSE"> +
-            assign<&ast::CloseStmt::fileRef>(ref<FileRef>))> {};
+            ikw<"CLOSE"> + assign<&ast::CloseStmt::fileRef>(ref<FileRef>))> {};
 
-  struct ReadStmt
-      : rule<create<ast::ReadStmt>(
-            ikw<"READ"> +
-            option(assign<&ast::ReadStmt::fileRef>(ref<FileRef>)) +
-            option(assign<&ast::ReadStmt::prompt>(ref<Prompt>)) +
-            assign<&ast::ReadStmt::target>(ref<VariableRef>))> {};
+  struct ReadStmt : rule<create<ast::ReadStmt>(
+                        ikw<"READ"> +
+                        option(assign<&ast::ReadStmt::fileRef>(ref<FileRef>)) +
+                        option(assign<&ast::ReadStmt::prompt>(ref<Prompt>)) +
+                        assign<&ast::ReadStmt::target>(ref<VariableRef>))> {};
 
   struct WriteStmt
       : rule<create<ast::WriteStmt>(
             ikw<"WRITE"> +
             option(assign<&ast::WriteStmt::fileRef>(ref<FileRef>)) +
-            many(append<&ast::WriteStmt::values>(ref<Expression>),
-                 lit<",">))> {};
+            many(append<&ast::WriteStmt::values>(ref<Expression>), lit<",">))> {
+  };
 
-  struct GotoStmt
-      : rule<create<ast::GotoStmt>(
-            ikw<"GOTO"> + assign<&ast::GotoStmt::label>(Id))> {};
+  struct GotoStmt : rule<create<ast::GotoStmt>(
+                        ikw<"GOTO"> + assign<&ast::GotoStmt::label>(Id))> {};
 
   struct CaseExpr
       : rule<(create<ast::CaseInRange> + ikw<"INRANGE">) |
              (create<ast::CaseOutRange> + ikw<"OUTRANGE">) |
              create<ast::CaseRange>(
-                 assign<&ast::CaseRange::low>(ref<Expression>) + lit<"..">  +
+                 assign<&ast::CaseRange::low>(ref<Expression>) + lit<".."> +
                  assign<&ast::CaseRange::high>(ref<Expression>)) |
              assign<&ast::CaseValue::value>(ref<Expression>)> {};
 
@@ -591,10 +558,9 @@ struct Vaxscan : cursiv::GrammarSpec {
       : rule<create<ast::CaseStmt>(
             ikw<"CASE"> + assign<&ast::CaseStmt::selector>(ref<Expression>) +
             ikw<"FROM"> + assign<&ast::CaseStmt::from>(ref<Expression>) +
-            ikw<"TO"> + assign<&ast::CaseStmt::to>(ref<Expression>) +
-            lit<";"> +
-            some(append<&ast::CaseStmt::items>(ref<CaseItem>)) +
-            ikw<"END"> + ikw<"CASE">)> {};
+            ikw<"TO"> + assign<&ast::CaseStmt::to>(ref<Expression>) + lit<";"> +
+            some(append<&ast::CaseStmt::items>(ref<CaseItem>)) + ikw<"END"> +
+            ikw<"CASE">)> {};
 
   struct ReturnStmt
       : rule<create<ast::ReturnStmt>(
@@ -647,8 +613,8 @@ struct Vaxscan : cursiv::GrammarSpec {
   struct PruneStmt
       : rule<create<ast::PruneStmt>(
             ikw<"PRUNE"> +
-            some(append<&ast::PruneStmt::values>(ref<Expression>),
-                 lit<",">))> {};
+            some(append<&ast::PruneStmt::values>(ref<Expression>), lit<",">))> {
+  };
 
   struct AllocateStmt
       : rule<create<ast::AllocateStmt>(
@@ -656,27 +622,23 @@ struct Vaxscan : cursiv::GrammarSpec {
             some(append<&ast::AllocateStmt::targets>(ref<VariableRef>),
                  lit<",">))> {};
 
-  struct FreeStmt
-      : rule<create<ast::FreeStmt>(
-            ikw<"FREE"> +
-            some(append<&ast::FreeStmt::targets>(ref<VariableRef>),
-                 lit<",">))> {};
+  struct FreeStmt : rule<create<ast::FreeStmt>(
+                        ikw<"FREE"> +
+                        some(append<&ast::FreeStmt::targets>(ref<VariableRef>),
+                             lit<",">))> {};
 
   struct Executable
-      : rule<ref<IfStmt> | ref<ForStmt> | ref<WhileStmt> |
-             ref<CallStmt> | ref<ReadStmt> | ref<WriteStmt> |
-             ref<OpenStmt> | ref<CloseStmt> | ref<GotoStmt> |
-             ref<CaseStmt> | ref<ReturnStmt> |
-             ref<StopScanStmt> | ref<AnswerStmt> |
-             ref<FailStmt> | ref<StartScanStmt> |
-             ref<PruneStmt> | ref<AllocateStmt> |
+      : rule<ref<IfStmt> | ref<ForStmt> | ref<WhileStmt> | ref<CallStmt> |
+             ref<ReadStmt> | ref<WriteStmt> | ref<OpenStmt> | ref<CloseStmt> |
+             ref<GotoStmt> | ref<CaseStmt> | ref<ReturnStmt> |
+             ref<StopScanStmt> | ref<AnswerStmt> | ref<FailStmt> |
+             ref<StartScanStmt> | ref<PruneStmt> | ref<AllocateStmt> |
              ref<FreeStmt> | (create<ast::EmptyStmt>) |
              create<ast::LabelStmt>(
                  assign<&ast::LabelStmt::label>(Id) + lit<":"> +
                  assign<&ast::LabelStmt::inner>(ref<Executable>)) |
              create<ast::AssignStmt>(
-                 assign<&ast::AssignStmt::target>(ref<VariableRef>) +
-                 lit<"="> +
+                 assign<&ast::AssignStmt::target>(ref<VariableRef>) + lit<"="> +
                  assign<&ast::AssignStmt::value>(ref<Expression>))> {};
 
   struct IncludeDirective
@@ -692,17 +654,13 @@ struct Vaxscan : cursiv::GrammarSpec {
                   assign<&ast::ListDirective::mode>(ikw<"TITLE">) +
                   assign<&ast::ListDirective::title>(ref<Expression>)))> {};
 
-  struct Directive
-      : rule<ref<IncludeDirective> | ref<ListDirective>> {};
+  struct Directive : rule<ref<IncludeDirective> | ref<ListDirective>> {};
 
-  struct ExecListItem
-      : rule<(ref<Executable> | ref<Directive>) + lit<";">> {};
+  struct ExecListItem : rule<(ref<Executable> | ref<Directive>)+lit<";">> {};
 
   struct Statement
-      : rule<(ref<Executable> | ref<Declaration> |
-              ref<ProcedureDecl> | ref<MacroDecl> |
-              ref<Directive>) +
-             lit<";">> {};
+      : rule<(ref<Executable> | ref<Declaration> | ref<ProcedureDecl> |
+              ref<MacroDecl> | ref<Directive>)+lit<";">> {};
 
   // ---- Declarations ---------------------------------------------------
 
@@ -712,8 +670,7 @@ struct Vaxscan : cursiv::GrammarSpec {
             ((lit<"="> + assign<&ast::ConstantDecl::value>(ref<Expression>)) |
              (ikw<"EXTERNAL"> +
               assign<&ast::ConstantDecl::externalType>(ref<TypeDec>)) |
-             (flag<&ast::ConstantDecl::isGlobal>(ref<GLOBAL>) +
-              lit<"="> +
+             (flag<&ast::ConstantDecl::isGlobal>(ref<GLOBAL>) + lit<"="> +
               assign<&ast::ConstantDecl::value>(ref<Expression>))))> {};
 
   struct VariableDecl
@@ -731,44 +688,39 @@ struct Vaxscan : cursiv::GrammarSpec {
             ikw<"TYPE"> + assign<&ast::TypeDecl::name>(Id) + lit<":"> +
             assign<&ast::TypeDecl::type>(ref<TypeDec>))> {};
 
-  struct Formal
-      : rule<create<ast::Formal>(
-            option(assign<&ast::Formal::passingMech>(PassingMech)) +
-            assign<&ast::Formal::type>(ref<TypeDec>))> {};
+  struct Formal : rule<create<ast::Formal>(
+                      option(assign<&ast::Formal::passingMech>(PassingMech)) +
+                      assign<&ast::Formal::type>(ref<TypeDec>))> {};
 
   struct ProcedureFormDecl
       : rule<create<ast::ProcedureFormDecl>(
                  ikw<"EXTERNAL"> + ikw<"PROCEDURE"> +
                  assign<&ast::ProcedureFormDecl::name>(Id) +
-                 option(lit<"("> +
-                        many(append<&ast::ProcedureFormDecl::formals>(
-                                 ref<Formal>),
-                             lit<",">) +
-                        lit<")">) +
+                 option(
+                     lit<"("> +
+                     many(append<&ast::ProcedureFormDecl::formals>(ref<Formal>),
+                          lit<",">) +
+                     lit<")">) +
                  option(ref<OF> + assign<&ast::ProcedureFormDecl::resultType>(
-                                       ref<TypeDec>))) |
+                                      ref<TypeDec>))) |
              create<ast::ProcedureFormDecl>(
-                 flag<&ast::ProcedureFormDecl::isForward>(
-                     ikw<"FORWARD">) +
-                 ikw<"PROCEDURE"> +
-                 assign<&ast::ProcedureFormDecl::name>(Id) +
-                 option(lit<"("> +
-                        many(append<&ast::ProcedureFormDecl::formals>(
-                                 ref<Formal>),
-                             lit<",">) +
-                        lit<")">) +
+                 flag<&ast::ProcedureFormDecl::isForward>(ikw<"FORWARD">) +
+                 ikw<"PROCEDURE"> + assign<&ast::ProcedureFormDecl::name>(Id) +
+                 option(
+                     lit<"("> +
+                     many(append<&ast::ProcedureFormDecl::formals>(ref<Formal>),
+                          lit<",">) +
+                     lit<")">) +
                  option(ref<OF> + assign<&ast::ProcedureFormDecl::resultType>(
-                                       ref<TypeDec>)))> {};
+                                      ref<TypeDec>)))> {};
 
-  struct Declaration
-      : rule<ref<ConstantDecl> | ref<VariableDecl> |
-             ref<TypeDecl> | ref<ProcedureFormDecl>> {};
+  struct Declaration : rule<ref<ConstantDecl> | ref<VariableDecl> |
+                            ref<TypeDecl> | ref<ProcedureFormDecl>> {};
 
-  struct Param
-      : rule<create<ast::Param>(
-            assign<&ast::Param::name>(Id) + lit<":"> +
-            option(assign<&ast::Param::passingMech>(PassingMech)) +
-            assign<&ast::Param::type>(ref<TypeDec>))> {};
+  struct Param : rule<create<ast::Param>(
+                     assign<&ast::Param::name>(Id) + lit<":"> +
+                     option(assign<&ast::Param::passingMech>(PassingMech)) +
+                     assign<&ast::Param::type>(ref<TypeDec>))> {};
 
   struct ProcedureDecl
       : rule<create<ast::ProcedureDecl>(
@@ -780,42 +732,35 @@ struct Vaxscan : cursiv::GrammarSpec {
                    lit<")">) +
             option(ref<OF> +
                    assign<&ast::ProcedureDecl::resultType>(ref<TypeDec>)) +
-            lit<";"> +
-            many(append<&ast::ProcedureDecl::body>(ref<Statement>)) +
+            lit<";"> + many(append<&ast::ProcedureDecl::body>(ref<Statement>)) +
             ikw<"END"> + ikw<"PROCEDURE">)> {};
 
   struct MacroDecl
       : rule<create<ast::MacroDecl>(
             ikw<"MACRO"> + assign<&ast::MacroDecl::name>(Id) +
             assign<&ast::MacroDecl::kind>(ikw<"TRIGGER"> | ref<SYNTAX>) +
-            option(flag<&ast::MacroDecl::expose>(ref<EXPOSE>)) +
-            lit<"{"> +
-            option(assign<&ast::MacroDecl::picture>(ref<Picture>)) +
-            lit<"}"> + lit<";"> +
-            many(append<&ast::MacroDecl::body>(ref<Statement>)) +
+            option(flag<&ast::MacroDecl::expose>(ref<EXPOSE>)) + lit<"{"> +
+            option(assign<&ast::MacroDecl::picture>(ref<Picture>)) + lit<"}"> +
+            lit<";"> + many(append<&ast::MacroDecl::body>(ref<Statement>)) +
             ikw<"END"> + ikw<"MACRO">)> {};
 
-  struct SetDecl
-      : rule<create<ast::SetDecl>(
-            ikw<"SET"> + assign<&ast::SetDecl::name>(Id) + lit<"("> +
-            assign<&ast::SetDecl::expr>(ref<SetExpr>) + lit<")">)> {};
+  struct SetDecl : rule<create<ast::SetDecl>(
+                       ikw<"SET"> + assign<&ast::SetDecl::name>(Id) + lit<"("> +
+                       assign<&ast::SetDecl::expr>(ref<SetExpr>) + lit<")">)> {
+  };
 
   struct GroupDecl
       : rule<create<ast::GroupDecl>(
             ikw<"GROUP"> + assign<&ast::GroupDecl::name>(Id) + lit<"("> +
-            assign<&ast::GroupDecl::expr>(ref<GroupExpr>) +
-            lit<")">)> {};
+            assign<&ast::GroupDecl::expr>(ref<GroupExpr>) + lit<")">)> {};
 
   struct CollateDirective
       : rule<ikw<"COLLATE"> +
-             (create<ast::CollateDirective>(
-                  assign<&ast::CollateDirective::seq>(
-                      ref<NATIVE> | ref<ASCII> | ref<EBCDIC> |
-                      ref<DEC_MULTI>)) |
+             (create<ast::CollateDirective>(assign<&ast::CollateDirective::seq>(
+                  ref<NATIVE> | ref<ASCII> | ref<EBCDIC> | ref<DEC_MULTI>)) |
               create<ast::CollateDirective>(
                   assign<&ast::CollateDirective::seq>(ref<USER>) +
-                  assign<&ast::CollateDirective::userSeq>(
-                      ref<UserSeq>)))> {};
+                  assign<&ast::CollateDirective::userSeq>(ref<UserSeq>)))> {};
 
   struct RedefineDirective
       : rule<create<ast::RedefineDirective>(
@@ -826,9 +771,8 @@ struct Vaxscan : cursiv::GrammarSpec {
                 ref<CTRL_CHAR_LITERAL>))> {};
 
   struct ModuleStatement
-      : rule<ref<Declaration> | ref<SetDecl> | ref<TokenDecl> |
-             ref<GroupDecl> | ref<ProcedureDecl> |
-             ref<MacroDecl> | ref<Directive> |
+      : rule<ref<Declaration> | ref<SetDecl> | ref<TokenDecl> | ref<GroupDecl> |
+             ref<ProcedureDecl> | ref<MacroDecl> | ref<Directive> |
              ref<CollateDirective> | ref<RedefineDirective>> {};
 
   struct Module

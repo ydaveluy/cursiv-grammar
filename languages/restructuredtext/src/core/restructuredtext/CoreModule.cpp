@@ -3,13 +3,14 @@
 // validation checks.
 
 #include "restructuredtext/CoreServices.hpp"
-#include "restructuredtext/validation/RestructuredtextValidator.hpp"
 #include "restructuredtext/generated/Restructuredtext/Module.hpp"
+#include "restructuredtext/validation/RestructuredtextValidator.hpp"
 
 namespace restructuredtext {
 
 void install_core_module(RestructuredtextCoreServices& services) {
-  restructuredtext::generated::Restructuredtext::installGeneratedModule(services);
+  restructuredtext::generated::Restructuredtext::installGeneratedModule(
+      services);
   register_validation_checks(services);
 }
 

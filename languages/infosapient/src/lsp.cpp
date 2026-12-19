@@ -5,7 +5,6 @@
 #include "infosapient/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      infosapient::InfosapientSharedServices>(
+  return cursiv::runLanguageServerMain<infosapient::InfosapientSharedServices>(
       argc, argv, "infosapient-lsp", &infosapient::register_lsp_services);
 }

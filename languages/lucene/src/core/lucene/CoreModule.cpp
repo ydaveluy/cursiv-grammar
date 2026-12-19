@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "lucene/CoreServices.hpp"
-#include "lucene/validation/LuceneValidator.hpp"
 #include "lucene/generated/Lucene/Module.hpp"
+#include "lucene/validation/LuceneValidator.hpp"
 
 namespace lucene {
 

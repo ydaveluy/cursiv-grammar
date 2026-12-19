@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "python/CoreServices.hpp"
-#include "python/validation/PythonValidator.hpp"
 #include "python/generated/Python/Module.hpp"
+#include "python/validation/PythonValidator.hpp"
 
 namespace python {
 

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "xpath/CoreServices.hpp"
-#include "xpath/validation/XpathValidator.hpp"
 #include "xpath/generated/Xpath/Module.hpp"
+#include "xpath/validation/XpathValidator.hpp"
 
 namespace xpath {
 

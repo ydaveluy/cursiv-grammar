@@ -3,11 +3,11 @@
 
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
-#include "native_regressions.hpp"
-#include "resume_regressions.hpp"
 #include "native_followup.hpp"
+#include "native_regressions.hpp"
 #include "objc/CoreServices.hpp"
 #include "objc/ast.hpp"
+#include "resume_regressions.hpp"
 // The smoke test of the language: parse every file under example/, the way a
 // workspace would build one.
 
@@ -30,10 +30,11 @@ int fail(const std::string& what) {
 
 static int audit_regression() {
   const auto language = cursiv::createLanguage<objc::ObjcCoreServices,
-                                                objc::ObjcSharedCoreServices,
-                                                objc::install_core_module>();
+                                               objc::ObjcSharedCoreServices,
+                                               objc::install_core_module>();
   {
-    const auto r = language.language.parser->parse("int f(int);");
+    const auto r =
+        language.language.parser->parse("int f(int);", cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
@@ -57,17 +58,22 @@ static int audit_regression() {
   {
     const auto parsed = language.language.parser->parse(
         "IBOutlet IBOutletCollection(View) IBOutlet id views;"
-        "void f(int a[const static volatile 4]);");
+        "void f(int a[const static volatile 4]);",
+        cursiv::kNoCancel);
     const objc::ast::Specifiers* outlets = nullptr;
     const objc::ast::ArraySuffix* array = nullptr;
     for (const auto* node : parsed.nodes()) {
       if (const auto* n = cursiv::ast_cast<objc::ast::Specifiers>(node);
-          n && !n->ibOutlets.empty()) outlets = n;
-      if (const auto* n = cursiv::ast_cast<objc::ast::ArraySuffix>(node)) array = n;
+          n && !n->ibOutlets.empty())
+        outlets = n;
+      if (const auto* n = cursiv::ast_cast<objc::ast::ArraySuffix>(node))
+        array = n;
     }
-    if (!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty() ||
-        !outlets || outlets->ibOutlets.size() != 2 || !outlets->ibOutlet() ||
-        !outlets->ibOutletCollection() || outlets->ibOutletCollectionTypes.size() != 1 ||
+    if (!parsed.accepted || parsed.cst().recovered() ||
+        !parsed.diagnostics.empty() || !outlets ||
+        outlets->ibOutlets.size() != 2 || !outlets->ibOutlet() ||
+        !outlets->ibOutletCollection() ||
+        outlets->ibOutletCollectionTypes.size() != 1 ||
         outlets->ibOutletCollectionTypes[0] != "View" || !array ||
         !array->isStatic || array->qualifiers.size() != 2)
       return fail("repeatable outlet specifiers and static array qualifiers");
@@ -88,12 +94,13 @@ int main() {
   if (files.empty()) return fail("no example files found");
 
   const auto language = cursiv::createLanguage<objc::ObjcCoreServices,
-                                                objc::ObjcSharedCoreServices,
-                                                objc::install_core_module>();
+                                               objc::ObjcSharedCoreServices,
+                                               objc::install_core_module>();
 
   if (!objc_native::run(language.language)) return fail("native helper failed");
   if (!objc_resume::run(language.language)) return fail("resume helper failed");
-  if (!objc_followup::run(language.language)) return fail("follow-up helper failed");
+  if (!objc_followup::run(language.language))
+    return fail("follow-up helper failed");
 
   for (const fs::path& path : files) {
     std::ifstream file(path);
@@ -101,7 +108,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(path.string() + ": the parse needed repair");
     if (!result.diagnostics.empty())

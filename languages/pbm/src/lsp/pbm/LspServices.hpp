@@ -8,8 +8,7 @@
 
 namespace pbm {
 
-struct PbmSharedServices : PbmSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct PbmSharedServices : PbmSharedCoreServices, cursiv::SharedLspServices {};
 
 struct PbmServices final
     : cursiv::LspServicesFor<PbmCoreServices, PbmSharedServices> {

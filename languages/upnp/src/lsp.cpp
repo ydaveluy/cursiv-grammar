@@ -5,7 +5,6 @@
 #include "upnp/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      upnp::UpnpSharedServices>(
+  return cursiv::runLanguageServerMain<upnp::UpnpSharedServices>(
       argc, argv, "upnp-lsp", &upnp::register_lsp_services);
 }

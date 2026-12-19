@@ -8,10 +8,10 @@
 #include "cursiv/ValidationResult.hpp"
 #include "webidl/ast.hpp"
 
-inline bool native_regressions(const auto &services) {
+inline bool native_regressions(const auto& services) {
   namespace ast = webidl::ast;
   bool ok = true;
-  const auto check = [&](bool value, const char *message) {
+  const auto check = [&](bool value, const char* message) {
     if (!value) {
       std::fprintf(stderr, "webidl: %s\n", message);
       ok = false;
@@ -29,22 +29,23 @@ inline bool native_regressions(const auto &services) {
       Promise<void> g();
     };
     callback _callback = undefined (BigInt64Array _interface);
-  )idl");
+  )idl",
+                                             cursiv::kNoCancel);
   check(parsed.accepted && !parsed.cst().recovered() &&
             parsed.diagnostics.empty(),
         "native syntax parses without recovery");
-  const auto *root = cursiv::ast_cast<ast::Document>(parsed.value);
+  const auto* root = cursiv::ast_cast<ast::Document>(parsed.value);
   check(root && root->definitions.size() == 2, "both definitions retained");
   if (root && root->definitions.size() == 2) {
-    const auto *iface = cursiv::ast_cast<ast::Interface>(root->definitions[0]);
+    const auto* iface = cursiv::ast_cast<ast::Interface>(root->definitions[0]);
     check(iface && iface->name == "long-name" && iface->attrs.size() == 10 &&
               iface->members.size() == 6,
           "interface fields");
     if (iface && iface->attrs.size() == 10 && iface->members.size() == 6) {
-      const auto &attrs = iface->attrs;
-      const auto *integer = cursiv::ast_cast<ast::IntValue>(attrs[1]->rhs);
-      const auto *decimal = cursiv::ast_cast<ast::FloatValue>(attrs[2]->rhs);
-      const auto *empty = cursiv::ast_cast<ast::StringValue>(attrs[5]->rhs);
+      const auto& attrs = iface->attrs;
+      const auto* integer = cursiv::ast_cast<ast::IntValue>(attrs[1]->rhs);
+      const auto* decimal = cursiv::ast_cast<ast::FloatValue>(attrs[2]->rhs);
+      const auto* empty = cursiv::ast_cast<ast::StringValue>(attrs[5]->rhs);
       check(attrs[0]->wildcard && integer && integer->text == "123" &&
                 decimal && decimal->text == "-1.5" && empty &&
                 empty->text.empty(),
@@ -53,7 +54,7 @@ inline bool native_regressions(const auto &services) {
                 attrs[4]->values.size() == 2 && attrs[6]->values.size() == 2 &&
                 attrs[7]->values.size() == 2,
             "typed extended attribute lists");
-      const auto *escaped =
+      const auto* escaped =
           attrs[7]->values.empty()
               ? nullptr
               : cursiv::ast_cast<ast::IdentifierValue>(attrs[7]->values[0]);
@@ -61,25 +62,25 @@ inline bool native_regressions(const auto &services) {
                 attrs[8]->args.size() == 1 && attrs[9]->hasArguments &&
                 attrs[9]->args.empty(),
             "escaped values and empty argument list");
-      const auto *attribute =
+      const auto* attribute =
           cursiv::ast_cast<ast::Attribute>(iface->members[0]);
       check(attribute && attribute->name == "attribute" &&
                 cursiv::ast_cast<ast::BufferType>(attribute->type),
             "escaped attribute name");
-      const auto *modern =
+      const auto* modern =
           cursiv::ast_cast<ast::AsyncIterable>(iface->members[2]);
-      const auto *legacy =
+      const auto* legacy =
           cursiv::ast_cast<ast::AsyncIterable>(iface->members[3]);
       check(modern && !modern->legacySyntax && modern->params.size() == 1 &&
                 legacy && legacy->legacySyntax && legacy->valueType,
             "modern and legacy asynchronous iterable spelling");
-      const auto *operation =
+      const auto* operation =
           cursiv::ast_cast<ast::Operation>(iface->members[4]);
-      const auto *returnType =
+      const auto* returnType =
           operation
               ? cursiv::ast_cast<ast::PrimitiveType>(operation->returnType)
               : nullptr;
-      const auto *sequence =
+      const auto* sequence =
           operation && operation->params.size() == 1
               ? cursiv::ast_cast<ast::SequenceType>(operation->params[0]->type)
               : nullptr;
@@ -87,9 +88,9 @@ inline bool native_regressions(const auto &services) {
                 sequence && sequence->async_,
             "void and async_sequence are preserved");
     }
-    const auto *callback =
+    const auto* callback =
         cursiv::ast_cast<ast::Callback>(root->definitions[1]);
-    const auto *returned =
+    const auto* returned =
         callback ? cursiv::ast_cast<ast::PrimitiveType>(callback->returnType)
                  : nullptr;
     check(callback && callback->name == "callback" && returned &&
@@ -97,10 +98,10 @@ inline bool native_regressions(const auto &services) {
           "undefined differs from void");
   }
   struct Case {
-    const char *text;
-    const char *message;
+    const char* text;
+    const char* message;
   };
-  for (const auto &c :
+  for (const auto& c :
        {Case{"interface X { async iterable<long>; };", "Use async_iterable"},
         {"dictionary X { required long x = 2; };", "required dictionary"},
         {"interface X { undefined f(optional long... values); };",
@@ -126,7 +127,7 @@ inline bool native_regressions(const auto &services) {
         {"[A=(1, 1.5)] interface X {};", "one kind"},
         {"typedef Promise<[A] long> X;", "Promise subtype"},
         {"typedef record<[A] DOMString, long> X;", "record key"}}) {
-    const auto p = services.parser->parse(c.text);
+    const auto p = services.parser->parse(c.text, cursiv::kNoCancel);
     check(p.accepted && !p.cst().recovered() && p.diagnostics.empty(),
           "invalid form reaches runtime validation");
     const auto result = cursiv::test::validationHelper(services, c.text);

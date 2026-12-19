@@ -1,19 +1,18 @@
 #include "pcre/validation/PcreValidator.hpp"
 
 #include <algorithm>
-#include <memory>
 #include <iterator>
-
-#include "cursiv/text/unicode/UnicodeRanges.hpp"
+#include <memory>
 #include <optional>
 #include <string_view>
 
+#include "cursiv/text/unicode/UnicodeRanges.hpp"
 #include "cursiv/validation/ValidationRegistry.hpp"
 #include "pcre/CoreServices.hpp"
 
 namespace pcre {
 namespace {
-bool inClass(const cursiv::AstNode &node) {
+bool inClass(const cursiv::AstNode& node) {
   for (auto parent = node.parent; parent; parent = parent->parent)
     if (cursiv::ast_cast<ast::CharacterClass>(parent) ||
         cursiv::ast_cast<ast::ExtendedCharacterClass>(parent))
@@ -25,8 +24,7 @@ std::optional<unsigned> number(std::string_view text, unsigned base) {
   bool found = false, tail = false;
   for (unsigned char c : text) {
     if (c == ' ' || c == '\t') {
-      if (found)
-        tail = true;
+      if (found) tail = true;
       continue;
     }
     unsigned digit = c >= '0' && c <= '9'   ? c - '0'
@@ -41,8 +39,7 @@ std::optional<unsigned> number(std::string_view text, unsigned base) {
   return found ? std::optional<unsigned>(value) : std::nullopt;
 }
 std::optional<unsigned> character(std::string_view text) {
-  if (text.empty())
-    return {};
+  if (text.empty()) return {};
   if (text[0] != '\\') {
     unsigned char c = text[0];
     unsigned value = c;
@@ -51,14 +48,12 @@ std::optional<unsigned> character(std::string_view text) {
       length = c < 0xe0 ? 2 : c < 0xf0 ? 3 : 4;
       value = c & (0x7f >> length);
     }
-    if (text.size() != length)
-      return {};
+    if (text.size() != length) return {};
     for (std::size_t i = 1; i < length; ++i)
       value = (value << 6) | (static_cast<unsigned char>(text[i]) & 0x3f);
     return value;
   }
-  if (text.size() < 2)
-    return {};
+  if (text.size() < 2) return {};
   if (text[1] == 'x' || text[1] == 'o') {
     if (text.size() >= 4 && text[2] == '{' && text.back() == '}')
       return number(text.substr(3, text.size() - 4), text[1] == 'o' ? 8 : 16);
@@ -68,38 +63,36 @@ std::optional<unsigned> character(std::string_view text) {
   }
   if (text.starts_with("\\N{U+") && text.back() == '}')
     return number(text.substr(5, text.size() - 6), 16);
-  if (text[1] >= '0' && text[1] <= '7')
-    return number(text.substr(1), 8);
+  if (text[1] >= '0' && text[1] <= '7') return number(text.substr(1), 8);
   if (text[1] == 'c' && text.size() == 3)
     return static_cast<unsigned char>(text[2] >= 'a' && text[2] <= 'z'
                                           ? text[2] - 'a' + 'A'
                                           : text[2]) ^
            0x40;
-  if (text.size() != 2)
-    return {};
+  if (text.size() != 2) return {};
   switch (text[1]) {
-  case 'a':
-    return 7;
-  case 'b':
-    return 8;
-  case 'e':
-    return 27;
-  case 'f':
-    return 12;
-  case 'n':
-    return 10;
-  case 'r':
-    return 13;
-  case 't':
-    return 9;
-  default:
-    return static_cast<unsigned char>(text[1]);
+    case 'a':
+      return 7;
+    case 'b':
+      return 8;
+    case 'e':
+      return 27;
+    case 'f':
+      return 12;
+    case 'n':
+      return 10;
+    case 'r':
+      return 13;
+    case 't':
+      return 9;
+    default:
+      return static_cast<unsigned char>(text[1]);
   }
 }
-} // namespace
+}  // namespace
 
-void PcreValidator::checkQuantified(const ast::Quantified &node,
-                                    cursiv::ValidationAcceptor &accept) const {
+void PcreValidator::checkQuantified(const ast::Quantified& node,
+                                    cursiv::ValidationAcceptor& accept) const {
   if (node.kind == ast::QuantifierKind::range) {
     if (node.from > 65535)
       accept
@@ -124,11 +117,10 @@ void PcreValidator::checkQuantified(const ast::Quantified &node,
     accept.error(node, "This item cannot be repeated", "pcre.repeat-target")
         .property<&ast::Quantified::operand>();
 }
-void PcreValidator::checkLiteral(const ast::Literal &node,
-                                 cursiv::ValidationAcceptor &accept) const {
+void PcreValidator::checkLiteral(const ast::Literal& node,
+                                 cursiv::ValidationAcceptor& accept) const {
   auto text = std::string_view(node.text);
-  if (text.size() < 2 || text[0] != '\\')
-    return;
+  if (text.size() < 2 || text[0] != '\\') return;
   bool invalid = false;
   const bool namedCode = text.starts_with("\\N{U+");
   if (text[1] == 'x' || text[1] == 'o' || namedCode) {
@@ -152,7 +144,8 @@ void PcreValidator::checkLiteral(const ast::Literal &node,
         return false;
       });
       invalid = (namedCode && !utf) ||
-                (utf && (*value > 0x10ffff || (*value >= 0xd800 && *value <= 0xdfff)));
+                (utf &&
+                 (*value > 0x10ffff || (*value >= 0xd800 && *value <= 0xdfff)));
     }
   } else if (text[1] == 'c')
     invalid = text.size() != 3 || static_cast<unsigned char>(text[2]) >= 128;
@@ -168,14 +161,14 @@ void PcreValidator::checkLiteral(const ast::Literal &node,
                "pcre.escape")
         .property<&ast::Literal::text>();
 }
-void PcreValidator::checkClass(const ast::CharacterClass &node,
-                               cursiv::ValidationAcceptor &accept) const {
+void PcreValidator::checkClass(const ast::CharacterClass& node,
+                               cursiv::ValidationAcceptor& accept) const {
   if (node.atoms.empty())
     accept.error(node, "A character class must contain an item",
                  "pcre.class-empty");
 }
-void PcreValidator::checkClassType(const ast::CharacterType &node,
-                                   cursiv::ValidationAcceptor &accept) const {
+void PcreValidator::checkClassType(const ast::CharacterType& node,
+                                   cursiv::ValidationAcceptor& accept) const {
   if (inClass(node) && (node.text == "\\N" || node.text == "\\R" ||
                         node.text == "\\X" || node.text == "\\C"))
     accept
@@ -183,10 +176,9 @@ void PcreValidator::checkClassType(const ast::CharacterType &node,
                "pcre.class-escape")
         .property<&ast::CharacterType::text>();
 }
-void PcreValidator::checkRange(const ast::CharacterClassRange &node,
-                               cursiv::ValidationAcceptor &accept) const {
-  if (!node.from || !node.to)
-    return;
+void PcreValidator::checkRange(const ast::CharacterClassRange& node,
+                               cursiv::ValidationAcceptor& accept) const {
+  if (!node.from || !node.to) return;
   auto from = character(node.from->text), to = character(node.to->text);
   if (from && to && *from > *to)
     accept
@@ -194,14 +186,13 @@ void PcreValidator::checkRange(const ast::CharacterClassRange &node,
                "pcre.class-range")
         .property<&ast::CharacterClassRange::to>();
 }
-void PcreValidator::checkPosix(const ast::PosixCharacterClass &node,
-                               cursiv::ValidationAcceptor &accept) const {
+void PcreValidator::checkPosix(const ast::PosixCharacterClass& node,
+                               cursiv::ValidationAcceptor& accept) const {
   constexpr std::string_view names[] = {
       "alnum", "alpha", "ascii", "blank", "cntrl", "digit", "graph",
       "lower", "print", "punct", "space", "upper", "word",  "xdigit"};
   bool found = false;
-  for (auto name : names)
-    found |= name == node.name;
+  for (auto name : names) found |= name == node.name;
   if (!found)
     accept.error(node, "Unknown POSIX character class", "pcre.posix-name")
         .property<&ast::PosixCharacterClass::name>();
@@ -213,7 +204,8 @@ namespace {
 enum class Width { empty, consuming, unbounded };
 
 bool lookbehind(ast::GroupKind kind) {
-  return kind == ast::GroupKind::lookbehind || kind == ast::GroupKind::neg_lookbehind ||
+  return kind == ast::GroupKind::lookbehind ||
+         kind == ast::GroupKind::neg_lookbehind ||
          kind == ast::GroupKind::non_atomic_lookbehind;
 }
 
@@ -257,8 +249,8 @@ Width width(const ast::Node* node) {
     if (itemWidth == Width::consuming &&
         (repeated->kind == ast::QuantifierKind::star ||
          repeated->kind == ast::QuantifierKind::plus ||
-         (repeated->kind == ast::QuantifierKind::range &&
-          repeated->hasComma && !repeated->to)))
+         (repeated->kind == ast::QuantifierKind::range && repeated->hasComma &&
+          !repeated->to)))
       return Width::unbounded;
     return itemWidth;
   }
@@ -270,31 +262,37 @@ Width width(const ast::Node* node) {
       cursiv::ast_cast<ast::CharacterClass>(node) ||
       cursiv::ast_cast<ast::ExtendedCharacterClass>(node))
     return Width::consuming;
-  // References have no local width; this check diagnoses provably unbounded terms.
+  // References have no local width; this check diagnoses provably unbounded
+  // terms.
   return Width::empty;
 }
 
 bool startsWithDigit(std::string_view text) {
   if (text.empty()) return false;
   const auto lead = static_cast<unsigned char>(text.front());
-  const std::size_t length = lead < 0x80 ? 1 : lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : 4;
+  const std::size_t length = lead < 0x80   ? 1
+                             : lead < 0xe0 ? 2
+                             : lead < 0xf0 ? 3
+                                           : 4;
   const auto first = character(text.substr(0, length));
-  return first && cursiv::unicode::within(cursiv::unicode::kNd,
-                                         std::size(cursiv::unicode::kNd), *first);
+  return first &&
+         cursiv::unicode::within(cursiv::unicode::kNd,
+                                 std::size(cursiv::unicode::kNd), *first);
 }
-} // namespace
+}  // namespace
 
-void PcreValidator::checkGroup(const ast::Group &node,
-                               cursiv::ValidationAcceptor &accept) const {
+void PcreValidator::checkGroup(const ast::Group& node,
+                               cursiv::ValidationAcceptor& accept) const {
   if (lookbehind(node.kind) && width(node.body) == Width::unbounded)
-    accept.error(node, "The lookbehind must have a finite maximum match length.",
-                 "pcre.lookbehind-width").property<&ast::Group::body>();
+    accept
+        .error(node, "The lookbehind must have a finite maximum match length.",
+               "pcre.lookbehind-width")
+        .property<&ast::Group::body>();
   if (node.kind != ast::GroupKind::named_angle &&
       node.kind != ast::GroupKind::named_quote &&
       node.kind != ast::GroupKind::named_python)
     return;
-  if (node.name.empty() || node.name.size() > 128 ||
-      startsWithDigit(node.name))
+  if (node.name.empty() || node.name.size() > 128 || startsWithDigit(node.name))
     accept
         .error(node,
                "A group name must start with a letter or '_' and contain at "
@@ -302,8 +300,9 @@ void PcreValidator::checkGroup(const ast::Group &node,
                "pcre.group-name")
         .property<&ast::Group::name>();
 }
-void PcreValidator::checkNamedReference(const ast::Node& node, std::string_view name,
-                                      cursiv::ValidationAcceptor& accept) const {
+void PcreValidator::checkNamedReference(
+    const ast::Node& node, std::string_view name,
+    cursiv::ValidationAcceptor& accept) const {
   if (name.empty()) return;
   const auto& document = accept.document();
   _groupNames.withValue(
@@ -318,59 +317,43 @@ void PcreValidator::checkNamedReference(const ast::Node& node, std::string_view 
       },
       [&](const auto& names) {
         if (!names.contains(name))
-          accept.error(node, "No capturing group has this name.", "pcre.unknown-group")
+          accept
+              .error(node, "No capturing group has this name.",
+                     "pcre.unknown-group")
               .range(accept.spanOfName(name, node));
       });
 }
 
-void PcreValidator::checkBackreference(const ast::Backreference& node,
-                                     cursiv::ValidationAcceptor& accept) const {
+void PcreValidator::checkBackreference(
+    const ast::Backreference& node, cursiv::ValidationAcceptor& accept) const {
   checkNamedReference(node, node.name, accept);
 }
 
 void PcreValidator::checkSubroutine(const ast::SubroutineReference& node,
-                                  cursiv::ValidationAcceptor& accept) const {
+                                    cursiv::ValidationAcceptor& accept) const {
   checkNamedReference(node, node.name, accept);
 }
 
-void PcreValidator::checkCallout(const ast::Callout &node,
-                                 cursiv::ValidationAcceptor &accept) const {
+void PcreValidator::checkCallout(const ast::Callout& node,
+                                 cursiv::ValidationAcceptor& accept) const {
   if (node.number && *node.number > 255)
     accept
         .error(node, "A callout number cannot exceed 255",
                "pcre.callout-number")
         .property<&ast::Callout::number>();
 }
-void PcreValidator::checkVerb(const ast::BacktrackingControl &node,
-                              cursiv::ValidationAcceptor &accept) const {
+void PcreValidator::checkVerb(const ast::BacktrackingControl& node,
+                              cursiv::ValidationAcceptor& accept) const {
   if ((node.verb.empty() || node.verb == "MARK") && node.name.empty())
     accept.error(node, "MARK needs a name", "pcre.mark-name");
 }
-void register_validation_checks(PcreCoreServices &services) {
+void register_validation_checks(PcreCoreServices& services) {
   services.validator = std::make_unique<const PcreValidator>(services);
   using V = PcreValidator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkQuantified>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkLiteral>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkClass>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkClassType>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkRange>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkPosix>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkGroup>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkBackreference>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkSubroutine>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkCallout>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkVerb>(
-           *services.validator)});
+  services.validationRegistry->registerChecks<
+      &V::checkQuantified, &V::checkLiteral, &V::checkClass, &V::checkClassType,
+      &V::checkRange, &V::checkPosix, &V::checkGroup, &V::checkBackreference,
+      &V::checkSubroutine, &V::checkCallout, &V::checkVerb>(
+      *services.validator);
 }
-} // namespace pcre
+}  // namespace pcre

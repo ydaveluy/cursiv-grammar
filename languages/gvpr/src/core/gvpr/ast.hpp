@@ -16,7 +16,19 @@ struct TypeRef : cursiv::Extends<cursiv::AstNode> {
   boolean pointer;
 };
 
-enum class AssignOp : std::uint8_t { set, add, sub, mul, div, mod, band, bxor, bor, lsh, rsh };
+enum class AssignOp : std::uint8_t {
+  set,
+  add,
+  sub,
+  mul,
+  div,
+  mod,
+  band,
+  bxor,
+  bor,
+  lsh,
+  rsh
+};
 
 struct DclItem : cursiv::Extends<cursiv::AstNode> {
   optional<AssignOp> initOp;
@@ -157,7 +169,6 @@ struct Var : cursiv::Extends<Expr> {
   Expr* index;
   vector<string_view> members;
 };
-
 
 struct Assign : cursiv::Extends<Expr> {
   Var* target;

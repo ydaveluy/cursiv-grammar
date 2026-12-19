@@ -24,12 +24,13 @@ struct Tinyc : cursiv::GrammarSpec {
 
   // `+` and `-` bind tighter than the single, non-chaining `<`.
   static constexpr auto OpAdd = lit<"+"> | lit<"-">;
-  struct Test : infix<Term, ast::BinaryExpr,
-                      levels(left(OpAdd), nonassoc(lit<"<">))> {};
+  struct Test
+      : infix<Term, ast::BinaryExpr, levels(left(OpAdd), nonassoc(lit<"<">))> {
+  };
 
   struct Expr : rule<create<ast::Assign>(
                          assign<&ast::Assign::target>(ref<Identifier>) +
-                         lit<"="> + assign<&ast::Assign::value>(ref<Expr>)) //
+                         lit<"="> + assign<&ast::Assign::value>(ref<Expr>))  //
                      | ref<Test>> {};
 
   struct ExprStatement
@@ -55,10 +56,10 @@ struct Tinyc : cursiv::GrammarSpec {
              kw<"while"> + assign<&ast::DoStmt::cond>(ref<ParenExpr>) +
              lit<";">> {};
 
-  struct Statement : rule<ref<IfStatement>      //
-                          | ref<WhileStatement> //
-                          | ref<DoStatement>    //
-                          | ref<BlockStatement> //
+  struct Statement : rule<ref<IfStatement>       //
+                          | ref<WhileStatement>  //
+                          | ref<DoStatement>     //
+                          | ref<BlockStatement>  //
                           | ref<ExprStatement>> {};
 
   struct Program
@@ -69,4 +70,4 @@ struct Tinyc : cursiv::GrammarSpec {
   using ignored = WS;
 };
 
-} // namespace tinyc
+}  // namespace tinyc

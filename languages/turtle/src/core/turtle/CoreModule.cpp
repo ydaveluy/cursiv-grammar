@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "turtle/CoreServices.hpp"
-#include "turtle/validation/TurtleValidator.hpp"
 #include "turtle/generated/Turtle/Module.hpp"
+#include "turtle/validation/TurtleValidator.hpp"
 
 namespace turtle {
 

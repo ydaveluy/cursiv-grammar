@@ -7,15 +7,13 @@
 #include <memory>
 #include <string>
 
+#include "audit_regressions.hpp"
+#include "clf/ast.hpp"
+#include "clf/generated/Clf/Module.hpp"
 #include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "clf/ast.hpp"
-#include "clf/generated/Clf/Module.hpp"
-
-
-#include "audit_regressions.hpp"
 
 namespace {
 
@@ -43,11 +41,14 @@ std::string read_test_doc(const char* name) {
 
 void every_example_parses_clean() {
   static constexpr const char* files[] = {
-      "access_log.clf", "combined1.clf", "common1.clf", "problem1.clf",
+      "access_log.clf",
+      "combined1.clf",
+      "common1.clf",
+      "problem1.clf",
   };
   for (const char* name : files) {
     const std::string text = read_example(name);
-    const cursiv::ParseResult r = engine().parse(text);
+    const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
     CHECK(r.accepted && !r.cst().recovered());
     CHECK(r.valueAs<ast::Log>() != nullptr);
   }
@@ -55,7 +56,7 @@ void every_example_parses_clean() {
 
 void common_format_has_no_referer() {
   const std::string text = read_example("common1.clf");
-  cursiv::ParseResult r = engine().parse(text);
+  cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   ast::Log* log = r.valueAs<ast::Log>();
   CHECK(log != nullptr && log->lines.size() == 1);
   if (log == nullptr || log->lines.size() != 1) return;
@@ -73,7 +74,7 @@ void common_format_has_no_referer() {
 // is a bare EOL, and the count below is what proves it added no second Line.
 void combined_format_carries_referer_and_useragent() {
   const std::string text = read_example("combined1.clf");
-  cursiv::ParseResult r = engine().parse(text);
+  cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   ast::Log* log = r.valueAs<ast::Log>();
   CHECK(log != nullptr && log->lines.size() == 1);
   if (log == nullptr || log->lines.size() != 1) return;
@@ -88,7 +89,7 @@ void combined_format_carries_referer_and_useragent() {
 
 void zero_bytes_reads_as_a_dash() {
   const std::string text = read_example("problem1.clf");
-  cursiv::ParseResult r = engine().parse(text);
+  cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   ast::Log* log = r.valueAs<ast::Log>();
   CHECK(log != nullptr && log->lines.size() == 1);
   if (log == nullptr || log->lines.size() != 1) return;
@@ -100,7 +101,7 @@ void zero_bytes_reads_as_a_dash() {
 // exercised nowhere in the corpus.
 void crlf_and_a_final_line_without_a_newline() {
   const std::string text = read_test_doc("edge_cases.clf");
-  const cursiv::ParseResult r = engine().parse(text);
+  const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   CHECK(r.accepted && !r.cst().recovered());
   ast::Log* log = r.valueAs<ast::Log>();
   CHECK(log != nullptr && log->lines.size() == 3);
@@ -108,7 +109,7 @@ void crlf_and_a_final_line_without_a_newline() {
 
 void broken_documents_are_refused() {
   const std::string text = "not a log line at all\n";
-  const cursiv::ParseResult r = engine().parse(text);
+  const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   CHECK(!r.accepted || r.cst().recovered());
 }
 

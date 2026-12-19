@@ -9,7 +9,7 @@
 namespace lucene {
 
 struct LuceneSharedServices : LuceneSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct LuceneServices final
     : cursiv::LspServicesFor<LuceneCoreServices, LuceneSharedServices> {

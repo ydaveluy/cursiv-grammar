@@ -1,17 +1,18 @@
 #pragma once
-#include "cursiv/syntax-tree/AstReflection.hpp"
-#include "cursiv/ValidationHelper.hpp"
-#include "cursiv/ValidationResult.hpp"
-#include "native_projection.hpp"
 #include <fstream>
 #include <sstream>
 #include <unordered_set>
+
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/ValidationResult.hpp"
+#include "cursiv/syntax-tree/AstReflection.hpp"
+#include "native_projection.hpp"
 namespace native_regressions {
-inline int run(const auto &language) {
+inline int run(const auto& language) {
   int errors = 0;
   struct Case {
-    const char *file;
-    const char *tree;
+    const char* file;
+    const char* tree;
     bool arity;
   };
   const Case cases[] =
@@ -119,34 +120,34 @@ inline int run(const auto &language) {
            R"ASL({"kind":"call","function":"Array","args":[{"kind":"variable","value":"$var.deep[0].name"}]})ASL",
            false},
   };
-  for (const auto &c : cases) {
+  for (const auto& c : cases) {
     std::ifstream file(std::string(CURSIV_TEST_DIR) + "/native/" + c.file);
     const std::string source((std::istreambuf_iterator<char>(file)), {});
-    const auto result = language.language.parser->parse(source);
-    const auto *root = cursiv::ast_cast<ns::ast::Arg>(result.value);
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto* root = cursiv::ast_cast<ns::ast::Arg>(result.value);
     std::ostringstream text;
     Projection(text).arg(root);
     bool parents = root && root->parent == nullptr;
-    std::unordered_set<const cursiv::AstNode *> seen;
-    const auto visit = [&](auto &&self, const cursiv::AstNode &n) -> void {
+    std::unordered_set<const cursiv::AstNode*> seen;
+    const auto visit = [&](auto&& self, const cursiv::AstNode& n) -> void {
       if (!seen.insert(&n).second) {
         parents = false;
         return;
       }
       language.language.astReflection->visitProperties(
-          n, [&](std::string_view, std::uint32_t, cursiv::AstNode &child) {
+          n, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
             parents &= child.parent == &n &&
                        result.cst().contains(n.cstNodeId, child.cstNodeId);
             self(self, child);
           });
     };
-    if (root)
-      visit(visit, *root);
+    if (root) visit(visit, *root);
     parents &= seen.size() == result.nodes().size();
     const auto validation =
         cursiv::test::validationHelper(language.language, source);
     bool arity = false;
-    for (const auto &d : validation.diagnostics)
+    for (const auto& d : validation.diagnostics)
       arity |= d.code && d.code->isString() &&
                d.code->string() == "asl-intrinsic.arity";
     if (!result.accepted || result.cst().recovered() ||
@@ -158,4 +159,4 @@ inline int run(const auto &language) {
   }
   return errors;
 }
-} // namespace native_regressions
+}  // namespace native_regressions

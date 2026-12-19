@@ -46,17 +46,14 @@ struct DesktopEntry : cursiv::GrammarSpec {
              option(assign<&ast::Entry::rawValue>(ref<VALUE>)) + line_end> {};
 
   struct Group
-      : rule<assign<&ast::Group::name>(ref<GROUP_HEADER>) +
-             line_end +
-             many(append<&ast::Group::entries>(ref<Entry>) | blank_line)> {
-  };
+      : rule<assign<&ast::Group::name>(ref<GROUP_HEADER>) + line_end +
+             many(append<&ast::Group::entries>(ref<Entry>) | blank_line)> {};
 
-  struct Document
-      : rule<create<ast::Document> + many(blank_line) +
-             many(append<&ast::Document::groups>(ref<Group>))> {};
+  struct Document : rule<create<ast::Document> + many(blank_line) +
+                         many(append<&ast::Document::groups>(ref<Group>))> {};
 
   using entry = Document;
   using ignored = WS;
 };
 
-} // namespace desktopentry
+}  // namespace desktopentry

@@ -170,8 +170,8 @@ struct PseudoSelector : cursiv::Extends<cursiv::AstNode> {
   vector<ComponentValue*> args;
 };
 
-using SelectorItem = std::variant<IdSelector*, ClassSelector*,
-                                   AttribSelector*, PseudoSelector*>;
+using SelectorItem =
+    std::variant<IdSelector*, ClassSelector*, AttribSelector*, PseudoSelector*>;
 
 // `combinator` names the relation to the PRECEDING sequence (meaningless on
 // a selector's first sequence) -- defaulted to `descendant`, the relation a

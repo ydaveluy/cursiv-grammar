@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "smiles/CoreServices.hpp"
-#include "smiles/validation/SmilesValidator.hpp"
 #include "smiles/generated/Smiles/Module.hpp"
+#include "smiles/validation/SmilesValidator.hpp"
 
 namespace smiles {
 

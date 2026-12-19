@@ -8,8 +8,7 @@
 
 namespace gql {
 
-struct GqlSharedServices : GqlSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct GqlSharedServices : GqlSharedCoreServices, cursiv::SharedLspServices {};
 
 struct GqlServices final
     : cursiv::LspServicesFor<GqlCoreServices, GqlSharedServices> {

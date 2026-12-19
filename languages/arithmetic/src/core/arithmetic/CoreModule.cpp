@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "arithmetic/CoreServices.hpp"
-#include "arithmetic/validation/ArithmeticValidator.hpp"
 #include "arithmetic/generated/Arithmetic/Module.hpp"
+#include "arithmetic/validation/ArithmeticValidator.hpp"
 
 namespace arithmetic {
 

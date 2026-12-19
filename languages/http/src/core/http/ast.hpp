@@ -24,11 +24,11 @@ struct StatusLine : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct Message : cursiv::Extends<cursiv::AstNode> {
-  RequestLine *request_line;
-  StatusLine *status_line;
-  vector<HeaderField *> headers;
+  RequestLine* request_line;
+  StatusLine* status_line;
+  vector<HeaderField*> headers;
   string_view body;
   boolean headersTerminated;
 };
 
-} // namespace http::ast
+}  // namespace http::ast

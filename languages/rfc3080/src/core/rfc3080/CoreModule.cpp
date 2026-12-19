@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "rfc3080/CoreServices.hpp"
-#include "rfc3080/validation/Rfc3080Validator.hpp"
 #include "rfc3080/generated/Rfc3080/Module.hpp"
+#include "rfc3080/validation/Rfc3080Validator.hpp"
 
 namespace rfc3080 {
 

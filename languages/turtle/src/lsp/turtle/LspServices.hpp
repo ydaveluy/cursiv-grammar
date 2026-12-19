@@ -9,7 +9,7 @@
 namespace turtle {
 
 struct TurtleSharedServices : TurtleSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct TurtleServices final
     : cursiv::LspServicesFor<TurtleCoreServices, TurtleSharedServices> {

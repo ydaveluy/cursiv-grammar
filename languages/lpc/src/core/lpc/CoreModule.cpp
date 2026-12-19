@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "lpc/CoreServices.hpp"
-#include "lpc/validation/LpcValidator.hpp"
 #include "lpc/generated/Lpc/Module.hpp"
+#include "lpc/validation/LpcValidator.hpp"
 
 namespace lpc {
 

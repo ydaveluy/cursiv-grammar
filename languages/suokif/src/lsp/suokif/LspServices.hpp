@@ -9,7 +9,7 @@
 namespace suokif {
 
 struct SuokifSharedServices : SuokifSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct SuokifServices final
     : cursiv::LspServicesFor<SuokifCoreServices, SuokifSharedServices> {

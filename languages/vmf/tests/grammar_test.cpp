@@ -11,9 +11,9 @@
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
+#include "physical_line_cases.hpp"
 #include "vmf/CoreServices.hpp"
 #include "vmf/ast.hpp"
-#include "physical_line_cases.hpp"
 
 namespace {
 
@@ -24,9 +24,9 @@ void fail(const std::filesystem::path& file, const char* what) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      vmf::VmfCoreServices, vmf::VmfSharedCoreServices,
-      vmf::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<vmf::VmfCoreServices, vmf::VmfSharedCoreServices,
+                             vmf::install_core_module>();
   if (!audit_regressions::run(language.language, *language.shared)) return 1;
   if (!physical_line_cases::run(language.language)) return 1;
 
@@ -49,7 +49,8 @@ int main() {
 
       // `recovered()` is set when the parser had to repair the input to keep
       // going: a clean document leaves it false.
-      const cursiv::ParseResult result = language.language.parser->parse(text);
+      const cursiv::ParseResult result =
+          language.language.parser->parse(text, cursiv::kNoCancel);
       if (result.cst().recovered()) {
         fail(path, "the parse was recovered");
         ++failures;

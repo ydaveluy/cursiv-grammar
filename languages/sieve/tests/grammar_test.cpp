@@ -26,10 +26,9 @@ int fail(const std::filesystem::path& path, const char* what) {
 
 int main() {
   if (!audit_regressions::run()) return 1;
-  const auto language = cursiv::createLanguage<
-      sieve::SieveCoreServices,
-      sieve::SieveSharedCoreServices,
-      sieve::install_core_module>();
+  const auto language = cursiv::createLanguage<sieve::SieveCoreServices,
+                                               sieve::SieveSharedCoreServices,
+                                               sieve::install_core_module>();
 
   std::vector<std::filesystem::path> documents;
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
@@ -44,10 +43,12 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     // `recovered()` is set when the parser had to repair the input to keep
     // going: a clean document leaves it false.
-    if (result.cst().recovered()) return fail(path, "the document does not parse");
+    if (result.cst().recovered())
+      return fail(path, "the document does not parse");
     if (!result.diagnostics.empty())
       return fail(path, "the document parses but carries a diagnostic");
 

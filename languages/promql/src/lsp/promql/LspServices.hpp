@@ -9,7 +9,7 @@
 namespace promql {
 
 struct PromqlSharedServices : PromqlSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct PromqlServices final
     : cursiv::LspServicesFor<PromqlCoreServices, PromqlSharedServices> {

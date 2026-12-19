@@ -9,10 +9,11 @@
 namespace kirikiritjs {
 
 struct KirikiriTjsSharedServices : KirikiriTjsSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                   cursiv::SharedLspServices {};
 
 struct KirikiriTjsServices final
-    : cursiv::LspServicesFor<KirikiriTjsCoreServices, KirikiriTjsSharedServices> {
+    : cursiv::LspServicesFor<KirikiriTjsCoreServices,
+                             KirikiriTjsSharedServices> {
   using LspServicesFor::LspServicesFor;
 };
 

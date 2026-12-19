@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "lambda/CoreServices.hpp"
-#include "lambda/validation/LambdaValidator.hpp"
 #include "lambda/generated/Lambda/Module.hpp"
+#include "lambda/validation/LambdaValidator.hpp"
 
 namespace lambda {
 

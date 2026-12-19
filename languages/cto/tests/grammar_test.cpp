@@ -11,11 +11,11 @@
 
 #include "cto/ast.hpp"
 #include "cto/generated/Cto/Module.hpp"
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "cursiv/Check.hpp"
 
 namespace {
 
@@ -28,8 +28,7 @@ const cursiv::Parser& engine() {
 }
 
 std::string example(const char* name) {
-  return cursiv::test::readFile(std::string(CURSIV_EXAMPLE_DIR) + "/" +
-                                 name);
+  return cursiv::test::readFile(std::string(CURSIV_EXAMPLE_DIR) + "/" + name);
 }
 
 std::string test_doc(const char* name) {
@@ -41,7 +40,9 @@ void check_clean(const cursiv::ParseResult& r) {
   CHECK(r.valueAs<ast::Model>() != nullptr);
 }
 
-void check_invalid(const cursiv::ParseResult& r) { CHECK(!r.diagnostics.empty()); }
+void check_invalid(const cursiv::ParseResult& r) {
+  CHECK(!r.diagnostics.empty());
+}
 
 std::string_view str(const ast::Val& v) {
   const auto* s = std::get_if<std::string>(&v);
@@ -66,7 +67,7 @@ const ast::ClassDeclaration* as_class(const ast::Declaration* d) {
 void car() {
   const std::string src = example("car.cto");
   CHECK(!src.empty());
-  const cursiv::ParseResult r = engine().parse(src);
+  const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
   check_clean(r);
   const ast::Model* m = r.valueAs<ast::Model>();
   if (m == nullptr) return;
@@ -80,7 +81,8 @@ void car() {
   CHECK(m->declarations.size() == 3);
   if (m->declarations.size() != 3) return;
 
-  const auto* carType = cursiv::ast_cast<ast::EnumDeclaration>(m->declarations[0]);
+  const auto* carType =
+      cursiv::ast_cast<ast::EnumDeclaration>(m->declarations[0]);
   CHECK(carType != nullptr && carType->name == "CarType");
   if (carType != nullptr) {
     CHECK(carType->constants.size() == 2);
@@ -121,7 +123,7 @@ void car() {
 void owner() {
   const std::string src = example("owner.cto");
   CHECK(!src.empty());
-  const cursiv::ParseResult r = engine().parse(src);
+  const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
   check_clean(r);
   const ast::Model* m = r.valueAs<ast::Model>();
   if (m == nullptr) return;
@@ -131,7 +133,8 @@ void owner() {
   if (m->declarations.size() != 6) return;
 
   const auto* address = as_class(m->declarations[0]);
-  CHECK(address != nullptr && address->name == "Address" && address->isAbstract);
+  CHECK(address != nullptr && address->name == "Address" &&
+        address->isAbstract);
 
   const auto* suburb = as_class(m->declarations[1]);
   CHECK(suburb != nullptr && suburb->extends == "Address");
@@ -145,10 +148,12 @@ void owner() {
   }
 
   const auto* person = as_class(m->declarations[2]);
-  CHECK(person != nullptr && person->isAbstract && person->identifiedBy == "id");
+  CHECK(person != nullptr && person->isAbstract &&
+        person->identifiedBy == "id");
 
   const auto* owner = as_class(m->declarations[5]);
-  CHECK(owner != nullptr && owner->name == "Owner" && owner->extends == "Person");
+  CHECK(owner != nullptr && owner->name == "Owner" &&
+        owner->extends == "Person");
   if (owner != nullptr) {
     CHECK(owner->decorators.size() == 2);
     if (owner->decorators.size() == 2) {
@@ -170,7 +175,7 @@ void owner() {
 void transaction() {
   const std::string src = example("transaction.cto");
   CHECK(!src.empty());
-  const cursiv::ParseResult r = engine().parse(src);
+  const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
   check_clean(r);
   const ast::Model* m = r.valueAs<ast::Model>();
   if (m == nullptr) return;
@@ -180,30 +185,32 @@ void transaction() {
   CHECK(m->declarations.size() == 2);
   if (m->declarations.size() != 2) return;
 
-  const auto* buy = cursiv::ast_cast<ast::TransactionDeclaration>(m->declarations[0]);
+  const auto* buy =
+      cursiv::ast_cast<ast::TransactionDeclaration>(m->declarations[0]);
   CHECK(buy != nullptr && buy->name == "Buy");
-  const auto* event = cursiv::ast_cast<ast::EventDeclaration>(m->declarations[1]);
+  const auto* event =
+      cursiv::ast_cast<ast::EventDeclaration>(m->declarations[1]);
   CHECK(event != nullptr && event->name == "SampleEvent");
 }
 
 void valid_datetime() {
   const std::string src = example("datetime.cto");
-  check_clean(engine().parse(src));
+  check_clean(engine().parse(src, cursiv::kNoCancel));
 }
 void invalid_namespace() {
   const std::string src = example("namespace.cto");
-  check_invalid(engine().parse(src));
+  check_invalid(engine().parse(src, cursiv::kNoCancel));
 }
 void invalid_reference() {
   const std::string src = example("reference.cto");
-  check_invalid(engine().parse(src));
+  check_invalid(engine().parse(src, cursiv::kNoCancel));
 }
 
 // This port's own document: constructs no corpus file exercises.
 void coverage() {
   const std::string src = test_doc("coverage.cto");
   CHECK(!src.empty());
-  const cursiv::ParseResult r = engine().parse(src);
+  const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
   check_clean(r);
   const ast::Model* m = r.valueAs<ast::Model>();
   if (m == nullptr || m->declarations.size() != 3) return;
@@ -228,7 +235,8 @@ void coverage() {
         *boite->properties[4]->rangeMin == 0.0 &&
         boite->properties[4]->rangeMax.has_value() &&
         *boite->properties[4]->rangeMax == 1000.0);
-  CHECK(boite->properties[5]->name == "matrix" && boite->properties[5]->isArray);
+  CHECK(boite->properties[5]->name == "matrix" &&
+        boite->properties[5]->isArray);
   CHECK(boite->properties[6]->name == "label" &&
         str(boite->properties[6]->defaultValue) == "a'b" &&
         boite->properties[6]->regex == "^[a-z]+$");
@@ -236,12 +244,14 @@ void coverage() {
         boolean(boite->properties[7]->defaultValue, true) &&
         boite->properties[7]->isOptional);
 
-  const auto* ping = cursiv::ast_cast<ast::TransactionDeclaration>(m->declarations[2]);
+  const auto* ping =
+      cursiv::ast_cast<ast::TransactionDeclaration>(m->declarations[2]);
   CHECK(ping != nullptr && ping->properties.size() == 3);
   if (ping != nullptr && ping->properties.size() == 3) {
-    CHECK(integer(ping->properties[0]->defaultValue) == 1000);   // 1_000L
-    CHECK(number(ping->properties[1]->defaultValue) == 150.0);   // 1.5e2D
-    CHECK(integer(ping->properties[2]->defaultValue) == 17);     // 0_17L, decimal extension
+    CHECK(integer(ping->properties[0]->defaultValue) == 1000);  // 1_000L
+    CHECK(number(ping->properties[1]->defaultValue) == 150.0);  // 1.5e2D
+    CHECK(integer(ping->properties[2]->defaultValue) ==
+          17);  // 0_17L, decimal extension
   }
 }
 
@@ -249,10 +259,10 @@ void numeric_boundaries() {
   const auto with_default = [](const std::string& value) {
     return "namespace x concept A { o Long n default = " + value + " }";
   };
-  for (const std::string value : {"9223372036854775807L",
-                                  "0009223372036854775807L"}) {
+  for (const std::string value :
+       {"9223372036854775807L", "0009223372036854775807L"}) {
     const auto source = with_default(value);
-    const auto result = engine().parse(source);
+    const auto result = engine().parse(source, cursiv::kNoCancel);
     check_clean(result);
     const auto* model = result.valueAs<ast::Model>();
     if (model == nullptr || model->declarations.size() != 1) continue;
@@ -264,31 +274,32 @@ void numeric_boundaries() {
   }
   {
     const std::string source = with_default("-9223372036854775808L");
-    const auto result = engine().parse(source);
+    const auto result = engine().parse(source, cursiv::kNoCancel);
     check_clean(result);
     const auto* model = result.valueAs<ast::Model>();
     const auto* declaration = model && model->declarations.size() == 1
-        ? as_class(model->declarations[0]) : nullptr;
+                                  ? as_class(model->declarations[0])
+                                  : nullptr;
     CHECK(declaration && declaration->properties.size() == 1);
     if (declaration && declaration->properties.size() == 1)
       CHECK(integer(declaration->properties[0]->defaultValue) ==
             std::numeric_limits<std::int64_t>::min());
   }
-  for (const std::string value : {"9223372036854775808",
-                                  "01000000000000000000000",
-                                  "999_999_999_999_999_999_999L",
-                                  "-9223372036854775809L",
-                                  "1e9999", "1e-9999"}) {
+  for (const std::string value :
+       {"9223372036854775808", "01000000000000000000000",
+        "999_999_999_999_999_999_999L", "-9223372036854775809L", "1e9999",
+        "1e-9999"}) {
     const auto source = with_default(value);
-    const auto result = engine().parse(source);
+    const auto result = engine().parse(source, cursiv::kNoCancel);
     CHECK(!result.cst().recovered());
     CHECK(result.diagnostics.size() == 1);
     if (result.diagnostics.size() == 1)
-      CHECK(result.diagnostics[0].kind == cursiv::DiagnosticKind::ConversionError);
+      CHECK(result.diagnostics[0].kind ==
+            cursiv::DiagnosticKind::ConversionError);
   }
   // The exponent used to fall beyond the converter's fixed 64-byte buffer.
   const auto source = with_default("1." + std::string(80, '0') + "e3D");
-  const auto result = engine().parse(source);
+  const auto result = engine().parse(source, cursiv::kNoCancel);
   check_clean(result);
   const auto* model = result.valueAs<ast::Model>();
   if (model == nullptr || model->declarations.size() != 1) return;
@@ -299,23 +310,30 @@ void numeric_boundaries() {
 }
 
 void native_defaults() {
-  for (const char* value : {"\"2000-01-31T23:59:59.001+05:41\"",
-                            "'2000-01-31T23:59:59'",
-                            "\"2000-01-31T23:59:59-03:15\""}) {
+  for (const char* value :
+       {"\"2000-01-31T23:59:59.001+05:41\"", "'2000-01-31T23:59:59'",
+        "\"2000-01-31T23:59:59-03:15\""}) {
     const std::string source =
-        std::string("namespace x concept A { o DateTime n default = ") + value + " }";
-    check_clean(engine().parse(source));
+        std::string("namespace x concept A { o DateTime n default = ") + value +
+        " }";
+    check_clean(engine().parse(source, cursiv::kNoCancel));
   }
   // DateTime uses StringDefault in Composer's parser. Calendar validity is
   // model validation, not a restriction of the quoted-string syntax.
-  check_invalid(engine().parse("namespace x concept A { o DateTime n default = \"x' }"));
-  check_clean(engine().parse("namespace x concept A { o DateTime n default = \"2000-01-31\" }"));
+  check_invalid(
+      engine().parse("namespace x concept A { o DateTime n default = \"x' }",
+                     cursiv::kNoCancel));
+  check_clean(engine().parse(
+      "namespace x concept A { o DateTime n default = \"2000-01-31\" }",
+      cursiv::kNoCancel));
   const auto result = engine().parse(
-      "namespace x concept A { o Double n default = -1.25 range = [-3.5,2.0] }");
+      "namespace x concept A { o Double n default = -1.25 range = [-3.5,2.0] }",
+      cursiv::kNoCancel);
   check_clean(result);
   const auto* model = result.valueAs<ast::Model>();
   const auto* declaration = model && model->declarations.size() == 1
-      ? as_class(model->declarations[0]) : nullptr;
+                                ? as_class(model->declarations[0])
+                                : nullptr;
   CHECK(declaration && declaration->properties.size() == 1);
   if (declaration && declaration->properties.size() == 1) {
     const auto* property = declaration->properties[0];
@@ -337,7 +355,8 @@ import org.example.A from https://example.org/a.cto
 @T() transaction T extends Base {}
 abstract participant P {}
 @Enum() enum Kind { @Value() o A optional o B }
-)cto");
+)cto",
+                                     cursiv::kNoCancel);
   check_clean(result);
   const auto* model = result.valueAs<ast::Model>();
   CHECK(model && model->imports.size() == 1 && model->declarations.size() == 5);
@@ -347,18 +366,23 @@ abstract participant P {}
   const auto* asset = as_class(model->declarations[0]);
   CHECK(asset && asset->isAbstract && asset->identifiedBy == "id" &&
         asset->extends == "Base" && asset->decorators.size() == 1 &&
-        asset->decorators[0]->arguments.empty() && asset->properties.size() == 4);
+        asset->decorators[0]->arguments.empty() &&
+        asset->properties.size() == 4);
   if (asset && asset->properties.size() == 4) {
     const auto* object = asset->properties[0];
     CHECK(object->isOptional && str(object->defaultValue) == "v" &&
           object->decorators.size() == 1);
-    if (object->decorators.size() == 1 && object->decorators[0]->arguments.size() == 2) {
+    if (object->decorators.size() == 1 &&
+        object->decorators[0]->arguments.size() == 2) {
       const auto* argument = std::get_if<ast::DecoratorIdentifier*>(
           &object->decorators[0]->arguments[0]);
-      CHECK(argument && *argument && (*argument)->name == "Type" && (*argument)->isArray &&
+      CHECK(argument && *argument && (*argument)->name == "Type" &&
+            (*argument)->isArray &&
             integer(object->decorators[0]->arguments[1]) == 42);
-    } else CHECK(false);
-    CHECK(asset->properties[1]->isReference && asset->properties[1]->isOptional &&
+    } else
+      CHECK(false);
+    CHECK(asset->properties[1]->isReference &&
+          asset->properties[1]->isOptional &&
           asset->properties[1]->decorators.size() == 1);
     CHECK(!asset->properties[2]->rangeMin && !asset->properties[2]->rangeMax &&
           integer(asset->properties[2]->defaultValue) == 5);
@@ -366,20 +390,25 @@ abstract participant P {}
           asset->properties[3]->regex == R"([a/b]\/x)" &&
           asset->properties[3]->regexFlags == "gi");
   }
-  const auto* event = cursiv::ast_cast<ast::EventDeclaration>(model->declarations[1]);
+  const auto* event =
+      cursiv::ast_cast<ast::EventDeclaration>(model->declarations[1]);
   CHECK(event && event->isAbstract && event->identifiedBy == "id" &&
         event->extends == "Base" && event->decorators.size() == 1);
   const auto* transaction = as_class(model->declarations[2]);
   CHECK(transaction && transaction->extends == "Base");
-  const auto* enumeration = cursiv::ast_cast<ast::EnumDeclaration>(model->declarations[4]);
-  CHECK(enumeration && enumeration->decorators.size() == 1 && enumeration->constants.size() == 2);
+  const auto* enumeration =
+      cursiv::ast_cast<ast::EnumDeclaration>(model->declarations[4]);
+  CHECK(enumeration && enumeration->decorators.size() == 1 &&
+        enumeration->constants.size() == 2);
   if (enumeration && enumeration->constants.size() == 2)
-    CHECK(enumeration->constants[0]->isOptional && enumeration->constants[0]->decorators.size() == 1);
+    CHECK(enumeration->constants[0]->isOptional &&
+          enumeration->constants[0]->decorators.size() == 1);
   for (const char* escape : {R"("\uZZZZ")", R"("\xZ1")"}) {
-    const std::string source = std::string("namespace x concept A { o String s default=") + escape + " }";
-    check_invalid(engine().parse(source));
+    const std::string source =
+        std::string("namespace x concept A { o String s default=") + escape +
+        " }";
+    check_invalid(engine().parse(source, cursiv::kNoCancel));
   }
-
 }
 
 }  // namespace
@@ -396,15 +425,17 @@ int main() {
   native_defaults();
   composer_primary_forms();
   for (const std::string_view modifiers : {"@A abstract @B", "@A @B"}) {
-    const std::string source = "namespace x " + std::string(modifiers) + " concept C {}";
-    const auto parsed = engine().parse(source);
+    const std::string source =
+        "namespace x " + std::string(modifiers) + " concept C {}";
+    const auto parsed = engine().parse(source, cursiv::kNoCancel);
     check_clean(parsed);
     const ast::ClassDeclaration* declaration = nullptr;
     for (const auto* node : parsed.nodes())
       if (const auto* value = cursiv::ast_cast<ast::ClassDeclaration>(node))
         declaration = value;
     CHECK(declaration && declaration->decorators.size() == 2 &&
-          declaration->isAbstract == (modifiers.find("abstract") != std::string_view::npos));
+          declaration->isAbstract ==
+              (modifiers.find("abstract") != std::string_view::npos));
   }
   return cursiv::test::report("cto_grammar_test");
 }

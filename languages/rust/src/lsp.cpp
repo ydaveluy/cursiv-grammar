@@ -5,7 +5,6 @@
 #include "rust/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      rust::RustSharedServices>(
+  return cursiv::runLanguageServerMain<rust::RustSharedServices>(
       argc, argv, "rust-lsp", &rust::register_lsp_services);
 }

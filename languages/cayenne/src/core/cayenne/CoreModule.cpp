@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "cayenne/CoreServices.hpp"
-#include "cayenne/validation/CayenneValidator.hpp"
 #include "cayenne/generated/Cayenne/Module.hpp"
+#include "cayenne/validation/CayenneValidator.hpp"
 
 namespace cayenne {
 

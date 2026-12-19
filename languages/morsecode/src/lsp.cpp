@@ -5,7 +5,6 @@
 #include "morsecode/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      morsecode::MorsecodeSharedServices>(
+  return cursiv::runLanguageServerMain<morsecode::MorsecodeSharedServices>(
       argc, argv, "morsecode-lsp", &morsecode::register_lsp_services);
 }

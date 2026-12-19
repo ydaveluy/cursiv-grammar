@@ -36,29 +36,36 @@ const char* const kExamples[] = {
 }  // namespace
 
 static int audit_regression() {
-  const auto language =
-      cursiv::createLanguage<oberon::OberonCoreServices,
-                              oberon::OberonSharedCoreServices,
-                              oberon::install_core_module>();
-  for (const std::string_view number : {"9223372036854775808", "08000000000000000H", "100X"}) {
-    const std::string source = "MODULE M; CONST x = " + std::string(number) + "; END M.";
-    const auto result = language.language.parser->parse(source);
+  const auto language = cursiv::createLanguage<oberon::OberonCoreServices,
+                                               oberon::OberonSharedCoreServices,
+                                               oberon::install_core_module>();
+  for (const std::string_view number :
+       {"9223372036854775808", "08000000000000000H", "100X"}) {
+    const std::string source =
+        "MODULE M; CONST x = " + std::string(number) + "; END M.";
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
     if (!result.accepted || result.cst().recovered() ||
         result.diagnostics.size() != 1 ||
         result.diagnostics[0].kind != cursiv::DiagnosticKind::ConversionError)
       return 1;
   }
-  for (const std::string_view number : {"9223372036854775807", "07FFFFFFFFFFFFFFFH"}) {
-    const std::string source = "MODULE M; CONST x = " + std::string(number) + "; END M.";
-    const auto result = language.language.parser->parse(source);
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty())
+  for (const std::string_view number :
+       {"9223372036854775807", "07FFFFFFFFFFFFFFFH"}) {
+    const std::string source =
+        "MODULE M; CONST x = " + std::string(number) + "; END M.";
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty())
       return 1;
   }
 
   {
     const auto r = language.language.parser->parse(
         "MODULE M; VAR T: INTEGER; PROCEDURE p(x: INTEGER); BEGIN END p; BEGIN "
-        "p(T) END M.");
+        "p(T) END M.",
+        cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
@@ -68,31 +75,35 @@ static int audit_regression() {
         "MODULE M; VAR x: INTEGER; "
         "PROCEDURE p(a: ARRAY OF ARRAY OF CHAR; b: ARRAYOFCHAR); END p; "
         "BEGIN x := -x*2 END M.";
-    const auto r = language.language.parser->parse(source);
+    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
     const auto* module = r.valueAs<oberon::ast::Module>();
-    const auto* proc = module && module->decls.size() == 2
-        ? cursiv::ast_cast<oberon::ast::ProcDecl>(module->decls[1]) : nullptr;
-    const auto* assignment = module && module->body.size() == 1
-        ? cursiv::ast_cast<oberon::ast::AssignStmt>(module->body[0]) : nullptr;
-    const auto* sign = assignment
-        ? cursiv::ast_cast<oberon::ast::UnaryExpr>(assignment->value) : nullptr;
-    const auto* product = sign
-        ? cursiv::ast_cast<oberon::ast::BinaryExpr>(sign->operand) : nullptr;
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        !proc || !proc->params || proc->params->params.size() != 2 ||
+    const auto* proc =
+        module && module->decls.size() == 2
+            ? cursiv::ast_cast<oberon::ast::ProcDecl>(module->decls[1])
+            : nullptr;
+    const auto* assignment =
+        module && module->body.size() == 1
+            ? cursiv::ast_cast<oberon::ast::AssignStmt>(module->body[0])
+            : nullptr;
+    const auto* sign =
+        assignment ? cursiv::ast_cast<oberon::ast::UnaryExpr>(assignment->value)
+                   : nullptr;
+    const auto* product =
+        sign ? cursiv::ast_cast<oberon::ast::BinaryExpr>(sign->operand)
+             : nullptr;
+    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() || !proc ||
+        !proc->params || proc->params->params.size() != 2 ||
         proc->params->params[0]->type != "ARRAY OF ARRAY OF CHAR" ||
         proc->params->params[1]->type != "ARRAYOFCHAR" || !sign ||
         sign->op != "-" || !product || product->op != "*" ||
         product->parent != sign)
       return 1;
   }
-  for (const auto source : {
-      "MODULE END; END END.",
-      "MODULE M; BEGIN x := a+-b END M.",
-      "MODULE M; BEGIN x := a*-b END M.",
-      "MODULE M; BEGIN x := a=b=c END M.",
-      "MODULE M; CONST s = \"a\nb\"; END M."}) {
-    const auto r = language.language.parser->parse(source);
+  for (const auto source :
+       {"MODULE END; END END.", "MODULE M; BEGIN x := a+-b END M.",
+        "MODULE M; BEGIN x := a*-b END M.", "MODULE M; BEGIN x := a=b=c END M.",
+        "MODULE M; CONST s = \"a\nb\"; END M."}) {
+    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
     if (r.accepted && !r.cst().recovered() && r.diagnostics.empty()) return 1;
   }
   return 0;
@@ -103,9 +114,9 @@ int main() {
     std::fputs("audit regression failed\n", stderr);
     return 1;
   }
-  const auto language = cursiv::createLanguage<
-      oberon::OberonCoreServices, oberon::OberonSharedCoreServices,
-      oberon::install_core_module>();
+  const auto language = cursiv::createLanguage<oberon::OberonCoreServices,
+                                               oberon::OberonSharedCoreServices,
+                                               oberon::install_core_module>();
 
   for (const char* const name : kExamples) {
     const std::string path = std::string(CURSIV_EXAMPLE_DIR) + "/" + name;
@@ -113,7 +124,8 @@ int main() {
     if (text.empty())
       return fail((std::string(name) + ": empty or unreadable").c_str());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail((std::string(name) + ": does not parse clean").c_str());
     if (!result.diagnostics.empty())
@@ -132,7 +144,7 @@ int main() {
   const std::string featuresText = read_file(CURSIV_FEATURES_SAMPLE);
   if (featuresText.empty()) return fail("features.mod: empty or unreadable");
   const cursiv::ParseResult featuresResult =
-      language.language.parser->parse(featuresText);
+      language.language.parser->parse(featuresText, cursiv::kNoCancel);
   if (featuresResult.cst().recovered())
     return fail("features.mod: does not parse clean");
   if (!featuresResult.diagnostics.empty())
@@ -145,36 +157,47 @@ int main() {
   // hex integer, hex char string and a scaled real.
   const auto& features =
       *static_cast<const oberon::ast::Module*>(featuresResult.value);
-  if (features.decls.size() < 5) return fail("features.mod: too few declarations");
+  if (features.decls.size() < 5)
+    return fail("features.mod: too few declarations");
 
   const auto& hexDecl =
       *static_cast<const oberon::ast::ConstDecl*>(features.decls[2]);
-  if (hexDecl.name != "Hex") return fail("features.mod: expected Hex at decls[2]");
-  const auto& hexValue = *static_cast<const oberon::ast::IntLit*>(hexDecl.value);
-  if (hexValue.value != 255) return fail("features.mod: 0FFH did not convert to 255");
+  if (hexDecl.name != "Hex")
+    return fail("features.mod: expected Hex at decls[2]");
+  const auto& hexValue =
+      *static_cast<const oberon::ast::IntLit*>(hexDecl.value);
+  if (hexValue.value != 255)
+    return fail("features.mod: 0FFH did not convert to 255");
 
   const auto& chDecl =
       *static_cast<const oberon::ast::ConstDecl*>(features.decls[3]);
   if (chDecl.name != "Ch") return fail("features.mod: expected Ch at decls[3]");
-  const auto& chValue = *static_cast<const oberon::ast::StringLit*>(chDecl.value);
-  if (chValue.value != "A") return fail("features.mod: 41X did not convert to \"A\"");
+  const auto& chValue =
+      *static_cast<const oberon::ast::StringLit*>(chDecl.value);
+  if (chValue.value != "A")
+    return fail("features.mod: 41X did not convert to \"A\"");
 
   const auto& msgDecl =
       *static_cast<const oberon::ast::ConstDecl*>(features.decls[4]);
-  if (msgDecl.name != "Msg") return fail("features.mod: expected Msg at decls[4]");
-  const auto& msgValue = *static_cast<const oberon::ast::StringLit*>(msgDecl.value);
-  if (msgValue.value != "hi") return fail("features.mod: wrong quoted string value");
+  if (msgDecl.name != "Msg")
+    return fail("features.mod: expected Msg at decls[4]");
+  const auto& msgValue =
+      *static_cast<const oberon::ast::StringLit*>(msgDecl.value);
+  if (msgValue.value != "hi")
+    return fail("features.mod: wrong quoted string value");
 
   if (features.body.size() < 3) return fail("features.mod: too few statements");
   const auto& rAssign =
       *static_cast<const oberon::ast::AssignStmt*>(features.body[2]);
   const auto& rValue = *static_cast<const oberon::ast::RealLit*>(rAssign.value);
-  if (rValue.value != 150.0) return fail("features.mod: 1.5E2 did not convert to 150");
+  if (rValue.value != 150.0)
+    return fail("features.mod: 1.5E2 did not convert to 150");
 
   // hello.mod, read back field by field.
   const std::string helloText =
       read_file(std::string(CURSIV_EXAMPLE_DIR) + "/hello.mod");
-  const cursiv::ParseResult result = language.language.parser->parse(helloText);
+  const cursiv::ParseResult result =
+      language.language.parser->parse(helloText, cursiv::kNoCancel);
   const auto& module = *static_cast<const oberon::ast::Module*>(result.value);
   if (module.name != "Hello") return fail("hello.mod: wrong module name");
   if (module.endName != "Hello")
@@ -193,7 +216,8 @@ int main() {
 
   if (module.decls[1]->type != &cursiv::kAstTypeTag<oberon::ast::ProcDecl>)
     return fail("hello.mod: second declaration is not a ProcDecl");
-  const auto& world = *static_cast<const oberon::ast::ProcDecl*>(module.decls[1]);
+  const auto& world =
+      *static_cast<const oberon::ast::ProcDecl*>(module.decls[1]);
   if (world.name != "World*") return fail("hello.mod: wrong procedure name");
   if (world.params != nullptr)
     return fail("hello.mod: procedure should take no parameters");
@@ -216,7 +240,8 @@ int main() {
   if (write.args.size() != 2) return fail("hello.mod: expected two arguments");
   if (write.args[1]->type != &cursiv::kAstTypeTag<oberon::ast::StringLit>)
     return fail("hello.mod: second argument is not a string literal");
-  const auto& greeting = *static_cast<const oberon::ast::StringLit*>(write.args[1]);
+  const auto& greeting =
+      *static_cast<const oberon::ast::StringLit*>(write.args[1]);
   if (greeting.value != "Hello World!")
     return fail("hello.mod: wrong string literal value");
 
@@ -233,7 +258,7 @@ int main() {
   // An empty statement is a statement, an empty CASE arm an arm: `BEGIN END`
   // holds one, a module with no BEGIN holds none.
   const auto parse = [&](const char* text) {
-    return language.language.parser->parse(text);
+    return language.language.parser->parse(text, cursiv::kNoCancel);
   };
   const cursiv::ParseResult bare = parse("MODULE M; END M.");
   const cursiv::ParseResult empty = parse("MODULE M; BEGIN END M.");

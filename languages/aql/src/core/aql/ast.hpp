@@ -55,8 +55,8 @@ struct ArrayLit : cursiv::Extends<Expr> {
 };
 
 struct Pair : cursiv::Extends<cursiv::AstNode> {
-  string key;  // a bare name or a decoded string, joined to one text
-  Expr* keyExpr;    // bind parameter or computed attribute name
+  string key;         // a bare name or a decoded string, joined to one text
+  Expr* keyExpr;      // bind parameter or computed attribute name
   boolean shorthand;  // no colon: value is the variable named by key
   Expr* value;
 };
@@ -243,8 +243,7 @@ struct Window : cursiv::Extends<cursiv::AstNode> {
 
 struct ForOp : cursiv::Extends<cursiv::AstNode> {
   ForIn* forIn;  // null for a pipeline operating on the implicit initial row
-  vector<std::variant<Collect*, Filter*, Sort*, Limit*, Window*>>
-      operations;
+  vector<std::variant<Collect*, Filter*, Sort*, Limit*, Window*>> operations;
 };
 
 struct ReturnExpr : cursiv::Extends<cursiv::AstNode> {
@@ -270,7 +269,7 @@ struct TraversalQuery : cursiv::Extends<Query> {
   optional<float64> rangeTo;
   string_view direction;  // OUTBOUND | INBOUND | ANY, as written
   Expr* target;
-  Expr* graph;                     // GRAPH form
+  Expr* graph;                      // GRAPH form
   vector<Collection*> collections;  // collection-list form
   string pruneVar;
   Expr* prune;

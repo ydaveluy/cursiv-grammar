@@ -32,18 +32,22 @@ std::string read_file(const std::filesystem::path& path) {
 
 bool parse_clean(const Language& language, const std::filesystem::path& path) {
   const std::string text = read_file(path);
-  const cursiv::ParseResult result = language.language.parser->parse(text);
+  const cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   if (result.cst().recovered()) {
-    std::fprintf(stderr, "gvpr: %s did not parse clean\n", path.string().c_str());
+    std::fprintf(stderr, "gvpr: %s did not parse clean\n",
+                 path.string().c_str());
     return false;
   }
   if (!result.diagnostics.empty()) {
-    std::fprintf(stderr, "gvpr: %s carries diagnostics\n", path.string().c_str());
+    std::fprintf(stderr, "gvpr: %s carries diagnostics\n",
+                 path.string().c_str());
     return false;
   }
   const cursiv::AstNode* const root = result.value;
   if (root == nullptr || root->type != &cursiv::kAstTypeTag<gvpr::ast::Preds>) {
-    std::fprintf(stderr, "gvpr: %s did not build a Preds\n", path.string().c_str());
+    std::fprintf(stderr, "gvpr: %s did not build a Preds\n",
+                 path.string().c_str());
     return false;
   }
   return true;
@@ -53,25 +57,28 @@ bool parse_clean(const Language& language, const std::filesystem::path& path) {
 
 int main() {
   {
-    const auto audit_language = cursiv::createLanguage<
-      gvpr::GvprCoreServices,
-      gvpr::GvprSharedCoreServices,
-      gvpr::install_core_module>();
-    const auto audit_result = audit_language.language.parser->parse("BEGIN { int x = 1; }");
-    if (!audit_result.accepted || audit_result.cst().recovered() || !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
+    const auto audit_language =
+        cursiv::createLanguage<gvpr::GvprCoreServices,
+                               gvpr::GvprSharedCoreServices,
+                               gvpr::install_core_module>();
+    const auto audit_result = audit_language.language.parser->parse(
+        "BEGIN { int x = 1; }", cursiv::kNoCancel);
+    if (!audit_result.accepted || audit_result.cst().recovered() ||
+        !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
       std::fprintf(stderr, "audit regression: clean parse expected\n");
       return 1;
     }
     bool found = false;
     for (const auto* node : audit_result.nodes())
-      if (const auto* d = cursiv::ast_cast<gvpr::ast::DclItem>(node)) found = d->name == "x" && d->initOp.has_value() && *d->initOp == gvpr::ast::AssignOp::set;
+      if (const auto* d = cursiv::ast_cast<gvpr::ast::DclItem>(node))
+        found = d->name == "x" && d->initOp.has_value() &&
+                *d->initOp == gvpr::ast::AssignOp::set;
     if (!found) return 1;
   }
 
-  const auto language = cursiv::createLanguage<
-      gvpr::GvprCoreServices,
-      gvpr::GvprSharedCoreServices,
-      gvpr::install_core_module>();
+  const auto language = cursiv::createLanguage<gvpr::GvprCoreServices,
+                                               gvpr::GvprSharedCoreServices,
+                                               gvpr::install_core_module>();
 
   bool ok = true;
   int corpusCount = 0;
@@ -94,7 +101,8 @@ int main() {
   // tree's string_views are slices of it, not owned copies.
   const std::string t1Text =
       read_file(std::filesystem::path(CURSIV_EXAMPLE_DIR) / "t1.gvpr");
-  const cursiv::ParseResult t1 = language.language.parser->parse(t1Text);
+  const cursiv::ParseResult t1 =
+      language.language.parser->parse(t1Text, cursiv::kNoCancel);
   if (t1.cst().recovered() || !t1.diagnostics.empty() || t1.value == nullptr ||
       t1.value->type != &cursiv::kAstTypeTag<gvpr::ast::Preds>)
     return fail("t1.gvpr did not parse clean");
@@ -123,7 +131,8 @@ int main() {
     return fail("t1.gvpr: expected the guard to compare with ==");
   const auto& eq = *static_cast<const gvpr::ast::Binary*>(exprStmt.expr);
   if (eq.op != gvpr::ast::BinOp::eq) return fail("t1.gvpr: expected ==");
-  if (eq.left == nullptr || eq.left->type != &cursiv::kAstTypeTag<gvpr::ast::Var>)
+  if (eq.left == nullptr ||
+      eq.left->type != &cursiv::kAstTypeTag<gvpr::ast::Var>)
     return fail("t1.gvpr: expected a variable on the left of ==");
   const auto& layer = *static_cast<const gvpr::ast::Var*>(eq.left);
   if (layer.name != "layer") return fail("t1.gvpr: expected the name 'layer'");
@@ -131,7 +140,8 @@ int main() {
       eq.right->type != &cursiv::kAstTypeTag<gvpr::ast::StringLit>)
     return fail("t1.gvpr: expected a string literal on the right of ==");
   const auto& str = *static_cast<const gvpr::ast::StringLit*>(eq.right);
-  if (str.text != "\"(*a*)\"") return fail("t1.gvpr: expected the literal text");
+  if (str.text != "\"(*a*)\"")
+    return fail("t1.gvpr: expected the literal text");
 
   // Only ARGV is a predefined array (`ArrayCall`); a declared array is read
   // with `Var::index`, whose index is a full expression, comma included
@@ -140,7 +150,8 @@ int main() {
     namespace ast = gvpr::ast;
     const std::string text =
         "BEGIN { int a[int]; int x; x = a[1]; x = ARGV[0]; x = a[1, 2]; }";
-    const cursiv::ParseResult r = language.language.parser->parse(text);
+    const cursiv::ParseResult r =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (r.cst().recovered() || !r.diagnostics.empty() || r.value == nullptr ||
         r.value->type != &cursiv::kAstTypeTag<ast::Preds>)
       return fail("arrays: did not parse clean");
@@ -166,8 +177,7 @@ int main() {
         static_cast<const ast::Var*>(declared)->index == nullptr)
       return fail("arrays: `a[1]` is not a Var with an index");
     const ast::Expr* const argv = assigned(3);
-    if (argv == nullptr ||
-        argv->type != &cursiv::kAstTypeTag<ast::ArrayCall> ||
+    if (argv == nullptr || argv->type != &cursiv::kAstTypeTag<ast::ArrayCall> ||
         static_cast<const ast::ArrayCall*>(argv)->name != "ARGV")
       return fail("arrays: `ARGV[0]` is not an ArrayCall");
     const ast::Expr* const pair = assigned(4);
@@ -192,33 +202,45 @@ int main() {
       if (1); else print("yes");
       switch (1) {case 1:;}
       int f(void) {return 1;}
-    })gvpr");
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty())
+    })gvpr",
+                                                        cursiv::kNoCancel);
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty())
       return fail("native operators/arrays/empty statements: unclean parse");
-    bool array=false, cardinality=false, empty=false, shift=false, void_formals=false;
-    unsigned compounds=0;
-    bool empty_string=false, single_string=false, identity_escape=false;
+    bool array = false, cardinality = false, empty = false, shift = false,
+         void_formals = false;
+    unsigned compounds = 0;
+    bool empty_string = false, single_string = false, identity_escape = false;
     for (const auto* node : result.nodes()) {
-      if (const auto* literal=cursiv::ast_cast<ast::StringLit>(node)) {
+      if (const auto* literal = cursiv::ast_cast<ast::StringLit>(node)) {
         empty_string |= literal->text == "''";
         single_string |= literal->text == "'hello'";
         identity_escape |= literal->text == "\"a\\q\"";
       }
-      if (const auto* declaration=cursiv::ast_cast<ast::DclItem>(node))
-        if (declaration->name=="a") array=declaration->isArray && !declaration->keyType;
-      if (const auto* count=cursiv::ast_cast<ast::Cardinality>(node)) cardinality |= count->name=="a";
-      if (cursiv::ast_cast<ast::EmptyStmt>(node)) empty=true;
-      if (const auto* binary=cursiv::ast_cast<ast::Binary>(node)) shift |= binary->op==ast::BinOp::lsh;
-      if (const auto* function=cursiv::ast_cast<ast::FuncDecl>(node))
-        if (function->name=="f") void_formals=function->formals.empty();
-      if (const auto* assignment=cursiv::ast_cast<ast::Assign>(node))
-        if (assignment->op==ast::AssignOp::mod || assignment->op==ast::AssignOp::band ||
-            assignment->op==ast::AssignOp::bor || assignment->op==ast::AssignOp::bxor ||
-            assignment->op==ast::AssignOp::lsh || assignment->op==ast::AssignOp::rsh) ++compounds;
+      if (const auto* declaration = cursiv::ast_cast<ast::DclItem>(node))
+        if (declaration->name == "a")
+          array = declaration->isArray && !declaration->keyType;
+      if (const auto* count = cursiv::ast_cast<ast::Cardinality>(node))
+        cardinality |= count->name == "a";
+      if (cursiv::ast_cast<ast::EmptyStmt>(node)) empty = true;
+      if (const auto* binary = cursiv::ast_cast<ast::Binary>(node))
+        shift |= binary->op == ast::BinOp::lsh;
+      if (const auto* function = cursiv::ast_cast<ast::FuncDecl>(node))
+        if (function->name == "f") void_formals = function->formals.empty();
+      if (const auto* assignment = cursiv::ast_cast<ast::Assign>(node))
+        if (assignment->op == ast::AssignOp::mod ||
+            assignment->op == ast::AssignOp::band ||
+            assignment->op == ast::AssignOp::bor ||
+            assignment->op == ast::AssignOp::bxor ||
+            assignment->op == ast::AssignOp::lsh ||
+            assignment->op == ast::AssignOp::rsh)
+          ++compounds;
     }
-    if (!array || !cardinality || !empty || !shift || !void_formals || compounds!=6 ||
-        !empty_string || !single_string || !identity_escape)
-      return fail("native operators/array distinction/void formals were lost in the AST");
+    if (!array || !cardinality || !empty || !shift || !void_formals ||
+        compounds != 6 || !empty_string || !single_string || !identity_escape)
+      return fail(
+          "native operators/array distinction/void formals were lost in the "
+          "AST");
   }
 
   std::printf("gvpr: %d corpus documents parse clean\n", corpusCount);

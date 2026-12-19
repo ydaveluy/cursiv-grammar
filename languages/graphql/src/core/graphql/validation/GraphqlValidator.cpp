@@ -22,7 +22,8 @@ void GraphqlValidator::checkDefinition(
     empty = n->directives.empty() && n->members.empty();
   else if (const auto* n = cursiv::ast_cast<ast::EnumTypeExtension>(&node))
     empty = n->directives.empty() && n->values.empty();
-  else if (const auto* n = cursiv::ast_cast<ast::InputObjectTypeExtension>(&node))
+  else if (const auto* n =
+               cursiv::ast_cast<ast::InputObjectTypeExtension>(&node))
     empty = n->directives.empty() && n->fields.empty();
   if (empty)
     accept.error(node, "An extension must add directives or a body",
@@ -33,8 +34,8 @@ void GraphqlValidator::checkDefinition(
         .property<&ast::FragmentDefinition::name>();
 }
 
-void GraphqlValidator::checkVariable(
-    const ast::Variable& node, cursiv::ValidationAcceptor& accept) const {
+void GraphqlValidator::checkVariable(const ast::Variable& node,
+                                     cursiv::ValidationAcceptor& accept) const {
   for (const auto* parent = node.parent; parent; parent = parent->parent)
     if (cursiv::ast_cast<ast::VariableDefinition>(parent) ||
         cursiv::ast_cast<ast::InputValueDefinition>(parent) ||
@@ -43,8 +44,9 @@ void GraphqlValidator::checkVariable(
         cursiv::ast_cast<ast::SchemaDefinition>(parent) ||
         cursiv::ast_cast<ast::SchemaExtension>(parent) ||
         cursiv::ast_cast<ast::DirectiveDefinition>(parent)) {
-      accept.error(node, "Variables are not allowed in a constant value",
-                   "graphql.constant-value")
+      accept
+          .error(node, "Variables are not allowed in a constant value",
+                 "graphql.constant-value")
           .property<&ast::Variable::name>();
       return;
     }
@@ -61,22 +63,18 @@ void GraphqlValidator::checkEnumValue(
     const ast::EnumValueDefinition& node,
     cursiv::ValidationAcceptor& accept) const {
   if (node.name == "true" || node.name == "false" || node.name == "null")
-    accept.error(node, "An enum value cannot be true, false or null",
-                 "graphql.enum-value")
+    accept
+        .error(node, "An enum value cannot be true, false or null",
+               "graphql.enum-value")
         .property<&ast::EnumValueDefinition::name>();
 }
 
 void register_validation_checks(GraphqlCoreServices& services) {
   services.validator = std::make_unique<const GraphqlValidator>(services);
-  services.validationRegistry->registerChecks({
-      cursiv::ValidationRegistry::makeValidationCheck<
-          &GraphqlValidator::checkDefinition>(*services.validator),
-      cursiv::ValidationRegistry::makeValidationCheck<
-          &GraphqlValidator::checkVariable>(*services.validator),
-      cursiv::ValidationRegistry::makeValidationCheck<
-          &GraphqlValidator::checkFragmentSpread>(*services.validator),
-      cursiv::ValidationRegistry::makeValidationCheck<
-          &GraphqlValidator::checkEnumValue>(*services.validator)});
+  services.validationRegistry->registerChecks<
+      &GraphqlValidator::checkDefinition, &GraphqlValidator::checkVariable,
+      &GraphqlValidator::checkFragmentSpread,
+      &GraphqlValidator::checkEnumValue>(*services.validator);
 }
 
 }  // namespace graphql

@@ -3,16 +3,17 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
+
 #include "cursiv/services/CoreLanguage.hpp"
 #include "kirikiritjs/CoreServices.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
     &cursiv::registerLanguage<kirikiritjs::KirikiriTjsCoreServices,
-                           kirikiritjs::KirikiriTjsSharedCoreServices,
-                           kirikiritjs::install_core_module>;
+                              kirikiritjs::KirikiriTjsSharedCoreServices,
+                              kirikiritjs::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<kirikiritjs::KirikiriTjsSharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<kirikiritjs::KirikiriTjsSharedCoreServices>(argc, argv,
+                                                                    kRegister);
 }

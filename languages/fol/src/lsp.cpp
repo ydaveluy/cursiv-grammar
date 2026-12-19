@@ -5,7 +5,6 @@
 #include "fol/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      fol::FolSharedServices>(
+  return cursiv::runLanguageServerMain<fol::FolSharedServices>(
       argc, argv, "fol-lsp", &fol::register_lsp_services);
 }

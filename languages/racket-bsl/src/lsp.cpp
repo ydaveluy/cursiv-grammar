@@ -5,7 +5,6 @@
 #include "racketbsl/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      racketbsl::RacketBslSharedServices>(
+  return cursiv::runLanguageServerMain<racketbsl::RacketBslSharedServices>(
       argc, argv, "racketbsl-lsp", &racketbsl::register_lsp_services);
 }

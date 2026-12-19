@@ -5,7 +5,6 @@
 #include "pike/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      pike::PikeSharedServices>(
+  return cursiv::runLanguageServerMain<pike::PikeSharedServices>(
       argc, argv, "pike-lsp", &pike::register_lsp_services);
 }

@@ -36,16 +36,18 @@ std::string read_file(const std::filesystem::path& path) {
 static int audit_regression() {
   const auto language =
       cursiv::createLanguage<rcs::RcsCoreServices, rcs::RcsSharedCoreServices,
-                              rcs::install_core_module>();
+                             rcs::install_core_module>();
   {
     const auto r = language.language.parser->parse(
-        "head;\naccess;\nsymbols;\nlocks user:1.1;\ndesc\n@@\n");
+        "head;\naccess;\nsymbols;\nlocks user:1.1;\ndesc\n@@\n",
+        cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
   }
   {
-    const auto r = language.language.parser->parse("head; access; symbols; desc @@");
+    const auto r = language.language.parser->parse(
+        "head; access; symbols; desc @@", cursiv::kNoCancel);
     if (r.accepted && !r.cst().recovered() && r.diagnostics.empty()) return 1;
   }
   {
@@ -53,13 +55,16 @@ static int audit_regression() {
         "head1.1;access;symbols;locks;"
         "1.1 date2026.01.01.00.00.00;authorbob;stateExp;branches;next;"
         "desc@@1.1 log@@text@@\n";
-    const auto result = language.language.parser->parse(compact);
-    const auto *file = result.valueAs<rcs::ast::File>();
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty() ||
-        !file || !file->admin || file->admin->head != "1.1" || file->deltas.size() != 1 ||
+    const auto result =
+        language.language.parser->parse(compact, cursiv::kNoCancel);
+    const auto* file = result.valueAs<rcs::ast::File>();
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty() || !file || !file->admin ||
+        file->admin->head != "1.1" || file->deltas.size() != 1 ||
         file->deltas[0]->author != "bob" || file->deltas[0]->state != "Exp" ||
         file->deltatexts.size() != 1 || !file->deltatexts[0]->hasText)
-      return fail("native fixed-byte keyword prefixes or numeric captures changed");
+      return fail(
+          "native fixed-byte keyword prefixes or numeric captures changed");
     for (unsigned kind = 0; kind < 3; ++kind) {
       std::string source = compact;
       if (kind == 0)
@@ -68,9 +73,13 @@ static int audit_regression() {
         source.insert(source.find("bob") + 1, 1, '\x01');
       else
         source.insert(source.find("access") + 6, " user\x7f");
-      const auto invalid = language.language.parser->parse(source);
-      if (invalid.accepted && !invalid.cst().recovered() && invalid.diagnostics.empty())
-        return fail("native numeric delimiter or unquoted control-byte restriction missing");
+      const auto invalid =
+          language.language.parser->parse(source, cursiv::kNoCancel);
+      if (invalid.accepted && !invalid.cst().recovered() &&
+          invalid.diagnostics.empty())
+        return fail(
+            "native numeric delimiter or unquoted control-byte restriction "
+            "missing");
     }
   }
   return 0;
@@ -83,9 +92,9 @@ int main() {
   }
   namespace fs = std::filesystem;
 
-  const auto language = cursiv::createLanguage<
-      rcs::RcsCoreServices, rcs::RcsSharedCoreServices,
-      rcs::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<rcs::RcsCoreServices, rcs::RcsSharedCoreServices,
+                             rcs::install_core_module>();
 
   int count = 0;
   for (const fs::directory_entry& entry :
@@ -98,15 +107,15 @@ int main() {
     if (!file) return fail(path.filename().string() + " is not readable");
     const std::string text = read_file(path);
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(path.filename().string() + " does not parse clean");
     if (!result.diagnostics.empty())
       return fail(path.filename().string() + " left diagnostics");
 
     const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<rcs::ast::File>)
+    if (root == nullptr || root->type != &cursiv::kAstTypeTag<rcs::ast::File>)
       return fail(path.filename().string() + " built no file");
     ++count;
   }
@@ -114,9 +123,9 @@ int main() {
 
   // full.rcs exercises every field: read them back to prove the STRING
   // converter unescapes `@@` and the record shape holds together.
-  const std::string text =
-      read_file(fs::path(CURSIV_TEST_DIR) / "full.rcs");
-  const cursiv::ParseResult result = language.language.parser->parse(text);
+  const std::string text = read_file(fs::path(CURSIV_TEST_DIR) / "full.rcs");
+  const cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   const auto* const file = result.valueAs<rcs::ast::File>();
   if (file == nullptr) return fail("full.rcs built no File");
 
@@ -149,7 +158,8 @@ int main() {
   const rcs::ast::Delta& d13 = *file->deltas[0];
   if (d13.revision != "1.3" || d13.author != "joe" || d13.state != "Exp")
     return fail("full.rcs: wrong delta 1.3");
-  if (!d13.branches.empty()) return fail("full.rcs: 1.3 should have no branches");
+  if (!d13.branches.empty())
+    return fail("full.rcs: 1.3 should have no branches");
   if (!d13.next.has_value() || *d13.next != "1.2")
     return fail("full.rcs: wrong delta 1.3 next");
   const rcs::ast::Delta& d12 = *file->deltas[1];

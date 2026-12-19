@@ -9,7 +9,7 @@
 namespace matlab {
 
 struct MatlabSharedServices : MatlabSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct MatlabServices final
     : cursiv::LspServicesFor<MatlabCoreServices, MatlabSharedServices> {

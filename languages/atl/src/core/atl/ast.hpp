@@ -199,7 +199,8 @@ struct InPattern : cursiv::Extends<cursiv::AstNode> {
   Expr* filter;  // the guard '(' oclExpression ')', optional
 };
 
-struct Binding : cursiv::Extends<cursiv::AstNode> {  // IDENTIFIER ('<-' | '<:=') expr
+struct Binding
+    : cursiv::Extends<cursiv::AstNode> {  // IDENTIFIER ('<-' | '<:=') expr
   string_view name;
   Expr* value;
   boolean isAssignment = false;
@@ -264,7 +265,7 @@ struct MatchedRule : cursiv::Extends<TransRule> {
   vector<string_view> modifiers;
   string_view name;
   string_view extendsRule;  // kept as text: resolving it needs the module's
-                             // rule scope, a semantic pass
+                            // rule scope, a semantic pass
   InPattern* inPattern;
   vector<VarDecl*> variables;
   OutPattern* outPattern;

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "ply/CoreServices.hpp"
-#include "ply/validation/PlyValidator.hpp"
 #include "ply/generated/Ply/Module.hpp"
+#include "ply/validation/PlyValidator.hpp"
 
 namespace ply {
 

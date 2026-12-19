@@ -38,7 +38,7 @@ int main() {
 
   const auto language =
       cursiv::createLanguage<szf::SzfCoreServices, szf::SzfSharedCoreServices,
-                              szf::install_core_module>();
+                             szf::install_core_module>();
 
   for (const fs::path& path : files) {
     std::ifstream file(path);
@@ -46,7 +46,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     // `recovered()` is set when the parser had to repair the input to keep
     // going: a clean document leaves it false.
     if (result.cst().recovered())
@@ -64,7 +65,8 @@ int main() {
         "<region> sample=Kick big.wav key=-12 gain=-1.25 // trailing comment\n"
         "<region> sample=*sine\n"
         "<sample> base64data=ab==\n//payload\n<effect> type=eq";
-    const auto result = language.language.parser->parse(source);
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
     const auto* file = cursiv::ast_cast<szf::ast::File>(result.value);
     if (!result.accepted || result.cst().recovered() || !file ||
         file->elements.size() != 14 ||
@@ -91,11 +93,12 @@ int main() {
     const std::string source =
         "#define $T base64data\n<sample> $T=ab==\n//notcomment\n"
         "<region> sample=*sine";
-    const auto result = language.language.parser->parse(source);
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
     bool preserved = false;
     for (cursiv::NodeId id = 0; id < result.cst().size(); ++id)
-      preserved |=
-          result.cst()[id].isHidden() && result.cst().text(id) == "//notcomment";
+      preserved |= result.cst()[id].isHidden() &&
+                   result.cst().text(id) == "//notcomment";
     if (!result.accepted || result.cst().recovered() || !preserved)
       return fail("macro-sensitive source comment remains in CST");
   }
@@ -107,11 +110,11 @@ int main() {
     cursiv::Document document(
         cursiv::TextDocument::create("memory:sfz", "szf", 0, source));
     document.language = &language.language;
-    document.parseResult =
-        language.language.parser->parse(document.textDocument().getText());
+    document.parseResult = language.language.parser->parse(
+        document.textDocument().getText(), cursiv::kNoCancel);
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document,
-                                                          diagnostics);
+    language.language.documentValidator->validateDocument(document, diagnostics,
+                                                          cursiv::kNoCancel);
     if (!document.parseResult.accepted ||
         document.parseResult.cst().recovered() || diagnostics.size() != 1 ||
         !diagnostics[0].code || diagnostics[0].code->string() != code ||

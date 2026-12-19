@@ -2,7 +2,7 @@
 #include <string_view>
 #include <vector>
 struct NumberCase {
-  const char *file;
+  const char* file;
   std::string_view native, code;
   std::vector<std::string_view> raw;
 };

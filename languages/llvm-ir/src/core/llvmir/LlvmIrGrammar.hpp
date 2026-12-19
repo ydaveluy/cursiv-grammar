@@ -180,9 +180,8 @@ struct LlvmIr : cursiv::GrammarSpec {
                  lit<"("> + assign<&ast::Attr::intArg>(ref<INT_LIT>) +
                  option(lit<","> + assign<&ast::Attr::intArg2>(ref<INT_LIT>)) +
                  lit<")">)> {};
-  struct ByRefAttr
-      : rule<assign<&ast::Attr::name>(kw<"byref">) + lit<"("> +
-             assign<&ast::Attr::typeArg>(ref<Type>) + lit<")">> {};
+  struct ByRefAttr : rule<assign<&ast::Attr::name>(kw<"byref">) + lit<"("> +
+                          assign<&ast::Attr::typeArg>(ref<Type>) + lit<")">> {};
   struct ByvalAttr
       : rule<assign<&ast::Attr::name>(kw<"byval">) +
              option(lit<"("> + assign<&ast::Attr::typeArg>(ref<Type>) +
@@ -215,14 +214,12 @@ struct LlvmIr : cursiv::GrammarSpec {
   struct GcAttr : rule<assign<&ast::Attr::name>(kw<"gc">) +
                        assign<&ast::Attr::stringArg>(ref<STRING_LIT>)> {};
   struct PrefixAttr : rule<assign<&ast::Attr::name>(kw<"prefix">) +
-                           assign<&ast::Attr::valueArg>(ref<TypedValue>)> {
+                           assign<&ast::Attr::valueArg>(ref<TypedValue>)> {};
+  struct PrologueAttr : rule<assign<&ast::Attr::name>(kw<"prologue">) +
+                             assign<&ast::Attr::valueArg>(ref<TypedValue>)> {};
+  struct PersonalityAttr : rule<assign<&ast::Attr::name>(kw<"personality">) +
+                                assign<&ast::Attr::valueArg>(ref<TypedValue>)> {
   };
-  struct PrologueAttr
-      : rule<assign<&ast::Attr::name>(kw<"prologue">) +
-             assign<&ast::Attr::valueArg>(ref<TypedValue>)> {};
-  struct PersonalityAttr
-      : rule<assign<&ast::Attr::name>(kw<"personality">) +
-             assign<&ast::Attr::valueArg>(ref<TypedValue>)> {};
   // sanitizerKind's remaining word (globalField only, to keep BareAttrWord
   // free of a duplicate already-listed spelling)
   struct SanitizeMemtagAttr
@@ -230,8 +227,7 @@ struct LlvmIr : cursiv::GrammarSpec {
 
   struct AttrEntry
       : rule<(flag<&ast::AttrEntry::grouped>(lit<"(">) +
-              many(append<&ast::AttrEntry::entries>(ref<AttrEntry>),
-                   lit<",">) +
+              many(append<&ast::AttrEntry::entries>(ref<AttrEntry>), lit<",">) +
               lit<")">) |
              (option(assign<&ast::AttrEntry::name>(ref<WORD>) + lit<":">) +
               some(append<&ast::AttrEntry::values>(ref<WORD> | ref<INT_LIT> |
@@ -268,7 +264,7 @@ struct LlvmIr : cursiv::GrammarSpec {
   static constexpr auto FuncAttribute = Attribute;
   static constexpr auto GroupAttribute =
       ref<AlignPairAttr> | ref<AlignStackPairAttr> |
-      (!(kw<"align"> | kw<"alignstack"> | ref<ATTR_GROUP_ID>) + FuncAttribute);
+      (!(kw<"align"> | kw<"alignstack"> | ref<ATTR_GROUP_ID>)+FuncAttribute);
   static constexpr auto GlobalField =
       ref<SectionAttr> | ref<PartitionAttr> | ref<ComdatAttr> | ref<AlignAttr> |
       ref<BareAttr> | ref<SanitizeMemtagAttr> | ref<CodeModelAttr>;
@@ -283,12 +279,11 @@ struct LlvmIr : cursiv::GrammarSpec {
       kw<"fp128"> | kw<"ppc_fp128">;
 
   struct ByteType : rule<assign<&ast::ByteType::text>(ref<BYTE_TYPE>)> {};
-  struct TargetType
-      : rule<kw<"target"> + lit<"("> +
-             assign<&ast::TargetType::name>(ref<STRING_LIT>) +
-             many(lit<","> + append<&ast::TargetType::parameters>(
-                                 ref<Type> | ref<INT_LIT>)) +
-             lit<")">> {};
+  struct TargetType : rule<kw<"target"> + lit<"("> +
+                           assign<&ast::TargetType::name>(ref<STRING_LIT>) +
+                           many(lit<","> + append<&ast::TargetType::parameters>(
+                                               ref<Type> | ref<INT_LIT>)) +
+                           lit<")">> {};
   struct IntType : rule<assign<&ast::IntType::text>(ref<INT_TYPE>)> {};
   struct OpaquePointerType
       : rule<kw<"ptr"> +
@@ -305,28 +300,27 @@ struct LlvmIr : cursiv::GrammarSpec {
                 lit<">">)> {};
   struct ArrayType
       : rule<lit<"["> + assign<&ast::ArrayType::length>(ref<INT_LIT>) +
-             kw<"x"> + assign<&ast::ArrayType::element>(ref<Type>) +
-             lit<"]">> {};
+             kw<"x"> + assign<&ast::ArrayType::element>(ref<Type>) + lit<"]">> {
+  };
   struct StructType
       : rule<(lit<"{"> +
               many(append<&ast::StructType::members>(ref<Type>), lit<",">) +
               lit<"}">)  //
-             |
-             (flag<&ast::StructType::packed>(lit<"<">) + lit<"{"> +
-              many(append<&ast::StructType::members>(ref<Type>), lit<",">) +
-              lit<"}"> + lit<">">)> {};
+             | (flag<&ast::StructType::packed>(lit<"<">) + lit<"{"> +
+                many(append<&ast::StructType::members>(ref<Type>), lit<",">) +
+                lit<"}"> + lit<">">)> {};
 
   struct TypeBase
-      : rule<create<ast::VoidType>(kw<"void">)                             //
-             | create<ast::OpaqueType>(kw<"opaque">)                       //
+      : rule<create<ast::VoidType>(kw<"void">)                 //
+             | create<ast::OpaqueType>(kw<"opaque">)           //
              | ref<ByteType> | ref<TargetType> | ref<IntType>  //
              | create<ast::FloatType>(
                    assign<&ast::FloatType::keyword>(FloatKindWord))  //
-             | ref<OpaquePointerType>                            //
-             | ref<VectorType>                                   //
+             | ref<OpaquePointerType>                                //
+             | ref<VectorType>                                       //
              | create<ast::LabelType>(kw<"label">)                   //
-             | ref<ArrayType>                                    //
-             | ref<StructType>                                   //
+             | ref<ArrayType>                                        //
+             | ref<StructType>                                       //
              | create<ast::NamedType>(
                    assign<&ast::NamedType::name>(ref<LOCAL_IDENT>))  //
              | create<ast::AmxType>(kw<"x86_amx">) |
@@ -348,33 +342,28 @@ struct LlvmIr : cursiv::GrammarSpec {
                        lit<")">))> {};
 
   struct Param : rule<assign<&ast::Param::type>(ref<Type>) +
-                          many(append<&ast::Param::attrs>(ParamAttribute)) +
-                          option(assign<&ast::Param::name>(ref<LOCAL_IDENT>))> {
-  };
+                      many(append<&ast::Param::attrs>(ParamAttribute)) +
+                      option(assign<&ast::Param::name>(ref<LOCAL_IDENT>))> {};
   struct Params
       : rule<flag<&ast::Params::variadic>(lit<"...">)  //
              | (some(append<&ast::Params::params>(ref<Param>), lit<",">) +
-                option(lit<","> +
-                       flag<&ast::Params::variadic>(lit<"...">)))  //
+                option(lit<","> + flag<&ast::Params::variadic>(lit<"...">)))  //
              | create<ast::Params>> {};
 
   // ================= Values and constants =================
-  struct TypedValue
-      : rule<assign<&ast::TypedValue::type>(ref<Type>) +
-             assign<&ast::TypedValue::value>(ref<Value>)> {};
+  struct TypedValue : rule<assign<&ast::TypedValue::type>(ref<Type>) +
+                           assign<&ast::TypedValue::value>(ref<Value>)> {};
   struct GepIndex
       : rule<option(flag<&ast::TypedValue::inRange>(kw<"inrange">)) +
              assign<&ast::TypedValue::type>(ref<Type>) +
              assign<&ast::TypedValue::value>(ref<Constant>)> {};
-  struct BareValue : rule<assign<&ast::TypedValue::value>(ref<Value>)> {
-  };
+  struct BareValue : rule<assign<&ast::TypedValue::value>(ref<Value>)> {};
 
   struct InlineAsm
       : rule<kw<"asm"> +
              option(flag<&ast::InlineAsm::sideEffect>(kw<"sideeffect">)) +
              option(flag<&ast::InlineAsm::alignStack>(kw<"alignstack">)) +
-             option(
-                 flag<&ast::InlineAsm::intelDialect>(kw<"inteldialect">)) +
+             option(flag<&ast::InlineAsm::intelDialect>(kw<"inteldialect">)) +
              option(flag<&ast::InlineAsm::unwind>(kw<"unwind">)) +
              assign<&ast::InlineAsm::code>(ref<STRING_LIT>) + lit<","> +
              assign<&ast::InlineAsm::constraints>(ref<STRING_LIT>)> {};
@@ -392,47 +381,40 @@ struct LlvmIr : cursiv::GrammarSpec {
   template <cursiv::str Kw>
   struct ConstBin2
       : rule<assign<&ast::ConstantExpr::op>(kw<Kw>) + lit<"("> +
-             append<&ast::ConstantExpr::operands>(ref<TypedValue>) +
-             lit<","> +
-             append<&ast::ConstantExpr::operands>(ref<TypedValue>) +
-             lit<")">> {};
+             append<&ast::ConstantExpr::operands>(ref<TypedValue>) + lit<","> +
+             append<&ast::ConstantExpr::operands>(ref<TypedValue>) + lit<")">> {
+  };
   template <cursiv::str Kw>
   struct ConstBin2Ovf
       : rule<assign<&ast::ConstantExpr::op>(kw<Kw>) +
              many(append<&ast::ConstantExpr::flags>(OverflowFlagWord)) +
-             lit<"("> +
-             append<&ast::ConstantExpr::operands>(ref<TypedValue>) +
-             lit<","> +
-             append<&ast::ConstantExpr::operands>(ref<TypedValue>) +
+             lit<"("> + append<&ast::ConstantExpr::operands>(ref<TypedValue>) +
+             lit<","> + append<&ast::ConstantExpr::operands>(ref<TypedValue>) +
              lit<")">> {};
   template <cursiv::str Kw>
   struct ConstBin2Exact
       : rule<assign<&ast::ConstantExpr::op>(kw<Kw>) +
              option(append<&ast::ConstantExpr::flags>(kw<"exact">)) + lit<"("> +
-             append<&ast::ConstantExpr::operands>(ref<TypedValue>) +
-             lit<","> +
-             append<&ast::ConstantExpr::operands>(ref<TypedValue>) +
-             lit<")">> {};
+             append<&ast::ConstantExpr::operands>(ref<TypedValue>) + lit<","> +
+             append<&ast::ConstantExpr::operands>(ref<TypedValue>) + lit<")">> {
+  };
   template <cursiv::str Kw>
   struct ConstBin3
       : rule<assign<&ast::ConstantExpr::op>(kw<Kw>) + lit<"("> +
-             append<&ast::ConstantExpr::operands>(ref<TypedValue>) +
-             lit<","> +
-             append<&ast::ConstantExpr::operands>(ref<TypedValue>) +
-             lit<","> +
-             append<&ast::ConstantExpr::operands>(ref<TypedValue>) +
-             lit<")">> {};
+             append<&ast::ConstantExpr::operands>(ref<TypedValue>) + lit<","> +
+             append<&ast::ConstantExpr::operands>(ref<TypedValue>) + lit<","> +
+             append<&ast::ConstantExpr::operands>(ref<TypedValue>) + lit<")">> {
+  };
   template <cursiv::str Kw>
   struct ConstConv
       : rule<assign<&ast::ConstantExpr::op>(kw<Kw>) + lit<"("> +
-             append<&ast::ConstantExpr::operands>(ref<TypedValue>) +
-             kw<"to"> + assign<&ast::ConstantExpr::destType>(ref<Type>) +
-             lit<")">> {};
+             append<&ast::ConstantExpr::operands>(ref<TypedValue>) + kw<"to"> +
+             assign<&ast::ConstantExpr::destType>(ref<Type>) + lit<")">> {};
 
   struct ConstFNeg
       : rule<assign<&ast::ConstantExpr::op>(kw<"fneg">) + lit<"("> +
-             append<&ast::ConstantExpr::operands>(ref<TypedValue>) +
-             lit<")">> {};
+             append<&ast::ConstantExpr::operands>(ref<TypedValue>) + lit<")">> {
+  };
   struct ConstGetElementPtr
       : rule<assign<&ast::ConstantExpr::op>(kw<"getelementptr">) +
              many(append<&ast::ConstantExpr::flags>(GepFlagWord)) +
@@ -442,30 +424,27 @@ struct LlvmIr : cursiv::GrammarSpec {
                     assign<&ast::ConstantExpr::inRangeEnd>(ref<INT_LIT>) +
                     lit<")">) +
              lit<"("> + assign<&ast::ConstantExpr::gepType>(ref<Type>) +
-             lit<","> +
-             append<&ast::ConstantExpr::operands>(ref<TypedValue>) +
+             lit<","> + append<&ast::ConstantExpr::operands>(ref<TypedValue>) +
              many(lit<","> +
                   append<&ast::ConstantExpr::operands>(ref<GepIndex>)) +
              lit<")">> {};
   struct ConstICmp
       : rule<assign<&ast::ConstantExpr::op>(kw<"icmp">) +
              assign<&ast::ConstantExpr::predicate>(IPredWord) + lit<"("> +
-             append<&ast::ConstantExpr::operands>(ref<TypedValue>) +
-             lit<","> +
-             append<&ast::ConstantExpr::operands>(ref<TypedValue>) +
-             lit<")">> {};
+             append<&ast::ConstantExpr::operands>(ref<TypedValue>) + lit<","> +
+             append<&ast::ConstantExpr::operands>(ref<TypedValue>) + lit<")">> {
+  };
   struct ConstFCmp
       : rule<assign<&ast::ConstantExpr::op>(kw<"fcmp">) +
              assign<&ast::ConstantExpr::predicate>(FPredWord) + lit<"("> +
-             append<&ast::ConstantExpr::operands>(ref<TypedValue>) +
-             lit<","> +
-             append<&ast::ConstantExpr::operands>(ref<TypedValue>) +
-             lit<")">> {};
+             append<&ast::ConstantExpr::operands>(ref<TypedValue>) + lit<","> +
+             append<&ast::ConstantExpr::operands>(ref<TypedValue>) + lit<")">> {
+  };
 
   struct ConstSplat
       : rule<assign<&ast::ConstantExpr::op>(kw<"splat">) + lit<"("> +
-             append<&ast::ConstantExpr::operands>(ref<TypedValue>) +
-             lit<")">> {};
+             append<&ast::ConstantExpr::operands>(ref<TypedValue>) + lit<")">> {
+  };
   struct ConstPtrAuth
       : rule<assign<&ast::ConstantExpr::op>(kw<"ptrauth">) + lit<"("> +
              many(append<&ast::ConstantExpr::operands>(ref<TypedValue>),
@@ -520,9 +499,9 @@ struct LlvmIr : cursiv::GrammarSpec {
                    assign<&ast::KeywordConst::keyword>(kw<"null">))  //
              | create<ast::KeywordConst>(
                    assign<&ast::KeywordConst::keyword>(kw<"none">))  //
-             | ref<StructConst>                                  //
-             | ref<ArrayConst>                                   //
-             | ref<VectorConst>                                  //
+             | ref<StructConst>                                      //
+             | ref<ArrayConst>                                       //
+             | ref<VectorConst>                                      //
              | create<ast::KeywordConst>(assign<&ast::KeywordConst::keyword>(
                    kw<"zeroinitializer">))  //
              | create<ast::Ident>(
@@ -591,18 +570,16 @@ struct LlvmIr : cursiv::GrammarSpec {
   // Every `!DIXxx(...)` node is a kind plus `name: value` fields; every field
   // value is one of a handful of shapes. See ast::NamedField / ast.hpp.
   static constexpr auto NamedFieldValue =
-      ref<TypedValue> | ref<MdString> | ref<MdTuple> |
-      ref<MdRef> | ref<DiArgList> | ref<SpecializedMdNode> |
-      ref<STRING_LIT> | ref<INT_LIT> | ref<WORD> | ref<DiFlags> |
-      ref<SpFlags> | ref<MdList>;
+      ref<TypedValue> | ref<MdString> | ref<MdTuple> | ref<MdRef> |
+      ref<DiArgList> | ref<SpecializedMdNode> | ref<STRING_LIT> | ref<INT_LIT> |
+      ref<WORD> | ref<DiFlags> | ref<SpFlags> | ref<MdList>;
 
   struct MdRef : rule<assign<&ast::MdRef::id>(ref<METADATA_ID>)> {};
   struct MdString
       : rule<lit<"!"> + assign<&ast::MdString::text>(ref<STRING_LIT>)> {};
   struct DiArgList
       : rule<lit<"!DIArgList"> + lit<"("> +
-             many(append<&ast::DiArgList::args>(ref<TypedValue>),
-                  lit<",">) +
+             many(append<&ast::DiArgList::args>(ref<TypedValue>), lit<",">) +
              lit<")">> {};
   struct MdTuple
       : rule<lit<"!"> + lit<"{"> +
@@ -617,9 +594,8 @@ struct LlvmIr : cursiv::GrammarSpec {
   struct SpFlags
       : rule<some(append<&ast::MdList::items>(ref<INT_LIT> | ref<DISP_FLAG>),
                   lit<"|">)> {};
-  struct NamedField
-      : rule<assign<&ast::NamedField::name>(ref<FIELD_NAME>) +
-             assign<&ast::NamedField::value>(NamedFieldValue)> {};
+  struct NamedField : rule<assign<&ast::NamedField::name>(ref<FIELD_NAME>) +
+                           assign<&ast::NamedField::value>(NamedFieldValue)> {};
 
   struct SpecializedMdNode
       : rule<assign<&ast::SpecializedMdNode::kind>(ref<METADATA_NAME>) +
@@ -736,8 +712,7 @@ struct LlvmIr : cursiv::GrammarSpec {
       option(append<&ast::GenericInst::flags>(kw<"inalloca">)) +
       option(append<&ast::GenericInst::flags>(kw<"swifterror">)) +
       assign<&ast::GenericInst::type>(ref<Type>) +
-      option(lit<","> +
-             append<&ast::GenericInst::operands>(ref<TypedValue>)) +
+      option(lit<","> + append<&ast::GenericInst::operands>(ref<TypedValue>)) +
       Alignments<&ast::GenericInst::align> +
       AddressSpaces<&ast::GenericInst::addrSpace>;
   static constexpr auto InstLoad =
@@ -832,15 +807,13 @@ struct LlvmIr : cursiv::GrammarSpec {
   static constexpr auto InstCatchPad =
       assign<&ast::GenericInst::op>(kw<"catchpad">) + kw<"within"> +
       assign<&ast::GenericInst::withinToken>(ref<LOCAL_IDENT>) + lit<"["> +
-      many(append<&ast::GenericInst::exceptionArgs>(ref<CallArg>),
-           lit<",">) +
+      many(append<&ast::GenericInst::exceptionArgs>(ref<CallArg>), lit<",">) +
       lit<"]">;
   static constexpr auto InstCleanupPad =
       assign<&ast::GenericInst::op>(kw<"cleanuppad">) + kw<"within"> +
       assign<&ast::GenericInst::withinToken>(kw<"none"> | ref<LOCAL_IDENT>) +
       lit<"["> +
-      many(append<&ast::GenericInst::exceptionArgs>(ref<CallArg>),
-           lit<",">) +
+      many(append<&ast::GenericInst::exceptionArgs>(ref<CallArg>), lit<",">) +
       lit<"]">;
 
   static constexpr auto ValueInstructionAlt =
@@ -877,14 +850,13 @@ struct LlvmIr : cursiv::GrammarSpec {
              lit<")">> {};
 
   template <auto Member>
-  static constexpr auto ArgList =
-      option(flag<&ast::CallInst::forwardsVarargs>(lit<"...">) |
-             (some(append<Member>(ref<CallArg>), lit<",">) +
-              option(lit<","> + flag<&ast::CallInst::forwardsVarargs>(lit<"...">))));
+  static constexpr auto ArgList = option(
+      flag<&ast::CallInst::forwardsVarargs>(lit<"...">) |
+      (some(append<Member>(ref<CallArg>), lit<",">) +
+       option(lit<","> + flag<&ast::CallInst::forwardsVarargs>(lit<"...">))));
   template <auto Member>
-  static constexpr auto Bundles =
-      option(lit<"["> + some(append<Member>(ref<OperandBundle>), lit<",">) +
-             lit<"]">);
+  static constexpr auto Bundles = option(
+      lit<"["> + some(append<Member>(ref<OperandBundle>), lit<",">) + lit<"]">);
 
   static constexpr auto CallInstBody =
       option(assign<&ast::CallInst::tailKind>(kw<"musttail"> | kw<"notail"> |
@@ -903,22 +875,20 @@ struct LlvmIr : cursiv::GrammarSpec {
 
   // ---- Terminators ----
   static constexpr auto RetInstBody =
-      kw<"ret"> +
-      (kw<"void"> | assign<&ast::RetInst::value>(ref<TypedValue>));
+      kw<"ret"> + (kw<"void"> | assign<&ast::RetInst::value>(ref<TypedValue>));
   static constexpr auto BrInstBody =
       kw<"br"> + assign<&ast::BrInst::target>(ref<Label>);
   static constexpr auto CondBrInstBody =
-      kw<"br"> + assign<&ast::CondBrInst::cond>(ref<TypedValue>) +
-      lit<","> + assign<&ast::CondBrInst::thenLabel>(ref<Label>) +
-      lit<","> + assign<&ast::CondBrInst::elseLabel>(ref<Label>);
+      kw<"br"> + assign<&ast::CondBrInst::cond>(ref<TypedValue>) + lit<","> +
+      assign<&ast::CondBrInst::thenLabel>(ref<Label>) + lit<","> +
+      assign<&ast::CondBrInst::elseLabel>(ref<Label>);
   struct SwitchCase
       : rule<assign<&ast::SwitchCase::value>(ref<TypedValue>) + lit<","> +
              assign<&ast::SwitchCase::target>(ref<Label>)> {};
   static constexpr auto SwitchInstBody =
       kw<"switch"> + assign<&ast::SwitchInst::value>(ref<TypedValue>) +
-      lit<","> + assign<&ast::SwitchInst::defaultLabel>(ref<Label>) +
-      lit<"["> + many(append<&ast::SwitchInst::cases>(ref<SwitchCase>)) +
-      lit<"]">;
+      lit<","> + assign<&ast::SwitchInst::defaultLabel>(ref<Label>) + lit<"["> +
+      many(append<&ast::SwitchInst::cases>(ref<SwitchCase>)) + lit<"]">;
   static constexpr auto IndirectBrInstBody =
       kw<"indirectbr"> +
       assign<&ast::IndirectBrInst::address>(ref<TypedValue>) + lit<","> +
@@ -975,7 +945,8 @@ struct LlvmIr : cursiv::GrammarSpec {
       many(append<&ast::CallInst::funcAttrs>(FuncAttribute)) +
       Bundles<&ast::CallInst::bundles> + kw<"to"> +
       assign<&ast::CallInst::toLabel>(ref<Label>) + lit<"["> +
-      option(some(append<&ast::CallInst::indirectLabels>(ref<Label>), lit<",">)) +
+      option(
+          some(append<&ast::CallInst::indirectLabels>(ref<Label>), lit<",">)) +
       lit<"]">;
 
   struct DebugRecord
@@ -983,8 +954,7 @@ struct LlvmIr : cursiv::GrammarSpec {
              many(append<&ast::DebugRecord::args>(NamedFieldValue), lit<",">) +
              lit<")">> {};
   struct Instruction
-      : rule<many(append<&ast::Instruction::debugRecords>(
-                 ref<DebugRecord>)) +
+      : rule<many(append<&ast::Instruction::debugRecords>(ref<DebugRecord>)) +
              option(assign<&ast::Instruction::result>(ref<LOCAL_IDENT>) +
                     lit<"=">) +
              (create<ast::GenericInst>(ValueInstructionAlt) |
@@ -993,8 +963,7 @@ struct LlvmIr : cursiv::GrammarSpec {
               create<ast::GenericInst>(InstStore | InstFence)) +
              MdAttachments<&ast::Instruction::metadata>> {};
   struct Terminator
-      : rule<many(append<&ast::Instruction::debugRecords>(
-                 ref<DebugRecord>)) +
+      : rule<many(append<&ast::Instruction::debugRecords>(ref<DebugRecord>)) +
              option(assign<&ast::Instruction::result>(ref<LOCAL_IDENT>) +
                     lit<"=">) +
              (create<ast::GenericInst>(CatchSwitchInstBody) |
@@ -1013,8 +982,7 @@ struct LlvmIr : cursiv::GrammarSpec {
 
   struct BasicBlock
       : rule<option(assign<&ast::BasicBlock::label>(ref<LABEL_IDENT>)) +
-             many(
-                 append<&ast::BasicBlock::instructions>(ref<Instruction>)) +
+             many(append<&ast::BasicBlock::instructions>(ref<Instruction>)) +
              assign<&ast::BasicBlock::terminator>(ref<Terminator>)> {};
 
   struct UseListOrder
@@ -1032,10 +1000,8 @@ struct LlvmIr : cursiv::GrammarSpec {
              lit<"}">> {};
 
   struct FuncBody
-      : rule<lit<"{"> +
-             some(append<&ast::FuncBody::blocks>(ref<BasicBlock>)) +
-             many(
-                 append<&ast::FuncBody::useListOrders>(ref<UseListOrder>)) +
+      : rule<lit<"{"> + some(append<&ast::FuncBody::blocks>(ref<BasicBlock>)) +
+             many(append<&ast::FuncBody::useListOrders>(ref<UseListOrder>)) +
              lit<"}">> {};
 
   // ================= Top level =================
@@ -1069,25 +1035,24 @@ struct LlvmIr : cursiv::GrammarSpec {
               lit<"="> + assign<&ast::TargetDef::text>(ref<STRING_LIT>))  //
              | (kw<"target"> + assign<&ast::TargetDef::kind>(kw<"triple">) +
                 lit<"="> + assign<&ast::TargetDef::text>(ref<STRING_LIT>))> {};
-  struct AsmProperty
-      : rule<assign<&ast::AsmProperty::name>(ref<FIELD_NAME>) +
-             assign<&ast::AsmProperty::value>(ref<STRING_LIT>)> {};
+  struct AsmProperty : rule<assign<&ast::AsmProperty::name>(ref<FIELD_NAME>) +
+                            assign<&ast::AsmProperty::value>(ref<STRING_LIT>)> {
+  };
   struct ModuleAsm
       : rule<kw<"module"> + kw<"asm"> +
-             option(
-                 lit<"("> +
-                 many(append<&ast::ModuleAsm::properties>(ref<AsmProperty>),
-                      lit<",">) +
-                 lit<")">) +
+             option(lit<"("> +
+                    many(append<&ast::ModuleAsm::properties>(ref<AsmProperty>),
+                         lit<",">) +
+                    lit<")">) +
              some(append<&ast::ModuleAsm::lines>(ref<STRING_LIT>))> {};
   struct TypeDef
       : rule<assign<&ast::TypeDef::name>(ref<LOCAL_IDENT>) + lit<"="> +
              kw<"type"> + assign<&ast::TypeDef::type>(ref<Type>)> {};
   struct ComdatDef : rule<assign<&ast::ComdatDef::name>(ref<COMDAT_NAME>) +
-                              lit<"="> + kw<"comdat"> +
-                              assign<&ast::ComdatDef::kind>(
-                                  kw<"any"> | kw<"exactmatch"> | kw<"largest"> |
-                                  kw<"nodeduplicate"> | kw<"samesize">)> {};
+                          lit<"="> + kw<"comdat"> +
+                          assign<&ast::ComdatDef::kind>(
+                              kw<"any"> | kw<"exactmatch"> | kw<"largest"> |
+                              kw<"nodeduplicate"> | kw<"samesize">)> {};
 
   struct GlobalVarDecl
       : rule<assign<&ast::GlobalVar::name>(ref<GLOBAL_IDENT>) + lit<"="> +
@@ -1156,8 +1121,7 @@ struct LlvmIr : cursiv::GrammarSpec {
              option(assign<&ast::FuncHeader::visibility>(VisibilityWord)) +
              option(assign<&ast::FuncHeader::dllStorageClass>(
                  DllStorageClassWord)) +
-             option(
-                 assign<&ast::FuncHeader::callingConv>(ref<CallingConv>)) +
+             option(assign<&ast::FuncHeader::callingConv>(ref<CallingConv>)) +
              many(append<&ast::FuncHeader::returnAttrs>(ReturnAttribute)) +
              assign<&ast::FuncHeader::returnType>(ref<Type>) +
              assign<&ast::FuncHeader::name>(ref<GLOBAL_IDENT>) + lit<"("> +
@@ -1180,7 +1144,8 @@ struct LlvmIr : cursiv::GrammarSpec {
   struct AttrGroupDef
       : rule<kw<"attributes"> +
              assign<&ast::AttrGroupDef::id>(ref<ATTR_GROUP_ID>) + lit<"="> +
-             lit<"{"> + some(append<&ast::AttrGroupDef::attrs>(GroupAttribute)) +
+             lit<"{"> +
+             some(append<&ast::AttrGroupDef::attrs>(GroupAttribute)) +
              lit<"}">> {};
 
   struct NamedMetadataDef
@@ -1213,11 +1178,10 @@ struct LlvmIr : cursiv::GrammarSpec {
              assign<&ast::SummaryEntry::definition>(ref<SummaryField>)> {};
   static constexpr auto TopLevelEntityAlt =
       ref<SummaryEntry> | ref<SourceFilename> | ref<TargetDef> |
-      ref<ModuleAsm> | ref<TypeDef> | ref<ComdatDef> |
-      ref<GlobalVarDecl> | ref<GlobalVarDef> | ref<IndirectSymbol> |
-      ref<FuncDecl> | ref<FuncDef> | ref<AttrGroupDef> |
-      ref<NamedMetadataDef> | ref<MetadataDef> | ref<UseListOrder> |
-      ref<UseListOrderBB>;
+      ref<ModuleAsm> | ref<TypeDef> | ref<ComdatDef> | ref<GlobalVarDecl> |
+      ref<GlobalVarDef> | ref<IndirectSymbol> | ref<FuncDecl> | ref<FuncDef> |
+      ref<AttrGroupDef> | ref<NamedMetadataDef> | ref<MetadataDef> |
+      ref<UseListOrder> | ref<UseListOrderBB>;
 
   struct Module
       : rule<create<ast::Module> +

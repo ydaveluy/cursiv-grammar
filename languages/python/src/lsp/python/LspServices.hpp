@@ -9,7 +9,7 @@
 namespace python {
 
 struct PythonSharedServices : PythonSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct PythonServices final
     : cursiv::LspServicesFor<PythonCoreServices, PythonSharedServices> {

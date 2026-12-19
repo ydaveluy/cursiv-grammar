@@ -9,7 +9,7 @@
 namespace star {
 
 struct StarSharedServices : StarSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct StarServices final
     : cursiv::LspServicesFor<StarCoreServices, StarSharedServices> {

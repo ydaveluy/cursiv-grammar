@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "wln/CoreServices.hpp"
-#include "wln/validation/WlnValidator.hpp"
 #include "wln/generated/Wln/Module.hpp"
+#include "wln/validation/WlnValidator.hpp"
 
 namespace wln {
 

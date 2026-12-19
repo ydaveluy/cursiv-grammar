@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "molecule/CoreServices.hpp"
-#include "molecule/validation/MoleculeValidator.hpp"
 #include "molecule/generated/Molecule/Module.hpp"
+#include "molecule/validation/MoleculeValidator.hpp"
 
 namespace molecule {
 

@@ -5,7 +5,6 @@
 #include "glsl/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      glsl::GlslSharedServices>(
+  return cursiv::runLanguageServerMain<glsl::GlslSharedServices>(
       argc, argv, "glsl-lsp", &glsl::register_lsp_services);
 }

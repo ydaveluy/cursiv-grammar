@@ -15,10 +15,34 @@ struct Expr : cursiv::Extends<cursiv::AstNode> {};
 // Add/Sub also stand for a prefix `+`/`-`: the enclosing node (BinExpr vs.
 // PrefixExpr) already says which, so one pair of values covers both.
 enum class Op : std::uint8_t {
-  Or, Xor, And,
-  Eq, Neq, LtGt, GtLt, Lt, Gt, LtEq, GtEq, NGt, NLt,
-  SEq, SNeq, SGt, SLt, SGtEq, SLtEq, SNGt, SNLt,
-  Add, Sub, Mul, Div, IntDiv, Mod, Pow,
+  Or,
+  Xor,
+  And,
+  Eq,
+  Neq,
+  LtGt,
+  GtLt,
+  Lt,
+  Gt,
+  LtEq,
+  GtEq,
+  NGt,
+  NLt,
+  SEq,
+  SNeq,
+  SGt,
+  SLt,
+  SGtEq,
+  SLtEq,
+  SNGt,
+  SNLt,
+  Add,
+  Sub,
+  Mul,
+  Div,
+  IntDiv,
+  Mod,
+  Pow,
   Not,
 };
 
@@ -107,9 +131,9 @@ struct TplRelPosVar : cursiv::Extends<cursiv::AstNode> {
 };
 // Namespace scope, so the AstNode vocabulary is out of reach and the std
 // spelling is the only one (see json's ast.hpp for the same note).
-using TplItem = std::variant<TplVar*, TplDrop*, TplStringPattern*,
-                              TplVarPattern*, TplAbsPos*, TplAbsPosVar*,
-                              TplRelPos*, TplRelPosVar*>;
+using TplItem =
+    std::variant<TplVar*, TplDrop*, TplStringPattern*, TplVarPattern*,
+                 TplAbsPos*, TplAbsPosVar*, TplRelPos*, TplRelPosVar*>;
 // A slot of a template_list; empty (no items) when the source is skipped
 // between commas.
 struct Template : cursiv::Extends<cursiv::AstNode> {
@@ -209,7 +233,15 @@ struct OptionsStmt : cursiv::Extends<Stmt> {
   Expr* value = nullptr;
 };
 enum class ParseSource : std::uint8_t {
-  Arg, External, Numeric, Pull, Source, Version, Value, Var, Linein
+  Arg,
+  External,
+  Numeric,
+  Pull,
+  Source,
+  Version,
+  Value,
+  Var,
+  Linein
 };
 struct ParseStmt : cursiv::Extends<Stmt> {
   bool upper = false;

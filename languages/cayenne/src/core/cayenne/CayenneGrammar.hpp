@@ -4,8 +4,8 @@
 // them, which would make them ambiguous as a bare application argument.
 #pragma once
 
-#include "cursiv/grammar/GrammarSpec.hpp"
 #include "cayenne/ast.hpp"
+#include "cursiv/grammar/GrammarSpec.hpp"
 
 namespace cayenne {
 
@@ -29,8 +29,8 @@ struct Cayenne : cursiv::GrammarSpec {
       : rule<assign<&ast::DataCtor::name>(ref<ID>) +
              many(append<&ast::DataCtor::params>(ref<Atom>)) + lit<"|">> {};
   struct DataExpr
-      : rule<kw<"data"> +
-             many(append<&ast::DataExpr::ctors>(ref<DataCtor>))> {};
+      : rule<kw<"data"> + many(append<&ast::DataExpr::ctors>(ref<DataCtor>))> {
+  };
 
   struct Sig : rule<assign<&ast::Sig::name>(ref<ID>) + lit<"::"> +
                     assign<&ast::Sig::type>(ref<Expr>) +
@@ -42,20 +42,18 @@ struct Cayenne : cursiv::GrammarSpec {
   static constexpr auto Vis =
       kw<"private">  //
       | (flag<&ast::Defn::isPublic>(kw<"public">) +
-         (flag<&ast::Defn::isAbstract>(kw<"abstract">) |
-          kw<"concrete">));
+         (flag<&ast::Defn::isAbstract>(kw<"abstract">) | kw<"concrete">));
   struct Defn : rule<Vis + assign<&ast::Defn::name>(ref<ID>) + lit<"::"> +
                      assign<&ast::Defn::type>(ref<Expr>) + lit<"="> +
                      assign<&ast::Defn::value>(ref<Expr>) + lit<";">> {};
   struct StructExpr
-      : rule<kw<"struct"> +
-             many(append<&ast::StructExpr::defns>(ref<Defn>))> {};
+      : rule<kw<"struct"> + many(append<&ast::StructExpr::defns>(ref<Defn>))> {
+  };
 
   struct CtorArm
       : rule<lit<"("> + assign<&ast::CtorArm::ctor>(ref<ID>) +
              many(append<&ast::CtorArm::params>(ref<ID>)) + lit<")"> +
-             lit<"->"> + assign<&ast::CtorArm::body>(ref<Expr>) +
-             lit<";">> {};
+             lit<"->"> + assign<&ast::CtorArm::body>(ref<Expr>) + lit<";">> {};
   struct VarArm : rule<assign<&ast::VarArm::name>(ref<ID>) + lit<"->"> +
                        assign<&ast::VarArm::body>(ref<Expr>) + lit<";">> {};
   struct Arm : rule<ref<CtorArm> | ref<VarArm>> {};
@@ -73,25 +71,24 @@ struct Cayenne : cursiv::GrammarSpec {
       : rule<ref<Atom> +
              many(nest<ast::Application, &ast::Application::func>(
                       assign<&ast::Application::arg>(ref<Atom>))  //
-                  | nest<ast::FieldAccess, &ast::FieldAccess::target>(
-                        lit<"."> +
-                        assign<&ast::FieldAccess::field>(ref<ID>)))> {};
+                  |
+                  nest<ast::FieldAccess, &ast::FieldAccess::target>(
+                      lit<"."> + assign<&ast::FieldAccess::field>(ref<ID>)))> {
+  };
 
   struct PiType
       : rule<lit<"("> + assign<&ast::PiType::param>(ref<ID>) + lit<"::"> +
-             assign<&ast::PiType::paramType>(ref<Expr>) + lit<")"> +
-             lit<"->"> + assign<&ast::PiType::body>(ref<Expr>)> {};
+             assign<&ast::PiType::paramType>(ref<Expr>) + lit<")"> + lit<"->"> +
+             assign<&ast::PiType::body>(ref<Expr>)> {};
   struct Lambda
       : rule<lit<"\\"> + lit<"("> + assign<&ast::Lambda::param>(ref<ID>) +
-             lit<"::"> + assign<&ast::Lambda::paramType>(ref<Expr>) +
-             lit<")"> + lit<"->"> +
-             assign<&ast::Lambda::body>(ref<Expr>)> {};
-  struct ConidAt
-      : rule<assign<&ast::ConidAt::name>(ref<ID>) + lit<"@"> +
-             assign<&ast::ConidAt::type>(ref<Expr>)> {};
+             lit<"::"> + assign<&ast::Lambda::paramType>(ref<Expr>) + lit<")"> +
+             lit<"->"> + assign<&ast::Lambda::body>(ref<Expr>)> {};
+  struct ConidAt : rule<assign<&ast::ConidAt::name>(ref<ID>) + lit<"@"> +
+                        assign<&ast::ConidAt::type>(ref<Expr>)> {};
 
-  struct Expr : rule<ref<PiType> | ref<Lambda> | ref<CaseExpr> |
-                     ref<ConidAt> | ref<Spine>> {};
+  struct Expr : rule<ref<PiType> | ref<Lambda> | ref<CaseExpr> | ref<ConidAt> |
+                     ref<Spine>> {};
 
   using entry = Expr;
   using ignored = WS;

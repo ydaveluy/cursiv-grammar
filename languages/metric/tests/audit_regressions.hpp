@@ -3,42 +3,44 @@
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/Document.hpp"
-#include "cursiv/Check.hpp"
 #include "metric/ast.hpp"
 
-inline void metric_regressions(const metric::MetricCoreServices &services) {
+inline void metric_regressions(const metric::MetricCoreServices& services) {
   namespace ast = metric::ast;
   {
-    const auto parse = services.parser->parse("MΩ·s");
+    const auto parse = services.parser->parse("MΩ·s", cursiv::kNoCancel);
     const auto* product = parse.valueAs<ast::BinaryUom>();
-    const auto* ohm = product ? cursiv::ast_cast<ast::Measure>(product->left) : nullptr;
-    CHECK(parse.accepted && !parse.cst().recovered() && parse.diagnostics.empty());
+    const auto* ohm =
+        product ? cursiv::ast_cast<ast::Measure>(product->left) : nullptr;
+    CHECK(parse.accepted && !parse.cst().recovered() &&
+          parse.diagnostics.empty());
     CHECK(product && product->op == ast::Operator::multiply);
     CHECK(ohm && ohm->prefix == ast::Prefix::M && ohm->unit == ast::Unit::ohm);
   }
   const std::string source = "(μm/um)^-9223372036854775809/1";
-  const auto result = services.parser->parse(source);
+  const auto result = services.parser->parse(source, cursiv::kNoCancel);
   CHECK(result.accepted && !result.cst().recovered() &&
         result.diagnostics.empty());
-  const auto *root = cursiv::ast_cast<ast::BinaryUom>(result.value);
+  const auto* root = cursiv::ast_cast<ast::BinaryUom>(result.value);
   CHECK(root && root->op == ast::Operator::divide && !root->parent);
-  const auto *power =
+  const auto* power =
       root ? cursiv::ast_cast<ast::PowerUom>(root->left) : nullptr;
-  const auto *one =
+  const auto* one =
       root ? cursiv::ast_cast<ast::Measure>(root->right) : nullptr;
   CHECK(power && power->parent == root &&
         power->exponent == "-9223372036854775809");
   CHECK(one && one->unit == ast::Unit::dimensionless && !one->prefix &&
         one->parent == root);
-  const auto *quotient =
+  const auto* quotient =
       power ? cursiv::ast_cast<ast::BinaryUom>(power->base) : nullptr;
   CHECK(quotient && quotient->parent == power &&
         quotient->op == ast::Operator::divide);
   if (quotient) {
-    const auto *left = cursiv::ast_cast<ast::Measure>(quotient->left);
-    const auto *right = cursiv::ast_cast<ast::Measure>(quotient->right);
+    const auto* left = cursiv::ast_cast<ast::Measure>(quotient->left);
+    const auto* right = cursiv::ast_cast<ast::Measure>(quotient->right);
     CHECK(left && right && left->prefix == ast::Prefix::micro &&
           right->prefix == ast::Prefix::micro);
     CHECK(left && right && left->unit == ast::Unit::m &&
@@ -51,11 +53,12 @@ inline void metric_regressions(const metric::MetricCoreServices &services) {
     CHECK(span.begin == 0 && span.end == source.find("/1"));
   }
   {
-    const auto parse = services.parser->parse("kg*m/s^+0002");
-    const auto *divide = cursiv::ast_cast<ast::BinaryUom>(parse.value);
-    const auto *multiply =
+    const auto parse =
+        services.parser->parse("kg*m/s^+0002", cursiv::kNoCancel);
+    const auto* divide = cursiv::ast_cast<ast::BinaryUom>(parse.value);
+    const auto* multiply =
         divide ? cursiv::ast_cast<ast::BinaryUom>(divide->left) : nullptr;
-    const auto *exponent =
+    const auto* exponent =
         divide ? cursiv::ast_cast<ast::PowerUom>(divide->right) : nullptr;
     CHECK(parse.accepted && !parse.cst().recovered() &&
           parse.diagnostics.empty());
@@ -66,9 +69,10 @@ inline void metric_regressions(const metric::MetricCoreServices &services) {
   cursiv::Document document(
       cursiv::TextDocument::create("memory:metric", "metric", 0, "k1"));
   document.language = &services;
-  document.parseResult = services.parser->parse("k1");
+  document.parseResult = services.parser->parse("k1", cursiv::kNoCancel);
   std::vector<cursiv::Diagnostic> diagnostics;
-  services.documentValidator->validateDocument(document, diagnostics);
+  services.documentValidator->validateDocument(document, diagnostics,
+                                               cursiv::kNoCancel);
   CHECK(document.parseResult.accepted &&
         !document.parseResult.cst().recovered() &&
         document.parseResult.diagnostics.empty());

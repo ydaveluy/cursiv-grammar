@@ -9,7 +9,7 @@
 namespace swiftfin {
 
 struct SwiftFinSharedServices : SwiftFinSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                cursiv::SharedLspServices {};
 
 struct SwiftFinServices final
     : cursiv::LspServicesFor<SwiftFinCoreServices, SwiftFinSharedServices> {

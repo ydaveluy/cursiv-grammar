@@ -54,7 +54,7 @@ bool check_precedence(const auto& language,
   bool ok = true;
 
   const cursiv::ParseResult probe =
-      language.language.parser->parse("a+b*c=a");
+      language.language.parser->parse("a+b*c=a", cursiv::kNoCancel);
   const auto* const eq = as<tnt::ast::Equation>(probe.value);
   const std::string got = eq != nullptr ? render(eq->left) : "no-parse";
   if (got != "(a+(b*c))") {
@@ -66,7 +66,8 @@ bool check_precedence(const auto& language,
   std::ifstream file(path);
   const std::string text((std::istreambuf_iterator<char>(file)),
                          std::istreambuf_iterator<char>());
-  const cursiv::ParseResult result = language.language.parser->parse(text);
+  const cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   const auto* const eq2 = as<tnt::ast::Equation>(result.value);
   if (eq2 == nullptr) {
     fail(path, "the parse built no formula");
@@ -86,14 +87,14 @@ bool check_precedence(const auto& language,
 
 int main() {
   if (!native_regressions::run()) return 1;
-  const auto language = cursiv::createLanguage<
-      tnt::TntCoreServices, tnt::TntSharedCoreServices,
-      tnt::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<tnt::TntCoreServices, tnt::TntSharedCoreServices,
+                             tnt::install_core_module>();
 
   int total = 0;
   int failures = 0;
   for (const auto& entry :
-      std::filesystem::directory_iterator(CURSIV_EXAMPLE_DIR)) {
+       std::filesystem::directory_iterator(CURSIV_EXAMPLE_DIR)) {
     if (!entry.is_regular_file()) continue;
     ++total;
     const std::filesystem::path path = entry.path();
@@ -108,7 +109,8 @@ int main() {
 
     // `recovered()` is set when the parser had to repair the input to keep
     // going: a clean document leaves it false.
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) {
       fail(path, "the parse was recovered");
       ++failures;
@@ -116,8 +118,7 @@ int main() {
     }
 
     const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        !cursiv::ast_cast<tnt::ast::Formula>(root)) {
+    if (root == nullptr || !cursiv::ast_cast<tnt::ast::Formula>(root)) {
       fail(path, "the parse built no formula");
       ++failures;
     }

@@ -8,8 +8,7 @@
 
 namespace pf {
 
-struct PfSharedServices : PfSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct PfSharedServices : PfSharedCoreServices, cursiv::SharedLspServices {};
 
 struct PfServices final
     : cursiv::LspServicesFor<PfCoreServices, PfSharedServices> {

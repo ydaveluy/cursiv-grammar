@@ -5,7 +5,6 @@
 #include "php/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      php::PhpSharedServices>(
+  return cursiv::runLanguageServerMain<php::PhpSharedServices>(
       argc, argv, "php-lsp", &php::register_lsp_services);
 }

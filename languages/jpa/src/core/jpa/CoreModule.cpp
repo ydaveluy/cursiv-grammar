@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "jpa/CoreServices.hpp"
-#include "jpa/validation/JpaValidator.hpp"
 #include "jpa/generated/Jpa/Module.hpp"
+#include "jpa/validation/JpaValidator.hpp"
 
 namespace jpa {
 

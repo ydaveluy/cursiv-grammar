@@ -3,16 +3,16 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
+
 #include "cursiv/services/CoreLanguage.hpp"
 #include "guido/CoreServices.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
     &cursiv::registerLanguage<guido::GuidoCoreServices,
-                           guido::GuidoSharedCoreServices,
-                           guido::install_core_module>;
+                              guido::GuidoSharedCoreServices,
+                              guido::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<guido::GuidoSharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<guido::GuidoSharedCoreServices>(argc, argv, kRegister);
 }

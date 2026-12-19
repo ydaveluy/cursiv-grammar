@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "z/CoreServices.hpp"
-#include "z/validation/ZValidator.hpp"
 #include "z/generated/Z/Module.hpp"
+#include "z/validation/ZValidator.hpp"
 
 namespace z {
 

@@ -9,8 +9,8 @@ struct Facet {
   unsigned attribute;
 };
 struct Case {
-  const char *file;
-  const char *code;
+  const char* file;
+  const char* code;
   bool binary;
   std::vector<Facet> facets;
 };
@@ -392,4 +392,4 @@ inline const std::vector<Case> cases = {
     {"binary-extra-bytes.stl", "stl.length", true, {}},
     {"binary-wrong-count.stl", "stl.length", true, {}},
 };
-} // namespace stl_native
+}  // namespace stl_native

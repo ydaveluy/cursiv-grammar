@@ -12,9 +12,21 @@
 namespace velocity::ast {
 
 enum class Operator {
-  mul, div, mod, add, sub,
-  eq, ne, lt, le, gt, ge,
-  logical_and, logical_or, logical_not, negate,
+  mul,
+  div,
+  mod,
+  add,
+  sub,
+  eq,
+  ne,
+  lt,
+  le,
+  gt,
+  ge,
+  logical_and,
+  logical_or,
+  logical_not,
+  negate,
   range,
 };
 

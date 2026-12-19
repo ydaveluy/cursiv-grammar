@@ -5,7 +5,6 @@
 #include "trapc/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      trapc::TrapcSharedServices>(
+  return cursiv::runLanguageServerMain<trapc::TrapcSharedServices>(
       argc, argv, "trapc-lsp", &trapc::register_lsp_services);
 }

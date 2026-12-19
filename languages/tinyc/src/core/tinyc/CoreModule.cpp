@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "tinyc/CoreServices.hpp"
-#include "tinyc/validation/TinycValidator.hpp"
 #include "tinyc/generated/Tinyc/Module.hpp"
+#include "tinyc/validation/TinycValidator.hpp"
 
 namespace tinyc {
 

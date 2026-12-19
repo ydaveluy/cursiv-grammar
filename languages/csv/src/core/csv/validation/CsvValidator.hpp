@@ -1,9 +1,9 @@
 // The checks of this language: consistency no single node can see on its own.
 #pragma once
 
+#include "csv/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "csv/ast.hpp"
 
 namespace csv {
 

@@ -3,16 +3,17 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
+
 #include "cursiv/services/CoreLanguage.hpp"
 #include "wavefront/CoreServices.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
     &cursiv::registerLanguage<wavefront::WavefrontCoreServices,
-                           wavefront::WavefrontSharedCoreServices,
-                           wavefront::install_core_module>;
+                              wavefront::WavefrontSharedCoreServices,
+                              wavefront::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<wavefront::WavefrontSharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<wavefront::WavefrontSharedCoreServices>(argc, argv,
+                                                                kRegister);
 }

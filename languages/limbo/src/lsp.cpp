@@ -5,7 +5,6 @@
 #include "limbo/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      limbo::LimboSharedServices>(
+  return cursiv::runLanguageServerMain<limbo::LimboSharedServices>(
       argc, argv, "limbo-lsp", &limbo::register_lsp_services);
 }

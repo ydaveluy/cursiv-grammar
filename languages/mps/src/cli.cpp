@@ -3,16 +3,15 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
+
 #include "cursiv/services/CoreLanguage.hpp"
 #include "mps/CoreServices.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
-    &cursiv::registerLanguage<mps::MpsCoreServices,
-                           mps::MpsSharedCoreServices,
-                           mps::install_core_module>;
+    &cursiv::registerLanguage<mps::MpsCoreServices, mps::MpsSharedCoreServices,
+                              mps::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<mps::MpsSharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<mps::MpsSharedCoreServices>(argc, argv, kRegister);
 }

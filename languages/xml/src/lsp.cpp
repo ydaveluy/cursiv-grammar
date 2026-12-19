@@ -5,7 +5,6 @@
 #include "xml/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      xml::XmlSharedServices>(
+  return cursiv::runLanguageServerMain<xml::XmlSharedServices>(
       argc, argv, "xml-lsp", &xml::register_lsp_services);
 }

@@ -5,7 +5,6 @@
 #include "xpath/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      xpath::XpathSharedServices>(
+  return cursiv::runLanguageServerMain<xpath::XpathSharedServices>(
       argc, argv, "xpath-lsp", &xpath::register_lsp_services);
 }

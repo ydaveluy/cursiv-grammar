@@ -1,14 +1,14 @@
-#include "native_followup.hpp"
-#include "resource_cases.hpp"
+#include "arrow_cases.hpp"
 #include "assertion_precedence.hpp"
 #include "audit_regressions.hpp"
+#include "identifier_cases.hpp"
+#include "keyword_cases.hpp"
 #include "lexical_cases.hpp"
+#include "native_followup.hpp"
+#include "resource_cases.hpp"
 #include "template_converter_cases.hpp"
 #include "yield_cases.hpp"
 #include "yield_context_cases.hpp"
-#include "arrow_cases.hpp"
-#include "keyword_cases.hpp"
-#include "identifier_cases.hpp"
 // The smoke test of the language: parse every file under example/, the way a
 // workspace would build one.
 
@@ -50,34 +50,39 @@ int main() {
     if (entry.path().extension() == ".ts") files.push_back(entry.path());
   if (files.empty()) return fail("no example files found");
 
-  const auto language = cursiv::createLanguage<
-      typescript::TypeScriptCoreServices, typescript::TypeScriptSharedCoreServices,
-      typescript::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<typescript::TypeScriptCoreServices,
+                             typescript::TypeScriptSharedCoreServices,
+                             typescript::install_core_module>();
   {
     const auto parsed = language.language.parser->parse(
         "type Flags<const in out const T> = T; "
-        "class C { declare static declare x: number; }");
+        "class C { declare static declare x: number; }",
+        cursiv::kNoCancel);
     const typescript::ast::TypeParam* param = nullptr;
     const typescript::ast::ClassMember* member = nullptr;
     for (const auto* node : parsed.nodes()) {
-      if (const auto* n = cursiv::ast_cast<typescript::ast::TypeParam>(node)) param = n;
-      if (const auto* n = cursiv::ast_cast<typescript::ast::ClassMember>(node)) member = n;
+      if (const auto* n = cursiv::ast_cast<typescript::ast::TypeParam>(node))
+        param = n;
+      if (const auto* n = cursiv::ast_cast<typescript::ast::ClassMember>(node))
+        member = n;
     }
-    if (!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty() ||
-        !param || !param->isConst() || !param->isIn() || !param->isOut() ||
-        param->modifiers.size() != 4 ||
-        param->modifiers[3] != typescript::ast::Modifier::isConst ||
-        !member || !member->isDeclare() || !member->isStatic() ||
+    if (!parsed.accepted || parsed.cst().recovered() ||
+        !parsed.diagnostics.empty() || !param || !param->isConst() ||
+        !param->isIn() || !param->isOut() || param->modifiers.size() != 4 ||
+        param->modifiers[3] != typescript::ast::Modifier::isConst || !member ||
+        !member->isDeclare() || !member->isStatic() ||
         member->modifiers.size() != 3 ||
         member->modifiers[2] != typescript::ast::Modifier::isDeclare)
-      return fail("modifier occurrences retain source order before semantic checks");
+      return fail(
+          "modifier occurrences retain source order before semantic checks");
   }
-
 
   if (!typescript_native_followup::run(*language.language.parser)) return 1;
   if (!typescript_resources::run(language.language)) return 1;
   if (!typescript_lexical_cases(*language.language.parser)) return 1;
-  if (!typescript_template_converter_cases::run(*language.language.parser)) return 1;
+  if (!typescript_template_converter_cases::run(*language.language.parser))
+    return 1;
   if (!assertion_precedence::run(language.language)) return 1;
   if (!typescript_yield_cases::run(language.language)) return 1;
   if (!typescript_yield_context_cases::run(language.language)) return 1;
@@ -91,7 +96,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(path.string() + ": the parse needed repair");
 
@@ -102,11 +108,13 @@ int main() {
   }
 
   {
-    const auto value_of = [&](const std::string& stmt) -> const typescript::ast::Expr* {
+    const auto value_of =
+        [&](const std::string& stmt) -> const typescript::ast::Expr* {
       static std::vector<std::unique_ptr<std::string>> kept;
-    static std::vector<cursiv::ParseResult> results;
+      static std::vector<cursiv::ParseResult> results;
       kept.push_back(std::make_unique<std::string>(stmt));
-      results.push_back(language.language.parser->parse(*kept.back()));
+      results.push_back(
+          language.language.parser->parse(*kept.back(), cursiv::kNoCancel));
       const auto& result = results.back();
       if (result.cst().recovered() || !result.diagnostics.empty())
         return nullptr;
@@ -117,8 +125,9 @@ int main() {
       if (varDecl == nullptr || varDecl->declarations.empty()) return nullptr;
       return varDecl->declarations[0]->init;
     };
-    const auto binary = [](const typescript::ast::Expr* e, const char* op)
-        -> const typescript::ast::BinaryExpr* {
+    const auto binary =
+        [](const typescript::ast::Expr* e,
+           const char* op) -> const typescript::ast::BinaryExpr* {
       const auto* const b = as<typescript::ast::BinaryExpr>(e);
       return b != nullptr && b->op == op ? b : nullptr;
     };
@@ -127,15 +136,14 @@ int main() {
     // (Real TypeScript refuses `a || b ?? c` unparenthesized; parens keep
     // the probe itself valid while still separating the two tiers.)
     {
-      const auto* const nc =
-          binary(value_of("let x = (a || b) ?? c;"), "??");
+      const auto* const nc = binary(value_of("let x = (a || b) ?? c;"), "??");
       if (nc == nullptr || binary(nc->left, "||") == nullptr)
         return fail("precedence: `??` is not looser than `||`");
     }
     // `a + b as number` is `(a + b) as number`: `as` looser than `+`.
     {
-      const cursiv::ParseResult result =
-          language.language.parser->parse("let x = a + b as number;");
+      const cursiv::ParseResult result = language.language.parser->parse(
+          "let x = a + b as number;", cursiv::kNoCancel);
       if (result.cst().recovered() || !result.diagnostics.empty())
         return fail("precedence: `a + b as number` did not parse clean");
       const auto* const program = as<typescript::ast::Program>(result.value);
@@ -152,8 +160,8 @@ int main() {
     }
     // `cond ? a : b as T` is `cond ? a : (b as T)`: `as` tighter than `?:`.
     {
-      const cursiv::ParseResult result =
-          language.language.parser->parse("let x = cond ? a : b as T;");
+      const cursiv::ParseResult result = language.language.parser->parse(
+          "let x = cond ? a : b as T;", cursiv::kNoCancel);
       if (result.cst().recovered() || !result.diagnostics.empty())
         return fail("precedence: ternary+`as` did not parse clean");
       const auto* const program = as<typescript::ast::Program>(result.value);
@@ -180,38 +188,35 @@ int main() {
     static std::vector<cursiv::ParseResult> results;
     const auto program_of = [&](const char* text) -> const ast::Program* {
       kept.push_back(std::make_unique<std::string>(text));
-      results.push_back(language.language.parser->parse(*kept.back()));
+      results.push_back(
+          language.language.parser->parse(*kept.back(), cursiv::kNoCancel));
       const auto& result = results.back();
       if (result.cst().recovered() || !result.diagnostics.empty())
         return nullptr;
       return as<ast::Program>(result.value);
     };
-    const auto first_member =
-        [&](const char* text) -> const ast::ClassMember* {
+    const auto first_member = [&](const char* text) -> const ast::ClassMember* {
       const auto* const program = program_of(text);
-      const auto* const cls =
-          program != nullptr && program->body.size() == 1
-              ? as<ast::ClassDecl>(program->body[0])
-              : nullptr;
+      const auto* const cls = program != nullptr && program->body.size() == 1
+                                  ? as<ast::ClassDecl>(program->body[0])
+                                  : nullptr;
       return cls != nullptr && cls->members.size() == 1 ? cls->members[0]
                                                         : nullptr;
     };
     const auto first_type_member =
         [&](const char* text) -> const ast::TypeMember* {
       const auto* const program = program_of(text);
-      const auto* const decl =
-          program != nullptr && program->body.size() == 1
-              ? as<ast::InterfaceDecl>(program->body[0])
-              : nullptr;
+      const auto* const decl = program != nullptr && program->body.size() == 1
+                                   ? as<ast::InterfaceDecl>(program->body[0])
+                                   : nullptr;
       return decl != nullptr && decl->members.size() == 1 ? decl->members[0]
                                                           : nullptr;
     };
     const auto alias_type = [&](const char* text) -> const ast::Type* {
       const auto* const program = program_of(text);
-      const auto* const alias =
-          program != nullptr && program->body.size() == 1
-              ? as<ast::TypeAliasDecl>(program->body[0])
-              : nullptr;
+      const auto* const alias = program != nullptr && program->body.size() == 1
+                                    ? as<ast::TypeAliasDecl>(program->body[0])
+                                    : nullptr;
       return alias != nullptr ? alias->type : nullptr;
     };
 
@@ -302,7 +307,8 @@ int main() {
     static std::vector<cursiv::ParseResult> results;
     const auto program_of = [&](const char* text) -> const ast::Program* {
       kept.push_back(std::make_unique<std::string>(text));
-      results.push_back(language.language.parser->parse(*kept.back()));
+      results.push_back(
+          language.language.parser->parse(*kept.back(), cursiv::kNoCancel));
       const auto& result = results.back();
       if (result.cst().recovered() || !result.diagnostics.empty())
         return nullptr;

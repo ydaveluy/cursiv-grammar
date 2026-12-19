@@ -15,16 +15,15 @@ namespace d2 {
 
 struct D2SharedCoreServices : virtual cursiv::SharedCoreServices {};
 
-struct D2CoreServices
-    : cursiv::CoreServicesFor<D2SharedCoreServices> {
+struct D2CoreServices : cursiv::CoreServicesFor<D2SharedCoreServices> {
   std::unique_ptr<const D2Validator> validator;
 
   using CoreServicesFor::CoreServicesFor;
 
   // Lists the services after the default ones, so that a missing required
   // service is reported by name. Add a line for each service you add.
-  void visitServices(
-      cursiv::FunctionRef<void(const cursiv::ServiceSlot&)> yield) const override {
+  void visitServices(cursiv::FunctionRef<void(const cursiv::ServiceSlot&)>
+                         yield) const override {
     cursiv::CoreServices::visitServices(yield);
     yield({"validator", true, validator != nullptr});
   }

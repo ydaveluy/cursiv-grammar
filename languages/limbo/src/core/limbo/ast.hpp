@@ -37,7 +37,7 @@ struct ExceptionDecl : cursiv::Extends<Item> {
 };
 struct ImportDecl : cursiv::Extends<Item> {
   vector<string_view> names;
-  string_view moduleName; // legacy simple name; use moduleExpression
+  string_view moduleName;  // legacy simple name; use moduleExpression
   Expr* moduleExpression;
 };
 
@@ -130,7 +130,7 @@ struct FormalArg : cursiv::Extends<cursiv::AstNode> {
   Type* type;
   boolean isSelf;
   boolean refopt;
-  string_view selfType; // legacy simple name; see selfTypeExpression
+  string_view selfType;  // legacy simple name; see selfTypeExpression
   Type* selfTypeExpression;
   boolean isWildcard;
 };
@@ -419,7 +419,7 @@ struct ReturnStmt : cursiv::Extends<Item> {
 
 struct SpawnStmt : cursiv::Extends<Item> {
   Expr* expression;
-  Expr* callee; // legacy split representation; see expression
+  Expr* callee;  // legacy split representation; see expression
   vector<Expr*> args;
 };
 

@@ -78,7 +78,7 @@ struct RepeatMinMax : cursiv::Extends<cursiv::AstNode> {
 };
 
 using Postfix = std::variant<Optional_*, ZeroOrMore*, OneOrMore*, RepeatExact*,
-                              RepeatMin*, RepeatMax*, RepeatMinMax*>;
+                             RepeatMin*, RepeatMax*, RepeatMinMax*>;
 
 struct Term : cursiv::Extends<cursiv::AstNode> {
   optional<string_view> tag;

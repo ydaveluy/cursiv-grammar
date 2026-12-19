@@ -16,8 +16,8 @@ struct Metamath : cursiv::GrammarSpec {
       : rule<lit<"$["> + assign<&ast::IncludeStmt::filename>(ref<FILENAME>) +
              lit<"$]">> {};
 
-  static constexpr auto Math = many(
-      append<&ast::MathStatement::math>(ref<IncludeStmt> | ref<SYMBOL>));
+  static constexpr auto Math =
+      many(append<&ast::MathStatement::math>(ref<IncludeStmt> | ref<SYMBOL>));
   static constexpr auto Label =
       option(assign<&ast::LabeledStatement::label>(ref<SYMBOL>));
 
@@ -42,46 +42,43 @@ struct Metamath : cursiv::GrammarSpec {
                       lit<":">)) |
               (assign<&ast::ProofStep::local>(ref<PROOF_LABEL>) + lit<":">)) +
              assign<&ast::ProofStep::label>(ref<PROOF_LABEL> | lit<"?">)> {};
-  struct UncompressedProof
-      : rule<create<ast::UncompressedProof> +
-             many(append<&ast::UncompressedProof::steps>(
-                 ref<IncludeStmt> | ref<ProofStep> | ref<PROOF_LABEL> |
-                 lit<"?">))> {};
-  struct CompressedProof
-      : rule<lit<"("> +
-             many(append<&ast::CompressedProof::labels>(ref<IncludeStmt> |
-                                                        ref<PROOF_LABEL>)) +
-             lit<")"> +
-             many(append<&ast::CompressedProof::blocks>(ref<IncludeStmt> |
-                                                        ref<SYMBOL>))> {};
-  struct ProvableStmt
-      : rule<create<ast::ProvableStmt>(
-            Label + lit<"$p"> + Math + lit<"$="> +
-            assign<&ast::ProvableStmt::proof>(ref<CompressedProof> |
-                                              ref<UncompressedProof>) +
-            lit<"$.">)> {};
+  struct UncompressedProof : rule<create<ast::UncompressedProof> +
+                                  many(append<&ast::UncompressedProof::steps>(
+                                      ref<IncludeStmt> | ref<ProofStep> |
+                                      ref<PROOF_LABEL> | lit<"?">))> {};
+  struct CompressedProof : rule<lit<"("> +
+                                many(append<&ast::CompressedProof::labels>(
+                                    ref<IncludeStmt> | ref<PROOF_LABEL>)) +
+                                lit<")"> +
+                                many(append<&ast::CompressedProof::blocks>(
+                                    ref<IncludeStmt> | ref<SYMBOL>))> {};
+  struct ProvableStmt : rule<create<ast::ProvableStmt>(
+                            Label + lit<"$p"> + Math + lit<"$="> +
+                            assign<&ast::ProvableStmt::proof>(
+                                ref<CompressedProof> | ref<UncompressedProof>) +
+                            lit<"$.">)> {};
 
   struct DeferredStmt
       : rule<create<ast::DeferredStmt>(
             option(append<&ast::MathStatement::math>(ref<SYMBOL>)) +
             append<&ast::MathStatement::math>(ref<IncludeStmt>) + Math +
             option(lit<"$="> +
-                   assign<&ast::DeferredStmt::proof>(
-                       ref<CompressedProof> | ref<UncompressedProof>)) +
+                   assign<&ast::DeferredStmt::proof>(ref<CompressedProof> |
+                                                     ref<UncompressedProof>)) +
             lit<"$.">)> {};
   struct ScopeOpen : rule<create<ast::ScopeOpen>(lit<"${">)> {};
   struct ScopeClose : rule<create<ast::ScopeClose>(lit<"$}">)> {};
   static constexpr auto Statement =
-      ref<DeferredStmt> | ref<IncludeStmt> | ref<ScopeOpen> |
-      ref<ScopeClose> | ref<ConstantStmt> | ref<VariableStmt> |
-      ref<DisjointStmt> | ref<FloatingStmt> | ref<EssentialStmt> |
-      ref<AxiomStmt> | ref<ProvableStmt>;
+      ref<DeferredStmt> | ref<IncludeStmt> | ref<ScopeOpen> | ref<ScopeClose> |
+      ref<ConstantStmt> | ref<VariableStmt> | ref<DisjointStmt> |
+      ref<FloatingStmt> | ref<EssentialStmt> | ref<AxiomStmt> |
+      ref<ProvableStmt>;
   struct Database : rule<create<ast::Database> +
-                             many(append<&ast::Database::stmts>(Statement))> {};
+                         many(append<&ast::Database::stmts>(Statement))> {};
 
   using entry = Database;
   using ignored = WS;
   using hidden = list<BLOCK_COMMENT>;
 };
 
-} // namespace metamath
+}  // namespace metamath

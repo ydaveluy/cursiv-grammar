@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "atl/CoreServices.hpp"
-#include "atl/validation/AtlValidator.hpp"
 #include "atl/generated/Atl/Module.hpp"
+#include "atl/validation/AtlValidator.hpp"
 
 namespace atl {
 

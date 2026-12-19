@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "kquery/CoreServices.hpp"
-#include "kquery/validation/KqueryValidator.hpp"
 #include "kquery/generated/Kquery/Module.hpp"
+#include "kquery/validation/KqueryValidator.hpp"
 
 namespace kquery {
 

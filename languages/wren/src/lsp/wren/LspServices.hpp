@@ -9,7 +9,7 @@
 namespace wren {
 
 struct WrenSharedServices : WrenSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct WrenServices final
     : cursiv::LspServicesFor<WrenCoreServices, WrenSharedServices> {

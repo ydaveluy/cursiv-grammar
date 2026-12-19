@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "elixir/CoreServices.hpp"
-#include "elixir/validation/ElixirValidator.hpp"
 #include "elixir/generated/Elixir/Module.hpp"
+#include "elixir/validation/ElixirValidator.hpp"
 
 namespace elixir {
 

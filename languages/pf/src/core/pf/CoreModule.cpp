@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "pf/CoreServices.hpp"
-#include "pf/validation/PfValidator.hpp"
 #include "pf/generated/Pf/Module.hpp"
+#include "pf/validation/PfValidator.hpp"
 
 namespace pf {
 

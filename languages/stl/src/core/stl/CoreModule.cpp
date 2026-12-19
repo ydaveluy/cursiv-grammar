@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "stl/CoreServices.hpp"
-#include "stl/validation/StlValidator.hpp"
 #include "stl/generated/Stl/Module.hpp"
+#include "stl/validation/StlValidator.hpp"
 
 namespace stl {
 

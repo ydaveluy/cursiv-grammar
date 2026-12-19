@@ -5,7 +5,6 @@
 #include "refal/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      refal::RefalSharedServices>(
+  return cursiv::runLanguageServerMain<refal::RefalSharedServices>(
       argc, argv, "refal-lsp", &refal::register_lsp_services);
 }

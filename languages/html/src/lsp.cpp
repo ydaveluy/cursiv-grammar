@@ -5,7 +5,6 @@
 #include "html/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      html::HtmlSharedServices>(
+  return cursiv::runLanguageServerMain<html::HtmlSharedServices>(
       argc, argv, "html-lsp", &html::register_lsp_services);
 }

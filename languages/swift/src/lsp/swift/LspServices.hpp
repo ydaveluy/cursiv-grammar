@@ -9,7 +9,7 @@
 namespace swift {
 
 struct SwiftSharedServices : SwiftSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct SwiftServices final
     : cursiv::LspServicesFor<SwiftCoreServices, SwiftSharedServices> {

@@ -5,7 +5,6 @@
 #include "wavefront/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      wavefront::WavefrontSharedServices>(
+  return cursiv::runLanguageServerMain<wavefront::WavefrontSharedServices>(
       argc, argv, "wavefront-lsp", &wavefront::register_lsp_services);
 }

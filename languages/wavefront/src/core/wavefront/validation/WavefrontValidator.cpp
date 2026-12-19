@@ -119,16 +119,9 @@ void WavefrontValidator::checkDocument(const ast::Document& n,
 
 void register_validation_checks(WavefrontCoreServices& services) {
   services.validator = std::make_unique<const WavefrontValidator>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-           &WavefrontValidator::checkDocument>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &WavefrontValidator::checkVertex>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &WavefrontValidator::checkNormal>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &WavefrontValidator::checkTexture>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &WavefrontValidator::checkParameter>(*services.validator)});
+  services.validationRegistry->registerChecks<
+      &WavefrontValidator::checkDocument, &WavefrontValidator::checkVertex,
+      &WavefrontValidator::checkNormal, &WavefrontValidator::checkTexture,
+      &WavefrontValidator::checkParameter>(*services.validator);
 }
 }  // namespace wavefront

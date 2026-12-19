@@ -2,14 +2,14 @@
 // the editor services. To add an editor service, declare it here.
 #pragma once
 
+#include "arden/CoreServices.hpp"
 #include "cursiv/services/LspServicesFor.hpp"
 #include "cursiv/services/SharedLspServices.hpp"
-#include "arden/CoreServices.hpp"
 
 namespace arden {
 
 struct ArdenSharedServices : ArdenSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct ArdenServices final
     : cursiv::LspServicesFor<ArdenCoreServices, ArdenSharedServices> {

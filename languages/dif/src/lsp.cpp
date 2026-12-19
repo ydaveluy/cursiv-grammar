@@ -5,7 +5,6 @@
 #include "dif/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      dif::DifSharedServices>(
+  return cursiv::runLanguageServerMain<dif::DifSharedServices>(
       argc, argv, "dif-lsp", &dif::register_lsp_services);
 }

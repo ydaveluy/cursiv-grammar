@@ -5,7 +5,6 @@
 #include "tinyosnesc/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      tinyosnesc::TinyosNescSharedServices>(
+  return cursiv::runLanguageServerMain<tinyosnesc::TinyosNescSharedServices>(
       argc, argv, "tinyosnesc-lsp", &tinyosnesc::register_lsp_services);
 }

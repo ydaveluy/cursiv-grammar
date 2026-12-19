@@ -13,8 +13,8 @@ namespace code_audit {
 namespace ast = sqlite::ast;
 inline bool run() {
   auto language = cursiv::createLanguage<sqlite::SqliteCoreServices,
-                                          sqlite::SqliteSharedCoreServices,
-                                          sqlite::install_core_module>();
+                                         sqlite::SqliteSharedCoreServices,
+                                         sqlite::install_core_module>();
   bool ok = true;
   auto check = [&](bool v, const char* m) {
     if (!v) {
@@ -23,7 +23,7 @@ inline bool run() {
     }
   };
   auto parse = [&](std::string_view source) {
-    auto r = language.language.parser->parse(source);
+    auto r = language.language.parser->parse(source, cursiv::kNoCancel);
     check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
           "clean parse");
     check(r.valueAs<ast::Script>() != nullptr, "Script root");

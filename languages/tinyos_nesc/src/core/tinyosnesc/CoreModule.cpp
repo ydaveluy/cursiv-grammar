@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "tinyosnesc/CoreServices.hpp"
-#include "tinyosnesc/validation/TinyosNescValidator.hpp"
 #include "tinyosnesc/generated/TinyosNesc/Module.hpp"
+#include "tinyosnesc/validation/TinyosNescValidator.hpp"
 
 namespace tinyosnesc {
 

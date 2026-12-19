@@ -5,7 +5,6 @@
 #include "sieve/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      sieve::SieveSharedServices>(
+  return cursiv::runLanguageServerMain<sieve::SieveSharedServices>(
       argc, argv, "sieve-lsp", &sieve::register_lsp_services);
 }

@@ -21,19 +21,18 @@ struct Qif : cursiv::GrammarSpec {
   };
 
   // Without a terminator, a record ends before a line that could continue it.
-  struct Record
-      : rule<create<ast::Record> +
-             ((some(append<&ast::Record::fields>(ref<Field>)) +
-               (flag<&ast::Record::terminated>(ref<RECORD_END>) |
-                (!ref<CODE> + !ref<RECORD_END>))) |
-              flag<&ast::Record::terminated>(ref<RECORD_END>))> {};
+  struct Record : rule<create<ast::Record> +
+                       ((some(append<&ast::Record::fields>(ref<Field>)) +
+                         (flag<&ast::Record::terminated>(ref<RECORD_END>) |
+                          (!ref<CODE> + !ref<RECORD_END>))) |
+                        flag<&ast::Record::terminated>(ref<RECORD_END>))> {};
 
-  struct Document : rule<create<ast::Document> +
-                             many(append<&ast::Document::entries>(
-                                      ref<Header> | ref<Record>) |
-                                  ref<EOL>)> {};
+  struct Document
+      : rule<create<ast::Document> +
+             many(append<&ast::Document::entries>(ref<Header> | ref<Record>) |
+                  ref<EOL>)> {};
 
   using entry = Document;
 };
 
-} // namespace qif
+}  // namespace qif

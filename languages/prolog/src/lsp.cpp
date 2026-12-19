@@ -5,7 +5,6 @@
 #include "prolog/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      prolog::PrologSharedServices>(
+  return cursiv::runLanguageServerMain<prolog::PrologSharedServices>(
       argc, argv, "prolog-lsp", &prolog::register_lsp_services);
 }

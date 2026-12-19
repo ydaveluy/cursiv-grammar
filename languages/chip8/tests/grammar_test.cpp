@@ -5,13 +5,13 @@
 #include <memory>
 #include <string>
 
+#include "chip8/ast.hpp"
+#include "chip8/generated/Chip8/Module.hpp"
+#include "cursiv/Check.hpp"
 #include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "cursiv/Check.hpp"
-#include "chip8/ast.hpp"
-#include "chip8/generated/Chip8/Module.hpp"
 
 namespace {
 
@@ -39,7 +39,7 @@ void every_example_parses_clean() {
   for (const char* const path : kExamples) {
     const std::string text = cursiv::test::readFile(path);
     CHECK(!text.empty());
-    const cursiv::ParseResult r = engine().parse(text);
+    const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
     CHECK(r.accepted);
     CHECK(!r.cst().recovered());
     ast::Program* const root = as<ast::Program>(r.value);
@@ -50,9 +50,9 @@ void every_example_parses_clean() {
 // Every opcode reaches its own Op, and the operand slots it does not use
 // stay at -1.
 void every_opcode_is_covered() {
-  const std::string text = cursiv::test::readFile(
-      std::string(CURSIV_TEST_DIR) + "/instruction-set.chip8");
-  const cursiv::ParseResult r = engine().parse(text);
+  const std::string text = cursiv::test::readFile(std::string(CURSIV_TEST_DIR) +
+                                                  "/instruction-set.chip8");
+  const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   CHECK(r.accepted && !r.cst().recovered());
   ast::Program* const root = as<ast::Program>(r.value);
   CHECK(root != nullptr);
@@ -72,13 +72,12 @@ void every_opcode_is_covered() {
         sneReg->reg1 == 2 && sneReg->reg2 == 3);
 
   const ast::Instruction* const ldMem = root->instructions[29];
-  CHECK(ldMem != nullptr && ldMem->op == ast::Op::LdMemVx &&
-        ldMem->reg1 == 0);
+  CHECK(ldMem != nullptr && ldMem->op == ast::Op::LdMemVx && ldMem->reg1 == 0);
 }
 
 void jump_register_is_one_token() {
   const std::string source = "JP V0, ABC";
-  const auto r = engine().parse(source);
+  const auto r = engine().parse(source, cursiv::kNoCancel);
   const auto* program = r.valueAs<ast::Program>();
   CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
   CHECK(program && program->instructions.size() == 1);
@@ -86,7 +85,7 @@ void jump_register_is_one_token() {
     CHECK(program->instructions[0]->op == ast::Op::JpV0Addr &&
           program->instructions[0]->imm == 0xABC);
   for (const char* invalid : {"JP V 0, ABC", "JP V\n0, ABC", "JP V1, ABC"}) {
-    const auto invalid_result = engine().parse(invalid);
+    const auto invalid_result = engine().parse(invalid, cursiv::kNoCancel);
     CHECK(!invalid_result.accepted || invalid_result.cst().recovered() ||
           !invalid_result.diagnostics.empty());
   }
@@ -98,10 +97,9 @@ int main() {
   // Inputs found by fuzzing that once broke the parser.
   for (const auto& file :
        std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
-    cursiv::test::expectValidTree(
-        engine(),
-        cursiv::test::readFile(file.path().string()),
-        file.path().filename().string());
+    cursiv::test::expectValidTree(engine(),
+                                  cursiv::test::readFile(file.path().string()),
+                                  file.path().filename().string());
   every_example_parses_clean();
   every_opcode_is_covered();
   jump_register_is_one_token();

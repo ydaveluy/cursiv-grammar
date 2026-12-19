@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "csharp/CoreServices.hpp"
-#include "csharp/validation/CSharpValidator.hpp"
 #include "csharp/generated/CSharp/Module.hpp"
+#include "csharp/validation/CSharpValidator.hpp"
 
 namespace csharp {
 

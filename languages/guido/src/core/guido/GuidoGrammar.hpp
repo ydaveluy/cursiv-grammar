@@ -1,16 +1,16 @@
 #pragma once
 
-#include "cursiv/grammar/GrammarSpec.hpp"
-#include "guido/ast.hpp"
 #include <string>
 #include <string_view>
+
+#include "cursiv/grammar/GrammarSpec.hpp"
+#include "guido/ast.hpp"
 
 namespace guido {
 
 inline constexpr auto unquote = [](std::string_view text) -> std::string {
   text = text.substr(1, text.size() - 2);
-  if (text.find('\\') == text.npos)
-    return std::string(text);
+  if (text.find('\\') == text.npos) return std::string(text);
   std::string out;
   out.reserve(text.size());
   for (std::size_t i = 0; i < text.size(); ++i) {
@@ -54,56 +54,56 @@ struct Guido : cursiv::GrammarSpec {
                  cr<"a-h"> | lit<"_">> {};
   struct DOTS : terminal<some(lit<".">)> {};
   struct TAB : terminal<lit<"s"> + cr<"1-6">> {};
-  struct FRETS : terminal<as<unquote>(
-      lit<":"> + many(lit<"\\:"> | cr<"^:">) + lit<":">)> {};
+  struct FRETS : terminal<as<unquote>(lit<":"> + many(lit<"\\:"> | cr<"^:">) +
+                                      lit<":">)> {};
 
   struct Number : rule<create<ast::Number>(
-                          option(flag<&ast::Number::negative>(lit<"-">) |
-                                 flag<&ast::Number::positive>(lit<"+">)) +
-                          assign<&ast::Number::value>(ref<NUMBER>))> {};
+                      option(flag<&ast::Number::negative>(lit<"-">) |
+                             flag<&ast::Number::positive>(lit<"+">)) +
+                      assign<&ast::Number::value>(ref<NUMBER>))> {};
 
   struct Duration
       : rule<create<ast::Duration>(
             (flag<&ast::Duration::asterisk>(lit<"*">) +
-                option(assign<&ast::Duration::numerator>(ref<Number>)) +
-                option((lit<"/"> + assign<&ast::Duration::denominator>(
-                                      ref<Number>)) |
-                       flag<&ast::Duration::milliseconds>(lit<"ms">))) |
-            (lit<"/"> + assign<&ast::Duration::denominator>(ref<Number>)))> {
-  };
+             option(assign<&ast::Duration::numerator>(ref<Number>)) +
+             option(
+                 (lit<"/"> + assign<&ast::Duration::denominator>(ref<Number>)) |
+                 flag<&ast::Duration::milliseconds>(lit<"ms">))) |
+            (lit<"/"> + assign<&ast::Duration::denominator>(ref<Number>)))> {};
 
   struct Note
       : rule<create<ast::Note>(
             assign<&ast::Note::name>(ref<NOTENAME>) +
             option(lit<"<"> + assign<&ast::Note::annotation>(ref<NUMBER>) +
                    lit<">">) +
-            many(append<&ast::Note::accidentals>(as<ast::Accidental::sharp>(lit<"#">) | as<ast::Accidental::flat>(lit<"&">))) +
+            many(append<&ast::Note::accidentals>(
+                as<ast::Accidental::sharp>(lit<"#">) |
+                as<ast::Accidental::flat>(lit<"&">))) +
             option(assign<&ast::Note::octave>(ref<Number>)) +
             option(assign<&ast::Note::duration>(ref<Duration>)) +
             option(assign<&ast::Note::dots>(ref<DOTS>)))> {};
 
-  struct Tablature : rule<create<ast::Tablature>(
-      assign<&ast::Tablature::string>(ref<TAB>) +
-      assign<&ast::Tablature::frets>(ref<FRETS>) +
-      option(assign<&ast::Tablature::duration>(ref<Duration>)) +
-      option(assign<&ast::Tablature::dots>(ref<DOTS>)))> {};
+  struct Tablature
+      : rule<create<ast::Tablature>(
+            assign<&ast::Tablature::string>(ref<TAB>) +
+            assign<&ast::Tablature::frets>(ref<FRETS>) +
+            option(assign<&ast::Tablature::duration>(ref<Duration>)) +
+            option(assign<&ast::Tablature::dots>(ref<DOTS>)))> {};
 
-  static constexpr auto quoted_parameter = flag<&ast::Parameter::quoted>(
-      assign<&ast::Parameter::text>(ref<STRING>));
+  static constexpr auto quoted_parameter =
+      flag<&ast::Parameter::quoted>(assign<&ast::Parameter::text>(ref<STRING>));
   static constexpr auto numeric_parameter =
-      flag<&ast::Parameter::real>(
-          assign<&ast::Parameter::text>(ref<FLOAT>)) |
+      flag<&ast::Parameter::real>(assign<&ast::Parameter::text>(ref<FLOAT>)) |
       assign<&ast::Parameter::text>(ref<INTEGER>);
   // In native PARAM, UNIT/MLS/SEC win their equal-length match over IDT.
   static constexpr auto ParameterName =
       !(kw<"m"> | kw<"cm"> | kw<"mm"> | kw<"in"> | kw<"pt"> | kw<"pc"> |
-        kw<"hs"> | kw<"rl"> | kw<"ms"> | kw<"s">) + ref<ID>;
+        kw<"hs"> | kw<"rl"> | kw<"ms"> | kw<"s">)+ref<ID>;
   static constexpr auto parameter_value =
       (quoted_parameter |
        flag<&ast::Parameter::variable>(
            assign<&ast::Parameter::text>(ref<VARIABLE>)) |
-       (numeric_parameter +
-           option(assign<&ast::Parameter::unit>(ref<ID>))) |
+       (numeric_parameter + option(assign<&ast::Parameter::unit>(ref<ID>))) |
        flag<&ast::Parameter::bare>(
            assign<&ast::Parameter::text>(ParameterName)));
 
@@ -121,31 +121,28 @@ struct Guido : cursiv::GrammarSpec {
             assign<&ast::VariableDecl::value>(ref<ParameterValue>) +
             lit<";">)> {};
 
-  struct VariableRef
-      : rule<assign<&ast::VariableRef::name>(ref<VARIABLE>)> {};
+  struct VariableRef : rule<assign<&ast::VariableRef::name>(ref<VARIABLE>)> {};
 
   struct Tag;
   struct Chord;
   struct Item : rule<ref<Tag> | ref<Note> | ref<Tablature> | ref<Chord> |
-                         ref<VariableRef>> {};
+                     ref<VariableRef>> {};
 
   struct Tag
       : rule<create<ast::Tag>(
             ((assign<&ast::Tag::name>(ref<TAG_NAME>) +
               option(lit<":"> + assign<&ast::Tag::id>(ref<NUMBER>))) |
              flag<&ast::Tag::bar>(assign<&ast::Tag::name>(ref<BAR>))) +
-            option(lit<"<"> +
-                   some(append<&ast::Tag::parameters>(ref<Parameter>),
-                        lit<",">) +
-                   lit<">">) +
+            option(
+                lit<"<"> +
+                some(append<&ast::Tag::parameters>(ref<Parameter>), lit<",">) +
+                lit<">">) +
             option(flag<&ast::Tag::ranged>(lit<"(">) +
-                   many(append<&ast::Tag::notes>(ref<Item>)) + lit<")">))> {
-  };
+                   many(append<&ast::Tag::notes>(ref<Item>)) + lit<")">))> {};
 
   struct ChordMember
-      : rule<create<ast::ChordMember>(some(
-            append<&ast::ChordMember::items>(ref<Tag> | ref<Note> | ref<Tablature>)))> {
-  };
+      : rule<create<ast::ChordMember>(some(append<&ast::ChordMember::items>(
+            ref<Tag> | ref<Note> | ref<Tablature>)))> {};
 
   struct Chord
       : rule<create<ast::Chord>(
@@ -165,15 +162,14 @@ struct Guido : cursiv::GrammarSpec {
                         lit<",">)) +
             lit<"}">)> {};
 
-  struct Prog
-      : rule<create<ast::Prog>(
-            many(append<&ast::Prog::variables>(ref<VariableDecl>)) +
-            (append<&ast::Prog::segments>(ref<Segment>) |
-             append<&ast::Prog::sequences>(ref<Sequence>)))> {};
+  struct Prog : rule<create<ast::Prog>(
+                    many(append<&ast::Prog::variables>(ref<VariableDecl>)) +
+                    (append<&ast::Prog::segments>(ref<Segment>) |
+                     append<&ast::Prog::sequences>(ref<Sequence>)))> {};
 
   using entry = Prog;
   using ignored = WS;
   using hidden = list<COMMENT, BLOCK_COMMENT>;
 };
 
-} // namespace guido
+}  // namespace guido

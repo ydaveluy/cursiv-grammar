@@ -39,12 +39,14 @@ struct Metric : cursiv::GrammarSpec {
 
   static constexpr auto PrefixTerm = ref<PrefixLetter> | ref<PREFIX_MICRO> |
                                      ref<METRE_OR_MILLI> | ref<TESLA_OR_TERA>;
-  static constexpr auto UnitTerm = ref<UnitWord> | as<ast::Unit::ohm>(lit<"Ω"> | lit<"Ω">) |
-                                   ref<UNIT_DEGC> | ref<METRE_OR_MILLI> |
-                                   ref<TESLA_OR_TERA> | as<ast::Unit::dimensionless>(kw<"1">);
+  static constexpr auto UnitTerm =
+      ref<UnitWord> | as<ast::Unit::ohm>(lit<"Ω"> | lit<"Ω">) | ref<UNIT_DEGC> |
+      ref<METRE_OR_MILLI> | ref<TESLA_OR_TERA> |
+      as<ast::Unit::dimensionless>(kw<"1">);
 
-  struct Measure : rule<option(assign<&ast::Measure::prefix>(PrefixTerm) + gap::none) +
-                        assign<&ast::Measure::unit>(UnitTerm)> {};
+  struct Measure
+      : rule<option(assign<&ast::Measure::prefix>(PrefixTerm) + gap::none) +
+             assign<&ast::Measure::unit>(UnitTerm)> {};
 
   struct Uom;
   struct Atom : rule<ref<Measure> | (lit<"("> + ref<Uom> + lit<")">)> {};
@@ -61,4 +63,4 @@ struct Metric : cursiv::GrammarSpec {
   using ignored = WS;
 };
 
-} // namespace metric
+}  // namespace metric

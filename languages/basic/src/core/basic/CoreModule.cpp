@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "basic/CoreServices.hpp"
-#include "basic/validation/BasicValidator.hpp"
 #include "basic/generated/Basic/Module.hpp"
+#include "basic/validation/BasicValidator.hpp"
 
 namespace basic {
 

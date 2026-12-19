@@ -1,4 +1,5 @@
 #include "yara/Integer.hpp"
+
 #include <charconv>
 namespace yara {
 std::optional<std::int64_t> integerValue(std::string_view text) {
@@ -7,18 +8,15 @@ std::optional<std::int64_t> integerValue(std::string_view text) {
     text.remove_prefix(1);
     for (;;) {
       auto next = text.find_first_not_of(" \t\r\n");
-      if (next == text.npos)
-        return {};
+      if (next == text.npos) return {};
       text.remove_prefix(next);
       if (text.starts_with("/*")) {
         auto end = text.find("*/", 2);
-        if (end == text.npos)
-          return {};
+        if (end == text.npos) return {};
         text.remove_prefix(end + 2);
       } else if (text.starts_with("//")) {
         auto end = text.find_first_of("\r\n", 2);
-        if (end == text.npos)
-          return {};
+        if (end == text.npos) return {};
         text.remove_prefix(end);
       } else
         break;
@@ -40,8 +38,7 @@ std::optional<std::int64_t> integerValue(std::string_view text) {
     base = 8;
     text.remove_prefix(2);
   }
-  if (text.empty())
-    return {};
+  if (text.empty()) return {};
   std::uint64_t value = 0;
   auto [end, error] =
       std::from_chars(text.data(), text.data() + text.size(), value, base);
@@ -51,4 +48,4 @@ std::optional<std::int64_t> integerValue(std::string_view text) {
   auto result = std::int64_t(value * scale);
   return negative ? -result : result;
 }
-} // namespace yara
+}  // namespace yara

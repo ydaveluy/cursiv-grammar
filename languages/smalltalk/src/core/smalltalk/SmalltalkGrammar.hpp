@@ -16,7 +16,7 @@ inline constexpr auto unquote = [](std::string_view t) {
   out.reserve(body.size());
   for (std::size_t i = 0; i < body.size(); ++i) {
     out += body[i];
-    if (body[i] == '\'' && i + 1 < body.size() && body[i+1] == '\'') ++i;
+    if (body[i] == '\'' && i + 1 < body.size() && body[i + 1] == '\'') ++i;
   }
   return out;
 };
@@ -54,9 +54,9 @@ struct Smalltalk : cursiv::GrammarSpec {
   struct STRING : terminal<as<unquote>(lit<"'"> + many(lit<"''"> | cr<"^'">) +
                                        lit<"'">)> {};
 
-  struct NUMBER : terminal<as<double>(option(lit<"-">) + some(d) +
-                                      option(lit<"."> + some(d)) +
-                                      option(lit<"e"> + option(lit<"-">) + some(d)))> {};
+  struct NUMBER : terminal<as<double>(
+                      option(lit<"-">) + some(d) + option(lit<"."> + some(d)) +
+                      option(lit<"e"> + option(lit<"-">) + some(d)))> {};
 
   // 16rFF -- the fixed "16r" radix prefix, not a computed base.
   struct HEX_NUMBER : terminal<as<hex_to_double>(option(lit<"-">) + lit<"16r"> +
@@ -84,9 +84,8 @@ struct Smalltalk : cursiv::GrammarSpec {
   // Amber's literal selector may end in a name or contain repeated colons.
   struct KeywordSelectorText : rule<ref<SELECTOR>> {};
 
-  static constexpr auto SymbolBody =
-      assign<&ast::SymbolLiteral::name>(ref<BINARY_SELECTOR> |
-                                        ref<KeywordSelectorText> | ref<STRING>);
+  static constexpr auto SymbolBody = assign<&ast::SymbolLiteral::name>(
+      ref<BINARY_SELECTOR> | ref<KeywordSelectorText> | ref<STRING>);
 
   // #foo -- no gap between the '#' and the symbol text.
   struct Symbol
@@ -107,13 +106,13 @@ struct Smalltalk : cursiv::GrammarSpec {
   struct CharLiteral
       : rule<assign<&ast::CharLiteral::value>(ref<CHARACTER_CONSTANT>)> {};
 
-  struct StringLiteral
-      : rule<assign<&ast::StringLiteral::value>(ref<STRING>)> {};
+  struct StringLiteral : rule<assign<&ast::StringLiteral::value>(ref<STRING>)> {
+  };
 
   struct LiteralArray;
-  static constexpr auto ScalarLiteral =
-      ref<NumberLiteral> | ref<CharLiteral> | ref<LiteralArray> |
-      ref<StringLiteral> | ref<Symbol>;
+  static constexpr auto ScalarLiteral = ref<NumberLiteral> | ref<CharLiteral> |
+                                        ref<LiteralArray> | ref<StringLiteral> |
+                                        ref<Symbol>;
   static constexpr auto ParsetimeLiteral = ref<PseudoVariable> | ScalarLiteral;
 
   // Only the three literal constants retain their values in a literal array.
@@ -125,46 +124,41 @@ struct Smalltalk : cursiv::GrammarSpec {
 
   struct LiteralArray
       : rule<create<ast::LiteralArray> + lit<"#("> +
-             many(append<&ast::LiteralArray::items>(ArrayItem |
-                                                    ref<BareLiteralArray> |
-                                                    ref<BareSymbol>)) +
+             many(append<&ast::LiteralArray::items>(
+                 ArrayItem | ref<BareLiteralArray> | ref<BareSymbol>)) +
              lit<")">> {};
 
   struct BareLiteralArray
       : rule<create<ast::LiteralArray> + lit<"("> +
-             many(append<&ast::LiteralArray::items>(ArrayItem |
-                                                    ref<BareLiteralArray> |
-                                                    ref<BareSymbol>)) +
+             many(append<&ast::LiteralArray::items>(
+                 ArrayItem | ref<BareLiteralArray> | ref<BareSymbol>)) +
              lit<")">> {};
 
   // Amber closes a nonempty parameter list with its own mandatory pipe.
-  struct Block
-      : rule<create<ast::Block> + lit<"["> +
-             option(some(ref<BLOCK_PARAM> +
-                         append<&ast::Block::params>(ref<Name>)) + lit<"|">) +
-             assign<&ast::Block::body>(ref<Sequence>) +
-             lit<"]">> {};
+  struct Block : rule<create<ast::Block> + lit<"["> +
+                      option(some(ref<BLOCK_PARAM> +
+                                  append<&ast::Block::params>(ref<Name>)) +
+                             lit<"|">) +
+                      assign<&ast::Block::body>(ref<Sequence>) + lit<"]">> {};
 
   struct DynamicArray
       : rule<create<ast::DynamicArray> + lit<"{"> +
              option(some(append<&ast::DynamicArray::items>(ref<Expression>),
-                         some(lit<".">))) + many(lit<".">) +
-             lit<"}">> {};
+                         some(lit<".">))) +
+             many(lit<".">) + lit<"}">> {};
 
   struct DynamicDictionary
       : rule<create<ast::DynamicDictionary> + lit<"#{"> +
              option(
                  some(append<&ast::DynamicDictionary::items>(ref<Expression>),
-                      some(lit<".">))) + many(lit<".">) +
-             lit<"}">> {};
+                      some(lit<".">))) +
+             many(lit<".">) + lit<"}">> {};
 
-  struct VarRef
-      : rule<assign<&ast::VarRef::name>(ref<Name>)> {};
+  struct VarRef : rule<assign<&ast::VarRef::name>(ref<Name>)> {};
 
-  struct Operand
-      : rule<ref<Block> | ref<DynamicDictionary> |
-             ref<DynamicArray> | ParsetimeLiteral | ref<VarRef> |
-             (lit<"("> + ref<Expression> + lit<")">)> {};
+  struct Operand : rule<ref<Block> | ref<DynamicDictionary> |
+                        ref<DynamicArray> | ParsetimeLiteral | ref<VarRef> |
+                        (lit<"("> + ref<Expression> + lit<")">)> {};
 
   // unarySend, folded left: each further unary message wraps the previous
   // send as its own receiver.
@@ -204,16 +198,15 @@ struct Smalltalk : cursiv::GrammarSpec {
       : rule<create<ast::Cascade>(
             assign<&ast::Cascade::base>(ref<KeywordSend> | ref<BinarySend>) +
             some(lit<";"> +
-                 append<&ast::Cascade::messages>(ref<CascadedMessage>)))> {
-  };
+                 append<&ast::Cascade::messages>(ref<CascadedMessage>)))> {};
 
   struct Assignment
       : rule<create<ast::Assignment>(
             assign<&ast::Assignment::name>(ref<Name>) + lit<":="> +
             assign<&ast::Assignment::value>(ref<Expression>))> {};
 
-  struct Expression : rule<ref<Assignment> | ref<Cascade> |
-                           ref<KeywordSend> | ref<BinarySend>> {};
+  struct Expression : rule<ref<Assignment> | ref<Cascade> | ref<KeywordSend> |
+                           ref<BinarySend>> {};
 
   // Empty periods are trivia between statements and after a return.
   static constexpr auto Answer =
@@ -224,12 +217,13 @@ struct Smalltalk : cursiv::GrammarSpec {
       lit<"|"> + many(append<&ast::Sequence::temps>(ref<Name>)) + lit<"|">;
 
   static constexpr auto Statements =
-      (some(append<&ast::Sequence::statements>(ref<Expression>), some(lit<".">)) +
+      (some(append<&ast::Sequence::statements>(ref<Expression>),
+            some(lit<".">)) +
        option(some(lit<".">) + option(Answer))) |
       Answer;
 
   struct Sequence : rule<create<ast::Sequence> + option(Temps) +
-                             many(lit<".">) + option(Statements)> {};
+                         many(lit<".">) + option(Statements)> {};
 
   using entry = Sequence;
   using ignored = list<WS, COMMENT>;

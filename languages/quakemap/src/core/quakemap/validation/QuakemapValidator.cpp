@@ -22,12 +22,9 @@ void QuakemapValidator::checkCoordComponents(
 void register_validation_checks(QuakemapCoreServices& services) {
   using V = QuakemapValidator;
   services.validator = std::make_unique<const V>(services);
-  const V& validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-           &V::checkPlaneCoordCount>(validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &V::checkCoordComponents>(validator)});
+  services.validationRegistry
+      ->registerChecks<&V::checkPlaneCoordCount, &V::checkCoordComponents>(
+          *services.validator);
 }
 
 }  // namespace quakemap

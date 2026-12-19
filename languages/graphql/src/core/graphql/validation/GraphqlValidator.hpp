@@ -10,7 +10,8 @@ namespace graphql {
 class GraphqlValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkDefinition(const ast::Definition&, cursiv::ValidationAcceptor&) const;
+  void checkDefinition(const ast::Definition&,
+                       cursiv::ValidationAcceptor&) const;
   void checkVariable(const ast::Variable&, cursiv::ValidationAcceptor&) const;
   void checkFragmentSpread(const ast::FragmentSpread&,
                            cursiv::ValidationAcceptor&) const;

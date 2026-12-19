@@ -3,9 +3,9 @@
 
 #include <memory>
 
+#include "b/validation/BValidator.hpp"
 #include "cursiv/services/CoreServicesFor.hpp"
 #include "cursiv/services/SharedCoreServices.hpp"
-#include "b/validation/BValidator.hpp"
 
 // The shared services belong to the whole workspace, such as its documents.
 // The core services belong to this language. To add a service, declare it in
@@ -15,16 +15,15 @@ namespace b {
 
 struct BSharedCoreServices : virtual cursiv::SharedCoreServices {};
 
-struct BCoreServices
-    : cursiv::CoreServicesFor<BSharedCoreServices> {
+struct BCoreServices : cursiv::CoreServicesFor<BSharedCoreServices> {
   std::unique_ptr<const BValidator> validator;
 
   using CoreServicesFor::CoreServicesFor;
 
   // Lists the services after the default ones, so that a missing required
   // service is reported by name. Add a line for each service you add.
-  void visitServices(
-      cursiv::FunctionRef<void(const cursiv::ServiceSlot&)> yield) const override {
+  void visitServices(cursiv::FunctionRef<void(const cursiv::ServiceSlot&)>
+                         yield) const override {
     cursiv::CoreServices::visitServices(yield);
     yield({"validator", true, validator != nullptr});
   }

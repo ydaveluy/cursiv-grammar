@@ -8,8 +8,7 @@
 
 namespace dif {
 
-struct DifSharedServices : DifSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct DifSharedServices : DifSharedCoreServices, cursiv::SharedLspServices {};
 
 struct DifServices final
     : cursiv::LspServicesFor<DifCoreServices, DifSharedServices> {

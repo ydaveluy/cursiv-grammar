@@ -6,11 +6,11 @@
 #include <iterator>
 #include <string>
 
+#include "blueprint/CoreServices.hpp"
+#include "blueprint/ast.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "blueprint/CoreServices.hpp"
-#include "blueprint/ast.hpp"
 
 namespace {
 
@@ -22,9 +22,10 @@ int fail(const char* file, const char* what) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  const auto language = cursiv::createLanguage<
-      blueprint::BlueprintCoreServices, blueprint::BlueprintSharedCoreServices,
-      blueprint::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<blueprint::BlueprintCoreServices,
+                             blueprint::BlueprintSharedCoreServices,
+                             blueprint::install_core_module>();
 
   for (int i = 1; i < argc; ++i) {
     const char* const path = argv[i];
@@ -33,7 +34,8 @@ int main(int argc, char** argv) {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) return fail(path, "does not parse clean");
 
     const cursiv::AstNode* const root = result.value;

@@ -86,11 +86,10 @@ struct Bison : cursiv::GrammarSpec {
                               many(OpaqueCode | lit<"{"> | lit<"}"> | lit<"<"> |
                                    (lit<"%"> + !lit<"}">)) +
                               lit<"%}">)> {};
-  struct BRACED_PREDICATE
-      : terminal<as<[](std::string_view t) {
-        const auto start = t.find('{');
-        return t.substr(start + 1, t.size() - start - 2);
-      }>(lit<"%?"> + many(cr<R"( \t\r\n\f\v)">) + ref<RawBracedCode>)> {};
+  struct BRACED_PREDICATE : terminal<as<[](std::string_view t) {
+    const auto start = t.find('{');
+    return t.substr(start + 1, t.size() - start - 2);
+  }>(lit<"%?"> + many(cr<R"( \t\r\n\f\v)">) + ref<RawBracedCode>)> {};
 
   struct OBS_ERROR_VERBOSE
       : terminal<lit<"%error"> + cr<"-_"> + lit<"verbose">> {};
@@ -126,12 +125,11 @@ struct Bison : cursiv::GrammarSpec {
                                  kw<"%binary"> | kw<"%precedence">> {};
 
   struct ActionBlock : rule<create<ast::Action> +
-                                assign<&ast::Action::code>(ref<BRACED_CODE>)> {
-  };
+                            assign<&ast::Action::code>(ref<BRACED_CODE>)> {};
 
   struct SymbolElem : rule<!ProductionHead + create<ast::SymbolRef> +
-                               assign<&ast::SymbolRef::name>(ref<SymbolText>) +
-                               NamedRef<&ast::SymbolRef::namedRef>> {};
+                           assign<&ast::SymbolRef::name>(ref<SymbolText>) +
+                           NamedRef<&ast::SymbolRef::namedRef>> {};
 
   struct ActionElem
       : rule<create<ast::Action> + option(assign<&ast::Action::tag>(ref<TAG>)) +
@@ -154,10 +152,9 @@ struct Bison : cursiv::GrammarSpec {
   struct ExpectMisc
       : rule<create<ast::RhsMisc> + assign<&ast::RhsMisc::kind>(kw<"%expect">) +
              assign<&ast::RhsMisc::text>(ref<INT>)> {};
-  struct ExpectRRMisc
-      : rule<create<ast::RhsMisc> +
-             assign<&ast::RhsMisc::kind>(ref<EXPECT_RR_KW>) +
-             assign<&ast::RhsMisc::text>(ref<INT>)> {};
+  struct ExpectRRMisc : rule<create<ast::RhsMisc> +
+                             assign<&ast::RhsMisc::kind>(ref<EXPECT_RR_KW>) +
+                             assign<&ast::RhsMisc::text>(ref<INT>)> {};
   struct EmptyMisc
       : rule<create<ast::RhsMisc> + assign<&ast::RhsMisc::kind>(kw<"%empty">)> {
   };
@@ -165,18 +162,17 @@ struct Bison : cursiv::GrammarSpec {
   struct Alternative
       : rule<create<ast::Alternative> +
              many(append<&ast::Alternative::elements>(
-                 ref<SymbolElem> | ref<ActionElem> |
-                 ref<PredicateElem> | ref<PrecMisc> |
-                 ref<DPrecMisc> | ref<MergeMisc> | ref<ExpectMisc> |
-                 ref<ExpectRRMisc> | ref<EmptyMisc>))> {};
+                 ref<SymbolElem> | ref<ActionElem> | ref<PredicateElem> |
+                 ref<PrecMisc> | ref<DPrecMisc> | ref<MergeMisc> |
+                 ref<ExpectMisc> | ref<ExpectRRMisc> | ref<EmptyMisc>))> {};
 
   struct Production
       : rule<create<ast::Production> +
              assign<&ast::Production::name>(ref<IdText>) +
              NamedRef<&ast::Production::namedRef> + lit<":"> +
              append<&ast::Production::alternatives>(ref<Alternative>) +
-             many((lit<"|"> + append<&ast::Production::alternatives>(
-                                  ref<Alternative>)) |
+             many((lit<"|"> +
+                   append<&ast::Production::alternatives>(ref<Alternative>)) |
                   lit<";">)> {};
 
   struct TokenDecl
@@ -193,9 +189,8 @@ struct Bison : cursiv::GrammarSpec {
                option(assign<&ast::TokenSymbol::number>(ref<INT>))) |
               assign<&ast::TokenSymbol::name>(ref<STRING>))> {};
 
-  struct TypeSymbol
-      : rule<create<ast::TokenSymbol> +
-             assign<&ast::TokenSymbol::name>(ref<SymbolText>)> {};
+  struct TypeSymbol : rule<create<ast::TokenSymbol> +
+                           assign<&ast::TokenSymbol::name>(ref<SymbolText>)> {};
 
   struct OptionalTag : rule<option(ref<TAG>)> {};
   template <class Symbol, class Tag = OptionalTag>
@@ -283,8 +278,8 @@ struct Bison : cursiv::GrammarSpec {
   struct File_
       : rule<create<ast::File> +
              many(append<&ast::File::prologue>(
-                 ref<SymbolDecl> | ref<CodeProps> |
-                 ref<GrammarDeclDirective> | ref<PrologueOnlyDirective>)) +
+                 ref<SymbolDecl> | ref<CodeProps> | ref<GrammarDeclDirective> |
+                 ref<PrologueOnlyDirective>)) +
              lit<"%%"> +
              some(append<&ast::File::grammarSection>(ref<Production>) |
                   (append<&ast::File::grammarSection>(ref<SymbolDecl>) +

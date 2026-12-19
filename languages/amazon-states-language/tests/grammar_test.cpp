@@ -14,16 +14,15 @@
 #include "amazonstateslanguage/CoreServices.hpp"
 #include "amazonstateslanguage/ast.hpp"
 #include "amazonstateslanguage/generated/AmazonStatesLanguage/Module.hpp"
+#include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "cursiv/ValidationHelper.hpp"
 
 namespace {
 
 namespace ast = amazonstateslanguage::ast;
-namespace generated =
-    amazonstateslanguage::generated::AmazonStatesLanguage;
+namespace generated = amazonstateslanguage::generated::AmazonStatesLanguage;
 
 int failures = 0;
 
@@ -76,21 +75,17 @@ const ast::State* find(const ast::Program* program, std::string_view name) {
 
 void every_corpus_example_parses_clean() {
   static constexpr const char* files[] = {
-      "choice_state.asl",
-      "dynamodb_put_update_get_item.asl",
-      "fail_state.asl",
-      "lambda_catch.asl",
-      "lambda_retry.asl",
-      "map_state.asl",
-      "map_state_legacy.asl",
-      "parallel_state.asl",
+      "choice_state.asl",     "dynamodb_put_update_get_item.asl",
+      "fail_state.asl",       "lambda_catch.asl",
+      "lambda_retry.asl",     "map_state.asl",
+      "map_state_legacy.asl", "parallel_state.asl",
       "pass_state.asl",
   };
   for (const char* name : files) {
     const std::string text =
         read_file(std::string(CURSIV_EXAMPLE_DIR) + "/" + name);
     check(!text.empty(), name);
-    const cursiv::ParseResult r = engine().parse(text);
+    const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
     check(r.accepted && !r.cst().recovered(), name);
     check(r.diagnostics.empty(), name);
     check(r.valueAs<ast::Program>() != nullptr, name);
@@ -102,11 +97,12 @@ void every_corpus_example_parses_clean() {
 void dynamodb_example_reads_back() {
   const std::string text = read_file(std::string(CURSIV_EXAMPLE_DIR) +
                                      "/dynamodb_put_update_get_item.asl");
-  const cursiv::ParseResult r = engine().parse(text);
+  const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   const ast::Program* const program = r.valueAs<ast::Program>();
   check(program != nullptr, "dynamodb: root");
   if (program == nullptr) return;
-  check(only(program->comment, "DYNAMODB_PUT_UPDATE_GET_ITEM"), "dynamodb: comment");
+  check(only(program->comment, "DYNAMODB_PUT_UPDATE_GET_ITEM"),
+        "dynamodb: comment");
   check(only(program->start_at, "PutItem"), "dynamodb: start_at");
   check(program->states.size() == 3, "dynamodb: state count");
 
@@ -115,10 +111,10 @@ void dynamodb_example_reads_back() {
   if (put == nullptr) return;
   check(only(put->types, "Task"), "dynamodb: PutItem type");
   check(only(put->resources, "arn:aws:states:::dynamodb:putItem"),
-       "dynamodb: PutItem resource");
+        "dynamodb: PutItem resource");
   check(put->result_paths.size() == 1 &&
             std::get<std::string>(put->result_paths[0]) == "$.putItemOutput",
-       "dynamodb: PutItem result_path");
+        "dynamodb: PutItem result_path");
   check(only(put->next, "UpdateItem"), "dynamodb: PutItem next");
   const ast::Object* const parameters = single(put->parameters);
   check(parameters != nullptr, "dynamodb: PutItem parameters");
@@ -127,7 +123,7 @@ void dynamodb_example_reads_back() {
   check(table_name != nullptr, "dynamodb: TableName.$ binding");
   if (table_name != nullptr)
     check(std::get<std::string>(table_name->value) == "$.TableName",
-         "dynamodb: TableName.$ value");
+          "dynamodb: TableName.$ value");
 }
 
 // choice_state.asl: the first Choices entry is `{"Not": {...}, "Next": ...}`
@@ -135,7 +131,7 @@ void dynamodb_example_reads_back() {
 void choice_state_composite_reads_back() {
   const std::string text =
       read_file(std::string(CURSIV_EXAMPLE_DIR) + "/choice_state.asl");
-  const cursiv::ParseResult r = engine().parse(text);
+  const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   const ast::Program* const program = r.valueAs<ast::Program>();
   check(program != nullptr, "choice_state: root");
   if (program == nullptr) return;
@@ -166,7 +162,7 @@ void uncommon_fields_example_parses_clean_and_reads_back() {
   const std::string text =
       read_file(std::string(CURSIV_TEST_DIR) + "/uncommon_fields.asl");
   check(!text.empty(), "uncommon_fields: readable");
-  const cursiv::ParseResult r = engine().parse(text);
+  const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   check(r.accepted && !r.cst().recovered(), "uncommon_fields: parses clean");
   check(r.diagnostics.empty(), "uncommon_fields: no diagnostics");
   const ast::Program* const program = r.valueAs<ast::Program>();
@@ -174,7 +170,7 @@ void uncommon_fields_example_parses_clean_and_reads_back() {
   if (program == nullptr) return;
   check(only(program->version, "1.0"), "uncommon_fields: version");
   check(only(program->timeout_seconds, 300),
-       "uncommon_fields: top-level timeout_seconds");
+        "uncommon_fields: top-level timeout_seconds");
 
   const ast::State* const work = find(program, "Work");
   check(work != nullptr, "uncommon_fields: Work exists");
@@ -184,41 +180,41 @@ void uncommon_fields_example_parses_clean_and_reads_back() {
   check(selector != nullptr, "uncommon_fields: item_selector");
   if (selector != nullptr)
     check(find(selector, "item.$") != nullptr,
-         "uncommon_fields: item_selector binding");
+          "uncommon_fields: item_selector binding");
   const ast::ItemReader* const reader = single(work->item_readers);
   check(reader != nullptr, "uncommon_fields: item_reader");
   if (reader != nullptr) {
     const ast::ReaderConfig* const rc = single(reader->reader_config);
     check(rc != nullptr, "uncommon_fields: reader_config");
     if (rc != nullptr) {
-      check(only(rc->max_items, 100),
-           "uncommon_fields: max_items");
-      check(only(rc->max_items_path, "$.limit"), "uncommon_fields: max_items_path");
+      check(only(rc->max_items, 100), "uncommon_fields: max_items");
+      check(only(rc->max_items_path, "$.limit"),
+            "uncommon_fields: max_items_path");
     }
   }
   const ast::Program* const processor = single(work->item_processors);
   check(processor != nullptr, "uncommon_fields: item_processor");
   if (processor != nullptr) {
     check(single(processor->processor_config) != nullptr,
-         "uncommon_fields: processor_config");
+          "uncommon_fields: processor_config");
     if (single(processor->processor_config) != nullptr)
       check(only(single(processor->processor_config)->mode, "INLINE"),
-           "uncommon_fields: mode");
+            "uncommon_fields: mode");
     const ast::State* const item = find(processor, "Item");
     check(item != nullptr, "uncommon_fields: Item state exists");
     if (item != nullptr) {
       check(only(item->timeout_seconds_paths, "$.timeout"),
-           "uncommon_fields: timeout_seconds_path");
+            "uncommon_fields: timeout_seconds_path");
       check(only(item->heartbeat_seconds, 5),
-           "uncommon_fields: heartbeat_seconds");
+            "uncommon_fields: heartbeat_seconds");
       check(only(item->heartbeat_seconds_paths, "$.heartbeat"),
-           "uncommon_fields: heartbeat_seconds_path");
+            "uncommon_fields: heartbeat_seconds_path");
       check(single(item->result_selectors) != nullptr,
-           "uncommon_fields: result_selector");
+            "uncommon_fields: result_selector");
       check(item->catch_.size() == 1, "uncommon_fields: catch count");
       if (item->catch_.size() == 1)
         check(only(item->catch_[0]->comment, "swallow everything"),
-             "uncommon_fields: catcher comment");
+              "uncommon_fields: catcher comment");
     }
   }
 
@@ -226,34 +222,36 @@ void uncommon_fields_example_parses_clean_and_reads_back() {
   check(done != nullptr, "uncommon_fields: Done exists");
   if (done != nullptr)
     check(only(done->error_paths, "$.lastError"),
-         "uncommon_fields: error_path");
+          "uncommon_fields: error_path");
 }
 
 void state_keys_written_twice_keep_both() {
   const cursiv::ParseResult r = engine().parse(
       R"({"StartAt": "S", "States": {"S": {"Type": "Task", "Resource": "a",)"
       R"( "Parameters": {"x": 1}, "Resource": "b", "Parameters": {"y": 2},)"
-      R"( "Retry": [{"MaxAttempts": 1, "MaxAttempts": 2}], "End": true}}})");
+      R"( "Retry": [{"MaxAttempts": 1, "MaxAttempts": 2}], "End": true}}})",
+      cursiv::kNoCancel);
   check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
-       "twice: parses clean");
+        "twice: parses clean");
   const ast::State* const state = find(r.valueAs<ast::Program>(), "S");
   check(state != nullptr, "twice: S exists");
   if (state == nullptr) return;
   check(state->resources.size() == 2 && state->resources[0] == "a" &&
-           state->resources[1] == "b",
-       "twice: both resources, in order");
+            state->resources[1] == "b",
+        "twice: both resources, in order");
   check(state->parameters.size() == 2 &&
-           find(state->parameters[1], "y") != nullptr,
-       "twice: both parameters objects");
+            find(state->parameters[1], "y") != nullptr,
+        "twice: both parameters objects");
   check(state->retry.size() == 1 && state->retry[0]->max_attempts.size() == 2 &&
-           state->retry[0]->max_attempts[1] == 2,
-       "twice: both retrier max_attempts");
+            state->retry[0]->max_attempts[1] == 2,
+        "twice: both retrier max_attempts");
 }
 
 void json_values_and_escaped_names_read_back() {
   const auto r = engine().parse(
       R"({"St\u0061rtAt":"S","States":{"S":{"T\u0079pe":"Pass",)"
-      R"("Result":[null,"null","\u00E9","\uD83D\uDE00","line\nend"],"End":true}}})");
+      R"("Result":[null,"null","\u00E9","\uD83D\uDE00","line\nend"],"End":true}}})",
+      cursiv::kNoCancel);
   check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
         "JSON escapes parse clean");
   const auto* program = r.valueAs<ast::Program>();
@@ -273,10 +271,11 @@ void json_values_and_escaped_names_read_back() {
     check(text && *text == expected[i], "decoded JSON string value");
   }
 
-  for (const char* source : {
-           R"({"States":{"S":{"Type":"Pass","Result":["key":1],"End":true}}})",
-           R"({"States":{"S":{"Type":"Pass","Parameters":{"x":["key":1]},"End":true}}})"}) {
-    const auto invalid = engine().parse(source);
+  for (
+      const char* source :
+      {R"({"States":{"S":{"Type":"Pass","Result":["key":1],"End":true}}})",
+       R"({"States":{"S":{"Type":"Pass","Parameters":{"x":["key":1]},"End":true}}})"}) {
+    const auto invalid = engine().parse(source, cursiv::kNoCancel);
     check(!invalid.accepted || invalid.cst().recovered() ||
               !invalid.diagnostics.empty(),
           "a JSON binding is not an array value");
@@ -291,15 +290,17 @@ void native_jsonata_fields_read_back() {
       R"("Output":{"picked":true},"Next":"Work"}]},)"
       R"("Work":{"Type":"Task","Arguments":{"x":"{% $picked %}"},)"
       R"("Credentials":{"RoleArn":"arn:aws:iam::123:role/test"},)"
-      R"("Resource":"arn:aws:lambda:test","Output":null,"End":true}}})");
+      R"("Resource":"arn:aws:lambda:test","Output":null,"End":true}}})",
+      cursiv::kNoCancel);
   check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
         "JSONata state machine parses clean");
   const auto* program = r.valueAs<ast::Program>();
   check(program && only(program->query_languages, "JSONata"),
         "top-level QueryLanguage retained");
   const auto* choose = find(program, "Choose");
-  check(choose && choose->assignments.size() == 1 && choose->choices.size() == 1,
-        "choice assignments and rules retained");
+  check(
+      choose && choose->assignments.size() == 1 && choose->choices.size() == 1,
+      "choice assignments and rules retained");
   if (choose && choose->choices.size() == 1) {
     const auto* rule = as<ast::JsonataChoiceRule>(choose->choices[0]);
     check(rule && rule->conditions.size() == 1 &&
@@ -327,7 +328,8 @@ void native_jsonata_fields_read_back() {
       R"("D":{"Type":"Succeed"}}},"ResultWriter":{)"
       R"("Resource":"arn:aws:states:::s3:putObject",)"
       R"("Arguments":{"Bucket":"bucket","Prefix":"out"}},)"
-      R"("Label":"batch","End":true}}})");
+      R"("Label":"batch","End":true}}})",
+      cursiv::kNoCancel);
   check(map.accepted && !map.cst().recovered() && map.diagnostics.empty(),
         "Map options parse clean");
   const auto* state = find(map.valueAs<ast::Program>(), "M");
@@ -338,7 +340,8 @@ void native_jsonata_fields_read_back() {
   check(state && state->numeric_expressions.size() == 1 &&
             state->numeric_expressions[0]->key == "MaxConcurrency" &&
             std::get<std::string>(state->numeric_expressions[0]->value) ==
-                "{% 2 %}" && state->item_selector_values.size() == 1,
+                "{% 2 %}" &&
+            state->item_selector_values.size() == 1,
         "JSONata numeric and item-selector expressions retained");
   if (state && state->item_readers.size() == 1) {
     const auto* reader = state->item_readers[0];
@@ -350,7 +353,8 @@ void native_jsonata_fields_read_back() {
   if (state && state->item_processors.size() == 1 &&
       state->item_processors[0]->processor_config.size() == 1)
     check(only(state->item_processors[0]->processor_config[0]->execution_type,
-               "EXPRESS"), "ProcessorConfig EXPRESS retained");
+               "EXPRESS"),
+          "ProcessorConfig EXPRESS retained");
 }
 
 }  // namespace
@@ -363,15 +367,17 @@ int main() {
         amazonstateslanguage::install_core_module>();
     constexpr auto source =
         R"({"StartAt":"A","Comment":"first","Comment":"second","States":{"A":{"Type":"Succeed"}}})";
-    const auto result = language.language.parser->parse(source);
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
     check(result.accepted && !result.cst().recovered() &&
               result.diagnostics.empty(),
           "duplicate object members parse without recovery");
-    const auto *program = result.valueAs<ast::Program>();
+    const auto* program = result.valueAs<ast::Program>();
     check(program && program->members.size() == 4 &&
               program->members[1] == "Comment" &&
-              program->members[2] == "Comment" && program->comment.size() == 2 &&
-              program->comment[0] == "first" && program->comment[1] == "second",
+              program->members[2] == "Comment" &&
+              program->comment.size() == 2 && program->comment[0] == "first" &&
+              program->comment[1] == "second",
           "duplicate member occurrences retained");
     const auto validation =
         cursiv::test::validationHelper(language.language, source);
@@ -394,12 +400,14 @@ int main() {
         amazonstateslanguage::AmazonStatesLanguageCoreServices,
         amazonstateslanguage::AmazonStatesLanguageSharedCoreServices,
         amazonstateslanguage::install_core_module>();
-    for (const char* source : {
-             R"({"States":{"S":{"Type":"Succeed"}}})",
-             R"({"StartAt":"missing","States":{"S":{"Type":"Succeed"}}})",
-             R"({"StartAt":"S","States":{"S":{"Type":"Succeed"},"S":{"Type":"Succeed"}}})",
-             R"({"StartAt":"S","States":{"S":{"Comment":"missing Type"}}})"}) {
-      const auto result = cursiv::test::validationHelper(language.language, source);
+    for (
+        const char* source :
+        {R"({"States":{"S":{"Type":"Succeed"}}})",
+         R"({"StartAt":"missing","States":{"S":{"Type":"Succeed"}}})",
+         R"({"StartAt":"S","States":{"S":{"Type":"Succeed"},"S":{"Type":"Succeed"}}})",
+         R"({"StartAt":"S","States":{"S":{"Comment":"missing Type"}}})"}) {
+      const auto result =
+          cursiv::test::validationHelper(language.language, source);
       check(!result.diagnostics.empty(), "native state-machine constraint");
     }
     const auto escaped_duplicate = cursiv::test::validationHelper(
@@ -410,25 +418,29 @@ int main() {
   }
   {
     const auto parsed = engine().parse(
-        R"({"StartAt":"S","States":{"S":{"Type":"Task","Resource":"r","InputPath":null,"OutputPath":null,"ResultPath":null,"Catch":[{"ErrorEquals":["E"],"ResultPath":null,"Next":"Done"}],"Next":"Done"},"Done":{"Type":"Succeed"}}})");
+        R"({"StartAt":"S","States":{"S":{"Type":"Task","Resource":"r","InputPath":null,"OutputPath":null,"ResultPath":null,"Catch":[{"ErrorEquals":["E"],"ResultPath":null,"Next":"Done"}],"Next":"Done"},"Done":{"Type":"Succeed"}}})",
+        cursiv::kNoCancel);
     const auto* program = parsed.valueAs<ast::Program>();
     const auto* state = find(program, "S");
     check(parsed.accepted && !parsed.cst().recovered() &&
               parsed.diagnostics.empty() && state,
           "nullable JSON path fields parse clean");
     if (state) {
-      for (const auto* paths : {&state->input_paths, &state->output_paths,
-                               &state->result_paths})
-        check(paths->size() == 1 && std::holds_alternative<std::monostate>((*paths)[0]),
+      for (const auto* paths :
+           {&state->input_paths, &state->output_paths, &state->result_paths})
+        check(paths->size() == 1 &&
+                  std::holds_alternative<std::monostate>((*paths)[0]),
               "null path value retained");
-      check(state->catch_.size() == 1 && state->catch_[0]->result_path.size() == 1 &&
-                std::holds_alternative<std::monostate>(state->catch_[0]->result_path[0]),
+      check(state->catch_.size() == 1 &&
+                state->catch_[0]->result_path.size() == 1 &&
+                std::holds_alternative<std::monostate>(
+                    state->catch_[0]->result_path[0]),
             "catcher null result path retained");
     }
   }
   if (failures != 0) {
     std::fprintf(stderr, "amazonstateslanguage: %d check(s) failed\n",
-                failures);
+                 failures);
     return 1;
   }
   std::puts("amazonstateslanguage: the corpus parses");

@@ -5,7 +5,6 @@
 #include "semver/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      semver::SemverSharedServices>(
+  return cursiv::runLanguageServerMain<semver::SemverSharedServices>(
       argc, argv, "semver-lsp", &semver::register_lsp_services);
 }

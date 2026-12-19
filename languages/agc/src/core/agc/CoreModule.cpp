@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "agc/CoreServices.hpp"
-#include "agc/validation/AgcValidator.hpp"
 #include "agc/generated/Agc/Module.hpp"
+#include "agc/validation/AgcValidator.hpp"
 
 namespace agc {
 

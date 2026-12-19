@@ -25,8 +25,8 @@ inline constexpr auto undouble_dq = [](std::string_view t) -> std::string {
 };
 
 inline constexpr auto label_name = [](std::string_view t) {
-  return t.substr(0, t.front() == '[' ? t.find(']') + 1
-                                      : t.find_first_of(" \t:"));
+  return t.substr(0,
+                  t.front() == '[' ? t.find(']') + 1 : t.find_first_of(" \t:"));
 };
 
 struct Vb6 : cursiv::GrammarSpec {
@@ -66,21 +66,20 @@ struct Vb6 : cursiv::GrammarSpec {
   // `CLngLng`, ...) and the `VB_*` attribute names, which VB6 does not
   // reserve, and `Date`, a name a corpus document declares.
   static constexpr auto StatementKeyword =
-      ikw<"CALL"> | ikw<"CASE"> | ikw<"CLOSE"> | ikw<"CONST"> |
-      ikw<"DECLARE"> | ikw<"DEFBOOL"> | ikw<"DEFBYTE"> | ikw<"DEFCUR"> |
-      ikw<"DEFDATE"> | ikw<"DEFDBL"> | ikw<"DEFINT"> | ikw<"DEFLNG"> |
-      ikw<"DEFOBJ"> | ikw<"DEFSNG"> | ikw<"DEFSTR"> | ikw<"DEFVAR"> |
-      ikw<"DIM"> | ikw<"DO"> | ikw<"ELSE"> | ikw<"ELSEIF"> | ikw<"END"> |
-      ikw<"ENDIF"> | ikw<"ENUM"> | ikw<"ERASE"> | ikw<"EVENT"> |
-      ikw<"EXIT"> | ikw<"FOR"> | ikw<"FRIEND"> | ikw<"FUNCTION"> |
-      ikw<"GET"> | ikw<"GLOBAL"> | ikw<"GOSUB"> | ikw<"GOTO"> | ikw<"IF"> |
-      ikw<"IMPLEMENTS"> | ikw<"INPUT"> | ikw<"LET"> | ikw<"LOCK"> |
-      ikw<"LOOP"> | ikw<"LSET"> | ikw<"NEXT"> | ikw<"ON"> | ikw<"OPEN"> |
-      ikw<"OPTION"> | ikw<"PRINT"> | ikw<"PRIVATE"> | ikw<"PUBLIC"> |
-      ikw<"PUT"> | ikw<"RAISEEVENT"> | ikw<"REDIM"> | ikw<"RESUME"> |
-      ikw<"RETURN"> | ikw<"RSET"> | ikw<"SEEK"> | ikw<"SELECT"> |
-      ikw<"SET"> | ikw<"STATIC"> | ikw<"STOP"> | ikw<"SUB"> | ikw<"TYPE"> |
-      ikw<"UNLOCK"> | ikw<"WEND"> | ikw<"WHILE"> | ikw<"WITH"> |
+      ikw<"CALL"> | ikw<"CASE"> | ikw<"CLOSE"> | ikw<"CONST"> | ikw<"DECLARE"> |
+      ikw<"DEFBOOL"> | ikw<"DEFBYTE"> | ikw<"DEFCUR"> | ikw<"DEFDATE"> |
+      ikw<"DEFDBL"> | ikw<"DEFINT"> | ikw<"DEFLNG"> | ikw<"DEFOBJ"> |
+      ikw<"DEFSNG"> | ikw<"DEFSTR"> | ikw<"DEFVAR"> | ikw<"DIM"> | ikw<"DO"> |
+      ikw<"ELSE"> | ikw<"ELSEIF"> | ikw<"END"> | ikw<"ENDIF"> | ikw<"ENUM"> |
+      ikw<"ERASE"> | ikw<"EVENT"> | ikw<"EXIT"> | ikw<"FOR"> | ikw<"FRIEND"> |
+      ikw<"FUNCTION"> | ikw<"GET"> | ikw<"GLOBAL"> | ikw<"GOSUB"> |
+      ikw<"GOTO"> | ikw<"IF"> | ikw<"IMPLEMENTS"> | ikw<"INPUT"> | ikw<"LET"> |
+      ikw<"LOCK"> | ikw<"LOOP"> | ikw<"LSET"> | ikw<"NEXT"> | ikw<"ON"> |
+      ikw<"OPEN"> | ikw<"OPTION"> | ikw<"PRINT"> | ikw<"PRIVATE"> |
+      ikw<"PUBLIC"> | ikw<"PUT"> | ikw<"RAISEEVENT"> | ikw<"REDIM"> |
+      ikw<"RESUME"> | ikw<"RETURN"> | ikw<"RSET"> | ikw<"SEEK"> |
+      ikw<"SELECT"> | ikw<"SET"> | ikw<"STATIC"> | ikw<"STOP"> | ikw<"SUB"> |
+      ikw<"TYPE"> | ikw<"UNLOCK"> | ikw<"WEND"> | ikw<"WHILE"> | ikw<"WITH"> |
       ikw<"WRITE">;
 
   static constexpr auto MarkerKeyword =
@@ -132,25 +131,23 @@ struct Vb6 : cursiv::GrammarSpec {
   // reading a name accepts the keyword's token as text.
   static constexpr auto SoftKeyword =
       ikw<"ACCESS"> | ikw<"ALIAS"> | ikw<"APPEND"> | ikw<"BINARY"> |
-      ikw<"CLASS"> | ikw<"COLLECTION"> | ikw<"LIB"> | ikw<"MID"> |
-      ikw<"NAME"> | ikw<"OBJECT"> | ikw<"OUTPUT"> | ikw<"RANDOM"> |
-      ikw<"READ"> | ikw<"STEP"> | ikw<"TEXT"> | ikw<"VERSION"> |
-      ikw<"WIDTH">;
+      ikw<"CLASS"> | ikw<"COLLECTION"> | ikw<"LIB"> | ikw<"MID"> | ikw<"NAME"> |
+      ikw<"OBJECT"> | ikw<"OUTPUT"> | ikw<"RANDOM"> | ikw<"READ"> |
+      ikw<"STEP"> | ikw<"TEXT"> | ikw<"VERSION"> | ikw<"WIDTH">;
 
   // Plain names too, but each opens a statement or a block of its own: at a
   // statement's head they never call nor assign.
   static constexpr auto StatementWord =
       ikw<"APPACTIVATE"> | ikw<"BEEP"> | ikw<"BEGIN"> | ikw<"CHDIR"> |
-      ikw<"CHDRIVE"> | ikw<"DELETESETTING"> | ikw<"ERROR"> |
-      ikw<"FILECOPY"> | ikw<"KILL"> | ikw<"LOAD"> | ikw<"MKDIR"> |
-      ikw<"RANDOMIZE"> | ikw<"RESET"> | ikw<"RMDIR"> | ikw<"SAVEPICTURE"> |
-      ikw<"SAVESETTING"> | ikw<"SENDKEYS"> | ikw<"SETATTR"> | ikw<"TIME"> |
-      ikw<"UNLOAD">;
+      ikw<"CHDRIVE"> | ikw<"DELETESETTING"> | ikw<"ERROR"> | ikw<"FILECOPY"> |
+      ikw<"KILL"> | ikw<"LOAD"> | ikw<"MKDIR"> | ikw<"RANDOMIZE"> |
+      ikw<"RESET"> | ikw<"RMDIR"> | ikw<"SAVEPICTURE"> | ikw<"SAVESETTING"> |
+      ikw<"SENDKEYS"> | ikw<"SETATTR"> | ikw<"TIME"> | ikw<"UNLOAD">;
 
   // Keep the complete foreign-name token, including internal spaces and
   // punctuation; a data-rule token join would lose those spaces.
-  struct BracketedName
-      : terminal<lit<"["> + some(cr<R"(^\r\n])">) + lit<"]">> {};
+  struct BracketedName : terminal<lit<"["> + some(cr<R"(^\r\n])">) + lit<"]">> {
+  };
 
   static constexpr auto NameText =
       ref<ID> | SoftKeyword | StatementWord | ref<BracketedName>;
@@ -164,8 +161,7 @@ struct Vb6 : cursiv::GrammarSpec {
 
   // `Date` and `Input` open their own statements too.
   static constexpr auto StmtNameText =
-      ref<ID> | SoftKeyword | ref<BracketedName> | ReservedName |
-      ikw<"EMPTY">;
+      ref<ID> | SoftKeyword | ref<BracketedName> | ReservedName | ikw<"EMPTY">;
 
   // `!` with a name written against it is a dictionary access.
   static constexpr auto TypeSuffix =
@@ -176,9 +172,8 @@ struct Vb6 : cursiv::GrammarSpec {
   static constexpr auto HEXDIGIT = cr<"0-9A-Fa-f">;
 
   struct GUID : terminal<lit<"{"> + some(HEXDIGIT) + lit<"-"> + some(HEXDIGIT) +
-                          lit<"-"> + some(HEXDIGIT) + lit<"-"> +
-                          some(HEXDIGIT) + lit<"-"> + some(HEXDIGIT) +
-                          lit<"}">> {};
+                         lit<"-"> + some(HEXDIGIT) + lit<"-"> + some(HEXDIGIT) +
+                         lit<"-"> + some(HEXDIGIT) + lit<"}">> {};
 
   static constexpr auto StringBody =
       lit<"\""> + many(lit<"\"\""> | cr<R"(^"\r\n)">) + lit<"\"">;
@@ -197,19 +192,18 @@ struct Vb6 : cursiv::GrammarSpec {
       ikw<"DEC">;
   static constexpr auto DateValuePart = some(d) | MonthName;
   static constexpr auto DateSep = some(cr<R"( \t)">) | (Sp + cr<"/,-"> + Sp);
-  static constexpr auto DateValue = DateValuePart + DateSep + DateValuePart +
-                                     option(DateSep + DateValuePart);
+  static constexpr auto DateValue =
+      DateValuePart + DateSep + DateValuePart + option(DateSep + DateValuePart);
   static constexpr auto TimeSep = Sp + cr<":."> + Sp;
   static constexpr auto AmPm = Sp + (ikw<"AM"> | ikw<"PM"> | cr<"APap">);
   static constexpr auto TimeValue =
-      (some(d) + AmPm) | (some(d) + TimeSep + some(d) +
-                           option(TimeSep + some(d)) + option(AmPm));
+      (some(d) + AmPm) |
+      (some(d) + TimeSep + some(d) + option(TimeSep + some(d)) + option(AmPm));
 
-  struct DATELITERAL
-      : terminal<lit<"#"> +
-                 ((DateValue + some(cr<R"( \t)">) + TimeValue) | DateValue |
-                  TimeValue) +
-                 lit<"#">> {};
+  struct DATELITERAL : terminal<lit<"#"> +
+                                ((DateValue + some(cr<R"( \t)">) + TimeValue) |
+                                 DateValue | TimeValue) +
+                                lit<"#">> {};
 
   struct COLORLITERAL
       : terminal<lit<"&"> + cr<"Hh"> + some(HEXDIGIT) + option(lit<"&">)> {};
@@ -223,13 +217,16 @@ struct Vb6 : cursiv::GrammarSpec {
   struct INTEGERLITERAL : terminal<some(d) + option(NumSuffix)> {};
   struct DOUBLELITERAL
       : terminal<(((((some(d) + lit<".", !lit<".">> + many(d)) |
-                     (lit<"."> + some(d))) + option(Exponent)) |
-                   (some(d) + Exponent)) + option(cr<"!#@">)) |
+                     (lit<"."> + some(d))) +
+                    option(Exponent)) |
+                   (some(d) + Exponent)) +
+                  option(cr<"!#@">)) |
                  (some(d) + cr<"!#@">)> {};
 
   // File statements accept ordinary named handles. Keep conditional-
   // compilation heads outside this terminal even when both are reachable.
-  static constexpr auto FileDirective = lit<"#"> +
+  static constexpr auto FileDirective =
+      lit<"#"> +
       (ikw<"IF"> | ikw<"ELSEIF"> | ikw<"ELSE"> | ikw<"END"> | ikw<"CONST">);
   struct FILENUMBER
       : terminal<!FileDirective + lit<"#"> +
@@ -246,7 +243,8 @@ struct Vb6 : cursiv::GrammarSpec {
   struct TypeExpression;
 
   struct Literal
-      : rule<create<ast::DateLit>(assign<&ast::DateLit::text>(ref<DATELITERAL>)) |
+      : rule<create<ast::DateLit>(
+                 assign<&ast::DateLit::text>(ref<DATELITERAL>)) |
              create<ast::ColorLit>(
                  assign<&ast::ColorLit::text>(ref<COLORLITERAL>)) |
              create<ast::OctalLit>(
@@ -255,10 +253,11 @@ struct Vb6 : cursiv::GrammarSpec {
                  assign<&ast::FloatLit::text>(ref<DOUBLELITERAL>)) |
              create<ast::FileNumberLit>(
                  assign<&ast::FileNumberLit::text>(ref<FILENUMBER>)) |
-             create<ast::IntLit>(assign<&ast::IntLit::text>(ref<INTEGERLITERAL>)) |
+             create<ast::IntLit>(
+                 assign<&ast::IntLit::text>(ref<INTEGERLITERAL>)) |
              assign<&ast::StringLit::value>(ref<STRINGLITERAL>) |
              create<ast::BoolLit>(flag<&ast::BoolLit::value>(ikw<"TRUE">) |
-                                   ikw<"FALSE">) |
+                                  ikw<"FALSE">) |
              (create<ast::NothingLit> + ikw<"NOTHING">) |
              (create<ast::NullLit> + ikw<"NULL">)> {};
 
@@ -269,10 +268,10 @@ struct Vb6 : cursiv::GrammarSpec {
                  assign<&ast::NameExpr::name>(ExprNameText) +
                  option(assign<&ast::NameExpr::typeChar>(TypeSuffix)))> {};
 
-  struct StmtAtom
-      : rule<create<ast::NameExpr>(
-             assign<&ast::NameExpr::name>(StmtNameText) +
-             option(assign<&ast::NameExpr::typeChar>(TypeSuffix)))> {};
+  struct StmtAtom : rule<create<ast::NameExpr>(
+                        assign<&ast::NameExpr::name>(StmtNameText) +
+                        option(assign<&ast::NameExpr::typeChar>(TypeSuffix)))> {
+  };
 
   // `.field` / `!field` with no object: the implicit target inside a `With`
   // block -- VB6 reaches it through the same member-chain rule as an
@@ -292,14 +291,12 @@ struct Vb6 : cursiv::GrammarSpec {
 
   // A comma/semicolon-separated argument slot that may be entirely blank
   // (`Foo(1, , 3)`'s omitted middle argument).
-  static constexpr auto ArgSlotBody =
-      create<ast::Arg>(option(ArgModifier) +
-                        option(assign<&ast::Arg::value>(ref<Expression>)));
+  static constexpr auto ArgSlotBody = create<ast::Arg>(
+      option(ArgModifier) + option(assign<&ast::Arg::value>(ref<Expression>)));
   // The one slot in a list that must carry a value: what makes an empty
   // argument list (`Foo()`) distinguishable from a single blank slot.
-  static constexpr auto ArgSlotNonBlank =
-      create<ast::Arg>(option(ArgModifier) +
-                        assign<&ast::Arg::value>(ref<Expression>));
+  static constexpr auto ArgSlotNonBlank = create<ast::Arg>(
+      option(ArgModifier) + assign<&ast::Arg::value>(ref<Expression>));
 
   static constexpr auto ArgSep = lit<","> | lit<";">;
   static constexpr auto SeparatedArgBody = create<ast::Arg>(
@@ -314,8 +311,7 @@ struct Vb6 : cursiv::GrammarSpec {
 
   template <auto Member>
   static constexpr auto BareArgsInto =
-      append<Member>(ArgSlotNonBlank) +
-      many(append<Member>(SeparatedArgBody));
+      append<Member>(ArgSlotNonBlank) + many(append<Member>(SeparatedArgBody));
 
   // A chain of `.`/`!`/`(...)` following either a name (`LExpression`) or a
   // bare `.field`/`!field` (`WithExpr`): both feed the same continuation, so
@@ -323,19 +319,19 @@ struct Vb6 : cursiv::GrammarSpec {
   // reads as one chain rather than stopping after the first segment.
   static constexpr auto PostfixChain =
       many(nest<ast::MemberAccessExpr, &ast::MemberAccessExpr::object>(
-               lit<"."> + assign<&ast::MemberAccessExpr::name>(
-                              UnrestrictedNameText)) |
+               lit<"."> +
+               assign<&ast::MemberAccessExpr::name>(UnrestrictedNameText)) |
            nest<ast::DictionaryAccessExpr, &ast::DictionaryAccessExpr::object>(
-               lit<"!"> + assign<&ast::DictionaryAccessExpr::name>(
-                              UnrestrictedNameText)) |
+               lit<"!"> +
+               assign<&ast::DictionaryAccessExpr::name>(UnrestrictedNameText)) |
            nest<ast::IndexExpr, &ast::IndexExpr::target>(
                ParenArgsInto<&ast::IndexExpr::args>));
 
-  struct Postfix : rule<(ref<WithExpr> | ref<Atom>) + PostfixChain> {};
+  struct Postfix : rule<(ref<WithExpr> | ref<Atom>)+PostfixChain> {};
 
   static constexpr auto CallTarget = ref<Postfix>;
 
-  struct StmtTarget : rule<(ref<WithExpr> | ref<StmtAtom>) + PostfixChain> {};
+  struct StmtTarget : rule<(ref<WithExpr> | ref<StmtAtom>)+PostfixChain> {};
 
   // VB6 restricts a `For`/`For Each` loop's own variable to a bare name
   // with, at most, a trailing dictionary access -- no member chain, no
@@ -356,8 +352,7 @@ struct Vb6 : cursiv::GrammarSpec {
   // `QualifiedName` in the `sql` example: a dotted chain of names covers
   // both a builtin type and a user type name.
   struct TypeNameText
-      : rule<some(NameText | ReservedTypeIdentifier | ikw<"DATE"> |
-                      ikw<"ANY">,
+      : rule<some(NameText | ReservedTypeIdentifier | ikw<"DATE"> | ikw<"ANY">,
                   lit<".">)> {};
 
   static constexpr auto StringLenExpr =
@@ -369,12 +364,10 @@ struct Vb6 : cursiv::GrammarSpec {
   // `TypeExpression` itself changes no accepted document.
   struct TypeExpression
       : rule<create<ast::TypeRef>(
-                 assign<&ast::TypeRef::name>(ref<TypeNameText>) +
-                 option(flag<&ast::TypeRef::isArrayType>(
-                     lit<"("> + lit<")">)) +
-                 option(lit<"*"> +
-                        assign<&ast::TypeRef::stringLength>(StringLenExpr)))> {
-  };
+            assign<&ast::TypeRef::name>(ref<TypeNameText>) +
+            option(flag<&ast::TypeRef::isArrayType>(lit<"("> + lit<")">)) +
+            option(lit<"*"> +
+                   assign<&ast::TypeRef::stringLength>(StringLenExpr)))> {};
   static constexpr auto TypeExpressionText =
       ref<TypeNameText> + option(lit<"("> + lit<")">) +
       option(lit<"*"> + (ref<INTEGERLITERAL> | NameText));
@@ -384,17 +377,16 @@ struct Vb6 : cursiv::GrammarSpec {
   struct ValuePrimary
       : rule<create<ast::ParenExpr>(
                  lit<"("> + append<&ast::ParenExpr::items>(ref<Expression>) +
-                 many(lit<","> + append<&ast::ParenExpr::items>(
-                                      ref<Expression>)) +
+                 many(lit<","> +
+                      append<&ast::ParenExpr::items>(ref<Expression>)) +
                  lit<")">) |
-             create<ast::NewExpr>(
-                 ikw<"NEW"> +
-                 assign<&ast::NewExpr::operand>(CallTarget)) |
+             create<ast::NewExpr>(ikw<"NEW"> +
+                                  assign<&ast::NewExpr::operand>(CallTarget)) |
              create<ast::TypeOfIsExpr>(
                  ikw<"TYPEOF"> +
                  assign<&ast::TypeOfIsExpr::operand>(CallTarget) +
                  option(ikw<"IS"> + assign<&ast::TypeOfIsExpr::typeName>(
-                                         ref<TypeExpression>))) |
+                                        ref<TypeExpression>))) |
              create<ast::AddressOfExpr>(
                  ikw<"ADDRESSOF"> +
                  assign<&ast::AddressOfExpr::operand>(CallTarget)) |
@@ -409,22 +401,28 @@ struct Vb6 : cursiv::GrammarSpec {
   static constexpr auto OpModText = ikw<"MOD">;
   static constexpr auto OpAdd = lit<"+"> | lit<"-">;
   static constexpr auto OpConcat = lit<"&">;
-  static constexpr auto OpComp = lit<"<="> | lit<">="> | lit<"<>"> |
-                                  lit<"="> | lit<"<"> | lit<">"> |
-                                  ikw<"LIKE"> | ikw<"IS">;
+  static constexpr auto OpComp = lit<"<="> | lit<">="> | lit<"<>"> | lit<"="> |
+                                 lit<"<"> | lit<">"> | ikw<"LIKE"> | ikw<"IS">;
 
   struct PowExpr;
-  struct SignedPowerAtom : rule<create<ast::UnaryExpr>(assign<&ast::UnaryExpr::op>(lit<"+"> | lit<"-">) + assign<&ast::UnaryExpr::operand>(ref<SignedPowerAtom>)) | ref<ValuePrimary>> {};
-  struct PowExpr : rule<ref<ValuePrimary> + many(nest<ast::BinaryExpr, &ast::BinaryExpr::left>(assign<&ast::BinaryExpr::op>(OpPow) + assign<&ast::BinaryExpr::right>(ref<SignedPowerAtom>)))> {};
+  struct SignedPowerAtom
+      : rule<create<ast::UnaryExpr>(
+                 assign<&ast::UnaryExpr::op>(lit<"+"> | lit<"-">) +
+                 assign<&ast::UnaryExpr::operand>(ref<SignedPowerAtom>)) |
+             ref<ValuePrimary>> {};
+  struct PowExpr
+      : rule<ref<ValuePrimary> +
+             many(nest<ast::BinaryExpr, &ast::BinaryExpr::left>(
+                 assign<&ast::BinaryExpr::op>(OpPow) +
+                 assign<&ast::BinaryExpr::right>(ref<SignedPowerAtom>)))> {};
 
   // Prefix `+`/`-`, then `* /`, `\`, `Mod`, `+ -`, `&` and the comparisons,
   // tightest to loosest. `*` and `/` bind tighter than `\`, which binds
   // tighter than `Mod`: three tiers, not one.
-  struct ExprArith
-      : infix<PowExpr, ast::BinaryExpr,
-              levels(prefix<ast::UnaryExpr>(OpAdd), left(OpMul),
-                     left(OpIntDiv), left(OpModText), left(OpAdd),
-                     left(OpConcat), left(OpComp))> {};
+  struct ExprArith : infix<PowExpr, ast::BinaryExpr,
+                           levels(prefix<ast::UnaryExpr>(OpAdd), left(OpMul),
+                                  left(OpIntDiv), left(OpModText), left(OpAdd),
+                                  left(OpConcat), left(OpComp))> {};
 
   static constexpr auto OpAnd = ikw<"AND">;
   static constexpr auto OpOr = ikw<"OR">;
@@ -457,38 +455,32 @@ struct Vb6 : cursiv::GrammarSpec {
   static constexpr auto FlaggedArrayDimInto =
       flag<Flag>(lit<"(">) + ArrayDimTail<Member>;
 
-  struct Param
-      : rule<create<ast::Param>(
-                 option(flag<&ast::Param::optionalP>(ikw<"OPTIONAL">)) +
-                 option(flag<&ast::Param::byVal>(ikw<"BYVAL">) |
-                        flag<&ast::Param::byRef>(ikw<"BYREF">)) +
-                 option(flag<&ast::Param::paramArray>(
-                     ikw<"PARAMARRAY">)) +
-                 assign<&ast::Param::name>(NameText) +
-                 option(assign<&ast::Param::typeChar>(TypeSuffix)) +
-                 option(flag<&ast::Param::isArray>(lit<"("> +
-                                                         lit<")">)) +
-                 option(ikw<"AS"> +
-                        assign<&ast::Param::asType>(ref<TypeExpression>)) +
-                 option(lit<"="> + assign<&ast::Param::defaultValue>(
-                                        ref<Expression>)))> {};
+  struct Param : rule<create<ast::Param>(
+                     option(flag<&ast::Param::optionalP>(ikw<"OPTIONAL">)) +
+                     option(flag<&ast::Param::byVal>(ikw<"BYVAL">) |
+                            flag<&ast::Param::byRef>(ikw<"BYREF">)) +
+                     option(flag<&ast::Param::paramArray>(ikw<"PARAMARRAY">)) +
+                     assign<&ast::Param::name>(NameText) +
+                     option(assign<&ast::Param::typeChar>(TypeSuffix)) +
+                     option(flag<&ast::Param::isArray>(lit<"("> + lit<")">)) +
+                     option(ikw<"AS"> +
+                            assign<&ast::Param::asType>(ref<TypeExpression>)) +
+                     option(lit<"="> + assign<&ast::Param::defaultValue>(
+                                           ref<Expression>)))> {};
 
   template <auto Member>
   static constexpr auto ParamListInto =
-      lit<"("> + option(some(append<Member>(ref<Param>), lit<",">)) +
-      lit<")">;
+      lit<"("> + option(some(append<Member>(ref<Param>), lit<",">)) + lit<")">;
 
   struct StatementRule;
 
-  struct LabelRule
-      : rule<create<ast::LabelStmt>(
-             assign<&ast::LabelStmt::name>(ref<LABEL> | ref<INTEGERLITERAL>))> {};
+  struct LabelRule : rule<create<ast::LabelStmt>(assign<&ast::LabelStmt::name>(
+                         ref<LABEL> | ref<INTEGERLITERAL>))> {};
 
   // A label opens a line, right behind its line break (MS-VBAL 5.4.1.1).
   template <auto Member>
   static constexpr auto SepInto =
-      some((ref<NEWLINE> + option(append<Member>(ref<LabelRule>))) |
-           lit<":">);
+      some((ref<NEWLINE> + option(append<Member>(ref<LabelRule>))) | lit<":">);
 
   // MS-VBAL `statement-block`: each statement ended by its separator, so a
   // label on a block's last line is the block's, and its closer follows.
@@ -515,133 +507,115 @@ struct Vb6 : cursiv::GrammarSpec {
 
   struct VarDeclItem
       : rule<create<ast::VarDeclItem>(
-                 assign<&ast::VarDeclItem::name>(NameText) +
-                 option(assign<&ast::VarDeclItem::typeChar>(TypeSuffix)) +
-                 option(FlaggedArrayDimInto<&ast::VarDeclItem::isArray,
-                                            &ast::VarDeclItem::bounds>) +
-                 option(ikw<"AS"> +
-                        option(flag<&ast::VarDeclItem::asNew>(
-                            ikw<"NEW">)) +
-                        assign<&ast::VarDeclItem::asType>(
-                            ref<TypeExpression>)))> {};
+            assign<&ast::VarDeclItem::name>(NameText) +
+            option(assign<&ast::VarDeclItem::typeChar>(TypeSuffix)) +
+            option(FlaggedArrayDimInto<&ast::VarDeclItem::isArray,
+                                       &ast::VarDeclItem::bounds>) +
+            option(ikw<"AS"> +
+                   option(flag<&ast::VarDeclItem::asNew>(ikw<"NEW">)) +
+                   assign<&ast::VarDeclItem::asType>(ref<TypeExpression>)))> {};
 
   struct VarDecl
       : rule<create<ast::VarDecl>(
-                 assign<&ast::VarDecl::scope>(ikw<"DIM"> | ikw<"STATIC"> |
-                                               ProcVisibility) +
-                 option(flag<&ast::VarDecl::withEvents>(
-                     ikw<"WITHEVENTS">)) +
-                 some(append<&ast::VarDecl::items>(ref<VarDeclItem>),
-                      lit<",">))> {};
+            assign<&ast::VarDecl::scope>(ikw<"DIM"> | ikw<"STATIC"> |
+                                         ProcVisibility) +
+            option(flag<&ast::VarDecl::withEvents>(ikw<"WITHEVENTS">)) +
+            some(append<&ast::VarDecl::items>(ref<VarDeclItem>), lit<",">))> {};
 
   struct ConstDeclItem
       : rule<create<ast::ConstDeclItem>(
-                 assign<&ast::ConstDeclItem::name>(NameText) +
-                 option(assign<&ast::ConstDeclItem::typeChar>(TypeSuffix)) +
-                 option(ikw<"AS"> + assign<&ast::ConstDeclItem::asType>(
-                                        ref<TypeExpression>)) +
-                 lit<"="> +
-                 assign<&ast::ConstDeclItem::value>(ref<Expression>))> {};
+            assign<&ast::ConstDeclItem::name>(NameText) +
+            option(assign<&ast::ConstDeclItem::typeChar>(TypeSuffix)) +
+            option(ikw<"AS"> +
+                   assign<&ast::ConstDeclItem::asType>(ref<TypeExpression>)) +
+            lit<"="> + assign<&ast::ConstDeclItem::value>(ref<Expression>))> {};
 
   struct ConstDecl
       : rule<create<ast::ConstDecl>(
-                 option(assign<&ast::ConstDecl::scope>(ConstVisibility)) +
-                 ikw<"CONST"> +
-                 some(append<&ast::ConstDecl::items>(ref<ConstDeclItem>),
-                      lit<",">))> {};
+            option(assign<&ast::ConstDecl::scope>(ConstVisibility)) +
+            ikw<"CONST"> +
+            some(append<&ast::ConstDecl::items>(ref<ConstDeclItem>),
+                 lit<",">))> {};
 
   struct LetterSpec
       : rule<create<ast::LetterSpec>(
-                 assign<&ast::LetterSpec::from>(NameText) +
-                 option(lit<"-"> +
-                        assign<&ast::LetterSpec::to>(NameText)))> {};
+            assign<&ast::LetterSpec::from>(NameText) +
+            option(lit<"-"> + assign<&ast::LetterSpec::to>(NameText)))> {};
 
   struct DefDirective
       : rule<create<ast::DefDirective>(
-                 assign<&ast::DefDirective::type>(
-                     ikw<"DEFBOOL"> | ikw<"DEFBYTE"> | ikw<"DEFINT"> |
-                     ikw<"DEFLNG"> | ikw<"DEFCUR"> | ikw<"DEFSNG"> |
-                     ikw<"DEFDBL"> | ikw<"DEFDEC"> | ikw<"DEFDATE"> |
-                     ikw<"DEFSTR"> | ikw<"DEFOBJ"> | ikw<"DEFVAR">) +
-                 some(append<&ast::DefDirective::letters>(ref<LetterSpec>),
-                      lit<",">))> {};
+            assign<&ast::DefDirective::type>(
+                ikw<"DEFBOOL"> | ikw<"DEFBYTE"> | ikw<"DEFINT"> |
+                ikw<"DEFLNG"> | ikw<"DEFCUR"> | ikw<"DEFSNG"> | ikw<"DEFDBL"> |
+                ikw<"DEFDEC"> | ikw<"DEFDATE"> | ikw<"DEFSTR"> | ikw<"DEFOBJ"> |
+                ikw<"DEFVAR">) +
+            some(append<&ast::DefDirective::letters>(ref<LetterSpec>),
+                 lit<",">))> {};
 
-  struct UdtMember
-      : rule<create<ast::UdtMember>(
-                 assign<&ast::UdtMember::name>(UnrestrictedNameText) +
-                 option(FlaggedArrayDimInto<&ast::UdtMember::isArray,
-                                            &ast::UdtMember::bounds>) +
-                 option(ikw<"AS"> +
-                        assign<&ast::UdtMember::asType>(
-                            ref<TypeExpression>)))> {};
+  struct UdtMember : rule<create<ast::UdtMember>(
+                         assign<&ast::UdtMember::name>(UnrestrictedNameText) +
+                         option(FlaggedArrayDimInto<&ast::UdtMember::isArray,
+                                                    &ast::UdtMember::bounds>) +
+                         option(ikw<"AS"> + assign<&ast::UdtMember::asType>(
+                                                ref<TypeExpression>)))> {};
 
   struct TypeDecl
       : rule<create<ast::TypeDecl>(
-                 option(assign<&ast::TypeDecl::scope>(TypeEnumVisibility)) +
-                 ikw<"TYPE"> + assign<&ast::TypeDecl::name>(NameText) +
-                 many(Eos + append<&ast::TypeDecl::members>(
-                                ref<UdtMember>)) +
-                 Eos + ikw<"END"> + ikw<"TYPE">)> {};
+            option(assign<&ast::TypeDecl::scope>(TypeEnumVisibility)) +
+            ikw<"TYPE"> + assign<&ast::TypeDecl::name>(NameText) +
+            many(Eos + append<&ast::TypeDecl::members>(ref<UdtMember>)) + Eos +
+            ikw<"END"> + ikw<"TYPE">)> {};
 
-  struct EnumMember
-      : rule<create<ast::EnumMember>(
-                 assign<&ast::EnumMember::name>(NameText) +
-                 option(lit<"="> +
-                        assign<&ast::EnumMember::value>(ref<Expression>)))> {
-  };
+  struct EnumMember : rule<create<ast::EnumMember>(
+                          assign<&ast::EnumMember::name>(NameText) +
+                          option(lit<"="> + assign<&ast::EnumMember::value>(
+                                                ref<Expression>)))> {};
 
   struct EnumDecl
       : rule<create<ast::EnumDecl>(
-                 option(assign<&ast::EnumDecl::scope>(TypeEnumVisibility)) +
-                 ikw<"ENUM"> + assign<&ast::EnumDecl::name>(NameText) +
-                 many(Eos + append<&ast::EnumDecl::members>(
-                                ref<EnumMember>)) +
-                 Eos + ikw<"END"> + ikw<"ENUM">)> {};
+            option(assign<&ast::EnumDecl::scope>(TypeEnumVisibility)) +
+            ikw<"ENUM"> + assign<&ast::EnumDecl::name>(NameText) +
+            many(Eos + append<&ast::EnumDecl::members>(ref<EnumMember>)) + Eos +
+            ikw<"END"> + ikw<"ENUM">)> {};
 
   struct DeclareDecl
       : rule<create<ast::DeclareDecl>(
-                 option(assign<&ast::DeclareDecl::scope>(ProcVisibility)) +
-                 ikw<"DECLARE"> +
-                 ((flag<&ast::DeclareDecl::isFunction>(
-                       ikw<"FUNCTION">) +
-                   assign<&ast::DeclareDecl::name>(NameText) +
-                   option(assign<&ast::DeclareDecl::typeChar>(TypeSuffix)) +
-                   ikw<"LIB"> +
-                   assign<&ast::DeclareDecl::lib>(ref<STRINGLITERAL>) +
-                   option(ikw<"ALIAS"> + assign<&ast::DeclareDecl::alias>(
-                                             ref<STRINGLITERAL>)) +
-                   option(ParamListInto<&ast::DeclareDecl::params>) +
-                   option(ikw<"AS"> + assign<&ast::DeclareDecl::returnType>(
-                                          ref<TypeExpression>))) |
-                  (ikw<"SUB"> + assign<&ast::DeclareDecl::name>(NameText) +
-                   ikw<"LIB"> +
-                   assign<&ast::DeclareDecl::lib>(ref<STRINGLITERAL>) +
-                   option(ikw<"ALIAS"> + assign<&ast::DeclareDecl::alias>(
-                                             ref<STRINGLITERAL>)) +
-                   option(ParamListInto<&ast::DeclareDecl::params>))))> {};
+            option(assign<&ast::DeclareDecl::scope>(ProcVisibility)) +
+            ikw<"DECLARE"> +
+            ((flag<&ast::DeclareDecl::isFunction>(ikw<"FUNCTION">) +
+              assign<&ast::DeclareDecl::name>(NameText) +
+              option(assign<&ast::DeclareDecl::typeChar>(TypeSuffix)) +
+              ikw<"LIB"> + assign<&ast::DeclareDecl::lib>(ref<STRINGLITERAL>) +
+              option(ikw<"ALIAS"> +
+                     assign<&ast::DeclareDecl::alias>(ref<STRINGLITERAL>)) +
+              option(ParamListInto<&ast::DeclareDecl::params>) +
+              option(ikw<"AS"> + assign<&ast::DeclareDecl::returnType>(
+                                     ref<TypeExpression>))) |
+             (ikw<"SUB"> + assign<&ast::DeclareDecl::name>(NameText) +
+              ikw<"LIB"> + assign<&ast::DeclareDecl::lib>(ref<STRINGLITERAL>) +
+              option(ikw<"ALIAS"> +
+                     assign<&ast::DeclareDecl::alias>(ref<STRINGLITERAL>)) +
+              option(ParamListInto<&ast::DeclareDecl::params>))))> {};
 
   struct EventDecl
       : rule<create<ast::EventDecl>(
-                 option(assign<&ast::EventDecl::scope>(ProcVisibility)) +
-                 ikw<"EVENT"> + assign<&ast::EventDecl::name>(NameText) +
-                 ParamListInto<&ast::EventDecl::params>)> {};
+            option(assign<&ast::EventDecl::scope>(ProcVisibility)) +
+            ikw<"EVENT"> + assign<&ast::EventDecl::name>(NameText) +
+            ParamListInto<&ast::EventDecl::params>)> {};
 
   struct ImplementsDecl
       : rule<create<ast::ImplementsDecl>(
-                 ikw<"IMPLEMENTS"> +
-                 assign<&ast::ImplementsDecl::typeName>(
-                     ref<TypeNameText>))> {};
+            ikw<"IMPLEMENTS"> +
+            assign<&ast::ImplementsDecl::typeName>(ref<TypeNameText>))> {};
 
   struct OptionStmt
       : rule<create<ast::OptionStmt>(
-                 ikw<"OPTION"> + assign<&ast::OptionStmt::kind>(
-                                     ikw<"BASE">) +
+                 ikw<"OPTION"> + assign<&ast::OptionStmt::kind>(ikw<"BASE">) +
                  assign<&ast::OptionStmt::value>(ref<INTEGERLITERAL>)) |
              create<ast::OptionStmt>(
                  ikw<"OPTION"> +
                  assign<&ast::OptionStmt::kind>(ikw<"COMPARE">) +
-                 assign<&ast::OptionStmt::value>(ikw<"BINARY"> |
-                                                  ikw<"TEXT">)) |
+                 assign<&ast::OptionStmt::value>(ikw<"BINARY"> | ikw<"TEXT">)) |
              create<ast::OptionStmt>(
                  ikw<"OPTION"> +
                  assign<&ast::OptionStmt::kind>(ikw<"EXPLICIT">)) |
@@ -651,15 +625,15 @@ struct Vb6 : cursiv::GrammarSpec {
 
   struct Attribute
       : rule<create<ast::Attribute>(
-                 ikw<"ATTRIBUTE"> +
-                 assign<&ast::Attribute::target>(CallTarget) + lit<"="> +
-                 some(append<&ast::Attribute::values>(ref<Literal>), lit<",">))> {};
+            ikw<"ATTRIBUTE"> + assign<&ast::Attribute::target>(CallTarget) +
+            lit<"="> +
+            some(append<&ast::Attribute::values>(ref<Literal>), lit<",">))> {};
 
   // -- Statements -----------------------------------------------------------
 
   struct CallStmt
-      : rule<create<ast::CallStmt>(
-                 ikw<"CALL"> + assign<&ast::CallStmt::target>(CallTarget)) |
+      : rule<create<ast::CallStmt>(ikw<"CALL"> +
+                                   assign<&ast::CallStmt::target>(CallTarget)) |
              create<ast::CallStmt>(
                  assign<&ast::CallStmt::target>(ref<StmtTarget>) +
                  option(BareArgsInto<&ast::CallStmt::args>))> {};
@@ -668,34 +642,30 @@ struct Vb6 : cursiv::GrammarSpec {
 
   struct LetStmt
       : rule<create<ast::LetStmt>(
-                 ((ikw<"LET"> + assign<&ast::LetStmt::target>(CallTarget)) |
-                  assign<&ast::LetStmt::target>(ref<StmtTarget>)) +
-                 assign<&ast::LetStmt::op>(LetOp) +
-                 assign<&ast::LetStmt::value>(ref<Expression>))> {};
+            ((ikw<"LET"> + assign<&ast::LetStmt::target>(CallTarget)) |
+             assign<&ast::LetStmt::target>(ref<StmtTarget>)) +
+            assign<&ast::LetStmt::op>(LetOp) +
+            assign<&ast::LetStmt::value>(ref<Expression>))> {};
 
   struct SetStmt
       : rule<create<ast::SetStmt>(
-                 ikw<"SET"> + assign<&ast::SetStmt::target>(CallTarget) +
-                 lit<"="> +
-                 assign<&ast::SetStmt::value>(ref<Expression>))> {};
+            ikw<"SET"> + assign<&ast::SetStmt::target>(CallTarget) + lit<"="> +
+            assign<&ast::SetStmt::value>(ref<Expression>))> {};
 
   struct LSetStmt
       : rule<create<ast::LSetStmt>(
-                 ikw<"LSET"> + assign<&ast::LSetStmt::target>(CallTarget) +
-                 lit<"="> +
-                 assign<&ast::LSetStmt::value>(ref<Expression>))> {};
+            ikw<"LSET"> + assign<&ast::LSetStmt::target>(CallTarget) +
+            lit<"="> + assign<&ast::LSetStmt::value>(ref<Expression>))> {};
 
   struct RSetStmt
       : rule<create<ast::RSetStmt>(
-                 ikw<"RSET"> + assign<&ast::RSetStmt::target>(CallTarget) +
-                 lit<"="> +
-                 assign<&ast::RSetStmt::value>(ref<Expression>))> {};
+            ikw<"RSET"> + assign<&ast::RSetStmt::target>(CallTarget) +
+            lit<"="> + assign<&ast::RSetStmt::value>(ref<Expression>))> {};
 
   struct WhileStmt
       : rule<create<ast::WhileStmt>(
-                 ikw<"WHILE"> +
-                 assign<&ast::WhileStmt::cond>(ref<Expression>) +
-                 BodyInto<&ast::WhileStmt::body> + ikw<"WEND">)> {};
+            ikw<"WHILE"> + assign<&ast::WhileStmt::cond>(ref<Expression>) +
+            BodyInto<&ast::WhileStmt::body> + ikw<"WEND">)> {};
 
   struct DoStmt;
   static constexpr auto DoCondGroup =
@@ -704,16 +674,14 @@ struct Vb6 : cursiv::GrammarSpec {
       (assign<&ast::DoStmt::condKind>(ikw<"UNTIL">) +
        assign<&ast::DoStmt::cond>(ref<Expression>));
 
-  static constexpr auto DoBodyLoop =
-      BodyInto<&ast::DoStmt::body> + ikw<"LOOP">;
+  static constexpr auto DoBodyLoop = BodyInto<&ast::DoStmt::body> + ikw<"LOOP">;
 
   // `DO` opens each branch: factored out of the choice, it adds table
   // ambiguities.
   struct DoStmt
       : rule<create<ast::DoStmt>(
-                 (flag<&ast::DoStmt::pre>(ikw<"DO">) + DoCondGroup +
-                  DoBodyLoop) |
-                 (ikw<"DO"> + DoBodyLoop + option(DoCondGroup)))> {};
+            (flag<&ast::DoStmt::pre>(ikw<"DO">) + DoCondGroup + DoBodyLoop) |
+            (ikw<"DO"> + DoBodyLoop + option(DoCondGroup)))> {};
 
   // The optional inline type hint / `As` clause on the loop variable itself
   // is accepted but not stored: no example uses it, and it decorates a
@@ -733,51 +701,46 @@ struct Vb6 : cursiv::GrammarSpec {
 
   struct ForStmt
       : rule<create<ast::ForStmt>(
-                 ikw<"FOR"> + assign<&ast::ForStmt::var>(ref<LoopVar>) +
-                 LoopVarTail + lit<"="> +
-                 assign<&ast::ForStmt::from>(ref<Expression>) + ikw<"TO"> +
-                 assign<&ast::ForStmt::to>(ref<Expression>) +
-                 option(ikw<"STEP"> +
-                        assign<&ast::ForStmt::step>(ref<Expression>)) +
-                 BodyInto<&ast::ForStmt::body> +
-                 NextOrInnerLoop<&ast::ForStmt::body> +
-                 option(assign<&ast::ForStmt::closeVar>(NameText) +
-                        option(TypeSuffix)))> {};
+            ikw<"FOR"> + assign<&ast::ForStmt::var>(ref<LoopVar>) +
+            LoopVarTail + lit<"="> +
+            assign<&ast::ForStmt::from>(ref<Expression>) + ikw<"TO"> +
+            assign<&ast::ForStmt::to>(ref<Expression>) +
+            option(ikw<"STEP"> + assign<&ast::ForStmt::step>(ref<Expression>)) +
+            BodyInto<&ast::ForStmt::body> +
+            NextOrInnerLoop<&ast::ForStmt::body> +
+            option(assign<&ast::ForStmt::closeVar>(NameText) +
+                   option(TypeSuffix)))> {};
 
   struct ForEachStmt
       : rule<create<ast::ForEachStmt>(
-                 ikw<"FOR"> + ikw<"EACH"> +
-                 assign<&ast::ForEachStmt::var>(ref<LoopVar>) +
-                 LoopVarTail + ikw<"IN"> +
-                 assign<&ast::ForEachStmt::collection>(ref<Expression>) +
-                 BodyInto<&ast::ForEachStmt::body> +
-                 NextOrInnerLoop<&ast::ForEachStmt::body> +
-                 option(assign<&ast::ForEachStmt::closeVar>(NameText)))> {};
+            ikw<"FOR"> + ikw<"EACH"> +
+            assign<&ast::ForEachStmt::var>(ref<LoopVar>) + LoopVarTail +
+            ikw<"IN"> + assign<&ast::ForEachStmt::collection>(ref<Expression>) +
+            BodyInto<&ast::ForEachStmt::body> +
+            NextOrInnerLoop<&ast::ForEachStmt::body> +
+            option(assign<&ast::ForEachStmt::closeVar>(NameText)))> {};
 
   struct ExitStmt
       : rule<create<ast::ExitStmt>(
-                 ikw<"EXIT"> +
-                 assign<&ast::ExitStmt::kind>(
-                     ikw<"DO"> | ikw<"FOR"> | ikw<"FUNCTION"> |
-                     ikw<"PROPERTY"> | ikw<"SUB">))> {};
+            ikw<"EXIT"> + assign<&ast::ExitStmt::kind>(
+                              ikw<"DO"> | ikw<"FOR"> | ikw<"FUNCTION"> |
+                              ikw<"PROPERTY"> | ikw<"SUB">))> {};
 
   // -- If -------------------------------------------------------------------
 
   struct ElseIfClause
       : rule<create<ast::ElseIfClause>(
-                 ikw<"ELSEIF"> +
-                 assign<&ast::ElseIfClause::cond>(ref<Expression>) +
-                 ikw<"THEN"> + FlexBodyInto<&ast::ElseIfClause::body>)> {};
+            ikw<"ELSEIF"> + assign<&ast::ElseIfClause::cond>(ref<Expression>) +
+            ikw<"THEN"> + FlexBodyInto<&ast::ElseIfClause::body>)> {};
 
   // Block form: nothing but a line break follows `Then`.
-  struct IfStmt
-      : rule<create<ast::IfStmt>(
-                 ikw<"IF"> + assign<&ast::IfStmt::cond>(ref<Expression>) +
-                 ikw<"THEN"> + BodyInto<&ast::IfStmt::thenBody> +
-                 many(append<&ast::IfStmt::elseIfs>(ref<ElseIfClause>)) +
-                 option(flag<&ast::IfStmt::hasElse>(ikw<"ELSE">) +
-                        BodyInto<&ast::IfStmt::elseBody>) +
-                 ikw<"END"> + ikw<"IF">)> {};
+  struct IfStmt : rule<create<ast::IfStmt>(
+                      ikw<"IF"> + assign<&ast::IfStmt::cond>(ref<Expression>) +
+                      ikw<"THEN"> + BodyInto<&ast::IfStmt::thenBody> +
+                      many(append<&ast::IfStmt::elseIfs>(ref<ElseIfClause>)) +
+                      option(flag<&ast::IfStmt::hasElse>(ikw<"ELSE">) +
+                             BodyInto<&ast::IfStmt::elseBody>) +
+                      ikw<"END"> + ikw<"IF">)> {};
 
   // Single-line form: colon-chained statements follow `Then`/`Else` on the
   // same logical line; no `ElseIf`. Every colon-chained statement groups as
@@ -787,15 +750,16 @@ struct Vb6 : cursiv::GrammarSpec {
   // or a `:` behind it: `If c Then` alone on its line opens a block.
   struct SingleLineIfStmt
       : rule<create<ast::IfStmt>(
-                 ikw<"IF"> + assign<&ast::IfStmt::cond>(ref<Expression>) +
-                 ikw<"THEN"> +
-                 ((some(append<&ast::IfStmt::thenBody>(ref<StatementRule>),
-                        lit<":">) +
-                   option(lit<":">)) |
-                  (option(lit<":">) + &ikw<"ELSE">) | &lit<":">) +
-                 option(flag<&ast::IfStmt::hasElse>(ikw<"ELSE">) +
-                        many(append<&ast::IfStmt::elseBody>(ref<StatementRule>),
-                             lit<":">)))> {};
+            ikw<"IF"> + assign<&ast::IfStmt::cond>(ref<Expression>) +
+            ikw<"THEN"> +
+            ((some(append<&ast::IfStmt::thenBody>(ref<StatementRule>),
+                   lit<":">) +
+              option(lit<":">)) |
+             (option(lit<":">) + &ikw<"ELSE">) |
+             &lit<":">)+option(flag<&ast::IfStmt::hasElse>(ikw<"ELSE">) +
+                               many(append<&ast::IfStmt::elseBody>(
+                                        ref<StatementRule>),
+                                    lit<":">)))> {};
 
   // -- Select Case ------------------------------------------------------
 
@@ -805,28 +769,25 @@ struct Vb6 : cursiv::GrammarSpec {
                  assign<&ast::RangeClause::compareOp>(OpComp) +
                  assign<&ast::RangeClause::value>(ref<Expression>)) |
              create<ast::RangeClause>(
-                 assign<&ast::RangeClause::value>(ref<Expression>) +
-                 ikw<"TO"> +
+                 assign<&ast::RangeClause::value>(ref<Expression>) + ikw<"TO"> +
                  assign<&ast::RangeClause::rangeTo>(ref<Expression>)) |
              create<ast::RangeClause>(
                  assign<&ast::RangeClause::value>(ref<Expression>))> {};
 
   struct CaseClause
       : rule<create<ast::CaseClause>(
-                 ikw<"CASE"> +
-                 (flag<&ast::CaseClause::isElse>(ikw<"ELSE">) |
-                  some(append<&ast::CaseClause::ranges>(ref<RangeClause>),
-                       lit<",">)) +
-                 BodyInto<&ast::CaseClause::body>)> {};
+            ikw<"CASE"> +
+            (flag<&ast::CaseClause::isElse>(ikw<"ELSE">) |
+             some(append<&ast::CaseClause::ranges>(ref<RangeClause>),
+                  lit<",">)) +
+            BodyInto<&ast::CaseClause::body>)> {};
 
   struct SelectCaseStmt
       : rule<create<ast::SelectCaseStmt>(
-                 ikw<"SELECT"> + ikw<"CASE"> +
-                 assign<&ast::SelectCaseStmt::selector>(ref<Expression>) +
-                 Eos +
-                 many(append<&ast::SelectCaseStmt::cases>(
-                     ref<CaseClause>)) +
-                 ikw<"END"> + ikw<"SELECT">)> {};
+            ikw<"SELECT"> + ikw<"CASE"> +
+            assign<&ast::SelectCaseStmt::selector>(ref<Expression>) + Eos +
+            many(append<&ast::SelectCaseStmt::cases>(ref<CaseClause>)) +
+            ikw<"END"> + ikw<"SELECT">)> {};
 
   struct StopStmt : rule<create<ast::StopStmt> + ikw<"STOP">> {};
 
@@ -834,47 +795,39 @@ struct Vb6 : cursiv::GrammarSpec {
 
   struct GotoStmt
       : rule<create<ast::GotoStmt>(
-                 ikw<"GOTO"> + assign<&ast::GotoStmt::label>(LabelText))> {};
+            ikw<"GOTO"> + assign<&ast::GotoStmt::label>(LabelText))> {};
 
   struct OnGotoStmt
       : rule<create<ast::OnGotoStmt>(
-                 ikw<"ON"> +
-                 assign<&ast::OnGotoStmt::selector>(ref<Expression>) +
-                 ikw<"GOTO"> +
-                 some(append<&ast::OnGotoStmt::labels>(LabelText),
-                      lit<",">))> {};
+            ikw<"ON"> + assign<&ast::OnGotoStmt::selector>(ref<Expression>) +
+            ikw<"GOTO"> +
+            some(append<&ast::OnGotoStmt::labels>(LabelText), lit<",">))> {};
 
   struct GosubStmt
       : rule<create<ast::GosubStmt>(
-                 ikw<"GOSUB"> +
-                 assign<&ast::GosubStmt::label>(LabelText))> {};
+            ikw<"GOSUB"> + assign<&ast::GosubStmt::label>(LabelText))> {};
 
   struct ReturnStmt : rule<create<ast::ReturnStmt> + ikw<"RETURN">> {};
 
   struct OnGosubStmt
       : rule<create<ast::OnGosubStmt>(
-                 ikw<"ON"> +
-                 assign<&ast::OnGosubStmt::selector>(ref<Expression>) +
-                 ikw<"GOSUB"> +
-                 some(append<&ast::OnGosubStmt::labels>(LabelText),
-                      lit<",">))> {};
+            ikw<"ON"> + assign<&ast::OnGosubStmt::selector>(ref<Expression>) +
+            ikw<"GOSUB"> +
+            some(append<&ast::OnGosubStmt::labels>(LabelText), lit<",">))> {};
 
   struct RaiseEventStmt
       : rule<create<ast::RaiseEventStmt>(
-                 ikw<"RAISEEVENT"> +
-                 assign<&ast::RaiseEventStmt::name>(NameText) +
-                 option(lit<"("> +
-                        option(some(append<&ast::RaiseEventStmt::args>(
-                                        ref<Expression>),
-                                    lit<",">)) +
-                        lit<")">))> {};
+            ikw<"RAISEEVENT"> + assign<&ast::RaiseEventStmt::name>(NameText) +
+            option(
+                lit<"("> +
+                option(some(append<&ast::RaiseEventStmt::args>(ref<Expression>),
+                            lit<",">)) +
+                lit<")">))> {};
 
   struct WithStmt
       : rule<create<ast::WithStmt>(
-                 ikw<"WITH"> +
-                 assign<&ast::WithStmt::target>(ref<Expression>) +
-                 BodyInto<&ast::WithStmt::body> + ikw<"END"> +
-                 ikw<"WITH">)> {};
+            ikw<"WITH"> + assign<&ast::WithStmt::target>(ref<Expression>) +
+            BodyInto<&ast::WithStmt::body> + ikw<"END"> + ikw<"WITH">)> {};
 
   struct EndStmt : rule<create<ast::EndStmt> + ikw<"END">> {};
 
@@ -882,47 +835,41 @@ struct Vb6 : cursiv::GrammarSpec {
   // no rule of its own: the surrounding body's own separator reads it.
   struct OnErrorStmt
       : rule<create<ast::OnErrorStmt>(
-                 ikw<"ON"> +
-                 option(flag<&ast::OnErrorStmt::local>(ikw<"LOCAL">)) +
-                 ikw<"ERROR"> +
-                 (flag<&ast::OnErrorStmt::resumeNext>(
-                      ikw<"RESUME"> + ikw<"NEXT">) |
-                  (ikw<"GOTO"> +
-                   assign<&ast::OnErrorStmt::label>(LabelText))))> {};
+            ikw<"ON"> + option(flag<&ast::OnErrorStmt::local>(ikw<"LOCAL">)) +
+            ikw<"ERROR"> +
+            (flag<&ast::OnErrorStmt::resumeNext>(ikw<"RESUME"> + ikw<"NEXT">) |
+             (ikw<"GOTO"> + assign<&ast::OnErrorStmt::label>(LabelText))))> {};
 
-  struct ResumeStmt
-      : rule<create<ast::ResumeStmt>(
-                 ikw<"RESUME"> +
-                 option(flag<&ast::ResumeStmt::next>(ikw<"NEXT">) |
-                        assign<&ast::ResumeStmt::label>(LabelText)))> {};
+  struct ResumeStmt : rule<create<ast::ResumeStmt>(
+                          ikw<"RESUME"> +
+                          option(flag<&ast::ResumeStmt::next>(ikw<"NEXT">) |
+                                 assign<&ast::ResumeStmt::label>(LabelText)))> {
+  };
 
   struct ErrorStmt
       : rule<create<ast::ErrorStmt>(
-                 ikw<"ERROR"> +
-                 assign<&ast::ErrorStmt::number>(ref<Expression>))> {};
+            ikw<"ERROR"> + assign<&ast::ErrorStmt::number>(ref<Expression>))> {
+  };
 
   // -- Array / file statements ---------------------------------------------
 
-  struct ReDimItem
-      : rule<create<ast::ReDimItem>(
-                 assign<&ast::ReDimItem::target>(CallTarget) +
-                 option(assign<&ast::ReDimItem::typeChar>(TypeSuffix)) +
-                 ArrayDimInto<&ast::ReDimItem::bounds> +
-                 option(ikw<"AS"> + assign<&ast::ReDimItem::asType>(ref<TypeExpression>)))> {};
+  struct ReDimItem : rule<create<ast::ReDimItem>(
+                         assign<&ast::ReDimItem::target>(CallTarget) +
+                         option(assign<&ast::ReDimItem::typeChar>(TypeSuffix)) +
+                         ArrayDimInto<&ast::ReDimItem::bounds> +
+                         option(ikw<"AS"> + assign<&ast::ReDimItem::asType>(
+                                                ref<TypeExpression>)))> {};
 
   struct ReDimStmt
       : rule<create<ast::ReDimStmt>(
-                 ikw<"REDIM"> +
-                 option(flag<&ast::ReDimStmt::preserve>(
-                     ikw<"PRESERVE">)) +
-                 some(append<&ast::ReDimStmt::items>(ref<ReDimItem>),
-                      lit<",">))> {};
+            ikw<"REDIM"> +
+            option(flag<&ast::ReDimStmt::preserve>(ikw<"PRESERVE">)) +
+            some(append<&ast::ReDimStmt::items>(ref<ReDimItem>), lit<",">))> {};
 
-  struct EraseStmt
-      : rule<create<ast::EraseStmt>(
-                 ikw<"ERASE"> +
-                 some(append<&ast::EraseStmt::targets>(ref<Expression>),
-                      lit<",">))> {};
+  struct EraseStmt : rule<create<ast::EraseStmt>(
+                         ikw<"ERASE"> +
+                         some(append<&ast::EraseStmt::targets>(ref<Expression>),
+                              lit<",">))> {};
 
   struct AccessKind
       : rule<(ikw<"READ"> + ikw<"WRITE">) | ikw<"READ"> | ikw<"WRITE">> {};
@@ -933,286 +880,243 @@ struct Vb6 : cursiv::GrammarSpec {
 
   struct OpenStmt
       : rule<create<ast::OpenStmt>(
-                 ikw<"OPEN"> + assign<&ast::OpenStmt::path>(ref<Expression>) +
-                 option(ikw<"FOR"> +
-                        assign<&ast::OpenStmt::mode>(ikw<"APPEND"> | ikw<"BINARY"> |
-                                                    ikw<"INPUT"> | ikw<"OUTPUT"> |
-                                                    ikw<"RANDOM">)) +
-                 option(ikw<"ACCESS"> +
-                        assign<&ast::OpenStmt::access>(
-                            ref<AccessKind>)) +
-                 option(assign<&ast::OpenStmt::lockKind>(
-                     ref<LockKind>)) +
-                 ikw<"AS"> +
-                 assign<&ast::OpenStmt::fileNumber>(ref<Expression>) +
-                 option(ikw<"LEN"> + lit<"="> +
-                        assign<&ast::OpenStmt::recLength>(ref<Expression>)))> {
-  };
+            ikw<"OPEN"> + assign<&ast::OpenStmt::path>(ref<Expression>) +
+            option(ikw<"FOR"> +
+                   assign<&ast::OpenStmt::mode>(ikw<"APPEND"> | ikw<"BINARY"> |
+                                                ikw<"INPUT"> | ikw<"OUTPUT"> |
+                                                ikw<"RANDOM">)) +
+            option(ikw<"ACCESS"> +
+                   assign<&ast::OpenStmt::access>(ref<AccessKind>)) +
+            option(assign<&ast::OpenStmt::lockKind>(ref<LockKind>)) +
+            ikw<"AS"> + assign<&ast::OpenStmt::fileNumber>(ref<Expression>) +
+            option(ikw<"LEN"> + lit<"="> +
+                   assign<&ast::OpenStmt::recLength>(ref<Expression>)))> {};
 
   struct CloseStmt
       : rule<create<ast::CloseStmt>(
-                 ikw<"CLOSE"> +
-                 option(some(append<&ast::CloseStmt::fileNumbers>(
-                                 ref<Expression>),
-                             lit<",">)))> {};
+            ikw<"CLOSE"> +
+            option(some(append<&ast::CloseStmt::fileNumbers>(ref<Expression>),
+                        lit<",">)))> {};
 
   struct ResetStmt : rule<create<ast::ResetStmt> + ikw<"RESET">> {};
 
   struct SeekStmt
       : rule<create<ast::SeekStmt>(
-                 ikw<"SEEK"> +
-                 assign<&ast::SeekStmt::fileNumber>(ref<Expression>) +
-                 lit<","> +
-                 assign<&ast::SeekStmt::position>(ref<Expression>))> {};
+            ikw<"SEEK"> + assign<&ast::SeekStmt::fileNumber>(ref<Expression>) +
+            lit<","> + assign<&ast::SeekStmt::position>(ref<Expression>))> {};
 
   struct LockStmt
       : rule<create<ast::LockStmt>(
-                 ikw<"LOCK"> +
-                 assign<&ast::LockStmt::fileNumber>(ref<Expression>) +
-                 option(lit<","> +
-                        option(assign<&ast::LockStmt::startRecord>(
-                            ref<Expression>)) +
-                        option(ikw<"TO"> +
-                               assign<&ast::LockStmt::endRecord>(
-                                   ref<Expression>))))> {};
+            ikw<"LOCK"> + assign<&ast::LockStmt::fileNumber>(ref<Expression>) +
+            option(
+                lit<","> +
+                option(assign<&ast::LockStmt::startRecord>(ref<Expression>)) +
+                option(ikw<"TO"> +
+                       assign<&ast::LockStmt::endRecord>(ref<Expression>))))> {
+  };
 
   struct UnlockStmt
       : rule<create<ast::UnlockStmt>(
-                 ikw<"UNLOCK"> +
-                 assign<&ast::UnlockStmt::fileNumber>(ref<Expression>) +
-                 option(lit<","> +
-                        option(assign<&ast::UnlockStmt::startRecord>(
-                            ref<Expression>)) +
-                        option(ikw<"TO"> +
-                               assign<&ast::UnlockStmt::endRecord>(
-                                   ref<Expression>))))> {};
+            ikw<"UNLOCK"> +
+            assign<&ast::UnlockStmt::fileNumber>(ref<Expression>) +
+            option(
+                lit<","> +
+                option(assign<&ast::UnlockStmt::startRecord>(ref<Expression>)) +
+                option(ikw<"TO"> + assign<&ast::UnlockStmt::endRecord>(
+                                       ref<Expression>))))> {};
 
   struct LineInputStmt
       : rule<create<ast::LineInputStmt>(
-                 ikw<"LINE"> + ikw<"INPUT"> +
-                 assign<&ast::LineInputStmt::fileNumber>(ref<Expression>) +
-                 lit<","> +
-                 assign<&ast::LineInputStmt::target>(ref<Expression>))> {};
+            ikw<"LINE"> + ikw<"INPUT"> +
+            assign<&ast::LineInputStmt::fileNumber>(ref<Expression>) +
+            lit<","> + assign<&ast::LineInputStmt::target>(ref<Expression>))> {
+  };
 
   struct WidthStmt
       : rule<create<ast::WidthStmt>(
-                 ikw<"WIDTH"> +
-                 assign<&ast::WidthStmt::fileNumber>(ref<Expression>) +
-                 lit<","> +
-                 assign<&ast::WidthStmt::width>(ref<Expression>))> {};
+            ikw<"WIDTH"> +
+            assign<&ast::WidthStmt::fileNumber>(ref<Expression>) + lit<","> +
+            assign<&ast::WidthStmt::width>(ref<Expression>))> {};
 
   static constexpr auto PrintSep =
       assign<&ast::PrintItem::sep>(lit<";"> | lit<",">);
 
   static constexpr auto PrintItemBody =
-      create<ast::PrintItem>(
-          flag<&ast::PrintItem::isSpc>(ikw<"SPC">) + lit<"("> +
-          assign<&ast::PrintItem::value>(ref<Expression>) + lit<")"> +
-          option(PrintSep)) |
-      create<ast::PrintItem>(
-          flag<&ast::PrintItem::isTab>(ikw<"TAB">) + lit<"("> +
-          assign<&ast::PrintItem::value>(ref<Expression>) + lit<")"> +
-          option(PrintSep)) |
+      create<ast::PrintItem>(flag<&ast::PrintItem::isSpc>(ikw<"SPC">) +
+                             lit<"("> +
+                             assign<&ast::PrintItem::value>(ref<Expression>) +
+                             lit<")"> + option(PrintSep)) |
+      create<ast::PrintItem>(flag<&ast::PrintItem::isTab>(ikw<"TAB">) +
+                             lit<"("> +
+                             assign<&ast::PrintItem::value>(ref<Expression>) +
+                             lit<")"> + option(PrintSep)) |
       create<ast::PrintItem>(assign<&ast::PrintItem::value>(ref<Expression>) +
-                              option(PrintSep)) |
+                             option(PrintSep)) |
       create<ast::PrintItem>(PrintSep);
 
   struct PrintStmt
       : rule<create<ast::PrintStmt>(
-                 ikw<"PRINT"> +
-                 assign<&ast::PrintStmt::fileNumber>(ref<Expression>) +
-                 lit<","> +
-                 many(append<&ast::PrintStmt::items>(PrintItemBody)))> {};
+            ikw<"PRINT"> +
+            assign<&ast::PrintStmt::fileNumber>(ref<Expression>) + lit<","> +
+            many(append<&ast::PrintStmt::items>(PrintItemBody)))> {};
 
   struct WriteStmt
       : rule<create<ast::WriteStmt>(
-                 ikw<"WRITE"> +
-                 assign<&ast::WriteStmt::fileNumber>(ref<Expression>) +
-                 lit<","> +
-                 many(append<&ast::WriteStmt::items>(PrintItemBody)))> {};
+            ikw<"WRITE"> +
+            assign<&ast::WriteStmt::fileNumber>(ref<Expression>) + lit<","> +
+            many(append<&ast::WriteStmt::items>(PrintItemBody)))> {};
 
-  struct InputStmt
-      : rule<create<ast::InputStmt>(
-                 ikw<"INPUT"> +
-                 assign<&ast::InputStmt::fileNumber>(ref<Expression>) +
-                 some(lit<","> + append<&ast::InputStmt::targets>(
-                                      ref<Expression>)))> {};
+  struct InputStmt : rule<create<ast::InputStmt>(
+                         ikw<"INPUT"> +
+                         assign<&ast::InputStmt::fileNumber>(ref<Expression>) +
+                         some(lit<","> + append<&ast::InputStmt::targets>(
+                                             ref<Expression>)))> {};
 
   struct PutStmt
       : rule<create<ast::PutStmt>(
-                 ikw<"PUT"> +
-                 assign<&ast::PutStmt::fileNumber>(ref<Expression>) +
-                 lit<","> +
-                 option(assign<&ast::PutStmt::recordNumber>(
-                     ref<Expression>)) +
-                 lit<","> +
-                 assign<&ast::PutStmt::value>(ref<Expression>))> {};
+            ikw<"PUT"> + assign<&ast::PutStmt::fileNumber>(ref<Expression>) +
+            lit<","> +
+            option(assign<&ast::PutStmt::recordNumber>(ref<Expression>)) +
+            lit<","> + assign<&ast::PutStmt::value>(ref<Expression>))> {};
 
   struct GetStmt
       : rule<create<ast::GetStmt>(
-                 ikw<"GET"> +
-                 assign<&ast::GetStmt::fileNumber>(ref<Expression>) +
-                 lit<","> +
-                 option(assign<&ast::GetStmt::recordNumber>(
-                     ref<Expression>)) +
-                 lit<","> +
-                 assign<&ast::GetStmt::value>(ref<Expression>))> {};
+            ikw<"GET"> + assign<&ast::GetStmt::fileNumber>(ref<Expression>) +
+            lit<","> +
+            option(assign<&ast::GetStmt::recordNumber>(ref<Expression>)) +
+            lit<","> + assign<&ast::GetStmt::value>(ref<Expression>))> {};
 
   // -- Miscellaneous single-word-led statements ----------------------------
 
   struct AppActivateStmt
       : rule<create<ast::AppActivateStmt>(
-                 ikw<"APPACTIVATE"> +
-                 assign<&ast::AppActivateStmt::title>(ref<Expression>) +
-                 option(lit<","> + assign<&ast::AppActivateStmt::wait>(
-                                        ref<Expression>)))> {};
+            ikw<"APPACTIVATE"> +
+            assign<&ast::AppActivateStmt::title>(ref<Expression>) +
+            option(lit<","> +
+                   assign<&ast::AppActivateStmt::wait>(ref<Expression>)))> {};
 
   struct BeepStmt : rule<create<ast::BeepStmt> + ikw<"BEEP">> {};
 
   struct ChDirStmt
       : rule<create<ast::ChDirStmt>(
-                 ikw<"CHDIR"> +
-                 assign<&ast::ChDirStmt::path>(ref<Expression>))> {};
+            ikw<"CHDIR"> + assign<&ast::ChDirStmt::path>(ref<Expression>))> {};
 
-  struct ChDriveStmt
-      : rule<create<ast::ChDriveStmt>(
-                 ikw<"CHDRIVE"> +
-                 assign<&ast::ChDriveStmt::drive>(ref<Expression>))> {};
+  struct ChDriveStmt : rule<create<ast::ChDriveStmt>(
+                           ikw<"CHDRIVE"> +
+                           assign<&ast::ChDriveStmt::drive>(ref<Expression>))> {
+  };
 
-  struct DateStmt
-      : rule<create<ast::DateStmt>(
-                 ikw<"DATE"> + lit<"="> +
-                 assign<&ast::DateStmt::value>(ref<Expression>))> {};
+  struct DateStmt : rule<create<ast::DateStmt>(
+                        ikw<"DATE"> + lit<"="> +
+                        assign<&ast::DateStmt::value>(ref<Expression>))> {};
 
   struct DeleteSettingStmt
       : rule<create<ast::DeleteSettingStmt>(
-                 ikw<"DELETESETTING"> +
-                 assign<&ast::DeleteSettingStmt::appName>(ref<Expression>) +
-                 lit<","> +
-                 assign<&ast::DeleteSettingStmt::section>(ref<Expression>) +
-                 option(lit<","> + assign<&ast::DeleteSettingStmt::key>(
-                                        ref<Expression>)))> {};
+            ikw<"DELETESETTING"> +
+            assign<&ast::DeleteSettingStmt::appName>(ref<Expression>) +
+            lit<","> +
+            assign<&ast::DeleteSettingStmt::section>(ref<Expression>) +
+            option(lit<","> +
+                   assign<&ast::DeleteSettingStmt::key>(ref<Expression>)))> {};
 
   struct FileCopyStmt
       : rule<create<ast::FileCopyStmt>(
-                 ikw<"FILECOPY"> +
-                 assign<&ast::FileCopyStmt::source>(ref<Expression>) +
-                 lit<","> +
-                 assign<&ast::FileCopyStmt::dest>(ref<Expression>))> {};
+            ikw<"FILECOPY"> +
+            assign<&ast::FileCopyStmt::source>(ref<Expression>) + lit<","> +
+            assign<&ast::FileCopyStmt::dest>(ref<Expression>))> {};
 
   struct KillStmt
       : rule<create<ast::KillStmt>(
-                 ikw<"KILL"> +
-                 assign<&ast::KillStmt::path>(ref<Expression>))> {};
+            ikw<"KILL"> + assign<&ast::KillStmt::path>(ref<Expression>))> {};
 
   struct LoadStmt
       : rule<create<ast::LoadStmt>(
-                 ikw<"LOAD"> +
-                 assign<&ast::LoadStmt::target>(ref<Expression>))> {};
+            ikw<"LOAD"> + assign<&ast::LoadStmt::target>(ref<Expression>))> {};
 
   struct MkDirStmt
       : rule<create<ast::MkDirStmt>(
-                 ikw<"MKDIR"> +
-                 assign<&ast::MkDirStmt::path>(ref<Expression>))> {};
+            ikw<"MKDIR"> + assign<&ast::MkDirStmt::path>(ref<Expression>))> {};
 
   struct NameStmt
       : rule<create<ast::NameStmt>(
-                 ikw<"NAME"> +
-                 assign<&ast::NameStmt::oldPath>(ref<Expression>) +
-                 ikw<"AS"> +
-                 assign<&ast::NameStmt::newPath>(ref<Expression>))> {};
+            ikw<"NAME"> + assign<&ast::NameStmt::oldPath>(ref<Expression>) +
+            ikw<"AS"> + assign<&ast::NameStmt::newPath>(ref<Expression>))> {};
 
   struct RandomizeStmt
       : rule<create<ast::RandomizeStmt>(
-                 ikw<"RANDOMIZE"> +
-                 option(assign<&ast::RandomizeStmt::seed>(
-                     ref<Expression>)))> {};
+            ikw<"RANDOMIZE"> +
+            option(assign<&ast::RandomizeStmt::seed>(ref<Expression>)))> {};
 
   struct RmDirStmt
       : rule<create<ast::RmDirStmt>(
-                 ikw<"RMDIR"> +
-                 assign<&ast::RmDirStmt::path>(ref<Expression>))> {};
+            ikw<"RMDIR"> + assign<&ast::RmDirStmt::path>(ref<Expression>))> {};
 
   struct SavePictureStmt
       : rule<create<ast::SavePictureStmt>(
-                 ikw<"SAVEPICTURE"> +
-                 assign<&ast::SavePictureStmt::picture>(ref<Expression>) +
-                 lit<","> +
-                 assign<&ast::SavePictureStmt::path>(ref<Expression>))> {};
+            ikw<"SAVEPICTURE"> +
+            assign<&ast::SavePictureStmt::picture>(ref<Expression>) + lit<","> +
+            assign<&ast::SavePictureStmt::path>(ref<Expression>))> {};
 
   struct SaveSettingStmt
       : rule<create<ast::SaveSettingStmt>(
-                 ikw<"SAVESETTING"> +
-                 assign<&ast::SaveSettingStmt::appName>(ref<Expression>) +
-                 lit<","> +
-                 assign<&ast::SaveSettingStmt::section>(ref<Expression>) +
-                 lit<","> +
-                 assign<&ast::SaveSettingStmt::key>(ref<Expression>) +
-                 lit<","> +
-                 assign<&ast::SaveSettingStmt::value>(ref<Expression>))> {};
+            ikw<"SAVESETTING"> +
+            assign<&ast::SaveSettingStmt::appName>(ref<Expression>) + lit<","> +
+            assign<&ast::SaveSettingStmt::section>(ref<Expression>) + lit<","> +
+            assign<&ast::SaveSettingStmt::key>(ref<Expression>) + lit<","> +
+            assign<&ast::SaveSettingStmt::value>(ref<Expression>))> {};
 
-  struct SendKeysStmt
-      : rule<create<ast::SendKeysStmt>(
-                 ikw<"SENDKEYS"> +
-                 assign<&ast::SendKeysStmt::keys>(ref<Expression>) +
-                 option(lit<","> + assign<&ast::SendKeysStmt::wait>(
-                                        ref<Expression>)))> {};
+  struct SendKeysStmt : rule<create<ast::SendKeysStmt>(
+                            ikw<"SENDKEYS"> +
+                            assign<&ast::SendKeysStmt::keys>(ref<Expression>) +
+                            option(lit<","> + assign<&ast::SendKeysStmt::wait>(
+                                                  ref<Expression>)))> {};
 
   struct SetAttrStmt
       : rule<create<ast::SetAttrStmt>(
-                 ikw<"SETATTR"> +
-                 assign<&ast::SetAttrStmt::path>(ref<Expression>) +
-                 lit<","> +
-                 assign<&ast::SetAttrStmt::attrs>(ref<Expression>))> {};
+            ikw<"SETATTR"> + assign<&ast::SetAttrStmt::path>(ref<Expression>) +
+            lit<","> + assign<&ast::SetAttrStmt::attrs>(ref<Expression>))> {};
 
-  struct TimeStmt
-      : rule<create<ast::TimeStmt>(
-                 ikw<"TIME"> + lit<"="> +
-                 assign<&ast::TimeStmt::value>(ref<Expression>))> {};
+  struct TimeStmt : rule<create<ast::TimeStmt>(
+                        ikw<"TIME"> + lit<"="> +
+                        assign<&ast::TimeStmt::value>(ref<Expression>))> {};
 
-  struct UnloadStmt
-      : rule<create<ast::UnloadStmt>(
-                 ikw<"UNLOAD"> +
-                 assign<&ast::UnloadStmt::target>(ref<Expression>))> {};
+  struct UnloadStmt : rule<create<ast::UnloadStmt>(
+                          ikw<"UNLOAD"> +
+                          assign<&ast::UnloadStmt::target>(ref<Expression>))> {
+  };
 
   // -- Conditional compilation ------------------------------------------
 
   struct MacroElseIfClause
       : rule<create<ast::ElseIfClause>(
-                 lit<"#"> + ikw<"ELSEIF"> +
-                 assign<&ast::ElseIfClause::cond>(ref<Expression>) +
-                 ikw<"THEN"> + BodyInto<&ast::ElseIfClause::body>)> {};
+            lit<"#"> + ikw<"ELSEIF"> +
+            assign<&ast::ElseIfClause::cond>(ref<Expression>) + ikw<"THEN"> +
+            BodyInto<&ast::ElseIfClause::body>)> {};
 
   struct MacroIfStmt
       : rule<create<ast::MacroIfStmt>(
-                 lit<"#"> + ikw<"IF"> +
-                 assign<&ast::MacroIfStmt::ifCond>(ref<Expression>) +
-                 ikw<"THEN"> + BodyInto<&ast::MacroIfStmt::ifBody> +
-                 many(append<&ast::MacroIfStmt::elseIfs>(
-                     ref<MacroElseIfClause>)) +
-                 option(lit<"#"> +
-                        flag<&ast::MacroIfStmt::hasElse>(
-                            ikw<"ELSE">) +
-                        BodyInto<&ast::MacroIfStmt::elseBody>) +
-                 lit<"#"> + ikw<"END"> + ikw<"IF">)> {};
+            lit<"#"> + ikw<"IF"> +
+            assign<&ast::MacroIfStmt::ifCond>(ref<Expression>) + ikw<"THEN"> +
+            BodyInto<&ast::MacroIfStmt::ifBody> +
+            many(append<&ast::MacroIfStmt::elseIfs>(ref<MacroElseIfClause>)) +
+            option(lit<"#"> + flag<&ast::MacroIfStmt::hasElse>(ikw<"ELSE">) +
+                   BodyInto<&ast::MacroIfStmt::elseBody>) +
+            lit<"#"> + ikw<"END"> + ikw<"IF">)> {};
 
   // -- Procedures -----------------------------------------------------------
 
   struct Procedure
       : rule<create<ast::Procedure>(
                  option(assign<&ast::Procedure::scope>(ProcVisibility)) +
-                 option(flag<&ast::Procedure::isStatic>(
-                     ikw<"STATIC">)) +
+                 option(flag<&ast::Procedure::isStatic>(ikw<"STATIC">)) +
                  assign<&ast::Procedure::kind>(ikw<"SUB">) +
                  assign<&ast::Procedure::name>(NameText) +
                  option(assign<&ast::Procedure::typeChar>(TypeSuffix)) +
                  option(ParamListInto<&ast::Procedure::params>) +
-                 BodyInto<&ast::Procedure::body> + ikw<"END"> +
-                 ikw<"SUB">) |
+                 BodyInto<&ast::Procedure::body> + ikw<"END"> + ikw<"SUB">) |
              create<ast::Procedure>(
                  option(assign<&ast::Procedure::scope>(ProcVisibility)) +
-                 option(flag<&ast::Procedure::isStatic>(
-                     ikw<"STATIC">)) +
+                 option(flag<&ast::Procedure::isStatic>(ikw<"STATIC">)) +
                  assign<&ast::Procedure::kind>(ikw<"FUNCTION">) +
                  assign<&ast::Procedure::name>(NameText) +
                  option(assign<&ast::Procedure::typeChar>(TypeSuffix)) +
@@ -1223,8 +1127,7 @@ struct Vb6 : cursiv::GrammarSpec {
                  ikw<"FUNCTION">) |
              create<ast::Procedure>(
                  option(assign<&ast::Procedure::scope>(ProcVisibility)) +
-                 option(flag<&ast::Procedure::isStatic>(
-                     ikw<"STATIC">)) +
+                 option(flag<&ast::Procedure::isStatic>(ikw<"STATIC">)) +
                  assign<&ast::Procedure::kind>(ikw<"PROPERTY">) +
                  assign<&ast::Procedure::accessor>(ikw<"GET">) +
                  assign<&ast::Procedure::name>(NameText) +
@@ -1236,11 +1139,9 @@ struct Vb6 : cursiv::GrammarSpec {
                  ikw<"PROPERTY">) |
              create<ast::Procedure>(
                  option(assign<&ast::Procedure::scope>(ProcVisibility)) +
-                 option(flag<&ast::Procedure::isStatic>(
-                     ikw<"STATIC">)) +
+                 option(flag<&ast::Procedure::isStatic>(ikw<"STATIC">)) +
                  assign<&ast::Procedure::kind>(ikw<"PROPERTY">) +
-                 assign<&ast::Procedure::accessor>(ikw<"SET"> |
-                                                    ikw<"LET">) +
+                 assign<&ast::Procedure::accessor>(ikw<"SET"> | ikw<"LET">) +
                  assign<&ast::Procedure::name>(NameText) +
                  option(assign<&ast::Procedure::typeChar>(TypeSuffix)) +
                  ParamListInto<&ast::Procedure::params> +
@@ -1253,21 +1154,18 @@ struct Vb6 : cursiv::GrammarSpec {
   // vocabulary covers both; module/procedure context restrictions are not
   // enforced here (for example, nested `Sub` declarations are accepted).
   struct StatementRule
-      : rule<ref<Attribute> | ref<OptionStmt> |
-             ref<DefDirective> | ref<VarDecl> | ref<ConstDecl> |
-             ref<TypeDecl> | ref<EnumDecl> | ref<DeclareDecl> |
-             ref<EventDecl> | ref<ImplementsDecl> | ref<Procedure> |
-             ref<MacroIfStmt> |
-             ref<AppActivateStmt> | ref<BeepStmt> | ref<ChDirStmt> |
-             ref<ChDriveStmt> | ref<CloseStmt> | ref<DateStmt> |
-             ref<DeleteSettingStmt> | ref<DoStmt> | ref<EndStmt> |
-             ref<EraseStmt> | ref<ErrorStmt> | ref<ExitStmt> |
-             ref<FileCopyStmt> | ref<ForEachStmt> | ref<ForStmt> |
-             ref<GetStmt> | ref<GosubStmt> | ref<GotoStmt> |
+      : rule<ref<Attribute> | ref<OptionStmt> | ref<DefDirective> |
+             ref<VarDecl> | ref<ConstDecl> | ref<TypeDecl> | ref<EnumDecl> |
+             ref<DeclareDecl> | ref<EventDecl> | ref<ImplementsDecl> |
+             ref<Procedure> | ref<MacroIfStmt> | ref<AppActivateStmt> |
+             ref<BeepStmt> | ref<ChDirStmt> | ref<ChDriveStmt> |
+             ref<CloseStmt> | ref<DateStmt> | ref<DeleteSettingStmt> |
+             ref<DoStmt> | ref<EndStmt> | ref<EraseStmt> | ref<ErrorStmt> |
+             ref<ExitStmt> | ref<FileCopyStmt> | ref<ForEachStmt> |
+             ref<ForStmt> | ref<GetStmt> | ref<GosubStmt> | ref<GotoStmt> |
              ref<SingleLineIfStmt> | ref<IfStmt> | ref<InputStmt> |
-             ref<KillStmt> | ref<LetStmt> | ref<LineInputStmt> |
-             ref<LoadStmt> | ref<LockStmt> | ref<LSetStmt> |
-             ref<MkDirStmt> | ref<NameStmt> |
+             ref<KillStmt> | ref<LetStmt> | ref<LineInputStmt> | ref<LoadStmt> |
+             ref<LockStmt> | ref<LSetStmt> | ref<MkDirStmt> | ref<NameStmt> |
              ref<OnErrorStmt> | ref<OnGotoStmt> | ref<OnGosubStmt> |
              ref<OpenStmt> | ref<PrintStmt> | ref<PutStmt> |
              ref<RaiseEventStmt> | ref<RandomizeStmt> | ref<ReDimStmt> |
@@ -1275,42 +1173,40 @@ struct Vb6 : cursiv::GrammarSpec {
              ref<RmDirStmt> | ref<RSetStmt> | ref<SavePictureStmt> |
              ref<SaveSettingStmt> | ref<SeekStmt> | ref<SelectCaseStmt> |
              ref<SendKeysStmt> | ref<SetAttrStmt> | ref<SetStmt> |
-             ref<StopStmt> | ref<TimeStmt> | ref<UnloadStmt> |
-             ref<UnlockStmt> | ref<WhileStmt> | ref<WidthStmt> |
-             ref<WithStmt> | ref<WriteStmt> | ref<CallStmt>> {};
+             ref<StopStmt> | ref<TimeStmt> | ref<UnloadStmt> | ref<UnlockStmt> |
+             ref<WhileStmt> | ref<WidthStmt> | ref<WithStmt> | ref<WriteStmt> |
+             ref<CallStmt>> {};
 
   // -- Header / design-time configuration -----------------------------------
 
   struct ObjectAssign
       : rule<create<ast::ObjectAssign>(
-                 assign<&ast::ObjectAssign::value>(ref<STRINGLITERAL>) +
-                 option(lit<";"> + assign<&ast::ObjectAssign::value2>(
-                                       ref<STRINGLITERAL>)))> {};
+            assign<&ast::ObjectAssign::value>(ref<STRINGLITERAL>) +
+            option(lit<";"> +
+                   assign<&ast::ObjectAssign::value2>(ref<STRINGLITERAL>)))> {};
 
   // A literal, signed as a number may be (`MultiUse = -1`).
   static constexpr auto ConfigValueText =
-      many(cr<"+-">) +
-      (ref<DATELITERAL> | ref<COLORLITERAL> | ref<OCTALLITERAL> |
-       ref<DOUBLELITERAL> | ref<FILENUMBER> | ref<INTEGERLITERAL> |
-       ref<STRINGLITERAL> | ikw<"TRUE"> | ikw<"FALSE"> | ikw<"NOTHING"> |
-       ikw<"NULL">);
+      many(cr<"+-">) + (ref<DATELITERAL> | ref<COLORLITERAL> |
+                        ref<OCTALLITERAL> | ref<DOUBLELITERAL> |
+                        ref<FILENUMBER> | ref<INTEGERLITERAL> |
+                        ref<STRINGLITERAL> | ikw<"TRUE"> | ikw<"FALSE"> |
+                        ikw<"NOTHING"> | ikw<"NULL">);
 
   struct ConfigLiteral : rule<ConfigValueText> {};
 
   struct ModuleConfigElement
       : rule<create<ast::ConfigEntry>(
-                 assign<&ast::ConfigEntry::target>(
-                     create<ast::NameExpr>(
-                         assign<&ast::NameExpr::name>(NameText))) +
-                 lit<"="> +
-                 assign<&ast::ConfigEntry::value>(ref<ConfigLiteral>))> {};
+            assign<&ast::ConfigEntry::target>(
+                create<ast::NameExpr>(assign<&ast::NameExpr::name>(NameText))) +
+            lit<"="> + assign<&ast::ConfigEntry::value>(ref<ConfigLiteral>))> {
+  };
 
-  struct ModuleConfig
-      : rule<create<ast::BeginBlock>(
-                 ikw<"BEGIN"> +
-                 some(Eos + append<&ast::BeginBlock::entries>(
-                                ref<ModuleConfigElement>)) +
-                 Eos + ikw<"END">)> {};
+  struct ModuleConfig : rule<create<ast::BeginBlock>(
+                            ikw<"BEGIN"> +
+                            some(Eos + append<&ast::BeginBlock::entries>(
+                                           ref<ModuleConfigElement>)) +
+                            Eos + ikw<"END">)> {};
 
   // A design-time property value: `$"text":offset`, `{Ident}`, `^Ident`, or
   // a plain literal -- a bare `rule<>` with no directives, so it deduces to
@@ -1322,9 +1218,9 @@ struct Vb6 : cursiv::GrammarSpec {
              option(ref<FRX_OFFSET>)> {};
 
   // A design-time property is no code: any word names it (`Tab(0)`).
-  struct ConfigAtom
-      : rule<create<ast::NameExpr>(
-             assign<&ast::NameExpr::name>(UnrestrictedNameText))> {};
+  struct ConfigAtom : rule<create<ast::NameExpr>(
+                          assign<&ast::NameExpr::name>(UnrestrictedNameText))> {
+  };
 
   struct ConfigTarget : rule<ref<ConfigAtom> + PostfixChain> {};
 
@@ -1332,54 +1228,48 @@ struct Vb6 : cursiv::GrammarSpec {
   struct BeginPropertyBlock;
 
   static constexpr auto ConfigBlockElement =
-      append<&ast::BeginBlock::entries>(
-          create<ast::ConfigEntry>(
-              assign<&ast::ConfigEntry::target>(ref<ConfigTarget>) + lit<"="> +
-              assign<&ast::ConfigEntry::value>(ref<PropertyValue>))) |
+      append<&ast::BeginBlock::entries>(create<ast::ConfigEntry>(
+          assign<&ast::ConfigEntry::target>(ref<ConfigTarget>) + lit<"="> +
+          assign<&ast::ConfigEntry::value>(ref<PropertyValue>))) |
       append<&ast::BeginBlock::children>(ref<ControlBlock>) |
       append<&ast::BeginBlock::children>(ref<BeginPropertyBlock>);
 
   struct ControlBlock
       : rule<create<ast::BeginBlock>(
-                 ikw<"BEGIN"> +
-                 assign<&ast::BeginBlock::controlType>(ref<TypeNameText>) +
-                 assign<&ast::BeginBlock::name>(NameText) +
-                 some(Eos + ConfigBlockElement) + Eos + ikw<"END">)> {};
+            ikw<"BEGIN"> +
+            assign<&ast::BeginBlock::controlType>(ref<TypeNameText>) +
+            assign<&ast::BeginBlock::name>(NameText) +
+            some(Eos + ConfigBlockElement) + Eos + ikw<"END">)> {};
 
   struct BeginPropertyBlock
       : rule<create<ast::BeginBlock>(
-                 flag<&ast::BeginBlock::isProperty>(
-                     ikw<"BEGINPROPERTY">) +
-                 assign<&ast::BeginBlock::name>(NameText) +
-                 option(lit<"("> +
-                        assign<&ast::BeginBlock::index>(
-                            ref<INTEGERLITERAL>) +
-                        lit<")">) +
-                 option(assign<&ast::BeginBlock::classId>(ref<GUID>)) +
-                 many(Eos + ConfigBlockElement) + Eos +
-                 ikw<"ENDPROPERTY">)> {};
+            flag<&ast::BeginBlock::isProperty>(ikw<"BEGINPROPERTY">) +
+            assign<&ast::BeginBlock::name>(NameText) +
+            option(lit<"("> +
+                   assign<&ast::BeginBlock::index>(ref<INTEGERLITERAL>) +
+                   lit<")">) +
+            option(assign<&ast::BeginBlock::classId>(ref<GUID>)) +
+            many(Eos + ConfigBlockElement) + Eos + ikw<"ENDPROPERTY">)> {};
 
   // -- Module -----------------------------------------------------------
 
   struct ModuleRule
       : rule<create<ast::Module>(
-                 BlankLines +
-                 option(ikw<"VERSION"> +
-                        assign<&ast::Module::version>(ref<DOUBLELITERAL>) +
-                        option(flag<&ast::Module::isClass>(
-                            ikw<"CLASS">)) +
-                        BlankLines) +
-                 many(ikw<"OBJECT"> + lit<"="> +
-                      append<&ast::Module::objects>(ref<ObjectAssign>) +
-                      BlankLines) +
-                 option(assign<&ast::Module::controls>(
-                            ref<ControlBlock>) +
-                        BlankLines) +
-                 option(assign<&ast::Module::config>(ref<ModuleConfig>) +
-                        BlankLines) +
-                 many(append<&ast::Module::body>(ref<StatementRule>),
-                      SepInto<&ast::Module::body>) +
-                 option(SepInto<&ast::Module::body>) + BlankLines)> {};
+            BlankLines +
+            option(ikw<"VERSION"> +
+                   assign<&ast::Module::version>(ref<DOUBLELITERAL>) +
+                   option(flag<&ast::Module::isClass>(ikw<"CLASS">)) +
+                   BlankLines) +
+            many(ikw<"OBJECT"> + lit<"="> +
+                 append<&ast::Module::objects>(ref<ObjectAssign>) +
+                 BlankLines) +
+            option(assign<&ast::Module::controls>(ref<ControlBlock>) +
+                   BlankLines) +
+            option(assign<&ast::Module::config>(ref<ModuleConfig>) +
+                   BlankLines) +
+            many(append<&ast::Module::body>(ref<StatementRule>),
+                 SepInto<&ast::Module::body>) +
+            option(SepInto<&ast::Module::body>) + BlankLines)> {};
 
   using entry = ModuleRule;
   using ignored = list<WS, LINE_CONTINUATION>;

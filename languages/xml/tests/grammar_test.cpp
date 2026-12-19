@@ -4,8 +4,8 @@
 // parses clean and builds a Document whose root is an Element. The exit
 // code is the verdict.
 
-#include <filesystem>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -22,11 +22,8 @@
 namespace {
 
 constexpr const char* kExamples[] = {
-    "books.xml",
-    "declaration.xml",
-    "underscore.xml",
-    "unicode-names.xml",
-    "web.xml",
+    "books.xml",         "declaration.xml", "underscore.xml",
+    "unicode-names.xml", "web.xml",
 };
 
 void fail(const char* file, const char* what, bool& ok) {
@@ -41,11 +38,9 @@ void check_declaration(const xml::ast::Document& doc, bool& ok) {
     fail("declaration.xml", "no declaration node", ok);
     return;
   }
-  const std::vector<xml::ast::Attribute*>& attrs =
-      doc.declaration->attributes;
+  const std::vector<xml::ast::Attribute*>& attrs = doc.declaration->attributes;
   if (attrs.size() != 3) {
-    fail("declaration.xml", "declaration does not hold three attributes",
-         ok);
+    fail("declaration.xml", "declaration does not hold three attributes", ok);
     return;
   }
   if (attrs[0]->name != "version" || attrs[0]->value != "1.0" ||
@@ -72,25 +67,24 @@ void check_unicode_names(const xml::ast::Document& doc, bool& ok) {
 
 int main() {
   if (!audit_regressions::run()) return 1;
-  const auto language = cursiv::createLanguage<
-      xml::XmlCoreServices, xml::XmlSharedCoreServices,
-      xml::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<xml::XmlCoreServices, xml::XmlSharedCoreServices,
+                             xml::install_core_module>();
   if (!xml_dtd_islands::run(*language.language.parser)) return 1;
   // Inputs found by fuzzing that once broke the parser.
   for (const auto& file :
        std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
-    cursiv::test::expectValidTree(
-        *language.language.parser,
-        cursiv::test::readFile(file.path().string()),
-        file.path().filename().string());
+    cursiv::test::expectValidTree(*language.language.parser,
+                                  cursiv::test::readFile(file.path().string()),
+                                  file.path().filename().string());
 
   bool ok = true;
   for (const char* name : kExamples) {
     const bool authored = std::string_view(name) == "declaration.xml" ||
                           std::string_view(name) == "unicode-names.xml";
-    const std::string path = authored
-        ? std::string(CURSIV_TEST_DIR) + "/" + name
-        : std::string(CURSIV_EXAMPLE_DIR) + "/example/" + name;
+    const std::string path =
+        authored ? std::string(CURSIV_TEST_DIR) + "/" + name
+                 : std::string(CURSIV_EXAMPLE_DIR) + "/example/" + name;
     std::ifstream file(path);
     if (!file) {
       fail(name, "the sample document is not readable", ok);
@@ -101,7 +95,8 @@ int main() {
 
     // `recovered()` is set when the parser had to repair the input to keep
     // going: a clean document leaves it false.
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) {
       fail(name, "does not parse clean", ok);
       continue;
@@ -120,8 +115,7 @@ int main() {
       continue;
     }
 
-    if (std::string_view(name) == "declaration.xml")
-      check_declaration(doc, ok);
+    if (std::string_view(name) == "declaration.xml") check_declaration(doc, ok);
     if (std::string_view(name) == "unicode-names.xml")
       check_unicode_names(doc, ok);
   }

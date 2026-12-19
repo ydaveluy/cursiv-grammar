@@ -9,7 +9,7 @@
 namespace muparser {
 
 struct MuparserSharedServices : MuparserSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                cursiv::SharedLspServices {};
 
 struct MuparserServices final
     : cursiv::LspServicesFor<MuparserCoreServices, MuparserSharedServices> {

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "smtlibv2/CoreServices.hpp"
-#include "smtlibv2/validation/Smtlibv2Validator.hpp"
 #include "smtlibv2/generated/Smtlibv2/Module.hpp"
+#include "smtlibv2/validation/Smtlibv2Validator.hpp"
 
 namespace smtlibv2 {
 

@@ -1,8 +1,4 @@
 #pragma once
-#include "antlr/ast.hpp"
-#include "cursiv/parser/Parser.hpp"
-#include "cursiv/validation/DocumentValidator.hpp"
-#include "cursiv/workspace/Document.hpp"
 #include <cstdio>
 #include <iterator>
 #include <string>
@@ -10,13 +6,19 @@
 #include <unordered_set>
 #include <vector>
 
+#include "antlr/ast.hpp"
+#include "cursiv/parser/Parser.hpp"
+#include "cursiv/validation/DocumentValidator.hpp"
+#include "cursiv/workspace/Document.hpp"
+
 namespace antlr_audit {
-template <class Language> bool modern_cases(const Language &language) {
+template <class Language>
+bool modern_cases(const Language& language) {
   namespace ast = antlr::ast;
-  const auto &parser = *language.language.parser;
+  const auto& parser = *language.language.parser;
   bool ok = true;
   unsigned checks = 0;
-  auto check = [&](bool condition, const char *message) {
+  auto check = [&](bool condition, const char* message) {
     ++checks;
     if (!condition) {
       std::fprintf(stderr, "antlr audit: %s\n", message);
@@ -170,17 +172,16 @@ template <class Language> bool modern_cases(const Language &language) {
       {"multiple-commands", R"ANTLR(lexer grammar T; A: 'a' | 'b' -> skip;
 )ANTLR"},
   };
-  for (const auto &entry : valid) {
-    const auto result = parser.parse(entry.source);
+  for (const auto& entry : valid) {
+    const auto result = parser.parse(entry.source, cursiv::kNoCancel);
     const bool clean = result.accepted && !result.cst().recovered() &&
                        result.diagnostics.empty();
     if (!clean)
       std::fprintf(stderr, "antlr native form: %.*s\n", int(entry.name.size()),
                    entry.name.data());
     check(clean, "native syntax form parses without repair");
-    std::unordered_set<const cursiv::AstNode *> nodes;
-    for (auto node : result.nodes())
-      nodes.insert(node);
+    std::unordered_set<const cursiv::AstNode*> nodes;
+    for (auto node : result.nodes()) nodes.insert(node);
     bool parents = true;
     for (auto node : result.nodes())
       if (node != result.value &&
@@ -189,24 +190,24 @@ template <class Language> bool modern_cases(const Language &language) {
     check(parents, "every captured child has a parent in its AST");
   }
   auto clean = [&](std::string_view source) {
-    auto result = parser.parse(source);
+    auto result = parser.parse(source, cursiv::kNoCancel);
     check(result.accepted && !result.cst().recovered() &&
               result.diagnostics.empty(),
           "AST fixture parses cleanly");
     return result;
   };
-  auto root = [](const cursiv::ParseResult &result) {
+  auto root = [](const cursiv::ParseResult& result) {
     return cursiv::ast_cast<ast::Grammar>(result.value);
   };
-  auto firstRule = [&](const cursiv::ParseResult &result) {
-    const auto *grammar = root(result);
+  auto firstRule = [&](const cursiv::ParseResult& result) {
+    const auto* grammar = root(result);
     return grammar && !grammar->rules.empty()
                ? cursiv::ast_cast<ast::ParserRule>(grammar->rules[0])
                : nullptr;
   };
   auto firstElement =
-      [&](const cursiv::ParseResult &result) -> const ast::Element * {
-    const auto *rule = firstRule(result);
+      [&](const cursiv::ParseResult& result) -> const ast::Element* {
+    const auto* rule = firstRule(result);
     return rule && !rule->alternatives.empty() &&
                    !rule->alternatives[0]->elements.empty()
                ? rule->alternatives[0]->elements[0]
@@ -291,8 +292,9 @@ template <class Language> bool modern_cases(const Language &language) {
           "alternative options retain their values");
   }
   {
-    auto result = clean("grammar T; options {k=001; x={ f({1}); };} r: "
-                        "ID<some.Option> s<name=some.Value> .<>; s: ID;");
+    auto result = clean(
+        "grammar T; options {k=001; x={ f({1}); };} r: "
+        "ID<some.Option> s<name=some.Value> .<>; s: ID;");
     auto grammar = root(result);
     check(grammar && grammar->options.size() == 2 &&
               grammar->options[0]->name == "k" &&
@@ -351,9 +353,9 @@ template <class Language> bool modern_cases(const Language &language) {
     auto second = grammar && grammar->rules.size() == 3
                       ? cursiv::ast_cast<ast::ParserRule>(grammar->rules[1])
                       : nullptr;
-    check(first && first->name == "public" && second &&
-              second->name == "private",
-          "legacy modifier words remain ordinary rule names");
+    check(
+        first && first->name == "public" && second && second->name == "private",
+        "legacy modifier words remain ordinary rule names");
   }
   {
     auto result =
@@ -366,8 +368,9 @@ template <class Language> bool modern_cases(const Language &language) {
         "target code balances only its native delimiters and respects escapes");
   }
   {
-    auto result = clean("grammar T; r throws some.error,otherError: ID; catch "
-                        "[Exception ex] { f(ex); } finally { cleanup(); }");
+    auto result = clean(
+        "grammar T; r throws some.error,otherError: ID; catch "
+        "[Exception ex] { f(ex); } finally { cleanup(); }");
     auto rule = firstRule(result);
     check(rule && rule->throwsTypes.size() == 2 &&
               rule->throwsTypes[0] == "some.error" &&
@@ -381,8 +384,9 @@ template <class Language> bool modern_cases(const Language &language) {
           "catch parent");
   }
   {
-    auto result = clean("lexer grammar T; A: 'a' -> channel(001); mode M; "
-                        "B:'b' -> mode(M),popMode;");
+    auto result = clean(
+        "lexer grammar T; A: 'a' -> channel(001); mode M; "
+        "B:'b' -> mode(M),popMode;");
     auto grammar = root(result);
     auto rule = grammar && grammar->rules.size() == 1
                     ? cursiv::ast_cast<ast::LexerRule>(grammar->rules[0])
@@ -403,9 +407,9 @@ template <class Language> bool modern_cases(const Language &language) {
           "mode structure and parents");
   }
   {
-    auto result =
-        clean("grammar T; import local=Missing,Other; @parser::members { int "
-              "n; } r: (options {x=1;} @init {} : ID | s)?; s: ID;");
+    auto result = clean(
+        "grammar T; import local=Missing,Other; @parser::members { int "
+        "n; } r: (options {x=1;} @init {} : ID | s)?; s: ID;");
     auto grammar = root(result);
     auto block = cursiv::ast_cast<ast::Block>(firstElement(result));
     check(grammar && grammar->imports.size() == 2 &&
@@ -434,16 +438,17 @@ template <class Language> bool modern_cases(const Language &language) {
     cursiv::Document document(cursiv::TextDocument::create(
         "file:///T.g4", "antlr", 0, std::move(source)));
     document.language = &language.language;
-    document.parseResult = parser.parse(document.textDocument().getText());
+    document.parseResult =
+        parser.parse(document.textDocument().getText(), cursiv::kNoCancel);
     check(document.parseResult.accepted && !document.parseRecovered(),
           "runtime validation fixture parses cleanly");
     if (document.parseResult.value)
       document.parseResult.value->parent = &document;
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document,
-                                                          diagnostics);
+    language.language.documentValidator->validateDocument(document, diagnostics,
+                                                          cursiv::kNoCancel);
     unsigned count = 0;
-    for (const auto &diagnostic : diagnostics) {
+    for (const auto& diagnostic : diagnostics) {
       if (!diagnostic.code || !diagnostic.code->isString() ||
           diagnostic.code->string() != code)
         continue;
@@ -490,4 +495,4 @@ template <class Language> bool modern_cases(const Language &language) {
               std::size(valid), checks);
   return ok;
 }
-} // namespace antlr_audit
+}  // namespace antlr_audit

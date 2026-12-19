@@ -69,9 +69,9 @@ struct AskCommand : cursiv::Extends<Command> {
 };
 
 struct DoCommand : cursiv::Extends<Command> {
-  boolean all;             // explicit 'all'; no target/group also means all
-  optional<int64> group;   // a bare group number
-  LineNumber* target;      // a full line number
+  boolean all;            // explicit 'all'; no target/group also means all
+  optional<int64> group;  // a bare group number
+  LineNumber* target;     // a full line number
   Command* next;
 };
 
@@ -126,9 +126,8 @@ struct FormatSpec : cursiv::Extends<cursiv::AstNode> {
 
 struct DumpVariables : cursiv::Extends<cursiv::AstNode> {};
 
-using TypeItem =
-    std::variant<Expression*, BangRun, HashRun, std::string_view, FormatSpec*,
-                 DumpVariables*>;
+using TypeItem = std::variant<Expression*, BangRun, HashRun, std::string_view,
+                              FormatSpec*, DumpVariables*>;
 
 struct TypeCommand : cursiv::Extends<Command> {
   vector<TypeItem> items;

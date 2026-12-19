@@ -75,9 +75,9 @@ struct Decl : cursiv::Extends<ContainerMember> {
   boolean pub;
   optional<string_view> modifier;  // export, extern, inline, noinline
   optional<string_view> externLib;
-  boolean threadlocal;  // only meaningful for the var form
-  FnProto* proto;        // set for the fn form
-  Block* body;            // set for the fn form; null when ';' closed it
+  boolean threadlocal;     // only meaningful for the var form
+  FnProto* proto;          // set for the fn form
+  Block* body;             // set for the fn form; null when ';' closed it
   GlobalVarDecl* varDecl;  // set for the var form
 };
 
@@ -313,7 +313,7 @@ struct ErrorSetDecl : cursiv::Extends<Expr> {
 struct ContainerDecl : cursiv::Extends<Expr> {
   optional<string_view> extPacked;
   string_view kind;  // struct, opaque, enum, union
-  Expr* arg;          // struct(T)/enum(T)/union(T)
+  Expr* arg;         // struct(T)/enum(T)/union(T)
   boolean unionEnumTag;
   Expr* unionEnumArg;  // union(enum(T))'s inner T
   ContainerMembers* body;
@@ -356,8 +356,8 @@ struct ErrorUnionExpr : cursiv::Extends<Expr> {
 
 struct TypeModifier : cursiv::Extends<cursiv::AstNode> {
   string_view kind;  // align, addrspace, const, volatile, allowzero
-  Expr* arg;          // align/addrspace's parenthesised expression
-  Expr* bitStart;      // align(x:a:b)'s bit-range form, ptr type only
+  Expr* arg;         // align/addrspace's parenthesised expression
+  Expr* bitStart;    // align(x:a:b)'s bit-range form, ptr type only
   Expr* bitEnd;
 };
 
@@ -405,7 +405,7 @@ struct AssignExpr : cursiv::Extends<Expr> {
 struct AsmOutputItem : cursiv::Extends<cursiv::AstNode> {
   string_view symbol;
   string_view constraint;
-  Expr* type;  // set for the `-> type` form, writing a fresh binding
+  Expr* type;        // set for the `-> type` form, writing a fresh binding
   string_view name;  // set for the bare-name form, writing an existing one
 };
 

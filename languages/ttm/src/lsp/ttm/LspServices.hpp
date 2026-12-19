@@ -8,8 +8,7 @@
 
 namespace ttm {
 
-struct TtmSharedServices : TtmSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct TtmSharedServices : TtmSharedCoreServices, cursiv::SharedLspServices {};
 
 struct TtmServices final
     : cursiv::LspServicesFor<TtmCoreServices, TtmSharedServices> {

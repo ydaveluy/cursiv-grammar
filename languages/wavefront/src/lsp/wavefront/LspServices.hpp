@@ -9,7 +9,7 @@
 namespace wavefront {
 
 struct WavefrontSharedServices : WavefrontSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                 cursiv::SharedLspServices {};
 
 struct WavefrontServices final
     : cursiv::LspServicesFor<WavefrontCoreServices, WavefrontSharedServices> {

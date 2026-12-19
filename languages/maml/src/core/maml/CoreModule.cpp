@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "maml/CoreServices.hpp"
-#include "maml/validation/MamlValidator.hpp"
 #include "maml/generated/Maml/Module.hpp"
+#include "maml/validation/MamlValidator.hpp"
 
 namespace maml {
 

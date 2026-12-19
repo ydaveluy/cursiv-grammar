@@ -26,7 +26,7 @@ struct Record : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct Document : cursiv::Extends<cursiv::AstNode> {
-  vector<Record *> records;
+  vector<Record*> records;
 };
 
 }  // namespace apt::ast

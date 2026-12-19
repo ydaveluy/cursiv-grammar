@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "graphql/CoreServices.hpp"
-#include "graphql/validation/GraphqlValidator.hpp"
 #include "graphql/generated/Graphql/Module.hpp"
+#include "graphql/validation/GraphqlValidator.hpp"
 
 namespace graphql {
 

@@ -9,8 +9,8 @@
 #include <variant>
 
 #include "cursiv/grammar/GrammarSpec.hpp"
-#include "json/ast.hpp"
 #include "json/JsonString.hpp"
+#include "json/ast.hpp"
 
 namespace json {
 
@@ -30,11 +30,9 @@ inline constexpr auto to_double = [](std::string_view t) {
   double v = 0.0;
   const std::from_chars_result r =
       std::from_chars(t.data(), t.data() + t.size(), v);
-  if (r.ec == std::errc{})
-    return v;
+  if (r.ec == std::errc{}) return v;
   const bool negative = t.starts_with('-');
-  if (negative)
-    t.remove_prefix(1);
+  if (negative) t.remove_prefix(1);
   const auto e = t.find_first_of("eE");
   auto mantissa = t.substr(0, e);
   long long exponent = 0;
@@ -44,18 +42,15 @@ inline constexpr auto to_double = [](std::string_view t) {
     if (!digits.empty() && (digits[0] == '+' || digits[0] == '-'))
       digits.remove_prefix(1);
     for (char c : digits)
-      if (exponent < 1000000)
-        exponent = exponent * 10 + c - '0';
-    if (minus)
-      exponent = -exponent;
+      if (exponent < 1000000) exponent = exponent * 10 + c - '0';
+    if (minus) exponent = -exponent;
   }
   const auto dot = mantissa.find('.');
   const auto whole = dot == std::string_view::npos ? mantissa.size() : dot;
   long long digit = 0, first = -1;
   for (char c : mantissa)
     if (c != '.') {
-      if (first < 0 && c != '0')
-        first = digit;
+      if (first < 0 && c != '0') first = digit;
       ++digit;
     }
   const bool underflow =
@@ -78,11 +73,9 @@ struct Json : cursiv::GrammarSpec {
       (cr<R"("\\/bfnrt)"> | (lit<"u"> + repeat<4>(cr<"0-9a-fA-F">)));
   // Network JSON is UTF-8 (RFC 8259 §8.1). Keep the allowed scalar set
   // positive, so a complement does not also admit malformed UTF-8 bytes.
-  static constexpr auto unescaped =
-      cr<R"(\x20-\x21\x23-\x5b\x5d-\u{10ffff})">;
-  struct STRING
-      : terminal<as<unquote>(lit<"\""> + many(escape | unescaped) +
-                             lit<"\"">)> {};
+  static constexpr auto unescaped = cr<R"(\x20-\x21\x23-\x5b\x5d-\u{10ffff})">;
+  struct STRING : terminal<as<unquote>(lit<"\""> + many(escape | unescaped) +
+                                       lit<"\"">)> {};
 
   struct BOOL : terminal<as<bool>(kw<"true"> | kw<"false">)> {};
   struct NULLK : terminal<as<null_value>(kw<"null">)> {};
@@ -93,7 +86,7 @@ struct Json : cursiv::GrammarSpec {
                                 ref<NUMBER> | ref<BOOL> | ref<NULLK>;
 
   struct Member : rule<assign<&ast::Member::name>(ref<STRING>) + lit<":"> +
-                           assign<&ast::Member::value>(value)> {};
+                       assign<&ast::Member::value>(value)> {};
 
   struct Object
       : rule<lit<"{"> +
@@ -110,4 +103,4 @@ struct Json : cursiv::GrammarSpec {
   using ignored = WS;
 };
 
-} // namespace json
+}  // namespace json

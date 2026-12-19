@@ -7,14 +7,13 @@
 namespace lrc {
 
 class LrcValidator final : public cursiv::DefaultCoreService {
-public:
+ public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkTimestamp(const ast::Timestamp &,
-                      cursiv::ValidationAcceptor &) const;
-  void checkMetadata(const ast::Metadata &, cursiv::ValidationAcceptor &) const;
+  void checkTimestamp(const ast::Timestamp&, cursiv::ValidationAcceptor&) const;
+  void checkMetadata(const ast::Metadata&, cursiv::ValidationAcceptor&) const;
 };
 
 struct LrcCoreServices;
-void register_validation_checks(LrcCoreServices &services);
+void register_validation_checks(LrcCoreServices& services);
 
-} // namespace lrc
+}  // namespace lrc

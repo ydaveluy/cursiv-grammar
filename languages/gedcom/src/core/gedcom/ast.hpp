@@ -12,8 +12,8 @@ struct Line : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct Document : cursiv::Extends<cursiv::AstNode> {
-  vector<Line *> lines;
+  vector<Line*> lines;
   boolean bom = false;
 };
 
-} // namespace gedcom::ast
+}  // namespace gedcom::ast

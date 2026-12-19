@@ -3,8 +3,8 @@
 
 #include <cstdint>
 
-#include "cursiv/grammar/GrammarSpec.hpp"
 #include "alpaca/ast.hpp"
+#include "cursiv/grammar/GrammarSpec.hpp"
 
 namespace alpaca {
 
@@ -34,19 +34,16 @@ struct Alpaca : cursiv::GrammarSpec {
   struct INITIAL_CONFIGURATION : terminal<some(any)> {};
 
   // ALPACA 1.1 reserves a leading lowercase `v` for an arrow chain.
-  struct Name
-      : terminal<!lit<"v"> + cr<"a-zA-Z"> + many(cr<"a-zA-Z0-9">)> {};
+  struct Name : terminal<!lit<"v"> + cr<"a-zA-Z"> + many(cr<"a-zA-Z0-9">)> {};
 
   struct Neighbourhood
       : rule<lit<"("> +
              many(append<&ast::Neighbourhood::chains>(ref<ARROWCHAIN>)) +
              lit<")">> {};
 
-  struct ClassRef : rule<kw<"is"> + assign<&ast::ClassRef::cls>(ref<Name>)> {
-  };
+  struct ClassRef : rule<kw<"is"> + assign<&ast::ClassRef::cls>(ref<Name>)> {};
 
-  struct NamedStateRef
-      : rule<assign<&ast::NamedStateRef::state>(ref<Name>)> {};
+  struct NamedStateRef : rule<assign<&ast::NamedStateRef::state>(ref<Name>)> {};
   struct ArrowStateRef
       : rule<create<ast::ArrowStateRef> +
              assign<&ast::ArrowStateRef::chain>(ref<ARROWCHAIN>)> {};
@@ -59,10 +56,10 @@ struct Alpaca : cursiv::GrammarSpec {
   // class.
   struct Referent : rule<ref<StateRef> | ref<ClassRef>> {};
 
-
-  struct BoolPrimitive
-      : rule<create<ast::BoolLit>(assign<&ast::BoolLit::kind>(
-            as<ast::BoolKind::literal_true>(kw<"true">) | as<ast::BoolKind::literal_false>(kw<"false">) | as<ast::BoolKind::guess>(kw<"guess">)))> {};
+  struct BoolPrimitive : rule<create<ast::BoolLit>(assign<&ast::BoolLit::kind>(
+                             as<ast::BoolKind::literal_true>(kw<"true">) |
+                             as<ast::BoolKind::literal_false>(kw<"false">) |
+                             as<ast::BoolKind::guess>(kw<"guess">)))> {};
 
   // The trailing `=` is optional and, either way, denotes equality -- `a b`
   // and `a = b` read the same, so accepting `a = is C` too costs nothing
@@ -76,20 +73,21 @@ struct Alpaca : cursiv::GrammarSpec {
   struct AdjacencyPred
       : rule<create<ast::AdjacencyPred>(
             assign<&ast::AdjacencyPred::count>(ref<NATNUM>) +
-            option(kw<"in"> +
-                   (assign<&ast::AdjacencyPred::inlineNbhd>(
-                        ref<Neighbourhood>) |
-                    assign<&ast::AdjacencyPred::nbhdRef>(ref<Name>))) +
+            option(
+                kw<"in"> +
+                (assign<&ast::AdjacencyPred::inlineNbhd>(ref<Neighbourhood>) |
+                 assign<&ast::AdjacencyPred::nbhdRef>(ref<Name>))) +
             assign<&ast::AdjacencyPred::target>(ref<Referent>))> {};
 
   struct Term;
   struct Expression;
 
   struct AND : terminal<as<ast::LogicOp::logical_and>(kw<"and">)> {};
-  static constexpr auto OpLogic = ref<AND> | as<ast::LogicOp::logical_or>(kw<"or">) | as<ast::LogicOp::logical_xor>(kw<"xor">);
+  static constexpr auto OpLogic = ref<AND> |
+                                  as<ast::LogicOp::logical_or>(kw<"or">) |
+                                  as<ast::LogicOp::logical_xor>(kw<"xor">);
 
-  struct Expression
-      : infix<Term, ast::BinaryExpr, left(OpLogic)> {};
+  struct Expression : infix<Term, ast::BinaryExpr, left(OpLogic)> {};
 
   struct Term
       : rule<create<ast::NotExpr>(kw<"not"> +
@@ -102,8 +100,7 @@ struct Alpaca : cursiv::GrammarSpec {
   struct TransitionRule
       : rule<kw<"to"> + assign<&ast::TransitionRule::target>(ref<StateRef>) +
              option(kw<"when"> +
-                    assign<&ast::TransitionRule::guard>(ref<Expression>))> {
-  };
+                    assign<&ast::TransitionRule::guard>(ref<Expression>))> {};
 
   struct StateDefn
       : rule<kw<"state"> + assign<&ast::StateDefn::name>(ref<Name>) +
@@ -122,16 +119,15 @@ struct Alpaca : cursiv::GrammarSpec {
       : rule<kw<"neighbourhood"> + assign<&ast::NbhdDefn::name>(ref<Name>) +
              assign<&ast::NbhdDefn::body>(ref<Neighbourhood>)> {};
 
-  struct Model
-      : rule<create<ast::Model> +
-             some((append<&ast::Model::states>(ref<StateDefn>) |
-                   append<&ast::Model::classes>(ref<ClassDefn>) |
-                   append<&ast::Model::nbhds>(ref<NbhdDefn>)),
-                  lit<";">) +
-             ((flag<&ast::Model::beginTerminated>(kw<"begin">) +
-               option(assign<&ast::Model::initialConfiguration>(
-                   ref<INITIAL_CONFIGURATION>))) |
-              lit<".">)> {};
+  struct Model : rule<create<ast::Model> +
+                      some((append<&ast::Model::states>(ref<StateDefn>) |
+                            append<&ast::Model::classes>(ref<ClassDefn>) |
+                            append<&ast::Model::nbhds>(ref<NbhdDefn>)),
+                           lit<";">) +
+                      ((flag<&ast::Model::beginTerminated>(kw<"begin">) +
+                        option(assign<&ast::Model::initialConfiguration>(
+                            ref<INITIAL_CONFIGURATION>))) |
+                       lit<".">)> {};
 
   using entry = Model;
   using ignored = list<WS, COMMENT>;

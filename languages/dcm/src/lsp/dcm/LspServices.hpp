@@ -8,8 +8,7 @@
 
 namespace dcm {
 
-struct DcmSharedServices : DcmSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct DcmSharedServices : DcmSharedCoreServices, cursiv::SharedLspServices {};
 
 struct DcmServices final
     : cursiv::LspServicesFor<DcmCoreServices, DcmSharedServices> {

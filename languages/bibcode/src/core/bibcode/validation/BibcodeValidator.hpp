@@ -1,8 +1,8 @@
 #pragma once
 
+#include "bibcode/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "bibcode/ast.hpp"
 
 namespace bibcode {
 

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "tnsnames/CoreServices.hpp"
-#include "tnsnames/validation/TnsnamesValidator.hpp"
 #include "tnsnames/generated/Tnsnames/Module.hpp"
+#include "tnsnames/validation/TnsnamesValidator.hpp"
 
 namespace tnsnames {
 

@@ -9,7 +9,7 @@
 namespace scss {
 
 struct ScssSharedServices : ScssSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct ScssServices final
     : cursiv::LspServicesFor<ScssCoreServices, ScssSharedServices> {

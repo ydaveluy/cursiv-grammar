@@ -44,7 +44,11 @@ struct RealNumberValue : cursiv::Extends<Value> {
 struct BooleanValue : cursiv::Extends<Value> {
   boolean value;
 };
-enum class SpecialReal : std::uint8_t { plusInfinity, minusInfinity, notANumber };
+enum class SpecialReal : std::uint8_t {
+  plusInfinity,
+  minusInfinity,
+  notANumber
+};
 struct SpecialRealValue : cursiv::Extends<Value> {
   SpecialReal kind;
 };
@@ -67,7 +71,7 @@ struct ChoiceValue : cursiv::Extends<Value> {
 struct ObjIdComponent : cursiv::Extends<cursiv::AstNode> {
   string_view name;   // empty when the component is a bare NUMBER
   string_view value;  // a NUMBER or IDENTIFIER in parens after name, or the
-                       // bare NUMBER's own text when name is empty
+                      // bare NUMBER's own text when name is empty
 };
 struct ObjectIdentifierValue : cursiv::Extends<Value> {
   vector<ObjIdComponent*> components;
@@ -85,7 +89,7 @@ struct RangeElement : cursiv::Extends<Element> {
   Value* lower;  // null when lowerIsMin
   boolean lowerIsMin;
   boolean lowerExclusive;  // a `<` before the `..`
-  Value* upper;  // null when upperIsMax
+  Value* upper;            // null when upperIsMax
   boolean upperIsMax;
   boolean upperExclusive;  // a `<` after the `..`
 };
@@ -102,10 +106,10 @@ struct IntersectionGroup : cursiv::Extends<cursiv::AstNode> {
   vector<Element*> elements;
 };
 struct ElementSetSpec : cursiv::Extends<cursiv::AstNode> {
-  boolean allExcept;         // `ALL EXCEPT ...` form
+  boolean allExcept;  // `ALL EXCEPT ...` form
   Element* allExceptOperand;
   vector<IntersectionGroup*> unions;
-  boolean extensible;        // trailing `, ...`
+  boolean extensible;  // trailing `, ...`
   vector<IntersectionGroup*> additionalUnions;
 };
 
@@ -143,21 +147,26 @@ struct ConstraintSpec : cursiv::Extends<Constraint> {
   ElementSetSpec* spec;
   vector<UserDefinedConstraintParam*> userDefined;  // CONSTRAINED BY {...}
   string_view tableObjectSet;  // a component-relation constraint's {Name}
-  vector<AtNotation*> tableAtNotations;              // empty: no `{@notation,...}` clause
-  Type* containingType;   // CONTAINING <type>
-  Value* encodedBy;       // ENCODED BY value
-  vector<ComponentPresence*> presences;      // WITH COMPONENTS {...}
+  vector<AtNotation*> tableAtNotations;  // empty: no `{@notation,...}` clause
+  Type* containingType;                  // CONTAINING <type>
+  Value* encodedBy;                      // ENCODED BY value
+  vector<ComponentPresence*> presences;  // WITH COMPONENTS {...}
   boolean presencesExtensible;
   vector<ComponentPresence*> additionalPresences;
 
-  Type* exceptionType;   // an exception spec's "type : value" form
+  Type* exceptionType;    // an exception spec's "type : value" form
   Value* exceptionValue;  // an exception spec's value (any form)
 };
 
 // --- types -------------------------------------------------------------------
 
 enum class TagMode : std::uint8_t { none_, explicit_, implicit_, automatic_ };
-enum class TagClass : std::uint8_t { contextSpecific, universal, application, private_ };
+enum class TagClass : std::uint8_t {
+  contextSpecific,
+  universal,
+  application,
+  private_
+};
 struct TaggedType : cursiv::Extends<Type> {
   boolean explicitEncodingReference = false;  // TAG: was written
   TagClass tagClass = TagClass::contextSpecific;
@@ -193,7 +202,7 @@ struct BitStringType : cursiv::Extends<Type> {
 // bare-IDENTIFIER alternative already covered by `name` for every spelling
 // a valid item actually uses.
 struct Enumerator : cursiv::Extends<cursiv::AstNode> {
-  string_view name;    // the bare-IDENTIFIER form
+  string_view name;  // the bare-IDENTIFIER form
   NamedNumber* numbered;
 };
 struct EnumeratedType : cursiv::Extends<Type> {
@@ -209,7 +218,7 @@ struct NamedType : cursiv::Extends<cursiv::AstNode> {
 
 enum class SeqSetKind : std::uint8_t { sequence_, set_ };
 struct Component : cursiv::Extends<cursiv::AstNode> {
-  NamedType* item;    // null when componentsOf is set
+  NamedType* item;  // null when componentsOf is set
   boolean optional_;
   Value* default_;
   Type* componentsOf;  // COMPONENTS OF <type>
@@ -217,14 +226,14 @@ struct Component : cursiv::Extends<cursiv::AstNode> {
 struct ExtensionAddition : cursiv::Extends<cursiv::AstNode> {
   boolean grouped;
   optional<string_view> version;
-  vector<variant<Component *, NamedType *>> items;
+  vector<variant<Component*, NamedType*>> items;
 };
 
 struct SequenceType : cursiv::Extends<Type> {
   SeqSetKind kind;
   vector<Component*> components;
   boolean extensible;
-  vector<ExtensionAddition *> extensions;
+  vector<ExtensionAddition*> extensions;
 };
 
 enum class SeqSetOfKind : std::uint8_t { sequenceOf_, setOf_ };
@@ -239,7 +248,7 @@ struct SequenceOfType : cursiv::Extends<Type> {
 struct ChoiceType : cursiv::Extends<Type> {
   vector<NamedType*> alternatives;
   boolean extensible;
-  vector<ExtensionAddition *> extensions;
+  vector<ExtensionAddition*> extensions;
 };
 
 struct ActualParameter : cursiv::Extends<cursiv::AstNode> {
@@ -253,8 +262,8 @@ struct ReferencedType : cursiv::Extends<Type> {
 };
 
 struct DefinedObjectClassRef : cursiv::Extends<ObjectClass> {
-  string_view moduleRef;  // empty when unqualified
-  string_view name;       // empty for the two useful-class keywords below
+  string_view moduleRef;   // empty when unqualified
+  string_view name;        // empty for the two useful-class keywords below
   boolean typeIdentifier;  // TYPE-Identifier
   boolean abstractSyntax;  // ABSTRACT-SYNTAX
 };
@@ -280,14 +289,14 @@ struct SyntaxOptionalGroup : cursiv::Extends<SyntaxItem> {
 };
 
 struct FieldSpec : cursiv::Extends<cursiv::AstNode> {
-  string_view name;  // the &Ident, without the ampersand
-  Type* type;              // a governing type
-  FieldNameRef* fieldRef;   // a governing field name
+  string_view name;                 // the &Ident, without the ampersand
+  Type* type;                       // a governing type
+  FieldNameRef* fieldRef;           // a governing field name
   DefinedObjectClassRef* classRef;  // a governing object-class reference
   boolean unique_;
   boolean optional_;
   Value* defaultValue;
-  Type* defaultType;        // an optionality spec's DEFAULT <type>
+  Type* defaultType;  // an optionality spec's DEFAULT <type>
   ValueSet* defaultValueSet;
   Object_* defaultObject;
   ObjectSet* defaultObjectSet;
@@ -347,7 +356,7 @@ struct Module : cursiv::Extends<cursiv::AstNode> {
   TagMode tagDefault;
   boolean extensibilityImplied;
   boolean hasExports;
-  boolean exportsAll;         // `EXPORTS ALL;`
+  boolean exportsAll;  // `EXPORTS ALL;`
   vector<Symbol*> exports_;
   vector<ImportsFromModule*> imports;
   vector<Decl*> assignments;

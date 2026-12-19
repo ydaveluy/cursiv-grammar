@@ -9,9 +9,12 @@ namespace tiny {
 class TinyValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkVarRef(const ast::VarRef& node, cursiv::ValidationAcceptor& accept) const;
-  void checkAssign(const ast::AssignStmt& node, cursiv::ValidationAcceptor& accept) const;
-  void checkRead(const ast::ReadStmt& node, cursiv::ValidationAcceptor& accept) const;
+  void checkVarRef(const ast::VarRef& node,
+                   cursiv::ValidationAcceptor& accept) const;
+  void checkAssign(const ast::AssignStmt& node,
+                   cursiv::ValidationAcceptor& accept) const;
+  void checkRead(const ast::ReadStmt& node,
+                 cursiv::ValidationAcceptor& accept) const;
 };
 
 struct TinyCoreServices;

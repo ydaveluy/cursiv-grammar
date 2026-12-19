@@ -139,9 +139,9 @@ struct ThisExpr : cursiv::Extends<Expr> {};
 struct Capture : cursiv::Extends<cursiv::AstNode> {
   boolean pack;
   boolean byRef;
-  boolean isThis;      // `this` or `*this`
-  string_view name;    // empty for `this`/`*this`
-  Expr* init;          // set only for an init-capture
+  boolean isThis;    // `this` or `*this`
+  string_view name;  // empty for `this`/`*this`
+  Expr* init;        // set only for an init-capture
 };
 
 struct LambdaExpr : cursiv::Extends<Expr> {
@@ -227,7 +227,8 @@ struct NewExpr : cursiv::Extends<Expr> {
   vector<Expr*> placement;  // the placement-new argument list; empty if absent
   TypeId* type;
   boolean hasInit;
-  vector<Expr*> initArgs;  // the initializer's argument list; empty if none/braced-empty
+  vector<Expr*>
+      initArgs;  // the initializer's argument list; empty if none/braced-empty
   boolean braced;
 };
 struct DeleteExpr : cursiv::Extends<Expr> {
@@ -314,7 +315,7 @@ struct BaseSpecifier : cursiv::Extends<cursiv::AstNode> {
 struct ClassType : cursiv::Extends<TypeSpec> {
   vector<AttributeSpecifier*> attributes;
   string_view keyword;  // "class", "struct" or "union"
-  Name* name;            // null for an anonymous class/struct/union
+  Name* name;           // null for an anonymous class/struct/union
   boolean isFinal;
   vector<BaseSpecifier*> bases;
   boolean defined;  // a `{ ... }` body was present
@@ -347,7 +348,8 @@ struct EnumType : cursiv::Extends<TypeSpec> {
 struct Pointer : cursiv::Extends<cursiv::AstNode> {
   vector<AttributeSpecifier*> attributes;
   string_view kind;  // "*", "&" or "&&"
-  cursiv::AstNode* memberOf;  // Name* or a decltype TypeSpec*, pointer-to-member only
+  cursiv::AstNode*
+      memberOf;  // Name* or a decltype TypeSpec*, pointer-to-member only
   vector<string_view> qualifiers;  // const/volatile, meaningful for "*" only
 };
 
@@ -416,7 +418,7 @@ struct TypeId : cursiv::Extends<cursiv::AstNode> {
 
 struct InitDeclarator : cursiv::Extends<cursiv::AstNode> {
   Declarator* declarator;
-  Expr* init;               // `= expr` or a bare braced-init-list
+  Expr* init;                // `= expr` or a bare braced-init-list
   vector<Expr*> directInit;  // the `(args)` direct-init form
 };
 
@@ -432,11 +434,11 @@ struct Declaration : cursiv::Extends<Item> {
 struct MemberDeclarator : cursiv::Extends<cursiv::AstNode> {
   vector<AttributeSpecifier*> attributes;
   Declarator* declarator;  // null: a pure bit-field
-  Expr* bitWidth;           // null: not a bit-field
+  Expr* bitWidth;          // null: not a bit-field
   vector<string_view> virtualSpecifiers;
   boolean isPure;  // `= 0` on a function declarator -- gated structurally,
                    // see FunctionShapedDeclarator in CppGrammar.hpp
-  Expr* init;  // may be a BracedInitList, distinguishable by its type tag
+  Expr* init;      // may be a BracedInitList, distinguishable by its type tag
 };
 struct MemberDecl : cursiv::Extends<Item> {
   Specifiers* specifiers;
@@ -485,7 +487,8 @@ struct TypeTemplateParam : cursiv::Extends<TemplateParam> {
   boolean pack;
   string_view name;
   TypeId* defaultType;
-  vector<TemplateParam*> templateParams;  // the `template<...>` form; empty otherwise
+  vector<TemplateParam*>
+      templateParams;  // the `template<...>` form; empty otherwise
 };
 // A non-type template parameter: an ordinary parameter declaration.
 struct ParamTemplateParam : cursiv::Extends<TemplateParam> {
@@ -593,7 +596,8 @@ struct CatchClause : cursiv::Extends<cursiv::AstNode> {
   CompoundStmt* body;
 };
 struct TryStmt : cursiv::Extends<Stmt> {
-  vector<MemInit*> ctorInit;  // a function-try-block's own init list; empty for a plain try
+  vector<MemInit*>
+      ctorInit;  // a function-try-block's own init list; empty for a plain try
   CompoundStmt* body;
   vector<CatchClause*> handlers;
 };

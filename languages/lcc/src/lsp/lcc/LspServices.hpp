@@ -8,8 +8,7 @@
 
 namespace lcc {
 
-struct LccSharedServices : LccSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct LccSharedServices : LccSharedCoreServices, cursiv::SharedLspServices {};
 
 struct LccServices final
     : cursiv::LspServicesFor<LccCoreServices, LccSharedServices> {

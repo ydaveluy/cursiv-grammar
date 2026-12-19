@@ -2,14 +2,14 @@
 // the editor services. To add an editor service, declare it here.
 #pragma once
 
+#include "bicep/CoreServices.hpp"
 #include "cursiv/services/LspServicesFor.hpp"
 #include "cursiv/services/SharedLspServices.hpp"
-#include "bicep/CoreServices.hpp"
 
 namespace bicep {
 
 struct BicepSharedServices : BicepSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct BicepServices final
     : cursiv::LspServicesFor<BicepCoreServices, BicepSharedServices> {

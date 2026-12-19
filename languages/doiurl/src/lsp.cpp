@@ -5,7 +5,6 @@
 #include "doiurl/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      doiurl::DoiurlSharedServices>(
+  return cursiv::runLanguageServerMain<doiurl::DoiurlSharedServices>(
       argc, argv, "doiurl-lsp", &doiurl::register_lsp_services);
 }

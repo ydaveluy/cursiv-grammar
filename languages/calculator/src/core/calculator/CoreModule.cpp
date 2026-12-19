@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "calculator/CoreServices.hpp"
-#include "calculator/validation/CalculatorValidator.hpp"
 #include "calculator/generated/Calculator/Module.hpp"
+#include "calculator/validation/CalculatorValidator.hpp"
 
 namespace calculator {
 

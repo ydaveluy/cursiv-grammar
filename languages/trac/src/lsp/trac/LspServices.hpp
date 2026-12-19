@@ -9,7 +9,7 @@
 namespace trac {
 
 struct TracSharedServices : TracSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct TracServices final
     : cursiv::LspServicesFor<TracCoreServices, TracSharedServices> {

@@ -11,10 +11,13 @@ namespace r {
 class RValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkFunction(const ast::FunctionDef&, cursiv::ValidationAcceptor&) const;
+  void checkFunction(const ast::FunctionDef&,
+                     cursiv::ValidationAcceptor&) const;
   void checkBinary(const ast::BinaryExpr&, cursiv::ValidationAcceptor&) const;
-  void checkPlaceholder(const ast::Placeholder&, cursiv::ValidationAcceptor&) const;
-  void checkAssignment(const ast::AssignExpr&, cursiv::ValidationAcceptor&) const;
+  void checkPlaceholder(const ast::Placeholder&,
+                        cursiv::ValidationAcceptor&) const;
+  void checkAssignment(const ast::AssignExpr&,
+                       cursiv::ValidationAcceptor&) const;
   void checkIf(const ast::IfExpr&, cursiv::ValidationAcceptor&) const;
 };
 

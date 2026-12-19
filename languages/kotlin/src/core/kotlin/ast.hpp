@@ -116,18 +116,18 @@ struct Annotation : cursiv::Extends<cursiv::AstNode> {
   string_view useSiteTarget;
   string_view name;
   vector<Argument*> arguments;
-  vector<TypeProjection *> typeArguments;
+  vector<TypeProjection*> typeArguments;
 };
 
 struct AnnotationGroup : cursiv::Extends<Annotation> {
-  vector<Annotation *> annotations;
+  vector<Annotation*> annotations;
 };
 
 // A call argument, and an annotation's: `name = *expr`.
 struct Argument : cursiv::Extends<cursiv::AstNode> {
   string_view name;
   boolean spread;
-  Expr *value;
+  Expr* value;
 };
 
 struct TypeSegment : cursiv::Extends<cursiv::AstNode> {
@@ -156,7 +156,7 @@ struct NullableType : cursiv::Extends<Type> {
 
 // `(Receiver.)? (params) -> Ret`. A parameter here may be bare (name empty).
 struct FunctionType : cursiv::Extends<Type> {
-  vector<Param *> contextParameters;
+  vector<Param*> contextParameters;
   Type* receiver;
   vector<Param*> parameters;
   Type* returnType;
@@ -171,13 +171,13 @@ struct ParenthesizedType : cursiv::Extends<Type> {
 };
 
 struct IntersectionType : cursiv::Extends<Type> {
-  Type *left;
-  Type *right;
+  Type* left;
+  Type* right;
 };
 
 struct UnionType : cursiv::Extends<Type> {
-  Type *left;
-  Type *right;
+  Type* left;
+  Type* right;
 };
 
 // A function/lambda/setter parameter: `vararg @A name: Type = default`.
@@ -269,7 +269,7 @@ struct EnumEntry : cursiv::Extends<cursiv::AstNode> {
 // `class`/`interface` in one node (`isInterface` tells them apart); `enum`
 // is a modifier, so `enumEntries` is simply empty where the source has none.
 struct ClassDecl : cursiv::Extends<Declaration> {
-  vector<Param *> contextParameters;
+  vector<Param*> contextParameters;
   vector<string_view> modifiers;
   vector<Annotation*> annotations;
   boolean isInterface;
@@ -344,7 +344,7 @@ struct ExplicitBackingField : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct PropertyDecl : cursiv::Extends<Declaration> {
-  vector<Param *> contextParameters;
+  vector<Param*> contextParameters;
   vector<string_view> modifiers;
   vector<Annotation*> annotations;
   boolean isVar;
@@ -401,7 +401,7 @@ struct StringLiteral : cursiv::Extends<Expr> {
 };
 
 struct FunctionLiteral : cursiv::Extends<Expr> {
-  vector<Annotation *> annotations;
+  vector<Annotation*> annotations;
   vector<LambdaParam*> parameters;
   vector<Node*> body;
 };
@@ -439,13 +439,13 @@ struct IfExpr : cursiv::Extends<Expr> {
 struct WhenEntry : cursiv::Extends<cursiv::AstNode> {
   vector<Expr*> conditions;
   boolean isElse;
-  Expr *guard;
+  Expr* guard;
   Node* body;
 };
 
 struct WhenExpr : cursiv::Extends<Expr> {
   Expr* subject;
-  PropertyDecl *subjectDeclaration;
+  PropertyDecl* subjectDeclaration;
   vector<WhenEntry*> entries;
 };
 
@@ -489,7 +489,7 @@ struct ContinueExpr : cursiv::Extends<Expr> {
 };
 
 struct ForExpr : cursiv::Extends<Expr> {
-  vector<Annotation *> annotations;
+  vector<Annotation*> annotations;
   vector<VariableDeclarator*> declarators;
   DestructuringKind destructuring = DestructuringKind::none;
   string_view valOrVar;

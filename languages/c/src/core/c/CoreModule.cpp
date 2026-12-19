@@ -5,9 +5,9 @@
 #include <memory>
 
 #include "c/CoreServices.hpp"
+#include "c/generated/C/Module.hpp"
 #include "c/references/CScopeComputation.hpp"
 #include "c/validation/CValidator.hpp"
-#include "c/generated/C/Module.hpp"
 
 namespace c {
 

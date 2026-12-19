@@ -5,7 +5,6 @@
 #include "wkt/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      wkt::WktSharedServices>(
+  return cursiv::runLanguageServerMain<wkt::WktSharedServices>(
       argc, argv, "wkt-lsp", &wkt::register_lsp_services);
 }

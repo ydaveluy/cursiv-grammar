@@ -9,7 +9,7 @@
 namespace gff3 {
 
 struct Gff3SharedServices : Gff3SharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct Gff3Services final
     : cursiv::LspServicesFor<Gff3CoreServices, Gff3SharedServices> {

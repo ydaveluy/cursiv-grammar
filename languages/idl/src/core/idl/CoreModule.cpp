@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "idl/CoreServices.hpp"
-#include "idl/validation/IdlValidator.hpp"
 #include "idl/generated/Idl/Module.hpp"
+#include "idl/validation/IdlValidator.hpp"
 
 namespace idl {
 

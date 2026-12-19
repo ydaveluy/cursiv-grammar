@@ -12,7 +12,6 @@
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "mckeemanform/CoreServices.hpp"
 #include "mckeemanform/ast.hpp"
-
 #include "native_cases.hpp"
 
 namespace {
@@ -27,8 +26,8 @@ int fail(const char* file, const char* what) {
 int main() {
   const auto language =
       cursiv::createLanguage<mckeemanform::MckeemanFormCoreServices,
-                              mckeemanform::MckeemanFormSharedCoreServices,
-                              mckeemanform::install_core_module>();
+                             mckeemanform::MckeemanFormSharedCoreServices,
+                             mckeemanform::install_core_module>();
 
   static constexpr std::array<const char*, 3> kExamples = {
       CURSIV_EXAMPLE_DIR "/json.mckeemanform",
@@ -42,7 +41,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) return fail(path, "does not parse clean");
 
     const cursiv::AstNode* const root = result.value;
@@ -55,7 +55,8 @@ int main() {
     if (document.rules.empty()) return fail(path, "holds no rules");
   }
 
-  if (checkNativeCases(language)) return fail("native cases", "AST or validation mismatch");
+  if (checkNativeCases(language))
+    return fail("native cases", "AST or validation mismatch");
 
   std::puts("mckeemanform: every example parses");
   return 0;

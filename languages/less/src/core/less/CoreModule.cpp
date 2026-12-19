@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "less/CoreServices.hpp"
-#include "less/validation/LessValidator.hpp"
 #include "less/generated/Less/Module.hpp"
+#include "less/validation/LessValidator.hpp"
 
 namespace less {
 

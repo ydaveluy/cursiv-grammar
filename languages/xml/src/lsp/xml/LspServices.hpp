@@ -8,8 +8,7 @@
 
 namespace xml {
 
-struct XmlSharedServices : XmlSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct XmlSharedServices : XmlSharedCoreServices, cursiv::SharedLspServices {};
 
 struct XmlServices final
     : cursiv::LspServicesFor<XmlCoreServices, XmlSharedServices> {

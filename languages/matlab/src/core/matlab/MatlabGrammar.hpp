@@ -12,14 +12,12 @@ namespace matlab {
 
 inline constexpr auto undouble_string = [](std::string_view t) {
   const std::string_view body = t.substr(1, t.size() - 2);
-  if (body.find('\'') == std::string_view::npos)
-    return std::string(body);
+  if (body.find('\'') == std::string_view::npos) return std::string(body);
   std::string out;
   out.reserve(body.size());
   for (std::size_t i = 0; i < body.size(); ++i) {
     out += body[i];
-    if (body[i] == '\'')
-      ++i;
+    if (body[i] == '\'') ++i;
   }
   return out;
 };
@@ -32,19 +30,20 @@ struct Matlab : cursiv::GrammarSpec {
 
   struct LINE_COMMENT : terminal<lit<"%"> + many(cr<R"(^\r\n)">)> {};
   struct CONTINUATION : terminal<lit<"..."> + many(cr<R"(^\r\n)">) + eol> {};
-  static constexpr auto reserved = kw<"break"> | kw<"case"> | kw<"catch"> | kw<"classdef"> |
-      kw<"continue"> | kw<"else"> | kw<"elseif"> | kw<"end"> | kw<"for"> | kw<"function"> |
-      kw<"global"> | kw<"if"> | kw<"otherwise"> | kw<"parfor"> | kw<"persistent"> |
-      kw<"return"> | kw<"spmd"> | kw<"switch"> | kw<"try"> | kw<"while">;
+  static constexpr auto reserved =
+      kw<"break"> | kw<"case"> | kw<"catch"> | kw<"classdef"> | kw<"continue"> |
+      kw<"else"> | kw<"elseif"> | kw<"end"> | kw<"for"> | kw<"function"> |
+      kw<"global"> | kw<"if"> | kw<"otherwise"> | kw<"parfor"> |
+      kw<"persistent"> | kw<"return"> | kw<"spmd"> | kw<"switch"> | kw<"try"> |
+      kw<"while">;
   struct IDENTIFIER : terminal<!reserved + cr<"a-zA-Z"> + many(w)> {};
 
   static constexpr auto NumberBody =
       (some(d) + option(lit<".", !cr<R"(*/\^')">> + many(d))) |
       (lit<"."> + some(d));
   struct CONSTANT
-      : terminal<as<double>(
-            NumberBody +
-            option(cr<"eE"> + option(cr<"+-">) + some(d)))> {};
+      : terminal<as<double>(NumberBody +
+                            option(cr<"eE"> + option(cr<"+-">) + some(d)))> {};
 
   // A single-quoted character vector ends on its physical line. Keeping
   // line breaks out also distinguishes adjacent transpose operators.
@@ -58,20 +57,28 @@ struct Matlab : cursiv::GrammarSpec {
   // Every operator token hands its own constant over: the ladder below reads
   // `op`, never the spelling.
 
-  static constexpr auto OpPow = as<ast::Operator::power>(lit<"^">) | as<ast::Operator::ewise_power>(lit<".^">);
-  static constexpr auto OpMul = as<ast::Operator::multiply>(lit<"*">) | as<ast::Operator::divide>(lit<"/">) | as<ast::Operator::ldivide>(lit<"\\">) |
-                                as<ast::Operator::ewise_multiply>(lit<".*">) | as<ast::Operator::ewise_ldivide>(lit<".\\">) |
+  static constexpr auto OpPow = as<ast::Operator::power>(lit<"^">) |
+                                as<ast::Operator::ewise_power>(lit<".^">);
+  static constexpr auto OpMul = as<ast::Operator::multiply>(lit<"*">) |
+                                as<ast::Operator::divide>(lit<"/">) |
+                                as<ast::Operator::ldivide>(lit<"\\">) |
+                                as<ast::Operator::ewise_multiply>(lit<".*">) |
+                                as<ast::Operator::ewise_ldivide>(lit<".\\">) |
                                 as<ast::Operator::ewise_rdivide>(lit<"./">);
-  static constexpr auto OpAdd = as<ast::Operator::add>(lit<"+">) | as<ast::Operator::subtract>(lit<"-">);
+  static constexpr auto OpAdd =
+      as<ast::Operator::add>(lit<"+">) | as<ast::Operator::subtract>(lit<"-">);
   // In a row, a separated sign attached to its operand starts a column.
   static constexpr auto RowOpAdd =
-      as<ast::Operator::add>((gap::none + lit<"+">) |
-                             (lit<"+"> + !gap::none)) |
+      as<ast::Operator::add>((gap::none + lit<"+">) | (lit<"+"> + !gap::none)) |
       as<ast::Operator::subtract>((gap::none + lit<"-">) |
                                   (lit<"-"> + !gap::none));
   static constexpr auto OpRange = as<ast::Operator::range>(lit<":">);
-  static constexpr auto OpRel = as<ast::Operator::less_equal>(lit<"<=">) | as<ast::Operator::greater_equal>(lit<">=">) | as<ast::Operator::less>(lit<"<">) |
-                                as<ast::Operator::greater>(lit<">">) | as<ast::Operator::equal>(lit<"==">) | as<ast::Operator::not_equal>(lit<"~=">);
+  static constexpr auto OpRel = as<ast::Operator::less_equal>(lit<"<=">) |
+                                as<ast::Operator::greater_equal>(lit<">=">) |
+                                as<ast::Operator::less>(lit<"<">) |
+                                as<ast::Operator::greater>(lit<">">) |
+                                as<ast::Operator::equal>(lit<"==">) |
+                                as<ast::Operator::not_equal>(lit<"~=">);
   static constexpr auto OpAnd = as<ast::Operator::logical_and>(lit<"&">);
   static constexpr auto OpOr = as<ast::Operator::logical_or>(lit<"|">);
   static constexpr auto OpShortAnd = as<ast::Operator::short_and>(lit<"&&">);
@@ -92,42 +99,37 @@ struct Matlab : cursiv::GrammarSpec {
                          assign<&ast::IndexArg::value>(ref<Expression>)> {};
 
   template <auto Args>
-  static constexpr auto arguments =
-      some(append<Args>(ref<IndexArg>), lit<",">);
+  static constexpr auto arguments = some(append<Args>(ref<IndexArg>), lit<",">);
 
   // `name(args)`: the same syntax MATLAB uses for indexing and for a call.
   struct IndexExpr
       : rule<assign<&ast::IndexExpr::name>(ref<IDENTIFIER>) + lit<"("> +
-             option(arguments<&ast::IndexExpr::args>) +
-             lit<")">> {};
+             option(arguments<&ast::IndexExpr::args>) + lit<")">> {};
 
   struct FunctionName
       : rule<ref<IDENTIFIER> + many(lit<"."> + ref<IDENTIFIER>)> {};
 
   struct FunctionHandle
-      : rule<lit<"@"> +
-             assign<&ast::FunctionHandle::name>(ref<FunctionName>)> {};
+      : rule<lit<"@"> + assign<&ast::FunctionHandle::name>(ref<FunctionName>)> {
+  };
 
   static constexpr auto identifier_expression =
       create<ast::Ident>(assign<&ast::Ident::name>(ref<IDENTIFIER>));
-  static constexpr auto cell_suffix =
-      nest<&ast::SubscriptExpr::object>(
-          flag<&ast::SubscriptExpr::braces>(lit<"{">) +
-          arguments<&ast::SubscriptExpr::args> + lit<"}">);
-  static constexpr auto round_suffix =
-      nest<&ast::SubscriptExpr::object>(
-          lit<"("> + option(arguments<&ast::SubscriptExpr::args>) + lit<")">);
-  static constexpr auto member_suffix =
-      nest<&ast::MemberExpr::object>(
-          lit<"."> + assign<&ast::MemberExpr::name>(ref<IDENTIFIER>));
+  static constexpr auto cell_suffix = nest<&ast::SubscriptExpr::object>(
+      flag<&ast::SubscriptExpr::braces>(lit<"{">) +
+      arguments<&ast::SubscriptExpr::args> + lit<"}">);
+  static constexpr auto round_suffix = nest<&ast::SubscriptExpr::object>(
+      lit<"("> + option(arguments<&ast::SubscriptExpr::args>) + lit<")">);
+  static constexpr auto member_suffix = nest<&ast::MemberExpr::object>(
+      lit<"."> + assign<&ast::MemberExpr::name>(ref<IDENTIFIER>));
 
   // Keep the old named round-index route. These suffixes start only after
   // a named cell-content access, not after arbitrary literals or expressions.
   // The head rule bounds its CST before later suffixes wrap it.
   struct HeadCellAccess : rule<identifier_expression + cell_suffix> {};
-  struct CellContents
-      : rule<ref<HeadCellAccess> +
-             many(cell_suffix | round_suffix | member_suffix)> {};
+  struct CellContents : rule<ref<HeadCellAccess> +
+                             many(cell_suffix | round_suffix | member_suffix)> {
+  };
 
   // `'[' ']'` and `'[' array_list ']'` collapse into one alternative here: an
   // empty element list already spells the same two brackets. Inside, the
@@ -140,26 +142,25 @@ struct Matlab : cursiv::GrammarSpec {
 
   template <auto Rows>
   static constexpr auto array_rows =
-      many(ref<CR>) +
-      many(append<Rows>(ref<ArrayRow>) + some(RowSeparator)) +
+      many(ref<CR>) + many(append<Rows>(ref<ArrayRow>) + some(RowSeparator)) +
       option(append<Rows>(ref<ArrayRow>));
 
   struct PrimaryExpression
       : rule<(create<ast::ParenExpr>(
                   lit<"("> + assign<&ast::ParenExpr::inner>(ref<Expression>) +
-                  lit<")">) //
+                  lit<")">)  //
               | create<ast::ArrayLit>(
-                    lit<"["> + array_rows<&ast::ArrayLit::rows> +
-                    lit<"]">)      //
+                    lit<"["> + array_rows<&ast::ArrayLit::rows> + lit<"]">)  //
               | create<ast::CellLit>(
-                    lit<"{"> + array_rows<&ast::CellLit::rows> + lit<"}">) //
-              | ref<CellContents> //
-              | ref<FunctionHandle> //
-              | ref<IndexExpr> //
-              | identifier_expression //
+                    lit<"{"> + array_rows<&ast::CellLit::rows> + lit<"}">)  //
+              | ref<CellContents>                                           //
+              | ref<FunctionHandle>                                         //
+              | ref<IndexExpr>                                              //
+              | identifier_expression                                       //
               | create<ast::NumberLit>(
                     assign<&ast::NumberLit::value>(ref<CONSTANT>) +
-                    option(gap::none + flag<&ast::NumberLit::imaginary>(lit<"i", !w> | lit<"j", !w>))) //
+                    option(gap::none + flag<&ast::NumberLit::imaginary>(
+                                           lit<"i", !w> | lit<"j", !w>)))  //
               | create<ast::StringLit>(
                     assign<&ast::StringLit::value>(ref<STRING_LITERAL>)))> {};
 
@@ -170,7 +171,8 @@ struct Matlab : cursiv::GrammarSpec {
       : rule<(&spaced_call_head + identifier_expression) |
              (!spaced_call_head + ref<PrimaryExpression>)> {};
 
-  struct PostfixExpression : rule<ref<PrimaryExpression> +
+  struct PostfixExpression
+      : rule<ref<PrimaryExpression> +
              many(nest<ast::PostfixOpExpr, &ast::PostfixOpExpr::operand>(
                  assign<&ast::PostfixOpExpr::op>(lit<"'"> | lit<".'">)))> {};
 
@@ -182,15 +184,17 @@ struct Matlab : cursiv::GrammarSpec {
   // Power and transpose share one left-associative tier. A signed exponent
   // starts a unary expression without changing pure a^b^c left association.
   template <class Atom, class Prefix>
-  static constexpr auto power_body = ref<Atom> + many(
-      nest<ast::PostfixOpExpr, &ast::PostfixOpExpr::operand>(
-          assign<&ast::PostfixOpExpr::op>(lit<"'"> | lit<".'">)) |
-      nest<ast::BinaryExpr, &ast::BinaryExpr::left>(
-          assign<&ast::BinaryExpr::op>(OpPow) +
-          assign<&ast::BinaryExpr::right>(ref<Prefix> | ref<Atom>)));
+  static constexpr auto power_body =
+      ref<Atom> +
+      many(nest<ast::PostfixOpExpr, &ast::PostfixOpExpr::operand>(
+               assign<&ast::PostfixOpExpr::op>(lit<"'"> | lit<".'">)) |
+           nest<ast::BinaryExpr, &ast::BinaryExpr::left>(
+               assign<&ast::BinaryExpr::op>(OpPow) +
+               assign<&ast::BinaryExpr::right>(ref<Prefix> | ref<Atom>)));
   struct PowerExpression
       : rule<power_body<PrimaryExpression, PrefixExpression>> {};
-  struct UnaryExpression : rule<ref<PrefixExpression> | ref<PowerExpression>> {};
+  struct UnaryExpression : rule<ref<PrefixExpression> | ref<PowerExpression>> {
+  };
   struct RowPrefixExpression : rule<prefix_body<RowUnaryExpression>> {};
   struct RowPowerExpression
       : rule<power_body<RowPrimaryExpression, RowPrefixExpression>> {};
@@ -199,9 +203,9 @@ struct Matlab : cursiv::GrammarSpec {
 
   struct AnonymousFunction
       : rule<lit<"@"> + lit<"("> +
-             option(some(append<&ast::AnonymousFunction::parameters>(
-                             ref<IDENTIFIER>),
-                         lit<",">)) +
+             option(some(
+                 append<&ast::AnonymousFunction::parameters>(ref<IDENTIFIER>),
+                 lit<",">)) +
              lit<")"> +
              assign<&ast::AnonymousFunction::body>(ref<Expression>)> {};
 
@@ -215,16 +219,14 @@ struct Matlab : cursiv::GrammarSpec {
              left(OpRange),  //
              left(OpRel),    //
              left(OpAnd),    //
-             left(OpOr),
-             left(OpShortAnd), left(OpShortOr));
+             left(OpOr), left(OpShortAnd), left(OpShortOr));
   struct OperatorExpression
       : infix<UnaryExpression, ast::BinaryExpr, ladder<OpAdd>> {};
   struct RowOperatorExpression
       : infix<RowUnaryExpression, ast::BinaryExpr, ladder<RowOpAdd>> {};
 
   // An anonymous function owns the complete expression after its input list.
-  struct Expression
-      : rule<ref<AnonymousFunction> | ref<OperatorExpression>> {};
+  struct Expression : rule<ref<AnonymousFunction> | ref<OperatorExpression>> {};
   struct RowExpression
       : rule<ref<AnonymousFunction> | ref<RowOperatorExpression>> {};
 
@@ -248,7 +250,8 @@ struct Matlab : cursiv::GrammarSpec {
   // A bare separator alone is a statement with nothing in it.
   struct ExprStmt
       : rule<create<ast::ExprStmt> +
-             ((option(assign<&ast::ExprStmt::value>(ref<Expression>)) + tight(Eostmt)) |
+             ((option(assign<&ast::ExprStmt::value>(ref<Expression>)) +
+               tight(Eostmt)) |
               (assign<&ast::ExprStmt::value>(ref<Expression>) + eof))> {};
 
   struct ElseIfClause
@@ -275,39 +278,47 @@ struct Matlab : cursiv::GrammarSpec {
   struct ForStmt
       : rule<create<ast::ForStmt> + kw<"for"> +
              ((assign<&ast::ForStmt::var>(ref<IDENTIFIER>) + lit<"="> +
-               assign<&ast::ForStmt::range>(ref<Expression>)) //
+               assign<&ast::ForStmt::range>(ref<Expression>))  //
               | (lit<"("> + assign<&ast::ForStmt::var>(ref<IDENTIFIER>) +
                  lit<"="> + assign<&ast::ForStmt::range>(ref<Expression>) +
                  lit<")">)) +
              some(append<&ast::ForStmt::body>(ref<Statement>)) + kw<"end"> +
              EndStatement> {};
 
-  struct BreakStmt : rule<create<ast::BreakStmt> + kw<"break"> +
-                          EndStatement> {};
-  struct ReturnStmt : rule<create<ast::ReturnStmt> + kw<"return"> +
-                           EndStatement> {};
+  struct BreakStmt : rule<create<ast::BreakStmt> + kw<"break"> + EndStatement> {
+  };
+  struct ReturnStmt
+      : rule<create<ast::ReturnStmt> + kw<"return"> + EndStatement> {};
 
-  struct ContinueStmt : rule<create<ast::ContinueStmt> + kw<"continue"> + EndStatement> {};
-  static constexpr auto OutputNames = some(append<&ast::FunctionDef::outputs>(ref<IDENTIFIER>) + option(lit<",">));
-  struct FunctionDef : rule<kw<"function"> +
-      option(((lit<"["> + option(OutputNames) + lit<"]">) |
-              append<&ast::FunctionDef::outputs>(ref<IDENTIFIER>)) + lit<"=">) +
-      assign<&ast::FunctionDef::name>(ref<IDENTIFIER>) +
-      option(lit<"("> + option(some(append<&ast::FunctionDef::parameters>(ref<IDENTIFIER> | lit<"~">), lit<",">)) + lit<")">) +
-      Eostmt + many(append<&ast::FunctionDef::body>(ref<Statement>)) +
-      ((kw<"end"> + EndStatement) | eof)> {};
+  struct ContinueStmt
+      : rule<create<ast::ContinueStmt> + kw<"continue"> + EndStatement> {};
+  static constexpr auto OutputNames = some(
+      append<&ast::FunctionDef::outputs>(ref<IDENTIFIER>) + option(lit<",">));
+  struct FunctionDef
+      : rule<kw<"function"> +
+             option(((lit<"["> + option(OutputNames) + lit<"]">) |
+                     append<&ast::FunctionDef::outputs>(ref<IDENTIFIER>)) +
+                    lit<"=">) +
+             assign<&ast::FunctionDef::name>(ref<IDENTIFIER>) +
+             option(lit<"("> +
+                    option(some(append<&ast::FunctionDef::parameters>(
+                                    ref<IDENTIFIER> | lit<"~">),
+                                lit<",">)) +
+                    lit<")">) +
+             Eostmt + many(append<&ast::FunctionDef::body>(ref<Statement>)) +
+             ((kw<"end"> + EndStatement) | eof)> {};
 
   struct Statement : rule<ref<GlobalStmt> | ref<ClearStmt> | ref<AssignStmt> |
                           ref<ExprStmt> | ref<IfStmt> | ref<WhileStmt> |
-                          ref<ForStmt> | ref<BreakStmt> | ref<ReturnStmt> | ref<ContinueStmt> | ref<FunctionDef>> {};
+                          ref<ForStmt> | ref<BreakStmt> | ref<ReturnStmt> |
+                          ref<ContinueStmt> | ref<FunctionDef>> {};
 
   struct File : rule<create<ast::File> +
-                         many(append<&ast::File::statements>(ref<Statement>))> {
-  };
+                     many(append<&ast::File::statements>(ref<Statement>))> {};
 
   using entry = File;
   using ignored = WS;
   using hidden = list<CONTINUATION, LINE_COMMENT>;
 };
 
-} // namespace matlab
+}  // namespace matlab

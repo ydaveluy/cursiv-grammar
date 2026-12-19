@@ -8,8 +8,7 @@
 
 namespace pii {
 
-struct PiiSharedServices : PiiSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct PiiSharedServices : PiiSharedCoreServices, cursiv::SharedLspServices {};
 
 struct PiiServices final
     : cursiv::LspServicesFor<PiiCoreServices, PiiSharedServices> {

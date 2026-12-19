@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "lark/CoreServices.hpp"
-#include "lark/validation/LarkValidator.hpp"
 #include "lark/generated/Lark/Module.hpp"
+#include "lark/validation/LarkValidator.hpp"
 
 namespace lark {
 

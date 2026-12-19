@@ -8,8 +8,7 @@
 
 namespace edn {
 
-struct EdnSharedServices : EdnSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct EdnSharedServices : EdnSharedCoreServices, cursiv::SharedLspServices {};
 
 struct EdnServices final
     : cursiv::LspServicesFor<EdnCoreServices, EdnSharedServices> {

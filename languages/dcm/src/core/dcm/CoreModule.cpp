@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "dcm/CoreServices.hpp"
-#include "dcm/validation/DcmValidator.hpp"
 #include "dcm/generated/Dcm/Module.hpp"
+#include "dcm/validation/DcmValidator.hpp"
 
 namespace dcm {
 

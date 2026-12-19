@@ -117,7 +117,7 @@ struct TypeArgType : cursiv::Extends<TypeArg> {
 struct WildcardTypeArg : cursiv::Extends<TypeArg> {
   vector<Annotation*> annotations;
   boolean superBound;  // true: `? super T`; false: `? extends T`
-  TypeRef* bound;       // null: unbounded `?`
+  TypeRef* bound;      // null: unbounded `?`
 };
 
 // One dotted segment of a class/interface type, nesting outward:
@@ -207,14 +207,15 @@ struct CallExpr : cursiv::Extends<Expr> {
 
 struct MemberExpr : cursiv::Extends<Expr> {
   Expr* object;
-  vector<TypeArg*> typeArguments;  // explicit generic invocation: `obj.<T>method(...)`
+  vector<TypeArg*>
+      typeArguments;  // explicit generic invocation: `obj.<T>method(...)`
   string_view field;
 };
 
 struct MethodRefExpr : cursiv::Extends<Expr> {
   Expr* target;         // set for an ordinary expression target
-  TypeRef* typeTarget; // set instead for a bare type: `int[]::new`,
-                       // `List<String>::new`
+  TypeRef* typeTarget;  // set instead for a bare type: `int[]::new`,
+                        // `List<String>::new`
   vector<TypeArg*> typeArguments;
   string_view name;  // "new" for a constructor reference
 };
@@ -254,12 +255,12 @@ struct NewObjectExpr : cursiv::Extends<Expr> {
 };
 
 struct ArrayDimension : cursiv::Extends<cursiv::AstNode> {
-  Expr *value;
+  Expr* value;
 };
 
 struct NewArrayExpr : cursiv::Extends<Expr> {
   TypeRef* elementType;
-  vector<ArrayDimension *> dimensions;
+  vector<ArrayDimension*> dimensions;
   ArrayInit* init;
 };
 
@@ -272,7 +273,7 @@ struct BinaryExpr : cursiv::Extends<Expr> {
 struct InstanceOfExpr : cursiv::Extends<Expr> {
   Expr* value;
   TypeRef* type;     // set for a plain type test
-  Pattern* pattern;   // set instead for a pattern test
+  Pattern* pattern;  // set instead for a pattern test
 };
 
 struct TernaryExpr : cursiv::Extends<Expr> {
@@ -356,7 +357,7 @@ struct Param : cursiv::Extends<cursiv::AstNode> {
   boolean varargs;
   boolean isReceiver;  // explicit `this` parameter, e.g. `Outer.this`
   string_view name;    // parameter name, or the receiver's qualifier
-  uint8 extraDims;      // legacy trailing `[]` after the name: `int f(int a[])`
+  uint8 extraDims;     // legacy trailing `[]` after the name: `int f(int a[])`
 };
 
 // A class/interface/record/aspect body member, a block item, or a
@@ -618,13 +619,13 @@ struct ParenTypePattern : cursiv::Extends<TypePattern> {
 
 struct SimpleTypePattern : cursiv::Extends<TypePattern> {
   string_view name;  // the dotted/wildcarded name, e.g. "com.foo..*"
-  boolean plus;        // trailing `+` (the type and its subtypes)
+  boolean plus;      // trailing `+` (the type and its subtypes)
   uint8 arrayDims;
 };
 
 struct AnnotationPatternClause : cursiv::Extends<cursiv::AstNode> {
   boolean negated;
-  string_view type;    // a dotted annotation type name
+  string_view type;       // a dotted annotation type name
   TypePattern* typeExpr;  // set instead for the `(typePattern)` form
 };
 
@@ -639,14 +640,14 @@ struct FieldPattern : cursiv::Extends<cursiv::AstNode> {
   TypePattern* type;
   TypePattern* declaringType;
   string_view dotOrDotDot;  // "." | ".." | "", set only with declaringType
-  string_view name;          // the wildcarded field name pattern
+  string_view name;         // the wildcarded field name pattern
 };
 
 struct FormalsItem : cursiv::Extends<cursiv::AstNode> {
   boolean dotdot;  // a bare `..` standing for any remaining arguments
   vector<AnnotationPatternClause*> annotations;
   TypePattern* type;  // null when dotdot
-  boolean varargs;      // trailing `...` on the last parameter
+  boolean varargs;    // trailing `...` on the last parameter
 };
 
 struct MethodPattern : cursiv::Extends<cursiv::AstNode> {
@@ -732,7 +733,7 @@ struct BindingPointcut : cursiv::Extends<PointcutExpr> {
 };
 
 struct ArgPattern : cursiv::Extends<cursiv::AstNode> {
-  TypeRef* type;          // set unless wildcard is
+  TypeRef* type;         // set unless wildcard is
   string_view wildcard;  // "*" | ".." | "", set instead of type
 };
 
@@ -883,8 +884,8 @@ struct LabeledStmt : cursiv::Extends<Stmt> {
 struct SwitchLabel : cursiv::Extends<cursiv::AstNode> {};
 
 struct CaseLabel : cursiv::Extends<SwitchLabel> {
-  Expr* constant;         // a constant-expression case
-  TypeRef* patternType;    // an old-style type-pattern case: `case String s:`
+  Expr* constant;        // a constant-expression case
+  TypeRef* patternType;  // an old-style type-pattern case: `case String s:`
   string_view patternName;
 };
 

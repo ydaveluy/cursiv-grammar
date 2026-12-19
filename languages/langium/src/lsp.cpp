@@ -5,7 +5,6 @@
 #include "langium/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      langium::LangiumSharedServices>(
+  return cursiv::runLanguageServerMain<langium::LangiumSharedServices>(
       argc, argv, "langium-lsp", &langium::register_lsp_services);
 }

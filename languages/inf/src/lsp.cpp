@@ -5,7 +5,6 @@
 #include "inf/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      inf::InfSharedServices>(
+  return cursiv::runLanguageServerMain<inf::InfSharedServices>(
       argc, argv, "inf-lsp", &inf::register_lsp_services);
 }

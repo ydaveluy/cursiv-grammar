@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdio>
 #include <string>
+
 #include "cursiv/ValidationHelper.hpp"
 #include "hypertalk/CoreServices.hpp"
 #include "hypertalk/ast.hpp"
@@ -36,26 +37,37 @@ inline bool run(const hypertalk::HypertalkCoreServices& services) {
       "  show all cards\n"
       "  go next\n"
       "end native\n";
-  const auto result = services.parser->parse(source);
-  if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty() || !result.value) {
-    std::fprintf(stderr, "hypertalk native: clean native script expected\n"); return false;
+  const auto result = services.parser->parse(source, cursiv::kNoCancel);
+  if (!result.accepted || result.cst().recovered() ||
+      !result.diagnostics.empty() || !result.value) {
+    std::fprintf(stderr, "hypertalk native: clean native script expected\n");
+    return false;
   }
-  bool defaultTicks=false, explicitTicks=false, send=false, read=false, push=false;
-  bool trueValue=false, falseValue=false, date=false, time=false, longDate=false, englishDate=false;
-  bool password=false, fileAnswer=false, programAnswer=false, visual=false, messages=false, errors=false;
-  bool doLanguage=false, modem=false, menu=false, pop=false, printing=false, showAt=false, allCards=false, go=false;
+  bool defaultTicks = false, explicitTicks = false, send = false, read = false,
+       push = false;
+  bool trueValue = false, falseValue = false, date = false, time = false,
+       longDate = false, englishDate = false;
+  bool password = false, fileAnswer = false, programAnswer = false,
+       visual = false, messages = false, errors = false;
+  bool doLanguage = false, modem = false, menu = false, pop = false,
+       printing = false, showAt = false, allCards = false, go = false;
   for (const auto* node : result.nodes()) {
     if (const auto* wait = cursiv::ast_cast<hypertalk::ast::WaitCmd>(node)) {
-      const auto* amount = cursiv::ast_cast<hypertalk::ast::NumberLit>(wait->amount);
+      const auto* amount =
+          cursiv::ast_cast<hypertalk::ast::NumberLit>(wait->amount);
       defaultTicks |= amount && amount->value == 7 && !wait->unit;
-      explicitTicks |= amount && amount->value == 8 && wait->unit == hypertalk::ast::TimeUnitKind::Ticks;
+      explicitTicks |= amount && amount->value == 8 &&
+                       wait->unit == hypertalk::ast::TimeUnitKind::Ticks;
     }
     if (const auto* command = cursiv::ast_cast<hypertalk::ast::SendCmd>(node))
       send |= command->message.size() == 1 && !command->target;
-    if (const auto* command = cursiv::ast_cast<hypertalk::ast::ReadFileCmd>(node))
-      read |= command->file && command->atExpr && command->untilExpr && !command->forExpr;
+    if (const auto* command =
+            cursiv::ast_cast<hypertalk::ast::ReadFileCmd>(node))
+      read |= command->file && command->atExpr && command->untilExpr &&
+              !command->forExpr;
     if (const auto* command = cursiv::ast_cast<hypertalk::ast::PushCmd>(node)) {
-      const auto* card = cursiv::ast_cast<hypertalk::ast::CardPartRef>(command->value);
+      const auto* card =
+          cursiv::ast_cast<hypertalk::ast::CardPartRef>(command->value);
       push |= card && card->expr;
     }
     if (const auto* value = cursiv::ast_cast<hypertalk::ast::NamedLit>(node)) {
@@ -66,47 +78,69 @@ inline bool run(const hypertalk::HypertalkCoreServices& services) {
       date |= call->name == "date" && call->args.empty();
       time |= call->name == "time" && call->args.empty();
     }
-    if (const auto* format = cursiv::ast_cast<hypertalk::ast::ConversionFormat>(node)) {
+    if (const auto* format =
+            cursiv::ast_cast<hypertalk::ast::ConversionFormat>(node)) {
       longDate |= format->length == hypertalk::ast::Length::Long;
       englishDate |= format->length == hypertalk::ast::Length::English;
     }
     if (const auto* command = cursiv::ast_cast<hypertalk::ast::AskCmd>(node))
       password |= command->password && command->clear && command->defaultAnswer;
-    if (const auto* command = cursiv::ast_cast<hypertalk::ast::AnswerCmd>(node)) {
+    if (const auto* command =
+            cursiv::ast_cast<hypertalk::ast::AnswerCmd>(node)) {
       fileAnswer |= command->file && command->type;
       programAnswer |= command->program && command->type;
     }
-    if (const auto* command = cursiv::ast_cast<hypertalk::ast::ScreenLockCmd>(node)) {
-      visual |= !command->lock && command->target == hypertalk::ast::LockTarget::Screen && command->visualEffect;
-      messages |= command->lock && command->target == hypertalk::ast::LockTarget::Messages;
-      errors |= !command->lock && command->target == hypertalk::ast::LockTarget::ErrorDialogs;
+    if (const auto* command =
+            cursiv::ast_cast<hypertalk::ast::ScreenLockCmd>(node)) {
+      visual |= !command->lock &&
+                command->target == hypertalk::ast::LockTarget::Screen &&
+                command->visualEffect;
+      messages |= command->lock &&
+                  command->target == hypertalk::ast::LockTarget::Messages;
+      errors |= !command->lock &&
+                command->target == hypertalk::ast::LockTarget::ErrorDialogs;
     }
-    if (const auto* command = cursiv::ast_cast<hypertalk::ast::SimpleExprCmd>(node)) {
-      doLanguage |= command->verb == hypertalk::ast::CmdVerb::Do && command->language;
-      modem |= command->verb == hypertalk::ast::CmdVerb::Dial && command->withModem && command->modemCommands;
-      menu |= command->verb == hypertalk::ast::CmdVerb::Domenu && command->menuName &&
-              command->withoutDialog && command->withKeys.size() == 1;
+    if (const auto* command =
+            cursiv::ast_cast<hypertalk::ast::SimpleExprCmd>(node)) {
+      doLanguage |=
+          command->verb == hypertalk::ast::CmdVerb::Do && command->language;
+      modem |= command->verb == hypertalk::ast::CmdVerb::Dial &&
+               command->withModem && command->modemCommands;
+      menu |= command->verb == hypertalk::ast::CmdVerb::Domenu &&
+              command->menuName && command->withoutDialog &&
+              command->withKeys.size() == 1;
     }
-    if (const auto* command = cursiv::ast_cast<hypertalk::ast::PopCardCmd>(node))
-      pop |= command->prep == hypertalk::ast::Preposition::Into && command->target;
-    if (const auto* command = cursiv::ast_cast<hypertalk::ast::ResetCmd>(node)) printing |= command->printing;
-    if (const auto* command = cursiv::ast_cast<hypertalk::ast::ShowHideCmd>(node)) {
+    if (const auto* command =
+            cursiv::ast_cast<hypertalk::ast::PopCardCmd>(node))
+      pop |=
+          command->prep == hypertalk::ast::Preposition::Into && command->target;
+    if (const auto* command = cursiv::ast_cast<hypertalk::ast::ResetCmd>(node))
+      printing |= command->printing;
+    if (const auto* command =
+            cursiv::ast_cast<hypertalk::ast::ShowHideCmd>(node)) {
       showAt |= command->show && command->target && command->at.size() == 2;
       allCards |= command->show && command->allCards;
     }
     if (const auto* command = cursiv::ast_cast<hypertalk::ast::GoCmd>(node)) {
-      const auto* destination = cursiv::ast_cast<hypertalk::ast::CardPartRef>(command->destination);
-      go |= destination && destination->position == hypertalk::ast::Position::Next;
+      const auto* destination =
+          cursiv::ast_cast<hypertalk::ast::CardPartRef>(command->destination);
+      go |= destination &&
+            destination->position == hypertalk::ast::Position::Next;
     }
   }
-  const bool ok = defaultTicks && explicitTicks && send && read && push && trueValue && falseValue &&
-                  date && time && longDate && englishDate && password && fileAnswer && programAnswer &&
-                  visual && messages && errors && doLanguage && modem && menu && pop && printing &&
-                  showAt && allCards && go;
-  if (!ok) std::fprintf(stderr, "hypertalk native: command/constant/format fields were lost\n");
-  for (const char* invalid : {"lock screen with dissolve\n", "hide all cards\n"})
-    if (cursiv::test::validationHelper(services, std::string(invalid)).diagnostics.size() != 1)
+  const bool ok = defaultTicks && explicitTicks && send && read && push &&
+                  trueValue && falseValue && date && time && longDate &&
+                  englishDate && password && fileAnswer && programAnswer &&
+                  visual && messages && errors && doLanguage && modem && menu &&
+                  pop && printing && showAt && allCards && go;
+  if (!ok)
+    std::fprintf(
+        stderr, "hypertalk native: command/constant/format fields were lost\n");
+  for (const char* invalid :
+       {"lock screen with dissolve\n", "hide all cards\n"})
+    if (cursiv::test::validationHelper(services, std::string(invalid))
+            .diagnostics.size() != 1)
       return false;
   return ok;
 }
-} // namespace hypertalk_native_followup
+}  // namespace hypertalk_native_followup

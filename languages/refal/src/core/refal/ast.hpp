@@ -61,7 +61,7 @@ struct Sentence : cursiv::Extends<cursiv::AstNode> {
   vector<Term*> pattern;  // the left side
   vector<Condition*> conditions;
   vector<Term*> result;  // set when the sentence closes with '='
-  BlockEnding* ending;    // set when it closes with a nested block instead
+  BlockEnding* ending;   // set when it closes with a nested block instead
 };
 
 struct FunctionDef : cursiv::Extends<Definition> {

@@ -50,9 +50,8 @@ struct InterpretedText : cursiv::Extends<cursiv::AstNode> {
 
 // Namespace scope, so the AstNode vocabulary (`string_view`...) is out of
 // reach here and the std spelling is the only one.
-using Span = std::variant<std::string, Emphasis*, Strong*, Literal*,
-                           Reference*, HyperlinkTarget*, Hyperlink*,
-                           InterpretedText*>;
+using Span = std::variant<std::string, Emphasis*, Strong*, Literal*, Reference*,
+                          HyperlinkTarget*, Hyperlink*, InterpretedText*>;
 
 struct Paragraph : cursiv::Extends<cursiv::AstNode> {
   vector<Span> spans;
@@ -98,9 +97,9 @@ struct FieldList;
 struct Transition : cursiv::Extends<cursiv::AstNode> {};
 
 using SectionElement =
-    std::variant<ExplicitTarget*, Directive*, Comment*, BulletItem*, EnumItem*, LineBlock*,
-                 Paragraph*, Transition*, BlockQuote*, DefinitionItem*,
-                 DoctestBlock*, FieldList*>;
+    std::variant<ExplicitTarget*, Directive*, Comment*, BulletItem*, EnumItem*,
+                 LineBlock*, Paragraph*, Transition*, BlockQuote*,
+                 DefinitionItem*, DoctestBlock*, FieldList*>;
 
 // Keep the field name's source spelling, including escapes/inline markup.
 // Bibliographic transforms and name interpretation belong to consumers.
@@ -151,9 +150,10 @@ struct Section : cursiv::Extends<cursiv::AstNode> {
   string_view underline;
 };
 
-using Block = std::variant<Section*, ExplicitTarget*, Directive*, Comment*, BulletItem*,
-                           EnumItem*, LineBlock*, Paragraph*, Transition*,
-                           BlockQuote*, DefinitionItem*, DoctestBlock*, FieldList*>;
+using Block =
+    std::variant<Section*, ExplicitTarget*, Directive*, Comment*, BulletItem*,
+                 EnumItem*, LineBlock*, Paragraph*, Transition*, BlockQuote*,
+                 DefinitionItem*, DoctestBlock*, FieldList*>;
 
 struct Document : cursiv::Extends<cursiv::AstNode> {
   vector<Block> blocks;
@@ -164,7 +164,7 @@ struct Document : cursiv::Extends<cursiv::AstNode> {
 // separate pass. Grouping never recurses: a further heading found while
 // scanning ends it, and belongs to the next call, for its own title.
 inline std::vector<SectionElement> section_body(const Document& doc,
-                                                 const Section* section) {
+                                                const Section* section) {
   std::vector<SectionElement> body;
   bool inside = false;
   for (const Block& block : doc.blocks) {

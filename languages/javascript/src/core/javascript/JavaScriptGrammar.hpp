@@ -4,13 +4,14 @@
 #include <string_view>
 
 #include "cursiv/grammar/GrammarSpec.hpp"
-#include "javascript/ast.hpp"
 #include "javascript/IdentifierValue.hpp"
 #include "javascript/TemplateValue.hpp"
+#include "javascript/ast.hpp"
 
 namespace javascript {
 
-template <bool Yield> struct FunctionBody;
+template <bool Yield>
+struct FunctionBody;
 struct OrdinaryAssignment;
 struct FormalParameter;
 
@@ -26,18 +27,21 @@ struct JavaScriptCommon : cursiv::GrammarSpec {
   };
   struct SL_COMMENT : terminal<lit<"//"> + many(~LineTerminator)> {};
   struct ML_COMMENT : terminal<through(lit<"/*">, lit<"*/">)> {};
-  struct HTML_COMMENT
-      : terminal<lit<"<!--"> + many(~LineTerminator)> {};
+  struct HTML_COMMENT : terminal<lit<"<!--"> + many(~LineTerminator)> {};
   struct HTML_CLOSE_INITIAL : terminal<lit<"-->"> + many(~LineTerminator)> {};
-  struct HTML_CLOSE_LINE : terminal<(eol | cr<R"(\u2028\u2029)">) +
-      many(cr<R"( \t\v\f\uFEFF)"> | uc::Zs) + lit<"-->"> + many(~LineTerminator)> {};
+  struct HTML_CLOSE_LINE : terminal<(eol | cr<R"(\u2028\u2029)">)+many(
+                                        cr<R"( \t\v\f\uFEFF)"> | uc::Zs) +
+                                    lit<"-->"> + many(~LineTerminator)> {};
   struct HASHBANG : terminal<lit<"#!"> + many(~LineTerminator)> {};
   // Keep this restricted two-word prefix indivisible. It must not compete
   // with the identifier statement `async` at an ASI boundary before function.
-  static constexpr auto NoLineComment = lit<"/*"> +
-      many(cr<R"(^*\r\n\u2028\u2029)"> | lit<"*", !lit<"/">>) + lit<"*/">;
-  struct ASYNC_FUNCTION : terminal<kw<"async"> +
-      many(cr<R"( \t\v\f\uFEFF)"> | uc::Zs | NoLineComment) + kw<"function">> {};
+  static constexpr auto NoLineComment =
+      lit<"/*"> + many(cr<R"(^*\r\n\u2028\u2029)"> | lit<"*", !lit<"/">>) +
+      lit<"*/">;
+  struct ASYNC_FUNCTION
+      : terminal<kw<"async"> +
+                 many(cr<R"( \t\v\f\uFEFF)"> | uc::Zs | NoLineComment) +
+                 kw<"function">> {};
 
   static constexpr auto IdEscape =
       lit<"\\u"> + (repeat<4>(cr<"0-9a-fA-F">) |
@@ -58,15 +62,16 @@ struct JavaScriptCommon : cursiv::GrammarSpec {
       kw<"while"> | kw<"debugger"> | kw<"function"> | kw<"this"> | kw<"with"> |
       kw<"default"> | kw<"if"> | kw<"throw"> | kw<"delete"> | kw<"in"> |
       kw<"try"> | kw<"class"> | kw<"enum"> | kw<"extends"> | kw<"super"> |
-      kw<"const"> | kw<"export"> | kw<"import"> | kw<"null"> |
-      kw<"true"> | kw<"false">;
+      kw<"const"> | kw<"export"> | kw<"import"> | kw<"null"> | kw<"true"> |
+      kw<"false">;
   static constexpr auto StrictReserved = HardReserved | kw<"await">;
   // Soft keywords can name identifiers. The expression grammar selects yield by
   // function context, and the validator checks strict and module bindings.
   static constexpr auto SoftReserved =
-      kw<"async"> | kw<"as"> | kw<"from"> | kw<"yield"> | kw<"of"> | kw<"target"> | kw<"meta"> |
-      kw<"static"> | kw<"let"> | kw<"implements"> | kw<"private"> |
-      kw<"public"> | kw<"interface"> | kw<"package"> | kw<"protected">;
+      kw<"async"> | kw<"as"> | kw<"from"> | kw<"yield"> | kw<"of"> |
+      kw<"target"> | kw<"meta"> | kw<"static"> | kw<"let"> | kw<"implements"> |
+      kw<"private"> | kw<"public"> | kw<"interface"> | kw<"package"> |
+      kw<"protected">;
   static constexpr auto AllKeywords = StrictReserved | SoftReserved;
 
   // `get`/`set` are never reserved: they lex as a plain identifier, and only
@@ -79,14 +84,19 @@ struct JavaScriptCommon : cursiv::GrammarSpec {
   struct StaticKwTerm : terminal<kw<"static">> {};
 
   struct PlainId : terminal<as<decode_identifier>(!HardReserved + IdChars)> {};
-  struct Ident : rule<assign<&ast::Ident::name>(ref<PlainId> | SoftReserved | kw<"await">)> {};
+  struct Ident : rule<assign<&ast::Ident::name>(ref<PlainId> | SoftReserved |
+                                                kw<"await">)> {};
   // The same contextual keyword token must be viable for a label as for an
   // expression. Reserved-name checks still apply in strict/async/module code.
-  struct LabelIdentifier : rule<as<std::string_view>(ref<PlainId> | SoftReserved | kw<"await">)> {};
+  struct LabelIdentifier
+      : rule<as<std::string_view>(ref<PlainId> | SoftReserved | kw<"await">)> {
+  };
   // Any word, keywords included: `.foo` and `.#foo` both take one -- `assign`
   // reads one part, so the optional `#` is folded into the terminal itself.
-  struct PrivateOrName : terminal<as<decode_identifier>(option(lit<"#">) + IdChars)> {};
-  struct PrivateIdentifier : terminal<as<decode_identifier>(lit<"#"> + IdChars)> {};
+  struct PrivateOrName
+      : terminal<as<decode_identifier>(option(lit<"#">) + IdChars)> {};
+  struct PrivateIdentifier
+      : terminal<as<decode_identifier>(lit<"#"> + IdChars)> {};
   // `AllKeywords` stands beside `PrivateOrName` and not only inside it:
   // offered as the sole candidate, a general terminal loses a keyword-shaped
   // word to the specific keyword token at an ambiguous state; offered next
@@ -105,21 +115,21 @@ struct JavaScriptCommon : cursiv::GrammarSpec {
   static constexpr auto OctRest = many(option(lit<"_">) + cr<"0-7">);
   static constexpr auto BinRest = many(option(lit<"_">) + cr<"01">);
   static constexpr auto DecInt = lit<"0"> | (cr<"1-9"> + DecRest);
-  static constexpr auto NonOctalDecimal = lit<"0"> + many(cr<"0-7">) + cr<"89"> + many(d);
+  static constexpr auto NonOctalDecimal =
+      lit<"0"> + many(cr<"0-7">) + cr<"89"> + many(d);
   static constexpr auto DecimalInt = DecInt | NonOctalDecimal;
   static constexpr auto Exponent =
       cr<"eE"> + option(cr<"+-">) + cr<"0-9"> + DecRest;
 
-  struct NUMBER
-      : terminal<(DecimalInt + lit<"."> + option(cr<"0-9"> + DecRest) +
-                  option(Exponent)) |
-                 (lit<"."> + cr<"0-9"> + DecRest + option(Exponent)) |
-                 (DecimalInt + option(Exponent)) |
-                 (lit<"0"> + cr<"xX"> + cr<"0-9a-fA-F"> + HexRest) |
-                 (lit<"0"> + cr<"oO"> + cr<"0-7"> + OctRest) |
-                 (lit<"0"> + cr<"bB"> + cr<"01"> + BinRest) |
-                 // Legacy octal: accepted unconditionally.
-                 (lit<"0"> + some(cr<"0-7">))> {};
+  struct NUMBER : terminal<(DecimalInt + lit<"."> +
+                            option(cr<"0-9"> + DecRest) + option(Exponent)) |
+                           (lit<"."> + cr<"0-9"> + DecRest + option(Exponent)) |
+                           (DecimalInt + option(Exponent)) |
+                           (lit<"0"> + cr<"xX"> + cr<"0-9a-fA-F"> + HexRest) |
+                           (lit<"0"> + cr<"oO"> + cr<"0-7"> + OctRest) |
+                           (lit<"0"> + cr<"bB"> + cr<"01"> + BinRest) |
+                           // Legacy octal: accepted unconditionally.
+                           (lit<"0"> + some(cr<"0-7">))> {};
 
   struct BIGINT
       : terminal<((lit<"0"> + cr<"xX"> + cr<"0-9a-fA-F"> + HexRest) |
@@ -136,12 +146,14 @@ struct JavaScriptCommon : cursiv::GrammarSpec {
 
   static constexpr auto RegexBackslash = lit<"\\"> + ~LineTerminator;
   static constexpr auto RegexClass =
-      lit<"["> + many(RegexBackslash | ~(LineTerminator | cr<R"(\\])">)) + lit<"]">;
-  struct REGEX
-      : terminal<lit<"/"> +
-                 (RegexBackslash | RegexClass | ~(LineTerminator | cr<R"(*\\/[)">))+many(
-                     RegexBackslash | RegexClass | ~(LineTerminator | cr<R"(\\/[)">)) +
-                 lit<"/"> + many(cr<"a-zA-Z">)> {};
+      lit<"["> + many(RegexBackslash | ~(LineTerminator | cr<R"(\\])">)) +
+      lit<"]">;
+  struct REGEX : terminal<lit<"/"> +
+                          (RegexBackslash | RegexClass |
+                           ~(LineTerminator | cr<R"(*\\/[)">)) +
+                          many(RegexBackslash | RegexClass |
+                               ~(LineTerminator | cr<R"(\\/[)">)) +
+                          lit<"/"> + many(cr<"a-zA-Z">)> {};
 
   // Template text, fused to the delimiters around it, as the specification's
   // lexical grammar reads it: a terminal may not match empty, and a skip()
@@ -165,11 +177,14 @@ struct JavaScriptCommon : cursiv::GrammarSpec {
   struct NewTargetExpr_
       : rule<create<ast::NewTargetExpr>(
             kw<"new"> + lit<"."> +
-            assign<&ast::NewTargetExpr::property>(create<ast::Ident>(assign<&ast::Ident::name>(kw<"target">))))> {};
+            assign<&ast::NewTargetExpr::property>(
+                create<ast::Ident>(assign<&ast::Ident::name>(kw<"target">))))> {
+  };
   struct ImportMetaExpr_
       : rule<create<ast::ImportMetaExpr>(
             kw<"import"> + lit<"."> +
-            assign<&ast::ImportMetaExpr::property>(create<ast::Ident>(assign<&ast::Ident::name>(kw<"meta">))))> {};
+            assign<&ast::ImportMetaExpr::property>(
+                create<ast::Ident>(assign<&ast::Ident::name>(kw<"meta">))))> {};
   struct NullLit_ : rule<create<ast::NullLit>(kw<"null">)> {};
   struct BOOL_TOK : terminal<as<bool>(kw<"true"> | kw<"false">)> {};
   struct BoolLit_ : rule<assign<&ast::BoolLit::value>(ref<BOOL_TOK>)> {};
@@ -183,13 +198,16 @@ struct JavaScriptCommon : cursiv::GrammarSpec {
 
   static constexpr auto PowerOp = lit<"**", !cr<"=">>;
 
-  static constexpr auto RelationalOp = lit<"<="> | lit<">="> | lit<"<", !cr<"=<">> |
-      lit<">", !cr<"=>">> | kw<"instanceof"> | kw<"in">;
+  static constexpr auto RelationalOp =
+      lit<"<="> | lit<">="> | lit<"<", !cr<"=<">> | lit<">", !cr<"=>">> |
+      kw<"instanceof"> | kw<"in">;
 
-  // Methods mark the opening parenthesis before reading the same parameter tail.
+  // Methods mark the opening parenthesis before reading the same parameter
+  // tail.
   template <auto Ptr>
   static constexpr auto ParamTailFor =
-      option(some(append<Ptr>(ref<FormalParameter>), lit<",">) + option(lit<",">)) +
+      option(some(append<Ptr>(ref<FormalParameter>), lit<",">) +
+             option(lit<",">)) +
       lit<")">;
   template <auto Ptr>
   static constexpr auto ParamListFor = lit<"("> + ParamTailFor<Ptr>;
@@ -201,8 +219,10 @@ struct JavaScriptCommon : cursiv::GrammarSpec {
       assign<&ast::FunctionExpr::body>(ref<FunctionBody<Generator>>);
   struct FunctionExpr_
       : rule<create<ast::FunctionExpr>(
-            (flag<&ast::FunctionExpr::isAsync>(ref<ASYNC_FUNCTION>) | kw<"function">) +
-            ((flag<&ast::FunctionExpr::isGenerator>(lit<"*">) + FunctionExprTail<true>) | FunctionExprTail<false>))> {};
+            (flag<&ast::FunctionExpr::isAsync>(ref<ASYNC_FUNCTION>) |
+             kw<"function">)+((flag<&ast::FunctionExpr::isGenerator>(lit<"*">) +
+                               FunctionExprTail<true>) |
+                              FunctionExprTail<false>))> {};
 
   // `get`/`set` are keys too, through their own terminal (declared above,
   // shared with the accessor introducer below): one token, and what follows
@@ -214,9 +234,9 @@ struct JavaScriptCommon : cursiv::GrammarSpec {
   static constexpr auto PropKey = ref<PropKeyIdent> | ref<StringLiteral> |
                                   ref<NumberLit_> | ref<BigIntLit_>;
 
-  struct AccessorBody
-      : rule<create<ast::FunctionExpr>(
-            ParamList + assign<&ast::FunctionExpr::body>(ref<FunctionBody<false>>))> {};
+  struct AccessorBody : rule<create<ast::FunctionExpr>(
+                            ParamList + assign<&ast::FunctionExpr::body>(
+                                            ref<FunctionBody<false>>))> {};
   template <bool Generator>
   struct MethodBodyTail
       : rule<create<ast::FunctionExpr>(
@@ -229,23 +249,30 @@ struct JavaScriptCommon : cursiv::GrammarSpec {
   // there.
   struct ClassMemberKeyIdent
       : rule<create<ast::Ident>(
-                 assign<&ast::Ident::name>(ref<PrivateOrName>)) //
+                 assign<&ast::Ident::name>(ref<PrivateOrName>))  //
              | (create<ast::Ident>(assign<&ast::Ident::name>(
                     ref<GetKwTerm> | ref<SetKwTerm> | ref<StaticKwTerm> |
                     kw<"async">)) +
                 (&(lit<"("> | lit<"="> | lit<";"> | lit<"}">) | LineBreak))> {};
 
   template <bool Generator, auto Name>
-  static constexpr auto FunctionDeclarationTail = Name + ParamListFor<&ast::FunctionDecl::params> +
+  static constexpr auto FunctionDeclarationTail =
+      Name + ParamListFor<&ast::FunctionDecl::params> +
       assign<&ast::FunctionDecl::body>(ref<FunctionBody<Generator>>);
   template <auto Name>
   static constexpr auto FunctionDeclarationBody =
-      (flag<&ast::FunctionDecl::isAsync>(ref<ASYNC_FUNCTION>) | kw<"function">) +
-      ((flag<&ast::FunctionDecl::isGenerator>(lit<"*">) + FunctionDeclarationTail<true, Name>) |
-       FunctionDeclarationTail<false, Name>);
-  static constexpr auto DeclaredName = assign<&ast::FunctionDecl::name>(ref<RawId>);
-  struct FunctionDeclaration : rule<create<ast::FunctionDecl>(FunctionDeclarationBody<DeclaredName>)> {};
-  struct DefaultFunctionDeclaration : rule<create<ast::FunctionDecl>(FunctionDeclarationBody<option(DeclaredName)>)> {};
+      (flag<&ast::FunctionDecl::isAsync>(ref<ASYNC_FUNCTION>) |
+       kw<"function">)+((flag<&ast::FunctionDecl::isGenerator>(lit<"*">) +
+                         FunctionDeclarationTail<true, Name>) |
+                        FunctionDeclarationTail<false, Name>);
+  static constexpr auto DeclaredName =
+      assign<&ast::FunctionDecl::name>(ref<RawId>);
+  struct FunctionDeclaration
+      : rule<create<ast::FunctionDecl>(FunctionDeclarationBody<DeclaredName>)> {
+  };
+  struct DefaultFunctionDeclaration
+      : rule<create<ast::FunctionDecl>(
+            FunctionDeclarationBody<option(DeclaredName)>)> {};
 
   static constexpr auto VarKind = kw<"var"> | kw<"let"> | kw<"const">;
 
@@ -261,14 +288,16 @@ struct JavaScriptCommon : cursiv::GrammarSpec {
   struct BreakStatement
       : rule<create<ast::BreakStmt>(
             kw<"break"> +
-            option(!LineBreak + assign<&ast::BreakStmt::label>(ref<LabelIdentifier>)) +
+            option(!LineBreak +
+                   assign<&ast::BreakStmt::label>(ref<LabelIdentifier>)) +
             Eos)> {};
 
   struct DebuggerStatement
       : rule<create<ast::DebuggerStmt>(kw<"debugger"> + Eos)> {};
 
   // -- Modules ----
-  struct ModuleExportName : rule<as<std::string_view>(ref<RawId> | AllKeywords | ref<STRING>)> {};
+  struct ModuleExportName
+      : rule<as<std::string_view>(ref<RawId> | AllKeywords | ref<STRING>)> {};
 
   struct ImportSpecifier
       : rule<create<ast::ImportSpecifier>(
@@ -279,8 +308,8 @@ struct JavaScriptCommon : cursiv::GrammarSpec {
   static constexpr auto ImportNamedList =
       lit<"{"> +
       option(append<&ast::ImportStmt::specifiers>(ref<ImportSpecifier>) +
-             many(lit<","> + append<&ast::ImportStmt::specifiers>(
-                                 ref<ImportSpecifier>)) +
+             many(lit<","> +
+                  append<&ast::ImportStmt::specifiers>(ref<ImportSpecifier>)) +
              option(lit<",">)) +
       lit<"}">;
 
@@ -288,8 +317,8 @@ struct JavaScriptCommon : cursiv::GrammarSpec {
   // (a plain identifier, no "as") rather than needing one of its own.
   struct ImportNamespace
       : rule<create<ast::ImportSpecifier>(
-            (flag<&ast::ImportSpecifier::isNamespace>(lit<"*">) +
-             kw<"as"> + assign<&ast::ImportSpecifier::local>(ref<RawId>)) //
+            (flag<&ast::ImportSpecifier::isNamespace>(lit<"*">) + kw<"as"> +
+             assign<&ast::ImportSpecifier::local>(ref<RawId>))  //
             | assign<&ast::ImportSpecifier::local>(ref<RawId>))> {};
 
   // `imported` stays empty: that (with `isNamespace` false) is what marks a
@@ -310,13 +339,12 @@ struct JavaScriptCommon : cursiv::GrammarSpec {
   struct ImportStatement
       : rule<create<ast::ImportStmt>(
             kw<"import"> +
-            ((option(
-                  append<&ast::ImportStmt::specifiers>(ref<ImportDefault>) +
-                  lit<",">) +
-              (append<&ast::ImportStmt::specifiers>(ref<ImportNamespace>) //
+            ((option(append<&ast::ImportStmt::specifiers>(ref<ImportDefault>) +
+                     lit<",">) +
+              (append<&ast::ImportStmt::specifiers>(ref<ImportNamespace>)  //
                | ImportNamedList) +
               kw<"from"> + assign<&ast::ImportStmt::source>(ref<STRING>) +
-              ImportAttributes<&ast::ImportStmt::attributes> + Eos) //
+              ImportAttributes<&ast::ImportStmt::attributes> + Eos)  //
              | (assign<&ast::ImportStmt::source>(ref<STRING>) +
                 ImportAttributes<&ast::ImportStmt::attributes> + Eos)))> {};
 
@@ -329,22 +357,24 @@ struct JavaScriptCommon : cursiv::GrammarSpec {
   static constexpr auto ExportNamedList =
       lit<"{"> +
       option(append<&ast::ExportStmt::specifiers>(ref<ExportSpecifier>) +
-             many(lit<","> + append<&ast::ExportStmt::specifiers>(
-                                 ref<ExportSpecifier>)) +
+             many(lit<","> +
+                  append<&ast::ExportStmt::specifiers>(ref<ExportSpecifier>)) +
              option(lit<",">)) +
       lit<"}">;
 
   struct ExportStarSpecifier
       : rule<assign<&ast::ExportSpecifier::exported>(ref<ModuleExportName>)> {};
-
 };
 
-// The ECMAScript Yield parameter follows expressions and statements until a function boundary.
+// The ECMAScript Yield parameter follows expressions and statements until a
+// function boundary.
 template <bool Yield>
 struct JavaScriptSyntax : JavaScriptCommon {
   static consteval auto identifier() {
-    if constexpr (Yield) return !kw<"yield"> + ref<Ident>;
-    else return ref<Ident>;
+    if constexpr (Yield)
+      return !kw<"yield"> + ref<Ident>;
+    else
+      return ref<Ident>;
   }
   struct Expression;
   struct AssignExpr;
@@ -371,11 +401,11 @@ struct JavaScriptSyntax : JavaScriptCommon {
   // grammar's ordinary trivia.
   static consteval auto templateBody() {
     return append<&ast::TemplateLit::quasis>(ref<TplNoSub>) |
-      (append<&ast::TemplateLit::quasis>(ref<TplHead>) +
-       append<&ast::TemplateLit::expressions>(ref<Expression>) +
-       many(append<&ast::TemplateLit::quasis>(ref<TplMiddle>) +
-            append<&ast::TemplateLit::expressions>(ref<Expression>)) +
-       append<&ast::TemplateLit::quasis>(ref<TplTail>));
+           (append<&ast::TemplateLit::quasis>(ref<TplHead>) +
+            append<&ast::TemplateLit::expressions>(ref<Expression>) +
+            many(append<&ast::TemplateLit::quasis>(ref<TplMiddle>) +
+                 append<&ast::TemplateLit::expressions>(ref<Expression>)) +
+            append<&ast::TemplateLit::quasis>(ref<TplTail>));
   }
   struct TemplateLiteral : rule<create<ast::TemplateLit>(templateBody())> {};
 
@@ -409,40 +439,39 @@ struct JavaScriptSyntax : JavaScriptCommon {
   struct SpreadArg
       : rule<create<ast::Spread>(
             Spread + assign<&ast::Spread::argument>(ref<AssignExpr>))> {};
-  static consteval auto oneArg() {
-    return ref<SpreadArg> | ref<AssignExpr>;
-  }
+  static consteval auto oneArg() { return ref<SpreadArg> | ref<AssignExpr>; }
 
   template <bool Optional>
   static consteval auto memberTail() {
-    constexpr auto computed = flag<&ast::MemberExpr::computed>(lit<"[">) +
+    constexpr auto computed =
+        flag<&ast::MemberExpr::computed>(lit<"[">) +
         assign<&ast::MemberExpr::property>(ref<Expression>) + lit<"]">;
     constexpr auto named = assign<&ast::MemberExpr::property>(ref<MemberName>);
     if constexpr (Optional)
       return nest<ast::MemberExpr, &ast::MemberExpr::object>(
           flag<&ast::MemberExpr::optional>(lit<"?.">) + (computed | named));
     else
-      return nest<ast::MemberExpr, &ast::MemberExpr::object>(computed | (lit<"."> + named));
+      return nest<ast::MemberExpr, &ast::MemberExpr::object>(
+          computed | (lit<"."> + named));
   }
 
   static consteval auto callArguments() {
     return lit<"("> +
-      option(append<&ast::CallExpr::args>(oneArg()) +
-             many(lit<","> + append<&ast::CallExpr::args>(oneArg())) +
-             option(lit<",">)) +
-      lit<")">;
+           option(append<&ast::CallExpr::args>(oneArg()) +
+                  many(lit<","> + append<&ast::CallExpr::args>(oneArg())) +
+                  option(lit<",">)) +
+           lit<")">;
   }
   static consteval auto newArguments() {
     return lit<"("> +
-      option(append<&ast::NewExpr::args>(oneArg()) +
-             many(lit<","> + append<&ast::NewExpr::args>(oneArg())) +
-             option(lit<",">)) +
-      lit<")">;
+           option(append<&ast::NewExpr::args>(oneArg()) +
+                  many(lit<","> + append<&ast::NewExpr::args>(oneArg())) +
+                  option(lit<",">)) +
+           lit<")">;
   }
 
   struct MemberOnlyExpr
-      : rule<(ref<PrimaryExpr> | ref<NewExpr_>) +
-             many(memberTail<false>())> {};
+      : rule<(ref<PrimaryExpr> | ref<NewExpr_>)+many(memberTail<false>())> {};
 
   // A `(` after `new X` is X's arguments, never a call on the bare `new X`.
   struct NewExpr_
@@ -452,23 +481,25 @@ struct JavaScriptSyntax : JavaScriptCommon {
 
   static consteval auto optionalTail() {
     return memberTail<true>() |
-      nest<ast::CallExpr, &ast::CallExpr::callee>(
-          flag<&ast::CallExpr::optional>(lit<"?.">) + callArguments());
+           nest<ast::CallExpr, &ast::CallExpr::callee>(
+               flag<&ast::CallExpr::optional>(lit<"?.">) + callArguments());
   }
 
   static consteval auto postfixTail() {
     return memberTail<false>() |
-      nest<ast::CallExpr, &ast::CallExpr::callee>(callArguments()) |
-      // No line break before a postfix operator: `a \n ++b` is two statements.
-      nest<ast::PostfixUpdateExpr, &ast::PostfixUpdateExpr::operand>(
-          !LineBreak +
-          assign<&ast::PostfixUpdateExpr::op>(lit<"++"> | lit<"--">));
+           nest<ast::CallExpr, &ast::CallExpr::callee>(callArguments()) |
+           // No line break before a postfix operator: `a \n ++b` is two
+           // statements.
+           nest<ast::PostfixUpdateExpr, &ast::PostfixUpdateExpr::operand>(
+               !LineBreak +
+               assign<&ast::PostfixUpdateExpr::op>(lit<"++"> | lit<"--">));
   }
 
   // An optional chain cannot be a template tag, even across a line break.
   struct PostfixExpr
-      : rule<(ref<PrimaryExpr> | ref<NewExpr_>) +
-             many(postfixTail() | nest<ast::TemplateLit, &ast::TemplateLit::tag>(templateBody())) +
+      : rule<(ref<PrimaryExpr> | ref<NewExpr_>)+many(
+                 postfixTail() | nest<ast::TemplateLit, &ast::TemplateLit::tag>(
+                                     templateBody())) +
              option(optionalTail() + many(postfixTail() | optionalTail()) +
                     !(ref<TplNoSub> | ref<TplHead>))> {};
 
@@ -478,7 +509,7 @@ struct JavaScriptSyntax : JavaScriptCommon {
   struct UpdateExpr
       : rule<create<ast::PrefixUpdateExpr>(
                  assign<&ast::PrefixUpdateExpr::op>(lit<"++"> | lit<"--">) +
-                 assign<&ast::PrefixUpdateExpr::operand>(ref<UnaryExpr>)) //
+                 assign<&ast::PrefixUpdateExpr::operand>(ref<UnaryExpr>))  //
              | ref<PostfixExpr>> {};
 
   // -- Unary chain ----
@@ -486,18 +517,18 @@ struct JavaScriptSyntax : JavaScriptCommon {
       : rule<create<ast::UnaryExpr>(
                  assign<&ast::UnaryExpr::op>(kw<"delete"> | kw<"void"> |
                                              kw<"typeof">) +
-                 assign<&ast::UnaryExpr::operand>(ref<UnaryExpr>)) //
+                 assign<&ast::UnaryExpr::operand>(ref<UnaryExpr>))  //
              | create<ast::UnaryExpr>(
                    assign<&ast::UnaryExpr::op>(lit<"+", !cr<"+=">> |
                                                lit<"-", !cr<"-=">> | lit<"~"> |
                                                lit<"!", !cr<"=">>) +
-                   assign<&ast::UnaryExpr::operand>(ref<UnaryExpr>)) //
+                   assign<&ast::UnaryExpr::operand>(ref<UnaryExpr>))  //
              | create<ast::AwaitExpr>(
                    kw<"await"> +
                    assign<&ast::AwaitExpr::operand>(ref<UnaryExpr>))> {};
   struct UnaryExpr : rule<ref<PrefixedExpr> | ref<UpdateExpr>> {};
-  struct PowerOperand
-      : rule<(ref<PrefixedExpr> + !PowerOp) | ref<UpdateExpr>> {};
+  struct PowerOperand : rule<(ref<PrefixedExpr> + !PowerOp) | ref<UpdateExpr>> {
+  };
 
   // -- Binary ladder (one table, tightest to loosest, `**` through shifts) --
   // Every operator that is a textual prefix of another one defined in a
@@ -511,23 +542,22 @@ struct JavaScriptSyntax : JavaScriptCommon {
                      left(lit<"+", !cr<"+=">> | lit<"-", !cr<"-=">>),
                      left(lit<"<<", !cr<"=">> | lit<">>>", !cr<"=">> |
                           lit<">>", !cr<"=>">>))> {};
-  struct PrivateBrandExpr : rule<create<ast::BinaryExpr>(
-      assign<&ast::BinaryExpr::left>(create<ast::Ident>(
-          assign<&ast::Ident::name>(ref<PrivateIdentifier>))) +
-      assign<&ast::BinaryExpr::op>(kw<"in">) +
-      assign<&ast::BinaryExpr::right>(ref<ShiftExpr>))> {};
+  struct PrivateBrandExpr
+      : rule<create<ast::BinaryExpr>(
+            assign<&ast::BinaryExpr::left>(create<ast::Ident>(
+                assign<&ast::Ident::name>(ref<PrivateIdentifier>))) +
+            assign<&ast::BinaryExpr::op>(kw<"in">) +
+            assign<&ast::BinaryExpr::right>(ref<ShiftExpr>))> {};
   // A private-brand test, or a shift expression; the brand may begin an
   // operand but not follow a relational operator.
-  struct RelationalOperand
-      : rule<ref<PrivateBrandExpr> | ref<ShiftExpr>> {};
+  struct RelationalOperand : rule<ref<PrivateBrandExpr> | ref<ShiftExpr>> {};
 
   struct BitwiseOrExpr
       : infix<RelationalOperand, ast::BinaryExpr,
               levels(left(RelationalOp + !ref<PrivateIdentifier>),
                      left(lit<"==="> | lit<"!=="> | lit<"==", !cr<"=">> |
                           lit<"!=", !cr<"=">>),
-                     left(lit<"&", !cr<"&=">>),
-                     left(lit<"^", !cr<"=">>),
+                     left(lit<"&", !cr<"&=">>), left(lit<"^", !cr<"=">>),
                      left(lit<"|", !cr<"|=">>))> {};
 
   // ShortCircuitExpression: `??` never mixes with `&&`/`||` without
@@ -549,8 +579,10 @@ struct JavaScriptSyntax : JavaScriptCommon {
   struct BinaryExpr : rule<ref<LogicalOrExpr> | ref<CoalesceExpr>> {};
 
   static consteval auto assignmentForms() {
-    if constexpr (Yield) return ref<ArrowFunctionExpr_> | ref<YieldExpr_>;
-    else return ref<ArrowFunctionExpr_>;
+    if constexpr (Yield)
+      return ref<ArrowFunctionExpr_> | ref<YieldExpr_>;
+    else
+      return ref<ArrowFunctionExpr_>;
   }
 
   struct ConditionalExpr
@@ -559,7 +591,7 @@ struct JavaScriptSyntax : JavaScriptCommon {
                  lit<"?", !cr<".?">> +
                  assign<&ast::ConditionalExpr::consequent>(ref<AssignExpr>) +
                  lit<":"> +
-                 assign<&ast::ConditionalExpr::alternate>(ref<AssignExpr>)) //
+                 assign<&ast::ConditionalExpr::alternate>(ref<AssignExpr>))  //
              | ref<BinaryExpr>
              // An arrow or a yield is an assignment expression, as the
              // specification ranks them: no operator or tail follows one.
@@ -577,15 +609,14 @@ struct JavaScriptSyntax : JavaScriptCommon {
               &ast::AssignExpr::target, &ast::AssignExpr::op,
               &ast::AssignExpr::value> {};
 
-  struct Expression
-      : infix<AssignExpr, ast::BinaryExpr, left(lit<",">)> {};
+  struct Expression : infix<AssignExpr, ast::BinaryExpr, left(lit<",">)> {};
 
   // -- Functions ----
   struct ParamItem
-      : rule<create<ast::Param>(
-                 flag<&ast::Param::rest>(Spread) +
-                 assign<&ast::Param::pattern>(ref<AssignExpr>) +
-                 !lit<",">) // A rest parameter cannot have a following comma.
+      : rule<create<ast::Param>(flag<&ast::Param::rest>(Spread) +
+                                assign<&ast::Param::pattern>(ref<AssignExpr>) +
+                                !lit<",">)  // A rest parameter cannot have a
+                                            // following comma.
              | create<ast::Param>(
                    assign<&ast::Param::pattern>(ref<Assignable>) +
                    option(lit<"="> + assign<&ast::Param::defaultValue>(
@@ -595,26 +626,26 @@ struct JavaScriptSyntax : JavaScriptCommon {
 
   static consteval auto arrowParams() {
     return (lit<"("> +
-       option(append<&ast::ArrowFunctionExpr::params>(ref<ParamItem>) +
-              many(lit<","> + append<&ast::ArrowFunctionExpr::params>(
-                                  ref<ParamItem>)) +
-              option(lit<",">)) +
-       lit<")">) //
-      | append<&ast::ArrowFunctionExpr::params>(ref<ArrowSingleParam>);
+            option(append<&ast::ArrowFunctionExpr::params>(ref<ParamItem>) +
+                   many(lit<","> + append<&ast::ArrowFunctionExpr::params>(
+                                       ref<ParamItem>)) +
+                   option(lit<",">)) +
+            lit<")">)  //
+           | append<&ast::ArrowFunctionExpr::params>(ref<ArrowSingleParam>);
   }
 
   struct ArrowFunctionExpr_
       : rule<create<ast::ArrowFunctionExpr>(
-            option(flag<&ast::ArrowFunctionExpr::isAsync>(kw<"async">) + !LineBreak) +
+            option(flag<&ast::ArrowFunctionExpr::isAsync>(kw<"async">) +
+                   !LineBreak) +
             arrowParams() + !LineBreak + lit<"=>"> +
             (assign<&ast::ArrowFunctionExpr::block>(
-                 ref<FunctionBody<false>>) //
-                                    // ConciseBody: [lookahead != {] -- a brace
-                                    // after `=>` opens a block, never an object
-                                    // literal.
-             | (!lit<"{"> +
-                assign<&ast::ArrowFunctionExpr::exprBody>(ref<OrdinaryAssignment>))))> {
-  };
+                 ref<FunctionBody<false>>)  //
+                                            // ConciseBody: [lookahead != {] --
+                                            // a brace after `=>` opens a block,
+                                            // never an object literal.
+             | (!lit<"{"> + assign<&ast::ArrowFunctionExpr::exprBody>(
+                                ref<OrdinaryAssignment>))))> {};
 
   // -- Array / object literals ----
   struct ArrayLiteral
@@ -627,47 +658,53 @@ struct JavaScriptSyntax : JavaScriptCommon {
             lit<"]">)> {};
   static consteval auto propName() {
     return (flag<&ast::Prop::computed>(lit<"[">) +
-       assign<&ast::Prop::key>(ref<AssignExpr>) + lit<"]">) //
-      | assign<&ast::Prop::key>(PropKey);
+            assign<&ast::Prop::key>(ref<AssignExpr>) + lit<"]">)  //
+           | assign<&ast::Prop::key>(PropKey);
   }
   template <bool Generator>
-  static constexpr auto PropMethod = propName() + flag<&ast::Prop::isMethod>(lit<"(">) +
+  static constexpr auto PropMethod =
+      propName() + flag<&ast::Prop::isMethod>(lit<"(">) +
       assign<&ast::Prop::value>(ref<MethodBodyTail<Generator>>);
 
   struct Property
       : rule<create<ast::Prop>(
             (propName() + lit<":"> +
-             assign<&ast::Prop::value>(ref<AssignExpr>)) //
+             assign<&ast::Prop::value>(ref<AssignExpr>))  //
             | (option(flag<&ast::Prop::isAsync>(kw<"async">) + !LineBreak) +
-               ((flag<&ast::Prop::isGenerator>(lit<"*">) + PropMethod<true>) | PropMethod<false>)) //
+               ((flag<&ast::Prop::isGenerator>(lit<"*">) + PropMethod<true>) |
+                PropMethod<false>))  //
             | (flag<&ast::Prop::isGetter>(ref<GetKwTerm>) + propName() +
-               assign<&ast::Prop::value>(ref<AccessorBody>)) //
+               assign<&ast::Prop::value>(ref<AccessorBody>))  //
             | (flag<&ast::Prop::isSetter>(ref<SetKwTerm>) + propName() +
-               assign<&ast::Prop::value>(ref<AccessorBody>)) //
-            | assign<&ast::Prop::value>(ref<SpreadArg> | identifier() +
-                option(nest<ast::AssignExpr, &ast::AssignExpr::target>(
-                    assign<&ast::AssignExpr::op>(lit<"=", !cr<"=>">>) +
-                    assign<&ast::AssignExpr::value>(ref<AssignExpr>)))))> {};
+               assign<&ast::Prop::value>(ref<AccessorBody>))  //
+            |
+            assign<&ast::Prop::value>(
+                ref<SpreadArg> |
+                identifier() +
+                    option(nest<ast::AssignExpr, &ast::AssignExpr::target>(
+                        assign<&ast::AssignExpr::op>(lit<"=", !cr<"=>">>) +
+                        assign<&ast::AssignExpr::value>(ref<AssignExpr>)))))> {
+  };
 
   struct ObjectLiteral
       : rule<create<ast::ObjectLit>(
             lit<"{"> +
             option(append<&ast::ObjectLit::properties>(ref<Property>) +
-                   many(lit<","> + append<&ast::ObjectLit::properties>(
-                                       ref<Property>)) +
+                   many(lit<","> +
+                        append<&ast::ObjectLit::properties>(ref<Property>)) +
                    option(lit<",">)) +
             lit<"}">)> {};
   static consteval auto classMemberKey() {
     return (flag<&ast::ClassMember::computed>(lit<"[">) +
-       assign<&ast::ClassMember::key>(ref<AssignExpr>) + lit<"]">) //
-      | assign<&ast::ClassMember::key>(ref<ClassMemberKeyIdent> |
-                                       ref<StringLiteral> | ref<NumberLit_> |
-                                       ref<BigIntLit_>);
+            assign<&ast::ClassMember::key>(ref<AssignExpr>) + lit<"]">)  //
+           | assign<&ast::ClassMember::key>(ref<ClassMemberKeyIdent> |
+                                            ref<StringLiteral> |
+                                            ref<NumberLit_> | ref<BigIntLit_>);
   }
 
   template <bool Generator>
-  static constexpr auto ClassMethod = classMemberKey() +
-      flag<&ast::ClassMember::isMethod>(lit<"(">) +
+  static constexpr auto ClassMethod =
+      classMemberKey() + flag<&ast::ClassMember::isMethod>(lit<"(">) +
       assign<&ast::ClassMember::value>(ref<MethodBodyTail<Generator>>);
 
   struct ClassMember
@@ -677,33 +714,36 @@ struct JavaScriptSyntax : JavaScriptCommon {
             // is needed to keep it apart from the modifier below.
             create<ast::ClassMember>(
                 flag<&ast::ClassMember::isStatic>(ref<StaticKwTerm>) +
-                assign<&ast::ClassMember::staticBlock>(ref<FunctionBody<false>>)) //
+                assign<&ast::ClassMember::staticBlock>(
+                    ref<FunctionBody<false>>))  //
             // A method, getter or setter, optionally static.
-            |
-            create<ast::ClassMember>(
-                option(flag<&ast::ClassMember::isStatic>(
-                    ref<StaticKwTerm> + !lit<"{">)) +
-                ((option(flag<&ast::ClassMember::isAsync>(kw<"async">) + !LineBreak) +
-                  ((flag<&ast::ClassMember::isGenerator>(lit<"*">) + ClassMethod<true>) | ClassMethod<false>)) //
-                 | (flag<&ast::ClassMember::isGetter>(ref<GetKwTerm>) +
-                    classMemberKey() +
-                    assign<&ast::ClassMember::value>(ref<AccessorBody>)) //
-                 | (flag<&ast::ClassMember::isSetter>(ref<SetKwTerm>) +
-                    classMemberKey() +
-                    assign<&ast::ClassMember::value>(ref<AccessorBody>)))) //
+            | create<ast::ClassMember>(
+                  option(flag<&ast::ClassMember::isStatic>(ref<StaticKwTerm> +
+                                                           !lit<"{">)) +
+                  ((option(flag<&ast::ClassMember::isAsync>(kw<"async">) +
+                           !LineBreak) +
+                    ((flag<&ast::ClassMember::isGenerator>(lit<"*">) +
+                      ClassMethod<true>) |
+                     ClassMethod<false>))  //
+                   | (flag<&ast::ClassMember::isGetter>(ref<GetKwTerm>) +
+                      classMemberKey() +
+                      assign<&ast::ClassMember::value>(ref<AccessorBody>))  //
+                   | (flag<&ast::ClassMember::isSetter>(ref<SetKwTerm>) +
+                      classMemberKey() +
+                      assign<&ast::ClassMember::value>(ref<AccessorBody>))))  //
             // A field, optionally static.
             | create<ast::ClassMember>(
-                  option(flag<&ast::ClassMember::isStatic>(
-                      ref<StaticKwTerm> + !lit<"{">)) +
+                  option(flag<&ast::ClassMember::isStatic>(ref<StaticKwTerm> +
+                                                           !lit<"{">)) +
                   classMemberKey() +
-                  option(lit<"="> +
-                         assign<&ast::ClassMember::value>(ref<OrdinaryAssignment>)) + Eos)> {
-  };
+                  option(lit<"="> + assign<&ast::ClassMember::value>(
+                                        ref<OrdinaryAssignment>)) +
+                  Eos)> {};
 
   static consteval auto classBody() {
     return lit<"{"> +
-      many(append<&ast::ClassExpr::members>(ref<ClassMember>) | lit<";">) +
-      lit<"}">;
+           many(append<&ast::ClassExpr::members>(ref<ClassMember>) | lit<";">) +
+           lit<"}">;
   }
 
   struct ClassExpr_
@@ -714,13 +754,20 @@ struct JavaScriptSyntax : JavaScriptCommon {
             classBody())> {};
 
   static consteval auto classDeclarationTail() {
-    return option(kw<"extends"> + assign<&ast::ClassDecl::superClass>(ref<UnaryExpr>)) +
-      lit<"{"> + many(append<&ast::ClassDecl::members>(ref<ClassMember>) | lit<";">) + lit<"}">;
+    return option(kw<"extends"> +
+                  assign<&ast::ClassDecl::superClass>(ref<UnaryExpr>)) +
+           lit<"{"> +
+           many(append<&ast::ClassDecl::members>(ref<ClassMember>) | lit<";">) +
+           lit<"}">;
   }
-  struct ClassDeclaration : rule<create<ast::ClassDecl>(
-      kw<"class"> + assign<&ast::ClassDecl::name>(ref<RawId>) + classDeclarationTail())> {};
-  struct DefaultClassDeclaration : rule<create<ast::ClassDecl>(
-      kw<"class"> + option(assign<&ast::ClassDecl::name>(ref<RawId>)) + classDeclarationTail())> {};
+  struct ClassDeclaration
+      : rule<create<ast::ClassDecl>(kw<"class"> +
+                                    assign<&ast::ClassDecl::name>(ref<RawId>) +
+                                    classDeclarationTail())> {};
+  struct DefaultClassDeclaration
+      : rule<create<ast::ClassDecl>(
+            kw<"class"> + option(assign<&ast::ClassDecl::name>(ref<RawId>)) +
+            classDeclarationTail())> {};
 
   // -- Assignable (var/let/const target, parameter, for-in/of target) ----
   struct Assignable
@@ -739,7 +786,8 @@ struct JavaScriptSyntax : JavaScriptCommon {
   struct VarDeclList
       : rule<create<ast::VarDecl>(
             assign<&ast::VarDecl::kind>(VarKind) +
-            some(append<&ast::VarDecl::declarations>(ref<Declarator_>), lit<",">))> {};
+            some(append<&ast::VarDecl::declarations>(ref<Declarator_>),
+                 lit<",">))> {};
 
   struct VariableStatement : rule<ref<VarDeclList> + Eos> {};
 
@@ -760,7 +808,9 @@ struct JavaScriptSyntax : JavaScriptCommon {
       : rule<create<ast::IfStmt>(
             kw<"if"> + lit<"("> + assign<&ast::IfStmt::test>(ref<Expression>) +
             lit<")"> + assign<&ast::IfStmt::consequent>(ref<Statement>) +
-            option(commit(kw<"else">, assign<&ast::IfStmt::alternate>(ref<Statement>))))> {};
+            option(commit(kw<"else">,
+                          assign<&ast::IfStmt::alternate>(ref<Statement>))))> {
+  };
 
   struct DoWhileStatement
       : rule<create<ast::DoWhileStmt>(
@@ -794,17 +844,16 @@ struct JavaScriptSyntax : JavaScriptCommon {
   struct ForInStatement
       : rule<create<ast::ForInStmt>(
             kw<"for"> + lit<"("> +
-            (assign<&ast::ForInStmt::leftDecl>(ref<ForBindingDecl>) //
+            (assign<&ast::ForInStmt::leftDecl>(ref<ForBindingDecl>)  //
              | assign<&ast::ForInStmt::leftExpr>(ref<UnaryExpr>)) +
             kw<"in"> + assign<&ast::ForInStmt::right>(ref<Expression>) +
             lit<")"> + assign<&ast::ForInStmt::body>(ref<Statement>))> {};
 
   struct ForOfStatement
       : rule<create<ast::ForOfStmt>(
-            kw<"for"> +
-            option(flag<&ast::ForOfStmt::isAwait>(kw<"await">)) +
+            kw<"for"> + option(flag<&ast::ForOfStmt::isAwait>(kw<"await">)) +
             lit<"("> +
-            (assign<&ast::ForOfStmt::leftDecl>(ref<ForBindingDecl>) //
+            (assign<&ast::ForOfStmt::leftDecl>(ref<ForBindingDecl>)  //
              | assign<&ast::ForOfStmt::leftExpr>(ref<UnaryExpr>)) +
             kw<"of"> + assign<&ast::ForOfStmt::right>(ref<AssignExpr>) +
             lit<")"> + assign<&ast::ForOfStmt::body>(ref<Statement>))> {};
@@ -868,7 +917,7 @@ struct JavaScriptSyntax : JavaScriptCommon {
             kw<"try"> + assign<&ast::TryStmt::block>(ref<BlockStmt_>) +
             ((assign<&ast::TryStmt::handler>(ref<CatchClause_>) +
               option(kw<"finally"> +
-                     assign<&ast::TryStmt::finalizer>(ref<BlockStmt_>))) //
+                     assign<&ast::TryStmt::finalizer>(ref<BlockStmt_>)))  //
              | (kw<"finally"> +
                 assign<&ast::TryStmt::finalizer>(ref<BlockStmt_>))))> {};
 
@@ -880,19 +929,22 @@ struct JavaScriptSyntax : JavaScriptCommon {
       : rule<create<ast::ExportStmt>(
             kw<"export"> +
             ((flag<&ast::ExportStmt::isDefault>(kw<"default">) +
-              (assign<&ast::ExportStmt::declaration>(ref<DefaultFunctionDeclaration> | ref<DefaultClassDeclaration>) //
-               | (!kw<"function"> + !kw<"class"> + assign<&ast::ExportStmt::defaultExpr>(ref<AssignExpr>) +
-                  Eos))) //
+              (assign<&ast::ExportStmt::declaration>(
+                   ref<DefaultFunctionDeclaration> |
+                   ref<DefaultClassDeclaration>)  //
+               | (!kw<"function"> + !kw<"class"> +
+                  assign<&ast::ExportStmt::defaultExpr>(ref<AssignExpr>) +
+                  Eos)))  //
              | (flag<&ast::ExportStmt::isNamespace>(lit<"*">) +
                 option(kw<"as"> + append<&ast::ExportStmt::specifiers>(
                                       ref<ExportStarSpecifier>)) +
                 kw<"from"> + assign<&ast::ExportStmt::source>(ref<STRING>) +
-                ImportAttributes<&ast::ExportStmt::attributes> + Eos) //
+                ImportAttributes<&ast::ExportStmt::attributes> + Eos)  //
              | (ExportNamedList +
                 option(kw<"from"> +
                        assign<&ast::ExportStmt::source>(ref<STRING>) +
                        ImportAttributes<&ast::ExportStmt::attributes>) +
-                Eos) //
+                Eos)  //
              |
              assign<&ast::ExportStmt::declaration>(ref<ExportDeclaration_>)))> {
   };
@@ -903,15 +955,15 @@ struct JavaScriptSyntax : JavaScriptCommon {
              ref<ClassDeclaration> | ref<FunctionDeclaration> |
              ref<IfStatement> | ref<IterationStatement> |
              ref<ContinueStatement> | ref<BreakStatement> |
-             ref<ReturnStatement> | ref<WithStatement> |
-             ref<SwitchStatement> | ref<ThrowStatement> | ref<TryStatement> |
-             ref<DebuggerStatement> | ref<LabelledStatement> |
-             ref<ExpressionStatement>> {};
+             ref<ReturnStatement> | ref<WithStatement> | ref<SwitchStatement> |
+             ref<ThrowStatement> | ref<TryStatement> | ref<DebuggerStatement> |
+             ref<LabelledStatement> | ref<ExpressionStatement>> {};
 
-  struct Program_ : rule<create<ast::Program>(
-                        option(gap::none + assign<&ast::Program::hashbang>(ref<HASHBANG>)) +
-                        many(ref<HTML_CLOSE_INITIAL>) +
-                        many(append<&ast::Program::body>(ref<Statement>)))> {};
+  struct Program_
+      : rule<create<ast::Program>(
+            option(gap::none + assign<&ast::Program::hashbang>(ref<HASHBANG>)) +
+            many(ref<HTML_CLOSE_INITIAL>) +
+            many(append<&ast::Program::body>(ref<Statement>)))> {};
 
   using entry = Program_;
   using ignored = WS;
@@ -926,4 +978,4 @@ struct FormalParameter : JavaScriptSyntax<false>::ParamItem {};
 
 struct JavaScript : JavaScriptSyntax<false> {};
 
-} // namespace javascript
+}  // namespace javascript

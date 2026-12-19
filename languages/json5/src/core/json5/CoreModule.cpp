@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "json5/CoreServices.hpp"
-#include "json5/validation/Json5Validator.hpp"
 #include "json5/generated/Json5/Module.hpp"
+#include "json5/validation/Json5Validator.hpp"
 
 namespace json5 {
 

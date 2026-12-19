@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "orwell/CoreServices.hpp"
-#include "orwell/validation/OrwellValidator.hpp"
 #include "orwell/generated/Orwell/Module.hpp"
+#include "orwell/validation/OrwellValidator.hpp"
 
 namespace orwell {
 

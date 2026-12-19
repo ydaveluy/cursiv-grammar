@@ -37,8 +37,33 @@ struct StringLit : cursiv::Extends<Expr> {
 };
 
 enum class BuiltinFunc : std::uint8_t {
-  chr, sqr, len, str, asc, scrn, mid, pdl, peek, intf, spc, fre, pos, usr,
-  left, val, right, sin, cos, tan, atn, rnd, sgn, exp, log, abs, tabf,
+  chr,
+  sqr,
+  len,
+  str,
+  asc,
+  scrn,
+  mid,
+  pdl,
+  peek,
+  intf,
+  spc,
+  fre,
+  pos,
+  usr,
+  left,
+  val,
+  right,
+  sin,
+  cos,
+  tan,
+  atn,
+  rnd,
+  sgn,
+  exp,
+  log,
+  abs,
+  tabf,
 };
 
 struct FuncCall : cursiv::Extends<Expr> {
@@ -61,7 +86,19 @@ struct UnaryExpr : cursiv::Extends<Expr> {
 };
 
 enum class Op : std::uint8_t {
-  pow, mul, div_, add, sub, ge, le, ne, eq, gt, lt, and_, or_,
+  pow,
+  mul,
+  div_,
+  add,
+  sub,
+  ge,
+  le,
+  ne,
+  eq,
+  gt,
+  lt,
+  and_,
+  or_,
 };
 
 struct BinaryExpr : cursiv::Extends<Expr> {
@@ -72,8 +109,26 @@ struct BinaryExpr : cursiv::Extends<Expr> {
 
 // The ~20 statements that carry no operand beyond the keyword itself.
 enum class SimpleKind : std::uint8_t {
-  cls, load, save, trace, notrace, flash, inverse, gr, normal, shload,
-  clear, run, stop, text, home, hgr, hgr2, end_, return_, restore,
+  cls,
+  load,
+  save,
+  trace,
+  notrace,
+  flash,
+  inverse,
+  gr,
+  normal,
+  shload,
+  clear,
+  run,
+  stop,
+  text,
+  home,
+  hgr,
+  hgr2,
+  end_,
+  return_,
+  restore,
 };
 
 struct SimpleStmt : cursiv::Extends<Stmt> {
@@ -84,9 +139,31 @@ struct SimpleStmt : cursiv::Extends<Stmt> {
 // expressions, with no further structure: the count of `args` says which
 // shape was written where a statement admits more than one.
 enum class ArgKind : std::uint8_t {
-  plot, poke, vtab, htab, himem, lomem, tab_, speed, rot, scale, color,
-  hcolor, hlin, vlin, prnumber, innumber, ampersand, include_, get, call,
-  wait, xdraw, draw, list_, pop_,
+  plot,
+  poke,
+  vtab,
+  htab,
+  himem,
+  lomem,
+  tab_,
+  speed,
+  rot,
+  scale,
+  color,
+  hcolor,
+  hlin,
+  vlin,
+  prnumber,
+  innumber,
+  ampersand,
+  include_,
+  get,
+  call,
+  wait,
+  xdraw,
+  draw,
+  list_,
+  pop_,
 };
 
 struct ArgStmt : cursiv::Extends<Stmt> {
@@ -112,11 +189,11 @@ struct AssignStmt : cursiv::Extends<Stmt> {
 };
 
 struct PrintItem : cursiv::Extends<cursiv::AstNode> {
-  string_view separator; // empty for the first item, otherwise ',' or ';'
-  Expr *value;           // null for an empty or trailing slot
+  string_view separator;  // empty for the first item, otherwise ',' or ';'
+  Expr* value;            // null for an empty or trailing slot
 };
 struct PrintStmt : cursiv::Extends<Stmt> {
-  vector<PrintItem *> items;
+  vector<PrintItem*> items;
 };
 
 struct InputStmt : cursiv::Extends<Stmt> {

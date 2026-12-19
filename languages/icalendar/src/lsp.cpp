@@ -5,7 +5,6 @@
 #include "icalendar/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      icalendar::IcalendarSharedServices>(
+  return cursiv::runLanguageServerMain<icalendar::IcalendarSharedServices>(
       argc, argv, "icalendar-lsp", &icalendar::register_lsp_services);
 }

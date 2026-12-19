@@ -1,8 +1,9 @@
 #pragma once
 
+#include <string_view>
+
 #include "cursiv/grammar/GrammarSpec.hpp"
 #include "gedcom/ast.hpp"
-#include <string_view>
 
 namespace gedcom {
 
@@ -23,25 +24,22 @@ struct Gedcom : cursiv::GrammarSpec {
   struct POINTER : terminal<as<strip_at>(pointer)> {};
   struct VALUE : terminal<some(cr<R"(^\r\n)">)> {};
 
-  struct Line
-      : rule<create<ast::Line>(
-            assign<&ast::Line::level>(ref<LEVEL>) +
-            option(ref<SPACE>) +
-            option(assign<&ast::Line::name>(ref<POINTER>) +
-                   option(ref<SPACE>)) +
-            assign<&ast::Line::tag>(ref<TAG>) +
-            option(flag<&ast::Line::hasValue>(lit<" ">) +
-                   option(assign<&ast::Line::value>(ref<VALUE>))) +
-            (ref<EOL> | eof))> {};
+  struct Line : rule<create<ast::Line>(
+                    assign<&ast::Line::level>(ref<LEVEL>) + option(ref<SPACE>) +
+                    option(assign<&ast::Line::name>(ref<POINTER>) +
+                           option(ref<SPACE>)) +
+                    assign<&ast::Line::tag>(ref<TAG>) +
+                    option(flag<&ast::Line::hasValue>(lit<" ">) +
+                           option(assign<&ast::Line::value>(ref<VALUE>))) +
+                    (ref<EOL> | eof))> {};
 
-  struct Doc
-      : rule<create<ast::Document>(
-            option(flag<&ast::Document::bom>(lit<"\xEF\xBB\xBF">)) +
-            many(ref<LEADING> | ref<EOL>) +
-            some(append<&ast::Document::lines>(ref<Line>) +
-                 many(ref<LEADING> | ref<EOL>)))> {};
+  struct Doc : rule<create<ast::Document>(
+                   option(flag<&ast::Document::bom>(lit<"\xEF\xBB\xBF">)) +
+                   many(ref<LEADING> | ref<EOL>) +
+                   some(append<&ast::Document::lines>(ref<Line>) +
+                        many(ref<LEADING> | ref<EOL>)))> {};
 
   using entry = Doc;
 };
 
-} // namespace gedcom
+}  // namespace gedcom

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "vmf/CoreServices.hpp"
-#include "vmf/validation/VmfValidator.hpp"
 #include "vmf/generated/Vmf/Module.hpp"
+#include "vmf/validation/VmfValidator.hpp"
 
 namespace vmf {
 

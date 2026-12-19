@@ -5,7 +5,6 @@
 #include "json/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      json::JsonSharedServices>(
+  return cursiv::runLanguageServerMain<json::JsonSharedServices>(
       argc, argv, "json-lsp", &json::register_lsp_services);
 }

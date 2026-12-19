@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "mumath/CoreServices.hpp"
-#include "mumath/validation/MumathValidator.hpp"
 #include "mumath/generated/Mumath/Module.hpp"
+#include "mumath/validation/MumathValidator.hpp"
 
 namespace mumath {
 

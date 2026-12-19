@@ -5,7 +5,6 @@
 #include "karel/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      karel::KarelSharedServices>(
+  return cursiv::runLanguageServerMain<karel::KarelSharedServices>(
       argc, argv, "karel-lsp", &karel::register_lsp_services);
 }

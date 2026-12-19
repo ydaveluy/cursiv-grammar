@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "parkingsign/CoreServices.hpp"
-#include "parkingsign/validation/ParkingsignValidator.hpp"
 #include "parkingsign/generated/Parkingsign/Module.hpp"
+#include "parkingsign/validation/ParkingsignValidator.hpp"
 
 namespace parkingsign {
 

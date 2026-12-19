@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "gtin/CoreServices.hpp"
-#include "gtin/validation/GtinValidator.hpp"
 #include "gtin/generated/Gtin/Module.hpp"
+#include "gtin/validation/GtinValidator.hpp"
 
 namespace gtin {
 

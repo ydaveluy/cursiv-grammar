@@ -5,7 +5,6 @@
 #include "turtledoc/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      turtledoc::TurtleDocSharedServices>(
+  return cursiv::runLanguageServerMain<turtledoc::TurtleDocSharedServices>(
       argc, argv, "turtledoc-lsp", &turtledoc::register_lsp_services);
 }

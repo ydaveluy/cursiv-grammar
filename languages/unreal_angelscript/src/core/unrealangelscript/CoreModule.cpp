@@ -3,13 +3,14 @@
 // validation checks.
 
 #include "unrealangelscript/CoreServices.hpp"
-#include "unrealangelscript/validation/UnrealAngelscriptValidator.hpp"
 #include "unrealangelscript/generated/UnrealAngelscript/Module.hpp"
+#include "unrealangelscript/validation/UnrealAngelscriptValidator.hpp"
 
 namespace unrealangelscript {
 
 void install_core_module(UnrealAngelscriptCoreServices& services) {
-  unrealangelscript::generated::UnrealAngelscript::installGeneratedModule(services);
+  unrealangelscript::generated::UnrealAngelscript::installGeneratedModule(
+      services);
   register_validation_checks(services);
 }
 

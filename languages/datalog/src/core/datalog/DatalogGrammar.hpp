@@ -52,34 +52,29 @@ struct Datalog : cursiv::GrammarSpec {
             lit<"\""> + many(cr<R"(^"\\\n)"> | (lit<"\\"> + cr<R"("\\\n)">)) +
             lit<"\"">)> {};
   struct INTEGER : terminal<IntegerBody + !NameChar> {};
-  struct NameValue
-      : rule<ref<ATOM> | ref<VARIABLE> | ref<INTEGER> | kw<"true"> | kw<"false">> {};
+  struct NameValue : rule<ref<ATOM> | ref<VARIABLE> | ref<INTEGER> |
+                          kw<"true"> | kw<"false">> {};
 
   struct Variable : rule<assign<&ast::Variable::name>(ref<VARIABLE>)> {};
 
-  struct AtomConstant : rule<assign<&ast::AtomConstant::name>(ref<ATOM>)> {
-  };
+  struct AtomConstant : rule<assign<&ast::AtomConstant::name>(ref<ATOM>)> {};
 
   struct StringConstant
       : rule<assign<&ast::StringConstant::value>(ref<STRING>)> {};
 
-  struct IntConstant
-      : rule<assign<&ast::IntConstant::value>(ref<INTEGER>)> {};
+  struct IntConstant : rule<assign<&ast::IntConstant::value>(ref<INTEGER>)> {};
 
   struct BoolConstant
       : rule<create<ast::BoolConstant> +
-             (flag<&ast::BoolConstant::value>(kw<"true">) | kw<"false">)> {
-  };
+             (flag<&ast::BoolConstant::value>(kw<"true">) | kw<"false">)> {};
 
-  struct Term : rule<ref<Variable> | ref<AtomConstant> |
-                         ref<StringConstant> | ref<IntConstant> |
-                         ref<BoolConstant>> {};
+  struct Term : rule<ref<Variable> | ref<AtomConstant> | ref<StringConstant> |
+                     ref<IntConstant> | ref<BoolConstant>> {};
 
   struct ExternalLiteral
       : rule<
             create<ast::ExternalLiteral> +
-            assign<&ast::ExternalLiteral::variable>(ref<Variable>) +
-            lit<":-"> +
+            assign<&ast::ExternalLiteral::variable>(ref<Variable>) + lit<":-"> +
             assign<&ast::ExternalLiteral::external>(ref<NameValue>) + lit<"("> +
             some(append<&ast::ExternalLiteral::args>(ref<Term>), lit<",">) +
             lit<")">> {};
@@ -95,22 +90,19 @@ struct Datalog : cursiv::GrammarSpec {
              (assign<&ast::PredicateAtom::predicate>(ref<NameValue>) |
               flag<&ast::PredicateAtom::quoted>(
                   assign<&ast::PredicateAtom::predicate>(ref<STRING>))) +
-             option(
-                 lit<"("> +
-                 option(some(append<&ast::PredicateAtom::args>(ref<Term>),
-                             lit<",">)) +
-                 lit<")">)> {};
+             option(lit<"("> +
+                    option(some(append<&ast::PredicateAtom::args>(ref<Term>),
+                                lit<",">)) +
+                    lit<")">)> {};
 
-  struct Literal : rule<ref<ExternalLiteral> |
-                            ref<EqualityLiteral> | ref<PredicateAtom>> {
+  struct Literal
+      : rule<ref<ExternalLiteral> | ref<EqualityLiteral> | ref<PredicateAtom>> {
   };
 
   struct Clause
-      : rule<create<ast::Clause> +
-             assign<&ast::Clause::head>(ref<Literal>) +
-             option(lit<":-"> +
-                    some(append<&ast::Clause::body>(ref<Literal>),
-                         lit<",">))> {};
+      : rule<create<ast::Clause> + assign<&ast::Clause::head>(ref<Literal>) +
+             option(lit<":-"> + some(append<&ast::Clause::body>(ref<Literal>),
+                                     lit<",">))> {};
 
   struct Assertion
       : rule<assign<&ast::Assertion::clause>(ref<Clause>) + lit<".">> {};
@@ -118,15 +110,15 @@ struct Datalog : cursiv::GrammarSpec {
   struct Retraction
       : rule<assign<&ast::Retraction::clause>(ref<Clause>) + lit<"~">> {};
 
-  struct Query
-      : rule<assign<&ast::Query::literal>(ref<Literal>) + lit<"?">> {};
+  struct Query : rule<assign<&ast::Query::literal>(ref<Literal>) + lit<"?">> {};
 
   struct Requirement
       : rule<lit<"("> + assign<&ast::Requirement::name>(ref<NameValue>) +
              lit<")"> + lit<".">> {};
 
-  struct Statement : rule<ref<Requirement> | ref<Assertion> |
-                              ref<Retraction> | ref<Query>> {};
+  struct Statement
+      : rule<ref<Requirement> | ref<Assertion> | ref<Retraction> | ref<Query>> {
+  };
 
   struct Program
       : rule<create<ast::Program> +

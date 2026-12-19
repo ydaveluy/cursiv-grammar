@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "romannumerals/CoreServices.hpp"
-#include "romannumerals/validation/RomannumeralsValidator.hpp"
 #include "romannumerals/generated/Romannumerals/Module.hpp"
+#include "romannumerals/validation/RomannumeralsValidator.hpp"
 
 namespace romannumerals {
 

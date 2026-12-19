@@ -417,4 +417,4 @@ inline constexpr CommandSpec commandSpecs[] = {
     {"ZUNION", -3, false},
     {"ZUNIONSTORE", -4, false},
 };
-} // namespace redis
+}  // namespace redis

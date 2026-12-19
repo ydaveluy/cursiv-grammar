@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "tl/CoreServices.hpp"
-#include "tl/validation/TlValidator.hpp"
 #include "tl/generated/Tl/Module.hpp"
+#include "tl/validation/TlValidator.hpp"
 
 namespace tl {
 

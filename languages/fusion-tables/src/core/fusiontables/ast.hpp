@@ -30,7 +30,13 @@ struct QualifiedColumnName : cursiv::Extends<cursiv::AstNode> {
   string column;
 };
 
-enum class AggregateFunc : std::uint8_t { Sum, Count, Average, Maximum, Minimum };
+enum class AggregateFunc : std::uint8_t {
+  Sum,
+  Count,
+  Average,
+  Maximum,
+  Minimum
+};
 
 struct AggregateExp : cursiv::Extends<cursiv::AstNode> {
   AggregateFunc func;
@@ -40,8 +46,8 @@ struct AggregateExp : cursiv::Extends<cursiv::AstNode> {
 // One of the four shapes `*`, `table.*`, a column, or an aggregate call --
 // mutually exclusive, told apart by which member is set.
 struct ResultColumn : cursiv::Extends<cursiv::AstNode> {
-  boolean star;             // '*'
-  string tableStar;    // "<table>.*"; empty otherwise
+  boolean star;      // '*'
+  string tableStar;  // "<table>.*"; empty otherwise
   QualifiedColumnName* column;
   AggregateExp* aggregate;
 };
@@ -57,7 +63,13 @@ struct StringLit : cursiv::Extends<Literal> {
   string value;
 };
 
-enum class CompareOp : std::uint8_t { Less, LessEqual, Greater, GreaterEqual, Equal };
+enum class CompareOp : std::uint8_t {
+  Less,
+  LessEqual,
+  Greater,
+  GreaterEqual,
+  Equal
+};
 enum class TextOp : std::uint8_t {
   Like,
   Matches,
@@ -188,8 +200,8 @@ struct UpdateStmt : cursiv::Extends<Stmt> {
 
 struct DeleteStmt : cursiv::Extends<Stmt> {
   string table;
-  string whereColumn;  // empty when the WHERE clause is absent
-  Literal* whereValue;      // null when the WHERE clause is absent
+  string whereColumn;   // empty when the WHERE clause is absent
+  Literal* whereValue;  // null when the WHERE clause is absent
 };
 
 struct Document : cursiv::Extends<cursiv::AstNode> {

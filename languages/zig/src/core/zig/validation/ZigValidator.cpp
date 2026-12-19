@@ -21,12 +21,28 @@ std::string_view numberError(std::string_view text) {
   std::size_t i = 0;
   if (text.size() > 1 && text[0] == '0') {
     switch (text[1]) {
-      case 'b': base = 2; i = 2; break;
-      case 'o': base = 8; i = 2; break;
-      case 'x': base = 16; i = 2; break;
-      case 'B': case 'O': case 'X': return "Use a lowercase base prefix";
-      case '.': case 'e': case 'E': break;
-      default: return "A decimal number cannot have leading zeroes";
+      case 'b':
+        base = 2;
+        i = 2;
+        break;
+      case 'o':
+        base = 8;
+        i = 2;
+        break;
+      case 'x':
+        base = 16;
+        i = 2;
+        break;
+      case 'B':
+      case 'O':
+      case 'X':
+        return "Use a lowercase base prefix";
+      case '.':
+      case 'e':
+      case 'E':
+        break;
+      default:
+        return "A decimal number cannot have leading zeroes";
     }
   }
   if (i == text.size()) return "Expected a digit after the base prefix";
@@ -66,9 +82,10 @@ std::string_view numberError(std::string_view text) {
       special = c;
       continue;
     }
-    const unsigned digit = c >= '0' && c <= '9' ? unsigned(c - '0')
+    const unsigned digit = c >= '0' && c <= '9'   ? unsigned(c - '0')
                            : c >= 'a' && c <= 'z' ? unsigned(c - 'a' + 10)
-                           : c >= 'A' && c <= 'Z' ? unsigned(c - 'A' + 10) : 36;
+                           : c >= 'A' && c <= 'Z' ? unsigned(c - 'A' + 10)
+                                                  : 36;
     if (digit >= base) return "Invalid digit for the number's base";
     if (exponent && digit >= 10) return "An exponent must use decimal digits";
     underscore = false;
@@ -83,7 +100,8 @@ std::string_view numberError(std::string_view text) {
 void ZigValidator::checkNumber(const ast::NumberLiteral& number,
                                cursiv::ValidationAcceptor& accept) const {
   if (const auto error = numberError(number.text); !error.empty())
-    accept.error(number, error, "zig.number").property<&ast::NumberLiteral::text>();
+    accept.error(number, error, "zig.number")
+        .property<&ast::NumberLiteral::text>();
 }
 
 void ZigValidator::checkDocComments(const ast::ContainerMembers& members,
@@ -116,8 +134,12 @@ void ZigValidator::checkFieldOrder(const ast::ContainerMembers& members,
     if (!member) continue;
     if (member->type == &cursiv::kAstTypeTag<ast::ContainerField>) {
       if (declaration)
-        accept.error(*member, "Container fields must precede declarations after the first field",
-                     "zig.field-order").relatedInformation(*declaration, "Declaration between fields");
+        accept
+            .error(*member,
+                   "Container fields must precede declarations after the first "
+                   "field",
+                   "zig.field-order")
+            .relatedInformation(*declaration, "Declaration between fields");
       sawField = true;
     } else if (sawField && !declaration) {
       declaration = member;
@@ -138,9 +160,9 @@ void ZigValidator::checkUniqueContainerFields(
     if (field.name) {
       std::string name(*field.name);
       if (name.starts_with("@\"")) {
-        auto decoded=decodeLiteral(std::string_view(name).substr(1));
+        auto decoded = decodeLiteral(std::string_view(name).substr(1));
         if (!decoded.error.empty()) continue;
-        name=std::move(decoded.value);
+        name = std::move(decoded.value);
       }
       names[std::move(name)].push_back(&field);
     }
@@ -149,7 +171,8 @@ void ZigValidator::checkUniqueContainerFields(
     if (fields.size() <= 1) continue;
     const std::string message = "Duplicate field name: " + std::string(name);
     for (const ast::ContainerField* const field : fields)
-      accept.error(*field, message, "zig.duplicate-field").property<&ast::ContainerField::name>();
+      accept.error(*field, message, "zig.duplicate-field")
+          .property<&ast::ContainerField::name>();
   }
 }
 
@@ -166,21 +189,18 @@ void ZigValidator::checkModifier(const ast::TypeModifier& modifier,
   if (repeated(cursiv::ast_cast<ast::PtrType>(modifier.parent)) ||
       repeated(cursiv::ast_cast<ast::SliceType>(modifier.parent)) ||
       repeated(cursiv::ast_cast<ast::ManyPtrType>(modifier.parent)))
-    accept.error(modifier,"This type qualifier may occur only once","zig.type-modifier")
+    accept
+        .error(modifier, "This type qualifier may occur only once",
+               "zig.type-modifier")
         .property<&ast::TypeModifier::kind>();
 }
 
 void register_validation_checks(ZigCoreServices& services) {
   using V = ZigValidator;
   services.validator = std::make_unique<const V>(services);
-  const V& validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-          &V::checkUniqueContainerFields>(validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkFieldOrder>(validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkNumber>(validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkDocComments>(validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkModifier>(validator)});
+  services.validationRegistry->registerChecks<
+      &V::checkUniqueContainerFields, &V::checkFieldOrder, &V::checkNumber,
+      &V::checkDocComments, &V::checkModifier>(*services.validator);
 }
 
 }  // namespace zig

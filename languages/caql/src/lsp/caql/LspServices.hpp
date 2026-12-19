@@ -2,14 +2,14 @@
 // the editor services. To add an editor service, declare it here.
 #pragma once
 
+#include "caql/CoreServices.hpp"
 #include "cursiv/services/LspServicesFor.hpp"
 #include "cursiv/services/SharedLspServices.hpp"
-#include "caql/CoreServices.hpp"
 
 namespace caql {
 
 struct CaqlSharedServices : CaqlSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct CaqlServices final
     : cursiv::LspServicesFor<CaqlCoreServices, CaqlSharedServices> {

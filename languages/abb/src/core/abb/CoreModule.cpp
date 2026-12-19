@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "abb/CoreServices.hpp"
-#include "abb/validation/AbbValidator.hpp"
 #include "abb/generated/Abb/Module.hpp"
+#include "abb/validation/AbbValidator.hpp"
 
 namespace abb {
 

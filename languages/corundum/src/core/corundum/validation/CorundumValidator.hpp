@@ -2,9 +2,9 @@
 // parsing.
 #pragma once
 
+#include "corundum/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "corundum/ast.hpp"
 
 namespace corundum {
 

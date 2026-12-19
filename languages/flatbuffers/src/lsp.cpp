@@ -5,7 +5,6 @@
 #include "flatbuffers/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      flatbuffers::FlatbuffersSharedServices>(
+  return cursiv::runLanguageServerMain<flatbuffers::FlatbuffersSharedServices>(
       argc, argv, "flatbuffers-lsp", &flatbuffers::register_lsp_services);
 }

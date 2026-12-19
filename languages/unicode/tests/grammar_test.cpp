@@ -1,5 +1,5 @@
-#include "native_regressions.hpp"
 #include "audit_regressions.hpp"
+#include "native_regressions.hpp"
 // The examples retain the cluster boundaries produced by ICU.
 
 #include <cstdio>
@@ -25,13 +25,15 @@ void check(bool ok, const char* what) {
 
 std::string read_file(const std::string& path) {
   std::ifstream file(path);
-  return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+  return {std::istreambuf_iterator<char>(file),
+          std::istreambuf_iterator<char>()};
 }
 
 graphemes::GraphemesCoreServices& language() {
-  static const auto lang = cursiv::createLanguage<
-      graphemes::GraphemesCoreServices, graphemes::GraphemesSharedCoreServices,
-      graphemes::install_core_module>();
+  static const auto lang =
+      cursiv::createLanguage<graphemes::GraphemesCoreServices,
+                             graphemes::GraphemesSharedCoreServices,
+                             graphemes::install_core_module>();
   return lang.language;
 }
 
@@ -39,7 +41,7 @@ graphemes::GraphemesCoreServices& language() {
 // refuses leaves the root type right but the diagnostics list non-empty, so
 // both are checked, not only `recovered()`.
 cursiv::ParseResult parse_clean(const std::string& text, const char* label) {
-  cursiv::ParseResult r = language().parser->parse(text);
+  cursiv::ParseResult r = language().parser->parse(text, cursiv::kNoCancel);
   check(!r.cst().recovered(), label);
   check(r.diagnostics.empty(), label);
   return r;
@@ -81,7 +83,7 @@ void emoji_example() {
   int zwj_gender = 0, regional_flag = 0, tag_flag = 0;
   for (const graphemes::ast::GraphemeCluster* c : d->clusters) {
     if (c == nullptr) continue;
-    if (c->text == "👮‍♀️") ++zwj_gender;      // base + ZWJ + gender + VS16
+    if (c->text == "👮‍♀️") ++zwj_gender;  // base + ZWJ + gender + VS16
     if (c->text == "🇨🇨") ++regional_flag;          // two regional indicators
     if (c->text.size() == 28 && c->text.substr(0, 4) == "🏴")
       ++tag_flag;  // an `EmojiTagSequence`: base, six tag chars, terminator

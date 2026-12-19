@@ -97,36 +97,38 @@ struct Solidity : cursiv::GrammarSpec {
 
   // Stable 0.8.30 Token.h keywords; experimental-only words remain names.
   static constexpr auto ReservedIdentifier =
-      kw<"delete"> | kw<"abstract"> | kw<"anonymous"> | kw<"as"> | kw<"assembly"> |
-      kw<"break"> | kw<"catch"> | kw<"constant"> | kw<"constructor"> | kw<"continue"> |
-      kw<"contract"> | kw<"do"> | kw<"else"> | kw<"enum"> | kw<"emit"> |
-      kw<"event"> | kw<"external"> | kw<"fallback"> | kw<"for"> | kw<"function"> |
-      kw<"hex"> | kw<"if"> | kw<"indexed"> | kw<"interface"> | kw<"internal"> |
-      kw<"immutable"> | kw<"import"> | kw<"is"> | kw<"library"> | kw<"mapping"> |
-      kw<"memory"> | kw<"modifier"> | kw<"new"> | kw<"override"> | kw<"payable"> |
+      kw<"delete"> | kw<"abstract"> | kw<"anonymous"> | kw<"as"> |
+      kw<"assembly"> | kw<"break"> | kw<"catch"> | kw<"constant"> |
+      kw<"constructor"> | kw<"continue"> | kw<"contract"> | kw<"do"> |
+      kw<"else"> | kw<"enum"> | kw<"emit"> | kw<"event"> | kw<"external"> |
+      kw<"fallback"> | kw<"for"> | kw<"function"> | kw<"hex"> | kw<"if"> |
+      kw<"indexed"> | kw<"interface"> | kw<"internal"> | kw<"immutable"> |
+      kw<"import"> | kw<"is"> | kw<"library"> | kw<"mapping"> | kw<"memory"> |
+      kw<"modifier"> | kw<"new"> | kw<"override"> | kw<"payable"> |
       kw<"public"> | kw<"pragma"> | kw<"private"> | kw<"pure"> | kw<"receive"> |
-      kw<"return"> | kw<"returns"> | kw<"storage"> | kw<"calldata"> | kw<"struct"> |
-      kw<"throw"> | kw<"try"> | kw<"type"> | kw<"unchecked"> | kw<"unicode"> |
-      kw<"using"> | kw<"view"> | kw<"virtual"> | kw<"while"> | kw<"wei"> |
-      kw<"gwei"> | kw<"ether"> | kw<"seconds"> | kw<"minutes"> | kw<"hours"> |
-      kw<"days"> | kw<"weeks"> | kw<"years"> | kw<"int"> | kw<"uint"> |
-      kw<"bytes"> | kw<"string"> | kw<"address"> | kw<"bool"> | kw<"fixed"> |
-      kw<"ufixed"> | kw<"true"> | kw<"false"> | kw<"after"> | kw<"alias"> |
-      kw<"apply"> | kw<"auto"> | kw<"byte"> | kw<"case"> | kw<"copyof"> |
-      kw<"default"> | kw<"define"> | kw<"final"> | kw<"implements"> | kw<"in"> |
-      kw<"inline"> | kw<"let"> | kw<"macro"> | kw<"match"> | kw<"mutable"> |
-      kw<"null"> | kw<"of"> | kw<"partial"> | kw<"promise"> | kw<"reference"> |
-      kw<"relocatable"> | kw<"sealed"> | kw<"sizeof"> | kw<"static"> | kw<"supports"> |
-      kw<"switch"> | kw<"typedef"> | kw<"typeof"> | kw<"var"> |
-      ref<INTEGER_TYPE> | ref<FIXED_BYTES_TYPE> | ref<FIXED_TYPE>;
+      kw<"return"> | kw<"returns"> | kw<"storage"> | kw<"calldata"> |
+      kw<"struct"> | kw<"throw"> | kw<"try"> | kw<"type"> | kw<"unchecked"> |
+      kw<"unicode"> | kw<"using"> | kw<"view"> | kw<"virtual"> | kw<"while"> |
+      kw<"wei"> | kw<"gwei"> | kw<"ether"> | kw<"seconds"> | kw<"minutes"> |
+      kw<"hours"> | kw<"days"> | kw<"weeks"> | kw<"years"> | kw<"int"> |
+      kw<"uint"> | kw<"bytes"> | kw<"string"> | kw<"address"> | kw<"bool"> |
+      kw<"fixed"> | kw<"ufixed"> | kw<"true"> | kw<"false"> | kw<"after"> |
+      kw<"alias"> | kw<"apply"> | kw<"auto"> | kw<"byte"> | kw<"case"> |
+      kw<"copyof"> | kw<"default"> | kw<"define"> | kw<"final"> |
+      kw<"implements"> | kw<"in"> | kw<"inline"> | kw<"let"> | kw<"macro"> |
+      kw<"match"> | kw<"mutable"> | kw<"null"> | kw<"of"> | kw<"partial"> |
+      kw<"promise"> | kw<"reference"> | kw<"relocatable"> | kw<"sealed"> |
+      kw<"sizeof"> | kw<"static"> | kw<"supports"> | kw<"switch"> |
+      kw<"typedef"> | kw<"typeof"> | kw<"var"> | ref<INTEGER_TYPE> |
+      ref<FIXED_BYTES_TYPE> | ref<FIXED_TYPE>;
   struct SOLIDITY_ID : terminal<!ReservedIdentifier + ref<ID>> {};
 
   // `from`, `error`, `revert`, `global` and `transient` are keywords where
   // the grammar spells them and plain names everywhere else -- one terminal
   // for the spelling, admitted here too.
   struct Identifier
-      : rule<ref<SOLIDITY_ID> | kw<"from"> | kw<"error"> | kw<"revert"> | kw<"global"> |
-             kw<"transient"> | kw<"layout"> | kw<"at">> {};
+      : rule<ref<SOLIDITY_ID> | kw<"from"> | kw<"error"> | kw<"revert"> |
+             kw<"global"> | kw<"transient"> | kw<"layout"> | kw<"at">> {};
 
   struct IdentifierPath
       : rule<ref<Identifier> + many(lit<"."> + ref<Identifier>)> {};
@@ -161,19 +163,17 @@ struct Solidity : cursiv::GrammarSpec {
 
   struct Path : rule<ref<STRING_LIT>> {};
 
-  struct ImportAlias
-      : rule<create<ast::ImportAlias>(
-            assign<&ast::ImportAlias::symbol>(ref<Identifier>) +
-            option(kw<"as"> +
-                   assign<&ast::ImportAlias::alias>(ref<Identifier>)))> {};
+  struct ImportAlias : rule<create<ast::ImportAlias>(
+                           assign<&ast::ImportAlias::symbol>(ref<Identifier>) +
+                           option(kw<"as"> + assign<&ast::ImportAlias::alias>(
+                                                 ref<Identifier>)))> {};
 
   // Spliced, not a `ref<>`'d rule: its `append<>` targets the enclosing
   // ImportDirective, so it must share that rule's own node instead of
   // resolving one of its own.
   static constexpr auto SymbolAliasesExpr =
       lit<"{"> +
-      some(append<&ast::ImportDirective::symbols>(ref<ImportAlias>),
-           lit<",">) +
+      some(append<&ast::ImportDirective::symbols>(ref<ImportAlias>), lit<",">) +
       lit<"}">;
 
   struct ImportDirectiveRule
@@ -186,8 +186,7 @@ struct Solidity : cursiv::GrammarSpec {
               assign<&ast::ImportDirective::path>(ref<Path>)) |
              (flag<&ast::ImportDirective::isStar>(lit<"*">) + kw<"as"> +
               assign<&ast::ImportDirective::unitAlias>(ref<Identifier>) +
-              kw<"from"> +
-              assign<&ast::ImportDirective::path>(ref<Path>))) +
+              kw<"from"> + assign<&ast::ImportDirective::path>(ref<Path>))) +
             lit<";">)> {};
 
   struct NamedArgument
@@ -202,9 +201,9 @@ struct Solidity : cursiv::GrammarSpec {
                  some(append<&ast::CallArguments::positional>(ref<Expression>),
                       lit<",">)) |
              (lit<"{"> +
-              option(some(
-                  append<&ast::CallArguments::named>(ref<NamedArgument>),
-                  lit<",">)) +
+              option(
+                  some(append<&ast::CallArguments::named>(ref<NamedArgument>),
+                       lit<",">)) +
               lit<"}">)) +
             lit<")">)> {};
 
@@ -224,8 +223,7 @@ struct Solidity : cursiv::GrammarSpec {
 
   struct ContractDefinition
       : rule<create<ast::ContractDefinition>(
-            option(flag<&ast::ContractDefinition::isAbstract>(
-                kw<"abstract">)) +
+            option(flag<&ast::ContractDefinition::isAbstract>(kw<"abstract">)) +
             kw<"contract"> +
             assign<&ast::ContractDefinition::name>(ref<Identifier>) +
             many((kw<"is"> +
@@ -386,8 +384,7 @@ struct Solidity : cursiv::GrammarSpec {
       : rule<create<ast::StructDefinition>(
             kw<"struct"> +
             assign<&ast::StructDefinition::name>(ref<Identifier>) + lit<"{"> +
-            some(append<&ast::StructDefinition::members>(
-                ref<StructMember>)) +
+            some(append<&ast::StructDefinition::members>(ref<StructMember>)) +
             lit<"}">)> {};
 
   struct EnumDefinition
@@ -442,12 +439,11 @@ struct Solidity : cursiv::GrammarSpec {
       : rule<create<ast::EventDefinition>(
             kw<"event"> + assign<&ast::EventDefinition::name>(ref<Identifier>) +
             lit<"("> +
-            option(some(append<&ast::EventDefinition::parameters>(
-                            ref<EventParameter>),
-                        lit<",">)) +
+            option(some(
+                append<&ast::EventDefinition::parameters>(ref<EventParameter>),
+                lit<",">)) +
             lit<")"> +
-            option(flag<&ast::EventDefinition::isAnonymous>(
-                kw<"anonymous">)) +
+            option(flag<&ast::EventDefinition::isAnonymous>(kw<"anonymous">)) +
             lit<";">)> {};
 
   struct ErrorParameter
@@ -459,16 +455,15 @@ struct Solidity : cursiv::GrammarSpec {
       : rule<create<ast::ErrorDefinition>(
             kw<"error"> + assign<&ast::ErrorDefinition::name>(ref<Identifier>) +
             lit<"("> +
-            option(some(append<&ast::ErrorDefinition::parameters>(
-                            ref<ErrorParameter>),
-                        lit<",">)) +
+            option(some(
+                append<&ast::ErrorDefinition::parameters>(ref<ErrorParameter>),
+                lit<",">)) +
             lit<")"> + lit<";">)> {};
 
-  struct UsingAlias
-      : rule<create<ast::UsingAlias>(
-            assign<&ast::UsingAlias::path>(ref<IdentifierPath>) +
-            option(kw<"as"> +
-                   assign<&ast::UsingAlias::op>(UserDefinableOperatorWord)))> {
+  struct UsingAlias : rule<create<ast::UsingAlias>(
+                          assign<&ast::UsingAlias::path>(ref<IdentifierPath>) +
+                          option(kw<"as"> + assign<&ast::UsingAlias::op>(
+                                                UserDefinableOperatorWord)))> {
   };
 
   struct UsingDirective
@@ -501,8 +496,7 @@ struct Solidity : cursiv::GrammarSpec {
             kw<"mapping"> + lit<"("> +
             assign<&ast::MappingType::keyType>(ref<MappingKeyType>) +
             option(assign<&ast::MappingType::keyName>(ref<Identifier>)) +
-            lit<"=>"> +
-            assign<&ast::MappingType::valueType>(ref<TypeName>) +
+            lit<"=>"> + assign<&ast::MappingType::valueType>(ref<TypeName>) +
             option(assign<&ast::MappingType::valueName>(ref<Identifier>)) +
             lit<")">)> {};
 
@@ -523,8 +517,7 @@ struct Solidity : cursiv::GrammarSpec {
                    lit<")">))> {};
 
   struct TypeName
-      : rule<(ref<FunctionType> | ref<MappingType> |
-              ref<ElementaryType> |
+      : rule<(ref<FunctionType> | ref<MappingType> | ref<ElementaryType> |
               create<ast::NamedType>(
                   assign<&ast::NamedType::path>(ref<IdentifierPath>))) +
              many(nest<ast::ArrayType, &ast::ArrayType::base>(
@@ -537,18 +530,17 @@ struct Solidity : cursiv::GrammarSpec {
   // other rule in the grammar that reads "expression" refers to it.
 
   struct PrimaryExpr
-      : rule<create<ast::NewExpr>(
-                 kw<"new"> + assign<&ast::NewExpr::type>(ref<TypeName>)) |
+      : rule<create<ast::NewExpr>(kw<"new"> +
+                                  assign<&ast::NewExpr::type>(ref<TypeName>)) |
              create<ast::PayableConversionExpr>(
                  kw<"payable"> + assign<&ast::PayableConversionExpr::args>(
                                      ref<CallArguments>)) |
              create<ast::MetaTypeExpr>(
                  kw<"type"> + lit<"("> +
-                 assign<&ast::MetaTypeExpr::type>(ref<TypeName>) +
-                 lit<")">) |
-             ref<TupleExpr> | ref<InlineArrayExpr> |
-             ref<NumberLit> | ref<BoolLit> | ref<StringLit> |
-             ref<HexStringLit> | ref<UnicodeStringLit> |
+                 assign<&ast::MetaTypeExpr::type>(ref<TypeName>) + lit<")">) |
+             ref<TupleExpr> | ref<InlineArrayExpr> | ref<NumberLit> |
+             ref<BoolLit> | ref<StringLit> | ref<HexStringLit> |
+             ref<UnicodeStringLit> |
              create<ast::ElementaryTypeExpr>(
                  assign<&ast::ElementaryTypeExpr::text>(ElementaryTypeWord)) |
              create<ast::IdentifierExpr>(
@@ -576,13 +568,12 @@ struct Solidity : cursiv::GrammarSpec {
                                           ref<HEX_NUMBER>) +
             option(assign<&ast::NumberLit::unit>(SubDenominationWord)))> {};
 
-  struct BoolLit
-      : rule<create<ast::BoolLit>(flag<&ast::BoolLit::value>(kw<"true">) |
-                                  kw<"false">)> {};
+  struct BoolLit : rule<create<ast::BoolLit>(
+                       flag<&ast::BoolLit::value>(kw<"true">) | kw<"false">)> {
+  };
 
-  struct StringLit
-      : rule<create<ast::StringLit>(
-            some(append<&ast::StringLit::pieces>(ref<STRING_LIT>)))> {};
+  struct StringLit : rule<create<ast::StringLit>(some(
+                         append<&ast::StringLit::pieces>(ref<STRING_LIT>)))> {};
 
   struct HexStringLit
       : rule<create<ast::HexStringLit>(
@@ -679,8 +670,7 @@ struct Solidity : cursiv::GrammarSpec {
             assign<&ast::VariableDeclaration::name>(ref<Identifier>))> {};
 
   struct VariableDeclarationSlot
-      : rule<ref<VariableDeclaration> | create<ast::VariableDeclaration>> {
-  };
+      : rule<ref<VariableDeclaration> | create<ast::VariableDeclaration>> {};
   static constexpr auto VariableDeclarationTupleExpr =
       lit<"("> +
       append<&ast::VariableDeclarationStatement::tuple>(
@@ -778,10 +768,10 @@ struct Solidity : cursiv::GrammarSpec {
                         lit<",">) +
                    lit<")">) +
             assign<&ast::TryStmt::body>(ref<Block>) +
-            some(append<&ast::TryStmt::catchClauses>(ref<CatchClause>)))> {
-  };
+            some(append<&ast::TryStmt::catchClauses>(ref<CatchClause>)))> {};
 
-  struct ThrowStatement : rule<create<ast::ThrowStmt> + kw<"throw"> + lit<";">> {};
+  struct ThrowStatement
+      : rule<create<ast::ThrowStmt> + kw<"throw"> + lit<";">> {};
 
   struct ReturnStatement
       : rule<create<ast::ReturnStmt>(
@@ -792,14 +782,12 @@ struct Solidity : cursiv::GrammarSpec {
   struct EmitStatement
       : rule<create<ast::EmitStmt>(
             kw<"emit"> + assign<&ast::EmitStmt::event>(ref<Expression>) +
-            assign<&ast::EmitStmt::args>(ref<CallArguments>) + lit<";">)> {
-  };
+            assign<&ast::EmitStmt::args>(ref<CallArguments>) + lit<";">)> {};
 
   struct RevertStatement
       : rule<create<ast::RevertStmt>(
             kw<"revert"> + assign<&ast::RevertStmt::error>(ref<Expression>) +
-            assign<&ast::RevertStmt::args>(ref<CallArguments>) +
-            lit<";">)> {};
+            assign<&ast::RevertStmt::args>(ref<CallArguments>) + lit<";">)> {};
 
   static constexpr auto AssemblyFlagsExpr =
       lit<"("> +
@@ -814,35 +802,33 @@ struct Solidity : cursiv::GrammarSpec {
             many(append<&ast::AssemblyStmt::body>(ref<YulStatement>)) +
             lit<"}">)> {};
 
-  struct Statement : rule<ref<Block>                               //
-                          | ref<VariableDeclarationStatement>  //
-                          | ref<ExpressionStatement>           //
-                          | ref<IfStatement>                   //
-                          | ref<ForStatement>                  //
-                          | ref<WhileStatement>                //
-                          | ref<DoWhileStatement>              //
-                          | ref<ContinueStatement>             //
-                          | ref<BreakStatement>                //
-                          | ref<TryStatement>                  //
-                          | ref<ThrowStatement>
-                          | ref<ReturnStatement>               //
-                          | ref<EmitStatement>                 //
-                          | ref<RevertStatement>               //
+  struct Statement : rule<ref<Block>                                    //
+                          | ref<VariableDeclarationStatement>           //
+                          | ref<ExpressionStatement>                    //
+                          | ref<IfStatement>                            //
+                          | ref<ForStatement>                           //
+                          | ref<WhileStatement>                         //
+                          | ref<DoWhileStatement>                       //
+                          | ref<ContinueStatement>                      //
+                          | ref<BreakStatement>                         //
+                          | ref<TryStatement>                           //
+                          | ref<ThrowStatement> | ref<ReturnStatement>  //
+                          | ref<EmitStatement>                          //
+                          | ref<RevertStatement>                        //
                           | ref<AssemblyStatement>> {};
 
-  struct ContractBodyElement
-      : rule<ref<ConstructorDefinition>             //
-             | ref<FunctionDefinition>              //
-             | ref<ModifierDefinition>              //
-             | ref<FallbackFunctionDefinition>      //
-             | ref<ReceiveFunctionDefinition>       //
-             | ref<StructDefinition>                //
-             | ref<EnumDefinition>                  //
-             | ref<UserDefinedValueTypeDefinition>  //
-             | ref<StateVariableDeclaration>        //
-             | ref<EventDefinition>                 //
-             | ref<ErrorDefinition>                 //
-             | ref<UsingDirective>> {};
+  struct ContractBodyElement : rule<ref<ConstructorDefinition>             //
+                                    | ref<FunctionDefinition>              //
+                                    | ref<ModifierDefinition>              //
+                                    | ref<FallbackFunctionDefinition>      //
+                                    | ref<ReceiveFunctionDefinition>       //
+                                    | ref<StructDefinition>                //
+                                    | ref<EnumDefinition>                  //
+                                    | ref<UserDefinedValueTypeDefinition>  //
+                                    | ref<StateVariableDeclaration>        //
+                                    | ref<EventDefinition>                 //
+                                    | ref<ErrorDefinition>                 //
+                                    | ref<UsingDirective>> {};
 
   // Yul (inline assembly).
 
@@ -850,9 +836,10 @@ struct Solidity : cursiv::GrammarSpec {
   struct YUL_HEX_NUMBER : terminal<lit<"0x"> + some(HexChar)> {};
 
   static constexpr auto YulReserved =
-      (lit<"break"> | lit<"case"> | lit<"continue"> | lit<"default"> | lit<"false"> |
-       lit<"for"> | lit<"function"> | lit<"if"> | lit<"leave"> | lit<"let"> |
-       lit<"switch"> | lit<"true"> | lit<"hex">) + !(word_boundary | cr<".">);
+      (lit<"break"> | lit<"case"> | lit<"continue"> | lit<"default"> |
+       lit<"false"> | lit<"for"> | lit<"function"> | lit<"if"> | lit<"leave"> |
+       lit<"let"> | lit<"switch"> | lit<"true"> |
+       lit<"hex">)+!(word_boundary | cr<".">);
   // The native Yul scanner includes periods in one identifier token.
   struct YUL_ID : terminal<!YulReserved + cr<"a-zA-Z_$"> +
                            many(word_boundary | cr<".">)> {};
@@ -878,8 +865,7 @@ struct Solidity : cursiv::GrammarSpec {
       kw<"coinbase"> | kw<"timestamp"> | kw<"number"> | kw<"difficulty"> |
       kw<"prevrandao"> | kw<"gaslimit"> | kw<"basefee"> | kw<"blobbasefee">;
 
-  struct YulPath
-      : rule<ref<YUL_ID>> {};
+  struct YulPath : rule<ref<YUL_ID>> {};
 
   struct YulLiteral
       : rule<create<ast::YulLiteral>(assign<&ast::YulLiteral::text>(
@@ -916,8 +902,7 @@ struct Solidity : cursiv::GrammarSpec {
 
   struct YulAssignment
       : rule<create<ast::YulAssignment>(
-            some(append<&ast::YulAssignment::targets>(ref<YulPath>),
-                 lit<",">) +
+            some(append<&ast::YulAssignment::targets>(ref<YulPath>), lit<",">) +
             option(lit<":="> +
                    assign<&ast::YulAssignment::value>(ref<YulExpression>)))> {};
 
@@ -935,8 +920,7 @@ struct Solidity : cursiv::GrammarSpec {
 
   struct YulSwitchCase
       : rule<create<ast::YulSwitchCase>(
-            kw<"case"> +
-            assign<&ast::YulSwitchCase::value>(ref<YulLiteral>) +
+            kw<"case"> + assign<&ast::YulSwitchCase::value>(ref<YulLiteral>) +
             assign<&ast::YulSwitchCase::body>(ref<YulBlock>))> {};
 
   struct YulSwitchStatement
@@ -958,16 +942,16 @@ struct Solidity : cursiv::GrammarSpec {
                 many(lit<","> + append<&ast::YulFunctionDefinition::parameters>(
                                     ref<YUL_ID>))) +
             lit<")"> +
-            option(
-                lit<"->"> +
-                append<&ast::YulFunctionDefinition::returnParameters>(ref<YUL_ID>) +
-                many(lit<","> +
-                     append<&ast::YulFunctionDefinition::returnParameters>(
-                         ref<YUL_ID>))) +
+            option(lit<"->"> +
+                   append<&ast::YulFunctionDefinition::returnParameters>(
+                       ref<YUL_ID>) +
+                   many(lit<","> +
+                        append<&ast::YulFunctionDefinition::returnParameters>(
+                            ref<YUL_ID>))) +
             assign<&ast::YulFunctionDefinition::body>(ref<YulBlock>))> {};
 
   struct YulStatement
-      : rule<ref<YulBlock>                      //
+      : rule<ref<YulBlock>                  //
              | ref<YulVariableDeclaration>  //
              | ref<YulAssignment>           //
              | ref<YulIfStatement>          //
@@ -980,23 +964,21 @@ struct Solidity : cursiv::GrammarSpec {
              | ref<YulFunctionCall>> {};
 
   struct SourceUnit
-      : rule<create<ast::SourceUnit>(
-            many(append<&ast::SourceUnit::items>(ref<PragmaDirective>) |
-                 append<&ast::SourceUnit::items>(ref<ImportDirectiveRule>) |
-                 append<&ast::SourceUnit::items>(ref<UsingDirective>) |
-                 append<&ast::SourceUnit::items>(ref<ContractDefinition>) |
-                 append<&ast::SourceUnit::items>(ref<InterfaceDefinition>) |
-                 append<&ast::SourceUnit::items>(ref<LibraryDefinition>) |
-                 append<&ast::SourceUnit::items>(ref<FunctionDefinition>) |
-                 append<&ast::SourceUnit::items>(
-                     ref<ConstantVariableDeclaration>) |
-                 append<&ast::SourceUnit::items>(ref<StructDefinition>) |
-                 append<&ast::SourceUnit::items>(ref<EnumDefinition>) |
-                 append<&ast::SourceUnit::items>(
-                     ref<UserDefinedValueTypeDefinition>) |
-                 append<&ast::SourceUnit::items>(ref<ErrorDefinition>) |
-                 append<&ast::SourceUnit::items>(ref<EventDefinition>)))> {
-  };
+      : rule<create<ast::SourceUnit>(many(
+            append<&ast::SourceUnit::items>(ref<PragmaDirective>) |
+            append<&ast::SourceUnit::items>(ref<ImportDirectiveRule>) |
+            append<&ast::SourceUnit::items>(ref<UsingDirective>) |
+            append<&ast::SourceUnit::items>(ref<ContractDefinition>) |
+            append<&ast::SourceUnit::items>(ref<InterfaceDefinition>) |
+            append<&ast::SourceUnit::items>(ref<LibraryDefinition>) |
+            append<&ast::SourceUnit::items>(ref<FunctionDefinition>) |
+            append<&ast::SourceUnit::items>(ref<ConstantVariableDeclaration>) |
+            append<&ast::SourceUnit::items>(ref<StructDefinition>) |
+            append<&ast::SourceUnit::items>(ref<EnumDefinition>) |
+            append<&ast::SourceUnit::items>(
+                ref<UserDefinedValueTypeDefinition>) |
+            append<&ast::SourceUnit::items>(ref<ErrorDefinition>) |
+            append<&ast::SourceUnit::items>(ref<EventDefinition>)))> {};
 
   using entry = SourceUnit;
   using ignored = WS;

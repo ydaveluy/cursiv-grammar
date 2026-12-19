@@ -9,14 +9,14 @@
 #include <string>
 #include <vector>
 
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "cursiv/ValidationHelper.hpp"
-#include "cursiv/ValidationResult.hpp"
 #include "icalendar/CoreServices.hpp"
-#include "icalendar/ast.hpp"
 #include "icalendar/Parameters.hpp"
+#include "icalendar/ast.hpp"
 #include "native_regressions.hpp"
 
 namespace {
@@ -61,31 +61,46 @@ const ast::Component* find_component(const std::vector<ast::Component*>& comps,
 
 int main() {
   {
-    const auto language = cursiv::createLanguage<icalendar::IcalendarCoreServices,
-        icalendar::IcalendarSharedCoreServices, icalendar::install_core_module>();
-    const auto invalid = cursiv::test::validationHelper(language.language,
-        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:x\r\nBEGIN:X-A\r\nEND:X-B\r\nEND:VCALENDAR\r\n");
-    if (invalid.diagnostics.size() != 1 || invalid.diagnostics[0].message.find("different component") == std::string::npos) return 1;
+    const auto language =
+        cursiv::createLanguage<icalendar::IcalendarCoreServices,
+                               icalendar::IcalendarSharedCoreServices,
+                               icalendar::install_core_module>();
+    const auto invalid = cursiv::test::validationHelper(
+        language.language,
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:x\r\nBEGIN:X-A\r\nEND:X-"
+        "B\r\nEND:VCALENDAR\r\n");
+    if (invalid.diagnostics.size() != 1 ||
+        invalid.diagnostics[0].message.find("different component") ==
+            std::string::npos)
+      return 1;
   }
 
   {
-    const auto audit_language = cursiv::createLanguage<
-      icalendar::IcalendarCoreServices, icalendar::IcalendarSharedCoreServices,
-      icalendar::install_core_module>();
-    const auto audit_result = audit_language.language.parser->parse("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//EN\r\nBEGIN:X-FOO\r\nEND:X-BAR\r\nEND:VCALENDAR\r\n");
-    if (!audit_result.accepted || audit_result.cst().recovered() || !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
+    const auto audit_language =
+        cursiv::createLanguage<icalendar::IcalendarCoreServices,
+                               icalendar::IcalendarSharedCoreServices,
+                               icalendar::install_core_module>();
+    const auto audit_result = audit_language.language.parser->parse(
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//"
+        "EN\r\nBEGIN:X-FOO\r\nEND:X-BAR\r\nEND:VCALENDAR\r\n",
+        cursiv::kNoCancel);
+    if (!audit_result.accepted || audit_result.cst().recovered() ||
+        !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
       std::fprintf(stderr, "audit regression: clean parse expected\n");
       return 1;
     }
     bool found = false;
     for (const auto* node : audit_result.nodes())
-      if (const auto* c = cursiv::ast_cast<icalendar::ast::Component>(node); c && c->name == "X-FOO") found = c->closeName == "X-BAR";
+      if (const auto* c = cursiv::ast_cast<icalendar::ast::Component>(node);
+          c && c->name == "X-FOO")
+        found = c->closeName == "X-BAR";
     if (!found) return 1;
   }
 
-  const auto language = cursiv::createLanguage<
-      icalendar::IcalendarCoreServices, icalendar::IcalendarSharedCoreServices,
-      icalendar::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<icalendar::IcalendarCoreServices,
+                             icalendar::IcalendarSharedCoreServices,
+                             icalendar::install_core_module>();
 
   // -- the upstream corpus: example1.ics --
   const std::string corpusPath =
@@ -93,8 +108,10 @@ int main() {
   const std::string corpusText = read_file(corpusPath);
   if (corpusText.empty()) return fail("example1.ics: empty or unreadable");
 
-  const cursiv::ParseResult corpus = language.language.parser->parse(corpusText);
-  if (corpus.cst().recovered()) return fail("example1.ics: does not parse clean");
+  const cursiv::ParseResult corpus =
+      language.language.parser->parse(corpusText, cursiv::kNoCancel);
+  if (corpus.cst().recovered())
+    return fail("example1.ics: does not parse clean");
   if (!corpus.diagnostics.empty()) return fail("example1.ics: has diagnostics");
 
   const cursiv::AstNode* const corpusRoot = corpus.value;
@@ -109,11 +126,13 @@ int main() {
     return fail("example1.ics: expected one component");
 
   const ast::Property* prodid = find_property(cal.properties, "PRODID");
-  if (prodid == nullptr || prodid->value != "-//xyz Corp//NONSGML PDA Calendar Version 1.0//EN")
+  if (prodid == nullptr ||
+      prodid->value != "-//xyz Corp//NONSGML PDA Calendar Version 1.0//EN")
     return fail("example1.ics: wrong PRODID value");
 
   const ast::Component& event = *cal.subcomponents[0];
-  if (!ieq(event.name, "VEVENT")) return fail("example1.ics: expected a VEVENT");
+  if (!ieq(event.name, "VEVENT"))
+    return fail("example1.ics: expected a VEVENT");
 
   const ast::Property* summary = find_property(event.properties, "SUMMARY");
   if (summary == nullptr || summary->value != "Networld+Interop Conference")
@@ -121,7 +140,8 @@ int main() {
 
   // DESCRIPTION folds across three physical lines; the fold bytes (CRLF plus
   // one leading WSP) must vanish from the joined value, escapes stay raw.
-  const ast::Property* description = find_property(event.properties, "DESCRIPTION");
+  const ast::Property* description =
+      find_property(event.properties, "DESCRIPTION");
   if (description == nullptr) return fail("example1.ics: no DESCRIPTION");
   const std::string_view descValue = description->value;
   if (descValue.find("\r\n") != std::string_view::npos ||
@@ -139,7 +159,8 @@ int main() {
   for (const ast::Param* const p : attach->params)
     if (p != nullptr && ieq(p->name, "ENCODING")) {
       sawEncoding = true;
-      if (icalendar::parameter_values(p->rawValue) != std::vector<std::string>{"BASE64"})
+      if (icalendar::parameter_values(p->rawValue) !=
+          std::vector<std::string>{"BASE64"})
         return fail("example1.ics: ENCODING param has the wrong value");
     }
   if (!sawEncoding) return fail("example1.ics: ATTACH missing ENCODING param");
@@ -149,15 +170,18 @@ int main() {
       read_file(std::string(CURSIV_TEST_DIR) + "/coverage.ics");
   if (covText.empty()) return fail("coverage.ics: empty or unreadable");
 
-  const cursiv::ParseResult cov = language.language.parser->parse(covText);
+  const cursiv::ParseResult cov =
+      language.language.parser->parse(covText, cursiv::kNoCancel);
   if (cov.cst().recovered()) return fail("coverage.ics: does not parse clean");
   if (!cov.diagnostics.empty()) return fail("coverage.ics: has diagnostics");
 
   const auto& covDoc = *static_cast<const ast::Document*>(cov.value);
-  if (covDoc.components.size() != 1) return fail("coverage.ics: expected one calendar");
+  if (covDoc.components.size() != 1)
+    return fail("coverage.ics: expected one calendar");
   const ast::Component& covCal = *covDoc.components[0];
   if (covCal.subcomponents.size() != 5)
-    return fail("coverage.ics: expected VTIMEZONE/VEVENT/VTODO/VFREEBUSY/VJOURNAL");
+    return fail(
+        "coverage.ics: expected VTIMEZONE/VEVENT/VTODO/VFREEBUSY/VJOURNAL");
 
   const ast::Component* tz = find_component(covCal.subcomponents, "VTIMEZONE");
   if (tz == nullptr || tz->subcomponents.size() != 2)
@@ -222,11 +246,12 @@ int main() {
   // A calendar missing VERSION/PRODID, and an event missing DTSTAMP/UID, are
   // syntactically valid but not legal RFC 5545 -- the parser alone would not
   // see it, so this runs the validation pass.
-  const cursiv::test::ValidationResult noVersion = cursiv::test::validationHelper(
-      language.language,
-      "BEGIN:VCALENDAR\r\nPRODID:-//t//t//EN\r\nBEGIN:VEVENT\r\n"
-      "UID:x@example.com\r\nDTSTAMP:20240101T000000Z\r\n"
-      "END:VEVENT\r\nEND:VCALENDAR\r\n");
+  const cursiv::test::ValidationResult noVersion =
+      cursiv::test::validationHelper(
+          language.language,
+          "BEGIN:VCALENDAR\r\nPRODID:-//t//t//EN\r\nBEGIN:VEVENT\r\n"
+          "UID:x@example.com\r\nDTSTAMP:20240101T000000Z\r\n"
+          "END:VEVENT\r\nEND:VCALENDAR\r\n");
   if (noVersion.diagnostics.empty())
     return fail("<missing VERSION>: the validator did not object");
 

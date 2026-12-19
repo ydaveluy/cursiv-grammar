@@ -9,7 +9,8 @@ namespace rexx {
 class RexxValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkAssignment(const ast::Assignment&, cursiv::ValidationAcceptor&) const;
+  void checkAssignment(const ast::Assignment&,
+                       cursiv::ValidationAcceptor&) const;
   void checkDoClauses(const ast::DoStmt&, cursiv::ValidationAcceptor&) const;
 };
 

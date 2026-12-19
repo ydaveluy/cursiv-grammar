@@ -9,7 +9,7 @@
 namespace tinyosnesc {
 
 struct TinyosNescSharedServices : TinyosNescSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                  cursiv::SharedLspServices {};
 
 struct TinyosNescServices final
     : cursiv::LspServicesFor<TinyosNescCoreServices, TinyosNescSharedServices> {

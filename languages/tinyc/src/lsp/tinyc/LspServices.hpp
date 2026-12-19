@@ -9,7 +9,7 @@
 namespace tinyc {
 
 struct TinycSharedServices : TinycSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct TinycServices final
     : cursiv::LspServicesFor<TinycCoreServices, TinycSharedServices> {

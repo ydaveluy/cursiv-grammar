@@ -5,7 +5,6 @@
 #include "javacc/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      javacc::JavaccSharedServices>(
+  return cursiv::runLanguageServerMain<javacc::JavaccSharedServices>(
       argc, argv, "javacc-lsp", &javacc::register_lsp_services);
 }

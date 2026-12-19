@@ -5,7 +5,6 @@
 #include "pcre/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      pcre::PcreSharedServices>(
+  return cursiv::runLanguageServerMain<pcre::PcreSharedServices>(
       argc, argv, "pcre-lsp", &pcre::register_lsp_services);
 }

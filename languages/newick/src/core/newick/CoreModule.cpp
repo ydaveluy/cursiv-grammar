@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "newick/CoreServices.hpp"
-#include "newick/validation/NewickValidator.hpp"
 #include "newick/generated/Newick/Module.hpp"
+#include "newick/validation/NewickValidator.hpp"
 
 namespace newick {
 

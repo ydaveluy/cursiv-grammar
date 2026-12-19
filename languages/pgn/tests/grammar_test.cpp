@@ -28,9 +28,10 @@ int fail(const std::string& path, const char* what) {
 static int audit_regression() {
   const auto language =
       cursiv::createLanguage<pgn::PgnCoreServices, pgn::PgnSharedCoreServices,
-                              pgn::install_core_module>();
+                             pgn::install_core_module>();
   {
-    const auto r = language.language.parser->parse("1... e5 *");
+    const auto r =
+        language.language.parser->parse("1... e5 *", cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
@@ -56,7 +57,7 @@ int main() {
 
   const auto language =
       cursiv::createLanguage<pgn::PgnCoreServices, pgn::PgnSharedCoreServices,
-                              pgn::install_core_module>();
+                             pgn::install_core_module>();
 
   int checked = 0;
   for (const std::filesystem::path& path : files) {
@@ -65,7 +66,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     // `recovered()` is set when the parser had to repair the input to keep
     // going: a clean document leaves it false.
     if (result.cst().recovered()) return fail(path.string(), "does not parse");

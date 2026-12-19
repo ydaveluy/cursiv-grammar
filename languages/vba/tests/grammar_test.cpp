@@ -1,6 +1,6 @@
-#include "native_followup.hpp"
 #include "audit_regressions.hpp"
 #include "ccconst_cases.hpp"
+#include "native_followup.hpp"
 // The grammar end to end: every document under example/ parses clean (no
 // recovery, no diagnostics, a Module root), and one document's AST is read
 // back field by field.
@@ -34,18 +34,18 @@ void fail(const std::string& what) {
 std::string read_file(const fs::path& path) {
   std::ifstream file(path, std::ios::binary);
   return std::string((std::istreambuf_iterator<char>(file)),
-                      std::istreambuf_iterator<char>());
+                     std::istreambuf_iterator<char>());
 }
 
-using Language = decltype(cursiv::createLanguage<
-                           vba::VbaCoreServices, vba::VbaSharedCoreServices,
-                           vba::install_core_module>());
+using Language = decltype(cursiv::createLanguage<vba::VbaCoreServices,
+                                                 vba::VbaSharedCoreServices,
+                                                 vba::install_core_module>());
 
 const vba::ast::Module* parse_module(const Language& language,
-                                     const fs::path& path,
-                                     std::string& text, cursiv::ParseResult* out) {
+                                     const fs::path& path, std::string& text,
+                                     cursiv::ParseResult* out) {
   text = read_file(path);
-  *out = language.language.parser->parse(text);
+  *out = language.language.parser->parse(text, cursiv::kNoCancel);
   if (!out->accepted || out->cst().recovered()) {
     fail(path.string() + ": the document does not parse clean");
     return nullptr;
@@ -78,7 +78,8 @@ void corpus(const Language& language) {
     const std::string_view invalidHeader =
         relative == "snips/test_function.bas"
             ? "Private Function Module As Boolean Static"
-            : relative == "snips/test_sub.bas" ? "Private Sub Module() Static" : "";
+        : relative == "snips/test_sub.bas" ? "Private Sub Module() Static"
+                                           : "";
     if (!invalidHeader.empty()) {
       // These upstream fixtures put STATIC after the signature. Microsoft
       // places it before FUNCTION/SUB; keep the originals as rejection tests:
@@ -87,21 +88,24 @@ void corpus(const Language& language) {
       ++invalidCount;
       text = read_file(path);
       if (text.find(invalidHeader) == std::string::npos) {
-        fail(path.string() + ": invalid STATIC fixture no longer has its expected header");
+        fail(path.string() +
+             ": invalid STATIC fixture no longer has its expected header");
         continue;
       }
-      result = language.language.parser->parse(text);
+      result = language.language.parser->parse(text, cursiv::kNoCancel);
       bool syntaxDiagnostic = false;
       for (const auto& diagnostic : result.diagnostics)
         syntaxDiagnostic |= diagnostic.isSyntax();
       if (!syntaxDiagnostic)
-        fail(path.string() + ": trailing STATIC must produce a syntax diagnostic");
+        fail(path.string() +
+             ": trailing STATIC must produce a syntax diagnostic");
     } else {
       parse_module(language, path, text, &result);
     }
   }
   if (count == 0) fail("no corpus document was found under " + dir.string());
-  if (invalidCount != 2) fail("both invalid trailing-STATIC corpus fixtures must be checked");
+  if (invalidCount != 2)
+    fail("both invalid trailing-STATIC corpus fixtures must be checked");
 }
 
 // The constructs no upstream corpus example exercises: also
@@ -116,18 +120,19 @@ void own_examples(const Language& language) {
     cursiv::ParseResult result;
     parse_module(language, e.path(), text, &result);
   }
-  if (count == 0) fail("no own-written document was found under " + dir.string());
+  if (count == 0)
+    fail("no own-written document was found under " + dir.string());
 }
 
 // Field-level readback: SQLHelperFunctions.bas declares four public
 // functions, the first being `toUnix`, whose body assigns to its own name
 // and calls `DateDiff` with three string/name arguments.
 void field_readback(const Language& language) {
-  const fs::path path =
-      fs::path(CURSIV_EXAMPLE_DIR) / "SQLHelperFunctions.bas";
+  const fs::path path = fs::path(CURSIV_EXAMPLE_DIR) / "SQLHelperFunctions.bas";
   std::string text;
   cursiv::ParseResult result;
-  const vba::ast::Module* const module = parse_module(language, path, text, &result);
+  const vba::ast::Module* const module =
+      parse_module(language, path, text, &result);
   if (module == nullptr) {
     fail("field_readback: the sample itself failed to parse");
     return;
@@ -135,7 +140,8 @@ void field_readback(const Language& language) {
   const vba::ast::Attribute* attr = nullptr;
   const vba::ast::Procedure* firstProc = nullptr;
   for (vba::ast::Item* item : module->body) {
-    if (attr == nullptr && item->type == &cursiv::kAstTypeTag<vba::ast::Attribute>)
+    if (attr == nullptr &&
+        item->type == &cursiv::kAstTypeTag<vba::ast::Attribute>)
       attr = static_cast<const vba::ast::Attribute*>(item);
     if (firstProc == nullptr &&
         item->type == &cursiv::kAstTypeTag<vba::ast::Procedure>)
@@ -172,16 +178,18 @@ void field_readback(const Language& language) {
 
 template <class T>
 const T* as(const cursiv::AstNode* n) {
-  return n != nullptr && n->type == &cursiv::kAstTypeTag<T> ?
-             static_cast<const T*>(n) : nullptr;
+  return n != nullptr && n->type == &cursiv::kAstTypeTag<T>
+             ? static_cast<const T*>(n)
+             : nullptr;
 }
 
 // Wraps `rhs` as a Sub's sole assignment and returns its value.
 const vba::ast::Expr* single_expr(const Language& language,
                                   const std::string& rhs) {
-  const std::string text = "Attribute VB_Name = \"T\"\nSub P()\nv = " + rhs +
-                           "\nEnd Sub\n";
-  const cursiv::ParseResult result = language.language.parser->parse(text);
+  const std::string text =
+      "Attribute VB_Name = \"T\"\nSub P()\nv = " + rhs + "\nEnd Sub\n";
+  const cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   if (result.cst().recovered() || !result.diagnostics.empty()) {
     fail("'" + rhs + "': does not parse clean");
     return nullptr;
@@ -262,7 +270,8 @@ void sub_probe(const Language& language, const std::string& lines,
                const char* what, Check check) {
   const std::string text =
       "Attribute VB_Name = \"T\"\nSub P()\n" + lines + "\nEnd Sub\n";
-  const cursiv::ParseResult result = language.language.parser->parse(text);
+  const cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   const auto* const module =
       result.cst().recovered() || !result.diagnostics.empty()
           ? nullptr
@@ -367,12 +376,14 @@ void reserved_word_probes(const Language& language) {
             });
   for (const char* word : {"Next", "InputB", "GoTo", "GoSub"}) {
     const std::string source = std::string("Dim ") + word + " As Long\n";
-    if (language.language.parser->parse(source).diagnostics.empty())
+    if (language.language.parser->parse(source, cursiv::kNoCancel)
+            .diagnostics.empty())
       fail(std::string("'Dim ") + word + "': a reserved word is a name");
   }
   for (const char* word : {"Int", "LenB", "CDecl", "LINEINPUT"}) {
     const std::string source = std::string("Dim ") + word + " As Long\n";
-    if (!language.language.parser->parse(source).diagnostics.empty())
+    if (!language.language.parser->parse(source, cursiv::kNoCancel)
+             .diagnostics.empty())
       fail(std::string("'Dim ") + word + "': a plain word is refused");
   }
   sub_probe(language, "Randomize:\nx = 1", "`Randomize:` opens a label",
@@ -385,45 +396,43 @@ void reserved_word_probes(const Language& language) {
 // A type suffix is glued to its name (MS-VBAL 3.3.5.3 `TYPED-NAME`): never
 // across a blank, and a `!` glued on both sides is a dictionary access.
 void type_suffix_probes(const Language& language) {
-  sub_probe(language, "rs!Name = \"a\"\nWidth #1, 80\nDebug.Print D & E",
-            "a suffix is read across a blank or on a dictionary `!`",
-            [](const Body& body) {
-              const auto* const assign =
-                  body.size() == 3 ? as<vba::ast::AssignStmt>(body[0])
-                                   : nullptr;
-              const auto* const print =
-                  assign != nullptr ? as<vba::ast::PrintStmt>(body[2])
-                                    : nullptr;
-              return print != nullptr &&
-                     as<vba::ast::DictionaryAccessExpr>(assign->target) !=
-                         nullptr &&
-                     as<vba::ast::WidthStmt>(body[1]) != nullptr &&
-                     print->items.size() == 1;
-            });
+  sub_probe(
+      language, "rs!Name = \"a\"\nWidth #1, 80\nDebug.Print D & E",
+      "a suffix is read across a blank or on a dictionary `!`",
+      [](const Body& body) {
+        const auto* const assign =
+            body.size() == 3 ? as<vba::ast::AssignStmt>(body[0]) : nullptr;
+        const auto* const print =
+            assign != nullptr ? as<vba::ast::PrintStmt>(body[2]) : nullptr;
+        return print != nullptr &&
+               as<vba::ast::DictionaryAccessExpr>(assign->target) != nullptr &&
+               as<vba::ast::WidthStmt>(body[1]) != nullptr &&
+               print->items.size() == 1;
+      });
 }
 
 // A codepage letter spells a name (MS-VBAL 3.3.5 `codepage-identifier`):
 // `ifé` is no `If`, and `Déjà!` keeps its suffix.
 void codepage_name_probes(const Language& language) {
-  sub_probe(language, "ifé = Déjà!\nÉtape:",
-            "an accented name is not read as one", [](const Body& body) {
-              const auto* const assign =
-                  body.size() == 2 ? as<vba::ast::AssignStmt>(body[0])
-                                   : nullptr;
-              const auto* const name =
-                  assign != nullptr ? as<vba::ast::NameExpr>(assign->value)
-                                    : nullptr;
-              return name != nullptr && name->name == "Déjà" &&
-                     name->typeChar == "!" &&
-                     as<vba::ast::LabelStmt>(body[1]) != nullptr;
-            });
+  sub_probe(
+      language, "ifé = Déjà!\nÉtape:", "an accented name is not read as one",
+      [](const Body& body) {
+        const auto* const assign =
+            body.size() == 2 ? as<vba::ast::AssignStmt>(body[0]) : nullptr;
+        const auto* const name =
+            assign != nullptr ? as<vba::ast::NameExpr>(assign->value) : nullptr;
+        return name != nullptr && name->name == "Déjà" &&
+               name->typeChar == "!" &&
+               as<vba::ast::LabelStmt>(body[1]) != nullptr;
+      });
 }
 
 // MS-VBAL 5.6.16.8: `argument-list = [positional-or-named-argument-list]`,
 // so `f()` holds no argument; an omitted slot needs a comma beside it.
 void argument_list_probes(const Language& language) {
   const auto indexArgs = [&](const std::string& rhs) -> int {
-    const auto* const index = as<vba::ast::IndexExpr>(single_expr(language, rhs));
+    const auto* const index =
+        as<vba::ast::IndexExpr>(single_expr(language, rhs));
     return index != nullptr ? static_cast<int>(index->args.size()) : -1;
   };
   if (indexArgs("f()") != 0) fail("'f()': expected no argument");
@@ -436,16 +445,15 @@ void argument_list_probes(const Language& language) {
                   body.size() == 1 ? as<vba::ast::CallStmt>(body[0]) : nullptr;
               return call != nullptr && call->args.empty();
             });
-  sub_probe(language, "Foo()", "a call with empty parentheses holds none",
-            [](const Body& body) {
-              const auto* const call =
-                  body.size() == 1 ? as<vba::ast::CallStmt>(body[0]) : nullptr;
-              const auto* const target =
-                  call != nullptr ? as<vba::ast::IndexExpr>(call->target)
-                                  : nullptr;
-              return target != nullptr && target->args.empty() &&
-                     call->args.empty();
-            });
+  sub_probe(
+      language, "Foo()", "a call with empty parentheses holds none",
+      [](const Body& body) {
+        const auto* const call =
+            body.size() == 1 ? as<vba::ast::CallStmt>(body[0]) : nullptr;
+        const auto* const target =
+            call != nullptr ? as<vba::ast::IndexExpr>(call->target) : nullptr;
+        return target != nullptr && target->args.empty() && call->args.empty();
+      });
   sub_probe(language, "Foo , 2", "an omitted first argument is kept",
             [](const Body& body) {
               const auto* const call =
@@ -459,9 +467,9 @@ void argument_list_probes(const Language& language) {
 
 int main() {
   if (!audit_regressions::run()) return 1;
-  const auto language = cursiv::createLanguage<
-      vba::VbaCoreServices, vba::VbaSharedCoreServices,
-      vba::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<vba::VbaCoreServices, vba::VbaSharedCoreServices,
+                             vba::install_core_module>();
 
   if (!vba_native_followup::run(*language.language.parser)) return 1;
   if (!vba_ccconst::run(language.language, *language.shared)) return 1;

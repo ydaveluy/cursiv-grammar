@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "ebnf/CoreServices.hpp"
-#include "ebnf/validation/EbnfValidator.hpp"
 #include "ebnf/generated/Ebnf/Module.hpp"
+#include "ebnf/validation/EbnfValidator.hpp"
 
 namespace ebnf {
 

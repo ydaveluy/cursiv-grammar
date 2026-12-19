@@ -5,7 +5,6 @@
 #include "tinymud/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      tinymud::TinymudSharedServices>(
+  return cursiv::runLanguageServerMain<tinymud::TinymudSharedServices>(
       argc, argv, "tinymud-lsp", &tinymud::register_lsp_services);
 }

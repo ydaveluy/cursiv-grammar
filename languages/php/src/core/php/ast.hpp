@@ -16,8 +16,8 @@ struct Expr : cursiv::Extends<cursiv::AstNode> {};
 
 // `Foo`, `\Foo\Bar`, `namespace\Bar`.
 struct Name : cursiv::Extends<cursiv::AstNode> {
-  boolean rooted;          // leading '\'
-  boolean nsRelative;      // leading 'namespace\'
+  boolean rooted;      // leading '\'
+  boolean nsRelative;  // leading 'namespace\'
   vector<string_view> parts;
 };
 
@@ -60,7 +60,8 @@ struct Attribute : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct AttributeGroup : cursiv::Extends<cursiv::AstNode> {
-  string_view target;  // an optional `identifier ':'` before the first attribute
+  string_view
+      target;  // an optional `identifier ':'` before the first attribute
   vector<Attribute*> items;
 };
 
@@ -79,8 +80,8 @@ struct Ident : cursiv::Extends<Expr> {
 // `$x`, `$$x`, `${expr}`, and PHP's variable-variable indirection.
 struct Var : cursiv::Extends<Expr> {
   boolean byRef;
-  string_view name;   // set when the base is a plain VarName
-  Expr* nameExpr;      // dynamic name or another variable
+  string_view name;  // set when the base is a plain VarName
+  Expr* nameExpr;    // dynamic name or another variable
 };
 
 struct IntLit : cursiv::Extends<Expr> {
@@ -139,16 +140,17 @@ struct CallExpr : cursiv::Extends<Expr> {
 
 struct NewExpr : cursiv::Extends<Expr> {
   vector<AttributeGroup*> anonymousAttributes;
-  vector<string_view> anonymousModifiers; // modifiers of the anonymous class being created
+  vector<string_view>
+      anonymousModifiers;  // modifiers of the anonymous class being created
   Expr* target;      // NameExpr or an indirect chain (MemberExpr/IndexExpr/Var)
-  boolean isStatic;   // `new static(...)`
-  Decl* anonClass;    // `new class(...) { ... }`; null otherwise
+  boolean isStatic;  // `new static(...)`
+  Decl* anonClass;   // `new class(...) { ... }`; null otherwise
   vector<Arg*> args;
 };
 
 struct CloneExpr : cursiv::Extends<Expr> {
   boolean callSyntax;
-  vector<Arg*> args; // PHP8.5 clone(...) function form
+  vector<Arg*> args;  // PHP8.5 clone(...) function form
   Expr* operand;
 };
 
@@ -194,7 +196,7 @@ struct ConditionalExpr : cursiv::Extends<Expr> {
 struct AssignExpr : cursiv::Extends<Expr> {
   Expr* target;
   string_view op;  // "=" or a compound assignment
-  boolean byRef;    // `$x = &$y`
+  boolean byRef;   // `$x = &$y`
   Expr* value;
 };
 
@@ -254,8 +256,8 @@ struct Closure : cursiv::Extends<Expr> {
   vector<Param*> params;
   vector<Var*> uses;
   TypeRef* returnType;
-  Stmt* body;          // block form
-  Expr* arrowBody;      // `fn(...) => expr` form
+  Stmt* body;       // block form
+  Expr* arrowBody;  // `fn(...) => expr` form
 };
 
 struct MatchArm : cursiv::Extends<cursiv::AstNode> {
@@ -273,7 +275,8 @@ struct MatchExpr : cursiv::Extends<Expr> {
 struct Param : cursiv::Extends<cursiv::AstNode> {
   vector<PropertyHook*> hooks;
   vector<AttributeGroup*> attributes;
-  vector<string_view> modifiers;  // promoted-property modifiers: public, readonly...
+  vector<string_view>
+      modifiers;  // promoted-property modifiers: public, readonly...
   TypeRef* type;
   boolean byRef;
   boolean variadic;
@@ -358,9 +361,9 @@ struct ClassDecl : cursiv::Extends<Decl> {
   boolean isPrivate;
   vector<string_view> modifiers;
   boolean isPartial;
-  string_view kind;       // class, interface, trait
-  string_view name;       // empty for an anonymous class
-  Name* extendsName;      // a class's single base
+  string_view kind;           // class, interface, trait
+  string_view name;           // empty for an anonymous class
+  Name* extendsName;          // a class's single base
   vector<Name*> extendsList;  // an interface's several bases
   vector<Name*> implementsList;
   vector<ClassMember*> members;
@@ -485,7 +488,7 @@ struct UnsetStmt : cursiv::Extends<Stmt> {
 
 struct ForeachStmt : cursiv::Extends<Stmt> {
   Expr* source;
-  boolean keyByRef;    // unused; kept false (key is never by-ref in PHP)
+  boolean keyByRef;  // unused; kept false (key is never by-ref in PHP)
   Expr* key;
   boolean valueByRef;
   Expr* value;

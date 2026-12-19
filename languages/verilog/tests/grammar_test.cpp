@@ -1,7 +1,7 @@
-#include "native_followup.hpp"
-#include "modern_cases.hpp"
-#include "audit_regressions.hpp"
 #include "attribute_regressions.hpp"
+#include "audit_regressions.hpp"
+#include "modern_cases.hpp"
+#include "native_followup.hpp"
 // The smoke test of the language: every document in `example/` parses
 // clean -- no repair, no diagnostic, and the right root type.
 
@@ -34,14 +34,15 @@ int main() {
       CURSIV_EXAMPLE_DIR "/udp_lfsr.v",   CURSIV_EXAMPLE_DIR "/ufifo.v",
       CURSIV_EXAMPLE_DIR "/wbuart.v",
 
-      CURSIV_TEST_DIR "/gates.v",  CURSIV_TEST_DIR "/udp.v",
-      CURSIV_TEST_DIR "/specify.v", CURSIV_TEST_DIR "/config.v",
-      CURSIV_TEST_DIR "/constructs.v", CURSIV_TEST_DIR "/ifdef.v",
+      CURSIV_TEST_DIR "/gates.v",         CURSIV_TEST_DIR "/udp.v",
+      CURSIV_TEST_DIR "/specify.v",       CURSIV_TEST_DIR "/config.v",
+      CURSIV_TEST_DIR "/constructs.v",    CURSIV_TEST_DIR "/ifdef.v",
   };
 
-  const auto language = cursiv::createLanguage<
-      verilog::VerilogCoreServices, verilog::VerilogSharedCoreServices,
-      verilog::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<verilog::VerilogCoreServices,
+                             verilog::VerilogSharedCoreServices,
+                             verilog::install_core_module>();
   if (!verilog_audit::modern_cases(language)) return 1;
   if (!verilog_native_followup::run(*language.language.parser)) return 1;
   if (!verilog_attributes::run(language.language, *language.shared)) return 1;
@@ -52,10 +53,12 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) {
       std::fprintf(stderr, "verilog: recovered input %s\n", path);
-      for (const auto& diagnostic : result.diagnostics) std::fprintf(stderr, "%s\n", diagnostic.message.c_str());
+      for (const auto& diagnostic : result.diagnostics)
+        std::fprintf(stderr, "%s\n", diagnostic.message.c_str());
       return fail("a sample does not parse clean");
     }
     if (!result.diagnostics.empty())

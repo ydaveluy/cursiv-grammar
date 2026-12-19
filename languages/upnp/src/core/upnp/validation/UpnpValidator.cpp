@@ -1,11 +1,13 @@
 #include "upnp/validation/UpnpValidator.hpp"
+
+#include <memory>
+
 #include "cursiv/validation/ValidationRegistry.hpp"
 #include "upnp/CoreServices.hpp"
 #include "upnp/Value.hpp"
-#include <memory>
 namespace upnp {
-void UpnpValidator::checkComparison(const ast::Comparison &c,
-                                    cursiv::ValidationAcceptor &a) const {
+void UpnpValidator::checkComparison(const ast::Comparison& c,
+                                    cursiv::ValidationAcceptor& a) const {
   if (comparison_value(c).find('\0') != std::string::npos)
     a.error(
          c,
@@ -13,11 +15,10 @@ void UpnpValidator::checkComparison(const ast::Comparison &c,
         .property<&ast::Comparison::raw>()
         .code("upnp.value-nul");
 }
-void register_validation_checks(UpnpCoreServices &services) {
+void register_validation_checks(UpnpCoreServices& services) {
   using V = UpnpValidator;
   services.validator = std::make_unique<const V>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkComparison>(
-          *services.validator)});
+  services.validationRegistry->registerChecks<&V::checkComparison>(
+      *services.validator);
 }
-} // namespace upnp
+}  // namespace upnp

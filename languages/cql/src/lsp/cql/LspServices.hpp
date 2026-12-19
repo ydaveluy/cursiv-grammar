@@ -2,14 +2,13 @@
 // the editor services. To add an editor service, declare it here.
 #pragma once
 
+#include "cql/CoreServices.hpp"
 #include "cursiv/services/LspServicesFor.hpp"
 #include "cursiv/services/SharedLspServices.hpp"
-#include "cql/CoreServices.hpp"
 
 namespace cql {
 
-struct CqlSharedServices : CqlSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct CqlSharedServices : CqlSharedCoreServices, cursiv::SharedLspServices {};
 
 struct CqlServices final
     : cursiv::LspServicesFor<CqlCoreServices, CqlSharedServices> {

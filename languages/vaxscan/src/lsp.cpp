@@ -5,7 +5,6 @@
 #include "vaxscan/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      vaxscan::VaxscanSharedServices>(
+  return cursiv::runLanguageServerMain<vaxscan::VaxscanSharedServices>(
       argc, argv, "vaxscan-lsp", &vaxscan::register_lsp_services);
 }

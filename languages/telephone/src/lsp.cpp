@@ -5,7 +5,6 @@
 #include "telephone/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      telephone::TelephoneSharedServices>(
+  return cursiv::runLanguageServerMain<telephone::TelephoneSharedServices>(
       argc, argv, "telephone-lsp", &telephone::register_lsp_services);
 }

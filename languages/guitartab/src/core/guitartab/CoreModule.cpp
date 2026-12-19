@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "guitartab/CoreServices.hpp"
-#include "guitartab/validation/GuitartabValidator.hpp"
 #include "guitartab/generated/Guitartab/Module.hpp"
+#include "guitartab/validation/GuitartabValidator.hpp"
 
 namespace guitartab {
 

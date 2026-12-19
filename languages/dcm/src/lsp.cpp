@@ -5,7 +5,6 @@
 #include "dcm/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      dcm::DcmSharedServices>(
+  return cursiv::runLanguageServerMain<dcm::DcmSharedServices>(
       argc, argv, "dcm-lsp", &dcm::register_lsp_services);
 }

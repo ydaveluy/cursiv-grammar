@@ -5,7 +5,6 @@
 #include "orwell/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      orwell::OrwellSharedServices>(
+  return cursiv::runLanguageServerMain<orwell::OrwellSharedServices>(
       argc, argv, "orwell-lsp", &orwell::register_lsp_services);
 }

@@ -5,7 +5,6 @@
 #include "pascal/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      pascal::PascalSharedServices>(
+  return cursiv::runLanguageServerMain<pascal::PascalSharedServices>(
       argc, argv, "pascal-lsp", &pascal::register_lsp_services);
 }

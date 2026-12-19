@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "llvmir/CoreServices.hpp"
-#include "llvmir/validation/LlvmIrValidator.hpp"
 #include "llvmir/generated/LlvmIr/Module.hpp"
+#include "llvmir/validation/LlvmIrValidator.hpp"
 
 namespace llvmir {
 

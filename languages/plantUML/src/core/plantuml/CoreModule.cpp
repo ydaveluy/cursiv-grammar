@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "plantuml/CoreServices.hpp"
-#include "plantuml/validation/PlantUMLValidator.hpp"
 #include "plantuml/generated/PlantUML/Module.hpp"
+#include "plantuml/validation/PlantUMLValidator.hpp"
 
 namespace plantuml {
 

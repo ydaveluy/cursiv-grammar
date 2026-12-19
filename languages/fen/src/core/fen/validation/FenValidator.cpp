@@ -93,16 +93,9 @@ void FenValidator::checkCastling(const ast::Fen& n,
 }
 void register_validation_checks(FenCoreServices& services) {
   services.validator = std::make_unique<const FenValidator>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&FenValidator::checkFen>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &FenValidator::checkPlacement>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &FenValidator::checkRank>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &FenValidator::checkPiece>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &FenValidator::checkCastling>(*services.validator)});
+  services.validationRegistry
+      ->registerChecks<&FenValidator::checkFen, &FenValidator::checkPlacement,
+                       &FenValidator::checkRank, &FenValidator::checkPiece,
+                       &FenValidator::checkCastling>(*services.validator);
 }
 }  // namespace fen

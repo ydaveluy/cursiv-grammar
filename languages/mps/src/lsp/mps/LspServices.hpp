@@ -8,8 +8,7 @@
 
 namespace mps {
 
-struct MpsSharedServices : MpsSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct MpsSharedServices : MpsSharedCoreServices, cursiv::SharedLspServices {};
 
 struct MpsServices final
     : cursiv::LspServicesFor<MpsCoreServices, MpsSharedServices> {

@@ -1,9 +1,9 @@
 // Numeric constraints which depend on a token's declared radix.
 #pragma once
 
+#include "clojure/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "clojure/ast.hpp"
 
 namespace clojure {
 

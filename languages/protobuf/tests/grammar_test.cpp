@@ -1,52 +1,52 @@
 
-#include <cstdio>
-
-#include "cursiv/parser/Parser.hpp"
-#include "cursiv/services/CoreLanguage.hpp"
-#include "protobuf/CoreServices.hpp"
-#include "protobuf/Numbers.hpp"
-#include "protobuf/ast.hpp"
-
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <filesystem>
+#include <span>
 #include <string>
 #include <string_view>
 #include <variant>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/ValidationResult.hpp"
+#include "cursiv/parser/Parser.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
 #include "cursiv/utils/UriUtils.hpp"
+#include "cursiv/workspace/DocumentBuilder.hpp"
 #include "cursiv/workspace/DocumentFactory.hpp"
 #include "cursiv/workspace/Documents.hpp"
 #include "cursiv/workspace/MemoryFileSystemProvider.hpp"
 #include "cursiv/workspace/WorkspaceLock.hpp"
 #include "cursiv/workspace/WorkspaceManager.hpp"
-#include "cursiv/Check.hpp"
-#include "protobuf/generated/Protobuf/Module.hpp"
-#include "cursiv/ValidationHelper.hpp"
-#include "cursiv/ValidationResult.hpp"
-#include "proto2_extensions.hpp"
 #include "keyword_context.hpp"
+#include "proto2_extensions.hpp"
+#include "protobuf/CoreServices.hpp"
+#include "protobuf/Numbers.hpp"
+#include "protobuf/ast.hpp"
+#include "protobuf/generated/Protobuf/Module.hpp"
 
 namespace {
 
 namespace ast = protobuf::ast;
 namespace fs = std::filesystem;
 
-const cursiv::Parser &engine() {
+const cursiv::Parser& engine() {
   static const std::unique_ptr<cursiv::Parser> p =
       protobuf::generated::Protobuf::createParser();
   return *p;
 }
 
-bool is_clean(const cursiv::ParseResult &r) {
+bool is_clean(const cursiv::ParseResult& r) {
   return r.accepted && r.diagnostics.empty() && !r.cst().recovered();
 }
 
 cursiv::ParseResult build(std::string_view text) {
-  cursiv::ParseResult r = engine().parse(text);
+  cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   CHECK(r.accepted);
   return r;
 }
@@ -55,10 +55,9 @@ cursiv::ParseResult build(std::string_view text) {
 void soft_keyword_message_name() {
   const cursiv::ParseResult r =
       build("syntax = \"proto3\";\nmessage message { string body = 1; }\n");
-  ast::Document *const doc = r.valueAs<ast::Document>();
+  ast::Document* const doc = r.valueAs<ast::Document>();
   CHECK(doc != nullptr && doc->messages.size() == 1);
-  if (doc == nullptr || doc->messages.size() != 1)
-    return;
+  if (doc == nullptr || doc->messages.size() != 1) return;
   CHECK(doc->messages[0]->name == "message");
   CHECK(doc->messages[0]->fields.size() == 1);
   if (doc->messages[0]->fields.size() == 1)
@@ -71,7 +70,7 @@ void soft_keyword_message_name() {
 void true_false_guard() {
   const cursiv::ParseResult r1 =
       build("syntax = \"proto3\";\noption allow = true;\n");
-  ast::Document *const doc1 = r1.valueAs<ast::Document>();
+  ast::Document* const doc1 = r1.valueAs<ast::Document>();
   CHECK(doc1 != nullptr && doc1->options.size() == 1);
   if (doc1 != nullptr && doc1->options.size() == 1)
     CHECK(std::holds_alternative<bool>(doc1->options[0]->value) &&
@@ -79,7 +78,7 @@ void true_false_guard() {
 
   const cursiv::ParseResult r2 =
       build("syntax = \"proto3\";\nmessage M { bool true = 1; }\n");
-  ast::Document *const doc2 = r2.valueAs<ast::Document>();
+  ast::Document* const doc2 = r2.valueAs<ast::Document>();
   CHECK(doc2 != nullptr && doc2->messages.size() == 1);
   if (doc2 != nullptr && doc2->messages.size() == 1 &&
       doc2->messages[0]->fields.size() == 1)
@@ -94,16 +93,15 @@ void gap_constructs() {
       (fs::path(CURSIV_TEST_DIR) / "gap_constructs.proto").string());
   const cursiv::ParseResult r = build(src);
   CHECK(is_clean(r));
-  ast::Document *const doc = r.valueAs<ast::Document>();
+  ast::Document* const doc = r.valueAs<ast::Document>();
   CHECK(doc != nullptr);
-  if (doc == nullptr)
-    return;
+  if (doc == nullptr) return;
   CHECK(doc->imports.size() == 1 && doc->imports[0]->isWeak);
   CHECK(doc->extends_.size() == 1 &&
         doc->extends_[0]->target == "google.protobuf.FileOptions");
   CHECK(doc->messages.size() == 2);
   if (doc->messages.size() == 2) {
-    ast::MessageDef *const widget = doc->messages[1];
+    ast::MessageDef* const widget = doc->messages[1];
     CHECK(widget->name == "Widget");
     CHECK(widget->fields.size() == 2);
     if (widget->fields.size() == 2) {
@@ -124,10 +122,9 @@ void field_values() {
   const std::string src =
       cursiv::test::readFile((dir / "example.proto").string());
   const cursiv::ParseResult r = build(src);
-  ast::Document *const doc = r.valueAs<ast::Document>();
+  ast::Document* const doc = r.valueAs<ast::Document>();
   CHECK(doc != nullptr);
-  if (doc == nullptr)
-    return;
+  if (doc == nullptr) return;
 
   CHECK(doc->enums.size() == 1);
   if (doc->enums.size() == 1) {
@@ -140,9 +137,8 @@ void field_values() {
   }
 
   CHECK(doc->messages.size() == 2);
-  if (doc->messages.size() != 2)
-    return;
-  ast::MessageDef *const outer = doc->messages[0];
+  if (doc->messages.size() != 2) return;
+  ast::MessageDef* const outer = doc->messages[0];
   CHECK(outer->name == "outer");
   CHECK(outer->messages.size() == 1 && outer->messages[0]->name == "inner");
   CHECK(outer->options.size() == 1);
@@ -172,7 +168,7 @@ void field_values() {
     CHECK(outer->mapFields[0]->name == "my_map");
   }
 
-  ast::MessageDef *const foo = doc->messages[1];
+  ast::MessageDef* const foo = doc->messages[1];
   CHECK(foo->name == "Foo");
   CHECK(foo->reserved.size() == 2);
   if (foo->reserved.size() == 2) {
@@ -208,15 +204,14 @@ void field_option_unescape() {
   const std::string src =
       cursiv::test::readFile((dir / "helloworldreserved.proto").string());
   const cursiv::ParseResult r = build(src);
-  ast::Document *const doc = r.valueAs<ast::Document>();
+  ast::Document* const doc = r.valueAs<ast::Document>();
   CHECK(doc != nullptr && doc->messages.size() == 2);
-  if (doc == nullptr || doc->messages.size() != 2)
-    return;
-  ast::MessageDef *const req = doc->messages[0];
+  if (doc == nullptr || doc->messages.size() != 2) return;
+  ast::MessageDef* const req = doc->messages[0];
   CHECK(req->name == "HelloRequest");
   CHECK(req->fields.size() == 1 && req->fields[0]->options.size() == 1);
   if (req->fields.size() == 1 && req->fields[0]->options.size() == 1) {
-    ast::FieldOption *const opt = req->fields[0]->options[0];
+    ast::FieldOption* const opt = req->fields[0]->options[0];
     CHECK(opt->name->name == "validate.rules");
     CHECK(opt->name->suffix.has_value() &&
           *opt->name->suffix == "string.pattern");
@@ -226,68 +221,69 @@ void field_option_unescape() {
 }
 
 void literal_and_aggregate_values() {
-  const std::string source = R"proto(syntax="pro" /* version */ "to3";
+  const std::string source = R"pb(syntax = "pro" /* version */ "to3"
+                                  ;
 option java_package = "\1Z\12Q\x4G" /* 'ignored' */ "tail";
 option java_outer_classname = "\u0041\U0001F600\uD83D\uDE00\777Z";
 enum E { reserved - /* low */ 3 to - 1; Z=0; }
 option (cfg) = { names: ["a", "b"]; child < count: - /* sign */ 1 >, count: 2 };
-)proto";
+)pb";
   const auto r = build(source);
   CHECK(is_clean(r));
-  const auto *doc = r.valueAs<ast::Document>();
+  const auto* doc = r.valueAs<ast::Document>();
   CHECK(doc != nullptr && doc->options.size() == 3 && doc->enums.size() == 1);
   if (doc == nullptr || doc->options.size() != 3 || doc->enums.size() != 1)
     return;
   CHECK(doc->syntax == "proto3");
-  const auto *text = std::get_if<std::string>(&doc->options[0]->value);
+  const auto* text = std::get_if<std::string>(&doc->options[0]->value);
   CHECK(text != nullptr && *text == std::string_view("\1Z\12Q\4Gtail"));
-  const auto *unicode = std::get_if<std::string>(&doc->options[1]->value);
+  const auto* unicode = std::get_if<std::string>(&doc->options[1]->value);
   CHECK(unicode != nullptr && *unicode == "A😀😀\xffZ");
   CHECK(doc->enums[0]->reserved.size() == 1);
   if (doc->enums[0]->reserved.size() == 1) {
-    const auto &ranges = doc->enums[0]->reserved[0]->ranges;
+    const auto& ranges = doc->enums[0]->reserved[0]->ranges;
     CHECK(ranges.size() == 1);
     if (ranges.size() == 1)
       CHECK(protobuf::integer_value(ranges[0]->from) == -3 && ranges[0]->to &&
             protobuf::integer_value(*ranges[0]->to) == -1);
   }
-  const auto *aggregate =
-      std::get_if<ast::MessageValue *>(&doc->options[2]->value);
+  const auto* aggregate =
+      std::get_if<ast::MessageValue*>(&doc->options[2]->value);
   CHECK(aggregate != nullptr && *aggregate != nullptr &&
         (*aggregate)->fields.size() == 3);
   if (aggregate == nullptr || *aggregate == nullptr ||
       (*aggregate)->fields.size() != 3)
     return;
-  const auto *names =
-      std::get_if<ast::MessageListValue *>(&(*aggregate)->fields[0]->value);
+  const auto* names =
+      std::get_if<ast::MessageListValue*>(&(*aggregate)->fields[0]->value);
   CHECK(names != nullptr && *names != nullptr && (*names)->items.size() == 2);
   if (names != nullptr && *names != nullptr && (*names)->items.size() == 2)
     CHECK(std::get<std::string>((*names)->items[1]) == "b");
-  const auto *child =
-      std::get_if<ast::MessageValue *>(&(*aggregate)->fields[1]->value);
+  const auto* child =
+      std::get_if<ast::MessageValue*>(&(*aggregate)->fields[1]->value);
   CHECK(child != nullptr && *child != nullptr && (*child)->fields.size() == 1);
   if (child != nullptr && *child != nullptr && (*child)->fields.size() == 1)
     CHECK(
         protobuf::integer_value(
-            std::get<ast::NumberLiteral *>((*child)->fields[0]->value)->text) ==
+            std::get<ast::NumberLiteral*>((*child)->fields[0]->value)->text) ==
         -1);
 }
 
 void integer_constant_range() {
-  const std::string source = R"proto(syntax="proto3";
+  const std::string source = R"pb(syntax = "proto3"
+                                  ;
 option (maximum) = 18446744073709551615;
 option (hexadecimal) = + /* sign */ 0xffffffffffffffff;
 option (minimum) = - /* sign */ 9223372036854775808;
 option (small) = 42;
-)proto";
+)pb";
   const auto r = build(source);
   CHECK(is_clean(r));
-  const auto *doc = r.valueAs<ast::Document>();
+  const auto* doc = r.valueAs<ast::Document>();
   CHECK(doc != nullptr && doc->options.size() == 4);
-  if (doc == nullptr || doc->options.size() != 4)
-    return;
+  if (doc == nullptr || doc->options.size() != 4) return;
   const auto number = [&](unsigned i) {
-    const auto *node = std::get<ast::NumberLiteral *>(doc->options[i]->value);
+    const auto* node = std::get<ast::NumberLiteral*>(doc->options[i]->value);
     return protobuf::number_value(node->text, node->floating);
   };
   CHECK(std::get<std::uint64_t>(*number(0)) == UINT64_MAX);
@@ -299,19 +295,20 @@ option (small) = 42;
 void corpus() {
   const fs::path dir = fs::path(CURSIV_EXAMPLE_DIR) / "example";
   std::vector<fs::path> files;
-  for (const fs::directory_entry &e : fs::recursive_directory_iterator(dir))
+  for (const fs::directory_entry& e : fs::recursive_directory_iterator(dir))
     if (e.is_regular_file() && e.path().extension() == ".proto")
       files.push_back(e.path());
   CHECK(files.size() == 29);
   std::sort(files.begin(), files.end());
 
   int clean_count = 0;
-  for (const fs::path &file : files) {
+  for (const fs::path& file : files) {
     const std::string src = cursiv::test::readFile(file.string());
-    const cursiv::ParseResult r = engine().parse(src);
+    const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
     CHECK(is_clean(r));
     if (!is_clean(r))
-      std::printf("FAIL corpus file did not parse clean: %s\n", file.string().c_str());
+      std::printf("FAIL corpus file did not parse clean: %s\n",
+                  file.string().c_str());
     else
       ++clean_count;
   }
@@ -325,12 +322,15 @@ void imported_extension_ranges() {
   const auto publicUri = rootUri + "/client/public.proto";
   const auto privateUri = rootUri + "/client/private.proto";
   const std::string_view changedBase[] = {baseUri};
-  constexpr auto base = "package kit; message Box { message Item { extensions 100 to 110; } }";
+  constexpr auto base =
+      "package kit; message Box { message Item { extensions 100 to 110; } }";
   auto disk = std::make_unique<cursiv::MemoryFileSystemProvider>();
   auto& files = *disk;
   files.addFile(baseUri, base);
-  files.addFile(rootUri + "/types/public.proto", R"(import public "types/base.proto";)");
-  files.addFile(rootUri + "/types/private.proto", R"(import "types/base.proto";)");
+  files.addFile(rootUri + "/types/public.proto",
+                R"(import public "types/base.proto";)");
+  files.addFile(rootUri + "/types/private.proto",
+                R"(import "types/base.proto";)");
   files.addFile(directUri, R"(package kit; import "types/base.proto";
     extend Box.Item { optional int32 extra = 111; })");
   files.addFile(publicUri, R"(import "types/public.proto";
@@ -343,15 +343,17 @@ void imported_extension_ranges() {
                              protobuf::install_core_module>(std::move(disk));
   auto& shared = *language.shared;
   const cursiv::WorkspaceFolder root{rootUri, "schema"};
-  shared.workspaceManager->initializeWorkspace(std::span(&root, 1));
+  shared.workspaceManager->initializeWorkspace(std::span(&root, 1),
+                                               cursiv::kNoCancel);
 
   const auto rangeErrors = [&](std::string_view uri) -> std::size_t {
     const auto document = shared.documents->getDocument(uri);
     CHECK(document != nullptr);
     if (!document) return 0;
-    return std::ranges::count_if(document->diagnostics, [](const auto& diagnostic) {
-      return diagnostic.code == "protobuf.extension-range";
-    });
+    return std::ranges::count_if(
+        document->diagnostics, [](const auto& diagnostic) {
+          return diagnostic.code == "protobuf.extension-range";
+        });
   };
   CHECK(rangeErrors(directUri) == 1);
   CHECK(rangeErrors(publicUri) == 1);
@@ -360,66 +362,105 @@ void imported_extension_ranges() {
   const auto target = shared.documents->getDocument(baseUri);
   CHECK(target != nullptr);
   if (!target) return;
+  struct Phases : cursiv::BuildPhaseListener {
+    int direct = 0, reexport = 0, hidden = 0;
+    void onBuildPhase(cursiv::DocumentState state,
+                      std::span<cursiv::Document* const> built,
+                      const cursiv::CancellationToken&) override {
+      for (const auto* document : built) {
+        if (document->uri.ends_with("/client/direct.proto"))
+          ++direct;
+        else if (document->uri.ends_with("/client/public.proto"))
+          ++reexport;
+        else if (document->uri.ends_with("/client/private.proto"))
+          ++hidden;
+        else
+          continue;
+        CHECK(state == cursiv::DocumentState::Validated);
+      }
+    }
+  } phases;
+  shared.documentBuilder->addBuildPhaseListener(phases);
   shared.workspaceLock->write([&](const cursiv::CancellationToken& token) {
     target->isOpen = true;
     shared.documentFactory->attachTextDocument(
-        *target, cursiv::TextDocument::create(
-                     baseUri, "protobuf", 2,
-                     "package kit; message Box { message Item { extensions 100 to 111; } }"));
+        *target,
+        cursiv::TextDocument::create(baseUri, "protobuf", 2,
+                                     "package kit; message Box { message Item "
+                                     "{ extensions 100 to 111; } }"));
     shared.documentBuilder->update(changedBase, {}, token);
   });
   CHECK(rangeErrors(directUri) == 0);
   CHECK(rangeErrors(publicUri) == 0);
 
   files.erase(baseUri);
-  shared.documentBuilder->update({}, changedBase);
+  shared.documentBuilder->update({}, changedBase, cursiv::kNoCancel);
   CHECK(rangeErrors(publicUri) == 0);
   files.addFile(baseUri, base);
-  shared.documentBuilder->update(changedBase, {});
+  shared.documentBuilder->update(changedBase, {}, cursiv::kNoCancel);
   CHECK(rangeErrors(directUri) == 1);
   CHECK(rangeErrors(publicUri) == 1);
+  shared.documentBuilder->removeBuildPhaseListener(phases);
+  CHECK(phases.direct == 3);
+  CHECK(phases.reexport == 3);
+  CHECK(phases.hidden == 0);
+
+  const std::string_view changedClient[] = {directUri};
+  files.addFile(directUri, "package kit; message Local {}");
+  shared.documentBuilder->update(changedClient, {}, cursiv::kNoCancel);
+  shared.documentBuilder->addBuildPhaseListener(phases);
+  shared.documentBuilder->update(changedBase, {}, cursiv::kNoCancel);
+  shared.documentBuilder->removeBuildPhaseListener(phases);
+  CHECK(phases.direct == 3);
+  CHECK(phases.reexport == 4);
+  CHECK(phases.hidden == 0);
 }
 
-} // namespace
+}  // namespace
 
 static int audit_regression() {
   const auto language =
       cursiv::createLanguage<protobuf::ProtobufCoreServices,
-                              protobuf::ProtobufSharedCoreServices,
-                              protobuf::install_core_module>();
+                             protobuf::ProtobufSharedCoreServices,
+                             protobuf::install_core_module>();
   if (!protobuf_proto2_extensions::run(language.language)) return 1;
   if (!protobuf_keyword_context::run(*language.language.parser)) return 1;
   {
     const auto r = language.language.parser->parse(
         "syntax=\"proto3\"; message M { string s = 1 [deprecated = true]; "
         "repeated int32 n = 2 [packed = true]; } enum E { Z = 0 [deprecated = "
-        "true]; }");
+        "true]; }",
+        cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
   }
-  for(const auto source:{
-      "syntax=\"fish\"; message M{}", "syntax=\"proto3\";package a;package b;",
-      "syntax=\"proto3\";message M{int32 a=1[default=1];}",
-      "syntax=\"proto3\";message M{string a=1[default=\"x\"];}",
-      "syntax=\"proto3\";message M{required int32 a=1;}",
-      "syntax=\"proto2\";message M{int32 a=1;}",
-      "syntax=\"proto3\";enum E{}", "syntax=\"proto3\";enum E{A=1;}",
-      "syntax=\"proto3\";enum E{A=0;B=0;}",
-      "syntax=\"proto3\";message M{int32 a=1;oneof q{int32 b=1;}}",
-      "syntax=\"proto3\";message M{reserved 1;int32 a=1;}",
-      "syntax=\"proto3\";message M{reserved \"a\";int32 a=1;}",
-      "syntax=\"proto3\";enum E{reserved 1;A=0;B=1;}",
-      "syntax=\"proto3\";enum E{reserved \"A\";A=0;}",
-      "syntax=\"proto3\";message M{oneof q{}}",
-      "syntax=\"proto2\";message M{map<string,int32>x=1[default=1];}"})
-    if(cursiv::test::validationHelper(language.language,source).diagnostics.empty())return 1;
-  for(const auto source:{
-      "syntax=\"proto3\";enum E{option allow_alias=true;A=0;B=0;}",
-      "syntax=\"proto2\";message M{required int32 a=1[default=1];}",
-      "message M{required int32 a=1;}", "syntax=\"proto2\";enum E{A=1;}",
-      "syntax=\"proto2\";message M{oneof x{int32 a=1[default=1];}}", ""})
-    if(!cursiv::test::validationHelper(language.language,source).diagnostics.empty())return 1;
+  for (const auto source :
+       {"syntax=\"fish\"; message M{}",
+        "syntax=\"proto3\";package a;package b;",
+        "syntax=\"proto3\";message M{int32 a=1[default=1];}",
+        "syntax=\"proto3\";message M{string a=1[default=\"x\"];}",
+        "syntax=\"proto3\";message M{required int32 a=1;}",
+        "syntax=\"proto2\";message M{int32 a=1;}", "syntax=\"proto3\";enum E{}",
+        "syntax=\"proto3\";enum E{A=1;}", "syntax=\"proto3\";enum E{A=0;B=0;}",
+        "syntax=\"proto3\";message M{int32 a=1;oneof q{int32 b=1;}}",
+        "syntax=\"proto3\";message M{reserved 1;int32 a=1;}",
+        "syntax=\"proto3\";message M{reserved \"a\";int32 a=1;}",
+        "syntax=\"proto3\";enum E{reserved 1;A=0;B=1;}",
+        "syntax=\"proto3\";enum E{reserved \"A\";A=0;}",
+        "syntax=\"proto3\";message M{oneof q{}}",
+        "syntax=\"proto2\";message M{map<string,int32>x=1[default=1];}"})
+    if (cursiv::test::validationHelper(language.language, source)
+            .diagnostics.empty())
+      return 1;
+  for (const auto source :
+       {"syntax=\"proto3\";enum E{option allow_alias=true;A=0;B=0;}",
+        "syntax=\"proto2\";message M{required int32 a=1[default=1];}",
+        "message M{required int32 a=1;}", "syntax=\"proto2\";enum E{A=1;}",
+        "syntax=\"proto2\";message M{oneof x{int32 a=1[default=1];}}", ""})
+    if (!cursiv::test::validationHelper(language.language, source)
+             .diagnostics.empty())
+      return 1;
   return 0;
 }
 

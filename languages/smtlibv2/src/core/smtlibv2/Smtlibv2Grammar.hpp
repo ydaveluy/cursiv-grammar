@@ -87,12 +87,12 @@ struct Smtlibv2 : cursiv::GrammarSpec {
             flag<&ast::SpecConstant::isString>(
                 assign<&ast::SpecConstant::text>(ref<STRING>)))> {};
 
-  struct SExprList : rule<create<ast::SExprList>(
-                             lit<"("> +
-                             many(append<&ast::SExprList::items>(
-                                 ref<SpecConstant> | Symbol |
-                                 ref<GenericKeyword> | ref<SExprList>)) +
-                             lit<")">)> {};
+  struct SExprList
+      : rule<create<ast::SExprList>(lit<"("> +
+                                    many(append<&ast::SExprList::items>(
+                                        ref<SpecConstant> | Symbol |
+                                        ref<GenericKeyword> | ref<SExprList>)) +
+                                    lit<")">)> {};
 
   static constexpr auto s_expr_val =
       ref<SpecConstant> | Symbol | ref<GenericKeyword> | ref<SExprList>;
@@ -124,16 +124,14 @@ struct Smtlibv2 : cursiv::GrammarSpec {
                  assign<&ast::QualIdentifier::ascribedSort>(ref<Sort>) +
                  lit<")">)> {};
 
-  struct Attribute
-      : rule<create<ast::Attribute>(
-            assign<&ast::Attribute::keyword>(ref<GenericKeyword>) +
-            option(assign<&ast::Attribute::value>(attr_value)))> {};
+  struct Attribute : rule<create<ast::Attribute>(
+                         assign<&ast::Attribute::keyword>(ref<GenericKeyword>) +
+                         option(assign<&ast::Attribute::value>(attr_value)))> {
+  };
 
-  struct ConstTerm
-      : rule<assign<&ast::ConstTerm::value>(ref<SpecConstant>)> {};
+  struct ConstTerm : rule<assign<&ast::ConstTerm::value>(ref<SpecConstant>)> {};
 
-  struct IdentTerm
-      : rule<assign<&ast::IdentTerm::id>(ref<QualIdentifier>)> {};
+  struct IdentTerm : rule<assign<&ast::IdentTerm::id>(ref<QualIdentifier>)> {};
 
   struct AppTerm
       : rule<create<ast::AppTerm>(
@@ -148,14 +146,13 @@ struct Smtlibv2 : cursiv::GrammarSpec {
   struct LetTerm
       : rule<create<ast::LetTerm>(
             lit<"("> + kw<"let"> + lit<"("> +
-            many(append<&ast::LetTerm::bindings>(ref<VarBinding>)) +
-            lit<")"> + assign<&ast::LetTerm::body>(ref<Term>) + lit<")">)> {
-  };
+            many(append<&ast::LetTerm::bindings>(ref<VarBinding>)) + lit<")"> +
+            assign<&ast::LetTerm::body>(ref<Term>) + lit<")">)> {};
 
-  struct SortedVar
-      : rule<create<ast::SortedVar>(
-            lit<"("> + assign<&ast::SortedVar::name>(Symbol) +
-            assign<&ast::SortedVar::sort>(ref<Sort>) + lit<")">)> {};
+  struct SortedVar : rule<create<ast::SortedVar>(
+                         lit<"("> + assign<&ast::SortedVar::name>(Symbol) +
+                         assign<&ast::SortedVar::sort>(ref<Sort>) + lit<")">)> {
+  };
 
   struct QuantTerm
       : rule<create<ast::QuantTerm>(
@@ -180,19 +177,18 @@ struct Smtlibv2 : cursiv::GrammarSpec {
       : rule<create<ast::MatchTerm>(
             lit<"("> + kw<"match"> +
             assign<&ast::MatchTerm::scrutinee>(ref<Term>) + lit<"("> +
-            many(append<&ast::MatchTerm::cases>(ref<MatchCase>)) +
-            lit<")"> + lit<")">)> {};
+            many(append<&ast::MatchTerm::cases>(ref<MatchCase>)) + lit<")"> +
+            lit<")">)> {};
 
   struct AnnotTerm
       : rule<create<ast::AnnotTerm>(
             lit<"("> + kw<"!"> + assign<&ast::AnnotTerm::term>(ref<Term>) +
-            many(append<&ast::AnnotTerm::attrs>(ref<Attribute>)) +
-            lit<")">)> {};
+            many(append<&ast::AnnotTerm::attrs>(ref<Attribute>)) + lit<")">)> {
+  };
 
   struct Term
-      : rule<ref<ConstTerm> | ref<LetTerm> | ref<QuantTerm> |
-             ref<MatchTerm> | ref<AnnotTerm> | ref<AppTerm> |
-             ref<IdentTerm>> {};
+      : rule<ref<ConstTerm> | ref<LetTerm> | ref<QuantTerm> | ref<MatchTerm> |
+             ref<AnnotTerm> | ref<AppTerm> | ref<IdentTerm>> {};
 
   // Theory declarations.
 
@@ -241,10 +237,10 @@ struct Smtlibv2 : cursiv::GrammarSpec {
                  kw<":sorts"> + lit<"("> +
                  some(append<&ast::SortsAttr::decls>(ref<SortSymbolDecl>)) +
                  lit<")">) |
-             create<ast::FunsAttr>(kw<":funs"> + lit<"("> +
-                                   some(append<&ast::FunsAttr::decls>(
-                                       ref<ParFunSymbolDecl>)) +
-                                   lit<")">) |
+             create<ast::FunsAttr>(
+                 kw<":funs"> + lit<"("> +
+                 some(append<&ast::FunsAttr::decls>(ref<ParFunSymbolDecl>)) +
+                 lit<")">) |
              create<ast::TheoryTextAttr>(
                  assign<&ast::TheoryTextAttr::keyword>(
                      kw<":sorts-description"> | kw<":funs-description"> |
@@ -275,15 +271,15 @@ struct Smtlibv2 : cursiv::GrammarSpec {
   struct Logic
       : rule<create<ast::Logic>(
             lit<"("> + kw<"logic"> + assign<&ast::Logic::name>(Symbol) +
-            some(append<&ast::Logic::attrs>(ref<LogicAttribute>)) +
-            lit<")">)> {};
+            some(append<&ast::Logic::attrs>(ref<LogicAttribute>)) + lit<")">)> {
+  };
 
   // Scripts.
 
-  struct SortDec
-      : rule<create<ast::SortDec>(
-            lit<"("> + assign<&ast::SortDec::name>(Symbol) +
-            assign<&ast::SortDec::arity>(ref<NUMERAL>) + lit<")">)> {};
+  struct SortDec : rule<create<ast::SortDec>(
+                       lit<"("> + assign<&ast::SortDec::name>(Symbol) +
+                       assign<&ast::SortDec::arity>(ref<NUMERAL>) + lit<")">)> {
+  };
 
   struct SelectorDec
       : rule<create<ast::SelectorDec>(
@@ -293,8 +289,7 @@ struct Smtlibv2 : cursiv::GrammarSpec {
   struct ConstructorDec
       : rule<create<ast::ConstructorDec>(
             lit<"("> + assign<&ast::ConstructorDec::name>(Symbol) +
-            many(
-                append<&ast::ConstructorDec::selectors>(ref<SelectorDec>)) +
+            many(append<&ast::ConstructorDec::selectors>(ref<SelectorDec>)) +
             lit<")">)> {};
 
   struct DatatypeDec
@@ -314,15 +309,14 @@ struct Smtlibv2 : cursiv::GrammarSpec {
   struct FunctionDec
       : rule<create<ast::FunctionDec>(
             lit<"("> + assign<&ast::FunctionDec::name>(Symbol) + lit<"("> +
-            many(append<&ast::FunctionDec::params>(ref<SortedVar>)) +
-            lit<")"> + assign<&ast::FunctionDec::result>(ref<Sort>) +
-            lit<")">)> {};
+            many(append<&ast::FunctionDec::params>(ref<SortedVar>)) + lit<")"> +
+            assign<&ast::FunctionDec::result>(ref<Sort>) + lit<")">)> {};
 
   struct FunctionDef
       : rule<create<ast::FunctionDef>(
             assign<&ast::FunctionDef::name>(Symbol) + lit<"("> +
-            many(append<&ast::FunctionDef::params>(ref<SortedVar>)) +
-            lit<")"> + assign<&ast::FunctionDef::result>(ref<Sort>) +
+            many(append<&ast::FunctionDef::params>(ref<SortedVar>)) + lit<")"> +
+            assign<&ast::FunctionDef::result>(ref<Sort>) +
             assign<&ast::FunctionDef::body>(ref<Term>))> {};
 
   struct PropLiteral
@@ -343,8 +337,7 @@ struct Smtlibv2 : cursiv::GrammarSpec {
 
   struct AssertCommand
       : rule<create<ast::AssertCommand>(
-            kw<"assert"> + assign<&ast::AssertCommand::term>(ref<Term>))> {
-  };
+            kw<"assert"> + assign<&ast::AssertCommand::term>(ref<Term>))> {};
 
   struct CheckSatAssumingCommand
       : rule<create<ast::CheckSatAssumingCommand>(
@@ -363,14 +356,12 @@ struct Smtlibv2 : cursiv::GrammarSpec {
       : rule<create<ast::DeclareDatatypeCommand>(
             kw<"declare-datatype"> +
             assign<&ast::DeclareDatatypeCommand::name>(Symbol) +
-            assign<&ast::DeclareDatatypeCommand::decl>(ref<DatatypeDec>))> {
-  };
+            assign<&ast::DeclareDatatypeCommand::decl>(ref<DatatypeDec>))> {};
 
   struct DeclareDatatypesCommand
       : rule<create<ast::DeclareDatatypesCommand>(
             kw<"declare-datatypes"> + lit<"("> +
-            many(append<&ast::DeclareDatatypesCommand::sorts>(
-                ref<SortDec>)) +
+            many(append<&ast::DeclareDatatypesCommand::sorts>(ref<SortDec>)) +
             lit<")"> + lit<"("> +
             many(append<&ast::DeclareDatatypesCommand::decls>(
                 ref<DatatypeDec>)) +
@@ -381,8 +372,7 @@ struct Smtlibv2 : cursiv::GrammarSpec {
             kw<"declare-fun"> + assign<&ast::DeclareFunCommand::name>(Symbol) +
             lit<"("> +
             many(append<&ast::DeclareFunCommand::params>(ref<Sort>)) +
-            lit<")"> +
-            assign<&ast::DeclareFunCommand::result>(ref<Sort>))> {};
+            lit<")"> + assign<&ast::DeclareFunCommand::result>(ref<Sort>))> {};
 
   struct DeclareSortCommand
       : rule<create<ast::DeclareSortCommand>(
@@ -403,8 +393,7 @@ struct Smtlibv2 : cursiv::GrammarSpec {
   struct DefineFunsRecCommand
       : rule<create<ast::DefineFunsRecCommand>(
             kw<"define-funs-rec"> + lit<"("> +
-            many(append<&ast::DefineFunsRecCommand::decls>(
-                ref<FunctionDec>)) +
+            many(append<&ast::DefineFunsRecCommand::decls>(ref<FunctionDec>)) +
             lit<")"> + lit<"("> +
             many(append<&ast::DefineFunsRecCommand::bodies>(ref<Term>)) +
             lit<")">)> {};
@@ -413,8 +402,7 @@ struct Smtlibv2 : cursiv::GrammarSpec {
       : rule<create<ast::DefineSortCommand>(
             kw<"define-sort"> + assign<&ast::DefineSortCommand::name>(Symbol) +
             lit<"("> + many(append<&ast::DefineSortCommand::params>(Symbol)) +
-            lit<")"> + assign<&ast::DefineSortCommand::body>(ref<Sort>))> {
-  };
+            lit<")"> + assign<&ast::DefineSortCommand::body>(ref<Sort>))> {};
 
   struct EchoCommand
       : rule<create<ast::EchoCommand>(
@@ -433,8 +421,8 @@ struct Smtlibv2 : cursiv::GrammarSpec {
   struct GetValueCommand
       : rule<create<ast::GetValueCommand>(
             kw<"get-value"> + lit<"("> +
-            some(append<&ast::GetValueCommand::terms>(ref<Term>)) +
-            lit<")">)> {};
+            some(append<&ast::GetValueCommand::terms>(ref<Term>)) + lit<")">)> {
+  };
 
   struct PopCommand
       : rule<create<ast::PopCommand>(
@@ -461,22 +449,20 @@ struct Smtlibv2 : cursiv::GrammarSpec {
             assign<&ast::SetOptionCommand::option>(ref<Attribute>))> {};
 
   static constexpr auto command_body =
-      ref<AssertCommand> | ref<SimpleCommand> |
-      ref<CheckSatAssumingCommand> | ref<DeclareConstCommand> |
-      ref<DeclareDatatypeCommand> | ref<DeclareDatatypesCommand> |
-      ref<DeclareFunCommand> | ref<DeclareSortCommand> |
-      ref<DefineFunCommand> | ref<DefineFunRecCommand> |
-      ref<DefineFunsRecCommand> | ref<DefineSortCommand> |
-      ref<EchoCommand> | ref<GetInfoCommand> |
-      ref<GetOptionCommand> | ref<GetValueCommand> |
-      ref<PopCommand> | ref<PushCommand> | ref<SetInfoCommand> |
-      ref<SetLogicCommand> | ref<SetOptionCommand>;
+      ref<AssertCommand> | ref<SimpleCommand> | ref<CheckSatAssumingCommand> |
+      ref<DeclareConstCommand> | ref<DeclareDatatypeCommand> |
+      ref<DeclareDatatypesCommand> | ref<DeclareFunCommand> |
+      ref<DeclareSortCommand> | ref<DefineFunCommand> |
+      ref<DefineFunRecCommand> | ref<DefineFunsRecCommand> |
+      ref<DefineSortCommand> | ref<EchoCommand> | ref<GetInfoCommand> |
+      ref<GetOptionCommand> | ref<GetValueCommand> | ref<PopCommand> |
+      ref<PushCommand> | ref<SetInfoCommand> | ref<SetLogicCommand> |
+      ref<SetOptionCommand>;
 
   struct Command : rule<lit<"("> + command_body + lit<")">> {};
 
-  struct Script : rule<create<ast::Script>(many(
-                          append<&ast::Script::commands>(ref<Command>)))> {
-  };
+  struct Script : rule<create<ast::Script>(
+                      many(append<&ast::Script::commands>(ref<Command>)))> {};
 
   struct LogicDoc : rule<assign<&ast::LogicDoc::logic>(ref<Logic>)> {};
 
@@ -484,24 +470,22 @@ struct Smtlibv2 : cursiv::GrammarSpec {
       : rule<assign<&ast::TheoryDeclDoc::decl>(ref<TheoryDecl>)> {};
 
   struct CheckSatResponse : rule<assign<&ast::CheckSatResponse::result>(
-                                    kw<"sat"> | kw<"unsat"> | kw<"unknown">)> {
+                                kw<"sat"> | kw<"unsat"> | kw<"unknown">)> {};
+  struct EchoResponse : rule<assign<&ast::EchoResponse::text>(ref<STRING>)> {};
+  struct SExprResponse : rule<assign<&ast::SExprResponse::value>(s_expr_val)> {
   };
-  struct EchoResponse
-      : rule<assign<&ast::EchoResponse::text>(ref<STRING>)> {};
-  struct SExprResponse
-      : rule<assign<&ast::SExprResponse::value>(s_expr_val)> {};
   struct GeneralResponse
       : rule<(create<ast::SuccessResponse> + kw<"success">) |
              (create<ast::UnsupportedResponse> + kw<"unsupported">) |
              create<ast::ErrorResponse>(
                  lit<"("> + kw<"error"> +
                  assign<&ast::ErrorResponse::message>(ref<STRING>) + lit<")">) |
-             ref<CheckSatResponse> | ref<EchoResponse> |
-             ref<SExprResponse>> {};
-  struct ResponseDoc : rule<some(append<&ast::ResponseDoc::responses>(
-                               ref<GeneralResponse>))> {};
-  struct Start : rule<ref<Script> | ref<LogicDoc> |
-                          ref<TheoryDeclDoc> | ref<ResponseDoc>> {};
+             ref<CheckSatResponse> | ref<EchoResponse> | ref<SExprResponse>> {};
+  struct ResponseDoc
+      : rule<some(append<&ast::ResponseDoc::responses>(ref<GeneralResponse>))> {
+  };
+  struct Start : rule<ref<Script> | ref<LogicDoc> | ref<TheoryDeclDoc> |
+                      ref<ResponseDoc>> {};
 
   using entry = Start;
   using ignored = list<WS, COMMENT>;

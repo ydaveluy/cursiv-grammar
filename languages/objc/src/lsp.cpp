@@ -5,7 +5,6 @@
 #include "objc/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      objc::ObjcSharedServices>(
+  return cursiv::runLanguageServerMain<objc::ObjcSharedServices>(
       argc, argv, "objc-lsp", &objc::register_lsp_services);
 }

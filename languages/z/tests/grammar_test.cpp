@@ -34,8 +34,9 @@ std::string readFile(const std::filesystem::path& path) {
 
 int main() {
   if (!audit_regressions::run()) return 1;
-  const auto language = cursiv::createLanguage<
-      z::ZCoreServices, z::ZSharedCoreServices, z::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<z::ZCoreServices, z::ZSharedCoreServices,
+                             z::install_core_module>();
   if (!native_followup::run(language.language)) return 1;
 
   std::vector<std::filesystem::path> examples;
@@ -47,7 +48,8 @@ int main() {
 
   for (const std::filesystem::path& path : examples) {
     const std::string text = readFile(path);
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(path.filename().string() + " does not parse clean");
     if (!result.diagnostics.empty())
@@ -65,7 +67,7 @@ int main() {
       std::filesystem::path(CURSIV_TEST_DIR) / "coverage.zed";
   const std::string coverageText = readFile(coveragePath);
   const cursiv::ParseResult coverageResult =
-      language.language.parser->parse(coverageText);
+      language.language.parser->parse(coverageText, cursiv::kNoCancel);
   if (coverageResult.cst().recovered())
     return fail("coverage.zed does not parse clean");
   if (!coverageResult.diagnostics.empty())
@@ -77,10 +79,11 @@ int main() {
   // ss.zed: one section, `ss`, with `ds` as a parent, and eight paragraphs
   // in its body -- a value a converter could silently get wrong is not
   // caught by the structural checks above.
-  const std::string ssText = readFile(std::filesystem::path(CURSIV_EXAMPLE_DIR) / "ss.zed");
-  const cursiv::ParseResult ssResult = language.language.parser->parse(ssText);
-  const auto& spec =
-      *static_cast<const z::ast::Specification*>(ssResult.value);
+  const std::string ssText =
+      readFile(std::filesystem::path(CURSIV_EXAMPLE_DIR) / "ss.zed");
+  const cursiv::ParseResult ssResult =
+      language.language.parser->parse(ssText, cursiv::kNoCancel);
+  const auto& spec = *static_cast<const z::ast::Specification*>(ssResult.value);
   if (spec.items.size() != 1) return fail("ss.zed: not one top-level item");
   if (spec.items[0]->type != &cursiv::kAstTypeTag<z::ast::Section>)
     return fail("ss.zed: the top-level item is not a section");
@@ -99,10 +102,9 @@ int main() {
   // Reference Manual", 3.7 Predicates): decreasing binding power
   // ¬ > ∧ > ∨ > ⇒ > ⇔, and "⇒ associates to the right, [while] the other
   // binary ones associate to the left" -- so `a ⇒ b ⇒ c` is `a ⇒ (b ⇒ c)`.
-  const std::string precText =
-      "─ section prec └\n\n─ ⊢? a ⇒ b ⇒ c └\n";
+  const std::string precText = "─ section prec └\n\n─ ⊢? a ⇒ b ⇒ c └\n";
   const cursiv::ParseResult precResult =
-      language.language.parser->parse(precText);
+      language.language.parser->parse(precText, cursiv::kNoCancel);
   if (precResult.cst().recovered() || !precResult.diagnostics.empty())
     return fail("the precedence probe does not parse clean");
   const auto& precSpec =

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "objc/CoreServices.hpp"
-#include "objc/validation/ObjcValidator.hpp"
 #include "objc/generated/Objc/Module.hpp"
+#include "objc/validation/ObjcValidator.hpp"
 
 namespace objc {
 

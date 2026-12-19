@@ -1,7 +1,6 @@
 // The grammar's end to end check: every document under example/ parses
 // clean, with no recovery and no diagnostics, and builds a Program root.
 
-#include "native_cases.hpp"
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -9,11 +8,12 @@
 #include <string>
 #include <vector>
 
+#include "b/CoreServices.hpp"
+#include "b/ast.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "b/CoreServices.hpp"
-#include "b/ast.hpp"
+#include "native_cases.hpp"
 
 namespace {
 
@@ -27,16 +27,18 @@ int fail(const std::string& what) {
 int main() {
   namespace fs = std::filesystem;
 
-  const auto language = cursiv::createLanguage<
-      b::BCoreServices, b::BSharedCoreServices, b::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<b::BCoreServices, b::BSharedCoreServices,
+                             b::install_core_module>();
 
-  if(native_regressions::run(language)) return 1;
+  if (native_regressions::run(language)) return 1;
 
   // Thompson's Users' Reference to B, section 2: *(/ *) spell braces
   // inside both string and packed-character constants.
   {
     const auto result = language.language.parser->parse(
-        "f(){ putchar('*('); putchar('*)'); printf(\"*(body*)\"); }");
+        "f(){ putchar('*('); putchar('*)'); printf(\"*(body*)\"); }",
+        cursiv::kNoCancel);
     if (!result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty())
       return fail("native brace escapes do not parse clean");
@@ -45,8 +47,7 @@ int main() {
     for (const auto* node : result.nodes()) {
       if (const auto* c = cursiv::ast_cast<b::ast::CharLit>(node))
         characters.push_back(c->text);
-      if (const auto* s = cursiv::ast_cast<b::ast::StringLit>(node))
-        string = s;
+      if (const auto* s = cursiv::ast_cast<b::ast::StringLit>(node)) string = s;
     }
     if (characters != std::vector<std::string_view>{"{", "}"} ||
         string == nullptr || string->text != "{body}")
@@ -55,28 +56,29 @@ int main() {
 
   int count = 0;
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
-  for (const fs::directory_entry& entry : fs::directory_iterator(dir)) {
-    if (!entry.is_regular_file() || entry.path().extension() != ".b")
-      continue;
-    const fs::path path = entry.path();
+    for (const fs::directory_entry& entry : fs::directory_iterator(dir)) {
+      if (!entry.is_regular_file() || entry.path().extension() != ".b")
+        continue;
+      const fs::path path = entry.path();
 
-    std::ifstream file(path, std::ios::binary);
-    if (!file) return fail(path.filename().string() + " is not readable");
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+      std::ifstream file(path, std::ios::binary);
+      if (!file) return fail(path.filename().string() + " is not readable");
+      const std::string text((std::istreambuf_iterator<char>(file)),
+                             std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
-    if (result.cst().recovered())
-      return fail(path.filename().string() + " does not parse clean");
-    if (!result.diagnostics.empty())
-      return fail(path.filename().string() + " left diagnostics");
+      const cursiv::ParseResult result =
+          language.language.parser->parse(text, cursiv::kNoCancel);
+      if (result.cst().recovered())
+        return fail(path.filename().string() + " does not parse clean");
+      if (!result.diagnostics.empty())
+        return fail(path.filename().string() + " left diagnostics");
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<b::ast::Program>)
-      return fail(path.filename().string() + " built no program");
-    ++count;
-  }
+      const cursiv::AstNode* const root = result.value;
+      if (root == nullptr ||
+          root->type != &cursiv::kAstTypeTag<b::ast::Program>)
+        return fail(path.filename().string() + " built no program");
+      ++count;
+    }
   if (count == 0) return fail("no example documents found");
 
   // Every probed text stays alive for the whole run: each `Expr*` below
@@ -86,7 +88,7 @@ int main() {
   auto expr_of = [&](const std::string& src) -> const b::ast::Expr* {
     probeTexts.push_back("f(){" + src + ";}");
     probeResults.push_back(
-        language.language.parser->parse(probeTexts.back()));
+        language.language.parser->parse(probeTexts.back(), cursiv::kNoCancel));
     const cursiv::ParseResult& r = probeResults.back();
     if (r.cst().recovered() || !r.diagnostics.empty()) return nullptr;
     const auto* const prog = static_cast<const b::ast::Program*>(r.value);
@@ -96,8 +98,7 @@ int main() {
     if (fn == nullptr) return nullptr;
     const auto* const block = cursiv::ast_cast<b::ast::Block>(fn->body);
     if (block == nullptr || block->stmts.empty()) return nullptr;
-    const auto* const es =
-        cursiv::ast_cast<b::ast::ExprStmt>(block->stmts[0]);
+    const auto* const es = cursiv::ast_cast<b::ast::ExprStmt>(block->stmts[0]);
     return es != nullptr ? es->value : nullptr;
   };
 
@@ -109,8 +110,7 @@ int main() {
       const auto* const top =
           cursiv::ast_cast<b::ast::BinaryExpr>(expr_of(src));
       if (top == nullptr || top->op != outerOp) return false;
-      const b::ast::Expr* const inner =
-          innerOnRight ? top->right : top->left;
+      const b::ast::Expr* const inner = innerOnRight ? top->right : top->left;
       return cursiv::ast_cast<b::ast::BinaryExpr>(inner) != nullptr;
     };
     if (!check("a+b*c", "+", true))
@@ -131,12 +131,14 @@ int main() {
   // §4.1.7, §4.2.1: `[]` is a primary expression, `*` a unary operator one
   // tier looser, so `*p[i]` reads `*(p[i])`, not `(*p)[i]`.
   {
-    const auto* const deref = cursiv::ast_cast<b::ast::PrefixExpr>(expr_of("*p"));
+    const auto* const deref =
+        cursiv::ast_cast<b::ast::PrefixExpr>(expr_of("*p"));
     if (deref == nullptr || deref->op != "*" ||
         cursiv::ast_cast<b::ast::Ident>(deref->operand) == nullptr)
       return fail("'*p' should read as an indirection over a name");
 
-    const auto* const index = cursiv::ast_cast<b::ast::IndexExpr>(expr_of("a[i]"));
+    const auto* const index =
+        cursiv::ast_cast<b::ast::IndexExpr>(expr_of("a[i]"));
     if (index == nullptr ||
         cursiv::ast_cast<b::ast::Ident>(index->array) == nullptr ||
         cursiv::ast_cast<b::ast::Ident>(index->index) == nullptr)

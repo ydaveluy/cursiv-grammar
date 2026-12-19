@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "chip8/CoreServices.hpp"
-#include "chip8/validation/Chip8Validator.hpp"
 #include "chip8/generated/Chip8/Module.hpp"
+#include "chip8/validation/Chip8Validator.hpp"
 
 namespace chip8 {
 

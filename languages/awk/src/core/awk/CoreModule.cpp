@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "awk/CoreServices.hpp"
-#include "awk/validation/AwkValidator.hpp"
 #include "awk/generated/Awk/Module.hpp"
+#include "awk/validation/AwkValidator.hpp"
 
 namespace awk {
 

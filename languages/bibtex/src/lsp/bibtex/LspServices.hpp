@@ -2,14 +2,14 @@
 // the editor services. To add an editor service, declare it here.
 #pragma once
 
+#include "bibtex/CoreServices.hpp"
 #include "cursiv/services/LspServicesFor.hpp"
 #include "cursiv/services/SharedLspServices.hpp"
-#include "bibtex/CoreServices.hpp"
 
 namespace bibtex {
 
 struct BibtexSharedServices : BibtexSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct BibtexServices final
     : cursiv::LspServicesFor<BibtexCoreServices, BibtexSharedServices> {

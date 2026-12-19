@@ -3,9 +3,9 @@
 
 #include <string>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/syntax-tree/ParseDiagnostic.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "cursiv/Check.hpp"
 #include "json/generated/Json/Module.hpp"
 
 namespace json_g = json::generated::Json;
@@ -19,7 +19,7 @@ void a_token_refused_in_its_middle_ends_at_its_closer() {
   const auto parser = json_g::createParser();
   const auto one = [&](const std::string& text, cursiv::TextOffset begin,
                        cursiv::TextOffset end) {
-    const cursiv::ParseResult r = parser->parse(text);
+    const cursiv::ParseResult r = parser->parse(text, cursiv::kNoCancel);
     CHECK(r.accepted);
     CHECK(r.diagnostics.size() == 1);
     for (const cursiv::ParseDiagnostic& d : r.diagnostics)

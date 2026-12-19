@@ -5,7 +5,6 @@
 #include "ply/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      ply::PlySharedServices>(
+  return cursiv::runLanguageServerMain<ply::PlySharedServices>(
       argc, argv, "ply-lsp", &ply::register_lsp_services);
 }

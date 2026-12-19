@@ -13,6 +13,7 @@
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
+#include "cursiv/utils/UriUtils.hpp"
 #include "javacc/CoreServices.hpp"
 #include "javacc/ast.hpp"
 #include "native_followup_cases.hpp"
@@ -42,26 +43,31 @@ const T* as(const cursiv::AstNode* node) {
 
 int main() {
   {
-    const auto audit_language = cursiv::createLanguage<
-      javacc::JavaccCoreServices, javacc::JavaccSharedCoreServices,
-      javacc::install_core_module>();
-    const auto audit_result = audit_language.language.parser->parse("PARSER_BEGIN(P)\nclass P { void f(int x) { switch (x) { case 1: break; } } }\nPARSER_END(P)\nvoid Empty():{} { }\n");
-    if (!audit_result.accepted || audit_result.cst().recovered() || !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
+    const auto audit_language =
+        cursiv::createLanguage<javacc::JavaccCoreServices,
+                               javacc::JavaccSharedCoreServices,
+                               javacc::install_core_module>();
+    const auto audit_result = audit_language.language.parser->parse(
+        "PARSER_BEGIN(P)\nclass P { void f(int x) { switch (x) { case 1: "
+        "break; } } }\nPARSER_END(P)\nvoid Empty():{} { }\n",
+        cursiv::kNoCancel);
+    if (!audit_result.accepted || audit_result.cst().recovered() ||
+        !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
       std::fprintf(stderr, "audit regression: clean parse expected\n");
       return 1;
     }
   }
 
-  const auto language = cursiv::createLanguage<
-      javacc::JavaccCoreServices, javacc::JavaccSharedCoreServices,
-      javacc::install_core_module>();
+  const auto language = cursiv::createLanguage<javacc::JavaccCoreServices,
+                                               javacc::JavaccSharedCoreServices,
+                                               javacc::install_core_module>();
 
   if (!javacc_native_followup::run(language)) return 1;
 
   std::vector<fs::path> docs;
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
     for (const fs::directory_entry& entry :
-        fs::recursive_directory_iterator(dir))
+         fs::recursive_directory_iterator(dir))
       if (entry.is_regular_file() && (entry.path().extension() == ".jj" ||
                                       entry.path().extension() == ".jjt"))
         docs.push_back(entry.path());
@@ -70,7 +76,9 @@ int main() {
   fs::path simple1_doc;
   for (const fs::path& doc : docs) {
     const std::string text = read_file(doc);
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result = cursiv::parseDocumentText(
+        language.language, cursiv::pathToFileUri(doc.string()), text,
+        cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(doc.string() + ": the parse needed repair");
     if (!result.diagnostics.empty())
@@ -88,8 +96,10 @@ int main() {
   // PARSER_BEGIN(Simple1)/PARSER_END(Simple1), and two void bnf productions.
   {
     const std::string text = read_file(simple1_doc);
-    const cursiv::ParseResult result = language.language.parser->parse(text);
-    const auto& input = *static_cast<const javacc::ast::JavaccInput*>(result.value);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    const auto& input =
+        *static_cast<const javacc::ast::JavaccInput*>(result.value);
 
     if (input.parserBeginName != "Simple1" || input.parserEndName != "Simple1")
       return fail("Simple1.jj: PARSER_BEGIN/PARSER_END name mismatch");
@@ -107,7 +117,8 @@ int main() {
     if (prod0 == nullptr ||
         prod0->type != &cursiv::kAstTypeTag<javacc::ast::BnfProduction>)
       return fail("Simple1.jj: first production is not a BnfProduction");
-    const auto& input_prod = *static_cast<const javacc::ast::BnfProduction*>(prod0);
+    const auto& input_prod =
+        *static_cast<const javacc::ast::BnfProduction*>(prod0);
     if (input_prod.name != "Input" || input_prod.resultType == nullptr ||
         !input_prod.resultType->isVoid)
       return fail("Simple1.jj: 'Input' production not shaped as expected");
@@ -117,28 +128,36 @@ int main() {
   {
     const std::string text =
         "PARSER_BEGIN(P) public class P { int m(int a, int b) { "
-        "int caf\u00e9 = a-b; return-1; } } PARSER_END(P) void S() : {} { <EOF> }";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+        "int caf\u00e9 = a-b; return-1; } } PARSER_END(P) void S() : {} { "
+        "<EOF> }";
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty())
       return fail("'a-b; return-1;' does not parse clean");
     const auto* const input = as<javacc::ast::JavaccInput>(result.value);
     const auto* const cls =
-        input != nullptr && input->unit != nullptr && input->unit->types.size() == 1
+        input != nullptr && input->unit != nullptr &&
+                input->unit->types.size() == 1
             ? as<javacc::ast::ClassOrInterfaceDecl>(input->unit->types[0])
             : nullptr;
     const auto* const method =
         cls != nullptr && cls->body != nullptr && cls->body->members.size() == 1
             ? as<javacc::ast::MethodDecl>(cls->body->members[0])
             : nullptr;
-    if (method == nullptr || method->body == nullptr || method->body->items.size() != 2)
+    if (method == nullptr || method->body == nullptr ||
+        method->body->items.size() != 2)
       return fail("'a-b; return-1;' built the wrong statements");
     const auto* const decl = as<javacc::ast::VarDecl>(method->body->items[0]);
-    if (decl == nullptr || decl->decls.size() != 1 || decl->decls[0]->id == nullptr ||
+    if (decl == nullptr || decl->decls.size() != 1 ||
+        decl->decls[0]->id == nullptr ||
         decl->decls[0]->id->name != "caf\u00e9")
       return fail("a non-ASCII identifier is not a name");
-    const auto* const* const init = std::get_if<javacc::ast::Expr*>(&decl->decls[0]->init);
-    const auto* const sum = init != nullptr ? as<javacc::ast::BinaryExpr>(*init) : nullptr;
-    if (sum == nullptr || sum->op != "-" || as<javacc::ast::NameExpr>(sum->left) == nullptr ||
+    const auto* const* const init =
+        std::get_if<javacc::ast::Expr*>(&decl->decls[0]->init);
+    const auto* const sum =
+        init != nullptr ? as<javacc::ast::BinaryExpr>(*init) : nullptr;
+    if (sum == nullptr || sum->op != "-" ||
+        as<javacc::ast::NameExpr>(sum->left) == nullptr ||
         as<javacc::ast::NameExpr>(sum->right) == nullptr)
       return fail("'a-b' is not a subtraction of two names");
     const auto* const ret = as<javacc::ast::ReturnStmt>(method->body->items[1]);

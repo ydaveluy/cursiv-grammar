@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "inf/CoreServices.hpp"
-#include "inf/validation/InfValidator.hpp"
 #include "inf/generated/Inf/Module.hpp"
+#include "inf/validation/InfValidator.hpp"
 
 namespace inf {
 

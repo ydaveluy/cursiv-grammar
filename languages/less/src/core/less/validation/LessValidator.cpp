@@ -13,16 +13,16 @@ void LessValidator::checkVariableDecl(
   // variable declaration needs a literal name in the native Less parser.
   if (node.name && node.name->inner &&
       !cursiv::ast_cast<ast::MixinDef>(node.parent))
-    accept.error(node, "A variable declaration cannot use an indirect name",
-                 "less.indirect-declaration")
+    accept
+        .error(node, "A variable declaration cannot use an indirect name",
+               "less.indirect-declaration")
         .property<&ast::VariableDecl::name>();
 }
 
 void register_validation_checks(LessCoreServices& services) {
   services.validator = std::make_unique<const LessValidator>(services);
-  services.validationRegistry->registerChecks({
-      cursiv::ValidationRegistry::makeValidationCheck<
-          &LessValidator::checkVariableDecl>(*services.validator)});
+  services.validationRegistry
+      ->registerChecks<&LessValidator::checkVariableDecl>(*services.validator);
 }
 
 }  // namespace less

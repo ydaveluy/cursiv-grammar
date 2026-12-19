@@ -9,7 +9,7 @@
 namespace icalendar {
 
 struct IcalendarSharedServices : IcalendarSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                 cursiv::SharedLspServices {};
 
 struct IcalendarServices final
     : cursiv::LspServicesFor<IcalendarCoreServices, IcalendarSharedServices> {

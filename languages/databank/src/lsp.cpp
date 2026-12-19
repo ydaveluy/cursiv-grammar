@@ -5,7 +5,6 @@
 #include "databank/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      databank::DatabankSharedServices>(
+  return cursiv::runLanguageServerMain<databank::DatabankSharedServices>(
       argc, argv, "databank-lsp", &databank::register_lsp_services);
 }

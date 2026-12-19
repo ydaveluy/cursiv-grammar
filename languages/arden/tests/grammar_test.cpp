@@ -10,11 +10,11 @@
 #include <string>
 #include <vector>
 
+#include "arden/CoreServices.hpp"
+#include "arden/ast.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "arden/CoreServices.hpp"
-#include "arden/ast.hpp"
 
 namespace {
 
@@ -38,9 +38,9 @@ std::string read_file(const std::filesystem::path& path) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      arden::ArdenCoreServices, arden::ArdenSharedCoreServices,
-      arden::install_core_module>();
+  const auto language = cursiv::createLanguage<arden::ArdenCoreServices,
+                                               arden::ArdenSharedCoreServices,
+                                               arden::install_core_module>();
 
   // Arden2ByteCode's native ParseHelpers defines doubled quotes and the
   // folding of physical lines inside a string. Inspect the actual value.
@@ -49,7 +49,8 @@ int main() {
         read_file(std::string(CURSIV_TEST_DIR) + "/self_reference.mlm");
     const std::string original = "action: write this_mlm;";
     const auto pos = basis.find(original);
-    if (pos == std::string::npos) return fail("missing native string probe site");
+    if (pos == std::string::npos)
+      return fail("missing native string probe site");
     const struct {
       std::string_view literal;
       std::string_view value;
@@ -64,7 +65,7 @@ int main() {
       const auto version = text.find("version 3;;");
       text.replace(version, std::string_view("version 3;;").size(),
                    "version \t 3;;");
-      const auto r = language.language.parser->parse(text);
+      const auto r = language.language.parser->parse(text, cursiv::kNoCancel);
       if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty())
         return fail("native string literal does not parse clean");
       bool found = false;
@@ -90,7 +91,8 @@ int main() {
 
   for (const auto& path : paths) {
     texts.push_back(read_file(path));
-    cursiv::ParseResult result = language.language.parser->parse(texts.back());
+    cursiv::ParseResult result =
+        language.language.parser->parse(texts.back(), cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(path.string() + ": the document does not parse");
     if (!result.diagnostics.empty())
@@ -119,7 +121,8 @@ int main() {
   if (alert->maintenance->date != "1991-03-18")
     return fail("the date slot did not read back");
 
-  if (alert->library == nullptr || alert->library->keywords != "penicillin; allergy")
+  if (alert->library == nullptr ||
+      alert->library->keywords != "penicillin; allergy")
     return fail("the keywords slot did not read back");
 
   if (alert->knowledge == nullptr || alert->knowledge->type != "data-driven")
@@ -155,7 +158,8 @@ int main() {
   {
     const std::string text =
         read_file(std::string(CURSIV_TEST_DIR) + "/self_reference.mlm");
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail("self_reference.mlm does not parse");
     if (!result.diagnostics.empty())
@@ -166,20 +170,21 @@ int main() {
       return fail("self_reference.mlm: wrong data statement count");
     const auto* self_stmt =
         as<arden::ast::IdentReadAssignStmt>(mlm->knowledge->dataStatements[0]);
-    const auto* self_ref =
-        self_stmt != nullptr ? as<arden::ast::MlmRefExpr>(self_stmt->value)
-                             : nullptr;
+    const auto* self_ref = self_stmt != nullptr
+                               ? as<arden::ast::MlmRefExpr>(self_stmt->value)
+                               : nullptr;
     if (self_ref == nullptr || !self_ref->self)
       return fail("self_reference.mlm: MLM_SELF did not read back");
     const auto* other_stmt =
         as<arden::ast::IdentReadAssignStmt>(mlm->knowledge->dataStatements[1]);
-    const auto* other_ref =
-        other_stmt != nullptr ? as<arden::ast::MlmRefExpr>(other_stmt->value)
-                              : nullptr;
+    const auto* other_ref = other_stmt != nullptr
+                                ? as<arden::ast::MlmRefExpr>(other_stmt->value)
+                                : nullptr;
     if (other_ref == nullptr || other_ref->self ||
         other_ref->name != "other_mlm_name" ||
         other_ref->institution != "Test Hospital")
-      return fail("self_reference.mlm: the named MLM reference did not read back");
+      return fail(
+          "self_reference.mlm: the named MLM reference did not read back");
   }
 
   // Annex A4 precedence probes: a minimal MLM shell around one data-slot
@@ -225,10 +230,11 @@ int main() {
 
     auto probe = [&](const std::string& expr) -> const arden::ast::Expr* {
       probe_texts.push_back(shell + expr + tail);
-      probe_results.push_back(
-          language.language.parser->parse(probe_texts.back()));
+      probe_results.push_back(language.language.parser->parse(
+          probe_texts.back(), cursiv::kNoCancel));
       const cursiv::ParseResult& result = probe_results.back();
-      if (result.cst().recovered() || !result.diagnostics.empty()) return nullptr;
+      if (result.cst().recovered() || !result.diagnostics.empty())
+        return nullptr;
       const auto* mlm = as<arden::ast::Mlm>(result.value);
       if (mlm == nullptr || mlm->knowledge == nullptr ||
           mlm->knowledge->dataStatements.empty())
@@ -240,7 +246,8 @@ int main() {
       // trailing `[...]`/`.` instead nests an IndexExpr/FieldExpr directly
       // over the comma list, so `value` is already the probed node.
       const auto* list = as<arden::ast::ExprList>(assign->value);
-      if (list != nullptr) return list->items.size() == 1 ? list->items[0] : nullptr;
+      if (list != nullptr)
+        return list->items.size() == 1 ? list->items[0] : nullptr;
       return assign->value;
     };
     // A `[...]` step's own base is built through ExprCommaList too, so it
@@ -257,8 +264,10 @@ int main() {
         as<arden::ast::FuncApply>(seqto_add->left) == nullptr)
       return fail("seqto is not tighter than binary +");
 
-    const auto* seqto_as = as<arden::ast::FuncApply>(probe("a seqto b as number"));
-    if (seqto_as == nullptr || as<arden::ast::CastExpr>(seqto_as->from) == nullptr)
+    const auto* seqto_as =
+        as<arden::ast::FuncApply>(probe("a seqto b as number"));
+    if (seqto_as == nullptr ||
+        as<arden::ast::CastExpr>(seqto_as->from) == nullptr)
       return fail("as is not tighter than seqto");
 
     // Unary +/- reads looser than binary +/-, matching HL7's own errata
@@ -271,7 +280,8 @@ int main() {
     // `[...]` (loosest of the postfix pair) applies to the whole sum, not
     // just its right addend: `a+b[1]` is `(a+b)[1]`.
     const auto* idx = as<arden::ast::IndexExpr>(probe("a + b[1]"));
-    if (idx == nullptr || as<arden::ast::BinaryExpr>(unwrap(idx->base)) == nullptr)
+    if (idx == nullptr ||
+        as<arden::ast::BinaryExpr>(unwrap(idx->base)) == nullptr)
       return fail("[...] does not apply to the whole sum");
 
     // `.` (tightest besides seqto/as) binds before `+`: `a+b.c` is
@@ -286,13 +296,14 @@ int main() {
     // the loose group's own continuation, not a second route into the
     // tight one.
     const auto* chained = as<arden::ast::FieldExpr>(probe("x[1].y"));
-    if (chained == nullptr || as<arden::ast::IndexExpr>(chained->base) == nullptr)
+    if (chained == nullptr ||
+        as<arden::ast::IndexExpr>(chained->base) == nullptr)
       return fail("a [...] step does not admit a trailing .field");
 
     // `matches pattern` moved out of the flat comparison group to the tight
     // cluster near duration suffixes: it now binds tighter than `=`.
-    const auto* cmp_matches =
-        as<arden::ast::BinaryComparison>(probe("\"x\" matches pattern \"y\" = true"));
+    const auto* cmp_matches = as<arden::ast::BinaryComparison>(
+        probe("\"x\" matches pattern \"y\" = true"));
     if (cmp_matches == nullptr ||
         as<arden::ast::MatchesPattern>(cmp_matches->left) == nullptr)
       return fail("matches pattern does not bind tighter than =");
@@ -314,8 +325,10 @@ int main() {
 
     const auto* neg_matches =
         as<arden::ast::FuncApply>(probe("-a + b matches pattern c"));
-    const auto* neg_matches_add = neg_matches != nullptr
-        ? as<arden::ast::BinaryExpr>(neg_matches->operand) : nullptr;
+    const auto* neg_matches_add =
+        neg_matches != nullptr
+            ? as<arden::ast::BinaryExpr>(neg_matches->operand)
+            : nullptr;
     if (neg_matches == nullptr || neg_matches->func != "-" ||
         neg_matches_add == nullptr ||
         as<arden::ast::MatchesPattern>(neg_matches_add->right) == nullptr)
@@ -354,25 +367,30 @@ int main() {
 
     const auto* localized_matches = as<arden::ast::MatchesPattern>(
         probe("localized 'x' matches pattern y"));
-    const auto* localized_value = localized_matches != nullptr
-        ? as<arden::ast::LocalizedExpr>(localized_matches->value) : nullptr;
+    const auto* localized_value =
+        localized_matches != nullptr
+            ? as<arden::ast::LocalizedExpr>(localized_matches->value)
+            : nullptr;
     if (localized_value == nullptr || localized_value->term != "x")
       return fail("a localized term cannot be the matched value");
 
     const auto* parenthesized_prefix = as<arden::ast::MatchesPattern>(
         probe("(uppercase \"x\") matches pattern \"Y\""));
-    const auto* parenthesized_case = parenthesized_prefix != nullptr
-        ? as<arden::ast::CaseConvExpr>(unwrap(parenthesized_prefix->value))
-        : nullptr;
+    const auto* parenthesized_case =
+        parenthesized_prefix != nullptr
+            ? as<arden::ast::CaseConvExpr>(unwrap(parenthesized_prefix->value))
+            : nullptr;
     if (parenthesized_case == nullptr || !parenthesized_case->upper ||
         as<arden::ast::StringLit>(parenthesized_case->value) == nullptr ||
         parenthesized_prefix->value->parent != parenthesized_prefix ||
         parenthesized_case->parent != parenthesized_prefix->value)
-      return fail("a parenthesized string prefix lost its matches value or parent");
+      return fail(
+          "a parenthesized string prefix lost its matches value or parent");
 
     const auto* duration_ago = as<arden::ast::FuncApply>(probe("3 days ago"));
     const auto* days = duration_ago != nullptr
-        ? as<arden::ast::FuncApply>(duration_ago->operand) : nullptr;
+                           ? as<arden::ast::FuncApply>(duration_ago->operand)
+                           : nullptr;
     if (duration_ago == nullptr || duration_ago->func != "ago" ||
         days == nullptr || days->func != "days" ||
         as<arden::ast::NumberLit>(days->operand) == nullptr ||
@@ -381,27 +399,33 @@ int main() {
 
     const auto* parenthesized_ago =
         as<arden::ast::FuncApply>(probe("(3 days) ago"));
-    const auto* parenthesized_days = parenthesized_ago != nullptr
-        ? as<arden::ast::FuncApply>(unwrap(parenthesized_ago->operand)) : nullptr;
+    const auto* parenthesized_days =
+        parenthesized_ago != nullptr
+            ? as<arden::ast::FuncApply>(unwrap(parenthesized_ago->operand))
+            : nullptr;
     if (parenthesized_ago == nullptr || parenthesized_ago->func != "ago" ||
         parenthesized_days == nullptr || parenthesized_days->func != "days" ||
         parenthesized_ago->operand->parent != parenthesized_ago ||
         parenthesized_days->parent != parenthesized_ago->operand)
       return fail("a parenthesized duration lost its ago operand or parent");
 
-    const auto* ago_matches = as<arden::ast::MatchesPattern>(
-        probe("3 days ago matches pattern x"));
-    const auto* matched_ago = ago_matches != nullptr
-        ? as<arden::ast::FuncApply>(ago_matches->value) : nullptr;
+    const auto* ago_matches =
+        as<arden::ast::MatchesPattern>(probe("3 days ago matches pattern x"));
+    const auto* matched_ago =
+        ago_matches != nullptr ? as<arden::ast::FuncApply>(ago_matches->value)
+                               : nullptr;
     if (matched_ago == nullptr || matched_ago->func != "ago")
       return fail("an ago expression cannot start another matches pattern");
 
     const auto* matches_ago =
         as<arden::ast::FuncApply>(probe("x matches pattern y days ago"));
-    const auto* ago_match = matches_ago != nullptr
-        ? as<arden::ast::MatchesPattern>(matches_ago->operand) : nullptr;
-    const auto* pattern_days = ago_match != nullptr
-        ? as<arden::ast::FuncApply>(ago_match->pattern) : nullptr;
+    const auto* ago_match =
+        matches_ago != nullptr
+            ? as<arden::ast::MatchesPattern>(matches_ago->operand)
+            : nullptr;
+    const auto* pattern_days =
+        ago_match != nullptr ? as<arden::ast::FuncApply>(ago_match->pattern)
+                             : nullptr;
     if (matches_ago == nullptr || matches_ago->func != "ago" ||
         pattern_days == nullptr || pattern_days->func != "days")
       return fail("ago changed the matches/duration suffix association");
@@ -411,10 +435,14 @@ int main() {
     // the wider pattern argument contains the next ago/matches pair.
     const auto* mixed_matches = as<arden::ast::MatchesPattern>(
         probe("a matches pattern b ago matches pattern y"));
-    const auto* mixed_pattern = mixed_matches != nullptr
-        ? as<arden::ast::MatchesPattern>(mixed_matches->pattern) : nullptr;
-    const auto* mixed_ago = mixed_pattern != nullptr
-        ? as<arden::ast::FuncApply>(mixed_pattern->value) : nullptr;
+    const auto* mixed_pattern =
+        mixed_matches != nullptr
+            ? as<arden::ast::MatchesPattern>(mixed_matches->pattern)
+            : nullptr;
+    const auto* mixed_ago =
+        mixed_pattern != nullptr
+            ? as<arden::ast::FuncApply>(mixed_pattern->value)
+            : nullptr;
     if (mixed_matches == nullptr ||
         as<arden::ast::IdentExpr>(mixed_matches->value) == nullptr ||
         mixed_ago == nullptr || mixed_ago->func != "ago" ||
@@ -455,7 +483,8 @@ int main() {
 
     const auto* using_max =
         as<arden::ast::FuncApply>(probe("maximum l using it"));
-    if (using_max == nullptr || as<arden::ast::IdentExpr>(using_max->operand) == nullptr ||
+    if (using_max == nullptr ||
+        as<arden::ast::IdentExpr>(using_max->operand) == nullptr ||
         as<arden::ast::ItExpr>(using_max->extra) == nullptr)
       return fail("maximum l using it is not one function");
 
@@ -474,7 +503,8 @@ int main() {
 
     // AT LEAST and AT MOST name their list with OF or FROM.
     if (as<arden::ast::FuncApply>(probe("at least 2 from (a, b)")) == nullptr ||
-        as<arden::ast::FuncApply>(probe("at most 2 aretrue from (a, b)")) == nullptr ||
+        as<arden::ast::FuncApply>(probe("at most 2 aretrue from (a, b)")) ==
+            nullptr ||
         as<arden::ast::FuncApply>(probe("at least 2 of (a, b)")) == nullptr)
       return fail("at least/at most does not read its list");
     if (probe("at least 2 (a, b)") != nullptr)

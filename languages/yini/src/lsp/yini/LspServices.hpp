@@ -9,7 +9,7 @@
 namespace yini {
 
 struct YiniSharedServices : YiniSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct YiniServices final
     : cursiv::LspServicesFor<YiniCoreServices, YiniSharedServices> {

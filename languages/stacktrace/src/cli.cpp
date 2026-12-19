@@ -3,16 +3,17 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
+
 #include "cursiv/services/CoreLanguage.hpp"
 #include "stacktrace/CoreServices.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
     &cursiv::registerLanguage<stacktrace::StacktraceCoreServices,
-                           stacktrace::StacktraceSharedCoreServices,
-                           stacktrace::install_core_module>;
+                              stacktrace::StacktraceSharedCoreServices,
+                              stacktrace::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<stacktrace::StacktraceSharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<stacktrace::StacktraceSharedCoreServices>(argc, argv,
+                                                                  kRegister);
 }

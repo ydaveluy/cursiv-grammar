@@ -10,8 +10,7 @@ inline std::string decode_string(std::string_view raw) {
   };
   const auto unit = [&](std::size_t i) {
     std::uint32_t n = 0;
-    for (int j = 0; j < 4; ++j)
-      n = n * 16 + hex(raw[i + j]);
+    for (int j = 0; j < 4; ++j) n = n * 16 + hex(raw[i + j]);
     return n;
   };
   const auto utf8 = [&](std::uint32_t c) {
@@ -51,27 +50,27 @@ inline std::string decode_string(std::string_view raw) {
       utf8(c);
     } else {
       switch (e) {
-      case 'b':
-        out += '';
-        break;
-      case 'f':
-        out += '';
-        break;
-      case 'n':
-        out += '\n';
-        break;
-      case 'r':
-        out += '\r';
-        break;
-      case 't':
-        out += '\t';
-        break;
-      default:
-        out += e;
-        break;
+        case 'b':
+          out += '';
+          break;
+        case 'f':
+          out += '';
+          break;
+        case 'n':
+          out += '\n';
+          break;
+        case 'r':
+          out += '\r';
+          break;
+        case 't':
+          out += '\t';
+          break;
+        default:
+          out += e;
+          break;
       }
     }
   }
   return out;
 }
-} // namespace json
+}  // namespace json

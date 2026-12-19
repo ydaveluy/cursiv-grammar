@@ -10,11 +10,11 @@
 #include <string>
 #include <variant>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "cursiv/Check.hpp"
-#include "wkt/ast.hpp"
 #include "wkt/Numbers.hpp"
+#include "wkt/ast.hpp"
 #include "wkt/generated/Wkt/Module.hpp"
 
 namespace {
@@ -29,7 +29,7 @@ const cursiv::Parser& engine() {
 }
 
 cursiv::ParseResult parse(std::string_view text) {
-  return engine().parse(text);
+  return engine().parse(text, cursiv::kNoCancel);
 }
 
 ast::Document* document(cursiv::ParseResult& r) {
@@ -90,7 +90,8 @@ void point_ordinates_read_back() {
     if (d == nullptr || d->geometries.size() != 1) return;
     auto* g = static_cast<ast::PointGeom*>(d->geometries[0]);
     CHECK(g->dim == ast::Dim::none);
-    CHECK(g->value != nullptr && g->value->ordinates.size() == 2 && g->value->ordinates[0] == "1" && g->value->ordinates[1] == "2");
+    CHECK(g->value != nullptr && g->value->ordinates.size() == 2 &&
+          g->value->ordinates[0] == "1" && g->value->ordinates[1] == "2");
   }
   {
     cursiv::ParseResult r = parse("POINT ZM (1 2 3 4)");
@@ -124,7 +125,8 @@ void point_ordinates_read_back() {
     CHECK(d != nullptr && d->geometries.size() == 1);
     if (d == nullptr || d->geometries.size() != 1) return;
     auto* g = static_cast<ast::PointGeom*>(d->geometries[0]);
-    CHECK(g->value != nullptr && *wkt::ordinate_value(g->value->ordinates[0]) == INFINITY &&
+    CHECK(g->value != nullptr &&
+          *wkt::ordinate_value(g->value->ordinates[0]) == INFINITY &&
           *wkt::ordinate_value(g->value->ordinates[1]) == -INFINITY);
   }
   {
@@ -133,7 +135,8 @@ void point_ordinates_read_back() {
     CHECK(d != nullptr && d->geometries.size() == 1);
     if (d == nullptr || d->geometries.size() != 1) return;
     auto* g = static_cast<ast::LineStringGeom*>(d->geometries[0]);
-    CHECK(g->points.size() == 2 && std::isnan(*wkt::ordinate_value(g->points[0]->ordinates[1])) &&
+    CHECK(g->points.size() == 2 &&
+          std::isnan(*wkt::ordinate_value(g->points[0]->ordinates[1])) &&
           std::isnan(*wkt::ordinate_value(g->points[1]->ordinates[0])));
   }
 }
@@ -227,8 +230,8 @@ void real_corpus_document_read_back() {
   if (d->geometries.size() != 39) return;
 
   auto* first = static_cast<ast::PointGeom*>(d->geometries[0]);  // POINT (1 2)
-  CHECK(first->value != nullptr && first->value->ordinates.size() == 2 && first->value->ordinates[0] == "1" &&
-        first->value->ordinates[1] == "2");
+  CHECK(first->value != nullptr && first->value->ordinates.size() == 2 &&
+        first->value->ordinates[0] == "1" && first->value->ordinates[1] == "2");
 
   // COMPOUNDCURVE ((0 0, 100 0), CLOTHOID (0, 0.005, 48),
   //   CIRCULARSTRING (147.93 1.92, 200 50, 150 100), CLOTHOID (0.005, 0, 42))

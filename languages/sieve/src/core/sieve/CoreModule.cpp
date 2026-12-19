@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "sieve/CoreServices.hpp"
-#include "sieve/validation/SieveValidator.hpp"
 #include "sieve/generated/Sieve/Module.hpp"
+#include "sieve/validation/SieveValidator.hpp"
 
 namespace sieve {
 

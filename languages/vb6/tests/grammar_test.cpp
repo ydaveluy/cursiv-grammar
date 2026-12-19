@@ -1,5 +1,5 @@
-#include "native_followup.hpp"
 #include "audit_regressions.hpp"
+#include "native_followup.hpp"
 // The grammar end to end: every document under example/ parses clean (no
 // recovery, no diagnostics, a Module root), and one document's AST is read
 // back field by field.
@@ -32,18 +32,18 @@ void fail(const std::string& what) {
 std::string read_file(const fs::path& path) {
   std::ifstream file(path, std::ios::binary);
   return std::string((std::istreambuf_iterator<char>(file)),
-                      std::istreambuf_iterator<char>());
+                     std::istreambuf_iterator<char>());
 }
 
-using Language = decltype(cursiv::createLanguage<
-                           vb6::Vb6CoreServices, vb6::Vb6SharedCoreServices,
-                           vb6::install_core_module>());
+using Language = decltype(cursiv::createLanguage<vb6::Vb6CoreServices,
+                                                 vb6::Vb6SharedCoreServices,
+                                                 vb6::install_core_module>());
 
 const vb6::ast::Module* parse_module(const Language& language,
-                                      const fs::path& path,
-                                      std::string& text, cursiv::ParseResult* out) {
+                                     const fs::path& path, std::string& text,
+                                     cursiv::ParseResult* out) {
   text = read_file(path);
-  *out = language.language.parser->parse(text);
+  *out = language.language.parser->parse(text, cursiv::kNoCancel);
   if (!out->accepted || out->cst().recovered()) {
     fail(path.string() + ": the document does not parse clean");
     return nullptr;
@@ -53,8 +53,7 @@ const vb6::ast::Module* parse_module(const Language& language,
     return nullptr;
   }
   const cursiv::AstNode* const root = out->value;
-  if (root == nullptr ||
-      root->type != &cursiv::kAstTypeTag<vb6::ast::Module>) {
+  if (root == nullptr || root->type != &cursiv::kAstTypeTag<vb6::ast::Module>) {
     fail(path.string() + ": the parse built no Module");
     return nullptr;
   }
@@ -89,7 +88,8 @@ void own_examples(const Language& language) {
     cursiv::ParseResult result;
     parse_module(language, e.path(), text, &result);
   }
-  if (count == 0) fail("no own-written document was found under " + dir.string());
+  if (count == 0)
+    fail("no own-written document was found under " + dir.string());
 }
 
 // Field-level readback: Calls.cls declares Function1..Function2, Sub1, Sub2
@@ -99,7 +99,8 @@ void field_readback(const Language& language) {
   const fs::path path = fs::path(CURSIV_EXAMPLE_DIR) / "calls" / "Calls.cls";
   std::string text;
   cursiv::ParseResult result;
-  const vb6::ast::Module* const module = parse_module(language, path, text, &result);
+  const vb6::ast::Module* const module =
+      parse_module(language, path, text, &result);
   if (module == nullptr) {
     fail("field_readback: the sample itself failed to parse");
     return;
@@ -182,7 +183,8 @@ void check_pow_tighter_than_unary(const Language& language) {
       "x = -2 ^ 2\n"
       "y = 2 ^ -2\n"
       "End Sub\n";
-  cursiv::ParseResult result = language.language.parser->parse(text);
+  cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   if (result.cst().recovered() || !result.diagnostics.empty()) {
     fail("check_pow_tighter_than_unary: the probe does not parse clean");
     return;
@@ -207,8 +209,8 @@ void check_pow_tighter_than_unary(const Language& language) {
   if (negated == nullptr || negated->op != "-")
     fail("check_pow_tighter_than_unary: `-2 ^ 2` should be a UnaryExpr(-)");
   const auto* const powInsideNeg =
-      negated != nullptr &&
-              negated->operand->type == &cursiv::kAstTypeTag<vb6::ast::BinaryExpr>
+      negated != nullptr && negated->operand->type ==
+                                &cursiv::kAstTypeTag<vb6::ast::BinaryExpr>
           ? static_cast<const vb6::ast::BinaryExpr*>(negated->operand)
           : nullptr;
   if (powInsideNeg == nullptr || powInsideNeg->op != "^")
@@ -234,7 +236,8 @@ void check_pow_tighter_than_unary(const Language& language) {
 // `10 \ 3 * 2` is `10 \ (3 * 2)`, not `(10 \ 3) * 2`.
 void check_int_div_own_tier(const Language& language) {
   const std::string text = "Sub Test()\nx = 10 \\ 3 * 2\nEnd Sub\n";
-  cursiv::ParseResult result = language.language.parser->parse(text);
+  cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   if (result.cst().recovered() || !result.diagnostics.empty()) {
     fail("check_int_div_own_tier: the probe does not parse clean");
     return;
@@ -287,7 +290,8 @@ void check_reserved_words(const Language& language) {
       "Time = t\n"
       "Randomize\n"
       "End Sub\n";
-  cursiv::ParseResult result = language.language.parser->parse(text);
+  cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   if (result.cst().recovered() || !result.diagnostics.empty()) {
     fail("check_reserved_words: the probe does not parse clean");
     return;
@@ -314,7 +318,8 @@ void check_reserved_words(const Language& language) {
     fail("check_reserved_words: `With New Foo` should target a NewExpr");
   for (const char* word : {"Next", "Int", "LenB", "InputB", "CDecl", "GoTo"}) {
     const std::string source = std::string("Dim ") + word + " As Long\n";
-    if (!language.language.parser->parse(source).diagnostics.empty())
+    if (!language.language.parser->parse(source, cursiv::kNoCancel)
+             .diagnostics.empty())
       fail(std::string("check_reserved_words: `") + word +
            "` should be a name");
   }
@@ -331,7 +336,8 @@ void check_names(const Language& language) {
       "\xc3\x89tatX = 2\n"
       "Randomize:\n"
       "End Sub\n";
-  cursiv::ParseResult result = language.language.parser->parse(text);
+  cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   if (result.cst().recovered() || !result.diagnostics.empty()) {
     fail("check_names: the probe does not parse clean");
     return;
@@ -358,7 +364,8 @@ void check_labels(const Language& language) {
       "Close #1, #2\n"
       "Fail:\n"
       "End Sub\n";
-  cursiv::ParseResult result = language.language.parser->parse(text);
+  cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   if (result.cst().recovered() || !result.diagnostics.empty()) {
     fail("check_labels: the probe does not parse clean");
     return;
@@ -388,9 +395,9 @@ void check_labels(const Language& language) {
 
 int main() {
   if (!audit_regressions::run()) return 1;
-  const auto language = cursiv::createLanguage<
-      vb6::Vb6CoreServices, vb6::Vb6SharedCoreServices,
-      vb6::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<vb6::Vb6CoreServices, vb6::Vb6SharedCoreServices,
+                             vb6::install_core_module>();
 
   if (!vb6_native_followup::run(*language.language.parser)) return 1;
   corpus(language);

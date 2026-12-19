@@ -9,7 +9,7 @@
 namespace wktcrsv1 {
 
 struct WktCrsV1SharedServices : WktCrsV1SharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                cursiv::SharedLspServices {};
 
 struct WktCrsV1Services final
     : cursiv::LspServicesFor<WktCrsV1CoreServices, WktCrsV1SharedServices> {

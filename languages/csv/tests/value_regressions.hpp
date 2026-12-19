@@ -1,21 +1,25 @@
 #pragma once
-#include "csv/ast.hpp"
-#include "cursiv/ValidationHelper.hpp"
 #include <cstdio>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "csv/ast.hpp"
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/utils/Cancellation.hpp"
 namespace value_regressions {
 struct Case {
-  const char *name;
+  const char* name;
   std::string_view source;
   std::vector<std::vector<std::string>> rows;
 };
-inline int run(const auto &language) {
+inline int run(const auto& language) {
   int failures = 0;
   const Case cases[] = {
       {"quoted_leading_space", "\" a\"\"b\",c\n", {{" a\"b", "c"}}},
-      {"embedded_nul", std::string_view("a\0b,c\n", 6), {{std::string("a\0b", 3), "c"}}},
+      {"embedded_nul",
+       std::string_view("a\0b,c\n", 6),
+       {{std::string("a\0b", 3), "c"}}},
       {"empty", "", {}},
       {"one_field", "alpha", {{"alpha"}}},
       {"one_field_lf", "alpha\n", {{"alpha"}}},
@@ -54,16 +58,15 @@ inline int run(const auto &language) {
        {{"a", "b"}, {"x"}, {"x", "y", "z"}}},
       {"mixed_eol", "a,b\n\rc,d\r\n", {{"a", "b"}, {""}, {"c", "d"}}},
   };
-  for (const auto &c : cases) {
-    const auto r = language.language.parser->parse(c.source);
-    const auto *doc = r.template valueAs<csv::ast::Doc>();
+  for (const auto& c : cases) {
+    const auto r = language.language.parser->parse(c.source, cursiv::kNoCancel);
+    const auto* doc = r.template valueAs<csv::ast::Doc>();
     bool good =
         r.accepted && !r.cst().recovered() && r.diagnostics.empty() && doc;
-    if (good)
-      good = doc->rows.size() == c.rows.size();
+    if (good) good = doc->rows.size() == c.rows.size();
     if (good)
       for (std::size_t i = 0; i < c.rows.size(); ++i) {
-        const auto *row = doc->rows[i];
+        const auto* row = doc->rows[i];
         good = good && row && row->parent == doc &&
                row->fields.size() == c.rows[i].size();
         if (good)
@@ -77,7 +80,7 @@ inline int run(const auto &language) {
     const auto validation = cursiv::test::validationHelper(
         language.language, std::string(c.source));
     good = good && validation.diagnostics.size() == warnings;
-    for (const auto &diagnostic : validation.diagnostics)
+    for (const auto& diagnostic : validation.diagnostics)
       good = good && diagnostic.severity == cursiv::DiagnosticSeverity::Warning;
     if (!good) {
       std::fprintf(stderr, "csv exact rows/values/parents/validation: %s\n",
@@ -86,7 +89,7 @@ inline int run(const auto &language) {
     }
   }
   for (const std::string_view text : {"a\"b,c\n", " a\"b,\"c\"\n"}) {
-    const auto r = language.language.parser->parse(text);
+    const auto r = language.language.parser->parse(text, cursiv::kNoCancel);
     if (r.accepted && !r.cst().recovered() && r.diagnostics.empty()) {
       std::fputs("csv: quotes need a quoted field\n", stderr);
       ++failures;
@@ -94,4 +97,4 @@ inline int run(const auto &language) {
   }
   return failures;
 }
-} // namespace value_regressions
+}  // namespace value_regressions

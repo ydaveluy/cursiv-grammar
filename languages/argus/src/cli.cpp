@@ -3,16 +3,16 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
-#include "cursiv/services/CoreLanguage.hpp"
+
 #include "argus/CoreServices.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
     &cursiv::registerLanguage<argus::ArgusCoreServices,
-                           argus::ArgusSharedCoreServices,
-                           argus::install_core_module>;
+                              argus::ArgusSharedCoreServices,
+                              argus::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<argus::ArgusSharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<argus::ArgusSharedCoreServices>(argc, argv, kRegister);
 }

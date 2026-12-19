@@ -4,9 +4,9 @@
 #include <unordered_set>
 #include <vector>
 
-#include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
+#include "cursiv/syntax-tree/AstReflection.hpp"
 #include "objc/CoreServices.hpp"
 #include "objc/ast.hpp"
 namespace objc_native {
@@ -196,13 +196,14 @@ b";int f(void){return 1\
       {"alignas-name", R"OBJC(enum{A=16};_Alignas(A)int x;)OBJC"},
   };
   for (const auto& c : cases) {
-    const auto r = parser.parse(c.text);
+    const auto r = parser.parse(c.text, cursiv::kNoCancel);
     check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(), c.name);
     check(owned(r), c.name);
   }
   {
     const auto r =
-        parser.parse("int g(int a,int b,int c);int f(void){return g(1,2,3);}");
+        parser.parse("int g(int a,int b,int c);int f(void){return g(1,2,3);}",
+                     cursiv::kNoCancel);
     const auto c = nodes<ast::CallExpr>(r);
     check(c.size() == 1 && c[0]->args.size() == 3 &&
               as<ast::NumberLit>(c[0]->args[0])->text == "1" &&
@@ -210,7 +211,7 @@ b";int f(void){return 1\
           "calls own three separate argument values");
   }
   {
-    const auto r = parser.parse("int *pointer, scalar;");
+    const auto r = parser.parse("int *pointer, scalar;", cursiv::kNoCancel);
     const auto d = nodes<ast::Declaration>(r);
     check(d.size() == 1 && d[0]->declarators.size() == 2 &&
               d[0]->declarators[0]->declarator->pointers.size() == 1 &&
@@ -219,7 +220,7 @@ b";int f(void){return 1\
           "pointer belongs only to its declarator");
   }
   {
-    const auto r = parser.parse("int (*callbacks[2])(int);");
+    const auto r = parser.parse("int (*callbacks[2])(int);", cursiv::kNoCancel);
     const auto d = nodes<ast::Declaration>(r);
     const auto* x = d.size() == 1 ? d[0]->declarators[0]->declarator : nullptr;
     const auto* f = x && x->suffixes.size() == 1
@@ -234,7 +235,8 @@ b";int f(void){return 1\
           "nested C declarator preserves array/pointer/function order");
   }
   {
-    const auto r = parser.parse("int a[2][2]={{1,2},{3,4}};");
+    const auto r =
+        parser.parse("int a[2][2]={{1,2},{3,4}};", cursiv::kNoCancel);
     const auto d = nodes<ast::Declaration>(r);
     const auto* x =
         d.size() == 1 ? as<ast::ListInit>(d[0]->declarators[0]->init) : nullptr;
@@ -247,8 +249,8 @@ b";int f(void){return 1\
           "initializer list retains recursive item boundaries");
   }
   {
-    const auto r =
-        parser.parse("struct S{int a[3];};struct S value={.a[2]=3};");
+    const auto r = parser.parse("struct S{int a[3];};struct S value={.a[2]=3};",
+                                cursiv::kNoCancel);
     const auto x = nodes<ast::DesignatedInit>(r);
     check(x.size() == 1 && x[0]->designators.size() == 2 &&
               as<ast::FieldDesignator>(x[0]->designators[0])->name == "a" &&
@@ -259,7 +261,8 @@ b";int f(void){return 1\
           "designator path and initializer value remain separate");
   }
   {
-    const auto r = parser.parse("SEL f(void){return @selector(:foo::);}");
+    const auto r = parser.parse("SEL f(void){return @selector(:foo::);}",
+                                cursiv::kNoCancel);
     const auto x = nodes<ast::SelectorExpr>(r);
     check(x.size() == 1 && x[0]->parts.size() == 3 &&
               x[0]->parts[0]->name.empty() && x[0]->parts[1]->name == "foo" &&
@@ -269,7 +272,8 @@ b";int f(void){return 1\
   {
     const auto r = parser.parse(
         "@interface R -(int)log:(int)x,...;@end int f(R*r){return [r "
-        "log:1,2,3];}");
+        "log:1,2,3];}",
+        cursiv::kNoCancel);
     const auto x = nodes<ast::MessageExpr>(r);
     check(x.size() == 1 && x[0]->args.size() == 1 &&
               x[0]->args[0]->label == "log" &&
@@ -279,21 +283,22 @@ b";int f(void){return 1\
           "keyword and variadic message arguments retain positions");
   }
   {
-    const auto r =
-        parser.parse("void f(id x){@try{@throw x;}@catch(...){@throw;}}");
+    const auto r = parser.parse(
+        "void f(id x){@try{@throw x;}@catch(...){@throw;}}", cursiv::kNoCancel);
     const auto x = nodes<ast::ThrowStmt>(r);
     check(x.size() == 2 && x[0]->value && !x[1]->value,
           "rethrow has no fabricated operand");
   }
   {
-    const auto r =
-        parser.parse("id g(void);void f(void){@synchronized(g()) {}}");
+    const auto r = parser.parse(
+        "id g(void);void f(void){@synchronized(g()) {}}", cursiv::kNoCancel);
     const auto x = nodes<ast::SynchronizedStmt>(r);
     check(x.size() == 1 && as<ast::CallExpr>(x[0]->lock),
           "synchronized accepts a complete expression");
   }
   {
-    const auto r = parser.parse("void f(id xs){id x;for(x in xs){}}");
+    const auto r =
+        parser.parse("void f(id xs){id x;for(x in xs){}}", cursiv::kNoCancel);
     const auto x = nodes<ast::ForInStmt>(r);
     check(x.size() == 1 && x[0]->init &&
               as<ast::Ident>(x[0]->init->expr)->name == "x" &&
@@ -301,7 +306,8 @@ b";int f(void){return 1\
           "fast enumeration accepts an existing variable");
   }
   {
-    const auto r = parser.parse("void f(int x){if(x);;{};while(x);;}");
+    const auto r =
+        parser.parse("void f(int x){if(x);;{};while(x);;}", cursiv::kNoCancel);
     const auto x = nodes<ast::FunctionDef>(r);
     check(x.size() == 1 && x[0]->body->items.size() == 6 &&
               nodes<ast::ExprStmt>(r).size() == 5,
@@ -309,7 +315,8 @@ b";int f(void){return 1\
   }
   {
     const auto r =
-        parser.parse("__attribute__((objc_root_class)) @interface R @end");
+        parser.parse("__attribute__((objc_root_class)) @interface R @end",
+                     cursiv::kNoCancel);
     const auto x = nodes<ast::ClassInterface>(r);
     check(x.size() == 1 && x[0]->className->name == "R" &&
               x[0]->attributes.size() == 1 &&
@@ -319,7 +326,8 @@ b";int f(void){return 1\
   }
   {
     const auto r = parser.parse(
-        "NS_ASSUME_NONNULL_BEGIN @interface R @end NS_ASSUME_NONNULL_END");
+        "NS_ASSUME_NONNULL_BEGIN @interface R @end NS_ASSUME_NONNULL_END",
+        cursiv::kNoCancel);
     const auto u = r.valueAs<ast::TranslationUnit>();
     check(u && u->items.size() == 3 &&
               as<ast::AnnotationMarker>(u->items[0])->text ==
@@ -331,7 +339,8 @@ b";int f(void){return 1\
   {
     const auto r = parser.parse(
         "int OBJECT_EXTERN=1;int YES=2;int nil=3;int f(void){return "
-        "YES+nil+OBJECT_EXTERN;}");
+        "YES+nil+OBJECT_EXTERN;}",
+        cursiv::kNoCancel);
     const auto x = nodes<ast::Ident>(r);
     check(x.size() == 3 && x[0]->name == "YES" && x[1]->name == "nil" &&
               x[2]->name == "OBJECT_EXTERN",
@@ -340,7 +349,8 @@ b";int f(void){return 1\
   {
     const auto r = parser.parse(
         "@import Audit.Inner;int f(void){if(@available(macOS 10.15,*))return "
-        "1;return 0;}");
+        "1;return 0;}",
+        cursiv::kNoCancel);
     const auto x = nodes<ast::ImportDecl>(r);
     const auto a = nodes<ast::AvailableExpr>(r);
     check(x.size() == 1 && x[0]->path.size() == 2 && x[0]->path[1] == "Inner" &&
@@ -353,7 +363,8 @@ b";int f(void){return 1\
   {
     const auto r = parser.parse(
         "double x=0x1.fp+3;const unsigned short*s=u\"x\";id f(void){return @ "
-        "\"a\" \"b\";}");
+        "\"a\" \"b\";}",
+        cursiv::kNoCancel);
     const auto n = nodes<ast::NumberLit>(r);
     const auto s = nodes<ast::StringLit>(r);
     check(n.size() == 1 && n[0]->text == "0x1.fp+3" && s.size() == 2 &&
@@ -363,8 +374,8 @@ b";int f(void){return 1\
           "literal spelling and adjacent pieces are lossless");
   }
   {
-    const auto r =
-        parser.parse("@interface R -(int)log:(int)x,int other,...;@end");
+    const auto r = parser.parse(
+        "@interface R -(int)log:(int)x,int other,...;@end", cursiv::kNoCancel);
     const auto x = nodes<ast::MethodDecl>(r);
     check(x.size() == 1 && x[0]->params.size() == 1 &&
               x[0]->extraParams.size() == 1 &&
@@ -375,7 +386,7 @@ b";int f(void){return 1\
 
   {
     const char* text = R"OBJC(int x=0xG;)OBJC";
-    const auto r = parser.parse(text);
+    const auto r = parser.parse(text, cursiv::kNoCancel);
     const auto v = cursiv::test::validationHelper(services, text);
     check(r.accepted && !r.cst().recovered() && owned(r) &&
               has_code(v, "objc.number"),
@@ -383,7 +394,7 @@ b";int f(void){return 1\
   }
   {
     const char* text = R"OBJC(const char *x="\x";)OBJC";
-    const auto r = parser.parse(text);
+    const auto r = parser.parse(text, cursiv::kNoCancel);
     const auto v = cursiv::test::validationHelper(services, text);
     check(r.accepted && !r.cst().recovered() && owned(r) &&
               has_code(v, "objc.string"),
@@ -392,7 +403,7 @@ b";int f(void){return 1\
   {
     const char* text = R"OBJC(const char *x="a
 b";)OBJC";
-    const auto r = parser.parse(text);
+    const auto r = parser.parse(text, cursiv::kNoCancel);
     const auto v = cursiv::test::validationHelper(services, text);
     check(r.accepted && !r.cst().recovered() && owned(r) &&
               has_code(v, "objc.string"),
@@ -400,7 +411,7 @@ b";)OBJC";
   }
   {
     const char* text = R"OBJC(int x=0b102;)OBJC";
-    const auto r = parser.parse(text);
+    const auto r = parser.parse(text, cursiv::kNoCancel);
     const auto v = cursiv::test::validationHelper(services, text);
     check(r.accepted && !r.cst().recovered() && owned(r) &&
               has_code(v, "objc.number"),
@@ -408,7 +419,7 @@ b";)OBJC";
   }
   {
     const char* text = R"OBJC(double x=0x1.p;)OBJC";
-    const auto r = parser.parse(text);
+    const auto r = parser.parse(text, cursiv::kNoCancel);
     const auto v = cursiv::test::validationHelper(services, text);
     check(r.accepted && !r.cst().recovered() && owned(r) &&
               has_code(v, "objc.number"),
@@ -416,7 +427,7 @@ b";)OBJC";
   }
   {
     const char* text = R"OBJC(int x='';)OBJC";
-    const auto r = parser.parse(text);
+    const auto r = parser.parse(text, cursiv::kNoCancel);
     const auto v = cursiv::test::validationHelper(services, text);
     check(r.accepted && !r.cst().recovered() && owned(r) &&
               has_code(v, "objc.character"),
@@ -424,7 +435,7 @@ b";)OBJC";
   }
   {
     const char* text = R"OBJC(void f(void){@throw;})OBJC";
-    const auto r = parser.parse(text);
+    const auto r = parser.parse(text, cursiv::kNoCancel);
     const auto v = cursiv::test::validationHelper(services, text);
     check(r.accepted && !r.cst().recovered() && owned(r) &&
               has_code(v, "objc.rethrow"),
@@ -432,7 +443,7 @@ b";)OBJC";
   }
   {
     const char* text = R"OBJC(void f(void){@try{}})OBJC";
-    const auto r = parser.parse(text);
+    const auto r = parser.parse(text, cursiv::kNoCancel);
     const auto v = cursiv::test::validationHelper(services, text);
     check(r.accepted && !r.cst().recovered() && owned(r) &&
               has_code(v, "objc.try-handler"),
@@ -441,7 +452,7 @@ b";)OBJC";
   {
     const char* text =
         R"OBJC(int f(void){return @available(macOS 10.15);})OBJC";
-    const auto r = parser.parse(text);
+    const auto r = parser.parse(text, cursiv::kNoCancel);
     const auto v = cursiv::test::validationHelper(services, text);
     check(r.accepted && !r.cst().recovered() && owned(r) &&
               has_code(v, "objc.availability-wildcard"),
@@ -450,7 +461,7 @@ b";)OBJC";
   {
     const char* text =
         R"OBJC(int f(void){return @available(macOS 10.15,macOS 11.0,*);})OBJC";
-    const auto r = parser.parse(text);
+    const auto r = parser.parse(text, cursiv::kNoCancel);
     const auto v = cursiv::test::validationHelper(services, text);
     check(r.accepted && !r.cst().recovered() && owned(r) &&
               has_code(v, "objc.availability-platform"),
@@ -459,7 +470,7 @@ b";)OBJC";
   {
     const char* text =
         R"OBJC(int f(void){return @available(macOS 10.15,*,*);})OBJC";
-    const auto r = parser.parse(text);
+    const auto r = parser.parse(text, cursiv::kNoCancel);
     const auto v = cursiv::test::validationHelper(services, text);
     check(r.accepted && !r.cst().recovered() && owned(r) &&
               has_code(v, "objc.availability-wildcard"),
@@ -487,7 +498,8 @@ b";)OBJC";
   }
   {
     const auto r = parser.parse(
-        "void f(int x){switch(x) if(x){case 1:x++;break;default:;}}");
+        "void f(int x){switch(x) if(x){case 1:x++;break;default:;}}",
+        cursiv::kNoCancel);
     const auto sw = nodes<ast::SwitchStmt>(r);
     const auto cs = nodes<ast::CaseStmt>(r);
     check(sw.size() == 1 && as<ast::IfStmt>(sw[0]->body) && cs.size() == 2 &&
@@ -497,14 +509,15 @@ b";)OBJC";
           "case labels may occur in nested statements");
   }
   {
-    const auto r = parser.parse("void f(int x){switch(x){case 1:case 2:}}");
+    const auto r = parser.parse("void f(int x){switch(x){case 1:case 2:}}",
+                                cursiv::kNoCancel);
     const auto cs = nodes<ast::CaseStmt>(r);
     check(cs.size() == 2 && cs[1]->body == cs[0] && !cs[0]->body,
           "consecutive and trailing case labels retain structure");
   }
   {
-    const auto r =
-        parser.parse("int f(void){return @available(macOS 10.15,*,*);}");
+    const auto r = parser.parse(
+        "int f(void){return @available(macOS 10.15,*,*);}", cursiv::kNoCancel);
     const auto a = nodes<ast::AvailableExpr>(r);
     check(
         a.size() == 1 && a[0]->clauses.size() == 3 &&
@@ -513,8 +526,8 @@ b";)OBJC";
         "invalid repeated availability clauses remain visible for validation");
   }
   {
-    const auto r =
-        parser.parse("_Atomic(int) x;_Atomic int y;_Thread_local int z;");
+    const auto r = parser.parse(
+        "_Atomic(int) x;_Atomic int y;_Thread_local int z;", cursiv::kNoCancel);
     const auto d = nodes<ast::Declaration>(r);
     check(d.size() == 3 && d[0]->declarators[0]->declarator->name == "x" &&
               d[0]->specifiers->types.size() == 1 &&
@@ -528,8 +541,9 @@ b";)OBJC";
           "type/declarator/macro triples");
   }
   {
-    const auto r = parser.parse(
-        "_Alignas(16) int x;unsigned _BitInt(13) y;typeof(int) z;");
+    const auto r =
+        parser.parse("_Alignas(16) int x;unsigned _BitInt(13) y;typeof(int) z;",
+                     cursiv::kNoCancel);
     const auto d = nodes<ast::Declaration>(r);
     const auto b = nodes<ast::BitIntType>(r);
     const auto t = nodes<ast::TypeofType>(r);
@@ -541,8 +555,8 @@ b";)OBJC";
           "alignment, bit width and typeof type operand remain structured");
   }
   {
-    const auto r =
-        parser.parse("int f(void){return _Generic(1,int:2,default:3);}");
+    const auto r = parser.parse(
+        "int f(void){return _Generic(1,int:2,default:3);}", cursiv::kNoCancel);
     const auto x = nodes<ast::GenericExpr>(r);
     check(x.size() == 1 && as<ast::NumberLit>(x[0]->control)->text == "1" &&
               x[0]->associations.size() == 2 && x[0]->associations[0]->type &&
@@ -550,7 +564,8 @@ b";)OBJC";
               as<ast::NumberLit>(x[0]->associations[1]->value)->text == "3",
           "generic associations preserve type/value alternatives");
     const auto r2 =
-        parser.parse("int f(void){return _Generic(int,int:1,default:2);}");
+        parser.parse("int f(void){return _Generic(int,int:1,default:2);}",
+                     cursiv::kNoCancel);
     const auto y = nodes<ast::GenericExpr>(r2);
     check(y.size() == 1 && as<ast::TypeName>(y[0]->control),
           "generic selection type control is retained");
@@ -558,7 +573,8 @@ b";)OBJC";
   {
     const auto r = parser.parse(
         "_Static_assert(sizeof(int)>=2,\"x\");@interface Original @end "
-        "@compatibility_alias Alias Original;");
+        "@compatibility_alias Alias Original;",
+        cursiv::kNoCancel);
     const auto a = nodes<ast::StaticAssert>(r);
     const auto c = nodes<ast::CompatibilityAlias>(r);
     check(a.size() == 1 && a[0]->condition && a[0]->message &&
@@ -569,7 +585,7 @@ b";)OBJC";
   {
     const std::string text =
         R"UCN(int caf\u00e9=1;int f(void){return caf\u00e9;})UCN";
-    const auto r = parser.parse(text);
+    const auto r = parser.parse(text, cursiv::kNoCancel);
     const auto d = nodes<ast::Declaration>(r);
     const auto n = nodes<ast::Ident>(r);
     check(d.size() == 1 &&
@@ -579,7 +595,7 @@ b";)OBJC";
   }
   {
     const char* text = "int f(void){return _Generic(1,default:2,default:3);}";
-    const auto r = parser.parse(text);
+    const auto r = parser.parse(text, cursiv::kNoCancel);
     const auto v = cursiv::test::validationHelper(services, text);
     check(r.accepted && !r.cst().recovered() && owned(r) &&
               has_code(v, "objc.generic-default"),
@@ -587,7 +603,8 @@ b";)OBJC";
   }
   {
     const auto r = parser.parse(
-        "unsigned const long x;struct S{_Static_assert(1,\"x\");int x;};");
+        "unsigned const long x;struct S{_Static_assert(1,\"x\");int x;};",
+        cursiv::kNoCancel);
     const auto d = nodes<ast::Declaration>(r);
     const auto t = nodes<ast::TagType>(r);
     check(d.size() == 2 && d[0]->specifiers->types.size() == 2 &&
@@ -603,7 +620,8 @@ b";)OBJC";
   {
     const auto r = parser.parse(
         "int x;typeof(x) y;enum{A=16};_Alignas(A)int z;int f(void){return "
-        "_Generic(x,int:2,default:3);}");
+        "_Generic(x,int:2,default:3);}",
+        cursiv::kNoCancel);
     const auto t = nodes<ast::TypeofType>(r);
     const auto a = nodes<ast::Alignment>(r);
     const auto g = nodes<ast::GenericExpr>(r);
@@ -622,14 +640,15 @@ b";)OBJC";
         "typedef int T;void f(void){T(*x);}",
         "typedef int T;void f(void){T(x[2]);}"};
     for (std::size_t i = 0; i < std::size(sources); ++i) {
-      const auto r = parser.parse(sources[i]);
+      const auto r = parser.parse(sources[i], cursiv::kNoCancel);
       const auto n = nodes<ast::UnresolvedCallOrDeclaration>(r);
-      check(r.accepted && !r.cst().recovered() && owned(r) &&
-                n.size() == 1 && n[0]->name == (i == 0 ? "CFRelease" : "T") &&
+      check(r.accepted && !r.cst().recovered() && owned(r) && n.size() == 1 &&
+                n[0]->name == (i == 0 ? "CFRelease" : "T") &&
                 n[0]->declarator && n[0]->declarator->name == "x" &&
                 n[0]->attrsBefore.empty() && n[0]->attrsAfter.empty() &&
                 !n[0]->trailingMacro,
-            "typedef-dependent syntax retains its name and declarator without classification");
+            "typedef-dependent syntax retains its name and declarator without "
+            "classification");
       if (n.size() == 1) {
         check(n[0]->declarator->pointers.size() == (i == 2 ? 1 : 0) &&
                   n[0]->declarator->suffixes.size() == (i == 3 ? 1 : 0),
@@ -637,12 +656,14 @@ b";)OBJC";
         if (i == 3 && n[0]->declarator->suffixes.size() == 1) {
           const auto* a = as<ast::ArraySuffix>(n[0]->declarator->suffixes[0]);
           const auto* size = a ? as<ast::NumberLit>(a->size) : nullptr;
-          check(size && size->text == "2", "unresolved array retains its bound");
+          check(size && size->text == "2",
+                "unresolved array retains its bound");
         }
       }
     }
-    const auto r = parser.parse(
-        "void consume(void *,...);void f(void *x){consume(x,x);}");
+    const auto r =
+        parser.parse("void consume(void *,...);void f(void *x){consume(x,x);}",
+                     cursiv::kNoCancel);
     const auto calls = nodes<ast::CallExpr>(r);
     check(r.accepted && !r.cst().recovered() && owned(r) && calls.size() == 1 &&
               calls[0]->args.size() == 2,

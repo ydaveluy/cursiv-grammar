@@ -8,8 +8,7 @@
 
 namespace lrc {
 
-struct LrcSharedServices : LrcSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct LrcSharedServices : LrcSharedCoreServices, cursiv::SharedLspServices {};
 
 struct LrcServices final
     : cursiv::LspServicesFor<LrcCoreServices, LrcSharedServices> {

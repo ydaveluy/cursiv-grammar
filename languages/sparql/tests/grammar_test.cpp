@@ -19,18 +19,18 @@
 
 namespace {
 
-int fail(const std::string &what) {
+int fail(const std::string& what) {
   std::fprintf(stderr, "sparql: %s\n", what.c_str());
   return 1;
 }
 
-std::string read_file(const std::string &path) {
+std::string read_file(const std::string& path) {
   std::ifstream file(path);
   return std::string((std::istreambuf_iterator<char>(file)),
                      std::istreambuf_iterator<char>());
 }
 
-const char *const kExamples[] = {
+const char* const kExamples[] = {
     "caseInsensitiveIdentifiers.rq",
     "example1.rq",
     "example2.rq",
@@ -39,53 +39,51 @@ const char *const kExamples[] = {
     "example5.rq",
 };
 
-const char *const kOwnDocs[] = {
+const char* const kOwnDocs[] = {
     "select_features.rq", "reduced_star_from.rq", "construct_features.rq",
     "describe_star.rq",   "describe_all.rq",      "ask_features.rq",
 };
 
-} // namespace
+}  // namespace
 
 int main() {
-  if (!audit_regressions::run())
-    return 1;
-  const auto language =
-      cursiv::createLanguage<sparql::SparqlCoreServices,
-                              sparql::SparqlSharedCoreServices,
-                              sparql::install_core_module>();
+  if (!audit_regressions::run()) return 1;
+  const auto language = cursiv::createLanguage<sparql::SparqlCoreServices,
+                                               sparql::SparqlSharedCoreServices,
+                                               sparql::install_core_module>();
   if (!sparql_uchar_tests::run(language.language)) return 1;
 
-  for (const char *const name : kExamples) {
+  for (const char* const name : kExamples) {
     const std::string path = std::string(CURSIV_EXAMPLE_DIR) + "/" + name;
     const std::string text = read_file(path);
-    if (text.empty())
-      return fail(std::string(name) + ": empty or unreadable");
+    if (text.empty()) return fail(std::string(name) + ": empty or unreadable");
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(std::string(name) + ": does not parse clean");
     if (!result.diagnostics.empty())
       return fail(std::string(name) + ": has diagnostics");
 
-    const cursiv::AstNode *const root = result.value;
+    const cursiv::AstNode* const root = result.value;
     if (root == nullptr ||
         root->type != &cursiv::kAstTypeTag<sparql::ast::Query>)
       return fail(std::string(name) + ": built no Query");
   }
 
-  for (const char *const name : kOwnDocs) {
+  for (const char* const name : kOwnDocs) {
     const std::string path = std::string(CURSIV_TEST_DIR) + "/" + name;
     const std::string text = read_file(path);
-    if (text.empty())
-      return fail(std::string(name) + ": empty or unreadable");
+    if (text.empty()) return fail(std::string(name) + ": empty or unreadable");
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(std::string(name) + ": does not parse clean");
     if (!result.diagnostics.empty())
       return fail(std::string(name) + ": has diagnostics");
 
-    const cursiv::AstNode *const root = result.value;
+    const cursiv::AstNode* const root = result.value;
     if (root == nullptr ||
         root->type != &cursiv::kAstTypeTag<sparql::ast::Query>)
       return fail(std::string(name) + ": built no Query");
@@ -99,11 +97,12 @@ int main() {
     const std::string path =
         std::string(CURSIV_TEST_DIR) + "/select_features.rq";
     const std::string text = read_file(path);
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty())
       return fail("select_features.rq: does not parse clean");
 
-    const auto &query = *static_cast<const sparql::ast::Query *>(result.value);
+    const auto& query = *static_cast<const sparql::ast::Query*>(result.value);
     if (query.prologue == nullptr)
       return fail("select_features.rq: no prologue");
     if (query.prologue->base == nullptr ||
@@ -112,33 +111,32 @@ int main() {
     if (query.prologue->prefixes.size() != 2)
       return fail("select_features.rq: expected 2 PREFIX declarations");
 
-    const auto *const select =
-        std::get_if<sparql::ast::SelectQuery *>(&query.form);
+    const auto* const select =
+        std::get_if<sparql::ast::SelectQuery*>(&query.form);
     if (select == nullptr || *select == nullptr)
       return fail("select_features.rq: not a SelectQuery");
-    const sparql::ast::SelectQuery &sel = **select;
-    if (!sel.distinct)
-      return fail("select_features.rq: DISTINCT not set");
+    const sparql::ast::SelectQuery& sel = **select;
+    if (!sel.distinct) return fail("select_features.rq: DISTINCT not set");
     if (sel.vars.size() != 2)
       return fail("select_features.rq: expected 2 vars");
     if (sel.vars[1]->type != &cursiv::kAstTypeTag<sparql::ast::Var> ||
-        static_cast<const sparql::ast::Var *>(sel.vars[1])->name != "y")
+        static_cast<const sparql::ast::Var*>(sel.vars[1])->name != "y")
       return fail("select_features.rq: $y not read back as 'y'");
 
     if (sel.where == nullptr)
       return fail("select_features.rq: no WHERE pattern");
     bool sawOptional = false, sawUnion = false, sawGraph = false;
     int filterCount = 0, tripleCount = 0;
-    for (const auto &element : sel.where->elements) {
-      if (std::get_if<sparql::ast::OptionalGraphPattern *>(&element))
+    for (const auto& element : sel.where->elements) {
+      if (std::get_if<sparql::ast::OptionalGraphPattern*>(&element))
         sawOptional = true;
-      else if (std::get_if<sparql::ast::GroupOrUnionGraphPattern *>(&element))
+      else if (std::get_if<sparql::ast::GroupOrUnionGraphPattern*>(&element))
         sawUnion = true;
-      else if (std::get_if<sparql::ast::GraphGraphPattern *>(&element))
+      else if (std::get_if<sparql::ast::GraphGraphPattern*>(&element))
         sawGraph = true;
-      else if (std::get_if<sparql::ast::Filter *>(&element))
+      else if (std::get_if<sparql::ast::Filter*>(&element))
         ++filterCount;
-      else if (std::get_if<sparql::ast::Triple *>(&element))
+      else if (std::get_if<sparql::ast::Triple*>(&element))
         ++tripleCount;
     }
     if (!sawOptional || !sawUnion || !sawGraph)
@@ -151,34 +149,29 @@ int main() {
     // The bio field: a raw '\'' and a decoded '\\' -- the two string
     // defects this port fixes.
     bool sawBio = false, sawBlank = false, sawCollection = false;
-    for (const auto &element : sel.where->elements) {
-      const auto *const tripleP = std::get_if<sparql::ast::Triple *>(&element);
-      if (tripleP == nullptr || *tripleP == nullptr)
-        continue;
-      const auto *const props = (*tripleP)->properties;
-      if (props == nullptr)
-        continue;
-      for (const auto *const po : props->items) {
-        if (po == nullptr)
-          continue;
-        for (const auto *const obj : po->objects) {
-          if (obj == nullptr)
-            continue;
+    for (const auto& element : sel.where->elements) {
+      const auto* const tripleP = std::get_if<sparql::ast::Triple*>(&element);
+      if (tripleP == nullptr || *tripleP == nullptr) continue;
+      const auto* const props = (*tripleP)->properties;
+      if (props == nullptr) continue;
+      for (const auto* const po : props->items) {
+        if (po == nullptr) continue;
+        for (const auto* const obj : po->objects) {
+          if (obj == nullptr) continue;
           if (obj->type == &cursiv::kAstTypeTag<sparql::ast::StringLit>) {
-            const auto &s = *static_cast<const sparql::ast::StringLit *>(obj);
+            const auto& s = *static_cast<const sparql::ast::StringLit*>(obj);
             if (s.value.find('\'') != std::string_view::npos &&
                 s.value.find('\\') != std::string_view::npos)
               sawBio = true;
-          } else if (obj->type == &cursiv::kAstTypeTag<
-                                      sparql::ast::BlankNodePropertyList>) {
+          } else if (obj->type ==
+                     &cursiv::kAstTypeTag<sparql::ast::BlankNodePropertyList>) {
             sawBlank = true;
-            const auto &bnode =
-                *static_cast<const sparql::ast::BlankNodePropertyList *>(obj);
+            const auto& bnode =
+                *static_cast<const sparql::ast::BlankNodePropertyList*>(obj);
             if (bnode.properties != nullptr)
-              for (const auto *const nestedPo : bnode.properties->items) {
-                if (nestedPo == nullptr)
-                  continue;
-                for (const auto *const nestedObj : nestedPo->objects)
+              for (const auto* const nestedPo : bnode.properties->items) {
+                if (nestedPo == nullptr) continue;
+                for (const auto* const nestedObj : nestedPo->objects)
                   if (nestedObj != nullptr &&
                       nestedObj->type ==
                           &cursiv::kAstTypeTag<sparql::ast::Collection>)
@@ -205,13 +198,14 @@ int main() {
   {
     const std::string text =
         read_file(std::string(CURSIV_TEST_DIR) + "/reduced_star_from.rq");
-    const cursiv::ParseResult result = language.language.parser->parse(text);
-    const auto &query = *static_cast<const sparql::ast::Query *>(result.value);
-    const auto *const select =
-        std::get_if<sparql::ast::SelectQuery *>(&query.form);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    const auto& query = *static_cast<const sparql::ast::Query*>(result.value);
+    const auto* const select =
+        std::get_if<sparql::ast::SelectQuery*>(&query.form);
     if (select == nullptr || *select == nullptr)
       return fail("reduced_star_from.rq: not a SelectQuery");
-    const sparql::ast::SelectQuery &sel = **select;
+    const sparql::ast::SelectQuery& sel = **select;
     if (!sel.reduced || !sel.star)
       return fail("reduced_star_from.rq: REDUCED/star not set");
     if (sel.datasets.size() != 2 || !sel.datasets[1]->named)
@@ -225,10 +219,11 @@ int main() {
   {
     const std::string text =
         read_file(std::string(CURSIV_TEST_DIR) + "/construct_features.rq");
-    const cursiv::ParseResult result = language.language.parser->parse(text);
-    const auto &query = *static_cast<const sparql::ast::Query *>(result.value);
-    const auto *const construct =
-        std::get_if<sparql::ast::ConstructQuery *>(&query.form);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    const auto& query = *static_cast<const sparql::ast::Query*>(result.value);
+    const auto* const construct =
+        std::get_if<sparql::ast::ConstructQuery*>(&query.form);
     if (construct == nullptr || *construct == nullptr ||
         (*construct)->templateTriples.size() != 1)
       return fail("construct_features.rq: template not read back");
@@ -238,9 +233,10 @@ int main() {
   {
     const std::string text =
         read_file(std::string(CURSIV_TEST_DIR) + "/ask_features.rq");
-    const cursiv::ParseResult result = language.language.parser->parse(text);
-    const auto &query = *static_cast<const sparql::ast::Query *>(result.value);
-    if (!std::holds_alternative<sparql::ast::AskQuery *>(query.form))
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    const auto& query = *static_cast<const sparql::ast::Query*>(result.value);
+    if (!std::holds_alternative<sparql::ast::AskQuery*>(query.form))
       return fail("ask_features.rq: not an AskQuery");
   }
 

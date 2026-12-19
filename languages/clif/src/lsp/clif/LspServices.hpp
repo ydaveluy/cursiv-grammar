@@ -2,14 +2,14 @@
 // the editor services. To add an editor service, declare it here.
 #pragma once
 
+#include "clif/CoreServices.hpp"
 #include "cursiv/services/LspServicesFor.hpp"
 #include "cursiv/services/SharedLspServices.hpp"
-#include "clif/CoreServices.hpp"
 
 namespace clif {
 
 struct ClifSharedServices : ClifSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct ClifServices final
     : cursiv::LspServicesFor<ClifCoreServices, ClifSharedServices> {

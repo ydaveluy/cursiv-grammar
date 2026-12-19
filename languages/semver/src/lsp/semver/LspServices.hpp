@@ -9,7 +9,7 @@
 namespace semver {
 
 struct SemverSharedServices : SemverSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct SemverServices final
     : cursiv::LspServicesFor<SemverCoreServices, SemverSharedServices> {

@@ -1,9 +1,9 @@
 // The checks of this language.
 #pragma once
 
+#include "csharp/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "csharp/ast.hpp"
 
 namespace csharp {
 

@@ -83,9 +83,8 @@ void ClfValidator::checkFields(const ast::Line& line,
 void register_validation_checks(ClfCoreServices& services) {
   using V = ClfValidator;
   services.validator = std::make_unique<const V>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkFields>(
-          *services.validator)});
+  services.validationRegistry->registerChecks<&V::checkFields>(
+      *services.validator);
 }
 
 }  // namespace clf

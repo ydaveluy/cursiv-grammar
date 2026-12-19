@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "alloy/CoreServices.hpp"
-#include "alloy/validation/AlloyValidator.hpp"
 #include "alloy/generated/Alloy/Module.hpp"
+#include "alloy/validation/AlloyValidator.hpp"
 
 namespace alloy {
 

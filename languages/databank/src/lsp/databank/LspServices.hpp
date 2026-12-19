@@ -9,7 +9,7 @@
 namespace databank {
 
 struct DatabankSharedServices : DatabankSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                cursiv::SharedLspServices {};
 
 struct DatabankServices final
     : cursiv::LspServicesFor<DatabankCoreServices, DatabankSharedServices> {

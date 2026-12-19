@@ -9,10 +9,10 @@
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
-#include "cursiv/Check.hpp"
 #include "spl/ast.hpp"
 #include "spl/generated/Spl/Module.hpp"
 
@@ -41,12 +41,12 @@ T* as(cursiv::AstNode* n) {
 }
 
 bool accepts(std::string_view text) {
-  const cursiv::ParseResult r = engine().parse(text);
+  const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   return r.accepted && !r.cst().recovered();
 }
 
 cursiv::ParseResult build(std::string_view text) {
-  cursiv::ParseResult r = engine().parse(text);
+  cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   CHECK(r.accepted);
   return r;
 }
@@ -75,8 +75,9 @@ void accepted_texts() {
   CHECK(accepts("index=web | eval x=if(isnum(a), \"y\", \"n\")"));
   CHECK(accepts("index=*"));
   CHECK(accepts("index=web productID=*.html"));
-  CHECK(accepts("index=web productID=id*"));            // trailing star, no leading one
-  CHECK(accepts("index=web productID=*(1+2)*"));         // a star wraps a full expression
+  CHECK(accepts("index=web productID=id*"));  // trailing star, no leading one
+  CHECK(accepts(
+      "index=web productID=*(1+2)*"));  // a star wraps a full expression
   CHECK(accepts("index=web sourcetype=/var/log"));
   CHECK(accepts("index=web sourcetype=/var/log/messages"));
   // `in`/`like` also read as eval functions where a call is expected, beside
@@ -111,12 +112,14 @@ void field_values() {
 
   ast::Comparison* const c0 = as<ast::Comparison>(q->init->operations[0]);
   CHECK(c0 != nullptr && c0->field == "source" && c0->op == ast::CompareOp::eq);
-  ast::StringLit* const v0 = as<ast::StringLit>(c0 != nullptr ? c0->value : nullptr);
+  ast::StringLit* const v0 =
+      as<ast::StringLit>(c0 != nullptr ? c0->value : nullptr);
   CHECK(v0 != nullptr && v0->value == "error.log");
 
   ast::Comparison* const c1 = as<ast::Comparison>(q->init->operations[1]);
   CHECK(c1 != nullptr && c1->field == "status" && c1->op == ast::CompareOp::eq);
-  ast::NumberLit* const v1 = as<ast::NumberLit>(c1 != nullptr ? c1->value : nullptr);
+  ast::NumberLit* const v1 =
+      as<ast::NumberLit>(c1 != nullptr ? c1->value : nullptr);
   CHECK(v1 != nullptr && !v1->negative && v1->value == 404.0);
 
   cursiv::ParseResult p = build("index=web | timechart count by status");
@@ -132,15 +135,18 @@ void field_values() {
 
   cursiv::ParseResult g = build("index=web productID=*.html");
   ast::Query* const gq = g.valueAs<ast::Query>();
-  CHECK(gq != nullptr && gq->init != nullptr && gq->init->operations.size() == 2);
-  ast::Comparison* const gc = as<ast::Comparison>(
-      gq != nullptr && gq->init->operations.size() == 2 ? gq->init->operations[1]
-                                                        : nullptr);
+  CHECK(gq != nullptr && gq->init != nullptr &&
+        gq->init->operations.size() == 2);
+  ast::Comparison* const gc =
+      as<ast::Comparison>(gq != nullptr && gq->init->operations.size() == 2
+                              ? gq->init->operations[1]
+                              : nullptr);
   ast::Glob* const glob = as<ast::Glob>(gc != nullptr ? gc->value : nullptr);
   CHECK(glob != nullptr && glob->leadingStar && !glob->trailingStar);
   // A name may start with `.`: the segment after the star keeps its leading
   // dot.
-  ast::NameExpr* const globName = as<ast::NameExpr>(glob != nullptr ? glob->inner : nullptr);
+  ast::NameExpr* const globName =
+      as<ast::NameExpr>(glob != nullptr ? glob->inner : nullptr);
   CHECK(globName != nullptr && globName->name == ".html");
 
   cursiv::ParseResult j = build("index=web | join user [ search index=users ]");
@@ -162,7 +168,8 @@ void arithmetic_precedence() {
   if (q == nullptr || q->init == nullptr || q->init->operations.size() != 1)
     return;
   ast::Comparison* const c = as<ast::Comparison>(q->init->operations[0]);
-  ast::ArithExpr* const mul = as<ast::ArithExpr>(c != nullptr ? c->value : nullptr);
+  ast::ArithExpr* const mul =
+      as<ast::ArithExpr>(c != nullptr ? c->value : nullptr);
   CHECK(mul != nullptr && mul->op == ast::ArithOp::multiply);
   ast::ArithExpr* const div =
       as<ast::ArithExpr>(mul != nullptr ? mul->left : nullptr);
@@ -171,8 +178,8 @@ void arithmetic_precedence() {
 
 std::vector<fs::path> corpus_files() {
   std::vector<fs::path> files;
-  for (const fs::directory_entry& e :
-       fs::recursive_directory_iterator(fs::path(CURSIV_EXAMPLE_DIR) / "example")) {
+  for (const fs::directory_entry& e : fs::recursive_directory_iterator(
+           fs::path(CURSIV_EXAMPLE_DIR) / "example")) {
     if (e.is_regular_file()) files.push_back(e.path());
   }
   std::sort(files.begin(), files.end());
@@ -186,12 +193,14 @@ void corpus() {
   CHECK(!files.empty());
   for (const fs::path& file : files) {
     const std::string src = cursiv::test::readFile(file.string());
-    const cursiv::ParseResult r = engine().parse(src);
-    const bool clean = r.accepted && !r.cst().recovered() && r.diagnostics.empty();
+    const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
+    const bool clean =
+        r.accepted && !r.cst().recovered() && r.diagnostics.empty();
     if (!clean) {
-      std::printf("FAIL %s: not clean (accepted=%d recovered=%d diagnostics=%zu)\n",
-                  file.string().c_str(), r.accepted, r.cst().recovered(),
-                  r.diagnostics.size());
+      std::printf(
+          "FAIL %s: not clean (accepted=%d recovered=%d diagnostics=%zu)\n",
+          file.string().c_str(), r.accepted, r.cst().recovered(),
+          r.diagnostics.size());
       ++cursiv::test::failures;
       continue;
     }
@@ -206,10 +215,9 @@ int main() {
   // Inputs found by fuzzing that once broke the parser.
   for (const auto& file :
        std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
-    cursiv::test::expectValidTree(
-        engine(),
-        cursiv::test::readFile(file.path().string()),
-        file.path().filename().string());
+    cursiv::test::expectValidTree(engine(),
+                                  cursiv::test::readFile(file.path().string()),
+                                  file.path().filename().string());
   accepted_texts();
   refused_texts();
   field_values();

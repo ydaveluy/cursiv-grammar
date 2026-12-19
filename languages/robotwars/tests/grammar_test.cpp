@@ -8,15 +8,15 @@
 #include <span>
 #include <string>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/validation/Diagnostic.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
+#include "cursiv/validation/Diagnostic.hpp"
 #include "cursiv/workspace/Document.hpp"
 #include "cursiv/workspace/DocumentBuilder.hpp"
 #include "cursiv/workspace/DocumentFactory.hpp"
 #include "cursiv/workspace/Documents.hpp"
-#include "cursiv/Check.hpp"
 #include "robotwars/CoreServices.hpp"
 #include "robotwars/ast.hpp"
 
@@ -35,8 +35,8 @@ struct World {
   cursiv::CoreLanguage<robotwars::RobotwarsCoreServices,
                        robotwars::RobotwarsSharedCoreServices>
       language = cursiv::createLanguage<robotwars::RobotwarsCoreServices,
-                                         robotwars::RobotwarsSharedCoreServices,
-                                         robotwars::install_core_module>();
+                                        robotwars::RobotwarsSharedCoreServices,
+                                        robotwars::install_core_module>();
 
   mutable int opened = 0;
 
@@ -50,11 +50,12 @@ struct World {
     CHECK(!text.empty());
     std::shared_ptr<cursiv::Document> document =
         language.shared->documentFactory->fromString(
-            text, "file:///example/" + std::to_string(opened++) + "/" + name);
+            text, "file:///example/" + std::to_string(opened++) + "/" + name,
+            cursiv::kNoCancel);
     language.shared->documents->addDocument(document);
     cursiv::Document* one = document.get();
     language.shared->documentBuilder->build(
-        std::span<cursiv::Document* const>(&one, 1));
+        std::span<cursiv::Document* const>(&one, 1), cursiv::kNoCancel);
     return document;
   }
 };
@@ -63,15 +64,15 @@ struct World {
 // diagnostic, or a root that is not a Program.
 void every_example_builds_clean(const World& world) {
   static constexpr const char* kFiles[] = {
-      "bottom.robotwars",    "bottomkiller.robotwars", "dragon.robotwars",
-      "george.robotwars",    "mover.robotwars",        "random.robotwars",
-      "scanner.robotwars",   "target.robotwars",       "test.robotwars",
+      "bottom.robotwars",  "bottomkiller.robotwars", "dragon.robotwars",
+      "george.robotwars",  "mover.robotwars",        "random.robotwars",
+      "scanner.robotwars", "target.robotwars",       "test.robotwars",
   };
   for (const char* name : kFiles) {
     const std::shared_ptr<cursiv::Document> document = world.build(name);
     for (const cursiv::Diagnostic& d : document->diagnostics)
       std::fprintf(stderr, "FAIL %s: %s\n", name,
-                  std::string(d.message).c_str());
+                   std::string(d.message).c_str());
     CHECK(document->diagnostics.empty());
     CHECK(!document->parseResult.cst().recovered());
     CHECK(document->parseResult.value != nullptr &&
@@ -177,16 +178,17 @@ void field_values_of_unary(const World& world) {
   for (int i = 0; i < 4; ++i) {
     const auto* to = as<ast::ToStatement>(program->items[3 + i]);
     CHECK(to != nullptr);
-    const auto* unary =
-        to != nullptr ? as<ast::UnaryExpr>(to->value) : nullptr;
+    const auto* unary = to != nullptr ? as<ast::UnaryExpr>(to->value) : nullptr;
     CHECK(unary != nullptr && unary->op == kOps[i]);
   }
 }
 
 void native_manual_cases(const World& world) {
   const auto result = world.language.language.parser->parse(
-      "START ;label comment\na to b ;This stores a in b\n* 5 + 3 to a\n");
-  CHECK(result.accepted && !result.cst().recovered() && result.diagnostics.empty());
+      "START ;label comment\na to b ;This stores a in b\n* 5 + 3 to a\n",
+      cursiv::kNoCancel);
+  CHECK(result.accepted && !result.cst().recovered() &&
+        result.diagnostics.empty());
   const auto* program = result.valueAs<ast::Program>();
   CHECK(program && program->items.size() == 5);
   if (!program || program->items.size() != 5) return;
@@ -207,16 +209,21 @@ void native_manual_cases(const World& world) {
 void native_constraints(const World& world) {
   const auto build = [&](const std::string& text) {
     auto doc = world.language.shared->documentFactory->fromString(
-        text, "file:///native-limits/" + std::to_string(world.opened++) + ".robotwars");
+        text,
+        "file:///native-limits/" + std::to_string(world.opened++) +
+            ".robotwars",
+        cursiv::kNoCancel);
     world.language.shared->documents->addDocument(doc);
     cursiv::Document* one = doc.get();
-    world.language.shared->documentBuilder->build(std::span<cursiv::Document* const>(&one, 1));
+    world.language.shared->documentBuilder->build(
+        std::span<cursiv::Document* const>(&one, 1), cursiv::kNoCancel);
     return doc;
   };
   const auto valid = build("-1024 to speedx\n+1024 to speedy\n");
   CHECK(valid->diagnostics.empty() && !valid->parseResult.cst().recovered());
-  for (const std::string source : {"1025 TO A\n", "-1025 TO A\n", "AIM\n", "TO\n",
-                                   "ABCDEFGHIJKLMNOPQRSTUVWXYZ123456\n"}) {
+  for (const std::string source :
+       {"1025 TO A\n", "-1025 TO A\n", "AIM\n", "TO\n",
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ123456\n"}) {
     const auto invalid = build(source);
     CHECK(!invalid->diagnostics.empty());
   }
@@ -225,12 +232,11 @@ void native_constraints(const World& world) {
 // A condition controls the next instruction, even across comment-only lines.
 // Keep these comments on the condition and later trailing comments in Program.
 void comments_before_controlled_instruction(const World& world) {
-  for (const std::string source : {
-           "IF A=1\n;first\n2 TO B\n",
-           "IF A=1 ;first\n\n;second\n2 TO B\n",
-           "IF A=1, ;first\n2 TO B ;after\n",
-           "IF A=1.\n;first\n2 TO B\n"}) {
-    const auto parsed = world.language.language.parser->parse(source);
+  for (const std::string source :
+       {"IF A=1\n;first\n2 TO B\n", "IF A=1 ;first\n\n;second\n2 TO B\n",
+        "IF A=1, ;first\n2 TO B ;after\n", "IF A=1.\n;first\n2 TO B\n"}) {
+    const auto parsed =
+        world.language.language.parser->parse(source, cursiv::kNoCancel);
     CHECK(parsed.accepted && parsed.diagnostics.empty() &&
           !parsed.cst().recovered() && parsed.cst().text() == source);
     const auto* program = parsed.valueAs<ast::Program>();
@@ -253,7 +259,8 @@ void comments_before_controlled_instruction(const World& world) {
     if (source.find(";after") != std::string::npos) {
       CHECK(program->items.size() == 2);
       const auto* after = program->items.size() == 2
-                              ? as<ast::Comment>(program->items[1]) : nullptr;
+                              ? as<ast::Comment>(program->items[1])
+                              : nullptr;
       CHECK(after && after->text == ";after" && after->parent == program);
     } else {
       CHECK(program->items.size() == 1);
@@ -261,12 +268,14 @@ void comments_before_controlled_instruction(const World& world) {
   }
   for (const std::string prefix : {"< 1", "> 1", "=", "#"}) {
     const std::string source = prefix + " ;guard\n;body\n2 TO A\n";
-    const auto parsed = world.language.language.parser->parse(source);
+    const auto parsed =
+        world.language.language.parser->parse(source, cursiv::kNoCancel);
     CHECK(parsed.accepted && parsed.diagnostics.empty() &&
           !parsed.cst().recovered() && parsed.cst().text() == source);
     const auto* program = parsed.valueAs<ast::Program>();
     const auto* guard = program && program->items.size() == 1
-                            ? as<ast::AccumStatement>(program->items[0]) : nullptr;
+                            ? as<ast::AccumStatement>(program->items[0])
+                            : nullptr;
     CHECK(guard && guard->comments.size() == 2 && guard->parent == program);
     if (!guard || guard->comments.size() != 2) continue;
     CHECK(guard->comments[0]->text == ";guard" &&
@@ -276,13 +285,15 @@ void comments_before_controlled_instruction(const World& world) {
     CHECK((guard->operand != nullptr) == (prefix == "< 1" || prefix == "> 1"));
   }
   {
-    const std::string source =
-        "IF A=1\n;outer\nIF B=2\n;inner\n3 TO C\n";
-    const auto parsed = world.language.language.parser->parse(source);
-    CHECK(parsed.accepted && parsed.diagnostics.empty() && !parsed.cst().recovered());
+    const std::string source = "IF A=1\n;outer\nIF B=2\n;inner\n3 TO C\n";
+    const auto parsed =
+        world.language.language.parser->parse(source, cursiv::kNoCancel);
+    CHECK(parsed.accepted && parsed.diagnostics.empty() &&
+          !parsed.cst().recovered());
     const auto* program = parsed.valueAs<ast::Program>();
     const auto* outer = program && program->items.size() == 1
-                            ? as<ast::IfStatement>(program->items[0]) : nullptr;
+                            ? as<ast::IfStatement>(program->items[0])
+                            : nullptr;
     const auto* inner = outer ? as<ast::IfStatement>(outer->body) : nullptr;
     CHECK(outer && outer->comments.size() == 1 && inner &&
           inner->comments.size() == 1 && inner->parent == outer);
@@ -291,8 +302,10 @@ void comments_before_controlled_instruction(const World& world) {
   }
   for (const char* source : {"IF A=1\n;missing body\n", "# ;missing body\n",
                              "< 1\n;missing body\n"}) {
-    const auto parsed = world.language.language.parser->parse(source);
-    CHECK(!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty());
+    const auto parsed =
+        world.language.language.parser->parse(source, cursiv::kNoCancel);
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
   }
 }
 

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "javadoc/CoreServices.hpp"
-#include "javadoc/validation/JavadocValidator.hpp"
 #include "javadoc/generated/Javadoc/Module.hpp"
+#include "javadoc/validation/JavadocValidator.hpp"
 
 namespace javadoc {
 

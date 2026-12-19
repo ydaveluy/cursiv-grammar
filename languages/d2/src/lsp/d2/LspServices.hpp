@@ -8,8 +8,7 @@
 
 namespace d2 {
 
-struct D2SharedServices : D2SharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct D2SharedServices : D2SharedCoreServices, cursiv::SharedLspServices {};
 
 struct D2Services final
     : cursiv::LspServicesFor<D2CoreServices, D2SharedServices> {

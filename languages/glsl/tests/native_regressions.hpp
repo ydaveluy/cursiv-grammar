@@ -1,30 +1,32 @@
 #pragma once
-#include "cursiv/syntax-tree/AstReflection.hpp"
-#include "cursiv/ValidationHelper.hpp"
-#include "cursiv/ValidationResult.hpp"
-#include "glsl/CoreServices.hpp"
-#include "glsl/Directives.hpp"
-#include "glsl/ast.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <string_view>
 #include <unordered_set>
 #include <vector>
+
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/ValidationResult.hpp"
+#include "cursiv/syntax-tree/AstReflection.hpp"
+#include "glsl/CoreServices.hpp"
+#include "glsl/Directives.hpp"
+#include "glsl/ast.hpp"
 namespace glsl_native {
 namespace ast = glsl::ast;
-template <class T> const T *as(const cursiv::AstNode *n) {
+template <class T>
+const T* as(const cursiv::AstNode* n) {
   return cursiv::ast_cast<T>(n);
 }
-template <class T> std::vector<const T *> nodes(const cursiv::ParseResult &r) {
-  std::vector<const T *> out;
-  for (const auto *n : r.nodes())
-    if (const auto *x = as<T>(n))
-      out.push_back(x);
+template <class T>
+std::vector<const T*> nodes(const cursiv::ParseResult& r) {
+  std::vector<const T*> out;
+  for (const auto* n : r.nodes())
+    if (const auto* x = as<T>(n)) out.push_back(x);
   return out;
 }
-inline bool run(const glsl::GlslCoreServices &services) {
+inline bool run(const glsl::GlslCoreServices& services) {
   bool ok = true;
-  const auto check = [&](bool value, const char *message) {
+  const auto check = [&](bool value, const char* message) {
     if (!value) {
       std::fprintf(stderr, "glsl native: %s\n", message);
       ok = false;
@@ -33,15 +35,15 @@ inline bool run(const glsl::GlslCoreServices &services) {
   for (const std::string_view extension :
        {".comp", ".tesc", ".tese", ".rgen", ".rint", ".rahit", ".rchit",
         ".rmiss", ".rcall", ".mesh", ".task"})
-    check(std::find(services.languageMetaData.fileExtensions.begin(),
-                    services.languageMetaData.fileExtensions.end(),
-                    extension) !=
-              services.languageMetaData.fileExtensions.end(),
-          "native shader stage extension registration");
+    check(
+        std::find(services.languageMetaData.fileExtensions.begin(),
+                  services.languageMetaData.fileExtensions.end(),
+                  extension) != services.languageMetaData.fileExtensions.end(),
+        "native shader stage extension registration");
   struct Case {
-    const char *name;
-    const char *source;
-    const char *code;
+    const char* name;
+    const char* source;
+    const char* code;
   };
   const Case cases[] = {
       {"empty-main", R"GLSL(#version 460
@@ -308,8 +310,10 @@ void main(){int x=F();})GLSL",
        ""},
       {"newline-cr", "#version 460\rfloat x=1.0;\rvoid main(){}\r", ""},
       {"splice-cr", "#version 460\rfloat va\\\rlue=1.0;\rvoid main(){}\r", ""},
-      {"keyword-splices", "#version 460\nunif\\\norm float x;\n"
-          "voi\\\nd main(){i\\\nf(x>0.0){ret\\\nurn;}}\n", ""},
+      {"keyword-splices",
+       "#version 460\nunif\\\norm float x;\n"
+       "voi\\\nd main(){i\\\nf(x>0.0){ret\\\nurn;}}\n",
+       ""},
       {"hex-adjacent-operator", R"GLSL(#version 460
 int x=0x1e+2,y=0x1e-2;void main(){})GLSL",
        ""},
@@ -395,9 +399,9 @@ void main(){float a,b,c,d;for(a<b,c>d;false;){} })GLSL",
 void main(){float f(float x);})GLSL",
        ""},
   };
-  for (const auto &c : cases) {
+  for (const auto& c : cases) {
     const std::string source(c.source);
-    const auto result = services.parser->parse(source);
+    const auto result = services.parser->parse(source, cursiv::kNoCancel);
     check(result.accepted && !result.cst().recovered() &&
               result.diagnostics.empty() && result.value,
           c.name);
@@ -412,40 +416,38 @@ void main(){float f(float x);})GLSL",
             "spliced keywords retain the same AST values and statement roles");
     }
     bool owned = result.value != nullptr;
-    std::unordered_set<const cursiv::AstNode *> seen;
-    const auto walk = [&](auto &&self, const cursiv::AstNode &n) -> void {
+    std::unordered_set<const cursiv::AstNode*> seen;
+    const auto walk = [&](auto&& self, const cursiv::AstNode& n) -> void {
       if (!seen.insert(&n).second) {
         owned = false;
         return;
       }
       services.astReflection->visitProperties(
-          n, [&](std::string_view, std::uint32_t, cursiv::AstNode &child) {
+          n, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
             owned &= child.parent == &n;
             self(self, child);
           });
     };
-    if (result.value)
-      walk(walk, *result.value);
+    if (result.value) walk(walk, *result.value);
     check(owned && seen.size() == result.nodes().size(), c.name);
     const auto validation = cursiv::test::validationHelper(services, source);
     if (*c.code) {
       bool found = false;
-      for (const auto &d : validation.diagnostics)
+      for (const auto& d : validation.diagnostics)
         found |= d.code && *d.code == c.code;
       check(found, c.name);
     } else
       check(validation.diagnostics.empty(), c.name);
     const std::string_view name(c.name);
     const auto parameterText =
-        [](const ast::TypeArgument *argument) -> std::string_view {
-      if (const auto *id = as<ast::Ident>(argument))
-        return id->name;
-      if (const auto *number = as<ast::NumberLit>(argument))
+        [](const ast::TypeArgument* argument) -> std::string_view {
+      if (const auto* id = as<ast::Ident>(argument)) return id->name;
+      if (const auto* number = as<ast::NumberLit>(argument))
         return number->text;
       return {};
     };
     if (name == "arm-tensor-type")
-      for (const auto *type : nodes<ast::TypeRef>(result))
+      for (const auto* type : nodes<ast::TypeRef>(result))
         if (type->name == "tensorARM")
           check(type->parameters.size() == 2 &&
                     parameterText(type->parameters[0]) == "float" &&
@@ -453,10 +455,10 @@ void main(){float f(float x);})GLSL",
                 "tensor component type and rank");
     if (name == "invalid-type-parameter") {
       std::size_t nested = 0;
-      for (const auto *type : nodes<ast::TypeRef>(result))
+      for (const auto* type : nodes<ast::TypeRef>(result))
         if (!type->parameters.empty() &&
             as<ast::TypeRef>(type->parameters[0])) {
-          const auto *inner = as<ast::TypeRef>(type->parameters[0]);
+          const auto* inner = as<ast::TypeRef>(type->parameters[0]);
           check(type->name == "coopmat" && type->parameters.size() == 5 &&
                     inner->name == "coopmat" && inner->parameters.size() == 5,
                 "nested TypeRef structure retained before validation");
@@ -468,11 +470,11 @@ void main(){float f(float x);})GLSL",
         name == "local-comparison-function-shape" ||
         name == "for-init-comparison") {
       const auto statements = nodes<ast::ExprStmt>(result);
-      const auto *comma = statements.size() == 1
+      const auto* comma = statements.size() == 1
                               ? as<ast::BinaryExpr>(statements[0]->value)
                               : nullptr;
-      const auto *less = comma ? as<ast::BinaryExpr>(comma->left) : nullptr;
-      const auto *greater = comma ? as<ast::BinaryExpr>(comma->right) : nullptr;
+      const auto* less = comma ? as<ast::BinaryExpr>(comma->left) : nullptr;
+      const auto* greater = comma ? as<ast::BinaryExpr>(comma->right) : nullptr;
       check(comma && comma->op == "," && less && less->op == "<" && greater &&
                 greater->op == ">" && as<ast::Ident>(less->left) &&
                 as<ast::Ident>(less->left)->name == "a" &&
@@ -482,7 +484,7 @@ void main(){float f(float x);})GLSL",
                 as<ast::Ident>(greater->left)->name == "c",
             "local angle syntax retains native comma/comparisons");
       if (name == "local-comparison-function-shape") {
-        const auto *call =
+        const auto* call =
             greater ? as<ast::CallExpr>(greater->right) : nullptr;
         check(call && as<ast::Ident>(call->callee) &&
                   as<ast::Ident>(call->callee)->name == "d" &&
@@ -502,7 +504,7 @@ void main(){float f(float x);})GLSL",
     }
     if (name == "local-prototype") {
       const auto declarations = nodes<ast::FunctionDeclStmt>(result);
-      const auto *prototype =
+      const auto* prototype =
           declarations.size() == 1 ? declarations[0]->prototype : nullptr;
       check(prototype && prototype->name == "f" && prototype->returnType &&
                 prototype->returnType->name == "float" &&
@@ -526,7 +528,7 @@ void main(){float f(float x);})GLSL",
                name == "cooperative-function-types") {
       const auto types = nodes<ast::TypeRef>(result);
       std::size_t matrices = 0;
-      for (const auto *type : types)
+      for (const auto* type : types)
         if (type->name == "coopmat") {
           ++matrices;
           check(type->parameters.size() == 5 && type->dims.empty() &&
@@ -551,11 +553,10 @@ void main(){float f(float x);})GLSL",
             "TypeRef parameter ownership in declaration/return/parameter "
             "context");
     } else if (name == "cooperative-array-type-parameter") {
-      const ast::TypeRef *matrix = nullptr;
-      for (const auto *type : nodes<ast::TypeRef>(result))
-        if (type->name == "coopmat")
-          matrix = type;
-      const auto *index = matrix && !matrix->parameters.empty()
+      const ast::TypeRef* matrix = nullptr;
+      for (const auto* type : nodes<ast::TypeRef>(result))
+        if (type->name == "coopmat") matrix = type;
+      const auto* index = matrix && !matrix->parameters.empty()
                               ? as<ast::IndexExpr>(matrix->parameters[0])
                               : nullptr;
       check(index && as<ast::Ident>(index->array) &&
@@ -566,14 +567,13 @@ void main(){float f(float x);})GLSL",
     } else if (name == "relational-comma-call-shape" ||
                name == "relational-comma-right-add" ||
                name == "soft-parameterized-name") {
-      const ast::InitDeclarator *variable = nullptr;
-      for (const auto *declaration : nodes<ast::InitDeclarator>(result))
-        if (declaration->name == "x")
-          variable = declaration;
-      const auto *init = variable ? as<ast::ExprInit>(variable->init) : nullptr;
-      const auto *comma = init ? as<ast::BinaryExpr>(init->value) : nullptr;
-      const auto *less = comma ? as<ast::BinaryExpr>(comma->left) : nullptr;
-      const auto *greater = comma ? as<ast::BinaryExpr>(comma->right) : nullptr;
+      const ast::InitDeclarator* variable = nullptr;
+      for (const auto* declaration : nodes<ast::InitDeclarator>(result))
+        if (declaration->name == "x") variable = declaration;
+      const auto* init = variable ? as<ast::ExprInit>(variable->init) : nullptr;
+      const auto* comma = init ? as<ast::BinaryExpr>(init->value) : nullptr;
+      const auto* less = comma ? as<ast::BinaryExpr>(comma->left) : nullptr;
+      const auto* greater = comma ? as<ast::BinaryExpr>(comma->right) : nullptr;
       check(comma && comma->op == "," && less && less->op == "<" && greater &&
                 greater->op == ">",
             "native relational/comma structure retained");
@@ -656,7 +656,7 @@ void main(){float f(float x);})GLSL",
       check(qualifiers.size() == 1 && qualifiers[0]->clauses.size() == 4,
             "qualifier clause count");
       if (qualifiers.size() == 1 && qualifiers[0]->clauses.size() == 4) {
-        const auto &q = qualifiers[0]->clauses;
+        const auto& q = qualifiers[0]->clauses;
         check(q[0]->name == "layout" && q[1]->name == "flat" &&
                   q[2]->name == "layout" && q[3]->name == "out" &&
                   q[0]->layout.size() == 1 &&
@@ -667,7 +667,7 @@ void main(){float f(float x);})GLSL",
       }
     } else if (name == "array-constructor") {
       const auto calls = nodes<ast::CallExpr>(result);
-      const auto *array =
+      const auto* array =
           calls.size() == 1 ? as<ast::IndexExpr>(calls[0]->callee) : nullptr;
       check(array && !array->index && as<ast::Ident>(array->array) &&
                 as<ast::Ident>(array->array)->name == "float" &&
@@ -719,7 +719,7 @@ void main(){float f(float x);})GLSL",
             "preprocessor directives among structure members");
     } else if (name == "precedence") {
       const auto returns = nodes<ast::ReturnStmt>(result);
-      const auto *sum = returns.size() == 1
+      const auto* sum = returns.size() == 1
                             ? as<ast::BinaryExpr>(returns[0]->value)
                             : nullptr;
       check(sum && sum->op == "+" && as<ast::BinaryExpr>(sum->right) &&
@@ -729,4 +729,4 @@ void main(){float f(float x);})GLSL",
   }
   return ok;
 }
-} // namespace glsl_native
+}  // namespace glsl_native

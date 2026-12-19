@@ -5,7 +5,6 @@
 #include "guitartab/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      guitartab::GuitartabSharedServices>(
+  return cursiv::runLanguageServerMain<guitartab::GuitartabSharedServices>(
       argc, argv, "guitartab-lsp", &guitartab::register_lsp_services);
 }

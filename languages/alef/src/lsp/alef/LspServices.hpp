@@ -2,14 +2,14 @@
 // the editor services. To add an editor service, declare it here.
 #pragma once
 
+#include "alef/CoreServices.hpp"
 #include "cursiv/services/LspServicesFor.hpp"
 #include "cursiv/services/SharedLspServices.hpp"
-#include "alef/CoreServices.hpp"
 
 namespace alef {
 
 struct AlefSharedServices : AlefSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct AlefServices final
     : cursiv::LspServicesFor<AlefCoreServices, AlefSharedServices> {

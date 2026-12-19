@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "rpn/CoreServices.hpp"
-#include "rpn/validation/RpnValidator.hpp"
 #include "rpn/generated/Rpn/Module.hpp"
+#include "rpn/validation/RpnValidator.hpp"
 
 namespace rpn {
 

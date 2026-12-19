@@ -8,7 +8,7 @@
 namespace doiurl {
 
 void DoiurlValidator::checkName(const ast::DoiUri& node,
-                               cursiv::ValidationAcceptor& accept) const {
+                                cursiv::ValidationAcceptor& accept) const {
   if (node.prefix.empty())
     accept.error(node, "A DOI prefix must not be empty.", "doi.prefix")
         .property<&ast::DoiUri::prefix>();
@@ -20,9 +20,8 @@ void DoiurlValidator::checkName(const ast::DoiUri& node,
 
 void register_validation_checks(DoiurlCoreServices& services) {
   services.validator = std::make_unique<const DoiurlValidator>(services);
-  services.validationRegistry->registerChecks({
-      cursiv::ValidationRegistry::makeValidationCheck<
-          &DoiurlValidator::checkName>(*services.validator)});
+  services.validationRegistry->registerChecks<&DoiurlValidator::checkName>(
+      *services.validator);
 }
 
 }  // namespace doiurl

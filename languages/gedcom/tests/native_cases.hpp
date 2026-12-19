@@ -1,20 +1,22 @@
 #pragma once
-#include "cursiv/syntax-tree/AstReflection.hpp"
-#include "cursiv/ValidationHelper.hpp"
-#include "cursiv/ValidationResult.hpp"
-#include "native_projection.hpp"
 #include <algorithm>
 #include <fstream>
 #include <sstream>
 #include <unordered_set>
 #include <vector>
+
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/ValidationResult.hpp"
+#include "cursiv/syntax-tree/AstReflection.hpp"
+#include "native_projection.hpp"
 namespace native_regressions {
-inline int run(const auto &language) {
+inline int run(const auto& language) {
   int failures = 0;
   {
     // GEDCOM 5.5.1, page 11: readers ignore leading blank physical lines.
     const std::string source = " \n\r\n\t0 HEAD\n \t\n1 NOTE  raw  \n0 TRLR\n";
-    const auto result = language.language.parser->parse(source);
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
     const auto* root = result.template valueAs<gedcom::ast::Document>();
     if (!result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty() || !root || root->lines.size() != 3 ||
@@ -22,8 +24,8 @@ inline int run(const auto &language) {
       ++failures;
   }
   struct Case {
-    const char *file;
-    const char *fields;
+    const char* file;
+    const char* fields;
     bool bom;
     std::vector<std::string_view> codes;
   };
@@ -153,34 +155,34 @@ inline int run(const auto &language) {
        false,
        {}},
   };
-  for (const auto &test : cases) {
+  for (const auto& test : cases) {
     std::ifstream file(std::string(CURSIV_TEST_DIR) + "/native/" + test.file);
     const std::string source((std::istreambuf_iterator<char>(file)), {});
-    const auto result = language.language.parser->parse(source);
-    const auto *root = cursiv::ast_cast<gedcom::ast::Document>(result.value);
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto* root = cursiv::ast_cast<gedcom::ast::Document>(result.value);
     std::ostringstream actual;
     Projection(actual).tree(root);
     bool parents = root && root->parent == nullptr;
-    std::unordered_set<const cursiv::AstNode *> seen;
-    const auto visit = [&](auto &&self, const cursiv::AstNode &node) -> void {
+    std::unordered_set<const cursiv::AstNode*> seen;
+    const auto visit = [&](auto&& self, const cursiv::AstNode& node) -> void {
       if (!seen.insert(&node).second) {
         parents = false;
         return;
       }
       language.language.astReflection->visitProperties(
-          node, [&](std::string_view, std::uint32_t, cursiv::AstNode &child) {
+          node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
             parents &= child.parent == &node &&
                        result.cst().contains(node.cstNodeId, child.cstNodeId);
             self(self, child);
           });
     };
-    if (root)
-      visit(visit, *root);
+    if (root) visit(visit, *root);
     parents &= seen.size() == result.nodes().size();
     const auto validation =
         cursiv::test::validationHelper(language.language, source);
     std::vector<std::string_view> diagnostics;
-    for (const auto &d : validation.diagnostics)
+    for (const auto& d : validation.diagnostics)
       diagnostics.push_back(d.code && d.code->isString()
                                 ? std::string_view(d.code->string())
                                 : std::string_view());
@@ -195,9 +197,9 @@ inline int run(const auto &language) {
     }
   }
   {
-    const auto result =
-        language.language.parser->parse("000 HEAD\n001 NOTE  @@  ");
-    const auto *root = cursiv::ast_cast<gedcom::ast::Document>(result.value);
+    const auto result = language.language.parser->parse(
+        "000 HEAD\n001 NOTE  @@  ", cursiv::kNoCancel);
+    const auto* root = cursiv::ast_cast<gedcom::ast::Document>(result.value);
     if (!root || root->lines.size() != 2 || root->lines[0]->level != "000" ||
         root->lines[1]->level != "001" || root->lines[1]->value != " @@  " ||
         !root->lines[1]->hasValue)
@@ -205,4 +207,4 @@ inline int run(const auto &language) {
   }
   return failures;
 }
-} // namespace native_regressions
+}  // namespace native_regressions

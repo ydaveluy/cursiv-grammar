@@ -12,8 +12,10 @@ class RobotwarsValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
 
-  void checkNumber(const ast::NumberLit& number, cursiv::ValidationAcceptor& accept) const;
-  void checkLabel(const ast::Label& label, cursiv::ValidationAcceptor& accept) const;
+  void checkNumber(const ast::NumberLit& number,
+                   cursiv::ValidationAcceptor& accept) const;
+  void checkLabel(const ast::Label& label,
+                  cursiv::ValidationAcceptor& accept) const;
 
   void checkUniqueLabels(const ast::Program& program,
                          cursiv::ValidationAcceptor& accept) const;

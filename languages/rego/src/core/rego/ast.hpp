@@ -12,8 +12,7 @@ struct Expr : cursiv::Extends<cursiv::AstNode> {};
 struct NumberLiteral : cursiv::Extends<cursiv::AstNode> {
   string_view text;
 };
-using Val =
-    std::variant<std::monostate, bool, std::string, NumberLiteral*>;
+using Val = std::variant<std::monostate, bool, std::string, NumberLiteral*>;
 using RefPart = std::variant<std::string_view, Expr*>;
 
 struct Ref : cursiv::Extends<Expr> {

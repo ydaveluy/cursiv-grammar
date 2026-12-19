@@ -1,8 +1,4 @@
 #pragma once
-#include "cursiv/parser/Parser.hpp"
-#include "cursiv/validation/DocumentValidator.hpp"
-#include "cursiv/workspace/Document.hpp"
-#include "metamath/ast.hpp"
 #include <cstdio>
 #include <iterator>
 #include <string>
@@ -11,13 +7,19 @@
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/parser/Parser.hpp"
+#include "cursiv/validation/DocumentValidator.hpp"
+#include "cursiv/workspace/Document.hpp"
+#include "metamath/ast.hpp"
+
 namespace metamath_audit {
-template <class Language> bool modern_cases(const Language &language) {
+template <class Language>
+bool modern_cases(const Language& language) {
   namespace ast = metamath::ast;
-  const auto &parser = *language.language.parser;
+  const auto& parser = *language.language.parser;
   bool ok = true;
   unsigned checks = 0;
-  auto check = [&](bool condition, const char *message) {
+  auto check = [&](bool condition, const char* message) {
     ++checks;
     if (!condition) {
       std::fprintf(stderr, "metamath audit: %s\n", message);
@@ -327,55 +329,47 @@ ${
 $}
 )MM"},
   };
-  for (const auto &entry : valid) {
-    auto result = parser.parse(entry.source);
+  for (const auto& entry : valid) {
+    auto result = parser.parse(entry.source, cursiv::kNoCancel);
     const bool clean = result.accepted && !result.cst().recovered() &&
                        result.diagnostics.empty();
     if (!clean)
       std::fprintf(stderr, "metamath native form: %.*s\n",
                    int(entry.name.size()), entry.name.data());
     check(clean, "READ-positive form parses without repair");
-    std::unordered_set<const cursiv::AstNode *> reachable;
+    std::unordered_set<const cursiv::AstNode*> reachable;
     bool parents = true;
-    auto walk = [&](auto &&self, const cursiv::AstNode *node,
-                    const cursiv::AstNode *parent) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode* node,
+                    const cursiv::AstNode* parent) -> void {
       if (!node || !reachable.insert(node).second) {
         parents = false;
         return;
       }
-      if (node->parent != parent)
-        parents = false;
-      auto visit = [&](const auto &value) {
+      if (node->parent != parent) parents = false;
+      auto visit = [&](const auto& value) {
         std::visit(
-            [&](const auto &part) {
+            [&](const auto& part) {
               if constexpr (std::is_pointer_v<std::decay_t<decltype(part)>>)
                 self(self, part, node);
             },
             value);
       };
       if (auto x = cursiv::ast_cast<ast::Database>(node))
-        for (const auto &value : x->stmts)
-          visit(value);
+        for (const auto& value : x->stmts) visit(value);
       if (auto x = cursiv::ast_cast<ast::MathStatement>(node))
-        for (const auto &value : x->math)
-          visit(value);
-      if (auto x = cursiv::ast_cast<ast::ProvableStmt>(node))
-        visit(x->proof);
+        for (const auto& value : x->math) visit(value);
+      if (auto x = cursiv::ast_cast<ast::ProvableStmt>(node)) visit(x->proof);
       if (auto x = cursiv::ast_cast<ast::DeferredStmt>(node))
         std::visit(
-            [&](auto *part) {
-              if (part)
-                self(self, part, node);
+            [&](auto* part) {
+              if (part) self(self, part, node);
             },
             x->proof);
       if (auto x = cursiv::ast_cast<ast::UncompressedProof>(node))
-        for (const auto &value : x->steps)
-          visit(value);
+        for (const auto& value : x->steps) visit(value);
       if (auto x = cursiv::ast_cast<ast::CompressedProof>(node)) {
-        for (const auto &value : x->labels)
-          visit(value);
-        for (const auto &value : x->blocks)
-          visit(value);
+        for (const auto& value : x->labels) visit(value);
+        for (const auto& value : x->blocks) visit(value);
       }
     };
     walk(walk, result.value, nullptr);
@@ -383,25 +377,25 @@ $}
           "all captured nodes are reachable with the exact field parent");
   }
   auto parse = [&](std::string_view source) {
-    auto result = parser.parse(source);
+    auto result = parser.parse(source, cursiv::kNoCancel);
     check(result.accepted && !result.cst().recovered() &&
               result.diagnostics.empty(),
           "AST fixture parses cleanly");
     return result;
   };
-  auto root = [](const cursiv::ParseResult &result) {
+  auto root = [](const cursiv::ParseResult& result) {
     return cursiv::ast_cast<ast::Database>(result.value);
   };
-  auto statement = [&](const cursiv::ParseResult &result,
-                       std::size_t index) -> const cursiv::AstNode * {
+  auto statement = [&](const cursiv::ParseResult& result,
+                       std::size_t index) -> const cursiv::AstNode* {
     auto database = root(result);
     return database && database->stmts.size() > index
                ? std::visit(
-                     [](auto *node) -> const cursiv::AstNode * { return node; },
+                     [](auto* node) -> const cursiv::AstNode* { return node; },
                      database->stmts[index])
                : nullptr;
   };
-  auto symbol = [](const ast::MathItem &item, std::string_view expected) {
+  auto symbol = [](const ast::MathItem& item, std::string_view expected) {
     auto text = std::get_if<std::string_view>(&item);
     return text && *text == expected;
   };
@@ -447,10 +441,10 @@ $}
     auto floating = cursiv::ast_cast<ast::FloatingStmt>(statement(result, 0));
     auto axiom = cursiv::ast_cast<ast::AxiomStmt>(statement(result, 1));
     auto variable = floating && floating->math.size() == 2
-                        ? std::get_if<ast::IncludeStmt *>(&floating->math[1])
+                        ? std::get_if<ast::IncludeStmt*>(&floating->math[1])
                         : nullptr;
     auto expression = axiom && axiom->math.size() == 1
-                          ? std::get_if<ast::IncludeStmt *>(&axiom->math[0])
+                          ? std::get_if<ast::IncludeStmt*>(&axiom->math[0])
                           : nullptr;
     check(floating && symbol(floating->math[0], "wff") && variable &&
               *variable && (*variable)->filename == "variable.inc" &&
@@ -464,11 +458,10 @@ $}
   {
     auto result = parse("th $p |- ph $= wph wph local:ax local combine $.");
     auto theorem = cursiv::ast_cast<ast::ProvableStmt>(statement(result, 0));
-    auto proof = theorem
-                     ? std::get_if<ast::UncompressedProof *>(&theorem->proof)
-                     : nullptr;
+    auto proof = theorem ? std::get_if<ast::UncompressedProof*>(&theorem->proof)
+                         : nullptr;
     auto step = proof && *proof && (*proof)->steps.size() == 5
-                    ? std::get_if<ast::ProofStep *>(&(*proof)->steps[2])
+                    ? std::get_if<ast::ProofStep*>(&(*proof)->steps[2])
                     : nullptr;
     check(proof && *proof && (*proof)->steps.size() == 5 &&
               std::get<std::string_view>((*proof)->steps[0]) == "wph" &&
@@ -484,14 +477,13 @@ $}
   {
     auto result = parse("th $p |- ph $= wph=wph th=ax $.");
     auto theorem = cursiv::ast_cast<ast::ProvableStmt>(statement(result, 0));
-    auto proof = theorem
-                     ? std::get_if<ast::UncompressedProof *>(&theorem->proof)
-                     : nullptr;
+    auto proof = theorem ? std::get_if<ast::UncompressedProof*>(&theorem->proof)
+                         : nullptr;
     auto first = proof && *proof && (*proof)->steps.size() == 2
-                     ? std::get_if<ast::ProofStep *>(&(*proof)->steps[0])
+                     ? std::get_if<ast::ProofStep*>(&(*proof)->steps[0])
                      : nullptr;
     auto last = proof && *proof && (*proof)->steps.size() == 2
-                    ? std::get_if<ast::ProofStep *>(&(*proof)->steps[1])
+                    ? std::get_if<ast::ProofStep*>(&(*proof)->steps[1])
                     : nullptr;
     check(first && *first && (*first)->target == "wph" &&
               (*first)->label == "wph" && (*first)->local.empty() && last &&
@@ -499,16 +491,17 @@ $}
           "explicit proof target and source labels");
   }
   {
-    auto result = parse("th $p |- ph $= ( ax $[ labels.inc $] ) A $( gap $) B "
-                        "$[ code.inc $] $.");
+    auto result = parse(
+        "th $p |- ph $= ( ax $[ labels.inc $] ) A $( gap $) B "
+        "$[ code.inc $] $.");
     auto theorem = cursiv::ast_cast<ast::ProvableStmt>(statement(result, 0));
-    auto proof = theorem ? std::get_if<ast::CompressedProof *>(&theorem->proof)
-                         : nullptr;
+    auto proof =
+        theorem ? std::get_if<ast::CompressedProof*>(&theorem->proof) : nullptr;
     auto label = proof && *proof && (*proof)->labels.size() == 2
-                     ? std::get_if<ast::IncludeStmt *>(&(*proof)->labels[1])
+                     ? std::get_if<ast::IncludeStmt*>(&(*proof)->labels[1])
                      : nullptr;
     auto code = proof && *proof && (*proof)->blocks.size() == 3
-                    ? std::get_if<ast::IncludeStmt *>(&(*proof)->blocks[2])
+                    ? std::get_if<ast::IncludeStmt*>(&(*proof)->blocks[2])
                     : nullptr;
     check(proof && *proof && (*proof)->labels.size() == 2 &&
               symbol((*proof)->labels[0], "ax") &&
@@ -524,28 +517,27 @@ $}
   {
     auto result = parse("th $p |- ph $= $[ proof.inc $] $.");
     auto theorem = cursiv::ast_cast<ast::ProvableStmt>(statement(result, 0));
-    auto proof = theorem
-                     ? std::get_if<ast::UncompressedProof *>(&theorem->proof)
-                     : nullptr;
+    auto proof = theorem ? std::get_if<ast::UncompressedProof*>(&theorem->proof)
+                         : nullptr;
     auto include = proof && *proof && (*proof)->steps.size() == 1
-                       ? std::get_if<ast::IncludeStmt *>(&(*proof)->steps[0])
+                       ? std::get_if<ast::IncludeStmt*>(&(*proof)->steps[0])
                        : nullptr;
     check(include && *include && (*include)->filename == "proof.inc" &&
               (*include)->parent == *proof,
           "uncompressed proof inclusion remains unexpanded");
   }
   {
-    auto result = parse("$[ declaration.inc $] wff $. a $[ axiom.inc $] |- ph "
-                        "$. $[ theorem.inc $] |- ph $= wph ax $.");
+    auto result = parse(
+        "$[ declaration.inc $] wff $. a $[ axiom.inc $] |- ph "
+        "$. $[ theorem.inc $] |- ph $= wph ax $.");
     auto constant = cursiv::ast_cast<ast::DeferredStmt>(statement(result, 0));
     auto axiom = cursiv::ast_cast<ast::DeferredStmt>(statement(result, 1));
     auto theorem = cursiv::ast_cast<ast::DeferredStmt>(statement(result, 2));
     auto include = constant && constant->math.size() == 2
-                       ? std::get_if<ast::IncludeStmt *>(&constant->math[0])
+                       ? std::get_if<ast::IncludeStmt*>(&constant->math[0])
                        : nullptr;
-    auto proof = theorem
-                     ? std::get_if<ast::UncompressedProof *>(&theorem->proof)
-                     : nullptr;
+    auto proof = theorem ? std::get_if<ast::UncompressedProof*>(&theorem->proof)
+                         : nullptr;
     check(
         include && *include && (*include)->filename == "declaration.inc" &&
             (*include)->parent == constant && symbol(constant->math[1], "wff"),
@@ -570,16 +562,17 @@ $}
     cursiv::Document document(cursiv::TextDocument::create(
         "file:///audit.mm", "metamath", 0, std::move(source)));
     document.language = &language.language;
-    document.parseResult = parser.parse(document.textDocument().getText());
+    document.parseResult =
+        parser.parse(document.textDocument().getText(), cursiv::kNoCancel);
     check(document.parseResult.accepted && !document.parseRecovered(),
           "invalid form reaches runtime validation");
     if (document.parseResult.value)
       document.parseResult.value->parent = &document;
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document,
-                                                          diagnostics);
+    language.language.documentValidator->validateDocument(document, diagnostics,
+                                                          cursiv::kNoCancel);
     unsigned count = 0;
-    for (const auto &diagnostic : diagnostics)
+    for (const auto& diagnostic : diagnostics)
       if (diagnostic.code && diagnostic.code->isString() &&
           diagnostic.code->string() == code) {
         ++count;
@@ -633,4 +626,4 @@ $}
               std::size(valid), checks);
   return ok;
 }
-} // namespace metamath_audit
+}  // namespace metamath_audit

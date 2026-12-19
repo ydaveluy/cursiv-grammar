@@ -34,17 +34,16 @@ bool greater(std::string_view left, std::string_view right) {
                                      : left > right;
 }
 
-bool continuation(const ast::Line &line) {
+bool continuation(const ast::Line& line) {
   return line.tag == "CONT" || line.tag == "CONC";
 }
-} // namespace
+}  // namespace
 
 void GedcomValidator::checkLevelIncrement(
-    const ast::Document &document, cursiv::ValidationAcceptor &accept) const {
-  const ast::Line *previous = nullptr;
-  for (const auto *line : document.lines) {
-    if (!line)
-      continue;
+    const ast::Document& document, cursiv::ValidationAcceptor& accept) const {
+  const ast::Line* previous = nullptr;
+  for (const auto* line : document.lines) {
+    if (!line) continue;
     const auto current = normalized(line->level);
     const std::string limit = previous ? increment(previous->level) : "0";
     if (greater(current, limit))
@@ -67,32 +66,28 @@ void GedcomValidator::checkLevelIncrement(
 }
 
 void GedcomValidator::checkUniqueXrefIds(
-    const ast::Document &document, cursiv::ValidationAcceptor &accept) const {
-  std::unordered_map<std::string_view, std::vector<const ast::Line *>> byName;
-  for (const ast::Line *const line : document.lines)
+    const ast::Document& document, cursiv::ValidationAcceptor& accept) const {
+  std::unordered_map<std::string_view, std::vector<const ast::Line*>> byName;
+  for (const ast::Line* const line : document.lines)
     if (line != nullptr && !line->name.empty())
       byName[line->name].push_back(line);
 
-  for (const auto &[name, lines] : byName) {
-    if (lines.size() <= 1)
-      continue;
+  for (const auto& [name, lines] : byName) {
+    if (lines.size() <= 1) continue;
     const std::string message =
         "Duplicate xref_id: @" + std::string(name) + "@";
-    for (const ast::Line *const line : lines)
+    for (const ast::Line* const line : lines)
       accept.error(*line, message, "gedcom.duplicate-xref")
           .property<&ast::Line::name>();
   }
 }
 
-void register_validation_checks(GedcomCoreServices &services) {
+void register_validation_checks(GedcomCoreServices& services) {
   using V = GedcomValidator;
   services.validator = std::make_unique<const V>(services);
-  const V &validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkLevelIncrement>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkUniqueXrefIds>(
-           validator)});
+  services.validationRegistry
+      ->registerChecks<&V::checkLevelIncrement, &V::checkUniqueXrefIds>(
+          *services.validator);
 }
 
-} // namespace gedcom
+}  // namespace gedcom

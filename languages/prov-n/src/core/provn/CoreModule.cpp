@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "provn/CoreServices.hpp"
-#include "provn/validation/ProvNValidator.hpp"
 #include "provn/generated/ProvN/Module.hpp"
+#include "provn/validation/ProvNValidator.hpp"
 
 namespace provn {
 

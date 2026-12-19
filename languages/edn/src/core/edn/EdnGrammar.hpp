@@ -15,8 +15,7 @@ inline constexpr auto edn_null = [](std::string_view) {
 };
 
 inline std::string decode_escapes(std::string_view t) {
-  if (t.find('\\') == std::string_view::npos)
-    return std::string(t);
+  if (t.find('\\') == std::string_view::npos) return std::string(t);
   std::string out;
   out.reserve(t.size());
   const auto hex = [](std::string_view digits) {
@@ -36,7 +35,8 @@ inline std::string decode_escapes(std::string_view t) {
            count < 3 && i + 1 < t.size() && t[i + 1] >= '0' && t[i + 1] <= '7';
            ++count)
         value = value * 8 + t[++i] - '0';
-      if (value < 0x80) out += static_cast<char>(value);
+      if (value < 0x80)
+        out += static_cast<char>(value);
       else {
         out += static_cast<char>(0xc0 | (value >> 6));
         out += static_cast<char>(0x80 | (value & 63));
@@ -44,8 +44,7 @@ inline std::string decode_escapes(std::string_view t) {
       continue;
     }
     if (escaped == '\n' || escaped == '\r') {
-      if (escaped == '\r' && i + 1 < t.size() && t[i + 1] == '\n')
-        ++i;
+      if (escaped == '\r' && i + 1 < t.size() && t[i + 1] == '\n') ++i;
       continue;
     }
     if (t.substr(i, 3) == "\xe2\x80\xa8" || t.substr(i, 3) == "\xe2\x80\xa9") {
@@ -75,38 +74,36 @@ inline std::string decode_escapes(std::string_view t) {
           out += static_cast<char>(0xe0 | (cp >> 12));
         else
           out += static_cast<char>(0xc0 | (cp >> 6));
-        if (cp >= 0x10000)
-          out += static_cast<char>(0x80 | ((cp >> 12) & 63));
-        if (cp >= 0x800)
-          out += static_cast<char>(0x80 | ((cp >> 6) & 63));
+        if (cp >= 0x10000) out += static_cast<char>(0x80 | ((cp >> 12) & 63));
+        if (cp >= 0x800) out += static_cast<char>(0x80 | ((cp >> 6) & 63));
         out += static_cast<char>(0x80 | (cp & 63));
       }
     } else {
       switch (escaped) {
-      case '0':
-        out += '\0';
-        break;
-      case 'v':
-        out += '\v';
-        break;
-      case 'b':
-        out += '\b';
-        break;
-      case 'f':
-        out += '\f';
-        break;
-      case 'n':
-        out += '\n';
-        break;
-      case 'r':
-        out += '\r';
-        break;
-      case 't':
-        out += '\t';
-        break;
-      default:
-        out += escaped;
-        break;
+        case '0':
+          out += '\0';
+          break;
+        case 'v':
+          out += '\v';
+          break;
+        case 'b':
+          out += '\b';
+          break;
+        case 'f':
+          out += '\f';
+          break;
+        case 'n':
+          out += '\n';
+          break;
+        case 'r':
+          out += '\r';
+          break;
+        case 't':
+          out += '\t';
+          break;
+        default:
+          out += escaped;
+          break;
       }
     }
   }
@@ -120,10 +117,12 @@ inline constexpr auto unquote = [](std::string_view t) {
     const char c = body[++i];
     if (c < '0' || c > '7') continue;
     unsigned value = c - '0';
-    for (unsigned j = 1; j < 3 && i + 1 < body.size() &&
-         body[i + 1] >= '0' && body[i + 1] <= '7'; ++j)
+    for (unsigned j = 1; j < 3 && i + 1 < body.size() && body[i + 1] >= '0' &&
+                         body[i + 1] <= '7';
+         ++j)
       value = value * 8 + body[++i] - '0';
-    if (value > 0377) return Result::err("Octal escape must be in range [0, 377].");
+    if (value > 0377)
+      return Result::err("Octal escape must be in range [0, 377].");
   }
   return Result::ok(decode_escapes(body));
 };
@@ -138,7 +137,8 @@ inline constexpr auto symbol_name = [](std::string_view name) {
 };
 inline constexpr auto keyword_name = [](std::string_view text) {
   if (text.starts_with("::"))
-    return cursiv::ConversionResult<std::string_view>::err("Invalid keyword token.");
+    return cursiv::ConversionResult<std::string_view>::err(
+        "Invalid keyword token.");
   return symbol_name(text.substr(1));
 };
 
@@ -148,7 +148,7 @@ struct Edn : cursiv::GrammarSpec {
   static constexpr auto Stop = Space | cr<R"(()[]{}";\\)">;
   struct SYMBOL
       : terminal<as<symbol_name>(!(cr<"+-"> + d) +
-                     ~(Stop | d | cr<R"(#:\\)">) + many(~Stop))> {};
+                                 ~(Stop | d | cr<R"(#:\\)">)+many(~Stop))> {};
   struct KEYWORD : terminal<as<keyword_name>(lit<":"> + some(~Stop))> {};
 
   static constexpr auto HexDigit = cr<"a-fA-F0-9">;
@@ -169,13 +169,15 @@ struct Edn : cursiv::GrammarSpec {
                          Digits) +
                         option(lit<"N">) + !~Stop> {};
   static constexpr auto Exponent = cr<"eE"> + Sign + Digits;
-  struct FLOAT : terminal<Sign + Digits +
-                          (lit<"M"> |
-                           (((lit<"."> + many(d) + option(Exponent)) | Exponent) +
-                            option(lit<"M">))) + !~Stop> {};
+  struct FLOAT
+      : terminal<Sign + Digits +
+                 (lit<"M"> |
+                  (((lit<"."> + many(d) + option(Exponent)) | Exponent) +
+                   option(lit<"M">))) +
+                 !~Stop> {};
   struct RATIO : terminal<Sign + Digits + lit<"/"> + Digits + !~Stop> {};
   struct SYMBOLIC_NUMBER
-      : terminal<lit<"##"> + (lit<"Inf"> | lit<"-Inf"> | lit<"NaN">) + !~Stop> {};
+      : terminal<lit<"##"> + (lit<"Inf"> | lit<"-Inf"> | lit<"NaN">)+!~Stop> {};
 
   // Any scalar but the four -- forced past byte mode by joining an (empty)
   // class of code points, so a raw multi-byte character reads whole.
@@ -184,7 +186,7 @@ struct Edn : cursiv::GrammarSpec {
             lit<"\\"> + (lit<"newline"> | lit<"return"> | lit<"space"> |
                          lit<"tab"> | lit<"backspace"> | lit<"formfeed"> |
                          (lit<"o"> + repeat<1, 3>(cr<"0-7">)) | UnicodeEscape |
-                         ~cr<R"( \r\n\t)">) + !~Stop)> {};
+                         ~cr<R"( \r\n\t)">)+!~Stop)> {};
 
   struct NIL : terminal<as<edn_null>(kw<"nil">)> {};
   struct BOOL : terminal<as<bool>(kw<"true"> | kw<"false">)> {};
@@ -205,17 +207,17 @@ struct Edn : cursiv::GrammarSpec {
   struct Map;
   struct Set;
   static constexpr auto undiscarded_value =
-      ref<NIL> | ref<BOOL> | ref<STRING> | ref<Number> |
-      ref<Character> | ref<Keyword> | ref<Symbol> | ref<Tag> |
-      ref<List> | ref<Vector> | ref<Map> | ref<Set>;
+      ref<NIL> | ref<BOOL> | ref<STRING> | ref<Number> | ref<Character> |
+      ref<Keyword> | ref<Symbol> | ref<Tag> | ref<List> | ref<Vector> |
+      ref<Map> | ref<Set>;
 
   static constexpr auto value = undiscarded_value | ref<Discard>;
-  struct Tag : rule<lit<"#"> + gap::none + assign<&ast::Tag::name>(ref<SYMBOL>) +
-                        many(append<&ast::Tag::discards>(ref<Discard>)) +
-                        assign<&ast::Tag::value>(undiscarded_value)> {};
+  struct Tag
+      : rule<lit<"#"> + gap::none + assign<&ast::Tag::name>(ref<SYMBOL>) +
+             many(append<&ast::Tag::discards>(ref<Discard>)) +
+             assign<&ast::Tag::value>(undiscarded_value)> {};
   struct Discard
-      : rule<lit<"#_"> +
-             many(append<&ast::Discard::discards>(ref<Discard>)) +
+      : rule<lit<"#_"> + many(append<&ast::Discard::discards>(ref<Discard>)) +
              assign<&ast::Discard::value>(undiscarded_value)> {};
 
   struct List
@@ -225,10 +227,9 @@ struct Edn : cursiv::GrammarSpec {
   struct Set
       : rule<lit<"#{"> + many(append<&ast::Set::items>(value)) + lit<"}">> {};
 
-  struct Entry
-      : rule<assign<&ast::Entry::key>(undiscarded_value) +
-             many(append<&ast::Entry::discards>(ref<Discard>)) +
-             assign<&ast::Entry::value>(undiscarded_value)> {};
+  struct Entry : rule<assign<&ast::Entry::key>(undiscarded_value) +
+                      many(append<&ast::Entry::discards>(ref<Discard>)) +
+                      assign<&ast::Entry::value>(undiscarded_value)> {};
   struct Map
       : rule<option(lit<"#:"> + assign<&ast::Map::namespace_>(ref<SYMBOL>)) +
              lit<"{"> +
@@ -237,7 +238,7 @@ struct Edn : cursiv::GrammarSpec {
              lit<"}">> {};
 
   struct Program : rule<create<ast::Program> +
-                            many(append<&ast::Program::values>(value))> {};
+                        many(append<&ast::Program::values>(value))> {};
 
   struct WS : terminal<some(Space)> {};
   struct COMMENT : terminal<lit<";"> + many(cr<R"(^\r\n)">)> {};
@@ -247,4 +248,4 @@ struct Edn : cursiv::GrammarSpec {
   static constexpr auto word_boundary = ~Stop;
 };
 
-} // namespace edn
+}  // namespace edn

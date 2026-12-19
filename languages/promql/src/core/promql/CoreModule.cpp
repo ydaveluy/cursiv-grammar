@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "promql/CoreServices.hpp"
-#include "promql/validation/PromqlValidator.hpp"
 #include "promql/generated/Promql/Module.hpp"
+#include "promql/validation/PromqlValidator.hpp"
 
 namespace promql {
 

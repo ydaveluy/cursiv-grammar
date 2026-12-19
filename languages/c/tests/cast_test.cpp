@@ -13,13 +13,14 @@ int main() {
   source += "; }";
 
   const auto parser = c::generated::C::createParser();
-  const auto result = parser->parse(source);
+  const auto result = parser->parse(source, cursiv::kNoCancel);
   CHECK(result.accepted && result.diagnostics.empty());
   unsigned casts = 0;
   for (const auto* node : result.nodes()) {
     if (const auto* cast = cursiv::ast_cast<c::ast::CastExpr>(node)) {
       ++casts;
-      CHECK(cast->parent && result.cst().contains(cast->parent->cstNodeId, cast->cstNodeId));
+      CHECK(cast->parent &&
+            result.cst().contains(cast->parent->cstNodeId, cast->cstNodeId));
     }
   }
   CHECK(casts == depth);

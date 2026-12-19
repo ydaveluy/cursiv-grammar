@@ -3,16 +3,17 @@
 #include "javadoc/Content.hpp"
 namespace audit {
 using J = cursiv::JsonValue;
-inline J items(const auto &source) {
+inline J items(const auto& source) {
   J::Array out;
-  for (const auto &part : source) {
-    if (const auto *text = std::get_if<std::string_view>(&part))
+  for (const auto& part : source) {
+    if (const auto* text = std::get_if<std::string_view>(&part))
       out.emplace_back(J::Object{{"text", *text}});
-    else if (const auto *value = std::get_if<javadoc::ast::InlineTag *>(&part)) {
+    else if (const auto* value = std::get_if<javadoc::ast::InlineTag*>(&part)) {
       if (const auto* tag = *value)
-        out.emplace_back(J::Object{{"name", tag->name},
-                                   {"content", javadoc::raw_inline_content(*tag)},
-                                   {"value", javadoc::inline_content(*tag)}});
+        out.emplace_back(
+            J::Object{{"name", tag->name},
+                      {"content", javadoc::raw_inline_content(*tag)},
+                      {"value", javadoc::inline_content(*tag)}});
     } else {
       std::string raw;
       javadoc::append_item_source(raw, part);
@@ -21,13 +22,13 @@ inline J items(const auto &source) {
   }
   return out;
 }
-inline J view(const javadoc::ast::Documentation &doc) {
+inline J view(const javadoc::ast::Documentation& doc) {
   J::Array tags;
-  for (const auto *tag : doc.tags)
+  for (const auto* tag : doc.tags)
     tags.emplace_back(
         J::Object{{"name", tag->name}, {"content", items(tag->content)}});
   return J::Object{{"wrapped", doc.wrapped},
                    {"description", items(doc.description)},
                    {"tags", std::move(tags)}};
 }
-} // namespace audit
+}  // namespace audit

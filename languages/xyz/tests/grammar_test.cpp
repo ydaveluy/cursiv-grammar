@@ -1,5 +1,5 @@
-#include "native_regressions.hpp"
 #include "audit_regressions.hpp"
+#include "native_regressions.hpp"
 // The smoke test of the language: build the container the way a workspace
 // does, read every sample, and check each tree.
 
@@ -28,10 +28,9 @@ int main() {
   static constexpr const char* kSamples[] = {"example1.xyz", "example2.xyz",
                                              "methane.xyz"};
 
-  const auto language = cursiv::createLanguage<
-      xyz::XyzCoreServices,
-      xyz::XyzSharedCoreServices,
-      xyz::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<xyz::XyzCoreServices, xyz::XyzSharedCoreServices,
+                             xyz::install_core_module>();
 
   if (!native_regressions::run(language.language))
     return fail("native XYZ", "frame fields, coordinates or validation");
@@ -47,7 +46,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     // `recovered()` is set when the parser had to repair the input to keep
     // going: a clean document leaves it false.
     if (result.cst().recovered())
@@ -59,7 +59,8 @@ int main() {
       return fail(name, "the parse built no document");
 
     const auto& document = *static_cast<const xyz::ast::Document*>(root);
-    if (document.frames.size() != 1 || document.frames[0]->atoms.empty()) return fail(name, "the document holds no atoms");
+    if (document.frames.size() != 1 || document.frames[0]->atoms.empty())
+      return fail(name, "the document holds no atoms");
   }
 
   std::puts("xyz: the samples parse");

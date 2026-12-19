@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "gdscript/CoreServices.hpp"
-#include "gdscript/validation/GdscriptValidator.hpp"
 #include "gdscript/generated/Gdscript/Module.hpp"
+#include "gdscript/validation/GdscriptValidator.hpp"
 
 namespace gdscript {
 

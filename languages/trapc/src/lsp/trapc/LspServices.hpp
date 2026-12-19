@@ -9,7 +9,7 @@
 namespace trapc {
 
 struct TrapcSharedServices : TrapcSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct TrapcServices final
     : cursiv::LspServicesFor<TrapcCoreServices, TrapcSharedServices> {

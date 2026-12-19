@@ -25,7 +25,7 @@ bool run(const Language& language) {
     }
   };
   auto parse = [&](std::string_view text) {
-    auto result = language.language.parser->parse(text);
+    auto result = language.language.parser->parse(text, cursiv::kNoCancel);
     check(result.accepted && !result.cst().recovered() &&
               result.diagnostics.empty(),
           "clean parsing");

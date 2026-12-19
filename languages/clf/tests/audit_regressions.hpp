@@ -5,6 +5,8 @@
 #include <vector>
 
 #include "clf/CoreServices.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/Document.hpp"
@@ -13,13 +15,13 @@ inline void clf_regressions() {
   namespace ast = clf::ast;
   const auto language =
       cursiv::createLanguage<clf::ClfCoreServices, clf::ClfSharedCoreServices,
-                              clf::install_core_module>();
+                             clf::install_core_module>();
   const auto& services = language.language;
   {
     const std::string source =
         "::1 - alice smith [29/Feb/2024:23:59:59 +0059] "
         "\"GET /a\\\"b\\x00 HTTP/1.1\" 200 - \"\" \"x\\\\y\\t\"";
-    const auto result = services.parser->parse(source);
+    const auto result = services.parser->parse(source, cursiv::kNoCancel);
     const auto* root = cursiv::ast_cast<ast::Log>(result.value);
     CHECK(result.accepted && !result.cst().recovered() &&
           result.diagnostics.empty());
@@ -42,7 +44,7 @@ inline void clf_regressions() {
   }
   {
     const std::string source = "   [10/Oct/2000:13:55:36 -0700] \"\" - 0";
-    const auto result = services.parser->parse(source);
+    const auto result = services.parser->parse(source, cursiv::kNoCancel);
     const auto* root = cursiv::ast_cast<ast::Log>(result.value);
     CHECK(result.accepted && !result.cst().recovered() &&
           result.diagnostics.empty());
@@ -64,9 +66,10 @@ inline void clf_regressions() {
     cursiv::Document document(
         cursiv::TextDocument::create("memory:clf", "clf", 0, source));
     document.language = &services;
-    document.parseResult = services.parser->parse(source);
+    document.parseResult = services.parser->parse(source, cursiv::kNoCancel);
     std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(document, diagnostics);
+    services.documentValidator->validateDocument(document, diagnostics,
+                                                 cursiv::kNoCancel);
     CHECK(document.parseResult.accepted &&
           !document.parseResult.cst().recovered() &&
           document.parseResult.diagnostics.empty());
@@ -79,9 +82,10 @@ inline void clf_regressions() {
     cursiv::Document document(
         cursiv::TextDocument::create("memory:clf", "clf", 0, source));
     document.language = &services;
-    document.parseResult = services.parser->parse(source);
+    document.parseResult = services.parser->parse(source, cursiv::kNoCancel);
     std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(document, diagnostics);
+    services.documentValidator->validateDocument(document, diagnostics,
+                                                 cursiv::kNoCancel);
     CHECK(document.parseResult.accepted &&
           !document.parseResult.cst().recovered() &&
           document.parseResult.diagnostics.empty() && diagnostics.size() == 2);
@@ -99,12 +103,12 @@ inline void clf_regressions() {
     cursiv::Document document(
         cursiv::TextDocument::create("memory:clf-negative", "clf", 0, source));
     document.language = &services;
-    document.parseResult = services.parser->parse(source);
+    document.parseResult = services.parser->parse(source, cursiv::kNoCancel);
     std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(document, diagnostics);
+    services.documentValidator->validateDocument(document, diagnostics,
+                                                 cursiv::kNoCancel);
     CHECK(document.parseResult.accepted &&
           !document.parseResult.cst().recovered() && diagnostics.size() == 1 &&
           diagnostics[0].code && *diagnostics[0].code == "clf.bytes");
   }
-
 }

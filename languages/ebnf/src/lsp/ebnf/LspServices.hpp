@@ -9,7 +9,7 @@
 namespace ebnf {
 
 struct EbnfSharedServices : EbnfSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct EbnfServices final
     : cursiv::LspServicesFor<EbnfCoreServices, EbnfSharedServices> {

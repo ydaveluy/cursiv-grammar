@@ -5,7 +5,6 @@
 #include "redcode/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      redcode::RedcodeSharedServices>(
+  return cursiv::runLanguageServerMain<redcode::RedcodeSharedServices>(
       argc, argv, "redcode-lsp", &redcode::register_lsp_services);
 }

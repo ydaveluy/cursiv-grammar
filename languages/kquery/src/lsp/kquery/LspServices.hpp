@@ -9,7 +9,7 @@
 namespace kquery {
 
 struct KquerySharedServices : KquerySharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct KqueryServices final
     : cursiv::LspServicesFor<KqueryCoreServices, KquerySharedServices> {

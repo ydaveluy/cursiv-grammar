@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "tsv/CoreServices.hpp"
-#include "tsv/validation/TsvValidator.hpp"
 #include "tsv/generated/Tsv/Module.hpp"
+#include "tsv/validation/TsvValidator.hpp"
 
 namespace tsv {
 

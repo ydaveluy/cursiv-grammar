@@ -29,8 +29,7 @@ struct Gff3 : cursiv::GrammarSpec {
 
   static constexpr auto attributes =
       flag<&ast::Feature::attributesMissing>(lit<".">) |
-      option(some(append<&ast::Feature::attributes>(ref<Attribute>),
-                  lit<";">) +
+      option(some(append<&ast::Feature::attributes>(ref<Attribute>), lit<";">) +
              option(lit<";">));
   struct DataLine
       : rule<create<ast::Feature>(
@@ -68,16 +67,14 @@ struct Gff3 : cursiv::GrammarSpec {
              many(ref<EOL> |
                   (append<&ast::Fasta::leadingComments>(ref<FASTA_COMMENT>) +
                    ref<LineEnd>)) +
-             many(ref<EOL> |
-                  append<&ast::Fasta::sequences>(ref<Sequence>))) |
+             many(ref<EOL> | append<&ast::Fasta::sequences>(ref<Sequence>))) |
             some(append<&ast::Fasta::sequences>(ref<Sequence>)))> {};
   struct Doc : rule<create<ast::Document>(
-                       many(ref<EOL> | append<&ast::Document::lines>(
-                                           ref<DataLine> | ref<CommentLine>)) +
-                       option(assign<&ast::Document::fasta>(ref<Fasta>)))> {
-  };
+                   many(ref<EOL> | append<&ast::Document::lines>(
+                                       ref<DataLine> | ref<CommentLine>)) +
+                   option(assign<&ast::Document::fasta>(ref<Fasta>)))> {};
 
   using entry = Doc;
 };
 
-} // namespace gff3
+}  // namespace gff3

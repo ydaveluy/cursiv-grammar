@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "muddb/CoreServices.hpp"
-#include "muddb/validation/MuddbValidator.hpp"
 #include "muddb/generated/Muddb/Module.hpp"
+#include "muddb/validation/MuddbValidator.hpp"
 
 namespace muddb {
 

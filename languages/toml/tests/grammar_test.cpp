@@ -5,8 +5,8 @@
 // document's values are also read back, so a converter that silently drops
 // or mis-converts a value would still fail this test.
 
-#include <cstdio>
 #include <cstdint>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -33,13 +33,17 @@ int fail(const fs::path& file, const char* what) {
 
 const ast::KeyValue* find(const ast::Table& table, std::string_view key) {
   for (const ast::KeyValue* const kv : table.entries)
-    if (kv != nullptr && kv->key != nullptr && kv->key->parts.size() == 1 && kv->key->parts[0] == key) return kv;
+    if (kv != nullptr && kv->key != nullptr && kv->key->parts.size() == 1 &&
+        kv->key->parts[0] == key)
+      return kv;
   return nullptr;
 }
 
 const ast::Table* find(const ast::Document& doc, std::string_view key) {
   for (const ast::Table* const t : doc.tables)
-    if (t != nullptr && t->key != nullptr && t->key->parts.size() == 1 && t->key->parts[0] == key) return t;
+    if (t != nullptr && t->key != nullptr && t->key->parts.size() == 1 &&
+        t->key->parts[0] == key)
+      return t;
   return nullptr;
 }
 
@@ -54,8 +58,7 @@ int check_test_toml_values(const fs::path& path,
   const ast::Table* const root = doc.tables.empty() ? nullptr : doc.tables[0];
   if (root == nullptr) return fail(path, "no root table");
   const ast::KeyValue* const title = find(*root, "title");
-  if (title == nullptr ||
-      std::get<std::string>(title->value) != "TOML Example")
+  if (title == nullptr || std::get<std::string>(title->value) != "TOML Example")
     return fail(path, "title did not read back");
 
   const ast::Table* const owner = find(doc, "owner");
@@ -97,8 +100,7 @@ int check_extra_toml_values(const fs::path& path,
   const ast::Table* const numbers = find(doc, "numbers");
   if (numbers == nullptr) return fail(path, "no [numbers] table");
   const ast::KeyValue* const hex1 = find(*numbers, "hex1");
-  if (hex1 == nullptr ||
-      std::get<std::int64_t>(hex1->value) != 0xDEADBEEF)
+  if (hex1 == nullptr || std::get<std::int64_t>(hex1->value) != 0xDEADBEEF)
     return fail(path, "numbers.hex1 did not read back");
   const ast::KeyValue* const oct2 = find(*numbers, "oct2");
   if (oct2 == nullptr || std::get<std::int64_t>(oct2->value) != 0755)
@@ -130,13 +132,14 @@ int check_extra_toml_values(const fs::path& path,
 
 int main() {
   if (!audit_regressions::run() || !value_regressions::run()) return 1;
-  const auto language = cursiv::createLanguage<
-      toml::TomlCoreServices, toml::TomlSharedCoreServices,
-      toml::install_core_module>();
+  const auto language = cursiv::createLanguage<toml::TomlCoreServices,
+                                               toml::TomlSharedCoreServices,
+                                               toml::install_core_module>();
 
   int failures = 0;
   int count = 0;
-  for (const char* const dir : {CURSIV_EXAMPLE_DIR "/example", CURSIV_TEST_DIR}) {
+  for (const char* const dir :
+       {CURSIV_EXAMPLE_DIR "/example", CURSIV_TEST_DIR}) {
     for (const fs::directory_entry& entry : fs::directory_iterator(dir)) {
       if (!entry.is_regular_file() || entry.path().extension() != ".toml")
         continue;
@@ -151,7 +154,8 @@ int main() {
       const std::string text((std::istreambuf_iterator<char>(file)),
                              std::istreambuf_iterator<char>());
 
-      const cursiv::ParseResult result = language.language.parser->parse(text);
+      const cursiv::ParseResult result =
+          language.language.parser->parse(text, cursiv::kNoCancel);
       if (result.cst().recovered()) {
         failures += fail(path, "the document does not parse clean");
         continue;
@@ -161,7 +165,8 @@ int main() {
         continue;
       }
       const cursiv::AstNode* const root = result.value;
-      if (root == nullptr || root->type != &cursiv::kAstTypeTag<ast::Document>) {
+      if (root == nullptr ||
+          root->type != &cursiv::kAstTypeTag<ast::Document>) {
         failures += fail(path, "the parse built no Document");
         continue;
       }

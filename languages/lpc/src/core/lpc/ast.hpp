@@ -121,8 +121,13 @@ struct TemplatePart : cursiv::Extends<cursiv::AstNode> {
   string_view text;
   Expr* expression;
 };
-struct TemplateString : cursiv::Extends<Expr> { vector<TemplatePart*> parts; };
-struct StringConcat : cursiv::Extends<Expr> { Expr* left; Expr* right; };
+struct TemplateString : cursiv::Extends<Expr> {
+  vector<TemplatePart*> parts;
+};
+struct StringConcat : cursiv::Extends<Expr> {
+  Expr* left;
+  Expr* right;
+};
 
 struct ParamRefExpr : cursiv::Extends<Expr> {  // `$1`, `$2`...
   string_view text;
@@ -192,9 +197,9 @@ struct SliceExpr : cursiv::Extends<Expr> {
   boolean lowFromEnd;
   Expr* low;
   boolean highFromEnd;
-  boolean exclusive; // legacy alias for highFromEnd, not an exclusive bound
+  boolean exclusive;  // legacy alias for highFromEnd, not an exclusive bound
   // Source `<` marks a reverse index from the end.
-  Expr* high;         // null: open-ended (`a[lo..]`)
+  Expr* high;  // null: open-ended (`a[lo..]`)
 };
 
 struct PrefixExpr : cursiv::Extends<Expr> {
@@ -261,7 +266,9 @@ struct CatchExpr : cursiv::Extends<Expr> {
   std::variant<CompoundStmt*, Expr*> body;
 };
 
-struct AcatchExpr : cursiv::Extends<Expr> { std::variant<CompoundStmt*, Expr*> body; };
+struct AcatchExpr : cursiv::Extends<Expr> {
+  std::variant<CompoundStmt*, Expr*> body;
+};
 
 struct TimeExpr : cursiv::Extends<Expr> {
   std::variant<CompoundStmt*, Expr*> body;
@@ -309,10 +316,10 @@ struct DoWhileStmt : cursiv::Extends<Stmt> {
 };
 
 struct ForStmt : cursiv::Extends<Stmt> {
-  Expr* initExpr;        // the plain-expression form of the init clause
-  Param* initVar;        // ...or a typed declarator
+  Expr* initExpr;  // the plain-expression form of the init clause
+  Param* initVar;  // ...or a typed declarator
   string_view initVarOp;
-  Expr* initVarValue;    // its mandatory initialiser, paired with initVar
+  Expr* initVarValue;  // its mandatory initialiser, paired with initVar
   Expr* cond;
   Expr* step;
   Stmt* body;

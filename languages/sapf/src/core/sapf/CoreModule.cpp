@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "sapf/CoreServices.hpp"
-#include "sapf/validation/SapfValidator.hpp"
 #include "sapf/generated/Sapf/Module.hpp"
+#include "sapf/validation/SapfValidator.hpp"
 
 namespace sapf {
 

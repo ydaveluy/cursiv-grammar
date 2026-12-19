@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "argus/CoreServices.hpp"
-#include "argus/validation/ArgusValidator.hpp"
 #include "argus/generated/Argus/Module.hpp"
+#include "argus/validation/ArgusValidator.hpp"
 
 namespace argus {
 

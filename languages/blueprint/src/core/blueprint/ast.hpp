@@ -13,8 +13,8 @@ struct Select;
 struct ListValue;
 struct MapValue;
 
-using Val = std::variant<bool, IntegerLit *, StringLit *, Variable *, Select *,
-                         ListValue *, MapValue *>;
+using Val = std::variant<bool, IntegerLit*, StringLit*, Variable*, Select*,
+                         ListValue*, MapValue*>;
 
 // A chain of values joined by `+` is a flat list of terms, not a
 // right-recursive tree.
@@ -35,25 +35,25 @@ struct Variable : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct ListValue : cursiv::Extends<cursiv::AstNode> {
-  vector<Expr *> items;
+  vector<Expr*> items;
   bool trailingComma = false;
 };
 
 // One entry of a propertyList -- shared by a module's body and a mapValue.
 struct Property : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  Expr *value = nullptr;
+  Expr* value = nullptr;
   bool equals = false;
 };
 
 struct MapValue : cursiv::Extends<cursiv::AstNode> {
-  vector<Property *> properties;
+  vector<Property*> properties;
   bool trailingComma = false;
 };
 
 struct Condition : cursiv::Extends<cursiv::AstNode> {
   string_view function;
-  vector<StringLit *> args;
+  vector<StringLit*> args;
   bool trailingComma = false;
 };
 
@@ -64,41 +64,41 @@ struct AnyPattern : cursiv::Extends<cursiv::AstNode> {
 
 struct DefaultPattern : cursiv::Extends<cursiv::AstNode> {};
 
-using Pattern = std::variant<AnyPattern *, DefaultPattern *, bool, IntegerLit *,
-                             StringLit *>;
+using Pattern =
+    std::variant<AnyPattern*, DefaultPattern*, bool, IntegerLit*, StringLit*>;
 
 // `value` is null on the `unset` branch: absence already fits the pointer.
 struct SelectCase : cursiv::Extends<cursiv::AstNode> {
   vector<Pattern> patterns;
   bool tuple = false;
   bool comma = false;
-  Expr *value = nullptr;
+  Expr* value = nullptr;
 };
 
 struct Select : cursiv::Extends<cursiv::AstNode> {
-  vector<Condition *> conditions;
+  vector<Condition*> conditions;
   bool tuple = false;
-  vector<SelectCase *> cases;
+  vector<SelectCase*> cases;
 };
 
 struct Assignment : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  bool append = false; // `+=` instead of `=`
-  Expr *value = nullptr;
+  bool append = false;  // `+=` instead of `=`
+  Expr* value = nullptr;
 };
 
 struct Module : cursiv::Extends<cursiv::AstNode> {
   string_view type;
-  vector<Property *> properties;
+  vector<Property*> properties;
   bool parenthesized = false;
   bool trailingComma = false;
 };
 
-using Definition = std::variant<Assignment *, Module *>;
+using Definition = std::variant<Assignment*, Module*>;
 
 struct Document : cursiv::Extends<cursiv::AstNode> {
   vector<Definition> definitions;
   bool bom = false;
 };
 
-} // namespace blueprint::ast
+}  // namespace blueprint::ast

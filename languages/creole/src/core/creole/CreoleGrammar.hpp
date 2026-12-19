@@ -23,8 +23,7 @@ inline constexpr auto count_marks = [](std::string_view t) -> std::int32_t {
 // A heading's text without the `=`s and blanks closing it.
 inline constexpr auto heading_text = [](std::string_view t) {
   auto e = t.size();
-  while (e > 0 && (t[e - 1] == '=' || t[e - 1] == ' ' || t[e - 1] == '\t'))
-    --e;
+  while (e > 0 && (t[e - 1] == '=' || t[e - 1] == ' ' || t[e - 1] == '\t')) --e;
   return t.substr(0, e);
 };
 
@@ -72,42 +71,39 @@ struct Creole : cursiv::GrammarSpec {
   // Four hyphens alone on their line, read with its line break or the end of
   // the text.
   struct HLINE
-      : terminal<blanks + lit<"----", !cr<"-">> + blanks +
-                 (line_break | eof)> {};
+      : terminal<blanks + lit<"----", !cr<"-">> + blanks + (line_break | eof)> {
+  };
   // A closer occupies its whole line. Reading complete body lines also
   // admits an empty block, without mistaking }}}suffix for a closer.
-  static constexpr auto pre_close =
-      lit<"}}}"> + blanks + &(line_break | eof);
+  static constexpr auto pre_close = lit<"}}}"> + blanks + &(line_break | eof);
   struct PREFORMATTED
       : terminal<as<trim_block>(
             lit<"{{{"> + blanks + line_break +
-            many(!pre_close + many(cr<R"(^\r\n)">) + line_break) +
-            pre_close)> {};
+            many(!pre_close + many(cr<R"(^\r\n)">) + line_break) + pre_close)> {
+  };
 
   // A `//` right after `http:`, `https:` or `ftp:` is a free URL's, never
   // italics; punctuation ending one is the sentence's.
   static constexpr auto url =
-      (lit<"http://"> | lit<"https://"> | lit<"ftp://">) +
-      option(many(cr<R"(^ \t\r\n|[]{}*"'<>)">) +
-             cr<R"(^ \t\r\n|[]{}*"'<>,.?!:;)">);
+      (lit<"http://"> | lit<"https://"> |
+       lit<"ftp://">)+option(many(cr<R"(^ \t\r\n|[]{}*"'<>)">) +
+                             cr<R"(^ \t\r\n|[]{}*"'<>,.?!:;)">);
   struct URL : terminal<url> {};
   // The tilde escapes the byte after it, or the URL it stands in front of.
   struct ESC : terminal<lit<"~"> + (url | cr<R"(^ \t\r\n)">)> {};
   // Inline nowiki ends on the last three of a run of closing braces.
-  struct NOWIKI
-      : terminal<as<trim_nowiki>(
-            through(lit<"{{{", !(blanks + line_break)>, lit<"}}}">) + many(lit<"}">))> {
-  };
+  struct NOWIKI : terminal<as<trim_nowiki>(
+                      through(lit<"{{{", !(blanks + line_break)>, lit<"}}}">) +
+                      many(lit<"}">))> {};
 
   struct WORD : terminal<some(cr<R"(A-Za-z0-9\u{80}-\u{10FFFF})">)> {};
   struct OTHER
       : terminal<some(cr<R"(^A-Za-z0-9\u{80}-\u{10FFFF}*/[]{}|\\~=#\r\n)">)> {};
   // A markup byte that opens nothing on its own.
   struct LONE
-      : terminal<lit<"/", !cr<"/">> | lit<"[", !cr<"[">> |
-                 lit<"]", !cr<"]">> | lit<"{", !cr<"{">> |
-                 lit<"}", !cr<"}">> | lit<"\\", !cr<R"(\\)">> |
-                 lit<"~", !cr<R"(^ \t\r\n)">>> {};
+      : terminal<lit<"/", !cr<"/">> | lit<"[", !cr<"[">> | lit<"]", !cr<"]">> |
+                 lit<"{", !cr<"{">> | lit<"}", !cr<"}">> |
+                 lit<"\\", !cr<R"(\\)">> | lit<"~", !cr<R"(^ \t\r\n)">>> {};
   // ...and one a line opens a block with: text past a line's start only.
   struct MID : terminal<lit<"*", !cr<"*">> | lit<"="> | lit<"#">> {};
 
@@ -119,8 +115,7 @@ struct Creole : cursiv::GrammarSpec {
   static constexpr auto line_piece =
       ref<WORD> | ref<OTHER> | ref<LONE> | ref<ESC>;
   static constexpr auto cell_piece = line_piece | ref<MID>;
-  static constexpr auto any_piece =
-      cell_piece | lit<"|", !cr<"=">> | lit<"|=">;
+  static constexpr auto any_piece = cell_piece | lit<"|", !cr<"=">> | lit<"|=">;
   template <int X>
   static constexpr auto piece =
       std::conditional_t<X == kCell, decltype(cell_piece),
@@ -134,8 +129,7 @@ struct Creole : cursiv::GrammarSpec {
   template <int X>
   struct TextRule : rule<assign<&ast::Text::text>(ref<TextBody<X>>)> {};
   template <int X>
-  struct LineText
-      : rule<assign<&ast::Text::text>(ref<LineTextBody<X>>)> {};
+  struct LineText : rule<assign<&ast::Text::text>(ref<LineTextBody<X>>)> {};
 
   // A line break goes on within a paragraph or an item unless the next line
   // opens a block: a list item, a heading, a table row, a rule, a
@@ -143,21 +137,18 @@ struct Creole : cursiv::GrammarSpec {
   // read there only for the guard to refuse.
   static constexpr auto leadingBlanks = many(cr<R"( \t)">);
   static constexpr auto opens_other_block =
-      (leadingBlanks + (lit<"="> | lit<"|">)) |
-      ref<HLINE> |
+      (leadingBlanks + (lit<"="> | lit<"|">)) | ref<HLINE> |
       lit<"{{{", !cr<R"(^ \t\r\n)">>;
   static constexpr auto opens_block =
       opens_other_block | (leadingBlanks + (lit<"*", !cr<"*">> | lit<"#">));
   static constexpr auto block_mark =
       ref<HEAD_MARK> | ref<ITEM_MARK> | ref<HASH_MARK> | ref<ROW_PIPE> |
       ref<ROW_HEAD> | ref<HLINE> | ref<PREFORMATTED>;
-  struct ParaBreak
-      : rule<assign<&ast::Text::text>(ref<EOL>) + !(opens_block | eof) +
-             option(block_mark)> {};
-  struct ItemBreak
-      : rule<assign<&ast::Text::text>(ref<EOL>) +
-             !(opens_block | (leadingBlanks + lit<"**">) | eof) +
-             option(block_mark | ref<SUBITEM_MARK>)> {};
+  struct ParaBreak : rule<assign<&ast::Text::text>(ref<EOL>) +
+                          !(opens_block | eof) + option(block_mark)> {};
+  struct ItemBreak : rule<assign<&ast::Text::text>(ref<EOL>) +
+                          !(opens_block | (leadingBlanks + lit<"**">) | eof) +
+                          option(block_mark | ref<SUBITEM_MARK>)> {};
 
   struct Href;
   struct Image;
@@ -177,35 +168,32 @@ struct Creole : cursiv::GrammarSpec {
   template <int X>
   struct InnerOpenItalics;
 
-  static constexpr auto plain_marks = ref<Href> | ref<Image> |
-                                      ref<Nowiki> | ref<LineBreak> |
-                                      ref<Url>;
+  static constexpr auto plain_marks =
+      ref<Href> | ref<Image> | ref<Nowiki> | ref<LineBreak> | ref<Url>;
   template <int X>
   static constexpr auto closed_marks =
       ref<Bold<X>> | ref<Italics<X>> | plain_marks;
   template <int X>
-  static constexpr auto open_marks =
-      ref<OpenBold<X>> | ref<OpenItalics<X>>;
+  static constexpr auto open_marks = ref<OpenBold<X>> | ref<OpenItalics<X>>;
 
   // Inline content, two texts never side by side: markup, then the text
   // after it; a line break, then the text opening the next line.
   template <auto M, int X, class Closed>
   static constexpr auto flow_body = std::conditional_t<
       X == kPara || X == kItem,
-      decltype(many((append<M>(Closed{}) +
-                     option(append<M>(ref<TextRule<X>>))) |
-                    (append<M>(std::conditional_t<X == kItem,
-                                                  decltype(ref<ItemBreak>),
-                                                  decltype(ref<ParaBreak>)>{}) +
-                     option(append<M>(ref<LineText<X>>))))),
+      decltype(many(
+          (append<M>(Closed{}) + option(append<M>(ref<TextRule<X>>))) |
+          (append<M>(std::conditional_t<X == kItem, decltype(ref<ItemBreak>),
+                                        decltype(ref<ParaBreak>)>{}) +
+           option(append<M>(ref<LineText<X>>))))),
       decltype(many(append<M>(Closed{}) +
                     option(append<M>(ref<TextRule<X>>))))>{};
   // A bold or an italics left open runs to the end of the content holding
   // it, so it comes last; one opened inside another holds no other.
   template <auto M, int X, class Closed, class Open>
-  static constexpr auto flow = option(append<M>(ref<TextRule<X>>)) +
-                               flow_body<M, X, Closed> +
-                               option(append<M>(Open{}));
+  static constexpr auto flow =
+      option(append<M>(ref<TextRule<X>>)) + flow_body<M, X, Closed> +
+      option(append<M>(Open{}));
   template <auto M, int X, class Closed>
   static constexpr auto inner_flow =
       option(append<M>(ref<TextRule<X>>)) + flow_body<M, X, Closed>;
@@ -217,11 +205,10 @@ struct Creole : cursiv::GrammarSpec {
   template <int X>
   static constexpr auto italics_marks = ref<Bold<X>> | plain_marks;
   template <int X>
-  struct Bold
-      : rule<lit<"**"> +
-             flow<&ast::Bold::content, X, decltype(bold_marks<X>),
-                  decltype(ref<InnerOpenItalics<X>>)> +
-             lit<"**">> {};
+  struct Bold : rule<lit<"**"> +
+                     flow<&ast::Bold::content, X, decltype(bold_marks<X>),
+                          decltype(ref<InnerOpenItalics<X>>)> +
+                     lit<"**">> {};
   template <int X>
   struct OpenBold
       : rule<lit<"**"> + flow<&ast::Bold::content, X, decltype(bold_marks<X>),
@@ -251,23 +238,19 @@ struct Creole : cursiv::GrammarSpec {
       : rule<some(ref<WORD> | ref<OTHER> | ref<LONE> | ref<MID> | ref<ESC> |
                   ref<URL> | lit<"//"> | lit<"**"> | lit<"\\\\">)> {};
   struct Target : rule<assign<&ast::Text::text>(ref<TargetBody>)> {};
-  struct AltBody
-      : rule<some(ref<WORD> | ref<OTHER> | ref<LONE> | ref<MID> | ref<ESC> |
-                  ref<URL> | lit<"//"> | lit<"**"> | lit<"\\\\"> |
-                  lit<"|", !cr<"=">> | lit<"|=">)> {};
+  struct AltBody : rule<some(ref<WORD> | ref<OTHER> | ref<LONE> | ref<MID> |
+                             ref<ESC> | ref<URL> | lit<"//"> | lit<"**"> |
+                             lit<"\\\\"> | lit<"|", !cr<"=">> | lit<"|=">)> {};
   struct Alt : rule<assign<&ast::Text::text>(ref<AltBody>)> {};
 
-  struct Href
-      : rule<lit<"[["> + assign<&ast::Href::target>(ref<Target>) +
-             option(lit<"|"> +
-                    flow<&ast::Href::label, kLabel,
-                         decltype(closed_marks<kLabel>),
-                         decltype(open_marks<kLabel>)>) +
-             lit<"]]">> {};
-  struct Image
-      : rule<lit<"{{"> + assign<&ast::Image::target>(ref<Target>) +
-             option(lit<"|"> + assign<&ast::Image::alt>(ref<Alt>)) +
-             lit<"}}">> {};
+  struct Href : rule<lit<"[["> + assign<&ast::Href::target>(ref<Target>) +
+                     option(lit<"|"> + flow<&ast::Href::label, kLabel,
+                                            decltype(closed_marks<kLabel>),
+                                            decltype(open_marks<kLabel>)>) +
+                     lit<"]]">> {};
+  struct Image : rule<lit<"{{"> + assign<&ast::Image::target>(ref<Target>) +
+                      option(lit<"|"> + assign<&ast::Image::alt>(ref<Alt>)) +
+                      lit<"}}">> {};
   struct UrlText : rule<assign<&ast::Text::text>(ref<URL>)> {};
   struct Url : rule<assign<&ast::Href::target>(ref<UrlText>)> {};
   struct Nowiki : rule<assign<&ast::Nowiki::text>(ref<NOWIKI>)> {};
@@ -283,8 +266,7 @@ struct Creole : cursiv::GrammarSpec {
        flow_body<M, X, decltype(closed_marks<X>)> +
        option(append<M>(open_marks<X>))) |
       append<M>(open_marks<X>);
-  struct Paragraph
-      : rule<line_flow<&ast::Paragraph::content, kPara>> {};
+  struct Paragraph : rule<line_flow<&ast::Paragraph::content, kPara>> {};
 
   // Its text unparsed.
   struct HeadingTextRule : rule<assign<&ast::Text::text>(ref<HEAD_TEXT>)> {};
@@ -296,36 +278,30 @@ struct Creole : cursiv::GrammarSpec {
   static constexpr auto item_text =
       flow<M, kItem, decltype(closed_marks<kItem>),
            decltype(open_marks<kItem>)>;
-  struct BulletItem
-      : rule<assign<&ast::BulletItem::level>(ref<ITEM_MARK>) +
-             item_text<&ast::BulletItem::content>> {};
-  struct SubItem
-      : rule<assign<&ast::BulletItem::level>(ref<SUBITEM_MARK>) +
-             item_text<&ast::BulletItem::content>> {};
-  struct NumberedItem
-      : rule<assign<&ast::NumberedItem::level>(ref<HASH_MARK>) +
-             item_text<&ast::NumberedItem::content>> {};
+  struct BulletItem : rule<assign<&ast::BulletItem::level>(ref<ITEM_MARK>) +
+                           item_text<&ast::BulletItem::content>> {};
+  struct SubItem : rule<assign<&ast::BulletItem::level>(ref<SUBITEM_MARK>) +
+                        item_text<&ast::BulletItem::content>> {};
+  struct NumberedItem : rule<assign<&ast::NumberedItem::level>(ref<HASH_MARK>) +
+                             item_text<&ast::NumberedItem::content>> {};
 
   static constexpr auto cell_text =
       flow<&ast::TableCell::content, kCell, decltype(closed_marks<kCell>),
            decltype(open_marks<kCell>)>;
   struct FirstCell
-      : rule<(ref<ROW_PIPE> | flag<&ast::TableCell::header>(
-                                  ref<ROW_HEAD>)) +
+      : rule<(ref<ROW_PIPE> | flag<&ast::TableCell::header>(ref<ROW_HEAD>)) +
              cell_text> {};
-  struct TableCell
-      : rule<((lit<"|", !cr<"=">> + !eof) |
-              flag<&ast::TableCell::header>(lit<"|=">)) +
-             cell_text> {};
+  struct TableCell : rule<((lit<"|", !cr<"=">> + !eof) |
+                           flag<&ast::TableCell::header>(lit<"|=">)) +
+                          cell_text> {};
   // The ending pipe is optional, and with it the row reads its line break --
   // or ends the text, where a pipe opens no cell.
-  struct TableRow
-      : rule<append<&ast::TableRow::cells>(ref<FirstCell>) +
-             many(append<&ast::TableRow::cells>(ref<TableCell>))> {};
-  struct EndedRow
-      : rule<append<&ast::TableRow::cells>(ref<FirstCell>) +
-             many(append<&ast::TableRow::cells>(ref<TableCell>)) +
-             (ref<PIPE_END> | (lit<"|", !cr<"=">> + eof))> {};
+  struct TableRow : rule<append<&ast::TableRow::cells>(ref<FirstCell>) +
+                         many(append<&ast::TableRow::cells>(ref<TableCell>))> {
+  };
+  struct EndedRow : rule<append<&ast::TableRow::cells>(ref<FirstCell>) +
+                         many(append<&ast::TableRow::cells>(ref<TableCell>)) +
+                         (ref<PIPE_END> | (lit<"|", !cr<"=">> + eof))> {};
 
   struct Hline : rule<create<ast::Hline> + ref<HLINE>> {};
   struct Preformatted
@@ -333,12 +309,9 @@ struct Creole : cursiv::GrammarSpec {
 
   // A list: its items one per line, a deeper `**` item only after another.
   static constexpr auto list =
-      append<&ast::Document::blocks>(ref<BulletItem> |
-                                     ref<NumberedItem>) +
-      many(ref<EOL> +
-           append<&ast::Document::blocks>(ref<BulletItem> |
-                                          ref<SubItem> |
-                                          ref<NumberedItem>));
+      append<&ast::Document::blocks>(ref<BulletItem> | ref<NumberedItem>) +
+      many(ref<EOL> + append<&ast::Document::blocks>(
+                          ref<BulletItem> | ref<SubItem> | ref<NumberedItem>));
 
   // A paragraph or a list ends on blank lines, or on a line opening a block;
   // a block whose last token read its line break needs nothing more. A
@@ -355,13 +328,11 @@ struct Creole : cursiv::GrammarSpec {
       (append<&ast::Document::blocks>(ref<EndedRow> | ref<Hline>) +
        option(ref<BLANK_LINES>));
   static constexpr auto last =
-      list | append<&ast::Document::blocks>(
-                 ref<Paragraph> | ref<Title> | ref<TableRow> |
-                 ref<Preformatted>);
+      list | append<&ast::Document::blocks>(ref<Paragraph> | ref<Title> |
+                                            ref<TableRow> | ref<Preformatted>);
 
-  struct Doc
-      : rule<create<ast::Document> + option(ref<BLANK_LINES>) + many(unit) +
-             option(last)> {};
+  struct Doc : rule<create<ast::Document> + option(ref<BLANK_LINES>) +
+                    many(unit) + option(last)> {};
 
   using entry = Doc;
 };

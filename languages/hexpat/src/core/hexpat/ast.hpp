@@ -134,7 +134,7 @@ struct TypeParam : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct AttrItem : cursiv::Extends<cursiv::AstNode> {
-  TypeRef* type;   // set for the call-shaped form, name(...)
+  TypeRef* type;  // set for the call-shaped form, name(...)
   vector<Expr*> args;
   string_view name;  // set for the bare-identifier form
 };

@@ -2,8 +2,8 @@
 // coverage document both parse clean, a few real field values read back,
 // and a malformed invariant carries a diagnostic.
 
-#include <filesystem>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -13,9 +13,9 @@
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
+#include "native_regressions.hpp"
 #include "ocl/CoreServices.hpp"
 #include "ocl/ast.hpp"
-#include "native_regressions.hpp"
 #include "tuple_cases.hpp"
 
 namespace {
@@ -35,32 +35,31 @@ std::string read(const char* path) {
 
 template <class T>
 const T* as(const cursiv::AstNode* node) {
-  if (node == nullptr || node->type != &cursiv::kAstTypeTag<T>)
-    return nullptr;
+  if (node == nullptr || node->type != &cursiv::kAstTypeTag<T>) return nullptr;
   return static_cast<const T*>(node);
 }
 
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      ocl::OclCoreServices, ocl::OclSharedCoreServices,
-      ocl::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<ocl::OclCoreServices, ocl::OclSharedCoreServices,
+                             ocl::install_core_module>();
   const cursiv::Parser& parser = *language.language.parser;
   // Inputs found by fuzzing that once broke the parser.
   for (const auto& file :
        std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
-    cursiv::test::expectValidTree(
-        parser,
-        cursiv::test::readFile(file.path().string()),
-        file.path().filename().string());
-  if (!ocl_tuple_cases::run(language.language)) return fail("tuple syntax/AST/validation");
+    cursiv::test::expectValidTree(parser,
+                                  cursiv::test::readFile(file.path().string()),
+                                  file.path().filename().string());
+  if (!ocl_tuple_cases::run(language.language))
+    return fail("tuple syntax/AST/validation");
   if (!ocl_native_regressions(parser)) return fail("native OCL regression");
 
   // contextExamples.ocl: the upstream corpus, 30 context specifications.
   {
     const std::string text = read(CURSIV_EXAMPLE_SAMPLE);
-    const cursiv::ParseResult result = parser.parse(text);
+    const cursiv::ParseResult result = parser.parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail("contextExamples.ocl does not parse");
     if (!result.diagnostics.empty())
@@ -77,27 +76,31 @@ int main() {
       return fail("contextExamples.ocl: an unnamed invariant kept a name");
     const auto* exists = as<ast::Call>(first->body);
     if (exists == nullptr || !exists->arrow || exists->name != "exists")
-      return fail("contextExamples.ocl: the top-level ->exists did not read back");
+      return fail(
+          "contextExamples.ocl: the top-level ->exists did not read back");
 
     const auto* derived = as<ast::DerivedAttribute>(model->specs[4]);
     if (derived == nullptr ||
         derived->qualifiedName != "MyClass::derivedAttribute")
-      return fail("contextExamples.ocl: the derived attribute name did not read back");
+      return fail(
+          "contextExamples.ocl: the derived attribute name did not read back");
     const auto* namedType = as<ast::NamedType>(derived->type);
     if (namedType == nullptr || namedType->name != "Integer")
-      return fail("contextExamples.ocl: the derived attribute type did not read back");
+      return fail(
+          "contextExamples.ocl: the derived attribute type did not read back");
     if (derived->init != nullptr)
       return fail("contextExamples.ocl: an absent init: was not null");
     const auto* sum = as<ast::BinaryExpr>(derived->derive);
     if (sum == nullptr || sum->op != "+")
-      return fail("contextExamples.ocl: the derive: expression did not read back");
+      return fail(
+          "contextExamples.ocl: the derive: expression did not read back");
   }
 
   // constructs.ocl: this port's own corpus -- one of each construct not
   // reached by the upstream examples.
   {
     const std::string text = read(CURSIV_TEST_DIR "/constructs.ocl");
-    const cursiv::ParseResult result = parser.parse(text);
+    const cursiv::ParseResult result = parser.parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) return fail("constructs.ocl does not parse");
     if (!result.diagnostics.empty())
       return fail("constructs.ocl carries a diagnostic");
@@ -110,7 +113,8 @@ int main() {
       return fail("constructs.ocl: the named invariant did not read back");
 
     const auto* wheel = as<ast::DerivedAttribute>(model->specs[1]);
-    if (wheel == nullptr) return fail("constructs.ocl: wheelCount is not a derived attribute");
+    if (wheel == nullptr)
+      return fail("constructs.ocl: wheelCount is not a derived attribute");
     const auto* zero = as<ast::IntLit>(wheel->init);
     if (zero == nullptr || zero->value != 0)
       return fail("constructs.ocl: the init: literal did not read back");
@@ -143,12 +147,13 @@ int main() {
     const auto* literals = as<ast::Invariant>(model->specs[16]);
     const auto* bothChecks =
         literals != nullptr ? as<ast::BinaryExpr>(literals->body) : nullptr;
-    const auto* stringsEq =
-        bothChecks != nullptr ? as<ast::BinaryExpr>(bothChecks->right)
-                               : nullptr;
+    const auto* stringsEq = bothChecks != nullptr
+                                ? as<ast::BinaryExpr>(bothChecks->right)
+                                : nullptr;
     const auto* escaped =
         stringsEq != nullptr ? as<ast::StringLit>(stringsEq->left) : nullptr;
-    if (escaped == nullptr || escaped->value.find('\n') == std::string_view::npos)
+    if (escaped == nullptr ||
+        escaped->value.find('\n') == std::string_view::npos)
       return fail("constructs.ocl: the \\n escape did not decode");
 
     // (x mod 2) = 0 and ... and x <: y -- five 'and'-level terms, so the
@@ -166,7 +171,7 @@ int main() {
   // equality, and `and`/`or`/`xor`/`implies` are four levels, not one.
   {
     const std::string text = "context D inv: true = 1 < 2";
-    const cursiv::ParseResult result = parser.parse(text);
+    const cursiv::ParseResult result = parser.parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty())
       return fail("precedence/relational: does not parse clean");
     const auto* model = as<ast::Model>(result.value);
@@ -181,7 +186,7 @@ int main() {
   }
   {
     const std::string text = "context D inv: 1 = 1 or 2 = 2 and 3 = 3";
-    const cursiv::ParseResult result = parser.parse(text);
+    const cursiv::ParseResult result = parser.parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty())
       return fail("precedence/and-or: does not parse clean");
     const auto* model = as<ast::Model>(result.value);
@@ -193,13 +198,14 @@ int main() {
       return fail("precedence/and-or: outer operator is not 'or'");
     const auto* andExpr = as<ast::BinaryExpr>(orExpr->right);
     if (andExpr == nullptr || andExpr->op != "and")
-      return fail("precedence/and-or: 'or' did not close over 'and' on its right");
+      return fail(
+          "precedence/and-or: 'or' did not close over 'and' on its right");
   }
 
   // invalid.ocl: `context ID inv` with no ':' must carry a diagnostic.
   {
     const std::string text = read(CURSIV_TEST_DIR "/invalid.ocl");
-    const cursiv::ParseResult result = parser.parse(text);
+    const cursiv::ParseResult result = parser.parse(text, cursiv::kNoCancel);
     if (result.diagnostics.empty())
       return fail("invalid.ocl: the missing ':' was accepted");
   }

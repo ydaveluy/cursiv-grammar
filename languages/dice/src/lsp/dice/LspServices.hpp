@@ -9,7 +9,7 @@
 namespace dice {
 
 struct DiceSharedServices : DiceSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct DiceServices final
     : cursiv::LspServicesFor<DiceCoreServices, DiceSharedServices> {

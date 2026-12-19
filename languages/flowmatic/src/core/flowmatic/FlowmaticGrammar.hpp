@@ -31,14 +31,12 @@ struct Flowmatic : cursiv::GrammarSpec {
   struct LESS : terminal<as<ast::Cond::less>(ikw<"LESS">)> {};
   struct Add : terminal<as<ast::ArithmeticOp::add>(ikw<"ADD">)> {};
 
-  struct FileBinding
-      : rule<create<ast::FileBinding>(
-            assign<&ast::FileBinding::filename>(ref<ID>) +
-            assign<&ast::FileBinding::fileletter>(ref<ID>))> {};
+  struct FileBinding : rule<create<ast::FileBinding>(
+                           assign<&ast::FileBinding::filename>(ref<ID>) +
+                           assign<&ast::FileBinding::fileletter>(ref<ID>))> {};
 
   struct HspStmt : rule<create<ast::HspStmt>(
-                           ikw<"HSP"> + assign<&ast::HspStmt::file>(ref<ID>))> {
-  };
+                       ikw<"HSP"> + assign<&ast::HspStmt::file>(ref<ID>))> {};
 
   struct OutputStmt
       : rule<create<ast::OutputStmt>(
@@ -70,18 +68,18 @@ struct Flowmatic : cursiv::GrammarSpec {
             ikw<"TRANSFER"> + assign<&ast::TransferStmt::from>(ref<ID>) +
             ikw<"TO"> + assign<&ast::TransferStmt::to>(ref<ID>))> {};
 
-  struct IfStmt
-      : rule<create<ast::IfStmt>(
-            ikw<"IF"> +
-            assign<&ast::IfStmt::cond>(ref<EQUAL> | ref<GREATER> | ref<LESS> |
-                                       as<ast::Cond::end_of_data>(ikw<"END"> + ikw<"OF"> + ikw<"DATA">)) +
-            go_to + ikw<"OPERATION"> +
-            assign<&ast::IfStmt::target>(ref<NUM>))> {};
+  struct IfStmt : rule<create<ast::IfStmt>(
+                      ikw<"IF"> +
+                      assign<&ast::IfStmt::cond>(
+                          ref<EQUAL> | ref<GREATER> | ref<LESS> |
+                          as<ast::Cond::end_of_data>(ikw<"END"> + ikw<"OF"> +
+                                                     ikw<"DATA">)) +
+                      go_to + ikw<"OPERATION"> +
+                      assign<&ast::IfStmt::target>(ref<NUM>))> {};
 
-  struct OtherwiseStmt
-      : rule<create<ast::OtherwiseStmt>(
-            ikw<"OTHERWISE"> + go_to + ikw<"OPERATION"> +
-            assign<&ast::OtherwiseStmt::target>(ref<NUM>))> {};
+  struct OtherwiseStmt : rule<create<ast::OtherwiseStmt>(
+                             ikw<"OTHERWISE"> + go_to + ikw<"OPERATION"> +
+                             assign<&ast::OtherwiseStmt::target>(ref<NUM>))> {};
 
   struct RewindStmt
       : rule<create<ast::RewindStmt>(
@@ -98,13 +96,12 @@ struct Flowmatic : cursiv::GrammarSpec {
             lit<")">)> {};
 
   struct Field : rule<create<ast::Value>(
-                         assign<&ast::Value::text>(ref<ID>) + lit<"("> +
-                         assign<&ast::Value::file>(ref<ID>) + lit<")">)> {};
+                     assign<&ast::Value::text>(ref<ID>) + lit<"("> +
+                     assign<&ast::Value::file>(ref<ID>) + lit<")">)> {};
 
   struct Value
       : rule<create<ast::Value>(
-            (flag<&ast::Value::quoted>(
-                 assign<&ast::Value::text>(ref<STRING>)) |
+            (flag<&ast::Value::quoted>(assign<&ast::Value::text>(ref<STRING>)) |
              assign<&ast::Value::text>(ref<DECIMAL> | ref<ID>)) +
             option(lit<"("> + assign<&ast::Value::file>(ref<ID>) + lit<")">))> {
   };
@@ -112,24 +109,22 @@ struct Flowmatic : cursiv::GrammarSpec {
   struct MoveStmt
       : rule<create<ast::MoveStmt>(
             ikw<"MOVE"> + assign<&ast::MoveStmt::source>(ref<Value>) +
-            ikw<"TO"> + assign<&ast::MoveStmt::destination>(ref<Field>))> {
-  };
+            ikw<"TO"> + assign<&ast::MoveStmt::destination>(ref<Field>))> {};
 
   struct ArithmeticStmt
       : rule<create<ast::ArithmeticStmt>(
             ((assign<&ast::ArithmeticStmt::op>(ref<Add>) +
-                 assign<&ast::ArithmeticStmt::left>(ref<Value>) +
-                 ikw<"TO">) |
-             (assign<&ast::ArithmeticStmt::op>(as<ast::ArithmeticOp::subtract>(ikw<"SUBTRACT">)) +
-                 assign<&ast::ArithmeticStmt::left>(ref<Value>) +
-                 ikw<"FROM">) |
-             (assign<&ast::ArithmeticStmt::op>(as<ast::ArithmeticOp::multiply>(ikw<"MULTIPLY">)) +
-                 assign<&ast::ArithmeticStmt::left>(ref<Value>) +
-                 ikw<"BY">) |
-             (assign<&ast::ArithmeticStmt::op>(as<ast::ArithmeticOp::divide>(ikw<"DIVIDE">)) +
-                 assign<&ast::ArithmeticStmt::left>(ref<Value>) +
-                 ikw<"BY">))+assign<&ast::ArithmeticStmt::
-                                       right>(ref<Value>) +
+              assign<&ast::ArithmeticStmt::left>(ref<Value>) + ikw<"TO">) |
+             (assign<&ast::ArithmeticStmt::op>(
+                  as<ast::ArithmeticOp::subtract>(ikw<"SUBTRACT">)) +
+              assign<&ast::ArithmeticStmt::left>(ref<Value>) + ikw<"FROM">) |
+             (assign<&ast::ArithmeticStmt::op>(
+                  as<ast::ArithmeticOp::multiply>(ikw<"MULTIPLY">)) +
+              assign<&ast::ArithmeticStmt::left>(ref<Value>) + ikw<"BY">) |
+             (assign<&ast::ArithmeticStmt::op>(
+                  as<ast::ArithmeticOp::divide>(ikw<"DIVIDE">)) +
+              assign<&ast::ArithmeticStmt::left>(ref<Value>) + ikw<"BY">)) +
+            assign<&ast::ArithmeticStmt::right>(ref<Value>) +
             option(ikw<"GIVING"> +
                    assign<&ast::ArithmeticStmt::result>(ref<Field>)))> {};
 
@@ -137,12 +132,12 @@ struct Flowmatic : cursiv::GrammarSpec {
       : rule<create<ast::PrintItemStmt>(
             ikw<"PRINT-ITEM"> + assign<&ast::PrintItemStmt::file>(ref<ID>))> {};
 
-  struct ExecuteStmt
-      : rule<create<ast::ExecuteStmt>(
-            ikw<"EXECUTE"> + ikw<"OPERATION"> +
-            assign<&ast::ExecuteStmt::first>(ref<NUM>) +
-            option(ikw<"THROUGH"> + ikw<"OPERATION"> +
-                   assign<&ast::ExecuteStmt::last>(ref<NUM>)))> {};
+  struct ExecuteStmt : rule<create<ast::ExecuteStmt>(
+                           ikw<"EXECUTE"> + ikw<"OPERATION"> +
+                           assign<&ast::ExecuteStmt::first>(ref<NUM>) +
+                           option(ikw<"THROUGH"> + ikw<"OPERATION"> +
+                                  assign<&ast::ExecuteStmt::last>(ref<NUM>)))> {
+  };
 
   struct SetStmt
       : rule<create<ast::SetStmt>(ikw<"SET"> + ikw<"OPERATION"> +
@@ -165,14 +160,12 @@ struct Flowmatic : cursiv::GrammarSpec {
                  append<&ast::CloseOutStmt::files>(ref<FILE_LETTER>)))> {};
 
   struct Statement
-      : rule<ref<HspStmt> | ref<OutputStmt> | ref<InputStmt> |
-             ref<JumpToStmt> | ref<ReadItemStmt> |
-             ref<WriteItemStmt> | ref<TransferStmt> | ref<IfStmt> |
-             ref<OtherwiseStmt> | ref<RewindStmt> | ref<StopStmt> |
-             ref<CompareStmt> | ref<MoveStmt> | ref<SetStmt> |
-             ref<TestStmt> | ref<CloseOutStmt> |
-             ref<ArithmeticStmt> | ref<PrintItemStmt> |
-             ref<ExecuteStmt>> {};
+      : rule<ref<HspStmt> | ref<OutputStmt> | ref<InputStmt> | ref<JumpToStmt> |
+             ref<ReadItemStmt> | ref<WriteItemStmt> | ref<TransferStmt> |
+             ref<IfStmt> | ref<OtherwiseStmt> | ref<RewindStmt> |
+             ref<StopStmt> | ref<CompareStmt> | ref<MoveStmt> | ref<SetStmt> |
+             ref<TestStmt> | ref<CloseOutStmt> | ref<ArithmeticStmt> |
+             ref<PrintItemStmt> | ref<ExecuteStmt>> {};
 
   // `label statement (';' statement)* '.'`, where `statement` itself is zero
   // or more leaves run together with no separator: flattened here into one
@@ -182,17 +175,16 @@ struct Flowmatic : cursiv::GrammarSpec {
 
   struct Line
       : rule<label +
-             many(append<&ast::Line::statements>(ref<Statement>) |
-                  lit<";">) +
+             many(append<&ast::Line::statements>(ref<Statement>) | lit<";">) +
              option(lit<".">)> {};
 
   struct Program : rule<create<ast::Program> +
-                            many(append<&ast::Program::lines>(ref<Line>)) +
-                            option(flag<&ast::Program::hasEnd>(ref<END>))> {};
+                        many(append<&ast::Program::lines>(ref<Line>)) +
+                        option(flag<&ast::Program::hasEnd>(ref<END>))> {};
 
   using entry = Program;
   using ignored = WS;
   using hidden = COMMENT;
 };
 
-} // namespace flowmatic
+}  // namespace flowmatic

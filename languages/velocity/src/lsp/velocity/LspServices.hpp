@@ -9,7 +9,7 @@
 namespace velocity {
 
 struct VelocitySharedServices : VelocitySharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                cursiv::SharedLspServices {};
 
 struct VelocityServices final
     : cursiv::LspServicesFor<VelocityCoreServices, VelocitySharedServices> {

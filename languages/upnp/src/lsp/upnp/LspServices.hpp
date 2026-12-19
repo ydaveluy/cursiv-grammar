@@ -9,7 +9,7 @@
 namespace upnp {
 
 struct UpnpSharedServices : UpnpSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct UpnpServices final
     : cursiv::LspServicesFor<UpnpCoreServices, UpnpSharedServices> {

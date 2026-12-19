@@ -208,24 +208,10 @@ void BisonValidator::checkDirective(const ast::Directive& n,
 void register_validation_checks(BisonCoreServices& services) {
   using V = BisonValidator;
   services.validator = std::make_unique<const V>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkAction>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkCodeProps>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkProduction>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkSymbol>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkToken>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkDeclaration>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkAlternative>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkMisc>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkDirective>(
-           *services.validator)});
+  services.validationRegistry
+      ->registerChecks<&V::checkAction, &V::checkCodeProps, &V::checkProduction,
+                       &V::checkSymbol, &V::checkToken, &V::checkDeclaration,
+                       &V::checkAlternative, &V::checkMisc, &V::checkDirective>(
+          *services.validator);
 }
 }  // namespace bison

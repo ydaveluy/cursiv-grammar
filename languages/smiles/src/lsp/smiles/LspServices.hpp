@@ -9,7 +9,7 @@
 namespace smiles {
 
 struct SmilesSharedServices : SmilesSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct SmilesServices final
     : cursiv::LspServicesFor<SmilesCoreServices, SmilesSharedServices> {

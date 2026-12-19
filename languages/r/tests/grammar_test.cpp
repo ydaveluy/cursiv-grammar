@@ -15,10 +15,9 @@
 #include <string>
 #include <vector>
 
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
-
+#include "cursiv/syntax-tree/AstNode.hpp"
 #include "port_audit_cases.hpp"
 
 namespace {
@@ -45,47 +44,58 @@ std::vector<std::filesystem::path> rFiles(const char* dir) {
 static int audit_regression() {
   const auto language =
       cursiv::createLanguage<r::RCoreServices, r::RSharedCoreServices,
-                              r::install_core_module>();
-  for (const auto *source : {"a<b<c", "a<b==c", "a<b>c", "a<b<=c", "a==b<c", "a==b==c",
-                              "a!=b==c", "function(if)1", "for(if in x)1",
-                              "function(NULL)1", "``", "\"\\q\"", "\"\\x00\"",
-                              "\"\\400\"", "\"\\U00110000\"", "`\\u0041`",
-                              "\"\\x41\\u0042\""}) {
-    const auto r = language.language.parser->parse(source);
+                             r::install_core_module>();
+  for (const auto* source :
+       {"a<b<c", "a<b==c", "a<b>c", "a<b<=c", "a==b<c", "a==b==c", "a!=b==c",
+        "function(if)1", "for(if in x)1", "function(NULL)1", "``", "\"\\q\"",
+        "\"\\x00\"", "\"\\400\"", "\"\\U00110000\"", "`\\u0041`",
+        "\"\\x41\\u0042\""}) {
+    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
     if (r.accepted && !r.cst().recovered() && r.diagnostics.empty()) {
-      std::fprintf(stderr, "R: native-invalid lexical/nonassoc form accepted: %s\n", source);
+      std::fprintf(stderr,
+                   "R: native-invalid lexical/nonassoc form accepted: %s\n",
+                   source);
       return 1;
     }
   }
-  for (const auto *source : {"function(x,x)1", "(x)::y", "f()::x", "x$y::z",
-                              "_", "x |> _", "x |> f(_)", "x |> f(y=_,z=_)",
-                              "x |> f(y=g(z=_))", "x |> f(y=_$a)", "x |> function(a)a",
-                              "if(x=1)y", "f(x=1=2)", "function(x=1=2)x", "x[1=2]",
-                              "if(TRUE)1\nelse 2", "if(TRUE){1}\nelse{2}", "x=>f", "1 |> 2=>3"})
-    if (cursiv::test::validationHelper(language.language, source).diagnostics.empty()) {
-      std::fprintf(stderr, "R: native-invalid static form undiagnosed: %s\n", source);
+  for (const auto* source :
+       {"function(x,x)1", "(x)::y", "f()::x", "x$y::z", "_", "x |> _",
+        "x |> f(_)", "x |> f(y=_,z=_)", "x |> f(y=g(z=_))", "x |> f(y=_$a)",
+        "x |> function(a)a", "if(x=1)y", "f(x=1=2)", "function(x=1=2)x",
+        "x[1=2]", "if(TRUE)1\nelse 2", "if(TRUE){1}\nelse{2}", "x=>f",
+        "1 |> 2=>3"})
+    if (cursiv::test::validationHelper(language.language, source)
+            .diagnostics.empty()) {
+      std::fprintf(stderr, "R: native-invalid static form undiagnosed: %s\n",
+                   source);
       return 1;
     }
-  for (const auto *source : {"(a<b)<c", "function(...=1)1", "1=2", "if((x=1))y",
-                              "{if(TRUE)1\nelse 2}", "(if(TRUE)1\nelse 2)",
-                              "x |> f(y=_)", "x |> _$a", "x |> f(x |> g(y=_))",
-                              "x |> (function(a)a)()", "x::y$z", "\"x\"::\"y\"",
-                              "f(NULL=1)", "\"\\x1\"", "\"\\u{41}\"", "\"\\uD800\"",
-                              "Ⅰ <- 1", "TRUE١ <- 1",
-                              // Existing optional pipe-bind profile; native oracle enables its flag.
-                              "1 |> x => x + 1", "x |> a=>f(a)"})
-    if (!cursiv::test::validationHelper(language.language, source).diagnostics.empty()) {
+  for (const auto* source :
+       {"(a<b)<c", "function(...=1)1", "1=2", "if((x=1))y",
+        "{if(TRUE)1\nelse 2}", "(if(TRUE)1\nelse 2)", "x |> f(y=_)", "x |> _$a",
+        "x |> f(x |> g(y=_))", "x |> (function(a)a)()", "x::y$z",
+        "\"x\"::\"y\"", "f(NULL=1)", "\"\\x1\"", "\"\\u{41}\"", "\"\\uD800\"",
+        "Ⅰ <- 1", "TRUE١ <- 1",
+        // Existing optional pipe-bind profile; native oracle enables its flag.
+        "1 |> x => x + 1", "x |> a=>f(a)"})
+    if (!cursiv::test::validationHelper(language.language, source)
+             .diagnostics.empty()) {
       std::fprintf(stderr, "R: native-valid control diagnosed: %s\n", source);
       return 1;
     }
   {
-    const auto parsed = language.language.parser->parse("for(`a b` in x) 1");
-    const auto *p = parsed.valueAs<r::ast::Program>();
-    const auto *f = p && p->body.size() == 1 ? cursiv::ast_cast<r::ast::ForExpr>(p->body[0]) : nullptr;
-    if (!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty() || !f || f->var != "a b") return 1;
+    const auto parsed =
+        language.language.parser->parse("for(`a b` in x) 1", cursiv::kNoCancel);
+    const auto* p = parsed.valueAs<r::ast::Program>();
+    const auto* f = p && p->body.size() == 1
+                        ? cursiv::ast_cast<r::ast::ForExpr>(p->body[0])
+                        : nullptr;
+    if (!parsed.accepted || parsed.cst().recovered() ||
+        !parsed.diagnostics.empty() || !f || f->var != "a b")
+      return 1;
   }
   {
-    const auto r = language.language.parser->parse("Inf");
+    const auto r = language.language.parser->parse("Inf", cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
@@ -108,8 +118,9 @@ int main() {
   const std::vector<fs::path> fixtures = rFiles(CURSIV_TEST_DIR);
   if (fixtures.empty()) return fail("no fixture files found");
 
-  const auto language = cursiv::createLanguage<
-      r::RCoreServices, r::RSharedCoreServices, r::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<r::RCoreServices, r::RSharedCoreServices,
+                             r::install_core_module>();
   if (!port_audit::run(*language.language.parser))
     return fail("native syntax and AST regression");
 
@@ -119,15 +130,15 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(path.string() + ": the parse needed repair");
     if (!result.diagnostics.empty())
       return fail(path.string() + ": the parse reported diagnostics");
 
     const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<r::ast::Program>)
+    if (root == nullptr || root->type != &cursiv::kAstTypeTag<r::ast::Program>)
       return fail(path.string() + ": the parse built no program");
 
     if (path.filename() == "Complete.R") {
@@ -140,7 +151,8 @@ int main() {
       const r::ast::Expr* const first = program.body[0];
       if (first == nullptr ||
           first->type != &cursiv::kAstTypeTag<r::ast::AssignExpr>)
-        return fail(path.string() + ": the first statement is not an assignment");
+        return fail(path.string() +
+                    ": the first statement is not an assignment");
       const auto& assign = *static_cast<const r::ast::AssignExpr*>(first);
       if (assign.op != "<-")
         return fail(path.string() + ": the assignment operator was misread");
@@ -162,7 +174,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(path.string() + ": the parse needed repair");
     if (!result.diagnostics.empty())
@@ -178,7 +191,8 @@ int main() {
   // its own operands before the looser `<-` sees them.
   {
     const std::string text = "a -> b <- c\n";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty())
       return fail("precedence probe: does not parse clean");
     const auto& program = *static_cast<const r::ast::Program*>(result.value);
@@ -198,7 +212,8 @@ int main() {
   // a comma beside it, so `f(a,)` and `f(,)` hold two.
   {
     const auto argCount = [&](const std::string& text) -> int {
-      const cursiv::ParseResult result = language.language.parser->parse(text);
+      const cursiv::ParseResult result =
+          language.language.parser->parse(text, cursiv::kNoCancel);
       if (result.cst().recovered() || !result.diagnostics.empty()) return -1;
       const auto& program = *static_cast<const r::ast::Program*>(result.value);
       if (program.body.empty() ||
@@ -207,7 +222,8 @@ int main() {
       return static_cast<int>(
           static_cast<const r::ast::CallExpr*>(program.body[0])->args.size());
     };
-    if (argCount("f()\n") != 0) return fail("call probe: f() holds an argument");
+    if (argCount("f()\n") != 0)
+      return fail("call probe: f() holds an argument");
     if (argCount("f(a)\n") != 1) return fail("call probe: f(a) is not one");
     if (argCount("f(a,)\n") != 2) return fail("call probe: f(a,) is not two");
     if (argCount("f(,)\n") != 2) return fail("call probe: f(,) is not two");

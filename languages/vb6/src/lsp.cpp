@@ -5,7 +5,6 @@
 #include "vb6/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      vb6::Vb6SharedServices>(
+  return cursiv::runLanguageServerMain<vb6::Vb6SharedServices>(
       argc, argv, "vb6-lsp", &vb6::register_lsp_services);
 }

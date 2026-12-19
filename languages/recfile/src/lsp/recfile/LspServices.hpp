@@ -9,7 +9,7 @@
 namespace recfile {
 
 struct RecfileSharedServices : RecfileSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                               cursiv::SharedLspServices {};
 
 struct RecfileServices final
     : cursiv::LspServicesFor<RecfileCoreServices, RecfileSharedServices> {

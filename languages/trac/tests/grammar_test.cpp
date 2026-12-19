@@ -10,9 +10,9 @@
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
+#include "native_followup_cases.hpp"
 #include "trac/CoreServices.hpp"
 #include "trac/ast.hpp"
-#include "native_followup_cases.hpp"
 
 namespace {
 
@@ -23,11 +23,12 @@ void report(const std::filesystem::path& path, const char* what) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      trac::TracCoreServices, trac::TracSharedCoreServices,
-      trac::install_core_module>();
+  const auto language = cursiv::createLanguage<trac::TracCoreServices,
+                                               trac::TracSharedCoreServices,
+                                               trac::install_core_module>();
   if (!trac_native_followup::run(language)) {
-    std::fprintf(stderr, "trac: native argument protection or ownership mismatch\n");
+    std::fprintf(stderr,
+                 "trac: native argument protection or ownership mismatch\n");
     return 1;
   }
 
@@ -49,7 +50,8 @@ int main() {
       const std::string text((std::istreambuf_iterator<char>(file)),
                              std::istreambuf_iterator<char>());
 
-      const cursiv::ParseResult result = language.language.parser->parse(text);
+      const cursiv::ParseResult result =
+          language.language.parser->parse(text, cursiv::kNoCancel);
       if (result.cst().recovered()) {
         report(path, "does not parse clean");
         ++failures;

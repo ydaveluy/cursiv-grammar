@@ -9,7 +9,7 @@
 namespace quakemap {
 
 struct QuakemapSharedServices : QuakemapSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                cursiv::SharedLspServices {};
 
 struct QuakemapServices final
     : cursiv::LspServicesFor<QuakemapCoreServices, QuakemapSharedServices> {

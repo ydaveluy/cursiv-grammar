@@ -9,7 +9,7 @@
 namespace llvmir {
 
 struct LlvmIrSharedServices : LlvmIrSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct LlvmIrServices final
     : cursiv::LspServicesFor<LlvmIrCoreServices, LlvmIrSharedServices> {

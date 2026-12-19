@@ -9,7 +9,7 @@
 namespace istc {
 
 struct IstcSharedServices : IstcSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct IstcServices final
     : cursiv::LspServicesFor<IstcCoreServices, IstcSharedServices> {

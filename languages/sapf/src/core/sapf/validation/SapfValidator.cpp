@@ -9,8 +9,9 @@
 
 namespace sapf {
 
-void SapfValidator::checkUniqueParams(const ast::FunctionLiteral& function,
-                                      cursiv::ValidationAcceptor& accept) const {
+void SapfValidator::checkUniqueParams(
+    const ast::FunctionLiteral& function,
+    cursiv::ValidationAcceptor& accept) const {
   std::unordered_set<std::string_view> seen;
   for (const std::string_view param : function.params)
     if (!seen.insert(param).second)
@@ -20,10 +21,8 @@ void SapfValidator::checkUniqueParams(const ast::FunctionLiteral& function,
 void register_validation_checks(SapfCoreServices& services) {
   using V = SapfValidator;
   services.validator = std::make_unique<const V>(services);
-  const V& validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkUniqueParams>(
-          validator)});
+  services.validationRegistry->registerChecks<&V::checkUniqueParams>(
+      *services.validator);
 }
 
 }  // namespace sapf

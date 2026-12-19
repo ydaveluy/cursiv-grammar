@@ -19,7 +19,8 @@ struct D2 : cursiv::GrammarSpec {
       lit<")"> + &(many(hws) + (end | cr<".:{[">));
   static constexpr auto key_char = escape | (!key_end + any);
   static constexpr auto substitution_open = lit<"$"> + many(hws) + lit<"{">;
-  static constexpr auto value_char = escape | (!(end | substitution_open) + any);
+  static constexpr auto value_char =
+      escape | (!(end | substitution_open) + any);
   struct WS : terminal<some(hws)> {};
   struct COMMENT : terminal<lit<"#"> + many(cr<R"(^\n)">)> {};
   struct BLOCKCOMMENT : terminal<through(lit<"\"\"\"">, lit<"\"\"\"">)> {};
@@ -44,12 +45,13 @@ struct D2 : cursiv::GrammarSpec {
                              lit<"\"">)> {};
   struct SINGLE_QUOTED
       : terminal<as<unquote>(
-            lit<"'"> + many(lit<"''"> | (lit<"\\"> + lit<"\n">) |
-                           cr<R"(^'\n)">) + lit<"'">)> {
-  };
+            lit<"'"> +
+            many(lit<"''"> | (lit<"\\"> + lit<"\n">) | cr<R"(^'\n)">) +
+            lit<"'">)> {};
   struct Quote;
   struct BLOCK
-      : terminal<through(lit<"|"> + mark<Quote>(many(~(uc::White_Space | uc::L | uc::Nd | cr<"_">))),
+      : terminal<through(lit<"|"> + mark<Quote>(many(~(uc::White_Space | uc::L |
+                                                       uc::Nd | cr<"_">))),
                          same<Quote> + lit<"|">)> {};
   static constexpr auto continuation =
       lit<"\\"> + many(hws) + lit<"\n"> + many(hws);
@@ -79,62 +81,53 @@ struct D2 : cursiv::GrammarSpec {
       : rule<assign<&ast::Chunk::raw>(ref<FIRST_VALUE_TEXT>)> {};
   struct DoubleChunk : rule<assign<&ast::Chunk::raw>(ref<DOUBLE_TEXT>)> {};
   struct Single : rule<create<ast::SingleText> +
-                           append<&ast::Text::parts>(ref<SingleChunk>)> {};
+                       append<&ast::Text::parts>(ref<SingleChunk>)> {};
   struct Block : rule<create<ast::BlockText> +
-                          append<&ast::Text::parts>(ref<BlockChunk>)> {};
+                      append<&ast::Text::parts>(ref<BlockChunk>)> {};
   struct QuotedKey : rule<create<ast::QuotedText> +
-                              append<&ast::Text::parts>(ref<QuotedKeyChunk>)> {
-  };
+                          append<&ast::Text::parts>(ref<QuotedKeyChunk>)> {};
   struct PlainKey : rule<append<&ast::Text::parts>(ref<KeyChunk>)> {};
   struct GroupKey : rule<append<&ast::Text::parts>(ref<GroupChunk>)> {};
-  static constexpr auto quoted_key =
-      ref<QuotedKey> | ref<Single> | ref<Block>;
+  static constexpr auto quoted_key = ref<QuotedKey> | ref<Single> | ref<Block>;
   struct KeyText : rule<quoted_key | ref<PlainKey>> {};
   struct GroupText : rule<quoted_key | ref<GroupKey>> {};
   static constexpr auto key_begin = !cr<"(\n;#{}[]:.<>&">;
   struct Path : rule<append<&ast::KeyPath::parts>(ref<KeyText>) +
-                         many(lit<"."> + key_begin +
-                              append<&ast::KeyPath::parts>(ref<KeyText>))> {
+                     many(lit<"."> + key_begin +
+                          append<&ast::KeyPath::parts>(ref<KeyText>))> {};
+  struct GroupPath : rule<append<&ast::KeyPath::parts>(ref<GroupText>) +
+                          many(lit<"."> + key_begin +
+                               append<&ast::KeyPath::parts>(ref<GroupText>))> {
   };
-  struct GroupPath
-      : rule<append<&ast::KeyPath::parts>(ref<GroupText>) +
-             many(lit<"."> + key_begin +
-                  append<&ast::KeyPath::parts>(ref<GroupText>))> {};
   struct Substitution
       : rule<substitution_open +
              skip(ignore<WS>, hide<COMMENT, BLOCKCOMMENT>,
-                  assign<&ast::Substitution::path>(ref<Path>) + lit<"}">)> {
-  };
+                  assign<&ast::Substitution::path>(ref<Path>) + lit<"}">)> {};
   struct Plain : rule<append<&ast::Text::parts>(ref<Substitution> |
-                                                    ref<FirstValueChunk>) +
-                          many(append<&ast::Text::parts>(ref<Substitution> |
-                                                         ref<ValueChunk>))> {};
+                                                ref<FirstValueChunk>) +
+                      many(append<&ast::Text::parts>(ref<Substitution> |
+                                                     ref<ValueChunk>))> {};
   struct Quoted : rule<create<ast::QuotedText> + lit<"\""> +
-                           skip(ignore<>, hide<>,
-                                many(append<&ast::Text::parts>(
-                                    ref<Substitution> | ref<DoubleChunk>)) +
-                                    lit<"\"">)> {};
-  struct Text : rule<ref<Quoted> | ref<Single> | ref<Block> |
-                         ref<Plain>> {};
+                       skip(ignore<>, hide<>,
+                            many(append<&ast::Text::parts>(ref<Substitution> |
+                                                           ref<DoubleChunk>)) +
+                                lit<"\"">)> {};
+  struct Text : rule<ref<Quoted> | ref<Single> | ref<Block> | ref<Plain>> {};
   struct Import
       : rule<lit<"@"> + option(assign<&ast::Import::prefix>(ref<PREFIX>)) +
              option(assign<&ast::Import::path>(ref<Path>))> {};
   struct SpreadSubstitution
       : rule<flag<&ast::Substitution::spread>(lit<"...">) + substitution_open +
              assign<&ast::Substitution::path>(ref<Path>) + lit<"}">> {};
-  struct SpreadImport
-      : rule<flag<&ast::Import::spread>(lit<"...">) + lit<"@"> +
-             option(assign<&ast::Import::prefix>(ref<PREFIX>)) +
-             option(assign<&ast::Import::path>(ref<Path>))> {};
-  struct Spread
-      : rule<ref<SpreadSubstitution> | ref<SpreadImport>> {};
-  struct Value
-      : rule<ref<Map> | ref<Array> | ref<Import> | ref<Text>> {
-  };
+  struct SpreadImport : rule<flag<&ast::Import::spread>(lit<"...">) + lit<"@"> +
+                             option(assign<&ast::Import::prefix>(ref<PREFIX>)) +
+                             option(assign<&ast::Import::path>(ref<Path>))> {};
+  struct Spread : rule<ref<SpreadSubstitution> | ref<SpreadImport>> {};
+  struct Value : rule<ref<Map> | ref<Array> | ref<Import> | ref<Text>> {};
   struct Hop : rule<assign<&ast::Hop::op>(ref<OP>) +
-                        assign<&ast::Hop::target>(ref<Path>)> {};
+                    assign<&ast::Hop::target>(ref<Path>)> {};
   struct GroupHop : rule<assign<&ast::Hop::op>(ref<OP>) +
-                             assign<&ast::Hop::target>(ref<GroupPath>)> {};
+                         assign<&ast::Hop::target>(ref<GroupPath>)> {};
   struct Key
       : rule<create<ast::Key> +
              option(flag<&ast::Key::filter>(lit<"&">) |
@@ -153,28 +146,22 @@ struct D2 : cursiv::GrammarSpec {
                      option((assign<&ast::Key::value>(ref<Text>) +
                              option(assign<&ast::Key::block>(ref<Map>))) |
                             assign<&ast::Key::value>(ref<Map> | ref<Array> |
-                                                    ref<Import>))) |
+                                                     ref<Import>))) |
                     assign<&ast::Key::block>(ref<Map>))> {};
   static constexpr auto separator = ref<NL> | ref<SEMICOLON>;
-  static constexpr auto statement =
-      ref<Spread> | ref<Key>;
-  struct Map
-      : rule<lit<"{"> +
-             many(separator) +
-             many(append<&ast::Map::statements>(statement) +
-                  (some(separator) | &lit<"}">)) +
-             lit<"}">> {};
+  static constexpr auto statement = ref<Spread> | ref<Key>;
+  struct Map : rule<lit<"{"> + many(separator) +
+                    many(append<&ast::Map::statements>(statement) +
+                         (some(separator) | &lit<"}">)) +
+                    lit<"}">> {};
   struct Array
-      : rule<ref<OPEN_ARRAY> +
-             many(separator) +
+      : rule<ref<OPEN_ARRAY> + many(separator) +
              many(append<&ast::Array::values>(ref<Spread> | ref<Value>) +
                   (some(separator) | &lit<"]">)) +
              lit<"]">> {};
-  struct Diagram
-      : rule<create<ast::Diagram> +
-             many(separator) +
-             many(append<&ast::Diagram::statements>(statement) +
-                  (some(separator) | eof))> {};
+  struct Diagram : rule<create<ast::Diagram> + many(separator) +
+                        many(append<&ast::Diagram::statements>(statement) +
+                             (some(separator) | eof))> {};
   using entry = Diagram;
   using ignored = WS;
   using hidden = list<COMMENT, BLOCKCOMMENT>;

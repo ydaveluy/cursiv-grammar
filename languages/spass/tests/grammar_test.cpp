@@ -3,8 +3,8 @@
 // read back field by field to catch a converter that silently mismaps its
 // value.
 
-#include <cstdio>
 #include <cstdint>
+#include <cstdio>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -13,9 +13,9 @@
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
+#include "plain_clauses.hpp"
 #include "spass/CoreServices.hpp"
 #include "spass/ast.hpp"
-#include "plain_clauses.hpp"
 
 namespace {
 
@@ -39,10 +39,11 @@ const char* const kExamples[] = {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      spass::SpassCoreServices, spass::SpassSharedCoreServices,
-      spass::install_core_module>();
-  if (check_plain_clauses(language)) return fail("native plain-clause structure");
+  const auto language = cursiv::createLanguage<spass::SpassCoreServices,
+                                               spass::SpassSharedCoreServices,
+                                               spass::install_core_module>();
+  if (check_plain_clauses(language))
+    return fail("native plain-clause structure");
 
   for (const char* const name : kExamples) {
     const std::string path = std::string(CURSIV_EXAMPLE_DIR) + "/" + name;
@@ -50,7 +51,8 @@ int main() {
     if (text.empty())
       return fail((std::string(name) + ": empty or unreadable").c_str());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail((std::string(name) + ": does not parse clean").c_str());
     if (!result.diagnostics.empty())
@@ -69,36 +71,43 @@ int main() {
            "begin_problem(test_1).\nlist_of_descriptions.\n"
            "name({*Test*}).\nauthor({*Audit*}).\nstatus(unknown).\n"
            "description({*Syntax*}).\nend_of_list.\nlist_of_symbols.\n"
-           "functions[(" + std::string(name) + ",0)].\n"
+           "functions[(" +
+           std::string(name) +
+           ",0)].\n"
            "predicates[(p,1),(somequant,2)].\nend_of_list.\n"
-           "list_of_formulae(axioms).\nformula(" + std::string(term) +
-           ").\nend_of_list.\nend_problem. % EOF comment";
+           "list_of_formulae(axioms).\nformula(" +
+           std::string(term) + ").\nend_of_list.\nend_problem. % EOF comment";
   };
   for (const auto name : {"_a", "a_b", "1_a", "123"}) {
     const auto text = source(name, "p(" + std::string(name) + ")");
-    const auto parsed = language.language.parser->parse(text);
-    if (!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty())
+    const auto parsed =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    if (!parsed.accepted || parsed.cst().recovered() ||
+        !parsed.diagnostics.empty())
       return fail("native symbol/comment control failed");
     const auto* root = static_cast<const spass::ast::Problem*>(parsed.value);
     if (!root || (**root->logicalPart->symbols).functions[0]->name != name)
       return fail("native symbol spelling lost");
   }
-  for (const auto term : {"nor(p(a),p(a))", "nand(p(a),p(a))", "xor(p(a),p(a))",
-                          "true", "not(p(a))", "implies(p(a),p(a))", "equal(a,a)"}) {
+  for (const auto term :
+       {"nor(p(a),p(a))", "nand(p(a),p(a))", "xor(p(a),p(a))", "true",
+        "not(p(a))", "implies(p(a),p(a))", "equal(a,a)"}) {
     const auto text = source("a", term);
-    const auto parsed = language.language.parser->parse(text);
-    if (!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty())
+    const auto parsed =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    if (!parsed.accepted || parsed.cst().recovered() ||
+        !parsed.diagnostics.empty())
       return fail("native connective failed");
   }
-  for (const auto& text : {source("a-b", "p(a-b)"),
-                          source("a", "somequant([X],p(X))"),
-                          source("a", ""), source("forall", "p(forall)"),
-                          source("a", "not"), source("a", "not(p(a),p(a))"),
-                          source("a", "implies(p(a))"),
-                          source("a", "implies(p(a),p(a),p(a))"),
-                          source("a", "equal(a,a,a)")}) {
-    const auto parsed = language.language.parser->parse(text);
-    if (parsed.accepted && !parsed.cst().recovered() && parsed.diagnostics.empty())
+  for (const auto& text :
+       {source("a-b", "p(a-b)"), source("a", "somequant([X],p(X))"),
+        source("a", ""), source("forall", "p(forall)"), source("a", "not"),
+        source("a", "not(p(a),p(a))"), source("a", "implies(p(a))"),
+        source("a", "implies(p(a),p(a),p(a))"), source("a", "equal(a,a,a)")}) {
+    const auto parsed =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    if (parsed.accepted && !parsed.cst().recovered() &&
+        parsed.diagnostics.empty())
       return fail("invalid native construct accepted cleanly");
   }
 
@@ -107,7 +116,8 @@ int main() {
   {
     const std::string text = read_file(CURSIV_FEATURES_SAMPLE);
     if (text.empty()) return fail("features.spass: empty or unreadable");
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail("features.spass: does not parse clean");
     if (!result.diagnostics.empty())
@@ -137,7 +147,8 @@ int main() {
   // res_proof.spass, read back field by field.
   const std::string text =
       read_file(std::string(CURSIV_EXAMPLE_DIR) + "/res_proof.spass");
-  const cursiv::ParseResult result = language.language.parser->parse(text);
+  const cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   const auto& problem = *static_cast<const spass::ast::Problem*>(result.value);
 
   if (problem.name != "ProofDemo") return fail("res_proof: wrong name");

@@ -9,7 +9,7 @@
 namespace prolog {
 
 struct PrologSharedServices : PrologSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct PrologServices final
     : cursiv::LspServicesFor<PrologCoreServices, PrologSharedServices> {

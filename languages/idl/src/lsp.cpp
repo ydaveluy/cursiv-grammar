@@ -5,7 +5,6 @@
 #include "idl/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      idl::IdlSharedServices>(
+  return cursiv::runLanguageServerMain<idl::IdlSharedServices>(
       argc, argv, "idl-lsp", &idl::register_lsp_services);
 }

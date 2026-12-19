@@ -40,7 +40,8 @@ std::string read(const fs::path& file) {
 int check_right_assoc(erlang::ErlangCoreServices& language) {
   {
     const std::string text = "-module(p).\nf() -> [1,2,3]--[1]--[2].\n";
-    const cursiv::ParseResult result = language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty())
       return fail("'[1,2,3]--[1]--[2]' probe does not parse clean");
     const auto* const forms = result.valueAs<erlang::ast::Forms>();
@@ -60,7 +61,8 @@ int check_right_assoc(erlang::ErlangCoreServices& language) {
   }
   {
     const std::string text = "-module(p).\nf(A, B, C) -> A = B = C.\n";
-    const cursiv::ParseResult result = language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty())
       return fail("'A=B=C' probe does not parse clean");
     const auto* const forms = result.valueAs<erlang::ast::Forms>();
@@ -87,19 +89,23 @@ int main() {
   // Atom conversion also sees recovery fragments: incomplete delimiters and
   // escapes must produce diagnostics without indexing beyond their text.
   {
-    for (std::string_view text : {
-             "", "'", "'unterminated", R"('\')", R"('\x')", R"('\x4')",
-             R"('\xGG')", R"('\x{')", R"('\x{41')", R"('\x{}')",
-             R"('\x{GG}')", R"('\x{110000}')", R"('\x{d800}')",
-             R"('\^')", R"('\^!')", "'a'b'"})
+    for (std::string_view text :
+         {"", "'", "'unterminated", R"('\')", R"('\x')", R"('\x4')",
+          R"('\xGG')", R"('\x{')", R"('\x{41')", R"('\x{}')", R"('\x{GG}')",
+          R"('\x{110000}')", R"('\x{d800}')", R"('\^')", R"('\^!')", "'a'b'"})
       if (erlang::unquoteAtom(text))
         return fail("malformed atom conversion unexpectedly succeeded");
     for (const auto& [text, expected] :
          std::initializer_list<std::pair<std::string_view, std::string_view>>{
              {"bare", "bare"},
-             {"''", ""}, {R"('\x41')", "A"}, {R"('\x{41}')", "A"},
-             {R"('\377')", "ÿ"}, {R"('\^?')", "\x7f"},
-             {R"('\q')", "q"}, {R"('\'')", "'"}, {R"('\\')", "\\"},
+             {"''", ""},
+             {R"('\x41')", "A"},
+             {R"('\x{41}')", "A"},
+             {R"('\377')", "ÿ"},
+             {R"('\^?')", "\x7f"},
+             {R"('\q')", "q"},
+             {R"('\'')", "'"},
+             {R"('\\')", "\\"},
              {R"('\x{0}')", std::string_view("\0", 1)},
              {R"('\x{10ffff}')", "\xf4\x8f\xbf\xbf"}}) {
       const auto converted = erlang::unquoteAtom(text);
@@ -108,86 +114,111 @@ int main() {
     }
   }
   {
-    const auto audit_language = cursiv::createLanguage<
-      erlang::ErlangCoreServices, erlang::ErlangSharedCoreServices,
-      erlang::install_core_module>();
-    const auto audit_result = audit_language.language.parser->parse("-spec f() -> integer() | atom().\nf(X) -> <<X/integer-little>>.\n");
-    if (!audit_result.accepted || audit_result.cst().recovered() || !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
+    const auto audit_language =
+        cursiv::createLanguage<erlang::ErlangCoreServices,
+                               erlang::ErlangSharedCoreServices,
+                               erlang::install_core_module>();
+    const auto audit_result = audit_language.language.parser->parse(
+        "-spec f() -> integer() | atom().\nf(X) -> <<X/integer-little>>.\n",
+        cursiv::kNoCancel);
+    if (!audit_result.accepted || audit_result.cst().recovered() ||
+        !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
       std::fprintf(stderr, "audit regression: clean parse expected\n");
       return 1;
     }
     bool types = false, bits = false;
     for (const auto* node : audit_result.nodes()) {
       if (const auto* t = cursiv::ast_cast<erlang::ast::TypeExpr>(node))
-        types = types || (t->parts.size() == 7 && std::get<std::string>(t->parts[0]) == "integer" && std::get<std::string>(t->parts[3]) == "|" && std::get<std::string>(t->parts[4]) == "atom");
-      if (const auto* b = cursiv::ast_cast<erlang::ast::BinElement>(node)) bits = b->bitTypes == "integer-little";
+        types = types || (t->parts.size() == 7 &&
+                          std::get<std::string>(t->parts[0]) == "integer" &&
+                          std::get<std::string>(t->parts[3]) == "|" &&
+                          std::get<std::string>(t->parts[4]) == "atom");
+      if (const auto* b = cursiv::ast_cast<erlang::ast::BinElement>(node))
+        bits = b->bitTypes == "integer-little";
     }
     if (!types || !bits) return 1;
   }
 
-  const auto language = cursiv::createLanguage<
-      erlang::ErlangCoreServices, erlang::ErlangSharedCoreServices,
-      erlang::install_core_module>();
+  const auto language = cursiv::createLanguage<erlang::ErlangCoreServices,
+                                               erlang::ErlangSharedCoreServices,
+                                               erlang::install_core_module>();
   if (!erlang_chains::run(language.language)) return 1;
 
-  for (const char* source : {
-      "f() -> fun f/0.", "-module(sample).", "-author foo, bar.",
-      "f(F, X) -> F()(X).", "-spec f() -> fun((...) -> term()).",
-      "else@node() -> {'else', elsewhere, after@node}.",
-      "f() -> {16#a.f, 2#1.1#e-2, 10#1.5}."}) {
-    const auto parsed = language.language.parser->parse(source);
-    if (!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty())
+  for (const char* source :
+       {"f() -> fun f/0.", "-module(sample).", "-author foo, bar.",
+        "f(F, X) -> F()(X).", "-spec f() -> fun((...) -> term()).",
+        "else@node() -> {'else', elsewhere, after@node}.",
+        "f() -> {16#a.f, 2#1.1#e-2, 10#1.5}."}) {
+    const auto parsed =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    if (!parsed.accepted || parsed.cst().recovered() ||
+        !parsed.diagnostics.empty())
       return fail("native chained call, type or based float rejected");
   }
   {
-    const auto parsed = language.language.parser->parse(R"('a\n\x{e9}\377\^A\q'() -> 'a\n\x{e9}\377\^A\q'.)");
+    const auto parsed = language.language.parser->parse(
+        R"('a\n\x{e9}\377\^A\q'() -> 'a\n\x{e9}\377\^A\q'.)",
+        cursiv::kNoCancel);
     const std::string_view expected = "a\néÿ\1q";
     unsigned names = 0;
     for (const auto* node : parsed.nodes()) {
       if (const auto* f = cursiv::ast_cast<erlang::ast::FunctionClause>(node)) {
-        if (f->name != expected) return fail("quoted function name was not decoded");
+        if (f->name != expected)
+          return fail("quoted function name was not decoded");
         ++names;
       }
       if (const auto* a = cursiv::ast_cast<erlang::ast::AtomLit>(node)) {
-        if (a->name != expected) return fail("quoted atom name was not decoded");
+        if (a->name != expected)
+          return fail("quoted atom name was not decoded");
         ++names;
       }
     }
-    if (!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty() || names != 2)
+    if (!parsed.accepted || parsed.cst().recovered() ||
+        !parsed.diagnostics.empty() || names != 2)
       return fail("native quoted atom escapes rejected or lost");
   }
   {
     const auto parsed = language.language.parser->parse(
-        "f(X) -> R = catch g(X), 1 + catch 2 * 3.");
+        "f(X) -> R = catch g(X), 1 + catch 2 * 3.", cursiv::kNoCancel);
     bool match = false, addition = false;
     for (const auto* node : parsed.nodes())
-      if (const auto* binary = cursiv::ast_cast<erlang::ast::BinaryExpr>(node)) {
-        const auto* caught = cursiv::ast_cast<erlang::ast::CatchExpr>(binary->right);
+      if (const auto* binary =
+              cursiv::ast_cast<erlang::ast::BinaryExpr>(node)) {
+        const auto* caught =
+            cursiv::ast_cast<erlang::ast::CatchExpr>(binary->right);
         if (binary->op == erlang::ast::Operator::match)
-          match = caught && cursiv::ast_cast<erlang::ast::Call>(caught->operand);
+          match =
+              caught && cursiv::ast_cast<erlang::ast::Call>(caught->operand);
         if (binary->op == erlang::ast::Operator::add) {
-          const auto* product = caught ? cursiv::ast_cast<erlang::ast::BinaryExpr>(caught->operand) : nullptr;
+          const auto* product =
+              caught
+                  ? cursiv::ast_cast<erlang::ast::BinaryExpr>(caught->operand)
+                  : nullptr;
           addition = product && product->op == erlang::ast::Operator::multiply;
         }
       }
-    if (!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty() ||
-        !match || !addition)
+    if (!parsed.accepted || parsed.cst().recovered() ||
+        !parsed.diagnostics.empty() || !match || !addition)
       return fail("lowest-priority catch must also start binary operands");
   }
-  for (const char* source : {"f() -> 1 < 2 < 3.", "-module foo).", "-module(foo.",
-                             "f() -> 2#2.", "f() -> 1#0.", "f() -> 37#0.",
-                             "f() -> 16#f_g.", "f() -> 1_.", "f() -> 1.0e1_.",
-                             "f() -> end.", "f() -> else.", "f() -> \'\\x\'.", "f() -> $\\^0.",
-                             R"(f() -> '\x{41'.)", R"(f() -> '\^'.)",
-                             "-spec", "-callback"}) {
-    const auto parsed = language.language.parser->parse(source);
-    if (parsed.accepted && !parsed.cst().recovered() && parsed.diagnostics.empty()) {
+  for (const char* source :
+       {"f() -> 1 < 2 < 3.", "-module foo).", "-module(foo.", "f() -> 2#2.",
+        "f() -> 1#0.", "f() -> 37#0.", "f() -> 16#f_g.", "f() -> 1_.",
+        "f() -> 1.0e1_.", "f() -> end.", "f() -> else.", "f() -> \'\\x\'.",
+        "f() -> $\\^0.", R"(f() -> '\x{41'.)", R"(f() -> '\^'.)", "-spec",
+        "-callback"}) {
+    const auto parsed =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    if (parsed.accepted && !parsed.cst().recovered() &&
+        parsed.diagnostics.empty()) {
       std::fprintf(stderr, "erlang invalid source accepted: %s\n", source);
-      return fail("invalid native numeric, keyword, attribute or comparison accepted");
+      return fail(
+          "invalid native numeric, keyword, attribute or comparison accepted");
     }
   }
 
-  if (!port_audit_cases::run(*language.language.parser)) return fail("port audit regression");
+  if (!port_audit_cases::run(*language.language.parser))
+    return fail("port audit regression");
 
   if (const int rc = check_right_assoc(language.language); rc != 0) return rc;
 
@@ -198,11 +229,13 @@ int main() {
       continue;
     ++total;
     const std::string text = read(entry.path());
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(entry.path(), "does not parse clean");
     if (!result.diagnostics.empty())
-      return fail(entry.path(), "left diagnostics on a document with none expected");
+      return fail(entry.path(),
+                  "left diagnostics on a document with none expected");
     const cursiv::AstNode* const root = result.value;
     if (root == nullptr ||
         root->type != &cursiv::kAstTypeTag<erlang::ast::Forms>)
@@ -217,7 +250,8 @@ int main() {
   {
     const fs::path testDir = fs::path(CURSIV_TEST_DIR) / "data";
     const std::string text = read(testDir / "features.erl");
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(testDir / "features.erl", "does not parse clean");
     if (!result.diagnostics.empty())
@@ -230,7 +264,8 @@ int main() {
 
   {
     const std::string text = read(exampleDir / "fac.erl");
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty())
       return fail("fac.erl: does not parse clean");
     const auto* const forms = result.valueAs<erlang::ast::Forms>();
@@ -264,7 +299,8 @@ int main() {
 
   {
     const std::string text = read(exampleDir / "helloword.erl");
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty())
       return fail("helloword.erl: does not parse clean");
     const auto* const forms = result.valueAs<erlang::ast::Forms>();

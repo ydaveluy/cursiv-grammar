@@ -12,13 +12,13 @@
 
 #include "cursiv/Check.hpp"
 #include "cursiv/ParseHelper.hpp"
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "kuka/CoreServices.hpp"
 #include "kuka/ast.hpp"
-#include "cursiv/ValidationHelper.hpp"
-#include "cursiv/ValidationResult.hpp"
 
 namespace {
 
@@ -42,7 +42,7 @@ const T* as(const cursiv::AstNode* node) {
 int check_clean(const cursiv::Parser& parser, const std::filesystem::path& path,
                 std::string* text_out) {
   const std::string text = read(path);
-  const cursiv::ParseResult result = parser.parse(text);
+  const cursiv::ParseResult result = parser.parse(text, cursiv::kNoCancel);
   if (result.cst().recovered())
     return fail(path.filename().string() + " does not parse clean");
   if (!result.diagnostics.empty())
@@ -57,34 +57,45 @@ int check_clean(const cursiv::Parser& parser, const std::filesystem::path& path,
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      kuka::KukaCoreServices, kuka::KukaSharedCoreServices,
-      kuka::install_core_module>();
+  const auto language = cursiv::createLanguage<kuka::KukaCoreServices,
+                                               kuka::KukaSharedCoreServices,
+                                               kuka::install_core_module>();
   const cursiv::Parser& parser = *language.language.parser;
   // Inputs found by fuzzing that once broke the parser.
   for (const auto& file :
        std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
-    cursiv::test::expectValidTree(
-        parser,
-        cursiv::test::readFile(file.path().string()),
-        file.path().filename().string());
+    cursiv::test::expectValidTree(parser,
+                                  cursiv::test::readFile(file.path().string()),
+                                  file.path().filename().string());
 
   {
-    const auto r = parser.parse("DEF p()\nx=TRUE\ny=false\nFOR i=1 TO 2\n\nx=1\nENDFOR\nEND\n");
+    const auto r = parser.parse(
+        "DEF p()\nx=TRUE\ny=false\nFOR i=1 TO 2\n\nx=1\nENDFOR\nEND\n",
+        cursiv::kNoCancel);
     unsigned booleans = 0;
-    for (const auto* n : r.nodes()) booleans += cursiv::ast_cast<kuka::ast::BoolLit>(n) != nullptr;
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() || booleans != 2)
+    for (const auto* n : r.nodes())
+      booleans += cursiv::ast_cast<kuka::ast::BoolLit>(n) != nullptr;
+    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
+        booleans != 2)
       return fail("native boolean identity or blank for-body line lost");
   }
-  for (const auto source : {"DEF IF()\nEND\n", "DEF p()\nDECL INT TRUE\nEND\n"}) {
-    const auto r = parser.parse(source);
-    if (r.accepted && !r.cst().recovered() && r.diagnostics.empty()) return fail("native keyword used as an identifier");
+  for (const auto source :
+       {"DEF IF()\nEND\n", "DEF p()\nDECL INT TRUE\nEND\n"}) {
+    const auto r = parser.parse(source, cursiv::kNoCancel);
+    if (r.accepted && !r.cst().recovered() && r.diagnostics.empty())
+      return fail("native keyword used as an identifier");
   }
   {
-    const auto r = parser.parse("DEF p()\nx=9999999999999999999999999999999999999999999999\nEND\n");
-    if (r.diagnostics.empty()) return fail("integer converter must diagnose overflow without signed UB");
-    const auto v = cursiv::test::validationHelper(language.language, "DEF p(Name,name)\nEND\n");
-    if (v.diagnostics.size() < 2) return fail("case-insensitive duplicate parameter names need diagnostics");
+    const auto r = parser.parse(
+        "DEF p()\nx=9999999999999999999999999999999999999999999999\nEND\n",
+        cursiv::kNoCancel);
+    if (r.diagnostics.empty())
+      return fail("integer converter must diagnose overflow without signed UB");
+    const auto v = cursiv::test::validationHelper(language.language,
+                                                  "DEF p(Name,name)\nEND\n");
+    if (v.diagnostics.size() < 2)
+      return fail(
+          "case-insensitive duplicate parameter names need diagnostics");
   }
   int count = 0;
   for (const auto& entry :
@@ -97,9 +108,9 @@ int main() {
   }
   if (count == 0) return fail("no example files found");
 
-  for (const char* name : {"datamodule.kuka", "motions.kuka",
-                           "control_flow.kuka", "interrupts.kuka",
-                           "functions.kuka"}) {
+  for (const char* name :
+       {"datamodule.kuka", "motions.kuka", "control_flow.kuka",
+        "interrupts.kuka", "functions.kuka"}) {
     if (const int rc = check_clean(
             parser, std::filesystem::path(CURSIV_TEST_DIR) / name, nullptr);
         rc != 0)
@@ -109,18 +120,19 @@ int main() {
   // declarationsText kept alive in this scope: every string_view in the tree
   // built from it points into this buffer.
   std::string declarationsText;
-  if (const int rc = check_clean(parser,
-                                 std::filesystem::path(CURSIV_TEST_DIR) /
-                                     "declarations.kuka",
-                                 &declarationsText);
+  if (const int rc = check_clean(
+          parser, std::filesystem::path(CURSIV_TEST_DIR) / "declarations.kuka",
+          &declarationsText);
       rc != 0)
     return rc;
 
   // Read real values back out of it.
-  const cursiv::ParseResult result = parser.parse(declarationsText);
+  const cursiv::ParseResult result =
+      parser.parse(declarationsText, cursiv::kNoCancel);
   const auto* module = as<kuka::ast::Module>(result.value);
   if (module == nullptr) return fail("declarations.kuka built no module");
-  if (module->data != nullptr) return fail("declarations.kuka built a data module");
+  if (module->data != nullptr)
+    return fail("declarations.kuka built a data module");
   if (module->routines == nullptr)
     return fail("declarations.kuka built no routine module");
 
@@ -165,33 +177,36 @@ int main() {
   // A motion target climbs only its own operator (`:`) bare, but a
   // parenthesized operand still reaches the full expression grammar -- and a
   // bare `+` at that position is refused.
-  const auto motion_target = [&](const std::string& text) -> const kuka::ast::Expr* {
-    const cursiv::ParseResult r = parser.parse(text);
+  const auto motion_target =
+      [&](const std::string& text) -> const kuka::ast::Expr* {
+    const cursiv::ParseResult r = parser.parse(text, cursiv::kNoCancel);
     if (r.cst().recovered() || !r.diagnostics.empty()) return nullptr;
     const auto* mod = as<kuka::ast::Module>(r.value);
     if (mod == nullptr || mod->routines == nullptr) return nullptr;
-    const auto* motion = as<kuka::ast::MotionStmt>(mod->routines->main->body[0]);
+    const auto* motion =
+        as<kuka::ast::MotionStmt>(mod->routines->main->body[0]);
     return motion != nullptr ? motion->target : nullptr;
   };
 
-  const auto* geomTarget =
-      as<kuka::ast::BinaryExpr>(motion_target("DEF t()\nDECL INT a\nDECL INT b\n"
-                                              "PTP a:b\nEND\n"));
+  const auto* geomTarget = as<kuka::ast::BinaryExpr>(
+      motion_target("DEF t()\nDECL INT a\nDECL INT b\n"
+                    "PTP a:b\nEND\n"));
   if (geomTarget == nullptr || geomTarget->op != kuka::ast::Op::geom)
     return fail("'PTP a:b' did not build a ':' target");
 
-  const auto* parenTarget =
-      as<kuka::ast::BinaryExpr>(motion_target("DEF t()\nDECL INT a\nDECL INT b\n"
-                                              "PTP (a + b)\nEND\n"));
+  const auto* parenTarget = as<kuka::ast::BinaryExpr>(
+      motion_target("DEF t()\nDECL INT a\nDECL INT b\n"
+                    "PTP (a + b)\nEND\n"));
   if (parenTarget == nullptr || parenTarget->op != kuka::ast::Op::add)
     return fail("'PTP (a + b)' did not build a '+' inside the parens");
 
   {
-    const cursiv::ParseResult r =
-        parser.parse("DEF t()\nDECL INT a\nDECL INT b\nPTP a + b\nEND\n");
+    const cursiv::ParseResult r = parser.parse(
+        "DEF t()\nDECL INT a\nDECL INT b\nPTP a + b\nEND\n", cursiv::kNoCancel);
     if (!r.cst().recovered() && r.diagnostics.empty())
-      return fail("'PTP a + b' should not parse clean (bare '+' at a motion "
-                 "target)");
+      return fail(
+          "'PTP a + b' should not parse clean (bare '+' at a motion "
+          "target)");
   }
 
   std::printf("kuka: %d examples parse clean\n", count);

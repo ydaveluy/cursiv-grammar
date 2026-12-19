@@ -2,14 +2,14 @@
 // the editor services. To add an editor service, declare it here.
 #pragma once
 
+#include "cayenne/CoreServices.hpp"
 #include "cursiv/services/LspServicesFor.hpp"
 #include "cursiv/services/SharedLspServices.hpp"
-#include "cayenne/CoreServices.hpp"
 
 namespace cayenne {
 
 struct CayenneSharedServices : CayenneSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                               cursiv::SharedLspServices {};
 
 struct CayenneServices final
     : cursiv::LspServicesFor<CayenneCoreServices, CayenneSharedServices> {

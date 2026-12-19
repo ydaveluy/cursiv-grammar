@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "morsecode/CoreServices.hpp"
-#include "morsecode/validation/MorsecodeValidator.hpp"
 #include "morsecode/generated/Morsecode/Module.hpp"
+#include "morsecode/validation/MorsecodeValidator.hpp"
 
 namespace morsecode {
 

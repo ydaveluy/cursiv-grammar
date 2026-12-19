@@ -3,16 +3,17 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
+
 #include "cursiv/services/CoreLanguage.hpp"
 #include "redcode/CoreServices.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
     &cursiv::registerLanguage<redcode::RedcodeCoreServices,
-                           redcode::RedcodeSharedCoreServices,
-                           redcode::install_core_module>;
+                              redcode::RedcodeSharedCoreServices,
+                              redcode::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<redcode::RedcodeSharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<redcode::RedcodeSharedCoreServices>(argc, argv,
+                                                            kRegister);
 }

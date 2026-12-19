@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "pest/CoreServices.hpp"
-#include "pest/validation/PestValidator.hpp"
 #include "pest/generated/Pest/Module.hpp"
+#include "pest/validation/PestValidator.hpp"
 
 namespace pest {
 

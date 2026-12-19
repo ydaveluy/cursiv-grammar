@@ -29,10 +29,12 @@ int check_relational_tighter_than_equality(
     hypertalk::HypertalkCoreServices& language) {
   {
     const std::string text = "on m\n  put a < b = c\nend m\n";
-    const cursiv::ParseResult result = language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty())
       return fail("'a < b = c' probe does not parse clean");
-    const auto& doc = *static_cast<const hypertalk::ast::Document*>(result.value);
+    const auto& doc =
+        *static_cast<const hypertalk::ast::Document*>(result.value);
     const auto& put = *static_cast<const hypertalk::ast::PutCmd*>(
         doc.items[0]->handler->body[0]);
     const auto* const top =
@@ -48,10 +50,12 @@ int check_relational_tighter_than_equality(
   }
   {
     const std::string text = "on m\n  put a contains b is c\nend m\n";
-    const cursiv::ParseResult result = language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty())
       return fail("'a contains b is c' probe does not parse clean");
-    const auto& doc = *static_cast<const hypertalk::ast::Document*>(result.value);
+    const auto& doc =
+        *static_cast<const hypertalk::ast::Document*>(result.value);
     const auto& put = *static_cast<const hypertalk::ast::PutCmd*>(
         doc.items[0]->handler->body[0]);
     const auto* const top =
@@ -72,17 +76,21 @@ int check_relational_tighter_than_equality(
 
 int main() {
   {
-    const auto audit_language = cursiv::createLanguage<
-      hypertalk::HypertalkCoreServices, hypertalk::HypertalkSharedCoreServices,
-      hypertalk::install_core_module>();
-    const auto audit_result = audit_language.language.parser->parse("put 7 div 2 into x\n");
-    if (!audit_result.accepted || audit_result.cst().recovered() || !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
+    const auto audit_language =
+        cursiv::createLanguage<hypertalk::HypertalkCoreServices,
+                               hypertalk::HypertalkSharedCoreServices,
+                               hypertalk::install_core_module>();
+    const auto audit_result = audit_language.language.parser->parse(
+        "put 7 div 2 into x\n", cursiv::kNoCancel);
+    if (!audit_result.accepted || audit_result.cst().recovered() ||
+        !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
       std::fprintf(stderr, "audit regression: clean parse expected\n");
       return 1;
     }
     bool found = false;
     for (const auto* node : audit_result.nodes())
-      if (const auto* b = cursiv::ast_cast<hypertalk::ast::BinaryExpr>(node)) found = b->op == hypertalk::ast::BinOp::IntegerDivide;
+      if (const auto* b = cursiv::ast_cast<hypertalk::ast::BinaryExpr>(node))
+        found = b->op == hypertalk::ast::BinOp::IntegerDivide;
     if (!found) return 1;
   }
 
@@ -93,9 +101,10 @@ int main() {
     if (entry.path().extension() == ".hypertalk") files.push_back(entry.path());
   if (files.empty()) return fail("no example files found");
 
-  const auto language = cursiv::createLanguage<
-      hypertalk::HypertalkCoreServices, hypertalk::HypertalkSharedCoreServices,
-      hypertalk::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<hypertalk::HypertalkCoreServices,
+                             hypertalk::HypertalkSharedCoreServices,
+                             hypertalk::install_core_module>();
 
   if (!hypertalk_native_followup::run(language.language)) return 1;
 
@@ -110,7 +119,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(path.string() + ": the parse needed repair");
     if (!result.diagnostics.empty())

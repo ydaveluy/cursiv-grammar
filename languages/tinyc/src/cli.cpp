@@ -3,16 +3,16 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
+
 #include "cursiv/services/CoreLanguage.hpp"
 #include "tinyc/CoreServices.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
     &cursiv::registerLanguage<tinyc::TinycCoreServices,
-                           tinyc::TinycSharedCoreServices,
-                           tinyc::install_core_module>;
+                              tinyc::TinycSharedCoreServices,
+                              tinyc::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<tinyc::TinycSharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<tinyc::TinycSharedCoreServices>(argc, argv, kRegister);
 }

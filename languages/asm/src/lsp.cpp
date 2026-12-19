@@ -5,7 +5,6 @@
 #include "nasm/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      nasm::NasmSharedServices>(
+  return cursiv::runLanguageServerMain<nasm::NasmSharedServices>(
       argc, argv, "nasm-lsp", &nasm::register_lsp_services);
 }

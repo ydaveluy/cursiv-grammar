@@ -11,7 +11,8 @@ class IconValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
   void checkProcedure(const ast::Procedure&, cursiv::ValidationAcceptor&) const;
-  void checkInvocable(const ast::InvocableItem&, cursiv::ValidationAcceptor&) const;
+  void checkInvocable(const ast::InvocableItem&,
+                      cursiv::ValidationAcceptor&) const;
   void checkSuspend(const ast::SuspendExpr&, cursiv::ValidationAcceptor&) const;
 };
 

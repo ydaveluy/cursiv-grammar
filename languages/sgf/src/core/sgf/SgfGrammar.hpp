@@ -11,7 +11,8 @@ namespace sgf {
 struct Sgf : cursiv::GrammarSpec {
   struct WS : terminal<some(cr<R"( \n\r\t\f\v)">)> {};
 
-  inline static constexpr auto identifier = [](std::string_view text) -> std::string {
+  inline static constexpr auto identifier =
+      [](std::string_view text) -> std::string {
     if (text.find_first_of("abcdefghijklmnopqrstuvwxyz") == text.npos)
       return std::string(text);
     std::string out;
@@ -30,17 +31,15 @@ struct Sgf : cursiv::GrammarSpec {
             lit<"["> + many((lit<"\\"> + any) | cr<R"(^\\])">) + lit<"]">)> {};
 
   struct Property : rule<assign<&ast::Property::id>(ref<IDENTIFIER>) +
-                             many(append<&ast::Property::values>(ref<VALUE>))> {
-  };
+                         many(append<&ast::Property::values>(ref<VALUE>))> {};
 
   struct Node
-      : rule<lit<";"> +
-             many(append<&ast::Node::properties>(ref<Property>))> {};
+      : rule<lit<";"> + many(append<&ast::Node::properties>(ref<Property>))> {};
 
   struct GameTree
       : rule<lit<"("> + some(append<&ast::GameTree::nodes>(ref<Node>)) +
-             many(append<&ast::GameTree::children>(ref<GameTree>)) +
-             lit<")">> {};
+             many(append<&ast::GameTree::children>(ref<GameTree>)) + lit<")">> {
+  };
 
   struct Collection
       : rule<some(append<&ast::Collection::trees>(ref<GameTree>))> {};

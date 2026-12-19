@@ -7,12 +7,12 @@
 #include <string>
 #include <string_view>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "cursiv/Check.hpp"
 #include "orwell/ast.hpp"
 #include "orwell/generated/Orwell/Module.hpp"
 
@@ -34,14 +34,13 @@ const cursiv::AstReflection& reflection() {
 
 template <class T>
 T* as(cursiv::AstNode* n) {
-  return (n != nullptr &&
-          reflection().isInstance(*n, &cursiv::kAstTypeTag<T>))
+  return (n != nullptr && reflection().isInstance(*n, &cursiv::kAstTypeTag<T>))
              ? static_cast<T*>(n)
              : nullptr;
 }
 
 cursiv::ParseResult build(std::string_view text) {
-  cursiv::ParseResult r = engine().parse(text);
+  cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   CHECK(r.accepted);
   return r;
 }
@@ -53,7 +52,8 @@ void corpus() {
 
   // example1: `power x n =1`
   {
-    const cursiv::ParseResult r = build(cursiv::test::readFile(dir + "example1.orwell"));
+    const cursiv::ParseResult r =
+        build(cursiv::test::readFile(dir + "example1.orwell"));
     CHECK(!r.cst().recovered() && r.diagnostics.empty());
     ast::Program* const p = r.valueAs<ast::Program>();
     CHECK(p != nullptr && p->decls.size() == 1);
@@ -64,20 +64,24 @@ void corpus() {
     ast::PatApply* const pat =
         clause != nullptr ? as<ast::PatApply>(clause->pat) : nullptr;
     CHECK(pat != nullptr && pat->args.size() == 2);
-    ast::PatVar* const head = pat != nullptr ? as<ast::PatVar>(pat->ctor) : nullptr;
+    ast::PatVar* const head =
+        pat != nullptr ? as<ast::PatVar>(pat->ctor) : nullptr;
     CHECK(head != nullptr && head->name == "power");
     ast::Rhs* const rhs = clause != nullptr ? clause->rhs : nullptr;
     CHECK(rhs != nullptr && rhs->simple != nullptr && rhs->guards.empty());
-    ast::IntLit* const value = rhs != nullptr ? as<ast::IntLit>(rhs->simple) : nullptr;
+    ast::IntLit* const value =
+        rhs != nullptr ? as<ast::IntLit>(rhs->simple) : nullptr;
     CHECK(value != nullptr && value->value == 1);
   }
 
   // example2: `power x n =1, if n=0`
   {
-    const cursiv::ParseResult r = build(cursiv::test::readFile(dir + "example2.orwell"));
+    const cursiv::ParseResult r =
+        build(cursiv::test::readFile(dir + "example2.orwell"));
     CHECK(!r.cst().recovered() && r.diagnostics.empty());
     ast::Program* const p = r.valueAs<ast::Program>();
-    ast::Def* const def = p != nullptr && !p->decls.empty() ? as<ast::Def>(p->decls[0]) : nullptr;
+    ast::Def* const def =
+        p != nullptr && !p->decls.empty() ? as<ast::Def>(p->decls[0]) : nullptr;
     ast::DefClause* const clause =
         def != nullptr && !def->clauses.empty() ? def->clauses[0] : nullptr;
     ast::Rhs* const rhs = clause != nullptr ? clause->rhs : nullptr;
@@ -90,15 +94,18 @@ void corpus() {
     const auto* cond = guard ? as<ast::BinaryTerm>(guard->condition) : nullptr;
     CHECK(cond && cond->op == "=" && as<ast::VarRef>(cond->left) &&
           as<ast::VarRef>(cond->left)->name == "n" &&
-          as<ast::IntLit>(cond->right) && as<ast::IntLit>(cond->right)->value == 0);
+          as<ast::IntLit>(cond->right) &&
+          as<ast::IntLit>(cond->right)->value == 0);
   }
 
   // example3: `roots a b c = [(-b+r)/(2*a),(-b-r)/(2*a)], if d>0`
   {
-    const cursiv::ParseResult r = build(cursiv::test::readFile(dir + "example3.orwell"));
+    const cursiv::ParseResult r =
+        build(cursiv::test::readFile(dir + "example3.orwell"));
     CHECK(!r.cst().recovered() && r.diagnostics.empty());
     ast::Program* const p = r.valueAs<ast::Program>();
-    ast::Def* const def = p != nullptr && !p->decls.empty() ? as<ast::Def>(p->decls[0]) : nullptr;
+    ast::Def* const def =
+        p != nullptr && !p->decls.empty() ? as<ast::Def>(p->decls[0]) : nullptr;
     ast::DefClause* const clause =
         def != nullptr && !def->clauses.empty() ? def->clauses[0] : nullptr;
     ast::PatApply* const pat =
@@ -106,19 +113,18 @@ void corpus() {
     CHECK(pat != nullptr && pat->args.size() == 3);
     ast::Rhs* const rhs = clause != nullptr ? clause->rhs : nullptr;
     CHECK(rhs != nullptr && rhs->guards.size() == 1);
-    ast::ListTerm* const list =
-        rhs != nullptr && !rhs->guards.empty()
-            ? as<ast::ListTerm>(rhs->guards[0]->result)
-            : nullptr;
+    ast::ListTerm* const list = rhs != nullptr && !rhs->guards.empty()
+                                    ? as<ast::ListTerm>(rhs->guards[0]->result)
+                                    : nullptr;
     CHECK(list != nullptr && list->items.size() == 2);
     const auto* cond = rhs && !rhs->guards.empty()
-        ? as<ast::BinaryTerm>(rhs->guards[0]->condition) : nullptr;
+                           ? as<ast::BinaryTerm>(rhs->guards[0]->condition)
+                           : nullptr;
     CHECK(cond && cond->op == ">" && as<ast::VarRef>(cond->left) &&
           as<ast::VarRef>(cond->left)->name == "d");
-    ast::BinaryTerm* const elem0 =
-        list != nullptr && !list->items.empty()
-            ? as<ast::BinaryTerm>(list->items[0])
-            : nullptr;
+    ast::BinaryTerm* const elem0 = list != nullptr && !list->items.empty()
+                                       ? as<ast::BinaryTerm>(list->items[0])
+                                       : nullptr;
     CHECK(elem0 != nullptr && elem0->op == "/");
   }
 }
@@ -138,7 +144,7 @@ small=1.0e-3
 char='a'
 text="A\065\n"
 )OW";
-  const auto r = engine().parse(source);
+  const auto r = engine().parse(source, cursiv::kNoCancel);
   auto* program = r.valueAs<ast::Program>();
   CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty() &&
         program && program->decls.size() == 7);
@@ -152,7 +158,8 @@ text="A\065\n"
         signature->names[0]->var == "f" && signature->names[1]->op == "+");
   const auto value = [&](std::size_t index) -> ast::Term* {
     auto* def = as<ast::Def>(program->decls[index]);
-    return def && def->clauses.size() == 1 ? def->clauses[0]->rhs->simple : nullptr;
+    return def && def->clauses.size() == 1 ? def->clauses[0]->rhs->simple
+                                           : nullptr;
   };
   auto* binary = as<ast::BinaryTerm>(value(3));
   auto* number = as<ast::FloatLit>(value(4));
@@ -160,16 +167,17 @@ text="A\065\n"
   auto* text = as<ast::StringLit>(value(6));
   CHECK(binary && binary->op == "+" && as<ast::VarRef>(binary->left) &&
         as<ast::VarRef>(binary->left)->name == "x");
-  CHECK(number && number->value == 0.001 && character && character->value == "a");
+  CHECK(number && number->value == 0.001 && character &&
+        character->value == "a");
   CHECK(text && text->value == "AA\n");
 }
 
 void own_coverage() {
   const std::string dir = std::string(CURSIV_TEST_DIR) + "/";
-  for (const char* name : {"types.orwell", "fixity.orwell", "patterns.orwell",
-                           "guards.orwell", "multiclause.orwell",
-                           "comprehensions.orwell", "sections.orwell",
-                           "literals.orwell"}) {
+  for (const char* name :
+       {"types.orwell", "fixity.orwell", "patterns.orwell", "guards.orwell",
+        "multiclause.orwell", "comprehensions.orwell", "sections.orwell",
+        "literals.orwell"}) {
     const cursiv::ParseResult r = build(cursiv::test::readFile(dir + name));
     if (r.cst().recovered() || !r.diagnostics.empty()) {
       std::printf("FAIL %s: did not parse clean\n", name);
@@ -187,10 +195,11 @@ void own_coverage() {
   const cursiv::ParseResult r =
       build(cursiv::test::readFile(dir + "multiclause.orwell"));
   ast::Program* const p = r.valueAs<ast::Program>();
-  ast::Def* const def = p != nullptr && !p->decls.empty() ? as<ast::Def>(p->decls[0]) : nullptr;
+  ast::Def* const def =
+      p != nullptr && !p->decls.empty() ? as<ast::Def>(p->decls[0]) : nullptr;
   CHECK(def != nullptr && def->clauses.size() == 2);
-  CHECK(def != nullptr && def->clauses.size() == 2 && !def->clauses[0]->hasElse &&
-        def->clauses[1]->hasElse);
+  CHECK(def != nullptr && def->clauses.size() == 2 &&
+        !def->clauses[0]->hasElse && def->clauses[1]->hasElse);
 }
 
 }  // namespace

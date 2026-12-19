@@ -16,7 +16,11 @@ enum class Modifier : std::uint8_t {
   Public,
   Protected,
   Inline,
-  Final, Extern, Optional, Local, Variant,
+  Final,
+  Extern,
+  Optional,
+  Local,
+  Variant,
 };
 
 // Every definition keeps its modifier sequence on the shared base.
@@ -35,14 +39,21 @@ struct ConstantIdentifier : cursiv::Extends<Expr> {
 };
 
 struct Type : cursiv::Extends<cursiv::AstNode> {
-  boolean pointer; // trailing `'*'*` of `type_`, collapsed to a fact
+  boolean pointer;  // trailing `'*'*` of `type_`, collapsed to a fact
 };
 
 struct NamedType : cursiv::Extends<Type> {
   ConstantIdentifier* name;
 };
 
-enum class SimpleTypeKind : std::uint8_t { Int, Float, String, Program, Void, Mixed };
+enum class SimpleTypeKind : std::uint8_t {
+  Int,
+  Float,
+  String,
+  Program,
+  Void,
+  Mixed
+};
 
 struct SimpleType : cursiv::Extends<Type> {
   SimpleTypeKind kind;
@@ -53,104 +64,107 @@ struct SimpleType : cursiv::Extends<Type> {
 
 // `object` or `object(Some.Program)`.
 struct ObjectType : cursiv::Extends<Type> {
-  ConstantIdentifier *program; // null when bare `object`
+  ConstantIdentifier* program;  // null when bare `object`
 };
 
 // `mapping` or `mapping(K:V)`.
 struct MappingType : cursiv::Extends<Type> {
-  Type *key;
-  Type *value;
+  Type* key;
+  Type* value;
 };
 
 // `array` or `array(T)`.
 struct ArrayType : cursiv::Extends<Type> {
-  Type *element;
+  Type* element;
 };
 
 // `multiset` or `multiset(T)`.
 struct MultisetType : cursiv::Extends<Type> {
-  Type *element;
+  Type* element;
 };
 
 // `function` or `function(T, U, ...)`.
 struct FunctionType : cursiv::Extends<Type> {
-  vector<Type *> params;
+  vector<Type*> params;
   boolean variadic;
   Type* returnType;
 };
 
-struct UnionType : cursiv::Extends<Type> { Type* left; Type* right; };
+struct UnionType : cursiv::Extends<Type> {
+  Type* left;
+  Type* right;
+};
 
 struct EnumEntry : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  Expr* value; // null for implicit numbering; constant evaluation is separate
+  Expr* value;  // null for implicit numbering; constant evaluation is separate
 };
 
 // `enum` returns a type value in Pike, including in an ordinary expression.
 struct EnumExpr : cursiv::Extends<Expr> {
-  string_view name; // empty for an anonymous enum
+  string_view name;  // empty for an anonymous enum
   vector<EnumEntry*> entries;
 };
 
 struct Argument : cursiv::Extends<cursiv::AstNode> {
-  Type *type;
-  boolean variadic; // a trailing `...` before the name
+  Type* type;
+  boolean variadic;  // a trailing `...` before the name
   string_view name;
 };
 
 struct Statement : cursiv::Extends<cursiv::AstNode> {};
 
 struct Block : cursiv::Extends<Statement> {
-  vector<Statement *> statements;
+  vector<Statement*> statements;
 };
 
 struct EmptyStatement : cursiv::Extends<Statement> {};
 
 struct ExprStatement : cursiv::Extends<Statement> {
-  Expr *expr;
+  Expr* expr;
 };
 
 struct If : cursiv::Extends<Statement> {
-  Expr *cond;
-  Statement *then;
-  Statement *else_; // null without `else`
+  Expr* cond;
+  Statement* then;
+  Statement* else_;  // null without `else`
 };
 
 struct While : cursiv::Extends<Statement> {
-  Expr *cond;
-  Statement *body;
+  Expr* cond;
+  Statement* body;
 };
 
 struct DoWhile : cursiv::Extends<Statement> {
-  Statement *body;
-  Expr *cond;
+  Statement* body;
+  Expr* cond;
 };
 
 struct For : cursiv::Extends<Statement> {
-  Expr *init; // null when omitted
-  Expr *cond;
-  Expr *step;
-  Statement *body;
+  Expr* init;  // null when omitted
+  Expr* cond;
+  Expr* step;
+  Statement* body;
 };
 
 struct Switch : cursiv::Extends<Statement> {
-  Expr *value;
-  Block *body;
+  Expr* value;
+  Block* body;
 };
 
 struct Case : cursiv::Extends<Statement> {
-  Expr *value;
-  Expr *rangeEnd; // set by `.. expression`
+  Expr* value;
+  Expr* rangeEnd;  // set by `.. expression`
 };
 
 struct Default : cursiv::Extends<Statement> {};
 
 struct LValue;
 struct Foreach : cursiv::Extends<Statement> {
-  Expr *collection;
-  LValue *key;
-  LValue *variable;
-  Statement *body;
+  Expr* collection;
+  LValue* key;
+  LValue* variable;
+  Statement* body;
 };
 
 struct Break : cursiv::Extends<Statement> {};
@@ -158,25 +172,25 @@ struct Continue : cursiv::Extends<Statement> {};
 
 // A complete native return statement; value is null for `return;`.
 struct Return : cursiv::Extends<Statement> {
-  Expr *value;
+  Expr* value;
 };
 
 struct LValue : cursiv::Extends<cursiv::AstNode> {};
 
 // `'lambda' expression6` as an lvalue.
 struct LambdaLValue : cursiv::Extends<LValue> {
-  Expr *target;
+  Expr* target;
 };
 
 // `type_ identifier`.
 struct DeclLValue : cursiv::Extends<LValue> {
-  Type *type;
+  Type* type;
   string_view name;
 };
 
 // A name, index or member already in scope: `c`, `a[0]`, `o->m`.
 struct TargetLValue : cursiv::Extends<LValue> {
-  Expr *target;
+  Expr* target;
 };
 
 enum class AssignOp : std::uint8_t {
@@ -194,15 +208,15 @@ enum class AssignOp : std::uint8_t {
 };
 
 struct Assignment : cursiv::Extends<Expr> {
-  LValue *lvalue;
+  LValue* lvalue;
   AssignOp op;
-  Expr *right;
+  Expr* right;
 };
 
 struct Ternary : cursiv::Extends<Expr> {
-  Expr *cond;
-  Expr *then;
-  Expr *else_;
+  Expr* cond;
+  Expr* then;
+  Expr* else_;
 };
 
 enum class BinOp : std::uint8_t {
@@ -227,50 +241,52 @@ enum class BinOp : std::uint8_t {
 };
 
 struct BinaryExpr : cursiv::Extends<Expr> {
-  Expr *left;
+  Expr* left;
   BinOp op;
-  Expr *right;
+  Expr* right;
 };
 
 struct CastExpr : cursiv::Extends<Expr> {
-  Type *type;
-  Expr *operand;
+  Type* type;
+  Expr* operand;
 };
 
 // `~x`, `-x`, `!x`, prefix/postfix `++`/`--`.
 struct UnaryExpr : cursiv::Extends<Expr> {
   string_view op;
-  Expr *operand;
+  Expr* operand;
 };
 
 struct CallExpr : cursiv::Extends<Expr> {
-  Expr *callee;
-  vector<Expr *> args; // ArgItem*, held as Expr* through its base
+  Expr* callee;
+  vector<Expr*> args;  // ArgItem*, held as Expr* through its base
 };
 
 struct MemberExpr : cursiv::Extends<Expr> {
-  Expr *object;
+  Expr* object;
   string_view field;
 };
 
 struct IndexExpr : cursiv::Extends<Expr> {
-  Expr *object;
-  Expr *index;
+  Expr* object;
+  Expr* index;
   boolean range;
-  Expr *rangeEnd; // null for an open-ended slice
+  Expr* rangeEnd;  // null for an open-ended slice
 };
 
 // `'@'? expression2` inside an `expression_list`: the splice marks an array
 // argument to be spread rather than passed as one value.
 struct ArgItem : cursiv::Extends<Expr> {
   boolean splice;
-  Expr *value;
+  Expr* value;
 };
 
 struct StringLit : cursiv::Extends<Expr> {
-  vector<string_view> pieces; // adjacent raw quoted literals
+  vector<string_view> pieces;  // adjacent raw quoted literals
 };
-struct CharLit : cursiv::Extends<Expr> { string_view text; };
+struct CharLit : cursiv::Extends<Expr> {
+  string_view text;
+};
 
 struct NumberLit : cursiv::Extends<Expr> {
   string_view value;
@@ -282,23 +298,23 @@ struct FloatLit : cursiv::Extends<Expr> {
 
 // `catch(expr)` or `catch { block }`.
 struct CatchExpr : cursiv::Extends<Expr> {
-  variant<Expr *, Block *> body;
+  variant<Expr*, Block*> body;
 };
 
 // `gauge(expr)` or `gauge { block }`.
 struct GaugeExpr : cursiv::Extends<Expr> {
-  variant<Expr *, Block *> body;
+  variant<Expr*, Block*> body;
 };
 
 struct SscanfExpr : cursiv::Extends<Expr> {
-  Expr *input;
-  Expr *format;
-  vector<LValue *> targets;
+  Expr* input;
+  Expr* format;
+  vector<LValue*> targets;
 };
 
 struct LambdaExpr : cursiv::Extends<Expr> {
-  vector<Argument *> args;
-  Block *body;
+  vector<Argument*> args;
+  Block* body;
 };
 
 struct Program;
@@ -308,68 +324,68 @@ struct Program;
 struct ClassExpr : cursiv::Extends<Expr> {
   vector<Argument*> constructorParams;
   boolean hasConstructorParams;
-  string_view name; // empty when anonymous
-  Program *body;
+  string_view name;  // empty when anonymous
+  Program* body;
 };
 
 struct MapEntry : cursiv::Extends<cursiv::AstNode> {
-  Expr *key;
-  Expr *value;
+  Expr* key;
+  Expr* value;
 };
 
 struct MappingLit : cursiv::Extends<Expr> {
-  vector<MapEntry *> entries;
+  vector<MapEntry*> entries;
 };
 
 struct MultisetLit : cursiv::Extends<Expr> {
-  vector<Expr *> items; // ArgItem*
+  vector<Expr*> items;  // ArgItem*
 };
 
 struct ArrayLit : cursiv::Extends<Expr> {
-  vector<Expr *> items; // ArgItem*
+  vector<Expr*> items;  // ArgItem*
 };
 
 struct ParenExpr : cursiv::Extends<Expr> {
-  Expr *inner;
+  Expr* inner;
 };
 
 // Always a CommaExpr, even for one item, so every caller reads one uniform
 // class -- a call's argument list included.
 struct CommaExpr : cursiv::Extends<Expr> {
-  vector<Expr *> items;
+  vector<Expr*> items;
 };
 
 struct Import : cursiv::Extends<Definition> {
-  ConstantIdentifier *path;
+  ConstantIdentifier* path;
 };
 
 struct Inheritance : cursiv::Extends<Definition> {
-  Expr *program; // dotted program name or quoted file path
-  string_view alias; // set by `: identifier`
+  Expr* program;      // dotted program name or quoted file path
+  string_view alias;  // set by `: identifier`
 };
 
 struct FunctionDeclaration : cursiv::Extends<Definition> {
-  Type *returnType;
+  Type* returnType;
   string_view name;
-  vector<Argument *> args;
+  vector<Argument*> args;
 };
 
 struct FunctionDefinition : cursiv::Extends<Definition> {
-  Type *returnType;
+  Type* returnType;
   string_view name;
-  vector<Argument *> args;
-  Block *body;
+  vector<Argument*> args;
+  Block* body;
 };
 
 struct VariableDecl : cursiv::Extends<cursiv::AstNode> {
-  boolean pointer; // leading `'*'*` of `variable_name`
+  boolean pointer;  // leading `'*'*` of `variable_name`
   string_view name;
-  Expr *init; // null without `= expression2`
+  Expr* init;  // null without `= expression2`
 };
 
 struct Variables : cursiv::Extends<Definition> {
-  Type *type;
-  vector<VariableDecl *> names;
+  Type* type;
+  vector<VariableDecl*> names;
 };
 
 struct Typedef : cursiv::Extends<Definition> {
@@ -383,24 +399,27 @@ struct EnumDefinition : cursiv::Extends<Definition> {
 
 struct ConstantDecl : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  Expr *value;
+  Expr* value;
 };
 
 struct Constant : cursiv::Extends<Definition> {
-  vector<ConstantDecl *> names;
+  vector<ConstantDecl*> names;
 };
 
 // Native class declaration with optional name and structured nested program.
 struct ClassDef : cursiv::Extends<Definition> {
-  string_view name; Program* body;
+  string_view name;
+  Program* body;
   vector<Argument*> constructorParams;
   boolean hasConstructorParams;
 };
 
-struct LocalDeclaration : cursiv::Extends<Statement> { Definition* declaration; };
-
-struct Program : cursiv::Extends<cursiv::AstNode> {
-  vector<Definition *> definitions;
+struct LocalDeclaration : cursiv::Extends<Statement> {
+  Definition* declaration;
 };
 
-} // namespace pike::ast
+struct Program : cursiv::Extends<cursiv::AstNode> {
+  vector<Definition*> definitions;
+};
+
+}  // namespace pike::ast

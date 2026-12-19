@@ -8,8 +8,8 @@
 #include <string>
 
 #include "apt/CoreServices.hpp"
-#include "apt/ast.hpp"
 #include "apt/Word.hpp"
+#include "apt/ast.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -23,9 +23,9 @@ void fail(const std::filesystem::path& file, const char* what) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      apt::AptCoreServices, apt::AptSharedCoreServices,
-      apt::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<apt::AptCoreServices, apt::AptSharedCoreServices,
+                             apt::install_core_module>();
 
   // APT 3.0.3 treats CR as field whitespace, while only LF ends a line.
   // ParseQuoteWord also keeps CR inside quotes and dequotes option names.
@@ -38,9 +38,11 @@ int main() {
       {"\rdeb https://example.org suite main\n", {}, {}},
       {"deb [\"custom key\"=\"two words\"] https://example.org suite main\n",
        "custom key", "two words"},
-      {"deb [label=\"a\rb\"] https://example.org suite main\n", "label", "a\rb"}};
+      {"deb [label=\"a\rb\"] https://example.org suite main\n", "label",
+       "a\rb"}};
   for (const auto& c : nativeCases) {
-    const auto result = language.language.parser->parse(c.source);
+    const auto result =
+        language.language.parser->parse(c.source, cursiv::kNoCancel);
     const auto* doc = result.valueAs<apt::ast::Document>();
     if (!result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty() || !doc || doc->records.size() != 1)
@@ -59,10 +61,11 @@ int main() {
   }
   {
     const auto result = language.language.parser->parse(
-        "deb\rhttps://example.org suite main\n");
+        "deb\rhttps://example.org suite main\n", cursiv::kNoCancel);
     if (result.accepted && !result.cst().recovered() &&
         result.diagnostics.empty())
-      return (fail("native type", "CR alone cannot terminate a record type"), 1);
+      return (fail("native type", "CR alone cannot terminate a record type"),
+              1);
   }
 
   int total = 0;
@@ -82,7 +85,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) {
       fail(path, "the parse was recovered");
       ++failures;

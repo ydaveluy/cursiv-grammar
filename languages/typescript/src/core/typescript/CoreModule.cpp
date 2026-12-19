@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "typescript/CoreServices.hpp"
-#include "typescript/validation/TypeScriptValidator.hpp"
 #include "typescript/generated/TypeScript/Module.hpp"
+#include "typescript/validation/TypeScriptValidator.hpp"
 
 namespace typescript {
 

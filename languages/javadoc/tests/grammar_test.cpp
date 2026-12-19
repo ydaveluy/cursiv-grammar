@@ -25,35 +25,38 @@ int fail(const std::string& what) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      javadoc::JavadocCoreServices, javadoc::JavadocSharedCoreServices,
-      javadoc::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<javadoc::JavadocCoreServices,
+                             javadoc::JavadocSharedCoreServices,
+                             javadoc::install_core_module>();
 
   if (!javadoc_native_followup::run(language)) return 1;
   if (!javadoc_nested::run(language)) return 1;
 
   int checked = 0;
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
-  for (const auto& entry : std::filesystem::directory_iterator(dir)) {
-    if (entry.path().extension() != ".javadoc") continue;
-    std::ifstream file(entry.path());
-    if (!file) return fail(entry.path().string() + ": not readable");
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                            std::istreambuf_iterator<char>());
+    for (const auto& entry : std::filesystem::directory_iterator(dir)) {
+      if (entry.path().extension() != ".javadoc") continue;
+      std::ifstream file(entry.path());
+      if (!file) return fail(entry.path().string() + ": not readable");
+      const std::string text((std::istreambuf_iterator<char>(file)),
+                             std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
-    if (result.cst().recovered())
-      return fail(entry.path().string() + ": the sample does not parse");
-    if (!result.diagnostics.empty())
-      return fail(entry.path().string() + ": the sample carries diagnostics");
+      const cursiv::ParseResult result =
+          language.language.parser->parse(text, cursiv::kNoCancel);
+      if (result.cst().recovered())
+        return fail(entry.path().string() + ": the sample does not parse");
+      if (!result.diagnostics.empty())
+        return fail(entry.path().string() + ": the sample carries diagnostics");
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<javadoc::ast::Documentation>)
-      return fail(entry.path().string() + ": the parse built no Documentation");
+      const cursiv::AstNode* const root = result.value;
+      if (root == nullptr ||
+          root->type != &cursiv::kAstTypeTag<javadoc::ast::Documentation>)
+        return fail(entry.path().string() +
+                    ": the parse built no Documentation");
 
-    ++checked;
-  }
+      ++checked;
+    }
   if (checked == 0) return fail("no .javadoc sample found");
 
   std::printf("javadoc: %d samples parse\n", checked);

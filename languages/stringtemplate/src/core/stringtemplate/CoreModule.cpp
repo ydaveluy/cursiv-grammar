@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "stringtemplate/CoreServices.hpp"
-#include "stringtemplate/validation/StringtemplateValidator.hpp"
 #include "stringtemplate/generated/Stringtemplate/Module.hpp"
+#include "stringtemplate/validation/StringtemplateValidator.hpp"
 
 namespace stringtemplate {
 

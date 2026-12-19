@@ -14,8 +14,8 @@
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "hexpat/CoreServices.hpp"
 #include "hexpat/ast.hpp"
-#include "native_followup_cases.hpp"
 #include "imports_arrays.hpp"
+#include "native_followup_cases.hpp"
 
 namespace {
 
@@ -36,7 +36,7 @@ const hexpat::ast::Document* parse_document(
     const std::string& text, const std::string& label, bool* ok,
     std::vector<cursiv::ParseResult>& retained) {
   // The result owns the AST arena. Readback pointers must not outlive it.
-  retained.push_back(language.language.parser->parse(text));
+  retained.push_back(language.language.parser->parse(text, cursiv::kNoCancel));
   const cursiv::ParseResult& result = retained.back();
   if (result.cst().recovered()) {
     std::fprintf(stderr, "hexpat: %s does not parse clean\n", label.c_str());
@@ -62,9 +62,9 @@ const hexpat::ast::Document* parse_document(
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      hexpat::HexpatCoreServices, hexpat::HexpatSharedCoreServices,
-      hexpat::install_core_module>();
+  const auto language = cursiv::createLanguage<hexpat::HexpatCoreServices,
+                                               hexpat::HexpatSharedCoreServices,
+                                               hexpat::install_core_module>();
 
   if (!hexpat_native_followup::run(language.language)) return 1;
   if (!hexpat_imports_arrays::run(language.language)) return 1;
@@ -122,8 +122,7 @@ int main() {
       import->parts[0] != "type" || import->parts[1] != "leb128")
     return fail("the import's dotted parts do not read back right");
 
-  if (headerItem == nullptr)
-    return fail("struct header_item was not found");
+  if (headerItem == nullptr) return fail("struct header_item was not found");
   if (headerItem->body == nullptr || headerItem->body->items.size() != 23)
     return fail("header_item does not hold the 23 fields it declares");
 

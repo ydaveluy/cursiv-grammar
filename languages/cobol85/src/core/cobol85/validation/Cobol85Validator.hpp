@@ -10,7 +10,8 @@ namespace cobol85 {
 class Cobol85Validator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkCommunication(const ast::CommunicationEntry&, cursiv::ValidationAcceptor&) const;
+  void checkCommunication(const ast::CommunicationEntry&,
+                          cursiv::ValidationAcceptor&) const;
   void checkEndName(const ast::ProgramUnit&, cursiv::ValidationAcceptor&) const;
 };
 

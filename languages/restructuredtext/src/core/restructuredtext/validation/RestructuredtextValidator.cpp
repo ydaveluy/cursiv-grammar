@@ -17,10 +17,8 @@ void RestructuredtextValidator::checkLiteralNotEmpty(
 void register_validation_checks(RestructuredtextCoreServices& services) {
   using V = RestructuredtextValidator;
   services.validator = std::make_unique<const V>(services);
-  const V& validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-           &V::checkLiteralNotEmpty>(validator)});
+  services.validationRegistry->registerChecks<&V::checkLiteralNotEmpty>(
+      *services.validator);
 }
 
 }  // namespace restructuredtext

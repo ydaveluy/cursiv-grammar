@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "sici/CoreServices.hpp"
-#include "sici/validation/SiciValidator.hpp"
 #include "sici/generated/Sici/Module.hpp"
+#include "sici/validation/SiciValidator.hpp"
 
 namespace sici {
 

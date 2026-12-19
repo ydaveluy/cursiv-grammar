@@ -5,7 +5,6 @@
 #include "gql/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      gql::GqlSharedServices>(
+  return cursiv::runLanguageServerMain<gql::GqlSharedServices>(
       argc, argv, "gql-lsp", &gql::register_lsp_services);
 }

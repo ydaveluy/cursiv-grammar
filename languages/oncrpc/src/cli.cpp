@@ -3,16 +3,17 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
+
 #include "cursiv/services/CoreLanguage.hpp"
 #include "oncrpc/CoreServices.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
     &cursiv::registerLanguage<oncrpc::OncrpcCoreServices,
-                           oncrpc::OncrpcSharedCoreServices,
-                           oncrpc::install_core_module>;
+                              oncrpc::OncrpcSharedCoreServices,
+                              oncrpc::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<oncrpc::OncrpcSharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<oncrpc::OncrpcSharedCoreServices>(argc, argv,
+                                                          kRegister);
 }

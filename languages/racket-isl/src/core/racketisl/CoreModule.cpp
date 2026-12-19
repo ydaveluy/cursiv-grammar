@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "racketisl/CoreServices.hpp"
-#include "racketisl/validation/RacketIslValidator.hpp"
 #include "racketisl/generated/RacketIsl/Module.hpp"
+#include "racketisl/validation/RacketIslValidator.hpp"
 
 namespace racketisl {
 

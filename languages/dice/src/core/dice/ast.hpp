@@ -11,9 +11,9 @@ struct Notation : cursiv::Extends<cursiv::AstNode> {};
 enum class Operator : std::uint8_t { add, subtract, multiply, divide };
 
 struct BinaryNotation : cursiv::Extends<Notation> {
-  Notation *left;
+  Notation* left;
   Operator op;
-  Notation *right;
+  Notation* right;
 };
 
 struct NumberLiteral : cursiv::Extends<Notation> {
@@ -27,4 +27,4 @@ struct DiceRoll : cursiv::Extends<Notation> {
   string_view sides;
 };
 
-} // namespace dice::ast
+}  // namespace dice::ast

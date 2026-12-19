@@ -29,55 +29,54 @@ struct Langium : cursiv::GrammarSpec {
   inline static constexpr auto id_value = [](std::string_view text) {
     return text.starts_with('^') ? text.substr(1) : text;
   };
-  struct ID : terminal<as<id_value>(!ReservedWord + option(lit<"^">) + cr<"_a-zA-Z"> +
-                                    many(cr<"_a-zA-Z0-9">))> {};
+  struct ID : terminal<as<id_value>(!ReservedWord + option(lit<"^">) +
+                                    cr<"_a-zA-Z"> + many(cr<"_a-zA-Z0-9">))> {};
 
   inline static constexpr auto string_value =
       [](std::string_view text) -> std::string {
-        text = text.substr(1, text.size() - 2);
-        if (text.find('\\') == text.npos) return std::string(text);
-        std::string out;
-        out.reserve(text.size());
-        for (std::size_t i = 0; i < text.size(); ++i) {
-          char c = text[i];
-          if (c == '\\' && i + 1 < text.size()) {
-            c = text[++i];
-            switch (c) {
-              case 'b':
-                c = '\b';
-                break;
-              case 'f':
-                c = '\f';
-                break;
-              case 'n':
-                c = '\n';
-                break;
-              case 'r':
-                c = '\r';
-                break;
-              case 't':
-                c = '\t';
-                break;
-              case 'v':
-                c = '\v';
-                break;
-              case '0':
-                c = '\0';
-                break;
-              default:
-                break;
-            }
-          }
-          out += c;
+    text = text.substr(1, text.size() - 2);
+    if (text.find('\\') == text.npos) return std::string(text);
+    std::string out;
+    out.reserve(text.size());
+    for (std::size_t i = 0; i < text.size(); ++i) {
+      char c = text[i];
+      if (c == '\\' && i + 1 < text.size()) {
+        c = text[++i];
+        switch (c) {
+          case 'b':
+            c = '\b';
+            break;
+          case 'f':
+            c = '\f';
+            break;
+          case 'n':
+            c = '\n';
+            break;
+          case 'r':
+            c = '\r';
+            break;
+          case 't':
+            c = '\t';
+            break;
+          case 'v':
+            c = '\v';
+            break;
+          case '0':
+            c = '\0';
+            break;
+          default:
+            break;
         }
-        return out;
-      };
+      }
+      out += c;
+    }
+    return out;
+  };
   static constexpr auto string_escape = lit<"\\"> + cr<R"(^\r\n\u2028\u2029)">;
   struct STRING
       : terminal<as<string_value>(
             (lit<"\""> + many(string_escape | cr<R"(^"\\)">) + lit<"\"">) |
-            (lit<"'"> + many(string_escape | cr<R"(^'\\)">) + lit<"'">))> {
-  };
+            (lit<"'"> + many(string_escape | cr<R"(^'\\)">) + lit<"'">))> {};
 
   inline static constexpr auto number_value = [](std::string_view t) -> double {
     if (t == "NaN") return std::nan("");
@@ -106,18 +105,16 @@ struct Langium : cursiv::GrammarSpec {
   static constexpr auto Predicate = lit<"=>"> | lit<"->">;
   static constexpr auto Cardinality = lit<"?"> | lit<"*"> | lit<"+">;
 
-  struct StringLiteral
-      : rule<assign<&ast::StringLiteral::value>(ref<STRING>)> {};
-  struct NumberLiteral
-      : rule<assign<&ast::NumberLiteral::value>(ref<NUMBER>)> {};
+  struct StringLiteral : rule<assign<&ast::StringLiteral::value>(ref<STRING>)> {
+  };
+  struct NumberLiteral : rule<assign<&ast::NumberLiteral::value>(ref<NUMBER>)> {
+  };
   struct BooleanLiteral
       : rule<create<ast::BooleanLiteral> +
-             (flag<&ast::BooleanLiteral::value>(kw<"true">) |
-              kw<"false">)> {};
+             (flag<&ast::BooleanLiteral::value>(kw<"true">) | kw<"false">)> {};
   struct ArrayLiteral;
-  static constexpr auto ValueLiteral =
-      ref<StringLiteral> | ref<NumberLiteral> |
-      ref<BooleanLiteral> | ref<ArrayLiteral>;
+  static constexpr auto ValueLiteral = ref<StringLiteral> | ref<NumberLiteral> |
+                                       ref<BooleanLiteral> | ref<ArrayLiteral>;
   struct ArrayLiteral
       : rule<lit<"["> +
              many(append<&ast::ArrayLiteral::elements>(ValueLiteral),
@@ -134,8 +131,7 @@ struct Langium : cursiv::GrammarSpec {
   struct ReferenceType
       : rule<(lit<"@"> +
               create<ast::ReferenceType>(
-                  assign<&ast::ReferenceType::referenceType>(
-                      ref<SimpleType>) +
+                  assign<&ast::ReferenceType::referenceType>(ref<SimpleType>) +
                   option(flag<&ast::ReferenceType::isMulti>(lit<"+">)))) |
              ref<SimpleType>> {};
   struct ArrayType
@@ -152,8 +148,7 @@ struct Langium : cursiv::GrammarSpec {
   struct TypeAttribute
       : rule<assign<&ast::TypeAttribute::name>(FeatureName) +
              option(flag<&ast::TypeAttribute::isOptional>(lit<"?">)) +
-             lit<":"> +
-             assign<&ast::TypeAttribute::type>(ref<TypeDefinition>) +
+             lit<":"> + assign<&ast::TypeAttribute::type>(ref<TypeDefinition>) +
              option(lit<"="> +
                     assign<&ast::TypeAttribute::defaultValue>(ValueLiteral)) +
              option(lit<";">)> {};
@@ -167,15 +162,15 @@ struct Langium : cursiv::GrammarSpec {
              lit<"}"> + option(lit<";">)> {};
   struct Type
       : rule<kw<"type"> + assign<&ast::Type::name>(ref<ID>) + lit<"="> +
-             assign<&ast::Type::type>(ref<TypeDefinition>) +
-             option(lit<";">)> {};
+             assign<&ast::Type::type>(ref<TypeDefinition>) + option(lit<";">)> {
+  };
 
   struct Disjunction;
   struct ParameterReference
       : rule<assign<&ast::ParameterReference::parameter>(ref<ID>)> {};
-  struct Atom : rule<ref<ParameterReference> |
-                         (lit<"("> + ref<Disjunction> + lit<")">) |
-                         ref<BooleanLiteral>> {};
+  struct Atom
+      : rule<ref<ParameterReference> |
+             (lit<"("> + ref<Disjunction> + lit<")">) | ref<BooleanLiteral>> {};
   struct Negation
       : rule<create<ast::Negation>(
                  lit<"!"> + assign<&ast::Negation::value>(ref<Negation>)) |
@@ -183,8 +178,8 @@ struct Langium : cursiv::GrammarSpec {
   struct Conjunction
       : rule<ref<Negation> +
              many(nest<ast::Conjunction, &ast::Conjunction::left>(
-                 lit<"&"> +
-                 assign<&ast::Conjunction::right>(ref<Negation>)))> {};
+                 lit<"&"> + assign<&ast::Conjunction::right>(ref<Negation>)))> {
+  };
   struct Disjunction
       : rule<ref<Conjunction> +
              many(nest<ast::Disjunction, &ast::Disjunction::left>(
@@ -210,22 +205,19 @@ struct Langium : cursiv::GrammarSpec {
   struct PredicatedRuleCall
       : rule<assign<&ast::AbstractElement::predicate>(Predicate) +
              RuleCallBody> {};
-  struct CrossReferenceableTerminal
-      : rule<ref<Keyword> | ref<RuleCall>> {};
+  struct CrossReferenceableTerminal : rule<ref<Keyword> | ref<RuleCall>> {};
   struct CrossReference
-      : rule<lit<"["> +
-             option(flag<&ast::CrossReference::isMulti>(lit<"+">)) +
+      : rule<lit<"["> + option(flag<&ast::CrossReference::isMulti>(lit<"+">)) +
              assign<&ast::CrossReference::type>(ref<ID>) +
-             option(
-                 (flag<&ast::CrossReference::deprecatedSyntax>(lit<"|">) |
-                  lit<":">)+assign<&ast::CrossReference::
-                                       terminal>(
-                     ref<CrossReferenceableTerminal>)) +
+             option((flag<&ast::CrossReference::deprecatedSyntax>(lit<"|">) |
+                     lit<":">)+assign<&ast::CrossReference::
+                                          terminal>(
+                 ref<CrossReferenceableTerminal>)) +
              lit<"]">> {};
   struct ParenthesizedAssignableElement;
   static constexpr auto AssignableTerminal =
-      ref<Keyword> | ref<RuleCall> |
-      ref<ParenthesizedAssignableElement> | ref<CrossReference>;
+      ref<Keyword> | ref<RuleCall> | ref<ParenthesizedAssignableElement> |
+      ref<CrossReference>;
   struct ParenthesizedAssignableElement
       : rule<lit<"("> +
              (create<ast::Alternatives>(
@@ -241,8 +233,7 @@ struct Langium : cursiv::GrammarSpec {
              assign<&ast::Assignment::terminal>(AssignableTerminal)> {};
   struct PredicatedGroup
       : rule<assign<&ast::AbstractElement::predicate>(Predicate) + lit<"("> +
-             append<&ast::Group::elements>(ref<Alternatives>) + lit<")">> {
-  };
+             append<&ast::Group::elements>(ref<Alternatives>) + lit<")">> {};
   struct ParenthesizedElement
       : rule<create<ast::Group>(
             lit<"("> + append<&ast::Group::elements>(ref<Alternatives>) +
@@ -250,8 +241,8 @@ struct Langium : cursiv::GrammarSpec {
   struct EndOfFile : rule<create<ast::EndOfFile> + kw<"EOF">> {};
   static constexpr auto AbstractTerminal =
       ref<Keyword> | ref<RuleCall> | ref<ParenthesizedElement> |
-      ref<PredicatedKeyword> | ref<PredicatedRuleCall> |
-      ref<PredicatedGroup> | ref<EndOfFile>;
+      ref<PredicatedKeyword> | ref<PredicatedRuleCall> | ref<PredicatedGroup> |
+      ref<EndOfFile>;
   struct InferredType
       : rule<(kw<"infer"> |
               kw<"infers">)+assign<&ast::InferredType::name>(ref<ID>)> {};
@@ -269,11 +260,10 @@ struct Langium : cursiv::GrammarSpec {
   };
   static constexpr auto AbstractToken =
       ref<AbstractTokenWithCardinality> | ref<Action>;
-  struct Group
-      : rule<create<ast::Group>(
-                 append<&ast::Group::elements>(AbstractToken) +
-                 some(append<&ast::Group::elements>(AbstractToken))) |
-             AbstractToken> {};
+  struct Group : rule<create<ast::Group>(
+                          append<&ast::Group::elements>(AbstractToken) +
+                          some(append<&ast::Group::elements>(AbstractToken))) |
+                      AbstractToken> {};
   struct UnorderedGroup
       : rule<create<ast::UnorderedGroup>(
                  append<&ast::UnorderedGroup::elements>(ref<Group>) +
@@ -289,8 +279,7 @@ struct Langium : cursiv::GrammarSpec {
              ref<UnorderedGroup>> {};
   struct Alternatives
       : rule<create<ast::Alternatives>(
-                 append<&ast::Alternatives::elements>(
-                     ref<ConditionalBranch>) +
+                 append<&ast::Alternatives::elements>(ref<ConditionalBranch>) +
                  some(lit<"|"> + append<&ast::Alternatives::elements>(
                                      ref<ConditionalBranch>))) |
              ref<ConditionalBranch>> {};
@@ -316,8 +305,7 @@ struct Langium : cursiv::GrammarSpec {
       assign<&ast::NegatedToken::terminal>(ref<TerminalTokenElement>);
   struct NegatedToken : rule<NegatedTokenBody> {};
   static constexpr auto UntilTokenBody =
-      lit<"->"> +
-      assign<&ast::UntilToken::terminal>(ref<TerminalTokenElement>);
+      lit<"->"> + assign<&ast::UntilToken::terminal>(ref<TerminalTokenElement>);
   struct UntilToken : rule<UntilTokenBody> {};
 
   static constexpr auto LookaheadMark =
@@ -389,27 +377,24 @@ struct Langium : cursiv::GrammarSpec {
                option(kw<"returns"> +
                       assign<&ast::TerminalRule::type>(ref<ReturnType>)))) +
              lit<":"> +
-             assign<&ast::TerminalRule::definition>(
-                 ref<TerminalAlternatives>) +
+             assign<&ast::TerminalRule::definition>(ref<TerminalAlternatives>) +
              lit<";">> {};
   struct Parameter : rule<assign<&ast::Parameter::name>(ref<ID>)> {};
   static constexpr auto RuleNameAndParams =
       assign<&ast::AbstractRule::name>(ref<ID>) +
-      option(
-          lit<"<"> +
-          many(append<&ast::AbstractParserRule::parameters>(ref<Parameter>),
-               lit<",">) +
-          lit<">">);
-  static constexpr auto ParserReturnType = option(
-      (kw<"returns"> +
-          (assign<&ast::AbstractParserRule::returnType>(ref<ID>) |
-           assign<&ast::AbstractParserRule::dataType>(PrimitiveType))) |
-      assign<&ast::AbstractParserRule::inferredType>(ref<InferredType>));
-  static constexpr auto HiddenClause =
-      option(flag<&ast::ParserRule::definesHiddenTokens>(kw<"hidden">) +
-             lit<"("> +
-             many(append<&ast::ParserRule::hiddenTokens>(ref<ID>), lit<",">) +
-             lit<")">);
+      option(lit<"<"> +
+             many(append<&ast::AbstractParserRule::parameters>(ref<Parameter>),
+                  lit<",">) +
+             lit<">">);
+  static constexpr auto ParserReturnType =
+      option((kw<"returns"> +
+              (assign<&ast::AbstractParserRule::returnType>(ref<ID>) |
+               assign<&ast::AbstractParserRule::dataType>(PrimitiveType))) |
+             assign<&ast::AbstractParserRule::inferredType>(ref<InferredType>));
+  static constexpr auto HiddenClause = option(
+      flag<&ast::ParserRule::definesHiddenTokens>(kw<"hidden">) + lit<"("> +
+      many(append<&ast::ParserRule::hiddenTokens>(ref<ID>), lit<",">) +
+      lit<")">);
   struct ParserRule
       : rule<create<ast::ParserRule>(
             option(flag<&ast::ParserRule::entry>(kw<"entry">) |
@@ -423,8 +408,7 @@ struct Langium : cursiv::GrammarSpec {
       : rule<option(assign<&ast::InfixRuleOperatorList::associativity>(
                         kw<"left"> | kw<"right">) +
                     kw<"assoc">) +
-             some(append<&ast::InfixRuleOperatorList::operators>(
-                      ref<Keyword>),
+             some(append<&ast::InfixRuleOperatorList::operators>(ref<Keyword>),
                   lit<"|">)> {};
   struct InfixRuleOperators
       : rule<some(append<&ast::InfixRuleOperators::precedences>(
@@ -433,8 +417,8 @@ struct Langium : cursiv::GrammarSpec {
   struct InfixRule
       : rule<create<ast::InfixRule>(
             kw<"infix"> + RuleNameAndParams + kw<"on"> +
-            assign<&ast::InfixRule::call>(ref<RuleCall>) +
-            ParserReturnType + lit<":"> +
+            assign<&ast::InfixRule::call>(ref<RuleCall>) + ParserReturnType +
+            lit<":"> +
             assign<&ast::InfixRule::operators>(ref<InfixRuleOperators>) +
             lit<";">)> {};
   struct GrammarImport
@@ -442,21 +426,20 @@ struct Langium : cursiv::GrammarSpec {
              option(lit<";">)> {};
   struct Grammar
       : rule<create<ast::Grammar>(
-            option(flag<&ast::Grammar::isDeclared>(kw<"grammar">) +
-                   assign<&ast::Grammar::name>(ref<ID>) +
-                   option(kw<"with"> +
-                          some(append<&ast::Grammar::usedGrammars>(ref<ID>),
-                               lit<",">)) +
-                   option(flag<&ast::Grammar::definesHiddenTokens>(
-                              kw<"hidden">) +
-                          lit<"("> +
-                          many(append<&ast::Grammar::hiddenTokens>(ref<ID>),
-                               lit<",">) +
-                          lit<")">)) +
+            option(
+                flag<&ast::Grammar::isDeclared>(kw<"grammar">) +
+                assign<&ast::Grammar::name>(ref<ID>) +
+                option(kw<"with"> +
+                       some(append<&ast::Grammar::usedGrammars>(ref<ID>),
+                            lit<",">)) +
+                option(flag<&ast::Grammar::definesHiddenTokens>(kw<"hidden">) +
+                       lit<"("> +
+                       many(append<&ast::Grammar::hiddenTokens>(ref<ID>),
+                            lit<",">) +
+                       lit<")">)) +
             many(append<&ast::Grammar::imports>(ref<GrammarImport>)) +
-            many(append<&ast::Grammar::rules>(ref<ParserRule> |
-                                              ref<TerminalRule> |
-                                              ref<InfixRule>) |
+            many(append<&ast::Grammar::rules>(
+                     ref<ParserRule> | ref<TerminalRule> | ref<InfixRule>) |
                  append<&ast::Grammar::interfaces>(ref<Interface>) |
                  append<&ast::Grammar::types>(ref<Type>)))> {};
 

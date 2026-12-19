@@ -5,7 +5,6 @@
 #include "erlang/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      erlang::ErlangSharedServices>(
+  return cursiv::runLanguageServerMain<erlang::ErlangSharedServices>(
       argc, argv, "erlang-lsp", &erlang::register_lsp_services);
 }

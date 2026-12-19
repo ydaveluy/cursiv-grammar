@@ -45,22 +45,22 @@ struct FloatLit : cursiv::Extends<Expr> {
 struct StringLit : cursiv::Extends<Expr> {
   // n interpolations have n+1 text pieces, including empty edge pieces.
   vector<string_view> texts;
-  vector<Expr *> holes;
+  vector<Expr*> holes;
 };
 struct MultiStringLit : cursiv::Extends<Expr> {
   // n interpolations have n+1 text pieces, including empty edge pieces.
   vector<string_view> texts;
-  vector<Expr *> holes;
+  vector<Expr*> holes;
 };
 struct CharlistLit : cursiv::Extends<Expr> {
   // n interpolations have n+1 text pieces, including empty edge pieces.
   vector<string_view> texts;
-  vector<Expr *> holes;
+  vector<Expr*> holes;
 };
 struct MultiCharlistLit : cursiv::Extends<Expr> {
   // n interpolations have n+1 text pieces, including empty edge pieces.
   vector<string_view> texts;
-  vector<Expr *> holes;
+  vector<Expr*> holes;
 };
 struct QuotedAtomLit : cursiv::Extends<Expr> {
   vector<string_view> texts;
@@ -209,7 +209,7 @@ struct MapEntry : cursiv::Extends<cursiv::AstNode> {
 
 struct MapExpr : cursiv::Extends<Expr> {
   Expr* structType;
-  Expr* base;              // the `m` of `%{m | k: v}`, or null
+  Expr* base;  // the `m` of `%{m | k: v}`, or null
   vector<MapEntry*> entries;
   vector<OptionEntry*> keywords;
 };

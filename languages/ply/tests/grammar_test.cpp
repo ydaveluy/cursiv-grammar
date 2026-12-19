@@ -12,7 +12,7 @@
 int main() {
   const auto language =
       cursiv::createLanguage<ply::PlyCoreServices, ply::PlySharedCoreServices,
-                              ply::install_core_module>();
+                             ply::install_core_module>();
   unsigned seen = 0;
   for (const char* path : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
     for (const auto& entry : std::filesystem::directory_iterator(path)) {
@@ -20,7 +20,7 @@ int main() {
         continue;
       std::ifstream f(entry.path(), std::ios::binary);
       const std::string source((std::istreambuf_iterator<char>(f)), {});
-      const auto r = language.language.parser->parse(source);
+      const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
       const auto* d = r.valueAs<ply::ast::Document>();
       if (!d || !r.accepted || r.cst().recovered() || !r.diagnostics.empty()) {
         std::fprintf(stderr, "PLY parse: %s\n", entry.path().c_str());

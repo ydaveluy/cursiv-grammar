@@ -5,7 +5,6 @@
 #include "tl/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      tl::TlSharedServices>(
+  return cursiv::runLanguageServerMain<tl::TlSharedServices>(
       argc, argv, "tl-lsp", &tl::register_lsp_services);
 }

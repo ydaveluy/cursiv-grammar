@@ -9,7 +9,7 @@
 namespace miniscript {
 
 struct MiniscriptSharedServices : MiniscriptSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                  cursiv::SharedLspServices {};
 
 struct MiniscriptServices final
     : cursiv::LspServicesFor<MiniscriptCoreServices, MiniscriptSharedServices> {

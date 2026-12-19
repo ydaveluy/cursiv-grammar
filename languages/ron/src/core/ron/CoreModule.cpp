@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "ron/CoreServices.hpp"
-#include "ron/validation/RonValidator.hpp"
 #include "ron/generated/Ron/Module.hpp"
+#include "ron/validation/RonValidator.hpp"
 
 namespace ron {
 

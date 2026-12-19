@@ -5,7 +5,6 @@
 #include "lua/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      lua::LuaSharedServices>(
+  return cursiv::runLanguageServerMain<lua::LuaSharedServices>(
       argc, argv, "lua-lsp", &lua::register_lsp_services);
 }

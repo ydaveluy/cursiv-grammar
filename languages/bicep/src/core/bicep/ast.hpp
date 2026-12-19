@@ -51,7 +51,7 @@ struct ArrayExpr : cursiv::Extends<Expr> {
 
 struct ObjectProperty : cursiv::Extends<cursiv::AstNode> {
   string_view name;  // set when the key is a plain or keyword-shaped name
-  Expr* nameExpr;     // set when the key is an interpolated string instead
+  Expr* nameExpr;    // set when the key is an interpolated string instead
   Expr* value;
 };
 
@@ -70,7 +70,7 @@ struct ForExpr : cursiv::Extends<Expr> {
   string_view item;
   string_view index;  // empty for the single-identifier loop-variable form
   Expr* collection;
-  Expr* body;    // forBody's expression alternative
+  Expr* body;     // forBody's expression alternative
   IfExpr* guard;  // forBody's ifCondition alternative -- exclusive with body
 };
 
@@ -176,12 +176,16 @@ struct TypeIndex : cursiv::Extends<TypeExpr> {
   TypeExpr* object;
   Expr* index;
 };
-struct TypeItems : cursiv::Extends<TypeExpr> { TypeExpr* object; };
+struct TypeItems : cursiv::Extends<TypeExpr> {
+  TypeExpr* object;
+};
 struct TypeProperty : cursiv::Extends<TypeExpr> {
   TypeExpr* object;
   string_view name;
 };
-struct TypeAdditionalProperties : cursiv::Extends<TypeExpr> { TypeExpr* object; };
+struct TypeAdditionalProperties : cursiv::Extends<TypeExpr> {
+  TypeExpr* object;
+};
 
 struct UnaryType : cursiv::Extends<TypeExpr> {
   string_view op;
@@ -237,7 +241,7 @@ struct ImportDecl : cursiv::Extends<Stmt> {
   vector<Decorator*> decorators;
   Expr* specification;
   ObjectExpr* withClause;  // null when absent
-  string_view alias;        // empty when absent
+  string_view alias;       // empty when absent
 };
 
 struct ExtensionDecl : cursiv::Extends<ImportDecl> {};
@@ -270,9 +274,9 @@ struct MetadataDecl : cursiv::Extends<Stmt> {
 struct ParameterDecl : cursiv::Extends<Stmt> {
   vector<Decorator*> decorators;
   string_view name;
-  TypeExpr* type;          // the typeExpression form
-  Expr* resourceType;       // the "resource" interpString form -- exclusive
-  Expr* defaultValue;        // absent as null
+  TypeExpr* type;      // the typeExpression form
+  Expr* resourceType;  // the "resource" interpString form -- exclusive
+  Expr* defaultValue;  // absent as null
 };
 
 struct TypeDecl : cursiv::Extends<Stmt> {
@@ -309,8 +313,8 @@ struct ModuleDecl : cursiv::Extends<Stmt> {
 struct OutputDecl : cursiv::Extends<Stmt> {
   vector<Decorator*> decorators;
   string_view name;
-  string_view typeName;    // the plain-identifier type form
-  Expr* resourceType;       // the "resource" interpString form -- exclusive
+  string_view typeName;  // the plain-identifier type form
+  Expr* resourceType;    // the "resource" interpString form -- exclusive
   Expr* value;
 };
 

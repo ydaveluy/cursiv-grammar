@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "langium/CoreServices.hpp"
-#include "langium/validation/LangiumValidator.hpp"
 #include "langium/generated/Langium/Module.hpp"
+#include "langium/validation/LangiumValidator.hpp"
 
 namespace langium {
 

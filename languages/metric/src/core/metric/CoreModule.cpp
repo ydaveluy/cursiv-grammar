@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "metric/CoreServices.hpp"
-#include "metric/validation/MetricValidator.hpp"
 #include "metric/generated/Metric/Module.hpp"
+#include "metric/validation/MetricValidator.hpp"
 
 namespace metric {
 

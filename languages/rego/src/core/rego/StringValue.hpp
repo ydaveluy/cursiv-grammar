@@ -33,8 +33,7 @@ inline void append_utf8(std::string& out, unsigned cp) {
     out += static_cast<char>(0x80 | (cp & 0x3F));
   }
 }
-inline constexpr auto unescape_string =
-    [](std::string_view t) -> std::string {
+inline constexpr auto unescape_string = [](std::string_view t) -> std::string {
   const auto body = t.substr(1, t.size() - 2);
   if (t.front() == '`' || body.find('\\') == std::string_view::npos)
     return std::string(body);

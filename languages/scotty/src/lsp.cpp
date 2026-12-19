@@ -5,7 +5,6 @@
 #include "scotty/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      scotty::ScottySharedServices>(
+  return cursiv::runLanguageServerMain<scotty::ScottySharedServices>(
       argc, argv, "scotty-lsp", &scotty::register_lsp_services);
 }

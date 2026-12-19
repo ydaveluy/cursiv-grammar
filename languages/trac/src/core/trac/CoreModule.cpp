@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "trac/CoreServices.hpp"
-#include "trac/validation/TracValidator.hpp"
 #include "trac/generated/Trac/Module.hpp"
+#include "trac/validation/TracValidator.hpp"
 
 namespace trac {
 

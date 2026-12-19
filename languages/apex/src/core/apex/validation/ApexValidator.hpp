@@ -2,9 +2,9 @@
 // does not. None yet -- nothing here needs a check beyond parsing.
 #pragma once
 
+#include "apex/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "apex/ast.hpp"
 
 namespace apex {
 

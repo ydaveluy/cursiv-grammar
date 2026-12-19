@@ -5,7 +5,6 @@
 #include "flowmatic/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      flowmatic::FlowmaticSharedServices>(
+  return cursiv::runLanguageServerMain<flowmatic::FlowmaticSharedServices>(
       argc, argv, "flowmatic-lsp", &flowmatic::register_lsp_services);
 }

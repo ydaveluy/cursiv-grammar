@@ -6,9 +6,9 @@
 #include <unordered_set>
 #include <utility>
 
+#include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
-#include "cursiv/ValidationHelper.hpp"
 #include "lolcode/CoreServices.hpp"
 #include "lolcode/LolcodeGrammar.hpp"
 
@@ -32,7 +32,8 @@ WTF?
 OMG 1
 OIC
 KTHXBYE
-)lol", true, ""},
+)lol",
+     true, ""},
     {"fallthrough-and-default", R"lol(HAI 1.2
 "fall"
 WTF?
@@ -48,11 +49,13 @@ OMGWTF
 VISIBLE "default"
 OIC
 KTHXBYE
-)lol", true, ""},
+)lol",
+     true, ""},
     {"comma-separated", R"lol(HAI 1.2
 WIN, WTF?, OMG WIN, VISIBLE "yes", GTFO, OMGWTF, OIC
 KTHXBYE
-)lol", true, ""},
+)lol",
+     true, ""},
     {"negative-numbar", R"lol(HAI 1.2
 -1.25
 WTF?
@@ -62,7 +65,8 @@ GTFO
 OMG 2.5
 OIC
 KTHXBYE
-)lol", true, ""},
+)lol",
+     true, ""},
     {"troof-labels", R"lol(HAI 1.2
 WIN
 WTF?
@@ -71,7 +75,8 @@ GTFO
 OMG FAIL
 OIC
 KTHXBYE
-)lol", true, ""},
+)lol",
+     true, ""},
     {"quoted-colon-escape", R"lol(HAI 1.2
 "a:"b"
 WTF?
@@ -79,7 +84,8 @@ OMG "a:"b"
 GTFO
 OIC
 KTHXBYE
-)lol", true, ""},
+)lol",
+     true, ""},
     {"escaped-colon-before-brace", R"lol(HAI 1.2
 "::{x}"
 WTF?
@@ -87,7 +93,8 @@ OMG "::{x}"
 GTFO
 OIC
 KTHXBYE
-)lol", true, ""},
+)lol",
+     true, ""},
     {"hex-escape-constant", R"lol(HAI 1.2
 "A"
 WTF?
@@ -95,7 +102,8 @@ OMG ":(41)"
 GTFO
 OIC
 KTHXBYE
-)lol", true, ""},
+)lol",
+     true, ""},
     {"named-escape-constant", R"lol(HAI 1.2
 "A"
 WTF?
@@ -103,7 +111,8 @@ OMG ":[LATIN CAPITAL LETTER A]"
 GTFO
 OIC
 KTHXBYE
-)lol", true, ""},
+)lol",
+     true, ""},
     {"nested-switch", R"lol(HAI 1.2
 1
 WTF?
@@ -117,7 +126,8 @@ VISIBLE "outer"
 GTFO
 OIC
 KTHXBYE
-)lol", true, ""},
+)lol",
+     true, ""},
     {"nested-if", R"lol(HAI 1.2
 1
 WTF?
@@ -132,7 +142,8 @@ OIC
 GTFO
 OIC
 KTHXBYE
-)lol", true, ""},
+)lol",
+     true, ""},
     {"switch-in-loop", R"lol(HAI 1.2
 IM IN YR outer
 1
@@ -143,7 +154,8 @@ OIC
 GTFO
 IM OUTTA YR outer
 KTHXBYE
-)lol", true, ""},
+)lol",
+     true, ""},
     {"switch-in-function", R"lol(HAI 1.2
 HOW IZ I choose YR x
 x
@@ -155,7 +167,8 @@ GTFO
 OIC
 IF U SAY SO
 KTHXBYE
-)lol", true, ""},
+)lol",
+     true, ""},
     {"empty-default", R"lol(HAI 1.2
 1
 WTF?
@@ -163,7 +176,8 @@ OMG 1
 OMGWTF
 OIC
 KTHXBYE
-)lol", true, ""},
+)lol",
+     true, ""},
     {"comments-and-blank-lines", R"lol(HAI 1.2
 1
 WTF? BTW opener
@@ -177,7 +191,8 @@ OMGWTF
 BTW default comment
 OIC
 KTHXBYE
-)lol", true, ""},
+)lol",
+     true, ""},
     {"duplicate-numbr", R"lol(HAI 1.2
 1
 WTF?
@@ -185,7 +200,8 @@ OMG 1
 OMG 1
 OIC
 KTHXBYE
-)lol", true, "lolcode.switch-duplicate"},
+)lol",
+     true, "lolcode.switch-duplicate"},
     {"duplicate-numbar", R"lol(HAI 1.2
 1.25
 WTF?
@@ -193,7 +209,8 @@ OMG 1.25
 OMG 1.25
 OIC
 KTHXBYE
-)lol", true, "lolcode.switch-duplicate"},
+)lol",
+     true, "lolcode.switch-duplicate"},
     {"duplicate-yarn", R"lol(HAI 1.2
 "a"
 WTF?
@@ -201,7 +218,8 @@ OMG "a"
 OMG "a"
 OIC
 KTHXBYE
-)lol", true, "lolcode.switch-duplicate"},
+)lol",
+     true, "lolcode.switch-duplicate"},
     {"duplicate-troof", R"lol(HAI 1.2
 WIN
 WTF?
@@ -209,7 +227,8 @@ OMG WIN
 OMG WIN
 OIC
 KTHXBYE
-)lol", true, "lolcode.switch-duplicate"},
+)lol",
+     true, "lolcode.switch-duplicate"},
     {"variable-label", R"lol(HAI 1.2
 I HAS A x ITZ 1
 1
@@ -217,14 +236,16 @@ WTF?
 OMG x
 OIC
 KTHXBYE
-)lol", false, ""},
+)lol",
+     false, ""},
     {"operator-label", R"lol(HAI 1.2
 1
 WTF?
 OMG SUM OF 1 AN 2
 OIC
 KTHXBYE
-)lol", false, ""},
+)lol",
+     false, ""},
     {"call-label", R"lol(HAI 1.2
 HOW IZ I f
 FOUND YR 1
@@ -234,7 +255,8 @@ WTF?
 OMG I IZ f MKAY
 OIC
 KTHXBYE
-)lol", false, ""},
+)lol",
+     false, ""},
     {"interpolated-yarn-label", R"lol(HAI 1.2
 I HAS A x ITZ 1
 "1"
@@ -242,7 +264,8 @@ WTF?
 OMG ":{x}"
 OIC
 KTHXBYE
-)lol", true, "lolcode.switch-interpolation"},
+)lol",
+     true, "lolcode.switch-interpolation"},
     {"default-not-last", R"lol(HAI 1.2
 1
 WTF?
@@ -251,7 +274,8 @@ OMGWTF
 OMG 2
 OIC
 KTHXBYE
-)lol", false, ""},
+)lol",
+     false, ""},
     {"duplicate-default", R"lol(HAI 1.2
 1
 WTF?
@@ -260,39 +284,44 @@ OMGWTF
 OMGWTF
 OIC
 KTHXBYE
-)lol", false, ""},
+)lol",
+     false, ""},
     {"missing-command-separator", R"lol(HAI 1.2
 1
 WTF? OMG 1
 OIC
 KTHXBYE
-)lol", false, ""},
+)lol",
+     false, ""},
     {"missing-oic", R"lol(HAI 1.2
 1
 WTF?
 OMG 1
 VISIBLE "one"
 KTHXBYE
-)lol", false, ""},
+)lol",
+     false, ""},
     {"explicit-selector-not-allowed", R"lol(HAI 1.2
 1
 WTF? 1
 OMG 1
 OIC
 KTHXBYE
-)lol", false, ""},
+)lol",
+     false, ""},
 };
 
 inline bool run(const lolcode::LolcodeCoreServices& services) {
   bool good = true;
-  const auto check = [&](bool condition, const char* name, const char* message) {
+  const auto check = [&](bool condition, const char* name,
+                         const char* message) {
     if (!condition) {
       good = false;
       std::fprintf(stderr, "lolcode switch [%s]: %s\n", name, message);
     }
   };
   for (const auto& test : cases) {
-    const auto parsed = services.parser->parse(test.source);
+    const auto parsed = services.parser->parse(test.source, cursiv::kNoCancel);
     const bool clean = parsed.accepted && !parsed.cst().recovered() &&
                        parsed.diagnostics.empty();
     check(clean == test.syntax, test.name, "syntax expectation");
@@ -301,8 +330,7 @@ inline bool run(const lolcode::LolcodeCoreServices& services) {
         std::fprintf(stderr, "kind=%u element=%u bytes=%u..%u\n",
                      unsigned(diagnostic.kind), unsigned(diagnostic.element),
                      unsigned(diagnostic.begin), unsigned(diagnostic.end));
-    if (!test.syntax || !clean)
-      continue;
+    if (!test.syntax || !clean) continue;
 
     check(parsed.cst().text() == test.source, test.name, "CST source retained");
     std::unordered_set<const cursiv::AstNode*> seen;
@@ -312,14 +340,15 @@ inline bool run(const lolcode::LolcodeCoreServices& services) {
         return;
       }
       check(node.cstNodeId < parsed.cst().size(), test.name, "node CST span");
-      services.astReflection->visitProperties(node, [&](auto, auto, auto& child) {
-        check(child.parent == &node, test.name, "exact member parent");
-        check(node.cstNodeId < parsed.cst().size() &&
-                  child.cstNodeId < parsed.cst().size() &&
-                  parsed.cst().contains(node.cstNodeId, child.cstNodeId),
-              test.name, "child CST containment");
-        self(self, child);
-      });
+      services.astReflection->visitProperties(
+          node, [&](auto, auto, auto& child) {
+            check(child.parent == &node, test.name, "exact member parent");
+            check(node.cstNodeId < parsed.cst().size() &&
+                      child.cstNodeId < parsed.cst().size() &&
+                      parsed.cst().contains(node.cstNodeId, child.cstNodeId),
+                  test.name, "child CST containment");
+            self(self, child);
+          });
     };
     if (parsed.value) {
       check(parsed.value->parent == nullptr, test.name, "root parent");
@@ -337,8 +366,10 @@ inline bool run(const lolcode::LolcodeCoreServices& services) {
         if (!first) first = statement;
         ++switches;
       }
-    check(first && switches == (std::string_view(test.name) == "nested-switch" ? 2u : 1u),
-          test.name, "switch count and typed node");
+    check(
+        first && switches ==
+                     (std::string_view(test.name) == "nested-switch" ? 2u : 1u),
+        test.name, "switch count and typed node");
     if (first) {
       check(!first->cases.empty(), test.name, "at least one literal case");
       const std::string_view name = test.name;
@@ -365,7 +396,8 @@ inline bool run(const lolcode::LolcodeCoreServices& services) {
           check(cursiv::ast_cast<a::BreakStmt>(first->cases[0]->body[1]) &&
                     cursiv::ast_cast<a::PrintBlock>(first->cases[1]->body[0]) &&
                     cursiv::ast_cast<a::BreakStmt>(first->cases[2]->body[1]),
-                test.name, "GTFO and fallthrough are ordinary ordered statements");
+                test.name,
+                "GTFO and fallthrough are ordinary ordered statements");
         }
       }
       if (name == "negative-numbar")
@@ -381,7 +413,8 @@ inline bool run(const lolcode::LolcodeCoreServices& services) {
               "quoted colon is constant text, unlike active interpolation");
     }
 
-    auto validated = cursiv::test::validationHelper(services, std::string(test.source));
+    auto validated =
+        cursiv::test::validationHelper(services, std::string(test.source));
     if (test.validationCode.empty()) {
       check(validated.diagnostics.empty(), test.name, "no validation issues");
     } else {
@@ -397,44 +430,56 @@ inline bool run(const lolcode::LolcodeCoreServices& services) {
   // Distinct int64 spellings must never become duplicate labels through an
   // approximate numeric comparison.
   const std::string precise =
-      "HAI 1.2\nWTF?\nOMG 9007199254740992\nOMG 9007199254740993\nOIC\nKTHXBYE\n";
-  const auto parsed = services.parser->parse(precise);
+      "HAI 1.2\nWTF?\nOMG 9007199254740992\nOMG "
+      "9007199254740993\nOIC\nKTHXBYE\n";
+  const auto parsed = services.parser->parse(precise, cursiv::kNoCancel);
   const auto* program = parsed.valueAs<a::Program>();
-  const auto* statement = program && program->statements.size() == 1
-      ? cursiv::ast_cast<a::SwitchStmt>(program->statements[0]) : nullptr;
-  check(parsed.accepted && !parsed.cst().recovered() && parsed.diagnostics.empty() &&
-            statement && statement->cases.size() == 2 &&
+  const auto* statement =
+      program && program->statements.size() == 1
+          ? cursiv::ast_cast<a::SwitchStmt>(program->statements[0])
+          : nullptr;
+  check(parsed.accepted && !parsed.cst().recovered() &&
+            parsed.diagnostics.empty() && statement &&
+            statement->cases.size() == 2 &&
             statement->cases[0]->literal == "9007199254740992" &&
             statement->cases[1]->literal == "9007199254740993",
-        "raw-integer-labels", "integer graphies remain distinct beyond double precision");
+        "raw-integer-labels",
+        "integer graphies remain distinct beyond double precision");
   auto validated = cursiv::test::validationHelper(services, precise);
-  check(validated.diagnostics.empty(), "raw-integer-labels", "no approximate duplicate error");
+  check(validated.diagnostics.empty(), "raw-integer-labels",
+        "no approximate duplicate error");
   validated.dispose();
 
   // Converter totality is a direct contract. These malformed fragments do
   // not claim that any particular recovery path supplies them at runtime.
   for (std::string_view text : {"", "\"", "a", "abc", "\"a", "a\"", "'a'"}) {
     const auto result = lolcode::unquote(text);
-    check(!result && result.error.kind == cursiv::DiagnosticKind::ConversionError &&
+    check(!result &&
+              result.error.kind == cursiv::DiagnosticKind::ConversionError &&
               !result.error.message.empty(),
           "unquote-direct", "malformed fragment returns conversion_error");
   }
-  for (const auto& [source, expected] : {
-           std::pair<std::string_view, std::string_view>{R"lol("")lol", ""},
-           {R"lol("a:"b")lol", R"lol(a:"b)lol"},
-           {R"lol("::{x}")lol", "::{x}"},
-           {R"lol("a\b")lol", R"lol(a\b)lol"}}) {
+  for (const auto& [source, expected] :
+       {std::pair<std::string_view, std::string_view>{R"lol("")lol", ""},
+        {R"lol("a:"b")lol", R"lol(a:"b)lol"},
+        {R"lol("::{x}")lol", "::{x}"},
+        {R"lol("a\b")lol", R"lol(a\b)lol"}}) {
     const auto result = lolcode::unquote(source);
-    check(result && *result.value == expected, "unquote-direct", "interior spelling retained");
+    check(result && *result.value == expected, "unquote-direct",
+          "interior spelling retained");
   }
-  for (std::string_view source : {"HAI 1.2\nVISIBLE \"\nKTHXBYE\n",
-                                  "HAI 1.2\nWTF?\nOMG \"unterminated\nKTHXBYE\n",
-                                  "HAI 1.2\nWTF?\nOMG\nOIC\nKTHXBYE\n"}) {
-    const auto result = services.parser->parse(source);
-    check(!result.accepted || result.cst().recovered() || !result.diagnostics.empty(),
+  for (std::string_view source :
+       {"HAI 1.2\nVISIBLE \"\nKTHXBYE\n",
+        "HAI 1.2\nWTF?\nOMG \"unterminated\nKTHXBYE\n",
+        "HAI 1.2\nWTF?\nOMG\nOIC\nKTHXBYE\n"}) {
+    const auto result = services.parser->parse(source, cursiv::kNoCancel);
+    check(!result.accepted || result.cst().recovered() ||
+              !result.diagnostics.empty(),
           "malformed-string-recovery", "broken document does not parse clean");
   }
-  std::puts("lolcode switch: 28 witnesses, raw labels, ownership, validation and converter contracts checked");
+  std::puts(
+      "lolcode switch: 28 witnesses, raw labels, ownership, validation and "
+      "converter contracts checked");
   return good;
 }
-} // namespace lolcode_switch_cases
+}  // namespace lolcode_switch_cases

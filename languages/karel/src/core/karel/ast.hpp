@@ -58,7 +58,8 @@ struct Block : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct Iteration : cursiv::Extends<cursiv::AstNode> {
-  string_view count;  // original decimal spelling, without a machine-integer bound
+  string_view
+      count;  // original decimal spelling, without a machine-integer bound
   Statement body;
 };
 

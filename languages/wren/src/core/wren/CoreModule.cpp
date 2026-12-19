@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "wren/CoreServices.hpp"
-#include "wren/validation/WrenValidator.hpp"
 #include "wren/generated/Wren/Module.hpp"
+#include "wren/validation/WrenValidator.hpp"
 
 namespace wren {
 

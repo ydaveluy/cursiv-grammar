@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "tinymud/CoreServices.hpp"
-#include "tinymud/validation/TinymudValidator.hpp"
 #include "tinymud/generated/Tinymud/Module.hpp"
+#include "tinymud/validation/TinymudValidator.hpp"
 
 namespace tinymud {
 

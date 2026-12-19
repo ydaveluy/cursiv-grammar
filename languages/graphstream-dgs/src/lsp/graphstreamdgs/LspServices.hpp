@@ -9,10 +9,11 @@
 namespace graphstreamdgs {
 
 struct GraphstreamDgsSharedServices : GraphstreamDgsSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                      cursiv::SharedLspServices {};
 
 struct GraphstreamDgsServices final
-    : cursiv::LspServicesFor<GraphstreamDgsCoreServices, GraphstreamDgsSharedServices> {
+    : cursiv::LspServicesFor<GraphstreamDgsCoreServices,
+                             GraphstreamDgsSharedServices> {
   using LspServicesFor::LspServicesFor;
 };
 

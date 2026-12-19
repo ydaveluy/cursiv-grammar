@@ -11,8 +11,8 @@ struct KeyValue : cursiv::Extends<cursiv::AstNode> {
   string key;
   boolean keyQuoted;
   boolean valueQuoted;
-  optional<string> value;   // set when the payload is bare text
-  vector<KeyValue*> children;    // set when the payload is a {...} block
+  optional<string> value;      // set when the payload is bare text
+  vector<KeyValue*> children;  // set when the payload is a {...} block
 };
 
 struct Document : cursiv::Extends<cursiv::AstNode> {

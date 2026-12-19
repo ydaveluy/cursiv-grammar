@@ -2,8 +2,8 @@
 
 #include <memory>
 
-#include "cursiv/validation/ValidationRegistry.hpp"
 #include "amazonstateslanguageintrinsicfunctions/CoreServices.hpp"
+#include "cursiv/validation/ValidationRegistry.hpp"
 
 namespace amazonstateslanguageintrinsicfunctions {
 
@@ -59,10 +59,8 @@ void register_validation_checks(
     AmazonStatesLanguageIntrinsicFunctionsCoreServices& services) {
   using V = AmazonStatesLanguageIntrinsicFunctionsValidator;
   services.validator = std::make_unique<const V>(services);
-  const V& validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-          &V::checkArgumentCount>(validator)});
+  services.validationRegistry->registerChecks<&V::checkArgumentCount>(
+      *services.validator);
 }
 
 }  // namespace amazonstateslanguageintrinsicfunctions

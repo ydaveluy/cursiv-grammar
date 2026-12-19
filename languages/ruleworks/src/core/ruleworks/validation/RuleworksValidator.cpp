@@ -21,8 +21,7 @@ void RuleworksValidator::checkUniqueAttributes(
 
   for (const auto& [name, attributes] : byName) {
     if (attributes.size() <= 1) continue;
-    const std::string message =
-        "Duplicate attribute: ^" + std::string(name);
+    const std::string message = "Duplicate attribute: ^" + std::string(name);
     for (const ast::AttributeDecl* const attribute : attributes)
       accept.error(*attribute, message).property<&ast::AttributeDecl::name>();
   }
@@ -53,13 +52,9 @@ void RuleworksValidator::checkBuiltinArity(
 void register_validation_checks(RuleworksCoreServices& services) {
   using V = RuleworksValidator;
   services.validator = std::make_unique<const V>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-          &RuleworksValidator::checkBuiltinArity>(*services.validator)});
-  const V& validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-          &V::checkUniqueAttributes>(validator)});
+  services.validationRegistry
+      ->registerChecks<&V::checkBuiltinArity, &V::checkUniqueAttributes>(
+          *services.validator);
 }
 
 }  // namespace ruleworks

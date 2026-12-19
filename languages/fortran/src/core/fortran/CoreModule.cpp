@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "fortran/CoreServices.hpp"
-#include "fortran/validation/FortranValidator.hpp"
 #include "fortran/generated/Fortran/Module.hpp"
+#include "fortran/validation/FortranValidator.hpp"
 
 namespace fortran {
 

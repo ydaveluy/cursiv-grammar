@@ -1,30 +1,31 @@
 #pragma once
-#include "cursiv/syntax-tree/AstReflection.hpp"
-#include "cursiv/ValidationHelper.hpp"
-#include "cursiv/ValidationResult.hpp"
-#include "native_projection.hpp"
 #include <fstream>
 #include <sstream>
 #include <unordered_set>
+
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/ValidationResult.hpp"
+#include "cursiv/syntax-tree/AstReflection.hpp"
+#include "native_projection.hpp"
 namespace native_regressions {
-inline const ast::Expr *expression(const ast::Program *root) {
+inline const ast::Expr* expression(const ast::Program* root) {
   if (root && !root->items.empty())
-    if (auto *fn = cursiv::ast_cast<ast::FunctionDef>(root->items[0]))
-      if (auto *block = cursiv::ast_cast<ast::Block>(fn->body))
+    if (auto* fn = cursiv::ast_cast<ast::FunctionDef>(root->items[0]))
+      if (auto* block = cursiv::ast_cast<ast::Block>(fn->body))
         if (!block->stmts.empty())
-          if (auto *stmt = cursiv::ast_cast<ast::ExprStmt>(block->stmts[0]))
+          if (auto* stmt = cursiv::ast_cast<ast::ExprStmt>(block->stmts[0]))
             return stmt->value;
   return nullptr;
 }
-inline int run(const auto &language) {
+inline int run(const auto& language) {
   int failures = 0;
-  const auto read = [](const char *name) {
+  const auto read = [](const char* name) {
     std::ifstream f(std::string(CURSIV_TEST_DIR) + "/native/" + name);
     return std::string((std::istreambuf_iterator<char>(f)), {});
   };
   struct Case {
-    const char *file;
-    const char *tree;
+    const char* file;
+    const char* tree;
   };
   const Case cases[] = {
       {"e00.b", R"B(["+",["name","a"],["*",["name","b"],["name","c"]]])B"},
@@ -75,28 +76,28 @@ inline int run(const auto &language) {
       {"e44.b", R"B(["string","\r"])B"},
       {"e45.b", R"B(["int","17"])B"},
   };
-  for (const auto &c : cases) {
+  for (const auto& c : cases) {
     const std::string source = read(c.file);
-    const auto result = language.language.parser->parse(source);
-    const auto *root = cursiv::ast_cast<ast::Program>(result.value);
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto* root = cursiv::ast_cast<ast::Program>(result.value);
     std::ostringstream text;
     Projection(text).expr(expression(root));
     bool parents = root && root->parent == nullptr;
-    std::unordered_set<const cursiv::AstNode *> seen;
-    const auto visit = [&](auto &&self, const cursiv::AstNode &n) -> void {
+    std::unordered_set<const cursiv::AstNode*> seen;
+    const auto visit = [&](auto&& self, const cursiv::AstNode& n) -> void {
       if (!seen.insert(&n).second) {
         parents = false;
         return;
       }
       language.language.astReflection->visitProperties(
-          n, [&](std::string_view, std::uint32_t, cursiv::AstNode &child) {
+          n, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
             parents &= child.parent == &n &&
                        result.cst().contains(n.cstNodeId, child.cstNodeId);
             self(self, child);
           });
     };
-    if (root)
-      visit(visit, *root);
+    if (root) visit(visit, *root);
     parents &= seen.size() == result.nodes().size();
     if (!result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty() || text.str() != c.tree || !parents ||
@@ -106,22 +107,23 @@ inline int run(const auto &language) {
       ++failures;
     }
   }
-  for (const auto &c :
+  for (const auto& c :
        {std::pair{"e31.b", "010"}, std::pair{"e39.b", "18446744073709551616"},
         std::pair{"e45.b", "019"}}) {
     const std::string source = read(c.first);
-    const auto result = language.language.parser->parse(source);
-    const auto *literal = cursiv::ast_cast<ast::IntLit>(
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto* literal = cursiv::ast_cast<ast::IntLit>(
         expression(cursiv::ast_cast<ast::Program>(result.value)));
-    if (!literal || literal->value != c.second)
-      ++failures;
+    if (!literal || literal->value != c.second) ++failures;
   }
-  for (const auto &c : {std::pair{"p00.b", 3}, std::pair{"p01.b", 2},
+  for (const auto& c : {std::pair{"p00.b", 3}, std::pair{"p01.b", 2},
                         std::pair{"p02.b", 0}, std::pair{"p03.b", 1}}) {
     const std::string source = read(c.first);
-    const auto result = language.language.parser->parse(source);
-    const auto *root = cursiv::ast_cast<ast::Program>(result.value);
-    const auto *var = root && !root->items.empty()
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto* root = cursiv::ast_cast<ast::Program>(result.value);
+    const auto* var = root && !root->items.empty()
                           ? cursiv::ast_cast<ast::VarDef>(root->items[0])
                           : nullptr;
     const bool scalar = std::string_view(c.first) == "p03.b";
@@ -131,18 +133,18 @@ inline int run(const auto &language) {
     if (var) {
       if (std::string_view(c.first) == "p00.b" ||
           std::string_view(c.first) == "p02.b") {
-        const auto *size = cursiv::ast_cast<ast::IntLit>(var->size);
+        const auto* size = cursiv::ast_cast<ast::IntLit>(var->size);
         ok &= size && size->value == "3";
       } else
         ok &= var->size == nullptr;
       if (scalar) {
-        const auto *value = var->inits.empty()
+        const auto* value = var->inits.empty()
                                 ? nullptr
                                 : cursiv::ast_cast<ast::IntLit>(var->inits[0]);
         ok &= value && value->value == "010";
       } else
         for (std::size_t i = 0; i < var->inits.size(); ++i) {
-          const auto *value = cursiv::ast_cast<ast::IntLit>(var->inits[i]);
+          const auto* value = cursiv::ast_cast<ast::IntLit>(var->inits[i]);
           ok &= value && value->value == std::to_string(i + 1);
         }
     }
@@ -156,20 +158,21 @@ inline int run(const auto &language) {
   }
   {
     const std::string source = read("p04.b");
-    const auto result = language.language.parser->parse(source);
-    const auto *root = cursiv::ast_cast<ast::Program>(result.value);
-    const auto *fn = root && !root->items.empty()
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto* root = cursiv::ast_cast<ast::Program>(result.value);
+    const auto* fn = root && !root->items.empty()
                          ? cursiv::ast_cast<ast::FunctionDef>(root->items[0])
                          : nullptr;
-    const auto *block = fn ? cursiv::ast_cast<ast::Block>(fn->body) : nullptr;
-    const auto *vars = block && !block->stmts.empty()
+    const auto* block = fn ? cursiv::ast_cast<ast::Block>(fn->body) : nullptr;
+    const auto* vars = block && !block->stmts.empty()
                            ? cursiv::ast_cast<ast::AutoStmt>(block->stmts[0])
                            : nullptr;
     bool ok = vars && vars->vars.size() == 2;
     if (ok) {
-      const auto *v = vars->vars[0];
-      const auto *w = vars->vars[1];
-      const auto *size = cursiv::ast_cast<ast::IntLit>(v->size);
+      const auto* v = vars->vars[0];
+      const auto* w = vars->vars[1];
+      const auto* size = cursiv::ast_cast<ast::IntLit>(v->size);
       ok = v->bracketed && w->bracketed && v->name->name == "v" &&
            w->name->name == "w" && size && size->value == "3" && !w->size;
     }
@@ -180,16 +183,17 @@ inline int run(const auto &language) {
   {
     const std::string source =
         "x 1,2; f(){auto break;break=1;default:return(break);}";
-    const auto result = language.language.parser->parse(source);
-    const auto *root = cursiv::ast_cast<ast::Program>(result.value);
-    const auto *var = root && root->items.size() == 2
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto* root = cursiv::ast_cast<ast::Program>(result.value);
+    const auto* var = root && root->items.size() == 2
                           ? cursiv::ast_cast<ast::VarDef>(root->items[0])
                           : nullptr;
-    const auto *fn = root && root->items.size() == 2
+    const auto* fn = root && root->items.size() == 2
                          ? cursiv::ast_cast<ast::FunctionDef>(root->items[1])
                          : nullptr;
-    const auto *block = fn ? cursiv::ast_cast<ast::Block>(fn->body) : nullptr;
-    const auto *label =
+    const auto* block = fn ? cursiv::ast_cast<ast::Block>(fn->body) : nullptr;
+    const auto* label =
         block && block->stmts.size() == 3
             ? cursiv::ast_cast<ast::LabeledStmt>(block->stmts[2])
             : nullptr;
@@ -200,18 +204,19 @@ inline int run(const auto &language) {
              .diagnostics.empty())
       ++failures;
   }
-  for (const auto &c : {std::pair{"f(){1=2;}", "b.lvalue"},
+  for (const auto& c : {std::pair{"f(){1=2;}", "b.lvalue"},
                         std::pair{"f(a,b){++(a+b);}", "b.lvalue"},
                         std::pair{"f(){&1;}", "b.lvalue"},
                         std::pair{"f(){case 1:;}", "b.case-context"},
                         std::pair{"x[2] 1 2;", "b.initializer-separator"},
                         std::pair{"f(){auto a \"x\";}", "b.vector-size"},
                         std::pair{"f(){return(if);}", "b.keyword"}}) {
-    const auto result = language.language.parser->parse(c.first);
+    const auto result =
+        language.language.parser->parse(c.first, cursiv::kNoCancel);
     const auto validation =
         cursiv::test::validationHelper(language.language, c.first);
     bool found = false;
-    for (const auto &d : validation.diagnostics)
+    for (const auto& d : validation.diagnostics)
       found |= d.code && d.code->isString() && d.code->string() == c.second;
     if (!result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty() || !found) {
@@ -221,4 +226,4 @@ inline int run(const auto &language) {
   }
   return failures;
 }
-} // namespace native_regressions
+}  // namespace native_regressions

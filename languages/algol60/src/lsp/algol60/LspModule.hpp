@@ -1,7 +1,7 @@
 #pragma once
 
-#include "cursiv/services/SharedCoreServices.hpp"
 #include "algol60/LspServices.hpp"
+#include "cursiv/services/SharedCoreServices.hpp"
 
 namespace algol60 {
 

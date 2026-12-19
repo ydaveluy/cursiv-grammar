@@ -22,8 +22,8 @@ struct MapLit;
 struct CharLit;
 struct Ident;
 
-using Val = std::variant<Number *, Range *, Bytes *, bool, std::string, CharLit *,
-                         Ident *, Tuple *, ListV *, StructLit *, MapLit *>;
+using Val = std::variant<Number*, Range*, Bytes*, bool, std::string, CharLit*,
+                         Ident*, Tuple*, ListV*, StructLit*, MapLit*>;
 
 struct Value : cursiv::Extends<cursiv::AstNode> {
   optional<string_view> classname;
@@ -35,8 +35,8 @@ struct Number : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct Range : cursiv::Extends<cursiv::AstNode> {
-  Number *start = nullptr;
-  Number *end = nullptr;
+  Number* start = nullptr;
+  Number* end = nullptr;
   bool inclusive = false;
 };
 
@@ -53,34 +53,34 @@ struct Ident : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct Tuple : cursiv::Extends<cursiv::AstNode> {
-  vector<Value *> items;
+  vector<Value*> items;
 };
 
 struct ListV : cursiv::Extends<cursiv::AstNode> {
-  vector<Value *> items;
+  vector<Value*> items;
 };
 
 struct StructItem : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  Value *value;
+  Value* value;
 };
 
 struct StructLit : cursiv::Extends<cursiv::AstNode> {
-  vector<StructItem *> items;
+  vector<StructItem*> items;
 };
 
 struct MapItem : cursiv::Extends<cursiv::AstNode> {
-  Value *key;
-  Value *value;
+  Value* key;
+  Value* value;
 };
 
 struct MapLit : cursiv::Extends<cursiv::AstNode> {
-  vector<MapItem *> items;
+  vector<MapItem*> items;
 };
 
 struct Document : cursiv::Extends<cursiv::AstNode> {
   vector<string_view> attributes;
-  vector<Value *> values;
+  vector<Value*> values;
 };
 
-} // namespace ron::ast
+}  // namespace ron::ast

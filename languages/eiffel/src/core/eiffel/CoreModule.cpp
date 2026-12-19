@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "eiffel/CoreServices.hpp"
-#include "eiffel/validation/EiffelValidator.hpp"
 #include "eiffel/generated/Eiffel/Module.hpp"
+#include "eiffel/validation/EiffelValidator.hpp"
 
 namespace eiffel {
 

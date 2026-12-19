@@ -9,7 +9,7 @@
 namespace plantuml {
 
 struct PlantUMLSharedServices : PlantUMLSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                cursiv::SharedLspServices {};
 
 struct PlantUMLServices final
     : cursiv::LspServicesFor<PlantUMLCoreServices, PlantUMLSharedServices> {

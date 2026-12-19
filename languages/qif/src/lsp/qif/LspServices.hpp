@@ -8,8 +8,7 @@
 
 namespace qif {
 
-struct QifSharedServices : QifSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct QifSharedServices : QifSharedCoreServices, cursiv::SharedLspServices {};
 
 struct QifServices final
     : cursiv::LspServicesFor<QifCoreServices, QifSharedServices> {

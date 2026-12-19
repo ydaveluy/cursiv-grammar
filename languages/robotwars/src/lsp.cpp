@@ -5,7 +5,6 @@
 #include "robotwars/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      robotwars::RobotwarsSharedServices>(
+  return cursiv::runLanguageServerMain<robotwars::RobotwarsSharedServices>(
       argc, argv, "robotwars-lsp", &robotwars::register_lsp_services);
 }

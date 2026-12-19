@@ -9,7 +9,7 @@
 namespace odin {
 
 struct OdinSharedServices : OdinSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct OdinServices final
     : cursiv::LspServicesFor<OdinCoreServices, OdinSharedServices> {

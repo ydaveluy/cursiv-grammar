@@ -1,10 +1,11 @@
 #pragma once
-#include "cursiv/grammar/GrammarSpec.hpp"
-#include "yara/ast.hpp"
 #include <cstdint>
 #include <limits>
 #include <string>
 #include <string_view>
+
+#include "cursiv/grammar/GrammarSpec.hpp"
+#include "yara/ast.hpp"
 
 namespace yara {
 inline constexpr auto hexDigit = [](char c) {
@@ -13,12 +14,10 @@ inline constexpr auto hexDigit = [](char c) {
          : c >= 'A' && c <= 'F' ? c - 'A' + 10
                                 : -1;
 };
-inline constexpr auto stringValue =
-    [](std::string_view text) -> std::string {
+inline constexpr auto stringValue = [](std::string_view text) -> std::string {
   if (text.size() < 2) return std::string(text);
   text = text.substr(1, text.size() - 2);
-  if (text.find('\\') == text.npos)
-    return std::string(text);
+  if (text.find('\\') == text.npos) return std::string(text);
   std::string out;
   out.reserve(text.size());
   for (std::size_t i = 0; i < text.size(); ++i) {
@@ -26,30 +25,30 @@ inline constexpr auto stringValue =
     if (c == '\\' && i + 1 < text.size()) {
       c = text[++i];
       switch (c) {
-      case 'n':
-        c = '\n';
-        break;
-      case 'r':
-        c = '\r';
-        break;
-      case 't':
-        c = '\t';
-        break;
-      case '"':
-      case '\\':
-        break;
-      case 'x':
-        if (i + 2 < text.size() && hexDigit(text[i + 1]) >= 0 &&
-            hexDigit(text[i + 2]) >= 0) {
-          c = static_cast<char>(hexDigit(text[i + 1]) * 16 +
-                                hexDigit(text[i + 2]));
-          i += 2;
+        case 'n':
+          c = '\n';
           break;
-        }
-        [[fallthrough]];
-      default:
-        out += '\\';
-        break;
+        case 'r':
+          c = '\r';
+          break;
+        case 't':
+          c = '\t';
+          break;
+        case '"':
+        case '\\':
+          break;
+        case 'x':
+          if (i + 2 < text.size() && hexDigit(text[i + 1]) >= 0 &&
+              hexDigit(text[i + 2]) >= 0) {
+            c = static_cast<char>(hexDigit(text[i + 1]) * 16 +
+                                  hexDigit(text[i + 2]));
+            i += 2;
+            break;
+          }
+          [[fallthrough]];
+        default:
+          out += '\\';
+          break;
       }
     }
     out += c;
@@ -62,8 +61,7 @@ inline constexpr auto includePath = [](std::string_view text) {
 };
 inline constexpr auto numberSource =
     [](cursiv::Parts parts) -> std::string_view {
-  if (parts.empty())
-    return {};
+  if (parts.empty()) return {};
   const auto first = parts.front(), last = parts.back();
   return {first.data(),
           static_cast<std::size_t>(last.data() + last.size() - first.data())};
@@ -79,16 +77,15 @@ struct Yara : cursiv::GrammarSpec {
       kw<"int8"> | kw<"int8be"> | kw<"uint8"> | kw<"uint8be"> | kw<"int16"> |
       kw<"int16be"> | kw<"uint16"> | kw<"uint16be"> | kw<"int32"> |
       kw<"int32be"> | kw<"uint32"> | kw<"uint32be">;
-  static constexpr auto Reserved = Functions |
-      kw<"private"> | kw<"global"> | kw<"rule"> | kw<"meta"> |
-      kw<"strings"> | kw<"ascii"> | kw<"wide"> | kw<"xor"> |
-      kw<"fullword"> | kw<"nocase"> | kw<"condition"> | kw<"true"> |
-      kw<"false"> | kw<"not"> | kw<"and"> | kw<"or"> |
-      kw<"at"> | kw<"in"> | kw<"of"> | kw<"them"> |
-      kw<"for"> | kw<"all"> | kw<"any"> | kw<"none"> |
-      kw<"entrypoint"> | kw<"filesize"> | kw<"matches"> | kw<"contains"> |
-      kw<"startswith"> | kw<"endswith"> | kw<"icontains"> | kw<"istartswith"> |
-      kw<"iendswith"> | kw<"iequals"> | kw<"import"> | kw<"defined">;
+  static constexpr auto Reserved =
+      Functions | kw<"private"> | kw<"global"> | kw<"rule"> | kw<"meta"> |
+      kw<"strings"> | kw<"ascii"> | kw<"wide"> | kw<"xor"> | kw<"fullword"> |
+      kw<"nocase"> | kw<"condition"> | kw<"true"> | kw<"false"> | kw<"not"> |
+      kw<"and"> | kw<"or"> | kw<"at"> | kw<"in"> | kw<"of"> | kw<"them"> |
+      kw<"for"> | kw<"all"> | kw<"any"> | kw<"none"> | kw<"entrypoint"> |
+      kw<"filesize"> | kw<"matches"> | kw<"contains"> | kw<"startswith"> |
+      kw<"endswith"> | kw<"icontains"> | kw<"istartswith"> | kw<"iendswith"> |
+      kw<"iequals"> | kw<"import"> | kw<"defined">;
   struct IdentifierToken : terminal<Id> {};
   struct ID : rule<as<std::string_view>(!Reserved + ref<IdentifierToken>)> {};
   struct STRING_ID : terminal<lit<"$"> + many(cr<"a-zA-Z0-9_">)> {};
@@ -133,17 +130,16 @@ struct Yara : cursiv::GrammarSpec {
   struct Range
       : rule<lit<"("> + assign<&ast::Range::lo>(ref<Arith>) + lit<".."> +
              assign<&ast::Range::hi>(ref<Arith>) + lit<")">> {};
-  struct Set
-      : rule<lit<"("> + append<&ast::SetExpr::items>(ref<Expr>) +
-             some(lit<","> + append<&ast::SetExpr::items>(ref<Expr>)) +
-             lit<")">> {};
+  struct Set : rule<lit<"("> + append<&ast::SetExpr::items>(ref<Expr>) +
+                    some(lit<","> + append<&ast::SetExpr::items>(ref<Expr>)) +
+                    lit<")">> {};
   struct IterableSet
       : rule<lit<"("> +
              some(append<&ast::SetExpr::items>(ref<Expr>), lit<",">) +
              lit<")">> {};
-  struct Primary : rule<ref<ForExpr> | ref<Range> | ref<Set> |
-                        (lit<"("> + ref<Expr> + lit<")">) | ref<Regex> |
-                        ref<Literal>> {};
+  struct Primary
+      : rule<ref<ForExpr> | ref<Range> | ref<Set> |
+             (lit<"("> + ref<Expr> + lit<")">) | ref<Regex> | ref<Literal>> {};
   struct Postfix
       : rule<ref<Primary> +
              many(nest<ast::CallExpr, &ast::CallExpr::callee>(
@@ -156,8 +152,7 @@ struct Yara : cursiv::GrammarSpec {
                       lit<"]">) |
                   nest<ast::MemberExpr, &ast::MemberExpr::object>(
                       lit<"."> +
-                      assign<&ast::MemberExpr::field>(ref<Identifier>)))> {
-  };
+                      assign<&ast::MemberExpr::field>(ref<Identifier>)))> {};
   struct Arith
       : infix<Postfix, ast::BinaryExpr,
               levels(prefix<ast::PrefixExpr>(lit<"-"> | lit<"~">),
@@ -176,10 +171,10 @@ struct Yara : cursiv::GrammarSpec {
                  nest<ast::OfExpr, &ast::OfExpr::quantifier>(
                      option(flag<&ast::OfExpr::percentage>(lit<"%">)) +
                      kw<"of"> + OfSet<&ast::OfExpr::set, &ast::OfExpr::them> +
-                     option((kw<"in"> +
-                             assign<&ast::OfExpr::range>(ref<Range>)) |
-                            (kw<"at"> +
-                             assign<&ast::OfExpr::offset>(ref<Arith>)))) |
+                     option(
+                         (kw<"in"> + assign<&ast::OfExpr::range>(ref<Range>)) |
+                         (kw<"at"> +
+                          assign<&ast::OfExpr::offset>(ref<Arith>)))) |
                  nest<ast::InExpr, &ast::InExpr::subject>(
                      kw<"in"> + assign<&ast::InExpr::range>(ref<Range>)) |
                  nest<ast::AtExpr, &ast::AtExpr::subject>(
@@ -202,22 +197,22 @@ struct Yara : cursiv::GrammarSpec {
       : rule<kw<"for"> + assign<&ast::ForExpr::quantifier>(ref<Arith>) +
              ((kw<"of"> + OfSet<&ast::ForExpr::set, &ast::ForExpr::them>) |
               (some(append<&ast::ForExpr::vars>(ref<ID>), lit<",">) + kw<"in"> +
-               assign<&ast::ForExpr::iterable>(
-                   ref<Range> | ref<IterableSet> | ref<Postfix>))) +
+               assign<&ast::ForExpr::iterable>(ref<Range> | ref<IterableSet> |
+                                               ref<Postfix>))) +
              lit<":"> + lit<"("> + assign<&ast::ForExpr::body>(ref<Expr>) +
              lit<")">> {};
 
   struct Alt;
-  struct Jump
-      : rule<lit<"["> + option(assign<&ast::Jump::lo>(ref<INTEGER>)) +
-             option(flag<&ast::Jump::ranged>(lit<"-">) +
-                    option(assign<&ast::Jump::hi>(ref<INTEGER>))) +
-             lit<"]">> {};
+  struct Jump : rule<lit<"["> + option(assign<&ast::Jump::lo>(ref<INTEGER>)) +
+                     option(flag<&ast::Jump::ranged>(lit<"-">) +
+                            option(assign<&ast::Jump::hi>(ref<INTEGER>))) +
+                     lit<"]">> {};
   static constexpr auto HexPart = ref<HEX_BYTE> | ref<Jump> | ref<Alt>;
   struct AltBranch : rule<create<ast::AltBranch> +
-                              many(append<&ast::AltBranch::items>(HexPart))> {};
+                          many(append<&ast::AltBranch::items>(HexPart))> {};
   struct Alt
-      : rule<lit<"("> + some(append<&ast::Alt::branches>(ref<AltBranch>), lit<"|">) +
+      : rule<lit<"("> +
+             some(append<&ast::Alt::branches>(ref<AltBranch>), lit<"|">) +
              lit<")">> {};
   struct HexPattern
       : rule<lit<"{"> + many(append<&ast::HexPattern::items>(HexPart)) +
@@ -241,19 +236,19 @@ struct Yara : cursiv::GrammarSpec {
       : rule<assign<&ast::StringDef::id>(ref<STRING_ID>) + lit<"="> +
              assign<&ast::StringDef::value>(ref<TEXT> | ref<HexPattern> |
                                             ref<Regex>) +
-             many(
-                 append<&ast::StringDef::modifiers>(ref<StringModifier>))> {
-  };
+             many(append<&ast::StringDef::modifiers>(ref<StringModifier>))> {};
   struct IntegerLiteral
       : rule<create<ast::IntegerLiteral> +
              assign<&ast::IntegerLiteral::text>(ref<IntegerValue>)> {};
   struct MetaDef : rule<assign<&ast::MetaEntry::name>(ref<ID>) + lit<"="> +
-                            assign<&ast::MetaEntry::value>(
-                                ref<TEXT> | ref<BOOLEAN> | ref<RealValue> |
-                                ref<IntegerLiteral>)> {};
+                        assign<&ast::MetaEntry::value>(
+                            ref<TEXT> | ref<BOOLEAN> | ref<RealValue> |
+                            ref<IntegerLiteral>)> {};
   struct RuleDecl
-      : rule<many(append<&ast::RuleDecl::modifiers>(as<ast::RuleModifier::isPrivate>(kw<"private">)) |
-                  append<&ast::RuleDecl::modifiers>(as<ast::RuleModifier::isGlobal>(kw<"global">))) +
+      : rule<many(append<&ast::RuleDecl::modifiers>(
+                      as<ast::RuleModifier::isPrivate>(kw<"private">)) |
+                  append<&ast::RuleDecl::modifiers>(
+                      as<ast::RuleModifier::isGlobal>(kw<"global">))) +
              kw<"rule"> + assign<&ast::RuleDecl::name>(ref<ID>) +
              option(lit<":"> + some(append<&ast::RuleDecl::tags>(ref<ID>))) +
              lit<"{"> +
@@ -266,13 +261,13 @@ struct Yara : cursiv::GrammarSpec {
   struct ImportDecl
       : rule<kw<"import"> + assign<&ast::ImportDecl::module>(ref<TEXT>)> {};
   struct IncludeDecl : rule<kw<"include"> + assign<&ast::IncludeDecl::path>(
-                                                    ref<INCLUDE_PATH>)> {};
-  struct Document : rule<create<ast::Document> +
-                             many(append<&ast::Document::declarations>(
-                                 ref<ImportDecl> | ref<IncludeDecl> |
-                                 ref<RuleDecl>))> {};
+                                                ref<INCLUDE_PATH>)> {};
+  struct Document
+      : rule<create<ast::Document> +
+             many(append<&ast::Document::declarations>(
+                 ref<ImportDecl> | ref<IncludeDecl> | ref<RuleDecl>))> {};
   using entry = Document;
   using ignored = WHITE_SPACE;
   using hidden = list<LINE_COMMENT, BLOCK_COMMENT>;
 };
-} // namespace yara
+}  // namespace yara

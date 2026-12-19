@@ -123,24 +123,11 @@ void SolidityValidator::checkYulAssignment(
 void register_validation_checks(SolidityCoreServices& services) {
   using V = SolidityValidator;
   services.validator = std::make_unique<const V>(services);
-  const auto& validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkConstant>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkAssembly>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkType>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkValueType>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkArray>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkNumber>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkContract>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkYulAssignment>(
-           validator)});
+  services.validationRegistry
+      ->registerChecks<&V::checkConstant, &V::checkAssembly, &V::checkType,
+                       &V::checkValueType, &V::checkArray, &V::checkNumber,
+                       &V::checkContract, &V::checkYulAssignment>(
+          *services.validator);
 }
 
 }  // namespace solidity

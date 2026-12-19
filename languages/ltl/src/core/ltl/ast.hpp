@@ -38,13 +38,13 @@ struct AtomicProp : cursiv::Extends<Proposition> {
 
 struct UnaryExpr : cursiv::Extends<Proposition> {
   UnaryOp op;
-  Proposition *operand;
+  Proposition* operand;
 };
 
 struct BinaryExpr : cursiv::Extends<Proposition> {
-  Proposition *left;
+  Proposition* left;
   BinaryOp op;
-  Proposition *right;
+  Proposition* right;
 };
 
-} // namespace ltl::ast
+}  // namespace ltl::ast

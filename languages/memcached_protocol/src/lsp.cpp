@@ -7,5 +7,6 @@
 int main(int argc, char** argv) {
   return cursiv::runLanguageServerMain<
       memcachedprotocol::MemcachedProtocolSharedServices>(
-      argc, argv, "memcachedprotocol-lsp", &memcachedprotocol::register_lsp_services);
+      argc, argv, "memcachedprotocol-lsp",
+      &memcachedprotocol::register_lsp_services);
 }

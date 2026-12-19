@@ -10,7 +10,8 @@ namespace redcode {
 class RedcodeValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkInstruction(const ast::Instruction&, cursiv::ValidationAcceptor&) const;
+  void checkInstruction(const ast::Instruction&,
+                        cursiv::ValidationAcceptor&) const;
   void checkBinary(const ast::BinaryExpr&, cursiv::ValidationAcceptor&) const;
 };
 

@@ -9,7 +9,7 @@
 namespace datalog {
 
 struct DatalogSharedServices : DatalogSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                               cursiv::SharedLspServices {};
 
 struct DatalogServices final
     : cursiv::LspServicesFor<DatalogCoreServices, DatalogSharedServices> {

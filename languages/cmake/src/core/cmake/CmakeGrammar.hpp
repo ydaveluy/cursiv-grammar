@@ -4,13 +4,12 @@
 #include <string>
 #include <string_view>
 
-#include "cursiv/grammar/GrammarSpec.hpp"
 #include "cmake/ast.hpp"
+#include "cursiv/grammar/GrammarSpec.hpp"
 
 namespace cmake {
 
-inline std::string argument_text(std::string_view text,
-                                 bool quoted = false) {
+inline std::string argument_text(std::string_view text, bool quoted = false) {
   const bool normalize = text.find("\r\n") != text.npos;
   const bool continuation = quoted && text.find("\\\n") != text.npos;
   if (!normalize && !continuation) return std::string(text);
@@ -18,13 +17,17 @@ inline std::string argument_text(std::string_view text,
   out.reserve(text.size());
   for (std::size_t i = 0; i < text.size(); ++i) {
     if (quoted && text[i] == '\\' && i + 1 < text.size()) {
-      if (text[i + 1] == '\n') { ++i; continue; }
-      if (text[i + 1] == '\r' && i + 2 < text.size() &&
-          text[i + 2] == '\n') { i += 2; continue; }
+      if (text[i + 1] == '\n') {
+        ++i;
+        continue;
+      }
+      if (text[i + 1] == '\r' && i + 2 < text.size() && text[i + 2] == '\n') {
+        i += 2;
+        continue;
+      }
       out += text[i++];
     }
-    if (text[i] == '\r' && i + 1 < text.size() && text[i + 1] == '\n')
-      ++i;
+    if (text[i] == '\r' && i + 1 < text.size() && text[i + 1] == '\n') ++i;
     out += text[i];
   }
   return out;
@@ -38,24 +41,27 @@ inline constexpr auto unbracket = [](std::string_view t) {
   std::size_t n = 1;
   while (t[n] == '=') ++n;
   auto body = t.substr(n + 1, t.size() - 2 * (n + 1));
-  if (body.starts_with("\r\n")) body.remove_prefix(2);
-  else if (body.starts_with('\n')) body.remove_prefix(1);
+  if (body.starts_with("\r\n"))
+    body.remove_prefix(2);
+  else if (body.starts_with('\n'))
+    body.remove_prefix(1);
   return argument_text(body);
 };
 
 struct Cmake : cursiv::GrammarSpec {
   struct WS : terminal<some(cr<R"( \t)">)> {};
-  struct NEWLINE
-      : terminal<some((lit<"\r"> + option(lit<"\n">)) | lit<"\n">)> {};
+  struct NEWLINE : terminal<some((lit<"\r"> + option(lit<"\n">)) | lit<"\n">)> {
+  };
 
   struct BracketRun {};
   static constexpr auto bracketBody =
-      through(lit<"["> + mark<BracketRun>(many(cr<"=">)) + lit<"[">, lit<"]"> + same<BracketRun> + lit<"]">);
+      through(lit<"["> + mark<BracketRun>(many(cr<"=">)) + lit<"[">,
+              lit<"]"> + same<BracketRun> + lit<"]">);
 
   static constexpr auto bracketOpen = lit<"["> + many(cr<"=">) + lit<"[">;
-  struct COMMENT
-      : terminal<lit<"#"> +
-                 (bracketBody | (!bracketOpen + many(cr<R"(^\n)">)))> {};
+  struct COMMENT : terminal<lit<"#"> + (bracketBody |
+                                        (!bracketOpen + many(cr<R"(^\n)">)))> {
+  };
 
   struct ID : terminal<cr<"A-Za-z_"> + many(cr<"A-Za-z0-9_">)> {};
 
@@ -64,15 +70,15 @@ struct Cmake : cursiv::GrammarSpec {
   static constexpr auto makeVariable =
       lit<"$("> + many(cr<"A-Za-z0-9_">) + lit<")">;
   static constexpr auto legacyQuoted =
-      lit<"\""> + many(makeVariable | unquotedChar | cr<R"( \t[=)">) + lit<"\"">;
+      lit<"\""> + many(makeVariable | unquotedChar | cr<R"( \t[=)">) +
+      lit<"\"">;
   static constexpr auto legacy = makeVariable | unquotedChar | legacyQuoted;
   struct UNQUOTED
-      : terminal<as<[](std::string_view t) {
-        return argument_text(t);
-      }>(((makeVariable | unquotedChar | lit<"="> |
-           (lit<"["> + many(cr<"=">) + legacy)) +
-          many(legacy | cr<"[=">)) |
-         lit<"[">)> {};
+      : terminal<as<[](std::string_view t) { return argument_text(t); }>(
+            ((makeVariable | unquotedChar | lit<"="> |
+              (lit<"["> + many(cr<"=">) + legacy)) +
+             many(legacy | cr<"[=">)) |
+            lit<"[">)> {};
 
   struct QUOTED
       : terminal<as<unquote>(
@@ -89,9 +95,9 @@ struct Cmake : cursiv::GrammarSpec {
       : rule<assign<&ast::BracketArgument::text>(ref<BRACKET>)> {};
 
   struct CompoundArgument;
-  static constexpr auto argument =
-      ref<BracketArgument> | ref<UnquotedArgument> |
-      ref<QuotedArgument> | ref<CompoundArgument>;
+  static constexpr auto argument = ref<BracketArgument> |
+                                   ref<UnquotedArgument> | ref<QuotedArgument> |
+                                   ref<CompoundArgument>;
 
   struct CompoundArgument
       : rule<create<ast::CompoundArgument>(
@@ -105,8 +111,10 @@ struct Cmake : cursiv::GrammarSpec {
             many(append<&ast::CommandInvocation::arguments>(argument)) +
             lit<")">)> {};
 
-  struct File : rule<create<ast::File>(option(gap::none + lit<"\xEF\xBB\xBF">) + many(
-                    append<&ast::File::commands>(ref<CommandInvocation>)))> {};
+  struct File
+      : rule<create<ast::File>(
+            option(gap::none + lit<"\xEF\xBB\xBF">) +
+            many(append<&ast::File::commands>(ref<CommandInvocation>)))> {};
 
   using entry = File;
   using ignored = list<WS, NEWLINE>;

@@ -46,15 +46,14 @@ const bison::ast::Production* find_production(const bison::ast::File& file,
 
 int main() {
   const auto language = cursiv::createLanguage<bison::BisonCoreServices,
-                                                bison::BisonSharedCoreServices,
-                                                bison::install_core_module>();
+                                               bison::BisonSharedCoreServices,
+                                               bison::install_core_module>();
   // Inputs found by fuzzing that once broke the parser.
   for (const auto& file :
        std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
-    cursiv::test::expectValidTree(
-        *language.language.parser,
-        cursiv::test::readFile(file.path().string()),
-        file.path().filename().string());
+    cursiv::test::expectValidTree(*language.language.parser,
+                                  cursiv::test::readFile(file.path().string()),
+                                  file.path().filename().string());
   if (!code_audit::run(language)) return fail("native syntax and AST checks");
   {
     constexpr auto text = R"(%{ namespace example { %}
@@ -63,7 +62,8 @@ a: 'a' { f({1}); } %?{1};
 %%
 }
 )";
-    const auto result = language.language.parser->parse(text);
+    const auto result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (!result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty())
       return fail("code islands");
@@ -88,14 +88,14 @@ a: 'a' { f({1}); } %?{1};
   fs::path calc_doc, irc_doc;
   for (const fs::path& doc : docs) {
     const std::string text = read_file(doc);
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(doc.string() + ": the parse needed repair");
     if (!result.diagnostics.empty())
       return fail(doc.string() + ": the parse left diagnostics");
     const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<bison::ast::File>)
+    if (root == nullptr || root->type != &cursiv::kAstTypeTag<bison::ast::File>)
       return fail(doc.string() + ": the parse built no file");
     if (doc.filename() == "calc.y") calc_doc = doc;
     if (doc.filename() == "irc.y") irc_doc = doc;
@@ -107,7 +107,8 @@ a: 'a' { f({1}); } %?{1};
   // alternatives whose last one is a parenthesised expression.
   {
     const std::string text = read_file(calc_doc);
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const auto& file = *static_cast<const bison::ast::File*>(result.value);
 
     bool found_num_token = false;
@@ -128,7 +129,8 @@ a: 'a' { f({1}); } %?{1};
   // alternative names a symbol with a bracketed named reference.
   {
     const std::string text = read_file(irc_doc);
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const auto& file = *static_cast<const bison::ast::File*>(result.value);
 
     bool found_union = false;

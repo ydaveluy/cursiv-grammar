@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "vba/CoreServices.hpp"
-#include "vba/validation/VbaValidator.hpp"
 #include "vba/generated/Vba/Module.hpp"
+#include "vba/validation/VbaValidator.hpp"
 
 namespace vba {
 

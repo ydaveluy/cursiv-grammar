@@ -30,4 +30,4 @@ struct Document : cursiv::Extends<cursiv::AstNode> {
   vector<Record*> records;
 };
 
-} // namespace fasta::ast
+}  // namespace fasta::ast

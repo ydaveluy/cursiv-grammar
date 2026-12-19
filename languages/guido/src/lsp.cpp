@@ -5,7 +5,6 @@
 #include "guido/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      guido::GuidoSharedServices>(
+  return cursiv::runLanguageServerMain<guido::GuidoSharedServices>(
       argc, argv, "guido-lsp", &guido::register_lsp_services);
 }

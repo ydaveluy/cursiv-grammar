@@ -14,7 +14,8 @@ class TerraformValidator final : public cursiv::DefaultCoreService {
   void checkFor(const ast::ForLoop&, cursiv::ValidationAcceptor&) const;
   void checkUnary(const ast::UnaryExpr&, cursiv::ValidationAcceptor&) const;
   void checkBinary(const ast::BinaryExpr&, cursiv::ValidationAcceptor&) const;
-  void checkConditional(const ast::TernaryExpr&, cursiv::ValidationAcceptor&) const;
+  void checkConditional(const ast::TernaryExpr&,
+                        cursiv::ValidationAcceptor&) const;
   void checkMember(const ast::MemberExpr&, cursiv::ValidationAcceptor&) const;
   void checkIndex(const ast::IndexExpr&, cursiv::ValidationAcceptor&) const;
   void checkSplat(const ast::SplatExpr&, cursiv::ValidationAcceptor&) const;

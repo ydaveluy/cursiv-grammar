@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "lisp/CoreServices.hpp"
-#include "lisp/validation/LispValidator.hpp"
 #include "lisp/generated/Lisp/Module.hpp"
+#include "lisp/validation/LispValidator.hpp"
 
 namespace lisp {
 

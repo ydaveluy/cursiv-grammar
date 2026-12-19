@@ -1,20 +1,21 @@
 #include "v/validation/VValidator.hpp"
 
-#include "v/CoreServices.hpp"
-#include "cursiv/syntax-tree/AstReflection.hpp"
-#include "cursiv/validation/ValidationRegistry.hpp"
-
 #include <optional>
 #include <vector>
+
+#include "cursiv/syntax-tree/AstReflection.hpp"
+#include "cursiv/validation/ValidationRegistry.hpp"
+#include "v/CoreServices.hpp"
 
 namespace v {
 namespace {
 // The 0.4.12 scanner only ends this exceptional hole on a final name.
 // A data-rule feature anchor can include adopted parentheses; the borrowed
 // scalar spelling keeps the exact name extent without inspecting source text.
-std::optional<cursiv::TextRange> nameSpan(
-    const cursiv::AstNode& node, std::string_view feature,
-    std::string_view spelling, cursiv::ValidationAcceptor& accept) {
+std::optional<cursiv::TextRange> nameSpan(const cursiv::AstNode& node,
+                                          std::string_view feature,
+                                          std::string_view spelling,
+                                          cursiv::ValidationAcceptor& accept) {
   const auto anchor = accept.propertySpan(node, feature, 0);
   const auto name = accept.spanOfName(spelling, node);
   if (spelling.empty() || !anchor || name.begin < anchor->begin ||
@@ -23,8 +24,8 @@ std::optional<cursiv::TextRange> nameSpan(
   return name;
 }
 
-std::optional<cursiv::TextRange> finalName(
-    const ast::Expr* expression, cursiv::ValidationAcceptor& accept) {
+std::optional<cursiv::TextRange> finalName(const ast::Expr* expression,
+                                           cursiv::ValidationAcceptor& accept) {
   if (!expression) return {};
   if (const auto* name = cursiv::ast_cast<ast::Ident>(expression))
     return nameSpan(*name, "name", name->name, accept);
@@ -51,10 +52,10 @@ bool containsString(const ast::Expr* expression,
     if (cursiv::ast_cast<ast::StringLit>(node) ||
         cursiv::ast_cast<ast::InterpolatedString>(node))
       return true;
-    reflection.visitProperties(*node, [&](std::string_view, std::uint32_t,
-                                       cursiv::AstNode& child) {
-      pending.push_back(&child);
-    });
+    reflection.visitProperties(
+        *node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
+          pending.push_back(&child);
+        });
   }
   return false;
 }
@@ -80,14 +81,18 @@ bool continues(const cursiv::AstNode& node, cursiv::TextOffset end,
 bool invalidShortArguments(const ast::Expr* expression,
                            const cursiv::AstReflection& reflection,
                            cursiv::ValidationAcceptor& accept) {
-  struct Pending { const cursiv::AstNode* node; bool argument; };
+  struct Pending {
+    const cursiv::AstNode* node;
+    bool argument;
+  };
   std::vector<Pending> pending;
   if (expression) pending.push_back({expression, false});
   while (!pending.empty()) {
     const auto [node, argument] = pending.back();
     pending.pop_back();
     const auto* call = cursiv::ast_cast<ast::CallExpr>(node);
-    if (argument && reflection.isInstance(*node, &cursiv::kAstTypeTag<ast::Expr>)) {
+    if (argument &&
+        reflection.isInstance(*node, &cursiv::kAstTypeTag<ast::Expr>)) {
       const auto extent = accept.spanOf(*node);
       const auto open = accept.keywordSpan(*node, "(", 0);
       // An absent keyword falls back to the whole node, including for `1`.
@@ -108,10 +113,11 @@ bool invalidShortArguments(const ast::Expr* expression,
       }
       if (call && !continues(*node, extent.end, false, accept)) return true;
     }
-    reflection.visitProperties(*node, [&](std::string_view member, std::uint32_t,
-                                       cursiv::AstNode& child) {
-      pending.push_back({&child, argument || (call && member == "args")});
-    });
+    reflection.visitProperties(
+        *node,
+        [&](std::string_view member, std::uint32_t, cursiv::AstNode& child) {
+          pending.push_back({&child, argument || (call && member == "args")});
+        });
   }
   return false;
 }
@@ -121,8 +127,10 @@ void VValidator::checkInterpolation(
     const ast::StringInterpolation& interpolation,
     cursiv::ValidationAcceptor& accept) const {
   if (!interpolation.braced) {
-    if (invalidShortArguments(interpolation.expression, *services.astReflection, accept))
-      accept.error(interpolation, "Use '${...}' around this interpolation call.",
+    if (invalidShortArguments(interpolation.expression, *services.astReflection,
+                              accept))
+      accept.error(interpolation,
+                   "Use '${...}' around this interpolation call.",
                    "v.interpolation-short-argument");
     return;
   }
@@ -130,7 +138,8 @@ void VValidator::checkInterpolation(
   std::optional<cursiv::TextRange> last;
   if (interpolation.format) {
     if (!interpolation.format->code.empty())
-      last = nameSpan(*interpolation.format, "code", interpolation.format->code, accept);
+      last = nameSpan(*interpolation.format, "code", interpolation.format->code,
+                      accept);
   } else {
     last = finalName(interpolation.expression, accept);
   }
@@ -141,21 +150,20 @@ void VValidator::checkInterpolation(
 }
 
 void VValidator::checkUnsafe(const ast::UnsafeExpr& expression,
-                            cursiv::ValidationAcceptor& accept) const {
+                             cursiv::ValidationAcceptor& accept) const {
   for (const auto* parent = expression.parent; parent; parent = parent->parent)
     if (cursiv::ast_cast<ast::UnsafeExpr>(parent)) {
-      accept.error(expression, "Already inside an unsafe expression.", "v.unsafe-nested");
+      accept.error(expression, "Already inside an unsafe expression.",
+                   "v.unsafe-nested");
       return;
     }
 }
 
 void register_validation_checks(VCoreServices& services) {
   services.validator = std::make_unique<const VValidator>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-           &VValidator::checkInterpolation>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &VValidator::checkUnsafe>(*services.validator)});
+  services.validationRegistry->registerChecks<&VValidator::checkInterpolation,
+                                              &VValidator::checkUnsafe>(
+      *services.validator);
 }
 
 }  // namespace v

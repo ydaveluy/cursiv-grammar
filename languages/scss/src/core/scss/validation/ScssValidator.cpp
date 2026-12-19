@@ -17,19 +17,19 @@ void ScssValidator::checkReturnContext(
 }
 
 void ScssValidator::checkVariableFlags(
-    const ast::VariableDeclaration& node, cursiv::ValidationAcceptor& accept) const {
+    const ast::VariableDeclaration& node,
+    cursiv::ValidationAcceptor& accept) const {
   if (node.isGlobal() && !node.nsPrefix.empty())
-    accept.error(node, "!global is not allowed on a variable in another module.",
+    accept.error(node,
+                 "!global is not allowed on a variable in another module.",
                  "scss.variable.global");
 }
 
 void register_validation_checks(ScssCoreServices& services) {
   services.validator = std::make_unique<const ScssValidator>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-          &ScssValidator::checkVariableFlags>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-          &ScssValidator::checkReturnContext>(*services.validator)});
+  services.validationRegistry->registerChecks<
+      &ScssValidator::checkVariableFlags, &ScssValidator::checkReturnContext>(
+      *services.validator);
 }
 
 }  // namespace scss

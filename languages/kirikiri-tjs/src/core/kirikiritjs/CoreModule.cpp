@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "kirikiritjs/CoreServices.hpp"
-#include "kirikiritjs/validation/KirikiriTjsValidator.hpp"
 #include "kirikiritjs/generated/KirikiriTjs/Module.hpp"
+#include "kirikiritjs/validation/KirikiriTjsValidator.hpp"
 
 namespace kirikiritjs {
 

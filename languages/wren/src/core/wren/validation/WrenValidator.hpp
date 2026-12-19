@@ -10,7 +10,8 @@ class WrenValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
   void checkMember(const ast::Member&, cursiv::ValidationAcceptor&) const;
-  void checkAssignment(const ast::AssignStat&, cursiv::ValidationAcceptor&) const;
+  void checkAssignment(const ast::AssignStat&,
+                       cursiv::ValidationAcceptor&) const;
 };
 
 struct WrenCoreServices;

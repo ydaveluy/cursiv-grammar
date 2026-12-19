@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "pascal/CoreServices.hpp"
-#include "pascal/validation/PascalValidator.hpp"
 #include "pascal/generated/Pascal/Module.hpp"
+#include "pascal/validation/PascalValidator.hpp"
 
 namespace pascal {
 

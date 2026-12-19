@@ -4,8 +4,8 @@
 #include <string_view>
 
 #include "cursiv/grammar/GrammarSpec.hpp"
-#include "gml/ast.hpp"
 #include "gml/StringValue.hpp"
+#include "gml/ast.hpp"
 
 namespace gml {
 
@@ -17,11 +17,13 @@ struct Gml : cursiv::GrammarSpec {
   // keeps an unrestricted alnum run, digits included.
   struct KEY : terminal<some(cr<"a-zA-Z0-9_">)> {};
 
-  static constexpr auto fraction = (many(d) + lit<"."> + some(d)) |
-                                    (some(d) + lit<"."> + many(d));
-  struct NUMBER : terminal<(option(cr<"+-">) +
-      ((fraction + option(cr<"eE"> + option(cr<"+-">) + some(d))) |
-       some(d) | lit<"INF">)) | lit<"NAN">> {};
+  static constexpr auto fraction =
+      (many(d) + lit<"."> + some(d)) | (some(d) + lit<"."> + many(d));
+  struct NUMBER
+      : terminal<(option(cr<"+-">) +
+                  ((fraction + option(cr<"eE"> + option(cr<"+-">) + some(d))) |
+                   some(d) | lit<"INF">)) |
+                 lit<"NAN">> {};
   struct Number : rule<assign<&ast::Number::literal>(ref<NUMBER>)> {};
 
   struct STRINGLITERAL
@@ -37,15 +39,15 @@ struct Gml : cursiv::GrammarSpec {
   static constexpr auto value = ref<Number> | ref<WORD> | ref<List>;
 
   struct Kv : rule<assign<&ast::Kv::key>(ref<KEY>) +
-                       (flag<&ast::Kv::quoted>(
-                            assign<&ast::Kv::value>(ref<STRINGLITERAL>)) |
-                        assign<&ast::Kv::value>(value))> {};
+                   (flag<&ast::Kv::quoted>(
+                        assign<&ast::Kv::value>(ref<STRINGLITERAL>)) |
+                    assign<&ast::Kv::value>(value))> {};
 
   struct Graph : rule<many(append<&ast::List::entries>(ref<Kv>))> {};
 
-  struct List : rule<lit<"["> +
-                         many(append<&ast::List::entries>(ref<Kv>)) +
-                         lit<"]">> {};
+  struct List
+      : rule<lit<"["> + many(append<&ast::List::entries>(ref<Kv>)) + lit<"]">> {
+  };
 
   using entry = Graph;
   using ignored = list<WS, COMMENT>;

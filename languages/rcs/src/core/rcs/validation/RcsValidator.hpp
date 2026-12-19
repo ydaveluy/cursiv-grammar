@@ -7,19 +7,19 @@
 namespace rcs {
 
 class RcsValidator final : public cursiv::DefaultCoreService {
-public:
+ public:
   using cursiv::DefaultCoreService::DefaultCoreService;
 
-  void checkFields(const ast::File &file,
-                   cursiv::ValidationAcceptor &accept) const;
+  void checkFields(const ast::File& file,
+                   cursiv::ValidationAcceptor& accept) const;
 
-  void checkDeltaRevisionsUnique(const ast::File &file,
-                                 cursiv::ValidationAcceptor &accept) const;
-  void checkDeltaTextMatchesDelta(const ast::File &file,
-                                  cursiv::ValidationAcceptor &accept) const;
+  void checkDeltaRevisionsUnique(const ast::File& file,
+                                 cursiv::ValidationAcceptor& accept) const;
+  void checkDeltaTextMatchesDelta(const ast::File& file,
+                                  cursiv::ValidationAcceptor& accept) const;
 };
 
 struct RcsCoreServices;
-void register_validation_checks(RcsCoreServices &services);
+void register_validation_checks(RcsCoreServices& services);
 
-} // namespace rcs
+}  // namespace rcs

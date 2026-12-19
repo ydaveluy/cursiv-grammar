@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "solidity/CoreServices.hpp"
-#include "solidity/validation/SolidityValidator.hpp"
 #include "solidity/generated/Solidity/Module.hpp"
+#include "solidity/validation/SolidityValidator.hpp"
 
 namespace solidity {
 

@@ -1,10 +1,11 @@
 #include "pbm/validation/PbmValidator.hpp"
+
 #include "cursiv/validation/ValidationRegistry.hpp"
 #include "pbm/Bitmap.hpp"
 #include "pbm/CoreServices.hpp"
 namespace pbm {
-void PbmValidator::checkImage(const ast::Image &image,
-                              cursiv::ValidationAcceptor &accept) const {
+void PbmValidator::checkImage(const ast::Image& image,
+                              cursiv::ValidationAcceptor& accept) const {
   const auto bitmap = read_bitmap(image);
   if (!bitmap) {
     auto diagnostic = accept.error(image, bitmap.message, bitmap.code);
@@ -21,8 +22,8 @@ void PbmValidator::checkImage(const ast::Image &image,
       diagnostic.property<&ast::Image::raster>();
   }
 }
-void PbmValidator::checkDocument(const ast::Document &doc,
-                                 cursiv::ValidationAcceptor &accept) const {
+void PbmValidator::checkDocument(const ast::Document& doc,
+                                 cursiv::ValidationAcceptor& accept) const {
   if (doc.images.empty())
     accept.error(doc, "A PBM stream needs at least one image.", "pbm.empty");
   if (!doc.trailing.empty())
@@ -33,13 +34,10 @@ void PbmValidator::checkDocument(const ast::Document &doc,
             "pbm.trailing")
         .property<&ast::Document::trailing>();
 }
-void register_validation_checks(PbmCoreServices &services) {
+void register_validation_checks(PbmCoreServices& services) {
   using V = PbmValidator;
   services.validator = std::make_unique<const V>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkImage>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkDocument>(
-           *services.validator)});
+  services.validationRegistry
+      ->registerChecks<&V::checkImage, &V::checkDocument>(*services.validator);
 }
-} // namespace pbm
+}  // namespace pbm

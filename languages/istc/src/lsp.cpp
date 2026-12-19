@@ -5,7 +5,6 @@
 #include "istc/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      istc::IstcSharedServices>(
+  return cursiv::runLanguageServerMain<istc::IstcSharedServices>(
       argc, argv, "istc-lsp", &istc::register_lsp_services);
 }

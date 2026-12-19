@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "icon/CoreServices.hpp"
-#include "icon/validation/IconValidator.hpp"
 #include "icon/generated/Icon/Module.hpp"
+#include "icon/validation/IconValidator.hpp"
 
 namespace icon {
 

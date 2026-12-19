@@ -33,20 +33,21 @@ std::string read_file(const fs::path& path) {
 
 }  // namespace
 
-#include "code_audit.hpp"
 #include "attribute_group_cases.hpp"
+#include "code_audit.hpp"
 
 int main() {
   if (!code_audit::run()) return 1;
   {
     const auto audit_language =
         cursiv::createLanguage<llvmir::LlvmIrCoreServices,
-                                llvmir::LlvmIrSharedCoreServices,
-                                llvmir::install_core_module>();
+                               llvmir::LlvmIrSharedCoreServices,
+                               llvmir::install_core_module>();
     const auto audit_result = audit_language.language.parser->parse(
         "define void @f(ptr %p) {\nentry:\n indirectbr ptr %p, [label %a, "
         "label %b, label %c]\na:\n ret void\nb:\n ret void\nc:\n ret "
-        "void\n}\n");
+        "void\n}\n",
+        cursiv::kNoCancel);
     if (!audit_result.accepted || audit_result.cst().recovered() ||
         !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
       std::fprintf(stderr, "audit regression: clean parse expected\n");
@@ -54,10 +55,9 @@ int main() {
     }
   }
 
-  const auto language =
-      cursiv::createLanguage<llvmir::LlvmIrCoreServices,
-                              llvmir::LlvmIrSharedCoreServices,
-                              llvmir::install_core_module>();
+  const auto language = cursiv::createLanguage<llvmir::LlvmIrCoreServices,
+                                               llvmir::LlvmIrSharedCoreServices,
+                                               llvmir::install_core_module>();
   if (!llvm_attribute_groups::run(language.language)) return 1;
 
   int clean = 0, total = 0;
@@ -65,7 +65,8 @@ int main() {
     if (entry.path().extension() != ".ll") continue;
     ++total;
     const std::string text = read_file(entry.path());
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(entry.path().string() + ": did not parse clean");
     if (!result.diagnostics.empty())
@@ -82,7 +83,8 @@ int main() {
   // function's basic blocks. Kept in its own ParseResult, alive for as long
   // as these reads need the arena it owns.
   const std::string text = read_file(fs::path(CURSIV_EXAMPLE_DIR) / "test.ll");
-  const cursiv::ParseResult result = language.language.parser->parse(text);
+  const cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   const auto* const checked = static_cast<const ast::Module*>(result.value);
 
   bool sawTriple = false;

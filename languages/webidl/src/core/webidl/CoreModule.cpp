@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "webidl/CoreServices.hpp"
-#include "webidl/validation/WebidlValidator.hpp"
 #include "webidl/generated/Webidl/Module.hpp"
+#include "webidl/validation/WebidlValidator.hpp"
 
 namespace webidl {
 

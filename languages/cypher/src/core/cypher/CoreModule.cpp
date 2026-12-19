@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "cypher/CoreServices.hpp"
-#include "cypher/validation/CypherValidator.hpp"
 #include "cypher/generated/Cypher/Module.hpp"
+#include "cypher/validation/CypherValidator.hpp"
 
 namespace cypher {
 

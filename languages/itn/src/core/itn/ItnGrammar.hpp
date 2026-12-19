@@ -21,8 +21,8 @@ struct Itn : cursiv::GrammarSpec {
   static constexpr auto LineEnd = option(ref<WS>) + (ref<NEWLINE> | eof);
 
   struct Line
-      : rule<option(ref<WS>) +
-             assign<&ast::Line::longitude>(ref<COORD>) + lit<"|"> + option(ref<WS>) +
+      : rule<option(ref<WS>) + assign<&ast::Line::longitude>(ref<COORD>) +
+             lit<"|"> + option(ref<WS>) +
              assign<&ast::Line::latitude>(ref<COORD>) + lit<"|"> +
              option(assign<&ast::Line::descr>(ref<TEXT>)) + lit<"|"> +
              assign<&ast::Line::flag>(ref<NUM>) + lit<"|"> + LineEnd> {};
@@ -30,10 +30,12 @@ struct Itn : cursiv::GrammarSpec {
   struct BlankLine : rule<option(ref<WS>) + ref<NEWLINE>> {};
 
   struct Itinerary
-      : rule<create<ast::Itinerary> + many(
-             ref<BlankLine> | ref<META> | (option(ref<BOM>) +
-             ((append<&ast::Itinerary::names>(ref<NAME>) + LineEnd) |
-              append<&ast::Itinerary::lines>(ref<Line>)))) + option(ref<WS>)> {};
+      : rule<create<ast::Itinerary> +
+             many(ref<BlankLine> | ref<META> |
+                  (option(ref<BOM>) +
+                   ((append<&ast::Itinerary::names>(ref<NAME>) + LineEnd) |
+                    append<&ast::Itinerary::lines>(ref<Line>)))) +
+             option(ref<WS>)> {};
 
   using entry = Itinerary;
 };

@@ -12,14 +12,15 @@ namespace javadoc::ast {
 
 struct InlineTag;
 struct InlineBrace;
-using Item = std::variant<std::string_view, InlineTag *, InlineBrace *>;
+using Item = std::variant<std::string_view, InlineTag*, InlineBrace*>;
 
 struct InlineTag : cursiv::Extends<cursiv::AstNode> {
-  string_view open;     // actual punctuation, empty if recovery inserted it
+  string_view open;  // actual punctuation, empty if recovery inserted it
   string_view name;
   string_view content;  // raw families: code, literal, snippet, unknown...
   bool structured = false;
-  vector<Item> parts;  // structured bodies/labels; use raw_inline_content for text
+  vector<Item>
+      parts;  // structured bodies/labels; use raw_inline_content for text
   string_view close;
 };
 
@@ -39,7 +40,7 @@ struct BlockTag : cursiv::Extends<cursiv::AstNode> {
 struct Documentation : cursiv::Extends<cursiv::AstNode> {
   bool wrapped = false;
   vector<Item> description;
-  vector<BlockTag *> tags;
+  vector<BlockTag*> tags;
 };
 
-} // namespace javadoc::ast
+}  // namespace javadoc::ast

@@ -21,13 +21,13 @@ struct EvmBytecode : cursiv::GrammarSpec {
   struct PushName : terminal<lit<"PUSH"> + some(d)> {};
   struct Immediate : terminal<Head + some(Hex)> {};
   struct Push : rule<assign<&ast::Push::mnemonic>(ref<PushName>) +
-                         option(assign<&ast::Push::data>(ref<Immediate>))> {};
+                     option(assign<&ast::Push::data>(ref<Immediate>))> {};
 
-  struct MNEMONIC : terminal<
-      !(lit<"PUSH"> + some(d) + !cr<"a-zA-Z0-9_">) +
-      cr<"a-zA-Z_"> + many(cr<"a-zA-Z0-9_">)> {};
+  struct MNEMONIC
+      : terminal<!(lit<"PUSH"> + some(d) + !cr<"a-zA-Z0-9_">)+cr<"a-zA-Z_"> +
+                 many(cr<"a-zA-Z0-9_">)> {};
   struct Instr : rule<assign<&ast::Instr::mnemonic>(ref<MNEMONIC>) +
-                         option(assign<&ast::Instr::data>(ref<Immediate>))> {};
+                      option(assign<&ast::Instr::data>(ref<Immediate>))> {};
 
   struct HexByte
       : terminal<as<unquote>(lit<"'"> + repeat<2, 2>(Hex) + lit<"'">)> {};
@@ -45,4 +45,4 @@ struct EvmBytecode : cursiv::GrammarSpec {
   using ignored = WS;
 };
 
-} // namespace evmbytecode
+}  // namespace evmbytecode

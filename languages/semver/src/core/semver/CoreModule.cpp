@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "semver/CoreServices.hpp"
-#include "semver/validation/SemverValidator.hpp"
 #include "semver/generated/Semver/Module.hpp"
+#include "semver/validation/SemverValidator.hpp"
 
 namespace semver {
 

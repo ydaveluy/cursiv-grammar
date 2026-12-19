@@ -9,7 +9,7 @@
 namespace gvpr {
 
 struct GvprSharedServices : GvprSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct GvprServices final
     : cursiv::LspServicesFor<GvprCoreServices, GvprSharedServices> {

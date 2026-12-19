@@ -9,7 +9,7 @@
 namespace tcpheader {
 
 struct TcpheaderSharedServices : TcpheaderSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                 cursiv::SharedLspServices {};
 
 struct TcpheaderServices final
     : cursiv::LspServicesFor<TcpheaderCoreServices, TcpheaderSharedServices> {

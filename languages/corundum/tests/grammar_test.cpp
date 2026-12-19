@@ -7,11 +7,11 @@
 #include <iterator>
 #include <string>
 
+#include "corundum/CoreServices.hpp"
+#include "corundum/ast.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "corundum/CoreServices.hpp"
-#include "corundum/ast.hpp"
 
 namespace {
 
@@ -22,7 +22,8 @@ int fail(const char* what) {
 
 std::string read_file(const char* path) {
   std::ifstream file(path);
-  return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+  return {std::istreambuf_iterator<char>(file),
+          std::istreambuf_iterator<char>()};
 }
 
 template <class T>
@@ -36,7 +37,7 @@ const corundum::ast::Block* parse_clean(Language& language,
                                         const std::string& text,
                                         const char* label,
                                         cursiv::ParseResult& result) {
-  result = language.language.parser->parse(text);
+  result = language.language.parser->parse(text, cursiv::kNoCancel);
   if (result.cst().recovered()) {
     std::fprintf(stderr, "corundum: %s does not parse cleanly\n", label);
     return nullptr;
@@ -46,7 +47,8 @@ const corundum::ast::Block* parse_clean(Language& language,
                  result.diagnostics.size());
     return nullptr;
   }
-  const corundum::ast::Block* const root = as<corundum::ast::Block>(result.value);
+  const corundum::ast::Block* const root =
+      as<corundum::ast::Block>(result.value);
   if (root == nullptr)
     std::fprintf(stderr, "corundum: %s built no Block root\n", label);
   return root;
@@ -62,43 +64,49 @@ int main() {
       read_file(CURSIV_TEST_DIR "/fixtures/constructs.rb");
   if (fixture.empty()) return fail("the fixture document is not readable");
 
-  auto language = cursiv::createLanguage<
-      corundum::CorundumCoreServices, corundum::CorundumSharedCoreServices,
-      corundum::install_core_module>();
+  auto language = cursiv::createLanguage<corundum::CorundumCoreServices,
+                                         corundum::CorundumSharedCoreServices,
+                                         corundum::install_core_module>();
 
   {
     using namespace corundum::ast;
     const auto& parser = *language.language.parser;
-    const auto result = parser.parse("send arg = (12.5)\n");
+    const auto result = parser.parse("send arg = (12.5)\n", cursiv::kNoCancel);
     const auto* root = as<Block>(result.value);
     const auto* call = root && root->statements.size() == 1
-                           ? as<Call>(root->statements[0]) : nullptr;
-    const auto* arg = call && call->args.size() == 1 ? as<NamedArg>(call->args[0]) : nullptr;
+                           ? as<Call>(root->statements[0])
+                           : nullptr;
+    const auto* arg =
+        call && call->args.size() == 1 ? as<NamedArg>(call->args[0]) : nullptr;
     const auto* value = arg ? as<FloatLit>(arg->value) : nullptr;
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty() ||
-        !call || call->name != "send" || !arg || arg->name != "arg" ||
-        !value || value->value != 12.5)
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty() || !call || call->name != "send" || !arg ||
+        arg->name != "arg" || !value || value->value != 12.5)
       return fail("bare call with a named argument");
-    const auto invalid = parser.parse("send() = 12.5\n");
-    if (invalid.accepted && !invalid.cst().recovered() && invalid.diagnostics.empty())
+    const auto invalid = parser.parse("send() = 12.5\n", cursiv::kNoCancel);
+    if (invalid.accepted && !invalid.cst().recovered() &&
+        invalid.diagnostics.empty())
       return fail("assignment to a call result");
   }
 
   {
     // The author's comparison_list groups its right-recursive conditions
     // independently of the general rvalue operator ladder.
-    const std::string source =
-        "if a < b | c < d & e < f\n  x = 1\nend\n";
-    const auto parsed = language.language.parser->parse(source);
+    const std::string source = "if a < b | c < d & e < f\n  x = 1\nend\n";
+    const auto parsed =
+        language.language.parser->parse(source, cursiv::kNoCancel);
     const auto* root = as<corundum::ast::Block>(parsed.value);
-    const auto* conditional = root && root->statements.size() == 1
-        ? as<corundum::ast::Conditional>(root->statements[0]) : nullptr;
+    const auto* conditional =
+        root && root->statements.size() == 1
+            ? as<corundum::ast::Conditional>(root->statements[0])
+            : nullptr;
     const auto* outer = conditional
-        ? as<corundum::ast::BinaryExpr>(conditional->cond) : nullptr;
-    const auto* right = outer
-        ? as<corundum::ast::BinaryExpr>(outer->right) : nullptr;
-    const auto* left = outer
-        ? as<corundum::ast::BinaryExpr>(outer->left) : nullptr;
+                            ? as<corundum::ast::BinaryExpr>(conditional->cond)
+                            : nullptr;
+    const auto* right =
+        outer ? as<corundum::ast::BinaryExpr>(outer->right) : nullptr;
+    const auto* left =
+        outer ? as<corundum::ast::BinaryExpr>(outer->left) : nullptr;
     if (!parsed.accepted || parsed.cst().recovered() ||
         !parsed.diagnostics.empty() || !outer ||
         outer->op != corundum::ast::BinOp::logical_or || !right ||

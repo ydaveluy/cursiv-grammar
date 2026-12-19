@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "muparser/CoreServices.hpp"
-#include "muparser/validation/MuparserValidator.hpp"
 #include "muparser/generated/Muparser/Module.hpp"
+#include "muparser/validation/MuparserValidator.hpp"
 
 namespace muparser {
 

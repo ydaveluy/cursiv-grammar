@@ -28,9 +28,13 @@ struct Robotwars : cursiv::GrammarSpec {
   struct ADD : terminal<as<ast::Operation::add>(lit<"+">)> {};
   struct SUB : terminal<as<ast::Operation::subtract>(lit<"-">)> {};
 
-  static constexpr auto OpArith = ref<ADD> | ref<SUB> | as<ast::Operation::multiply>(lit<"*">) | as<ast::Operation::divide>(lit<"/">);
-  static constexpr auto OpCompare =
-      as<ast::Comparison::less>(lit<"<">) | as<ast::Comparison::greater>(lit<">">) | as<ast::Comparison::equal>(lit<"=">) | as<ast::Comparison::notEqual>(lit<"#">);
+  static constexpr auto OpArith = ref<ADD> | ref<SUB> |
+                                  as<ast::Operation::multiply>(lit<"*">) |
+                                  as<ast::Operation::divide>(lit<"/">);
+  static constexpr auto OpCompare = as<ast::Comparison::less>(lit<"<">) |
+                                    as<ast::Comparison::greater>(lit<">">) |
+                                    as<ast::Comparison::equal>(lit<"=">) |
+                                    as<ast::Comparison::notEqual>(lit<"#">);
 
   // The 26 single-letter registers. Named `REG_x`: a bare `S`, `W` or `D`
   // would hide the character class GrammarSpec already gives that name.
@@ -49,24 +53,30 @@ struct Robotwars : cursiv::GrammarSpec {
   // the last of its 35 alternatives, so a second mention would just be the
   // same token spelled twice.
   static constexpr auto AnyRegister =
-      as<ast::Register::a>(ikw<"A">) | as<ast::Register::b>(ikw<"B">) | as<ast::Register::c>(ikw<"C">) | as<ast::Register::d>(ikw<"D">) | as<ast::Register::e>(ikw<"E">) |
-      as<ast::Register::f>(ikw<"F">) | as<ast::Register::g>(ikw<"G">) | as<ast::Register::h>(ikw<"H">) | as<ast::Register::i>(ikw<"I">) | as<ast::Register::j>(ikw<"J">) |
-      as<ast::Register::k>(ikw<"K">) | as<ast::Register::l>(ikw<"L">) | as<ast::Register::m>(ikw<"M">) | as<ast::Register::n>(ikw<"N">) | as<ast::Register::o>(ikw<"O">) |
-      as<ast::Register::p>(ikw<"P">) | as<ast::Register::q>(ikw<"Q">) | as<ast::Register::r>(ikw<"R">) | as<ast::Register::s>(ikw<"S">) | as<ast::Register::t>(ikw<"T">) |
-      as<ast::Register::u>(ikw<"U">) | as<ast::Register::v>(ikw<"V">) | as<ast::Register::w>(ikw<"W">) | as<ast::Register::x>(ikw<"X">) | as<ast::Register::y>(ikw<"Y">) |
-      as<ast::Register::z>(ikw<"Z">) | ref<AIM> | ref<SHOT> | ref<RADAR> | ref<DAMAGE> |
-      ref<SPEEDX> | ref<SPEEDY> | ref<RANDOM> | ref<INDEX> | ref<DATA>;
+      as<ast::Register::a>(ikw<"A">) | as<ast::Register::b>(ikw<"B">) |
+      as<ast::Register::c>(ikw<"C">) | as<ast::Register::d>(ikw<"D">) |
+      as<ast::Register::e>(ikw<"E">) | as<ast::Register::f>(ikw<"F">) |
+      as<ast::Register::g>(ikw<"G">) | as<ast::Register::h>(ikw<"H">) |
+      as<ast::Register::i>(ikw<"I">) | as<ast::Register::j>(ikw<"J">) |
+      as<ast::Register::k>(ikw<"K">) | as<ast::Register::l>(ikw<"L">) |
+      as<ast::Register::m>(ikw<"M">) | as<ast::Register::n>(ikw<"N">) |
+      as<ast::Register::o>(ikw<"O">) | as<ast::Register::p>(ikw<"P">) |
+      as<ast::Register::q>(ikw<"Q">) | as<ast::Register::r>(ikw<"R">) |
+      as<ast::Register::s>(ikw<"S">) | as<ast::Register::t>(ikw<"T">) |
+      as<ast::Register::u>(ikw<"U">) | as<ast::Register::v>(ikw<"V">) |
+      as<ast::Register::w>(ikw<"W">) | as<ast::Register::x>(ikw<"X">) |
+      as<ast::Register::y>(ikw<"Y">) | as<ast::Register::z>(ikw<"Z">) |
+      ref<AIM> | ref<SHOT> | ref<RADAR> | ref<DAMAGE> | ref<SPEEDX> |
+      ref<SPEEDY> | ref<RANDOM> | ref<INDEX> | ref<DATA>;
 
   struct Statement;
 
   // A number's optional sign is a parser-level rule: the lexer keeps the
   // sign and the digits as separate tokens.
   struct NumberLit
-      : rule<option(flag<&ast::NumberLit::negative>(ref<SUB>) |
-                    ref<ADD>) +
-            assign<&ast::NumberLit::value>(ref<NUMBER>)> {};
-  struct RegisterRef
-      : rule<assign<&ast::RegisterRef::reg>(AnyRegister)> {};
+      : rule<option(flag<&ast::NumberLit::negative>(ref<SUB>) | ref<ADD>) +
+             assign<&ast::NumberLit::value>(ref<NUMBER>)> {};
+  struct RegisterRef : rule<assign<&ast::RegisterRef::reg>(AnyRegister)> {};
 
   // A leaf never opens on `*`/`/`, and its own sign already reads a leading
   // `+`/`-` in front of a number -- so it never competes with `Unary`
@@ -75,21 +85,20 @@ struct Robotwars : cursiv::GrammarSpec {
 
   // A leading operator reads the current accumulator as its implicit left
   // operand. It may begin the same left-to-right chain as an ordinary leaf.
-  struct Unary
-      : rule<create<ast::UnaryExpr>(
-            (assign<&ast::UnaryExpr::op>(as<ast::Operation::multiply>(lit<"*">) | as<ast::Operation::divide>(lit<"/">)) +
-             assign<&ast::UnaryExpr::operand>(ref<Leaf>)) |
-            (assign<&ast::UnaryExpr::op>(ref<ADD> | ref<SUB>) +
-             assign<&ast::UnaryExpr::operand>(ref<RegisterRef>)))> {};
+  struct Unary : rule<create<ast::UnaryExpr>(
+                     (assign<&ast::UnaryExpr::op>(
+                          as<ast::Operation::multiply>(lit<"*">) |
+                          as<ast::Operation::divide>(lit<"/">)) +
+                      assign<&ast::UnaryExpr::operand>(ref<Leaf>)) |
+                     (assign<&ast::UnaryExpr::op>(ref<ADD> | ref<SUB>) +
+                      assign<&ast::UnaryExpr::operand>(ref<RegisterRef>)))> {};
 
   struct Operand : rule<ref<Unary> | ref<Leaf>> {};
-  struct Expression
-      : infix<Operand, ast::BinaryExpr, left(OpArith)> {};
+  struct Expression : infix<Operand, ast::BinaryExpr, left(OpArith)> {};
 
-  struct Condition
-      : rule<assign<&ast::Condition::left>(ref<Expression>) +
-             assign<&ast::Condition::op>(OpCompare) +
-             assign<&ast::Condition::right>(ref<Expression>)> {};
+  struct Condition : rule<assign<&ast::Condition::left>(ref<Expression>) +
+                          assign<&ast::Condition::op>(OpCompare) +
+                          assign<&ast::Condition::right>(ref<Expression>)> {};
 
   struct Label : rule<assign<&ast::Label::name>(ref<ID>)> {};
   struct Comment : rule<assign<&ast::Comment::text>(ref<COMMENT>)> {};
@@ -109,7 +118,7 @@ struct Robotwars : cursiv::GrammarSpec {
   struct ToStatement
       : rule<option(assign<&ast::ToStatement::value>(ref<Expression>)) +
              some(ikw<"TO"> +
-                 append<&ast::ToStatement::targets>(AnyRegister))> {};
+                  append<&ast::ToStatement::targets>(AnyRegister))> {};
 
   struct GosubStatement
       : rule<ikw<"GOSUB"> + assign<&ast::GosubStatement::target>(ref<ID>)> {};
@@ -117,38 +126,43 @@ struct Robotwars : cursiv::GrammarSpec {
   struct GotoStatement
       : rule<ikw<"GOTO"> + assign<&ast::GotoStatement::target>(ref<ID>)> {};
 
-  struct EndSubStatement
-      : rule<create<ast::EndSubStatement> + ikw<"ENDSUB">> {};
+  struct EndSubStatement : rule<create<ast::EndSubStatement> + ikw<"ENDSUB">> {
+  };
 
   // `=` and `#` read no expression, `<`/`>` do.
   struct AccumStatement
-      : rule<(assign<&ast::AccumStatement::op>(as<ast::Comparison::equal>(lit<"=">)) +
-             controlled_body<&ast::AccumStatement::comments,
-                            &ast::AccumStatement::body>) |
-            (assign<&ast::AccumStatement::op>(as<ast::Comparison::notEqual>(lit<"#">)) +
-             controlled_body<&ast::AccumStatement::comments,
-                            &ast::AccumStatement::body>) |
-            (assign<&ast::AccumStatement::op>(as<ast::Comparison::less>(lit<"<">)) +
-             assign<&ast::AccumStatement::operand>(ref<Expression>) +
-             controlled_body<&ast::AccumStatement::comments,
-                            &ast::AccumStatement::body>) |
-            (assign<&ast::AccumStatement::op>(as<ast::Comparison::greater>(lit<">">)) +
-             assign<&ast::AccumStatement::operand>(ref<Expression>) +
-             controlled_body<&ast::AccumStatement::comments,
-                            &ast::AccumStatement::body>)> {};
+      : rule<(assign<&ast::AccumStatement::op>(
+                  as<ast::Comparison::equal>(lit<"=">)) +
+              controlled_body<&ast::AccumStatement::comments,
+                              &ast::AccumStatement::body>) |
+             (assign<&ast::AccumStatement::op>(
+                  as<ast::Comparison::notEqual>(lit<"#">)) +
+              controlled_body<&ast::AccumStatement::comments,
+                              &ast::AccumStatement::body>) |
+             (assign<&ast::AccumStatement::op>(
+                  as<ast::Comparison::less>(lit<"<">)) +
+              assign<&ast::AccumStatement::operand>(ref<Expression>) +
+              controlled_body<&ast::AccumStatement::comments,
+                              &ast::AccumStatement::body>) |
+             (assign<&ast::AccumStatement::op>(
+                  as<ast::Comparison::greater>(lit<">">)) +
+              assign<&ast::AccumStatement::operand>(ref<Expression>) +
+              controlled_body<&ast::AccumStatement::comments,
+                              &ast::AccumStatement::body>)> {};
 
   struct Statement
-      : rule<ref<IfStatement> | ref<ToStatement> |
-            ref<GosubStatement> | ref<GotoStatement> |
-            ref<EndSubStatement> | ref<AccumStatement>> {};
+      : rule<ref<IfStatement> | ref<ToStatement> | ref<GosubStatement> |
+             ref<GotoStatement> | ref<EndSubStatement> | ref<AccumStatement>> {
+  };
 
   // Comments are retained as ordered items, including after line content.
   struct Program
       : rule<create<ast::Program> +
-            some(option(append<&ast::Program::items>(ref<Label>) |
-                        append<&ast::Program::items>(ref<Statement>)) +
-                 option(append<&ast::Program::items>(ref<Comment>)) + ref<EOL>) +
-            eof> {};
+             some(option(append<&ast::Program::items>(ref<Label>) |
+                         append<&ast::Program::items>(ref<Statement>)) +
+                  option(append<&ast::Program::items>(ref<Comment>)) +
+                  ref<EOL>) +
+             eof> {};
 
   using entry = Program;
   using ignored = WS;

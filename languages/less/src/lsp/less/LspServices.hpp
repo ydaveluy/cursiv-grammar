@@ -9,7 +9,7 @@
 namespace less {
 
 struct LessSharedServices : LessSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct LessServices final
     : cursiv::LspServicesFor<LessCoreServices, LessSharedServices> {

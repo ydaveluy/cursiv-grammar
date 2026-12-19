@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "capnproto/CoreServices.hpp"
-#include "capnproto/validation/CapnprotoValidator.hpp"
 #include "capnproto/generated/Capnproto/Module.hpp"
+#include "capnproto/validation/CapnprotoValidator.hpp"
 
 namespace capnproto {
 

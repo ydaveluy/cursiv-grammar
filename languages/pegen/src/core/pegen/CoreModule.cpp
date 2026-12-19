@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "pegen/CoreServices.hpp"
-#include "pegen/validation/PegenValidator.hpp"
 #include "pegen/generated/Pegen/Module.hpp"
+#include "pegen/validation/PegenValidator.hpp"
 
 namespace pegen {
 

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "yara/CoreServices.hpp"
-#include "yara/validation/YaraValidator.hpp"
 #include "yara/generated/Yara/Module.hpp"
+#include "yara/validation/YaraValidator.hpp"
 
 namespace yara {
 

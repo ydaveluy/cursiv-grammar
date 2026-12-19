@@ -30,10 +30,9 @@ constexpr const char* kSamples[] = {
 }  // namespace
 
 int main() {
-  const auto language =
-      cursiv::createLanguage<doiurl::DoiurlCoreServices,
-                              doiurl::DoiurlSharedCoreServices,
-                              doiurl::install_core_module>();
+  const auto language = cursiv::createLanguage<doiurl::DoiurlCoreServices,
+                                               doiurl::DoiurlSharedCoreServices,
+                                               doiurl::install_core_module>();
   if (doiurl_regressions(language.language)) return 1;
 
   for (const char* sample : kSamples) {
@@ -47,7 +46,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) return fail(sample, "does not parse clean");
 
     const cursiv::AstNode* const root = result.value;

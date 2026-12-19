@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "fen/CoreServices.hpp"
-#include "fen/validation/FenValidator.hpp"
 #include "fen/generated/Fen/Module.hpp"
+#include "fen/validation/FenValidator.hpp"
 
 namespace fen {
 

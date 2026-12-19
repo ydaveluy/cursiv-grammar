@@ -8,8 +8,7 @@
 
 namespace sgf {
 
-struct SgfSharedServices : SgfSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct SgfSharedServices : SgfSharedCoreServices, cursiv::SharedLspServices {};
 
 struct SgfServices final
     : cursiv::LspServicesFor<SgfCoreServices, SgfSharedServices> {

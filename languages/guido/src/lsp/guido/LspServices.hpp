@@ -9,7 +9,7 @@
 namespace guido {
 
 struct GuidoSharedServices : GuidoSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct GuidoServices final
     : cursiv::LspServicesFor<GuidoCoreServices, GuidoSharedServices> {

@@ -5,7 +5,6 @@
 #include "kquery/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      kquery::KquerySharedServices>(
+  return cursiv::runLanguageServerMain<kquery::KquerySharedServices>(
       argc, argv, "kquery-lsp", &kquery::register_lsp_services);
 }

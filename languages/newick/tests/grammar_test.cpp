@@ -16,11 +16,11 @@
 #include <string>
 #include <string_view>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
 #include "cursiv/syntax-tree/CstNode.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "cursiv/Check.hpp"
 #include "newick/generated/Newick/Module.hpp"
 
 namespace {
@@ -34,7 +34,7 @@ const cursiv::Parser& engine() {
 }
 
 bool accepts(std::string_view text) {
-  const cursiv::ParseResult r = engine().parse(text);
+  const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   return r.accepted && !r.cst().recovered();
 }
 
@@ -61,7 +61,7 @@ void refused_texts() {
 
 void ast_shape() {
   const cursiv::ParseResult r =
-      engine().parse("(A:0.1,B:0.2,(C:0.3,D:0.4)E:0.5)F;");
+      engine().parse("(A:0.1,B:0.2,(C:0.3,D:0.4)E:0.5)F;", cursiv::kNoCancel);
   CHECK(r.accepted && !r.cst().recovered());
   CHECK(static_cast<bool>(r) && r.diagnostics.empty());
 
@@ -93,7 +93,7 @@ void ast_shape() {
 
 // The textbook Newick example: `(,)` is one comma, so two anonymous leaves.
 void ast_anonymous_leaves() {
-  const cursiv::ParseResult r = engine().parse("(,,(,));");
+  const cursiv::ParseResult r = engine().parse("(,,(,));", cursiv::kNoCancel);
   CHECK(r.accepted && !r.cst().recovered());
   ast::Clade* const root = r.valueAs<ast::Clade>();
   CHECK(root != nullptr && root->children.size() == 3);
@@ -116,7 +116,7 @@ void corpus() {
       ++seen;
       const std::string path = entry.path().string();
       const std::string text = cursiv::test::readFile(path);
-      const cursiv::ParseResult r = engine().parse(text);
+      const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
       if (!r.accepted || r.cst().recovered()) {
         std::printf("FAIL %s: did not parse clean\n", path.c_str());
         ++failures;
@@ -134,13 +134,12 @@ void corpus() {
 }  // namespace
 
 static int audit_regression() {
-  const auto language =
-      cursiv::createLanguage<newick::NewickCoreServices,
-                              newick::NewickSharedCoreServices,
-                              newick::install_core_module>();
+  const auto language = cursiv::createLanguage<newick::NewickCoreServices,
+                                               newick::NewickSharedCoreServices,
+                                               newick::install_core_module>();
   {
     const auto r = language.language.parser->parse(
-        "('Homo sapiens':-1e-2,Pan_troglodytes[comment]);");
+        "('Homo sapiens':-1e-2,Pan_troglodytes[comment]);", cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;

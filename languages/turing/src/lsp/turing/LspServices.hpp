@@ -9,7 +9,7 @@
 namespace turing {
 
 struct TuringSharedServices : TuringSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct TuringServices final
     : cursiv::LspServicesFor<TuringCoreServices, TuringSharedServices> {

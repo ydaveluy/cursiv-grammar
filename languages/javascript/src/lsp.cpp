@@ -5,7 +5,6 @@
 #include "javascript/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      javascript::JavaScriptSharedServices>(
+  return cursiv::runLanguageServerMain<javascript::JavaScriptSharedServices>(
       argc, argv, "javascript-lsp", &javascript::register_lsp_services);
 }

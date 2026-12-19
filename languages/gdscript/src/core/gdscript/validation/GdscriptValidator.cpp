@@ -175,8 +175,8 @@ void GdscriptValidator::checkPath(const ast::NodePathLit& node,
 void GdscriptValidator::checkNumber(const ast::FloatLit& node,
                                     cursiv::ValidationAcceptor& accept) const {
   const auto final = node.text.find_last_not_of('_');
-  if (final == node.text.npos || node.text[final] < '0' || node.text[final] > '9' ||
-      node.text.find('E') != node.text.npos)
+  if (final == node.text.npos || node.text[final] < '0' ||
+      node.text[final] > '9' || node.text.find('E') != node.text.npos)
     accept
         .error(node,
                "GDScript 3 floating point literals need a final digit and "
@@ -189,12 +189,13 @@ void GdscriptValidator::checkInteger(const ast::IntLit& node,
   if (node.text.starts_with("0X") || node.text.starts_with("0B") ||
       ((node.text.starts_with("0x") || node.text.starts_with("0b")) &&
        node.text.find_first_not_of('_', 2) == node.text.npos))
-    accept.error(node, "GDScript 3 base literals need lowercase x/b and a digit")
+    accept
+        .error(node, "GDScript 3 base literals need lowercase x/b and a digit")
         .template property<&ast::IntLit::text>()
         .code("gdscript.number");
 }
 void GdscriptValidator::checkCast(const ast::CastExpr& node,
-                                 cursiv::ValidationAcceptor& accept) const {
+                                  cursiv::ValidationAcceptor& accept) const {
   if (cursiv::ast_cast<ast::CastExpr>(node.value))
     accept.error(node, "A cast result cannot be cast again directly")
         .code("gdscript.chained-cast");
@@ -229,17 +230,9 @@ void GdscriptValidator::checkContinue(
 void register_validation_checks(GdscriptCoreServices& services) {
   using V = GdscriptValidator;
   services.validator = std::make_unique<const V>(services);
-  const auto& v = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkProgram>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkMethod>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkString>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkPath>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkNumber>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkInteger>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkCall>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkCast>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkBreak>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkContinue>(v)});
+  services.validationRegistry->registerChecks<
+      &V::checkProgram, &V::checkMethod, &V::checkString, &V::checkPath,
+      &V::checkNumber, &V::checkInteger, &V::checkCall, &V::checkCast,
+      &V::checkBreak, &V::checkContinue>(*services.validator);
 }
 }  // namespace gdscript

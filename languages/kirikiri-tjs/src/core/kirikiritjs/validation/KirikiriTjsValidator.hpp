@@ -11,9 +11,12 @@ namespace kirikiritjs {
 class KirikiriTjsValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkFunction(const ast::FunctionDecl&, cursiv::ValidationAcceptor&) const;
-  void checkFunctionExpr(const ast::FunctionExpr&, cursiv::ValidationAcceptor&) const;
-  void checkProperty(const ast::PropertyDecl&, cursiv::ValidationAcceptor&) const;
+  void checkFunction(const ast::FunctionDecl&,
+                     cursiv::ValidationAcceptor&) const;
+  void checkFunctionExpr(const ast::FunctionExpr&,
+                         cursiv::ValidationAcceptor&) const;
+  void checkProperty(const ast::PropertyDecl&,
+                     cursiv::ValidationAcceptor&) const;
 };
 
 struct KirikiriTjsCoreServices;

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "cql/CoreServices.hpp"
-#include "cql/validation/CqlValidator.hpp"
 #include "cql/generated/Cql/Module.hpp"
+#include "cql/validation/CqlValidator.hpp"
 
 namespace cql {
 

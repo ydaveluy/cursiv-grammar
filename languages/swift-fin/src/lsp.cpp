@@ -5,7 +5,6 @@
 #include "swiftfin/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      swiftfin::SwiftFinSharedServices>(
+  return cursiv::runLanguageServerMain<swiftfin::SwiftFinSharedServices>(
       argc, argv, "swiftfin-lsp", &swiftfin::register_lsp_services);
 }

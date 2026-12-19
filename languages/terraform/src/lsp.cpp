@@ -5,7 +5,6 @@
 #include "terraform/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      terraform::TerraformSharedServices>(
+  return cursiv::runLanguageServerMain<terraform::TerraformSharedServices>(
       argc, argv, "terraform-lsp", &terraform::register_lsp_services);
 }

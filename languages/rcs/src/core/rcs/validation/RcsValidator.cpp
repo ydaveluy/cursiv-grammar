@@ -12,11 +12,10 @@
 
 namespace rcs {
 
-void RcsValidator::checkFields(const ast::File &file,
-                               cursiv::ValidationAcceptor &accept) const {
-  if (!file.admin)
-    return;
-  const auto &admin = *file.admin;
+void RcsValidator::checkFields(const ast::File& file,
+                               cursiv::ValidationAcceptor& accept) const {
+  if (!file.admin) return;
+  const auto& admin = *file.admin;
   if (admin.integrity && admin.integrity->find('@') != std::string_view::npos)
     accept.error(admin, "Integrity data cannot contain '@'.")
         .property<&ast::Admin::integrity>()
@@ -28,10 +27,9 @@ void RcsValidator::checkFields(const ast::File &file,
         .property<&ast::Admin::expand>()
         .code("rcs.expand");
   std::unordered_set<std::string_view> revisions, texts;
-  for (const auto *delta : file.deltas)
-    if (delta)
-      revisions.insert(delta->revision);
-  for (const auto *text : file.deltatexts)
+  for (const auto* delta : file.deltas)
+    if (delta) revisions.insert(delta->revision);
+  for (const auto* text : file.deltatexts)
     if (text) {
       if (!texts.insert(text->revision).second)
         accept.error(*text, "Duplicate revision text.")
@@ -43,7 +41,7 @@ void RcsValidator::checkFields(const ast::File &file,
     accept.error(admin, "The head does not name a declared revision.")
         .property<&ast::Admin::head>()
         .code("rcs.head");
-  for (const auto *delta : file.deltas)
+  for (const auto* delta : file.deltas)
     if (delta) {
       if (delta->commitid &&
           (delta->commitid->empty() ||
@@ -72,32 +70,28 @@ void RcsValidator::checkFields(const ast::File &file,
 }
 
 void RcsValidator::checkDeltaRevisionsUnique(
-    const ast::File &file, cursiv::ValidationAcceptor &accept) const {
-  std::unordered_map<std::string_view, std::vector<const ast::Delta *>> byRev;
-  for (const ast::Delta *const delta : file.deltas)
-    if (delta != nullptr)
-      byRev[delta->revision].push_back(delta);
+    const ast::File& file, cursiv::ValidationAcceptor& accept) const {
+  std::unordered_map<std::string_view, std::vector<const ast::Delta*>> byRev;
+  for (const ast::Delta* const delta : file.deltas)
+    if (delta != nullptr) byRev[delta->revision].push_back(delta);
 
-  for (const auto &[revision, deltas] : byRev) {
-    if (deltas.size() <= 1)
-      continue;
+  for (const auto& [revision, deltas] : byRev) {
+    if (deltas.size() <= 1) continue;
     const std::string message =
         "Duplicate delta revision: " + std::string(revision);
-    for (const ast::Delta *const delta : deltas)
+    for (const ast::Delta* const delta : deltas)
       accept.error(*delta, message).property<&ast::Delta::revision>();
   }
 }
 
 void RcsValidator::checkDeltaTextMatchesDelta(
-    const ast::File &file, cursiv::ValidationAcceptor &accept) const {
+    const ast::File& file, cursiv::ValidationAcceptor& accept) const {
   std::unordered_set<std::string_view> revisions;
-  for (const ast::Delta *const delta : file.deltas)
-    if (delta != nullptr)
-      revisions.insert(delta->revision);
+  for (const ast::Delta* const delta : file.deltas)
+    if (delta != nullptr) revisions.insert(delta->revision);
 
-  for (const ast::DeltaText *const text : file.deltatexts) {
-    if (text == nullptr || revisions.contains(text->revision))
-      continue;
+  for (const ast::DeltaText* const text : file.deltatexts) {
+    if (text == nullptr || revisions.contains(text->revision)) continue;
     accept
         .warning(*text,
                  "No delta declares revision " + std::string(text->revision))
@@ -105,17 +99,12 @@ void RcsValidator::checkDeltaTextMatchesDelta(
   }
 }
 
-void register_validation_checks(RcsCoreServices &services) {
+void register_validation_checks(RcsCoreServices& services) {
   using V = RcsValidator;
   services.validator = std::make_unique<const V>(services);
-  const V &validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkFields>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &V::checkDeltaRevisionsUnique>(validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &V::checkDeltaTextMatchesDelta>(validator)});
+  services.validationRegistry
+      ->registerChecks<&V::checkFields, &V::checkDeltaRevisionsUnique,
+                       &V::checkDeltaTextMatchesDelta>(*services.validator);
 }
 
-} // namespace rcs
+}  // namespace rcs

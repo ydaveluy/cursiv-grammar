@@ -6,7 +6,7 @@ template <class Language>
 bool check_key_segments(const Language& language) {
   namespace ast = mdx::ast;
   const std::string source = "SELECT {[D].&[a]]b]&[2]} ON 0 FROM [Cube]";
-  const auto parsed = language.parser->parse(source);
+  const auto parsed = language.parser->parse(source, cursiv::kNoCancel);
   if (!parsed.accepted || parsed.cst().recovered() ||
       !parsed.diagnostics.empty())
     return false;
@@ -28,8 +28,8 @@ bool check_key_segments(const Language& language) {
   if (std::string_view(source).substr(span.begin, span.end - span.begin) !=
       "&[a]]b]")
     return false;
-  const auto ordinary =
-      language.parser->parse("SELECT {[D].[a]]b]} ON 0 FROM [Cube]");
+  const auto ordinary = language.parser->parse(
+      "SELECT {[D].[a]]b]} ON 0 FROM [Cube]", cursiv::kNoCancel);
   const auto* ordinarySelect =
       ordinary.template valueAs<ast::SelectStatement>();
   const auto* ordinarySet =
@@ -42,8 +42,8 @@ bool check_key_segments(const Language& language) {
   if (ordinary.cst().recovered() || !ordinary.diagnostics.empty() || !member ||
       member->name != "a]b" || !member->quoted)
     return false;
-  const auto rootKey =
-      language.parser->parse("SELECT {&one&[two]} ON 0 FROM [Cube]");
+  const auto rootKey = language.parser->parse(
+      "SELECT {&one&[two]} ON 0 FROM [Cube]", cursiv::kNoCancel);
   const auto* rootSelect = rootKey.template valueAs<ast::SelectStatement>();
   const auto* rootSet =
       rootSelect ? cursiv::ast_cast<ast::SetExpr>(rootSelect->axes[0]->expr)

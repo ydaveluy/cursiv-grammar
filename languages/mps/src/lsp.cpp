@@ -5,7 +5,6 @@
 #include "mps/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      mps::MpsSharedServices>(
+  return cursiv::runLanguageServerMain<mps::MpsSharedServices>(
       argc, argv, "mps-lsp", &mps::register_lsp_services);
 }

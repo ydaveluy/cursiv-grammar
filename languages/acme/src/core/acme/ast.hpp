@@ -136,9 +136,8 @@ struct DRSequenceExpr : cursiv::Extends<DRExpr> {
 
 // ---- property values (Property Type members, Property declarations) ----
 
-using PropVal =
-    std::variant<std::monostate, bool, std::int64_t, double,
-                 std::string_view, PropContainer*>;
+using PropVal = std::variant<std::monostate, bool, std::int64_t, double,
+                             std::string_view, PropContainer*>;
 
 struct PropSet : cursiv::Extends<PropContainer> {
   vector<PropVal> items;

@@ -5,9 +5,15 @@
 namespace vhdl::ast {
 
 struct Expr : cursiv::Extends<cursiv::AstNode> {};
-struct Item : cursiv::Extends<cursiv::AstNode> { string_view endName; };
-struct ConcStmt : cursiv::Extends<cursiv::AstNode> { string_view endLabel; };
-struct SeqStmt : cursiv::Extends<cursiv::AstNode> { string_view endLabel; };
+struct Item : cursiv::Extends<cursiv::AstNode> {
+  string_view endName;
+};
+struct ConcStmt : cursiv::Extends<cursiv::AstNode> {
+  string_view endLabel;
+};
+struct SeqStmt : cursiv::Extends<cursiv::AstNode> {
+  string_view endLabel;
+};
 
 // ---------- names and expressions ----------
 // A name is a postfix chain over an atom: selection, call/index/slice,
@@ -249,8 +255,8 @@ struct PhysicalTypeDef : cursiv::Extends<Item> {
 
 struct ArrayTypeDef : cursiv::Extends<Item> {
   boolean unbounded;
-  vector<Expr*> indexTypes;    // unbounded_array_definition index subtypes
-  vector<Expr*> indexRanges;   // constrained_array_definition ranges
+  vector<Expr*> indexTypes;   // unbounded_array_definition index subtypes
+  vector<Expr*> indexRanges;  // constrained_array_definition ranges
   SubtypeIndication* element;
 };
 

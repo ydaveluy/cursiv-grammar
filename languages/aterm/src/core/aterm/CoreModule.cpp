@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "aterm/CoreServices.hpp"
-#include "aterm/validation/AtermValidator.hpp"
 #include "aterm/generated/Aterm/Module.hpp"
+#include "aterm/validation/AtermValidator.hpp"
 
 namespace aterm {
 

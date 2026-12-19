@@ -1,16 +1,17 @@
 #pragma once
-#include "cursiv/syntax-tree/AstReflection.hpp"
-#include "cursiv/ValidationHelper.hpp"
-#include "cursiv/ValidationResult.hpp"
-#include "native_projection.hpp"
 #include <sstream>
 #include <unordered_set>
+
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/ValidationResult.hpp"
+#include "cursiv/syntax-tree/AstReflection.hpp"
+#include "native_projection.hpp"
 namespace native_regressions {
-inline int run(const auto &language) {
+inline int run(const auto& language) {
   int failures = 0;
   struct Case {
-    const char *source;
-    const char *expected;
+    const char* source;
+    const char* expected;
   };
   const Case cases[] = {
       {R"FM((1) STOP . (END))FM", R"FM([["1",[["stop"]]]])FM"},
@@ -90,28 +91,28 @@ inline int run(const auto &language) {
       {R"FM((1) STOP ; (2) STOP . (END))FM",
        R"FM([["1",[["stop"]]],["2",[["stop"]]]])FM"},
   };
-  for (const auto &test : cases) {
+  for (const auto& test : cases) {
     const std::string source(test.source);
-    const auto result = language.language.parser->parse(source);
-    const auto *root = cursiv::ast_cast<flowmatic::ast::Program>(result.value);
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto* root = cursiv::ast_cast<flowmatic::ast::Program>(result.value);
     std::ostringstream actual;
     Projection(actual).tree(root);
     bool parents = root && root->parent == nullptr;
-    std::unordered_set<const cursiv::AstNode *> seen;
-    const auto visit = [&](auto &&self, const cursiv::AstNode &node) -> void {
+    std::unordered_set<const cursiv::AstNode*> seen;
+    const auto visit = [&](auto&& self, const cursiv::AstNode& node) -> void {
       if (!seen.insert(&node).second) {
         parents = false;
         return;
       }
       language.language.astReflection->visitProperties(
-          node, [&](std::string_view, std::uint32_t, cursiv::AstNode &child) {
+          node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
             parents &= child.parent == &node &&
                        result.cst().contains(node.cstNodeId, child.cstNodeId);
             self(self, child);
           });
     };
-    if (root)
-      visit(visit, *root);
+    if (root) visit(visit, *root);
     parents &= seen.size() == result.nodes().size();
     if (!result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty() || actual.str() != test.expected ||
@@ -122,26 +123,27 @@ inline int run(const auto &language) {
       ++failures;
     }
   }
-  for (const auto &test :
+  for (const auto& test :
        {std::pair{"(1) MULTIPLY QTY (A) BY 2 .", "flowmatic.arithmetic-result"},
         std::pair{"(1) SUBTRACT 1 FROM TOTAL (B) .",
                   "flowmatic.arithmetic-left"}}) {
-    const auto result = language.language.parser->parse(test.first);
+    const auto result =
+        language.language.parser->parse(test.first, cursiv::kNoCancel);
     const auto validation =
         cursiv::test::validationHelper(language.language, test.first);
     bool found = false;
-    for (const auto &d : validation.diagnostics)
+    for (const auto& d : validation.diagnostics)
       found |= d.code && d.code->isString() && d.code->string() == test.second;
     if (!result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty() || !found)
       ++failures;
   }
   {
-    const auto result =
-        language.language.parser->parse("(0001) JUMP TO OPERATION 0002 .");
-    const auto *program =
+    const auto result = language.language.parser->parse(
+        "(0001) JUMP TO OPERATION 0002 .", cursiv::kNoCancel);
+    const auto* program =
         cursiv::ast_cast<flowmatic::ast::Program>(result.value);
-    const auto *jump = program && !program->lines.empty() &&
+    const auto* jump = program && !program->lines.empty() &&
                                !program->lines[0]->statements.empty()
                            ? cursiv::ast_cast<flowmatic::ast::JumpToStmt>(
                                  program->lines[0]->statements[0])
@@ -149,18 +151,20 @@ inline int run(const auto &language) {
     if (!jump || program->lines[0]->label != "0001" || jump->target != "0002")
       ++failures;
   }
-  for (const auto &text : {"(1) WRITE-ITEM B .", "(1) PUNCH-ITEM B ."}) {
-    const auto result = language.language.parser->parse(text);
-    const auto *program =
+  for (const auto& text : {"(1) WRITE-ITEM B .", "(1) PUNCH-ITEM B ."}) {
+    const auto result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    const auto* program =
         cursiv::ast_cast<flowmatic::ast::Program>(result.value);
-    const auto *write = program && !program->lines.empty() &&
+    const auto* write = program && !program->lines.empty() &&
                                 !program->lines[0]->statements.empty()
                             ? cursiv::ast_cast<flowmatic::ast::WriteItemStmt>(
                                   program->lines[0]->statements[0])
                             : nullptr;
-    if (!write || write->punched != (std::string_view(text).find("PUNCH") != std::string_view::npos))
+    if (!write || write->punched != (std::string_view(text).find("PUNCH") !=
+                                     std::string_view::npos))
       ++failures;
   }
   return failures;
 }
-} // namespace native_regressions
+}  // namespace native_regressions

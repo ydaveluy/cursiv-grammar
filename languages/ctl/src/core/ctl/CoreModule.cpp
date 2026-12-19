@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "ctl/CoreServices.hpp"
-#include "ctl/validation/CtlValidator.hpp"
 #include "ctl/generated/Ctl/Module.hpp"
+#include "ctl/validation/CtlValidator.hpp"
 
 namespace ctl {
 

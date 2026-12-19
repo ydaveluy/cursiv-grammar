@@ -1,4 +1,4 @@
-# Run native language benchmarks on the inputs registered by their CLI tests.
+# Discover native benchmarks through the CLI tests and run the selected suite.
 # Usage: cmake -DBUILD_DIR=build -P bench/run.cmake
 cmake_minimum_required(VERSION 3.30)
 
@@ -21,6 +21,23 @@ endif()
 get_filename_component(OUT_DIR "${OUT_DIR}" ABSOLUTE)
 string(REPLACE "," ";" LANGUAGES "${LANGUAGES}")
 set(CTEST_CONFIGURATION_TYPE "${CONFIG}")
+if(NOT DEFINED SUITE)
+  set(SUITE cli)
+elseif(NOT SUITE MATCHES "^(cli|balanced|recovery)$")
+  message(FATAL_ERROR "Unknown benchmark suite: ${SUITE}")
+endif()
+if(NOT SUITE STREQUAL "cli")
+  find_program(PYTHON NAMES python3 python REQUIRED)
+  if(NOT DEFINED RUNS)
+    set(RUNS 3)
+  endif()
+  if(NOT DEFINED JOBS)
+    set(JOBS 1)
+  endif()
+  file(MAKE_DIRECTORY "${OUT_DIR}")
+  set(_ports "${OUT_DIR}/${SUITE}.tsv")
+  file(WRITE "${_ports}" "")
+endif()
 
 # CTest files contain absolute executable paths and the test's real inputs,
 # including fixtures outside example/. Read them without executing unit tests.
@@ -58,6 +75,11 @@ function(add_test _name _cli)
     return()
   endif()
 
+  set_property(GLOBAL APPEND PROPERTY BENCH_RUNS "${_port}")
+  if(NOT SUITE STREQUAL "cli")
+    file(APPEND "${_ports}" "${_port}\t${_bench}\t${ARGV2}\n")
+    return()
+  endif()
   file(MAKE_DIRECTORY "${OUT_DIR}")
   set(_report "${OUT_DIR}/${_port}.json")
   file(REMOVE "${_report}")
@@ -66,7 +88,6 @@ function(add_test _name _cli)
       --iterations "${ITERATIONS}" --json "${_report}"
       WORKING_DIRECTORY "${BUILD_DIR}"
       RESULT_VARIABLE _result)
-  set_property(GLOBAL APPEND PROPERTY BENCH_RUNS "${_port}")
   if(NOT _result STREQUAL "0")
     message(WARNING "${_port}: benchmark failed (${_result})")
     set_property(GLOBAL APPEND PROPERTY BENCH_FAILURES "${_port}")
@@ -79,6 +100,13 @@ get_property(_failures GLOBAL PROPERTY BENCH_FAILURES)
 list(LENGTH _runs _count)
 if(_count EQUAL 0)
   message(FATAL_ERROR "No compiled benchmark found; build the bench target first")
+endif()
+if(NOT SUITE STREQUAL "cli")
+  execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/balanced.py"
+      run "${_ports}" "${OUT_DIR}/${SUITE}.csv" --suite "${SUITE}"
+      --iterations "${ITERATIONS}" --runs "${RUNS}" --jobs "${JOBS}"
+      WORKING_DIRECTORY "${BUILD_DIR}" COMMAND_ERROR_IS_FATAL ANY)
+  return()
 endif()
 message(STATUS "${_count} benchmark(s) run; JSON reports in ${OUT_DIR}")
 if(_failures)

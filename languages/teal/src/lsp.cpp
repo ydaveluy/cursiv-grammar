@@ -5,7 +5,6 @@
 #include "teal/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      teal::TealSharedServices>(
+  return cursiv::runLanguageServerMain<teal::TealSharedServices>(
       argc, argv, "teal-lsp", &teal::register_lsp_services);
 }

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "spass/CoreServices.hpp"
-#include "spass/validation/SpassValidator.hpp"
 #include "spass/generated/Spass/Module.hpp"
+#include "spass/validation/SpassValidator.hpp"
 
 namespace spass {
 

@@ -9,7 +9,7 @@
 namespace tinymud {
 
 struct TinymudSharedServices : TinymudSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                               cursiv::SharedLspServices {};
 
 struct TinymudServices final
     : cursiv::LspServicesFor<TinymudCoreServices, TinymudSharedServices> {

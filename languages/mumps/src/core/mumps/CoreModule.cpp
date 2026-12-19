@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "mumps/CoreServices.hpp"
-#include "mumps/validation/MumpsValidator.hpp"
 #include "mumps/generated/Mumps/Module.hpp"
+#include "mumps/validation/MumpsValidator.hpp"
 
 namespace mumps {
 

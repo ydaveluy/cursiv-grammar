@@ -7,12 +7,12 @@
 namespace pike {
 
 class PikeValidator final : public cursiv::DefaultCoreService {
-public:
+ public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkNumber(const ast::NumberLit &, cursiv::ValidationAcceptor &) const;
+  void checkNumber(const ast::NumberLit&, cursiv::ValidationAcceptor&) const;
 };
 
 struct PikeCoreServices;
-void register_validation_checks(PikeCoreServices &services);
+void register_validation_checks(PikeCoreServices& services);
 
-} // namespace pike
+}  // namespace pike

@@ -24,14 +24,15 @@ void fail(const std::filesystem::path& file, const char* what) {
 
 int main() {
   if (!audit_regressions::run()) return 1;
-  const auto language = cursiv::createLanguage<
-      useragent::UseragentCoreServices, useragent::UseragentSharedCoreServices,
-      useragent::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<useragent::UseragentCoreServices,
+                             useragent::UseragentSharedCoreServices,
+                             useragent::install_core_module>();
 
   int total = 0;
   int failures = 0;
   for (const auto& entry :
-      std::filesystem::directory_iterator(CURSIV_EXAMPLE_DIR)) {
+       std::filesystem::directory_iterator(CURSIV_EXAMPLE_DIR)) {
     if (!entry.is_regular_file()) continue;
     ++total;
     const std::filesystem::path path = entry.path();
@@ -46,7 +47,8 @@ int main() {
 
     // `recovered()` is set when the parser had to repair the input to keep
     // going: a clean document leaves it false.
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) {
       fail(path, "the parse was recovered");
       ++failures;

@@ -12,11 +12,12 @@ inline constexpr auto unquote = [](std::string_view t) {
 };
 
 struct MckeemanForm : cursiv::GrammarSpec {
-  struct NEWLINE
-      : terminal<eol> {};
+  struct NEWLINE : terminal<eol> {};
   struct NAME : terminal<some(cr<"a-zA-Z_">)> {};
   struct INDENT : terminal<lit<"    ">> {};
-  struct LEADING_WS : terminal<some(s | cr<"\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff">)> {};
+  struct LEADING_WS
+      : terminal<some(s | cr<"\u00a0\u1680\u2000-"
+                             "\u200a\u2028\u2029\u202f\u205f\u3000\ufeff">)> {};
 
   static constexpr auto hexDigit = cr<"0-9a-zA-Z">;
   static constexpr auto hexCode = (lit<"10"> + repeat<4>(hexDigit)) |
@@ -49,13 +50,11 @@ struct MckeemanForm : cursiv::GrammarSpec {
 
   struct Production
       : rule<assign<&ast::Production::name>(ref<NAME>) + ref<NEWLINE> +
-             some(append<&ast::Production::alternatives>(
-                 ref<Alternative>))> {};
+             some(append<&ast::Production::alternatives>(ref<Alternative>))> {};
 
-  struct Document
-      : rule<option(ref<LEADING_WS>) +
-             some(append<&ast::Document::rules>(ref<Production>) +
-                  many(ref<NEWLINE>))> {};
+  struct Document : rule<option(ref<LEADING_WS>) +
+                         some(append<&ast::Document::rules>(ref<Production>) +
+                              many(ref<NEWLINE>))> {};
 
   using entry = Document;
 };

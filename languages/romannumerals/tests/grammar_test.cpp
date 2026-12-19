@@ -28,22 +28,27 @@ int fail(const std::string& what) {
 static int audit_regression() {
   const auto language =
       cursiv::createLanguage<romannumerals::RomannumeralsCoreServices,
-                              romannumerals::RomannumeralsSharedCoreServices,
-                              romannumerals::install_core_module>();
-  for (const char* spelling : {"I", "IV", "IX", "MCMLXXII", "MMMMCMXCIX",
-                               "iv", "mcmxcix", "mIx", "N", "n", "MMXXVI",
-                               "DCCC", "XLII", "IIV", "IL", "NN", "NI"}) {
+                             romannumerals::RomannumeralsSharedCoreServices,
+                             romannumerals::install_core_module>();
+  for (const char* spelling :
+       {"I", "IV", "IX", "MCMLXXII", "MMMMCMXCIX", "iv", "mcmxcix", "mIx", "N",
+        "n", "MMXXVI", "DCCC", "XLII", "IIV", "IL", "NN", "NI"}) {
     const std::string source(spelling);
-    const auto result = language.language.parser->parse(source);
-    const auto* node = cursiv::ast_cast<romannumerals::ast::RomanNumeral>(result.value);
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty() ||
-        !node || node->text != source || node->parent != nullptr)
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto* node =
+        cursiv::ast_cast<romannumerals::ast::RomanNumeral>(result.value);
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty() || !node || node->text != source ||
+        node->parent != nullptr)
       return 1;
     auto document = language.shared->documentFactory->fromString(
-        source, "file:///audit.romannumerals");
+        source, "file:///audit.romannumerals", cursiv::kNoCancel);
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(*document, diagnostics);
-    const bool invalid = source == "IIV" || source == "IL" || source == "NN" || source == "NI";
+    language.language.documentValidator->validateDocument(
+        *document, diagnostics, cursiv::kNoCancel);
+    const bool invalid =
+        source == "IIV" || source == "IL" || source == "NN" || source == "NI";
     if (diagnostics.empty() == invalid) return 1;
   }
   return 0;
@@ -54,10 +59,10 @@ int main() {
     std::fputs("audit regression failed\n", stderr);
     return 1;
   }
-  const auto language = cursiv::createLanguage<
-      romannumerals::RomannumeralsCoreServices,
-      romannumerals::RomannumeralsSharedCoreServices,
-      romannumerals::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<romannumerals::RomannumeralsCoreServices,
+                             romannumerals::RomannumeralsSharedCoreServices,
+                             romannumerals::install_core_module>();
 
   int count = 0;
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
@@ -71,14 +76,14 @@ int main() {
       const std::string text((std::istreambuf_iterator<char>(file)),
                              std::istreambuf_iterator<char>());
 
-      const cursiv::ParseResult result = language.language.parser->parse(text);
+      const cursiv::ParseResult result =
+          language.language.parser->parse(text, cursiv::kNoCancel);
       if (result.cst().recovered()) return fail(path + ": did not parse clean");
       if (!result.diagnostics.empty()) return fail(path + ": left diagnostics");
 
       const cursiv::AstNode* const root = result.value;
       if (root == nullptr ||
-          root->type !=
-              &cursiv::kAstTypeTag<romannumerals::ast::RomanNumeral>)
+          root->type != &cursiv::kAstTypeTag<romannumerals::ast::RomanNumeral>)
         return fail(path + ": built no RomanNumeral");
       ++count;
     }

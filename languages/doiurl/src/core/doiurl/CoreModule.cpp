@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "doiurl/CoreServices.hpp"
-#include "doiurl/validation/DoiurlValidator.hpp"
 #include "doiurl/generated/Doiurl/Module.hpp"
+#include "doiurl/validation/DoiurlValidator.hpp"
 
 namespace doiurl {
 

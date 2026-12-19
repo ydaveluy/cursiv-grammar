@@ -240,7 +240,11 @@ struct TimerReset : cursiv::Extends<Statement> {
   Value* timer_id;
 };
 
-enum class SetCombineOp : std::uint8_t { union_of, disunion_of, intersection_of };
+enum class SetCombineOp : std::uint8_t {
+  union_of,
+  disunion_of,
+  intersection_of
+};
 
 struct UniqueSet : cursiv::Extends<Statement> {
   SetVariable* target;

@@ -44,10 +44,8 @@ void SgfValidator::checkNode(const ast::Node& n,
 }
 void register_validation_checks(SgfCoreServices& services) {
   services.validator = std::make_unique<const SgfValidator>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-           &SgfValidator::checkProperty>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &SgfValidator::checkNode>(*services.validator)});
+  services.validationRegistry
+      ->registerChecks<&SgfValidator::checkProperty, &SgfValidator::checkNode>(
+          *services.validator);
 }
 }  // namespace sgf

@@ -10,12 +10,12 @@
 
 #include "cursiv/Check.hpp"
 #include "cursiv/ValidationHelper.hpp"
-#include "cursiv/services/CoreLanguage.hpp"
-#include "geekcode/CoreServices.hpp"
 #include "cursiv/parser/Parser.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
+#include "geekcode/CoreServices.hpp"
 #include "geekcode/ast.hpp"
 #include "geekcode/generated/Geekcode/Module.hpp"
 
@@ -30,45 +30,45 @@ const cursiv::Parser& engine() {
 }
 
 bool accepts(std::string_view text) {
-  const cursiv::ParseResult r = engine().parse(text);
+  const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   return r.accepted && !r.cst().recovered();
 }
 
 cursiv::ParseResult build(std::string_view text) {
-  cursiv::ParseResult r = engine().parse(text);
+  cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   CHECK(r.accepted);
   return r;
 }
 
 void accepted_texts() {
-  CHECK(accepts("GX d"));  // the shortest possible document
-  CHECK(accepts("GX/Y d"));         // a two-group header
-  CHECK(accepts("GX/Y/Z d"));       // three groups
-  CHECK(accepts("GX d a C P L"));   // several bare categories
-  CHECK(accepts("GX d- a+ C* P---"));           // sizing
-  CHECK(accepts("GX C++(++++)"));               // crossover after sizing
-  CHECK(accepts("GX C(+)"));                    // crossover alone
-  CHECK(accepts("GX d@ a> C$ P?"));              // every qualifier
-  CHECK(accepts("GX !d"));                       // REFUSE
-  CHECK(accepts("GX !d !tv"));                   // REFUSE on the digraph PGP TELEVISION
-  CHECK(accepts("GX PS PE PGP"));                // longest-match digraphs/trigraph
-  CHECK(accepts("GX DI D"));                     // DILBERT before DOOM
-  CHECK(accepts("GX tv t"));                     // TELEVISION before STARTREK
-  CHECK(accepts("GX au a"));                     // AUTO before AGE
-  CHECK(accepts("GX s"));                        // an empty shape
-  CHECK(accepts("GX s:"));                       // two empty segments
-  CHECK(accepts("GX s+:+>"));                    // sizing and a qualifier per segment
-  CHECK(accepts("GX s++>:--@:"));                // three segments, mixed content
-  CHECK(accepts("GX UL"));                       // the shortest unixtuple
-  CHECK(accepts("GX ULU"));                      // the generic 'U' variant reused
-  CHECK(accepts("GX UL++"));                     // sizing after a unixtuple
+  CHECK(accepts("GX d"));              // the shortest possible document
+  CHECK(accepts("GX/Y d"));            // a two-group header
+  CHECK(accepts("GX/Y/Z d"));          // three groups
+  CHECK(accepts("GX d a C P L"));      // several bare categories
+  CHECK(accepts("GX d- a+ C* P---"));  // sizing
+  CHECK(accepts("GX C++(++++)"));      // crossover after sizing
+  CHECK(accepts("GX C(+)"));           // crossover alone
+  CHECK(accepts("GX d@ a> C$ P?"));    // every qualifier
+  CHECK(accepts("GX !d"));             // REFUSE
+  CHECK(accepts("GX !d !tv"));         // REFUSE on the digraph PGP TELEVISION
+  CHECK(accepts("GX PS PE PGP"));      // longest-match digraphs/trigraph
+  CHECK(accepts("GX DI D"));           // DILBERT before DOOM
+  CHECK(accepts("GX tv t"));           // TELEVISION before STARTREK
+  CHECK(accepts("GX au a"));           // AUTO before AGE
+  CHECK(accepts("GX s"));              // an empty shape
+  CHECK(accepts("GX s:"));             // two empty segments
+  CHECK(accepts("GX s+:+>"));          // sizing and a qualifier per segment
+  CHECK(accepts("GX s++>:--@:"));      // three segments, mixed content
+  CHECK(accepts("GX UL"));             // the shortest unixtuple
+  CHECK(accepts("GX ULU"));            // the generic 'U' variant reused
+  CHECK(accepts("GX UL++"));           // sizing after a unixtuple
 }
 
 void refused_texts() {
-  CHECK(!accepts(""));            // the header is not optional
-  CHECK(accepts("GX"));          // a type can stand alone
-  CHECK(!accepts("d"));           // the header always comes first
-  CHECK(accepts("GX U"));        // generic Unix needs no flavor
+  CHECK(!accepts(""));     // the header is not optional
+  CHECK(accepts("GX"));    // a type can stand alone
+  CHECK(!accepts("d"));    // the header always comes first
+  CHECK(accepts("GX U"));  // generic Unix needs no flavor
 }
 
 std::string load_example(const char* name) {
@@ -95,7 +95,7 @@ void corpus() {
        {"example1.geek", "example2.geek", "example3.geek", "example4.geek"}) {
     const std::string src = load_example(name);
     CHECK(!src.empty());
-    const cursiv::ParseResult r = engine().parse(src);
+    const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
     CHECK(r.accepted);
     CHECK(!r.cst().recovered());
     CHECK(static_cast<bool>(r) && r.diagnostics.empty());
@@ -136,8 +136,10 @@ void corpus() {
     }
 
     ast::Tuple* const unixTup = tuple_at(r, 4);
-    CHECK(unixTup != nullptr && std::holds_alternative<ast::Unix*>(unixTup->kind));
-    if (unixTup != nullptr && std::holds_alternative<ast::Unix*>(unixTup->kind)) {
+    CHECK(unixTup != nullptr &&
+          std::holds_alternative<ast::Unix*>(unixTup->kind));
+    if (unixTup != nullptr &&
+        std::holds_alternative<ast::Unix*>(unixTup->kind)) {
       ast::Unix* const u = std::get<ast::Unix*>(unixTup->kind);
       CHECK(u != nullptr && u->variants.size() == 2);
       CHECK(u != nullptr && u->variants.size() == 2 && u->variants[0] == 'L' &&
@@ -182,7 +184,8 @@ void corpus() {
       ast::Shape* const s = std::get<ast::Shape*>(shape->kind);
       CHECK(s != nullptr && s->segments.size() == 2);
       CHECK(s != nullptr && s->segments.size() == 2 &&
-            s->segments[0]->modifiers.empty() && s->segments[1]->modifiers.empty());
+            s->segments[0]->modifiers.empty() &&
+            s->segments[1]->modifiers.empty());
     }
     ast::Tuple* const age = tuple_at(r, 2);
     CHECK(age != nullptr && age->modifiers.size() == 1 &&
@@ -206,7 +209,8 @@ void extras() {
             ast::Qualifier::not_rigid);
 
   ast::Tuple* const unixTup = tuple_at(r, 1);
-  CHECK(unixTup != nullptr && std::holds_alternative<ast::Unix*>(unixTup->kind));
+  CHECK(unixTup != nullptr &&
+        std::holds_alternative<ast::Unix*>(unixTup->kind));
   if (unixTup != nullptr && std::holds_alternative<ast::Unix*>(unixTup->kind)) {
     ast::Unix* const u = std::get<ast::Unix*>(unixTup->kind);
     CHECK(u != nullptr && u->variants.size() == 19);

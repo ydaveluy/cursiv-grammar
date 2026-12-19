@@ -3,16 +3,17 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
+
 #include "cursiv/services/CoreLanguage.hpp"
 #include "semver/CoreServices.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
     &cursiv::registerLanguage<semver::SemverCoreServices,
-                           semver::SemverSharedCoreServices,
-                           semver::install_core_module>;
+                              semver::SemverSharedCoreServices,
+                              semver::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<semver::SemverSharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<semver::SemverSharedCoreServices>(argc, argv,
+                                                          kRegister);
 }

@@ -11,10 +11,10 @@
 #include <variant>
 #include <vector>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "cursiv/Check.hpp"
 #include "logo/CoreServices.hpp"
 #include "logo/ast.hpp"
 
@@ -39,9 +39,9 @@ const T* as(const cursiv::AstNode* n) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      logo::LogoCoreServices, logo::LogoSharedCoreServices,
-      logo::install_core_module>();
+  const auto language = cursiv::createLanguage<logo::LogoCoreServices,
+                                               logo::LogoSharedCoreServices,
+                                               logo::install_core_module>();
 
   const std::string dir = CURSIV_EXAMPLE_DIR;
 
@@ -80,7 +80,8 @@ int main() {
     texts.push_back(read_file(dir + "/" + name));
     const std::string& text = texts.back();
     CHECK(!text.empty());
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     CHECK(result.diagnostics.empty() != wants_diagnostic);
     if (!wants_diagnostic) {
       CHECK(!result.cst().recovered());
@@ -93,7 +94,8 @@ int main() {
   // STRINGLITERAL reads, and the deref carries the plain name.
   {
     const std::string text = read_file(dir + "/example3.logo");
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const auto& program = *as<ast::Program>(result.value);
     CHECK(program.lines.size() == 2);
 
@@ -106,7 +108,8 @@ int main() {
 
     const auto& line1 = *as<ast::PrintLine>(program.lines[1]);
     CHECK(std::holds_alternative<ast::Expression*>(line1.value));
-    const auto& deref = *as<ast::Deref>(std::get<ast::Expression*>(line1.value));
+    const auto& deref =
+        *as<ast::Deref>(std::get<ast::Expression*>(line1.value));
     CHECK(deref.name == "first_programmer");
   }
 
@@ -114,7 +117,8 @@ int main() {
   // converters both read back the right shape and the right constant.
   {
     const std::string text = read_file(dir + "/expression.logo");
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const auto& program = *as<ast::Program>(result.value);
     const auto& line1 = *as<ast::PrintLine>(program.lines[1]);
     const auto& bin =
@@ -125,26 +129,38 @@ int main() {
   }
 
   {
-    const auto result = language.language.parser->parse("fd 123456789012345678901234567890\n");
+    const auto result = language.language.parser->parse(
+        "fd 123456789012345678901234567890\n", cursiv::kNoCancel);
     const auto* p = result.valueAs<ast::Program>();
-    const auto* line = p && p->lines.size() == 1 ? as<ast::CommandLine>(p->lines[0]) : nullptr;
-    const auto* forward = line && line->commands.size() == 1 ? as<ast::ForwardCmd>(line->commands[0]) : nullptr;
-    const auto* number = forward ? as<ast::NumberLiteral>(forward->distance) : nullptr;
-    CHECK(result.accepted && !result.cst().recovered() && result.diagnostics.empty());
+    const auto* line =
+        p && p->lines.size() == 1 ? as<ast::CommandLine>(p->lines[0]) : nullptr;
+    const auto* forward = line && line->commands.size() == 1
+                              ? as<ast::ForwardCmd>(line->commands[0])
+                              : nullptr;
+    const auto* number =
+        forward ? as<ast::NumberLiteral>(forward->distance) : nullptr;
+    CHECK(result.accepted && !result.cst().recovered() &&
+          result.diagnostics.empty());
     CHECK(number && number->value == "123456789012345678901234567890");
   }
   for (const auto text : {"to repeat\nfd 1\nend\n", "end\n", "print :repeat\n",
                           "repeat 1+2 [fd 1]\n", "repeat -2 [fd 1]\n",
                           "print [λ]\n", "print [hi @]\n", "print [; hi ]\n"}) {
-    const auto result = language.language.parser->parse(text);
-    if (result.accepted && !result.cst().recovered() && result.diagnostics.empty())
+    const auto result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    if (result.accepted && !result.cst().recovered() &&
+        result.diagnostics.empty())
       std::fprintf(stderr, "unexpected native-negative acceptance: %s", text);
-    CHECK(!result.accepted || result.cst().recovered() || !result.diagnostics.empty());
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
-  for (const auto text : {"to repeatMore\nfd 1\nend\n", "repeat 2 [fd 1]\n",
-                          "print [one [two] :three + 2]\n", "print [; hi ]\nword]\n"}) {
-    const auto result = language.language.parser->parse(text);
-    CHECK(result.accepted && !result.cst().recovered() && result.diagnostics.empty());
+  for (const auto text :
+       {"to repeatMore\nfd 1\nend\n", "repeat 2 [fd 1]\n",
+        "print [one [two] :three + 2]\n", "print [; hi ]\nword]\n"}) {
+    const auto result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    CHECK(result.accepted && !result.cst().recovered() &&
+          result.diagnostics.empty());
   }
   return cursiv::test::report("logo_grammar_test");
 }

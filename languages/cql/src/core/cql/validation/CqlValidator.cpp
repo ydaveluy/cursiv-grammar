@@ -2,8 +2,8 @@
 
 #include <memory>
 
-#include "cursiv/validation/ValidationRegistry.hpp"
 #include "cql/CoreServices.hpp"
+#include "cursiv/validation/ValidationRegistry.hpp"
 
 namespace cql {
 

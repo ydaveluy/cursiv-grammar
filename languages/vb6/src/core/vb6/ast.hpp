@@ -32,7 +32,8 @@ struct DictionaryAccessExpr : cursiv::Extends<Expr> {
 };
 
 struct Arg : cursiv::Extends<cursiv::AstNode> {
-  string_view separatorBefore;  // empty for first slot; comma/semicolon otherwise
+  string_view
+      separatorBefore;  // empty for first slot; comma/semicolon otherwise
   boolean byVal;
   boolean byRef;
   boolean paramArray;
@@ -129,9 +130,9 @@ struct NullLit : cursiv::Extends<Expr> {};
 // -- Shared declaration pieces ----------------------------------------------
 
 struct TypeRef : cursiv::Extends<cursiv::AstNode> {
-  string_view name;      // builtin keyword or dotted name
-  boolean isArrayType;   // trailing `()` in the type name itself
-  Expr* stringLength;    // `String * n`; null otherwise
+  string_view name;     // builtin keyword or dotted name
+  boolean isArrayType;  // trailing `()` in the type name itself
+  Expr* stringLength;   // `String * n`; null otherwise
 };
 
 struct ArrayBound : cursiv::Extends<cursiv::AstNode> {
@@ -195,7 +196,7 @@ struct Attribute : cursiv::Extends<Item> {
 };
 
 struct OptionStmt : cursiv::Extends<Item> {
-  string_view kind;             // "BASE" | "COMPARE" | "EXPLICIT" | "PRIVATE MODULE"
+  string_view kind;  // "BASE" | "COMPARE" | "EXPLICIT" | "PRIVATE MODULE"
   optional<string_view> value;  // e.g. "BINARY", "0"; empty for EXPLICIT
 };
 
@@ -286,7 +287,7 @@ struct WhileStmt : cursiv::Extends<Item> {
 
 struct DoStmt : cursiv::Extends<Item> {
   string_view condKind;  // "WHILE" | "UNTIL" | ""
-  boolean pre;            // condition tested before the loop, not after
+  boolean pre;           // condition tested before the loop, not after
   Expr* cond;
   vector<Item*> body;
 };
@@ -328,9 +329,9 @@ struct IfStmt : cursiv::Extends<Item> {
 };
 
 struct RangeClause : cursiv::Extends<cursiv::AstNode> {
-  Expr* value;                       // plain expr, or the start of a TO range
-  Expr* rangeTo;                     // set for the `start TO end` form
-  optional<string_view> compareOp;   // set for the `IS? op expr` form
+  Expr* value;                      // plain expr, or the start of a TO range
+  Expr* rangeTo;                    // set for the `start TO end` form
+  optional<string_view> compareOp;  // set for the `IS? op expr` form
 };
 
 struct CaseClause : cursiv::Extends<cursiv::AstNode> {
@@ -379,9 +380,9 @@ struct WithStmt : cursiv::Extends<Item> {
 struct EndStmt : cursiv::Extends<Item> {};
 
 struct OnErrorStmt : cursiv::Extends<Item> {
-  boolean local;        // `On Local Error` rather than `On Error`
+  boolean local;  // `On Local Error` rather than `On Error`
   boolean resumeNext;
-  string_view label;    // set for `...GoTo label` ("0" and "-1" included)
+  string_view label;  // set for `...GoTo label` ("0" and "-1" included)
 };
 
 struct ResumeStmt : cursiv::Extends<Item> {
@@ -417,9 +418,10 @@ struct EraseStmt : cursiv::Extends<Item> {
 
 struct OpenStmt : cursiv::Extends<Item> {
   Expr* path;
-  optional<string_view> mode;      // APPEND | BINARY | INPUT | OUTPUT | RANDOM
-  optional<string_view> access;    // READ | WRITE | READ WRITE
-  optional<string_view> lockKind;  // SHARED | LOCK READ | LOCK WRITE | LOCK READ WRITE
+  optional<string_view> mode;    // APPEND | BINARY | INPUT | OUTPUT | RANDOM
+  optional<string_view> access;  // READ | WRITE | READ WRITE
+  optional<string_view>
+      lockKind;  // SHARED | LOCK READ | LOCK WRITE | LOCK READ WRITE
   Expr* fileNumber;
   Expr* recLength;
 };
@@ -458,7 +460,7 @@ struct WidthStmt : cursiv::Extends<Item> {
 };
 
 struct PrintItem : cursiv::Extends<cursiv::AstNode> {
-  Expr* value;      // null for a bare separator
+  Expr* value;  // null for a bare separator
   boolean isSpc;
   boolean isTab;
   string_view sep;  // ";" | "," | "" -- the separator that followed
@@ -590,9 +592,10 @@ struct MacroIfStmt : cursiv::Extends<Item> {
 // -- Procedures -------------------------------------------------------------
 
 struct Procedure : cursiv::Extends<Item> {
-  string_view kind;      // "SUB" | "FUNCTION" | "PROPERTY"
-  string_view accessor;  // "GET" | "LET" | "SET" for a Property; empty otherwise
-  string_view scope;     // "PUBLIC" | "PRIVATE" | "FRIEND" | "GLOBAL" | ""
+  string_view kind;  // "SUB" | "FUNCTION" | "PROPERTY"
+  string_view
+      accessor;       // "GET" | "LET" | "SET" for a Property; empty otherwise
+  string_view scope;  // "PUBLIC" | "PRIVATE" | "FRIEND" | "GLOBAL" | ""
   boolean isStatic;
   string_view name;
   optional<string_view> typeChar;  // a typed function name: `Function F#()`

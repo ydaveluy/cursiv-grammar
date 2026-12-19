@@ -82,7 +82,7 @@ enum class BinOp : uint8_t {
   multiply,
   divide,
   power,
-  concat,          // ||
+  concat,  // ||
   formatted_with,
 };
 
@@ -259,7 +259,7 @@ struct ReadExpr : cursiv::Extends<Expr> {
 
 struct MlmRefExpr : cursiv::Extends<Expr> {
   boolean self;
-  string_view name;         // TERM text, empty when `self`
+  string_view name;    // TERM text, empty when `self`
   string institution;  // optional STRING text
 };
 
@@ -284,7 +284,7 @@ struct FhirObjectRef : cursiv::Extends<cursiv::AstNode> {
 struct FhirAccessExpr : cursiv::Extends<cursiv::AstNode> {
   boolean isFind;  // false: `it.path op value`; true: `find value in it.path`
   vector<string_view> path;
-  CompareOp op;    // unused when isFind
+  CompareOp op;  // unused when isFind
   boolean negated;
   Expr* value;
 };
@@ -409,8 +409,9 @@ struct TimeOfEvent : cursiv::Extends<EvokeTrigger> {
 struct EveryTrigger : cursiv::Extends<EvokeTrigger> {
   Expr* interval;
   Expr* forDuration;
-  EvokeTrigger* starting;  // DelayedEventTrigger*, TimeOfEvent* or ConstantTimeTrigger*
-  Expr* until;             // optional
+  EvokeTrigger*
+      starting;  // DelayedEventTrigger*, TimeOfEvent* or ConstantTimeTrigger*
+  Expr* until;   // optional
 };
 
 // ---- MLM structure ----

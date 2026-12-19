@@ -8,8 +8,7 @@
 
 namespace zig {
 
-struct ZigSharedServices : ZigSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct ZigSharedServices : ZigSharedCoreServices, cursiv::SharedLspServices {};
 
 struct ZigServices final
     : cursiv::LspServicesFor<ZigCoreServices, ZigSharedServices> {

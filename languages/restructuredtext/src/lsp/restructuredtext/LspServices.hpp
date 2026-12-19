@@ -9,10 +9,11 @@
 namespace restructuredtext {
 
 struct RestructuredtextSharedServices : RestructuredtextSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                        cursiv::SharedLspServices {};
 
 struct RestructuredtextServices final
-    : cursiv::LspServicesFor<RestructuredtextCoreServices, RestructuredtextSharedServices> {
+    : cursiv::LspServicesFor<RestructuredtextCoreServices,
+                             RestructuredtextSharedServices> {
   using LspServicesFor::LspServicesFor;
 };
 

@@ -2,8 +2,8 @@
 #pragma once
 
 #include "cursiv/services/DefaultCoreService.hpp"
-#include "sysmlv2/ast.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
+#include "sysmlv2/ast.hpp"
 
 namespace sysmlv2 {
 

@@ -9,7 +9,7 @@
 namespace mumath {
 
 struct MumathSharedServices : MumathSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct MumathServices final
     : cursiv::LspServicesFor<MumathCoreServices, MumathSharedServices> {

@@ -28,11 +28,11 @@ enum class QuantifierMode : uint8_t { greedy, possessive, lazy };
 struct Node : cursiv::Extends<cursiv::AstNode> {};
 
 struct Sequence : cursiv::Extends<cursiv::AstNode> {
-  vector<Node *> items;
+  vector<Node*> items;
 };
 
 struct Alternation : cursiv::Extends<cursiv::AstNode> {
-  vector<Sequence *> branches;
+  vector<Sequence*> branches;
 };
 
 struct Literal : cursiv::Extends<Node> {
@@ -51,13 +51,13 @@ struct CharacterType : cursiv::Extends<Node> {
 };
 
 struct CharacterClassRange : cursiv::Extends<Node> {
-  Literal *from;
-  Literal *to;
+  Literal* from;
+  Literal* to;
 };
 
 struct CharacterClass : cursiv::Extends<Node> {
   boolean negate;
-  vector<Node *> atoms;
+  vector<Node*> atoms;
 };
 
 struct PosixCharacterClass : cursiv::Extends<Node> {
@@ -66,22 +66,22 @@ struct PosixCharacterClass : cursiv::Extends<Node> {
 };
 
 struct ExtendedCharacterClass : cursiv::Extends<Node> {
-  Node *expression = nullptr;
+  Node* expression = nullptr;
 };
 
 struct ClassSetBinary : cursiv::Extends<Node> {
-  Node *left = nullptr;
+  Node* left = nullptr;
   string_view op;
-  Node *right = nullptr;
+  Node* right = nullptr;
 };
 
 struct ClassSetUnary : cursiv::Extends<Node> {
   string_view op;
-  Node *operand = nullptr;
+  Node* operand = nullptr;
 };
 
 struct ClassSetGroup : cursiv::Extends<Node> {
-  Node *expression = nullptr;
+  Node* expression = nullptr;
 };
 
 struct Anchor : cursiv::Extends<Node> {
@@ -91,8 +91,8 @@ struct Anchor : cursiv::Extends<Node> {
 struct MatchPointReset : cursiv::Extends<Node> {};
 
 struct Quantified : cursiv::Extends<Node> {
-  Node *operand;
-  vector<Node *> annotations;
+  Node* operand;
+  vector<Node*> annotations;
   QuantifierKind kind;
   int64 from;
   optional<int64> to;
@@ -106,7 +106,7 @@ struct Group : cursiv::Extends<Node> {
   string_view name;
   string_view onFlags;
   string_view offFlags;
-  Alternation *body;
+  Alternation* body;
 };
 
 struct Backreference : cursiv::Extends<Node> {
@@ -124,9 +124,9 @@ struct SubroutineReference : cursiv::Extends<Node> {
 
 struct ConditionalPattern : cursiv::Extends<Node> {
   string_view conditionText;
-  Node *conditionNode;
-  Sequence *thenBranch;
-  Sequence *elseBranch;
+  Node* conditionNode;
+  Sequence* thenBranch;
+  Sequence* elseBranch;
 };
 
 struct OptionSetting : cursiv::Extends<Node> {
@@ -150,7 +150,7 @@ struct Comment : cursiv::Extends<Node> {
 };
 
 struct Pcre : cursiv::Extends<cursiv::AstNode> {
-  Alternation *pattern;
+  Alternation* pattern;
 };
 
-} // namespace pcre::ast
+}  // namespace pcre::ast

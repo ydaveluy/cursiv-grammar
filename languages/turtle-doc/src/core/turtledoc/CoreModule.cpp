@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "turtledoc/CoreServices.hpp"
-#include "turtledoc/validation/TurtleDocValidator.hpp"
 #include "turtledoc/generated/TurtleDoc/Module.hpp"
+#include "turtledoc/validation/TurtleDocValidator.hpp"
 
 namespace turtledoc {
 

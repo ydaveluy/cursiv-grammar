@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "apt/CoreServices.hpp"
-#include "apt/validation/AptValidator.hpp"
 #include "apt/generated/Apt/Module.hpp"
+#include "apt/validation/AptValidator.hpp"
 
 namespace apt {
 

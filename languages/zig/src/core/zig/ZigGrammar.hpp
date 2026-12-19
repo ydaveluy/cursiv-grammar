@@ -1,8 +1,8 @@
 #pragma once
 
 #include "cursiv/grammar/GrammarSpec.hpp"
-#include "zig/ast.hpp"
 #include "zig/Literal.hpp"
+#include "zig/ast.hpp"
 
 namespace zig {
 
@@ -10,20 +10,23 @@ inline constexpr auto rawText = [](cursiv::Parts parts) -> std::string_view {
   if (parts.empty() || parts.front().empty() || parts.back().empty()) return {};
   const auto first = parts.front();
   const auto last = parts.back();
-  return {first.data(), static_cast<std::size_t>(last.data() + last.size() - first.data())};
+  return {first.data(),
+          static_cast<std::size_t>(last.data() + last.size() - first.data())};
 };
 
 struct Zig : cursiv::GrammarSpec {
   struct WS : terminal<some(cr<R"( \t\r\n)">)> {};
 
-  // Empty line comments stop before the newline; /// and //! stay documentation.
-  struct LineComment
-      : terminal<lit<"//"> + !(lit<"/", !lit<"/">> | lit<"!">) + many(cr<R"(^\r\n)">)> {};
+  // Empty line comments stop before the newline; /// and //! stay
+  // documentation.
+  struct LineComment : terminal<lit<"//"> + !(lit<"/", !lit<"/">> |
+                                              lit<"!">)+many(cr<R"(^\r\n)">)> {
+  };
 
   struct DocComment
-      : terminal<lit<"///"> + option(cr<R"(^/\r\n)"> + many(cr<R"(^\r\n)">))> {};
-  struct ContainerDocComment
-      : terminal<lit<"//!"> + many(cr<R"(^\r\n)">)> {};
+      : terminal<lit<"///"> + option(cr<R"(^/\r\n)"> + many(cr<R"(^\r\n)">))> {
+  };
+  struct ContainerDocComment : terminal<lit<"//!"> + many(cr<R"(^\r\n)">)> {};
 
   struct DocComments : rule<as<rawText>(some(ref<DocComment>))> {};
   struct ContainerDocComments
@@ -33,25 +36,24 @@ struct Zig : cursiv::GrammarSpec {
   static constexpr auto LetterOrDigit = cr<"a-zA-Z0-9_">;
   static constexpr auto Escape =
       lit<"\\"> + (cr<"nrt"> | lit<"\\"> | lit<"\""> | lit<"'"> |
-                    (lit<"x"> + repeat<2>(cr<"0-9a-fA-F">)) |
-                    (lit<"u{"> + some(cr<"0-9a-fA-F">) + lit<"}">));
+                   (lit<"x"> + repeat<2>(cr<"0-9a-fA-F">)) |
+                   (lit<"u{"> + some(cr<"0-9a-fA-F">) + lit<"}">));
   static constexpr auto QuotedBody =
       lit<"\""> + many(cr<R"(^\\"\x00-\x1f\x7f)"> | Escape) + lit<"\"">;
   static constexpr auto Reserved =
       kw<"addrspace"> | kw<"align"> | kw<"allowzero"> | kw<"and"> |
       kw<"anyframe"> | kw<"anytype"> | kw<"asm"> | kw<"break"> |
       kw<"callconv"> | kw<"catch"> | kw<"comptime"> | kw<"const"> |
-      kw<"continue"> | kw<"defer"> | kw<"else"> | kw<"enum"> |
-      kw<"errdefer"> | kw<"error"> | kw<"export"> | kw<"extern"> |
-      kw<"fn"> | kw<"for"> | kw<"if"> | kw<"inline"> |
-      kw<"noalias"> | kw<"noinline"> | kw<"nosuspend"> | kw<"opaque"> |
-      kw<"or"> | kw<"orelse"> | kw<"packed"> | kw<"pub"> |
-      kw<"resume"> | kw<"return"> | kw<"linksection"> | kw<"struct"> |
-      kw<"suspend"> | kw<"switch"> | kw<"test"> | kw<"threadlocal"> |
-      kw<"try"> | kw<"union"> | kw<"unreachable"> | kw<"var"> |
-      kw<"volatile"> | kw<"while">;
+      kw<"continue"> | kw<"defer"> | kw<"else"> | kw<"enum"> | kw<"errdefer"> |
+      kw<"error"> | kw<"export"> | kw<"extern"> | kw<"fn"> | kw<"for"> |
+      kw<"if"> | kw<"inline"> | kw<"noalias"> | kw<"noinline"> |
+      kw<"nosuspend"> | kw<"opaque"> | kw<"or"> | kw<"orelse"> | kw<"packed"> |
+      kw<"pub"> | kw<"resume"> | kw<"return"> | kw<"linksection"> |
+      kw<"struct"> | kw<"suspend"> | kw<"switch"> | kw<"test"> |
+      kw<"threadlocal"> | kw<"try"> | kw<"union"> | kw<"unreachable"> |
+      kw<"var"> | kw<"volatile"> | kw<"while">;
   struct IdentifierToken
-      : terminal<as<checkedLiteral<false,true>>(
+      : terminal<as<checkedLiteral<false, true>>(
             (Letter + many(LetterOrDigit)) | (lit<"@"> + QuotedBody))> {};
   struct ID : rule<as<rawText>(!Reserved + ref<IdentifierToken>)> {};
   static constexpr auto word_boundary = LetterOrDigit;
@@ -69,12 +71,11 @@ struct Zig : cursiv::GrammarSpec {
   static constexpr auto NumberChars = cr<"a-zA-Z0-9_">;
   static constexpr auto SignedExponent = cr<"eEpP"> + cr<"+-">;
   static constexpr auto FloatTail = many(NumberChars | SignedExponent);
-  struct NUMBER
-      : terminal<cr<"0-9"> + many(NumberChars) +
-                 option((SignedExponent + FloatTail) |
-                        (lit<"."> + (NumberChars | SignedExponent) + FloatTail))> {};
-  struct BUILTINIDENT
-      : terminal<lit<"@"> + Letter + many(LetterOrDigit)> {};
+  struct NUMBER : terminal<cr<"0-9"> + many(NumberChars) +
+                           option((SignedExponent + FloatTail) |
+                                  (lit<"."> + (NumberChars | SignedExponent) +
+                                   FloatTail))> {};
+  struct BUILTINIDENT : terminal<lit<"@"> + Letter + many(LetterOrDigit)> {};
 
   // --- forward declarations -------------------------------------------
 
@@ -117,8 +118,8 @@ struct Zig : cursiv::GrammarSpec {
   static constexpr auto AssignOp =
       lit<"<<|="> | lit<"<<="> | lit<">>="> | lit<"*|="> | lit<"+|="> |
       lit<"-|="> | lit<"*%="> | lit<"+%="> | lit<"-%="> | lit<"*="> |
-      lit<"/="> | lit<"%="> | lit<"+="> | lit<"-="> | lit<"&="> |
-      lit<"^="> | lit<"|="> | Assign;
+      lit<"/="> | lit<"%="> | lit<"+="> | lit<"-="> | lit<"&="> | lit<"^="> |
+      lit<"|="> | Assign;
 
   static constexpr auto CompareOp = lit<"=="> | lit<"!="> | lit<"<="> |
                                     lit<">="> | lit<"<", !cr<"<">> |
@@ -141,9 +142,9 @@ struct Zig : cursiv::GrammarSpec {
                                      lit<"+", !cr<"%|=">> | lit<"-%"> |
                                      lit<"-|"> | lit<"-", !cr<"%|=>">>;
 
-  static constexpr auto MultiplyOp = lit<"||"> | lit<"*%"> |
-                                     lit<"*|"> | lit<"*", !cr<"%|=">> |
-                                     lit<"/", !cr<"=">> | lit<"%", !cr<"=">>;
+  static constexpr auto MultiplyOp = lit<"||"> | lit<"*%"> | lit<"*|"> |
+                                     lit<"*", !cr<"%|=">> | lit<"/", !cr<"=">> |
+                                     lit<"%", !cr<"=">>;
 
   static constexpr auto PrefixOp = lit<"!"> | lit<"-%"> |
                                    lit<"-", !cr<"%|=>">> | lit<"~"> |
@@ -152,8 +153,8 @@ struct Zig : cursiv::GrammarSpec {
   // --- payloads, prefixes shared across statement/expr/type positions ---
 
   struct IfPrefix
-      : rule<kw<"if"> + lit<"("> +
-             assign<&ast::IfPrefix::cond>(ref<Expr>) + lit<")"> +
+      : rule<kw<"if"> + lit<"("> + assign<&ast::IfPrefix::cond>(ref<Expr>) +
+             lit<")"> +
              option(lit<"|"> +
                     option(flag<&ast::IfPrefix::payloadPtr>(lit<"*">)) +
                     assign<&ast::IfPrefix::payload>(ref<ID>) + lit<"|">)> {};
@@ -162,12 +163,10 @@ struct Zig : cursiv::GrammarSpec {
       : rule<kw<"while"> + lit<"("> +
              assign<&ast::WhilePrefix::cond>(ref<Expr>) + lit<")"> +
              option(lit<"|"> +
-                    option(flag<&ast::WhilePrefix::payloadPtr>(
-                        lit<"*">)) +
+                    option(flag<&ast::WhilePrefix::payloadPtr>(lit<"*">)) +
                     assign<&ast::WhilePrefix::payload>(ref<ID>) + lit<"|">) +
              option(lit<":"> + lit<"("> +
-                    assign<&ast::WhilePrefix::continueExpr>(
-                        ref<AssignExpr>) +
+                    assign<&ast::WhilePrefix::continueExpr>(ref<AssignExpr>) +
                     lit<")">)> {};
 
   struct ForItem
@@ -176,16 +175,16 @@ struct Zig : cursiv::GrammarSpec {
             option(flag<&ast::ForItem::isRange>(lit<"..">) +
                    option(assign<&ast::ForItem::rangeEnd>(ref<Expr>))))> {};
 
-  struct PtrListItem
-      : rule<create<ast::PtrListItem>(
-            option(flag<&ast::PtrListItem::ptr>(lit<"*">)) +
-            assign<&ast::PtrListItem::name>(ref<ID>))> {};
+  struct PtrListItem : rule<create<ast::PtrListItem>(
+                           option(flag<&ast::PtrListItem::ptr>(lit<"*">)) +
+                           assign<&ast::PtrListItem::name>(ref<ID>))> {};
 
   struct ForPrefix
       : rule<kw<"for"> + lit<"("> +
              some(append<&ast::ForPrefix::items>(ref<ForItem>), lit<",">) +
              option(lit<",">) + lit<")"> + lit<"|"> +
-             some(append<&ast::ForPrefix::payload>(ref<PtrListItem>), lit<",">) +
+             some(append<&ast::ForPrefix::payload>(ref<PtrListItem>),
+                  lit<",">) +
              option(lit<",">) + lit<"|">> {};
 
   // --- switch ---------------------------------------------------------
@@ -198,18 +197,17 @@ struct Zig : cursiv::GrammarSpec {
 
   struct SwitchProng
       : rule<create<ast::SwitchProng>(
-            option(flag<&ast::SwitchProng::inlineProng>(
-                kw<"inline">)) +
+            option(flag<&ast::SwitchProng::inlineProng>(kw<"inline">)) +
             ((append<&ast::SwitchProng::items>(ref<SwitchItem>) +
-              many(lit<","> + append<&ast::SwitchProng::items>(
-                                   ref<SwitchItem>)) +
+              many(lit<","> +
+                   append<&ast::SwitchProng::items>(ref<SwitchItem>)) +
               option(lit<",">)) |
              flag<&ast::SwitchProng::isElse>(kw<"else">)) +
             lit<"=>"> +
             option(lit<"|"> +
                    append<&ast::SwitchProng::payload>(ref<PtrListItem>) +
                    option(lit<","> + append<&ast::SwitchProng::payload>(
-                                          ref<PtrListItem>)) +
+                                         ref<PtrListItem>)) +
                    lit<"|">) +
             assign<&ast::SwitchProng::value>(ref<SimpleAssignExpr>))> {};
 
@@ -239,8 +237,7 @@ struct Zig : cursiv::GrammarSpec {
   static constexpr auto ForAssignTail =
       lit<";"> | (kw<"else"> + assign<&ast::Loop::elseBranch>(ref<Statement>));
   static constexpr auto WhileElsePayload =
-      option(lit<"|"> + assign<&ast::Loop::elsePayload>(ref<ID>) +
-             lit<"|">);
+      option(lit<"|"> + assign<&ast::Loop::elsePayload>(ref<ID>) + lit<"|">);
   static constexpr auto WhileBlockTail =
       option(kw<"else"> + WhileElsePayload +
              assign<&ast::Loop::elseBranch>(ref<Statement>));
@@ -252,9 +249,8 @@ struct Zig : cursiv::GrammarSpec {
       option(flag<&ast::Loop::inlineLoop>(kw<"inline">)) +
       ((assign<&ast::Loop::forPrefix>(ref<ForPrefix>) +
         ((assign<&ast::Loop::thenBranch>(ref<LabeledBlock>) + ForBlockTail)  //
-         |
-         (!BlockStart + assign<&ast::Loop::thenBranch>(ref<AssignExpr>) +
-          ForAssignTail)))  //
+         | (!BlockStart + assign<&ast::Loop::thenBranch>(ref<AssignExpr>) +
+            ForAssignTail)))  //
        | (assign<&ast::Loop::whilePrefix>(ref<WhilePrefix>) +
           ((assign<&ast::Loop::thenBranch>(ref<LabeledBlock>) +
             WhileBlockTail)  //
@@ -270,8 +266,7 @@ struct Zig : cursiv::GrammarSpec {
              SwitchExprBody> {};
 
   struct LabeledStatement
-      : rule<ref<LabeledBlock> | ref<LabeledLoopStmt> | ref<LabeledSwitch>> {
-  };
+      : rule<ref<LabeledBlock> | ref<LabeledLoopStmt> | ref<LabeledSwitch>> {};
 
   struct IfStmt
       : rule<create<ast::IfExpr>(
@@ -285,8 +280,7 @@ struct Zig : cursiv::GrammarSpec {
              (!BlockStart + assign<&ast::IfExpr::thenBranch>(ref<AssignExpr>) +
               (lit<";"> |
                (kw<"else"> +
-                option(lit<"|"> +
-                       assign<&ast::IfExpr::elsePayload>(ref<ID>) +
+                option(lit<"|"> + assign<&ast::IfExpr::elsePayload>(ref<ID>) +
                        lit<"|">) +
                 assign<&ast::IfExpr::elseBranch>(ref<Statement>))))))> {};
 
@@ -301,46 +295,46 @@ struct Zig : cursiv::GrammarSpec {
 
   struct VarDeclExprStmt
       : rule<create<ast::VarDeclExprStmt>(
-            (append<&ast::VarDeclExprStmt::lhs>(ref<VarDeclProto>) +
-             many(lit<","> +
-                  append<&ast::VarDeclExprStmt::lhs>(ref<VarDeclProto> |
-                                                     ref<Expr>)) +
-             assign<&ast::VarDeclExprStmt::op>(Assign) +
-             assign<&ast::VarDeclExprStmt::value>(ref<Expr>)) |
-            (append<&ast::VarDeclExprStmt::lhs>(ref<Expr>) +
-             option((assign<&ast::VarDeclExprStmt::op>(AssignOp) +
-                     assign<&ast::VarDeclExprStmt::value>(ref<Expr>)) |
-                    (some(lit<","> + append<&ast::VarDeclExprStmt::lhs>(
-                                          ref<VarDeclProto> | ref<Expr>)) +
-                     assign<&ast::VarDeclExprStmt::op>(Assign) +
-                     assign<&ast::VarDeclExprStmt::value>(ref<Expr>)))))  //
+                 (append<&ast::VarDeclExprStmt::lhs>(ref<VarDeclProto>) +
+                  many(lit<","> + append<&ast::VarDeclExprStmt::lhs>(
+                                      ref<VarDeclProto> | ref<Expr>)) +
+                  assign<&ast::VarDeclExprStmt::op>(Assign) +
+                  assign<&ast::VarDeclExprStmt::value>(ref<Expr>)) |
+                 (append<&ast::VarDeclExprStmt::lhs>(ref<Expr>) +
+                  option(
+                      (assign<&ast::VarDeclExprStmt::op>(AssignOp) +
+                       assign<&ast::VarDeclExprStmt::value>(ref<Expr>)) |
+                      (some(lit<","> + append<&ast::VarDeclExprStmt::lhs>(
+                                           ref<VarDeclProto> | ref<Expr>)) +
+                       assign<&ast::VarDeclExprStmt::op>(Assign) +
+                       assign<&ast::VarDeclExprStmt::value>(ref<Expr>)))))  //
              + lit<";">> {};
 
   struct Statement
       : rule<create<ast::NosuspendStmt>(
                  kw<"nosuspend"> +
-                 assign<&ast::NosuspendStmt::body>(ref<BlockExprStatement>))
-             |
+                 assign<&ast::NosuspendStmt::body>(ref<BlockExprStatement>)) |
              create<ast::SuspendStmt>(
                  kw<"suspend"> +
                  assign<&ast::SuspendStmt::body>(ref<BlockExprStatement>))  //
              | create<ast::DeferStmt>(
                    kw<"defer"> +
                    assign<&ast::DeferStmt::body>(ref<BlockExprStatement>))  //
-             | create<ast::ErrdeferStmt>(
-                   kw<"errdefer"> +
-                   option(lit<"|"> +
-                          assign<&ast::ErrdeferStmt::payload>(ref<ID>) +
-                          lit<"|">) +
-                   assign<&ast::ErrdeferStmt::body>(ref<BlockExprStatement>))  //
-             | ref<ComptimeStmt>                                          //
-             | ref<IfStmt>                                                    //
-             | ref<LabeledStatement>                                          //
+             |
+             create<ast::ErrdeferStmt>(
+                 kw<"errdefer"> +
+                 option(lit<"|"> +
+                        assign<&ast::ErrdeferStmt::payload>(ref<ID>) +
+                        lit<"|">) +
+                 assign<&ast::ErrdeferStmt::body>(ref<BlockExprStatement>))  //
+             | ref<ComptimeStmt>                                             //
+             | ref<IfStmt>                                                   //
+             | ref<LabeledStatement>                                         //
              // The spec's choice is ordered: a statement opening on one of
              // these words is that statement form, never an expression.
              | (!(kw<"comptime"> | kw<"nosuspend"> | kw<"if"> | kw<"while"> |
-                  kw<"for"> | kw<"inline"> | kw<"switch"> | lit<"{">) +
-                ref<VarDeclExprStmt>)> {};
+                  kw<"for"> | kw<"inline"> | kw<"switch"> |
+                  lit<"{">)+ref<VarDeclExprStmt>)> {};
 
   // --- expression ladder -------------------------------------------------
 
@@ -349,16 +343,14 @@ struct Zig : cursiv::GrammarSpec {
       : infix<PrimaryExpr, ast::BinaryExpr,
               levels(prefix<ast::UnaryExpr>(PrefixOp), left(MultiplyOp),
                      left(AdditionOp), left(BitShiftOp), left(BitwiseOp),
-                     nonassoc(CompareOp), left(kw<"and">),
-                     left(kw<"or">))> {};
+                     nonassoc(CompareOp), left(kw<"and">), left(kw<"or">))> {};
 
   struct AssignExpr
       : rule<create<ast::AssignExpr>(
                  append<&ast::AssignExpr::lhs>(ref<Expr>) +
                  ((assign<&ast::AssignExpr::op>(AssignOp) +
                    assign<&ast::AssignExpr::value>(ref<Expr>))  //
-                  | (some(lit<","> +
-                          append<&ast::AssignExpr::lhs>(ref<Expr>)) +
+                  | (some(lit<","> + append<&ast::AssignExpr::lhs>(ref<Expr>)) +
                      assign<&ast::AssignExpr::op>(Assign) +
                      assign<&ast::AssignExpr::value>(ref<Expr>))))  //
              | ref<Expr>> {};
@@ -374,19 +366,16 @@ struct Zig : cursiv::GrammarSpec {
 
   struct AsmOutputItem
       : rule<create<ast::AsmOutputItem>(
-            lit<"["> + assign<&ast::AsmOutputItem::symbol>(ref<ID>) +
-            lit<"]"> +
+            lit<"["> + assign<&ast::AsmOutputItem::symbol>(ref<ID>) + lit<"]"> +
             assign<&ast::AsmOutputItem::constraint>(ref<STRINGLITERAL>) +
             lit<"("> +
-            ((lit<"->"> +
-              assign<&ast::AsmOutputItem::type>(ref<TypeExpr>))  //
+            ((lit<"->"> + assign<&ast::AsmOutputItem::type>(ref<TypeExpr>))  //
              | assign<&ast::AsmOutputItem::name>(ref<ID>)) +
             lit<")">)> {};
 
   struct AsmInputItem
       : rule<create<ast::AsmInputItem>(
-            lit<"["> + assign<&ast::AsmInputItem::symbol>(ref<ID>) +
-            lit<"]"> +
+            lit<"["> + assign<&ast::AsmInputItem::symbol>(ref<ID>) + lit<"]"> +
             assign<&ast::AsmInputItem::constraint>(ref<STRINGLITERAL>) +
             lit<"("> + assign<&ast::AsmInputItem::value>(ref<Expr>) +
             lit<")">)> {};
@@ -394,23 +383,20 @@ struct Zig : cursiv::GrammarSpec {
   struct AsmExpr
       : rule<create<ast::AsmExpr>(
             kw<"asm"> +
-            option(flag<&ast::AsmExpr::isVolatile>(kw<"volatile">)) +
-            lit<"("> + assign<&ast::AsmExpr::code>(ref<Expr>) +
-            option(lit<":"> +
-                   many(append<&ast::AsmExpr::outputs>(
-                            ref<AsmOutputItem>) +
-                        lit<",">) +
-                   option(append<&ast::AsmExpr::outputs>(
-                       ref<AsmOutputItem>)) +
-                   option(lit<":"> +
-                          many(append<&ast::AsmExpr::inputs>(
-                                   ref<AsmInputItem>) +
-                               lit<",">) +
-                          option(append<&ast::AsmExpr::inputs>(
-                              ref<AsmInputItem>)) +
-                          option(lit<":"> +
-                                 assign<&ast::AsmExpr::clobbers>(
-                                     ref<Expr>)))) +
+            option(flag<&ast::AsmExpr::isVolatile>(kw<"volatile">)) + lit<"("> +
+            assign<&ast::AsmExpr::code>(ref<Expr>) +
+            option(
+                lit<":"> +
+                many(append<&ast::AsmExpr::outputs>(ref<AsmOutputItem>) +
+                     lit<",">) +
+                option(append<&ast::AsmExpr::outputs>(ref<AsmOutputItem>)) +
+                option(
+                    lit<":"> +
+                    many(append<&ast::AsmExpr::inputs>(ref<AsmInputItem>) +
+                         lit<",">) +
+                    option(append<&ast::AsmExpr::inputs>(ref<AsmInputItem>)) +
+                    option(lit<":"> +
+                           assign<&ast::AsmExpr::clobbers>(ref<Expr>)))) +
             lit<")">)> {};
 
   struct IfExprRule
@@ -444,19 +430,20 @@ struct Zig : cursiv::GrammarSpec {
       : rule<option(assign<&ast::Loop::label>(ref<ID>) + lit<":">) +
              LoopExprBody> {};
 
-  struct FieldInit
-      : rule<create<ast::FieldInit>(
-            lit<"."> + assign<&ast::FieldInit::name>(ref<ID>) + Assign +
-            assign<&ast::FieldInit::value>(ref<Expr>))> {};
+  struct FieldInit : rule<create<ast::FieldInit>(
+                         lit<"."> + assign<&ast::FieldInit::name>(ref<ID>) +
+                         Assign + assign<&ast::FieldInit::value>(ref<Expr>))> {
+  };
 
   struct InitList
       : rule<lit<"{"> +
              option((append<&ast::InitList::fields>(ref<FieldInit>) +
-                     many(lit<","> + append<&ast::InitList::fields>(
-                                          ref<FieldInit>)) +
+                     many(lit<","> +
+                          append<&ast::InitList::fields>(ref<FieldInit>)) +
                      option(lit<",">))  //
-                    | (some(append<&ast::InitList::values>(ref<Expr>), lit<",">) +
-                       option(lit<",">))) +
+                    |
+                    (some(append<&ast::InitList::values>(ref<Expr>), lit<",">) +
+                     option(lit<",">))) +
              lit<"}">> {};
 
   struct CurlySuffixExpr
@@ -466,12 +453,11 @@ struct Zig : cursiv::GrammarSpec {
              | ref<PrefixTypeExpr>> {};
 
   struct PrimaryExpr
-      : rule<ref<AsmExpr>  //
+      : rule<ref<AsmExpr>       //
              | ref<IfExprRule>  //
              | create<ast::BreakExpr>(
                    kw<"break"> +
-                   option(lit<":"> +
-                          assign<&ast::BreakExpr::label>(ref<ID>)) +
+                   option(lit<":"> + assign<&ast::BreakExpr::label>(ref<ID>)) +
                    option(assign<&ast::BreakExpr::value>(ref<Expr>)))  //
              | create<ast::ComptimeExpr>(
                    kw<"comptime"> +
@@ -479,14 +465,14 @@ struct Zig : cursiv::GrammarSpec {
              | create<ast::NosuspendExpr>(
                    kw<"nosuspend"> +
                    assign<&ast::NosuspendExpr::value>(ref<Expr>))  //
-             | create<ast::ContinueExpr>(
-                   kw<"continue"> +
-                   option(lit<":"> +
-                          assign<&ast::ContinueExpr::label>(ref<ID>)) +
-                   option(assign<&ast::ContinueExpr::value>(ref<Expr>)))  //
-             | create<ast::ResumeExpr>(
-                   kw<"resume"> +
-                   assign<&ast::ResumeExpr::value>(ref<Expr>))  //
+             |
+             create<ast::ContinueExpr>(
+                 kw<"continue"> +
+                 option(lit<":"> + assign<&ast::ContinueExpr::label>(ref<ID>)) +
+                 option(assign<&ast::ContinueExpr::value>(ref<Expr>)))  //
+             |
+             create<ast::ResumeExpr>(
+                 kw<"resume"> + assign<&ast::ResumeExpr::value>(ref<Expr>))  //
              | create<ast::ReturnExpr>(
                    kw<"return"> +
                    option(assign<&ast::ReturnExpr::value>(ref<Expr>)))  //
@@ -505,36 +491,40 @@ struct Zig : cursiv::GrammarSpec {
   struct ErrorSetDecl
       : rule<create<ast::ErrorSetDecl>(
             kw<"error"> + lit<"{"> +
-            many(append<&ast::ErrorSetDecl::errors>(
-                     ref<IdentifierListItem>) +
+            many(append<&ast::ErrorSetDecl::errors>(ref<IdentifierListItem>) +
                  lit<",">) +
-            option(append<&ast::ErrorSetDecl::errors>(
-                ref<IdentifierListItem>)) +
+            option(
+                append<&ast::ErrorSetDecl::errors>(ref<IdentifierListItem>)) +
             lit<"}">)> {};
 
   struct NamedContainerMembers;
   static constexpr auto StructKind =
       (assign<&ast::ContainerDecl::kind>(kw<"struct">) +
-       option(lit<"("> + assign<&ast::ContainerDecl::arg>(ref<Expr>) + lit<")">)) |
+       option(lit<"("> + assign<&ast::ContainerDecl::arg>(ref<Expr>) +
+              lit<")">)) |
       assign<&ast::ContainerDecl::kind>(kw<"opaque">);
   static constexpr auto NamedKind =
       (assign<&ast::ContainerDecl::kind>(kw<"enum">) +
-       option(lit<"("> + assign<&ast::ContainerDecl::arg>(ref<Expr>) + lit<")">)) |
+       option(lit<"("> + assign<&ast::ContainerDecl::arg>(ref<Expr>) +
+              lit<")">)) |
       (assign<&ast::ContainerDecl::kind>(kw<"union">) +
        option(lit<"("> +
               ((flag<&ast::ContainerDecl::unionEnumTag>(kw<"enum">) +
                 option(lit<"("> +
                        assign<&ast::ContainerDecl::unionEnumArg>(ref<Expr>) +
                        lit<")">)) |
-               assign<&ast::ContainerDecl::arg>(ref<Expr>)) + lit<")">));
+               assign<&ast::ContainerDecl::arg>(ref<Expr>)) +
+              lit<")">));
   struct ContainerDecl
       : rule<create<ast::ContainerDecl>(
-            option(assign<&ast::ContainerDecl::extPacked>(
-                kw<"extern"> | kw<"packed">)) +
+            option(assign<&ast::ContainerDecl::extPacked>(kw<"extern"> |
+                                                          kw<"packed">)) +
             ((StructKind + lit<"{"> +
-              assign<&ast::ContainerDecl::body>(ref<ContainerMembers>) + lit<"}">) |
+              assign<&ast::ContainerDecl::body>(ref<ContainerMembers>) +
+              lit<"}">) |
              (NamedKind + lit<"{"> +
-              assign<&ast::ContainerDecl::body>(ref<NamedContainerMembers>) + lit<"}">)))> {};
+              assign<&ast::ContainerDecl::body>(ref<NamedContainerMembers>) +
+              lit<"}">)))> {};
 
   struct GroupedExpr
       : rule<create<ast::GroupedExpr>(
@@ -579,23 +569,18 @@ struct Zig : cursiv::GrammarSpec {
 
   struct FnProto
       : rule<create<ast::FnProto>(
-            kw<"fn"> + option(assign<&ast::FnProto::name>(ref<ID>)) +
-            lit<"("> +
-            many(append<&ast::FnProto::params>(ref<ParamDecl>) +
-                 lit<",">) +
-            option(append<&ast::FnProto::params>(ref<ParamDecl>)) +
-            lit<")"> +
+            kw<"fn"> + option(assign<&ast::FnProto::name>(ref<ID>)) + lit<"("> +
+            many(append<&ast::FnProto::params>(ref<ParamDecl>) + lit<",">) +
+            option(append<&ast::FnProto::params>(ref<ParamDecl>)) + lit<")"> +
             option(kw<"align"> + lit<"("> +
                    assign<&ast::FnProto::alignExpr>(ref<Expr>) + lit<")">) +
             option(kw<"addrspace"> + lit<"("> +
-                   assign<&ast::FnProto::addrSpaceExpr>(ref<Expr>) +
-                   lit<")">) +
+                   assign<&ast::FnProto::addrSpaceExpr>(ref<Expr>) + lit<")">) +
             option(kw<"linksection"> + lit<"("> +
                    assign<&ast::FnProto::linkSectionExpr>(ref<Expr>) +
                    lit<")">) +
             option(kw<"callconv"> + lit<"("> +
-                   assign<&ast::FnProto::callConvExpr>(ref<Expr>) +
-                   lit<")">) +
+                   assign<&ast::FnProto::callConvExpr>(ref<Expr>) + lit<")">) +
             option(flag<&ast::FnProto::errorUnion>(lit<"!">)) +
             assign<&ast::FnProto::returnType>(ref<TypeExpr>))> {};
 
@@ -613,34 +598,31 @@ struct Zig : cursiv::GrammarSpec {
 
   struct PrimaryTypeExpr
       : rule<create<ast::BuiltinCall>(
-                 assign<&ast::BuiltinCall::name>(ref<BUILTINIDENT>) +
-                 lit<"("> +
-                 many(append<&ast::BuiltinCall::args>(ref<Expr>) +
-                      lit<",">) +
+                 assign<&ast::BuiltinCall::name>(ref<BUILTINIDENT>) + lit<"("> +
+                 many(append<&ast::BuiltinCall::args>(ref<Expr>) + lit<",">) +
                  option(append<&ast::BuiltinCall::args>(ref<Expr>)) +
                  lit<")">)  //
              | create<ast::CharLiteral>(
                    assign<&ast::CharLiteral::text>(ref<CHARLITERAL>))  //
-             | ref<ContainerDecl>                                     //
+             | ref<ContainerDecl>                                      //
              | create<ast::EnumLiteral>(
                    lit<"."> + assign<&ast::EnumLiteral::name>(ref<ID>))  //
-             | (lit<"."> + ref<InitList>)                               //
-             | ref<ErrorSetDecl>                                        //
-             | ref<FnProto>                                         //
-             | ref<GroupedExpr>                                 //
-             | ref<LabeledTypeExpr>                                 //
+             | (lit<"."> + ref<InitList>)                                //
+             | ref<ErrorSetDecl>                                         //
+             | ref<FnProto>                                              //
+             | ref<GroupedExpr>                                          //
+             | ref<LabeledTypeExpr>                                      //
              | create<ast::Identifier>(
                    assign<&ast::Identifier::name>(ref<ID>))  //
              | create<ast::NumberLiteral>(
                    assign<&ast::NumberLiteral::text>(ref<NUMBER>))  //
              | create<ast::ErrorValue>(
                    kw<"error"> + lit<"."> +
-                   assign<&ast::ErrorValue::name>(ref<ID>))  //
-             | create<ast::AnyframeLit>(kw<"anyframe">)  //
+                   assign<&ast::ErrorValue::name>(ref<ID>))    //
+             | create<ast::AnyframeLit>(kw<"anyframe">)        //
              | create<ast::UnreachableLit>(kw<"unreachable">)  //
              | create<ast::StringLiteral>(
-                   assign<&ast::StringLiteral::text>(
-                       ref<STRINGLITERAL>))> {};
+                   assign<&ast::StringLiteral::text>(ref<STRINGLITERAL>))> {};
 
   // A suffix binds to the operand before it: the expression never ends
   // before one (`..` and `...` still end it), which would hand the suffix to
@@ -648,30 +630,26 @@ struct Zig : cursiv::GrammarSpec {
   struct SuffixExpr
       : rule<ref<PrimaryTypeExpr> +
              many(nest<ast::SliceExpr, &ast::SliceExpr::object>(
-                      lit<"["> +
-                      assign<&ast::SliceExpr::start>(ref<Expr>) +
+                      lit<"["> + assign<&ast::SliceExpr::start>(ref<Expr>) +
                       lit<".."> +
                       option(assign<&ast::SliceExpr::end>(ref<Expr>)) +
                       option(lit<":"> +
                              assign<&ast::SliceExpr::sentinel>(ref<Expr>)) +
                       lit<"]">)  //
                   | nest<ast::IndexExpr, &ast::IndexExpr::object>(
-                        lit<"["> +
-                        assign<&ast::IndexExpr::index>(ref<Expr>) +
+                        lit<"["> + assign<&ast::IndexExpr::index>(ref<Expr>) +
                         lit<"]">)  //
                   | nest<ast::MemberExpr, &ast::MemberExpr::object>(
-                        lit<"."> +
-                        assign<&ast::MemberExpr::field>(ref<ID>))  //
-                  | nest<ast::DerefExpr, &ast::DerefExpr::object>(
-                        lit<".*">)  //
+                        lit<"."> + assign<&ast::MemberExpr::field>(ref<ID>))  //
+                  | nest<ast::DerefExpr, &ast::DerefExpr::object>(lit<".*">)  //
                   | nest<ast::OptionalUnwrapExpr,
                          &ast::OptionalUnwrapExpr::object>(lit<".?">)  //
-                  | nest<ast::CallExpr, &ast::CallExpr::callee>(
-                        lit<"("> +
-                        many(append<&ast::CallExpr::args>(ref<Expr>) +
-                             lit<",">) +
-                        option(append<&ast::CallExpr::args>(ref<Expr>)) +
-                        lit<")">)) +
+                  |
+                  nest<ast::CallExpr, &ast::CallExpr::callee>(
+                      lit<"("> +
+                      many(append<&ast::CallExpr::args>(ref<Expr>) + lit<",">) +
+                      option(append<&ast::CallExpr::args>(ref<Expr>)) +
+                      lit<")">)) +
              !(cr<"(["> | lit<".", !cr<".">>)> {};
 
   struct ErrorUnionExpr
@@ -684,65 +662,57 @@ struct Zig : cursiv::GrammarSpec {
   // Shared by slice and many-ptr type modifiers: plain align, no bit range
   // (only a pointer type's align takes a bit range).
   struct TypeModifier
-      : rule<create<ast::TypeModifier>(
-            assign<&ast::TypeModifier::kind>(kw<"const"> | kw<"volatile"> |
-                                             kw<"allowzero">))  //
-            | create<ast::TypeModifier>(
-                  assign<&ast::TypeModifier::kind>(kw<"addrspace">) +
-                  lit<"("> + assign<&ast::TypeModifier::arg>(ref<Expr>) +
-                  lit<")">)  //
-            | create<ast::TypeModifier>(
-                  assign<&ast::TypeModifier::kind>(kw<"align">) + lit<"("> +
-                  assign<&ast::TypeModifier::arg>(ref<Expr>) +
-                  lit<")">)> {};
+      : rule<create<ast::TypeModifier>(assign<&ast::TypeModifier::kind>(
+                 kw<"const"> | kw<"volatile"> | kw<"allowzero">))  //
+             |
+             create<ast::TypeModifier>(
+                 assign<&ast::TypeModifier::kind>(kw<"addrspace">) + lit<"("> +
+                 assign<&ast::TypeModifier::arg>(ref<Expr>) + lit<")">)  //
+             | create<ast::TypeModifier>(
+                   assign<&ast::TypeModifier::kind>(kw<"align">) + lit<"("> +
+                   assign<&ast::TypeModifier::arg>(ref<Expr>) + lit<")">)> {};
 
   struct PtrTypeModifier
       : rule<ref<TypeModifier>  //
              | create<ast::TypeModifier>(
                    assign<&ast::TypeModifier::kind>(kw<"align">) + lit<"("> +
                    assign<&ast::TypeModifier::arg>(ref<Expr>) + lit<":"> +
-                   assign<&ast::TypeModifier::bitStart>(ref<Expr>) +
-                   lit<":"> +
-                   assign<&ast::TypeModifier::bitEnd>(ref<Expr>) +
-                   lit<")">)> {};
+                   assign<&ast::TypeModifier::bitStart>(ref<Expr>) + lit<":"> +
+                   assign<&ast::TypeModifier::bitEnd>(ref<Expr>) + lit<")">)> {
+  };
 
   struct PrefixTypeExpr
       : rule<create<ast::OptionalType>(
-                 lit<"?"> +
-                 assign<&ast::OptionalType::base>(ref<TypeExpr>))  //
+                 lit<"?"> + assign<&ast::OptionalType::base>(ref<TypeExpr>))  //
              | create<ast::AnyframeType>(
                    kw<"anyframe"> + lit<"->"> +
                    assign<&ast::AnyframeType::base>(ref<TypeExpr>))  //
-             | create<ast::ManyPtrType>(
-                   lit<"["> + lit<"*"> +
-                   option(flag<&ast::ManyPtrType::sentinelC>(
-                              lit<"c">)  //
-                          | (lit<":"> +
-                             assign<&ast::ManyPtrType::sentinel>(
-                                 ref<Expr>))) +
-                   lit<"]"> +
-                   many(append<&ast::ManyPtrType::modifiers>(
-                       ref<TypeModifier>)) +
-                   assign<&ast::ManyPtrType::base>(ref<TypeExpr>))  //
+             |
+             create<ast::ManyPtrType>(
+                 lit<"["> + lit<"*"> +
+                 option(flag<&ast::ManyPtrType::sentinelC>(lit<"c">)  //
+                        | (lit<":"> +
+                           assign<&ast::ManyPtrType::sentinel>(ref<Expr>))) +
+                 lit<"]"> +
+                 many(append<&ast::ManyPtrType::modifiers>(ref<TypeModifier>)) +
+                 assign<&ast::ManyPtrType::base>(ref<TypeExpr>))  //
              | create<ast::SliceType>(
                    lit<"["> +
                    option(lit<":"> +
                           assign<&ast::SliceType::sentinel>(ref<Expr>)) +
                    lit<"]"> +
-                   many(append<&ast::SliceType::modifiers>(
-                       ref<TypeModifier>)) +
+                   many(append<&ast::SliceType::modifiers>(ref<TypeModifier>)) +
                    assign<&ast::SliceType::base>(ref<TypeExpr>))  //
              | create<ast::ArrayType>(
                    lit<"["> + assign<&ast::ArrayType::size>(ref<Expr>) +
                    option(lit<":"> +
                           assign<&ast::ArrayType::sentinel>(ref<Expr>)) +
-                   lit<"]"> +
-                   assign<&ast::ArrayType::base>(ref<TypeExpr>))  //
-             | create<ast::PtrType>(
-                   lit<"*"> +
-                   many(append<&ast::PtrType::modifiers>(
-                       ref<PtrTypeModifier>)) +
-                   assign<&ast::PtrType::base>(ref<TypeExpr>))  //
+                   lit<"]"> + assign<&ast::ArrayType::base>(ref<TypeExpr>))  //
+             |
+             create<ast::PtrType>(
+                 lit<"*"> +
+                 many(append<&ast::PtrType::modifiers>(ref<PtrTypeModifier>)) +
+                 assign<&ast::PtrType::base>(ref<TypeExpr>))  //
              | ref<ErrorUnionExpr>> {};
 
   // The forms whose last operand is a type an expression form would read
@@ -758,36 +728,32 @@ struct Zig : cursiv::GrammarSpec {
   struct TestDecl
       : rule<create<ast::TestDecl>(
             kw<"test"> +
-            option(assign<&ast::TestDecl::name>(ref<STRINGLITERAL> |
-                                                ref<ID>)) +
+            option(assign<&ast::TestDecl::name>(ref<STRINGLITERAL> | ref<ID>)) +
             assign<&ast::TestDecl::body>(ref<Block>))> {};
 
   struct ComptimeDecl
       : rule<create<ast::ComptimeDecl>(
-            kw<"comptime"> +
-            assign<&ast::ComptimeDecl::body>(ref<Block>))> {};
+            kw<"comptime"> + assign<&ast::ComptimeDecl::body>(ref<Block>))> {};
 
   struct VarDeclProto
       : rule<(flag<&ast::VarDeclProto::isConst>(kw<"const">) |
-              kw<"var">) +
-            assign<&ast::VarDeclProto::name>(ref<ID>) +
-            option(lit<":"> +
-                   assign<&ast::VarDeclProto::type>(ref<TypeExpr>)) +
-            option(kw<"align"> + lit<"("> +
-                   assign<&ast::VarDeclProto::alignExpr>(ref<Expr>) +
-                   lit<")">) +
-            option(kw<"addrspace"> + lit<"("> +
-                   assign<&ast::VarDeclProto::addrSpaceExpr>(ref<Expr>) +
-                   lit<")">) +
-            option(kw<"linksection"> + lit<"("> +
-                   assign<&ast::VarDeclProto::linkSectionExpr>(ref<Expr>) +
-                   lit<")">)> {};
+              kw<"var">)+assign<&ast::VarDeclProto::name>(ref<ID>) +
+             option(lit<":"> +
+                    assign<&ast::VarDeclProto::type>(ref<TypeExpr>)) +
+             option(kw<"align"> + lit<"("> +
+                    assign<&ast::VarDeclProto::alignExpr>(ref<Expr>) +
+                    lit<")">) +
+             option(kw<"addrspace"> + lit<"("> +
+                    assign<&ast::VarDeclProto::addrSpaceExpr>(ref<Expr>) +
+                    lit<")">) +
+             option(kw<"linksection"> + lit<"("> +
+                    assign<&ast::VarDeclProto::linkSectionExpr>(ref<Expr>) +
+                    lit<")">)> {};
 
   struct GlobalVarDecl
       : rule<create<ast::GlobalVarDecl>(
             assign<&ast::GlobalVarDecl::proto>(ref<VarDeclProto>) +
-            option(Assign +
-                   assign<&ast::GlobalVarDecl::value>(ref<Expr>)) +
+            option(Assign + assign<&ast::GlobalVarDecl::value>(ref<Expr>)) +
             lit<";">)> {};
 
   static constexpr auto DeclBody =
@@ -811,43 +777,45 @@ struct Zig : cursiv::GrammarSpec {
           assign<&ast::Decl::varDecl>(ref<GlobalVarDecl>));
 
   struct ContainerDeclaration
-      : rule<ref<TestDecl>     //
+      : rule<ref<TestDecl>        //
              | ref<ComptimeDecl>  //
              | (option(assign<&ast::Decl::docComment>(ref<DocComments>)) +
-                option(flag<&ast::Decl::pub>(kw<"pub">)) +
-                DeclBody)> {};
+                option(flag<&ast::Decl::pub>(kw<"pub">)) + DeclBody)> {};
 
   struct ContainerFieldRule
       : rule<create<ast::ContainerField>(
-            option(assign<&ast::ContainerField::docComment>(
-                ref<DocComments>)) +
-            option(flag<&ast::ContainerField::comptime>(
-                kw<"comptime">)) +
+            option(assign<&ast::ContainerField::docComment>(ref<DocComments>)) +
+            option(flag<&ast::ContainerField::comptime>(kw<"comptime">)) +
             option(assign<&ast::ContainerField::name>(ref<ID>) + lit<":">) +
             assign<&ast::ContainerField::type>(ref<TypeExpr>) +
             option(kw<"align"> + lit<"("> +
                    assign<&ast::ContainerField::alignExpr>(ref<Expr>) +
                    lit<")">) +
-            option(Assign +
-                   assign<&ast::ContainerField::value>(ref<Expr>)))> {};
+            option(Assign + assign<&ast::ContainerField::value>(ref<Expr>)))> {
+  };
 
   struct NamedContainerField
       : rule<create<ast::ContainerField>(
             option(assign<&ast::ContainerField::docComment>(ref<DocComments>)) +
             option(flag<&ast::ContainerField::comptime>(kw<"comptime">)) +
             assign<&ast::ContainerField::name>(ref<ID>) +
-            option(lit<":"> + assign<&ast::ContainerField::type>(ref<TypeExpr>)) +
+            option(lit<":"> +
+                   assign<&ast::ContainerField::type>(ref<TypeExpr>)) +
             option(kw<"align"> + lit<"("> +
-                   assign<&ast::ContainerField::alignExpr>(ref<Expr>) + lit<")">) +
-            option(Assign + assign<&ast::ContainerField::value>(ref<Expr>)))> {};
+                   assign<&ast::ContainerField::alignExpr>(ref<Expr>) +
+                   lit<")">) +
+            option(Assign + assign<&ast::ContainerField::value>(ref<Expr>)))> {
+  };
 
   template <class Field>
   struct Members
       : rule<create<ast::ContainerMembers>(
             option(assign<&ast::ContainerMembers::docComment>(
                 ref<ContainerDocComments>)) +
-            many(append<&ast::ContainerMembers::members>(ref<ContainerDeclaration>) |
-                 (append<&ast::ContainerMembers::members>(ref<Field>) + lit<",">)) +
+            many(append<&ast::ContainerMembers::members>(
+                     ref<ContainerDeclaration>) |
+                 (append<&ast::ContainerMembers::members>(ref<Field>) +
+                  lit<",">)) +
             option(append<&ast::ContainerMembers::members>(ref<Field>)))> {};
 
   struct ContainerMembers : Members<ContainerFieldRule> {};

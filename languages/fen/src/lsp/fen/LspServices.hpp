@@ -8,8 +8,7 @@
 
 namespace fen {
 
-struct FenSharedServices : FenSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct FenSharedServices : FenSharedCoreServices, cursiv::SharedLspServices {};
 
 struct FenServices final
     : cursiv::LspServicesFor<FenCoreServices, FenSharedServices> {

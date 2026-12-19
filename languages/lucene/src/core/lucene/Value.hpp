@@ -1,11 +1,12 @@
 #pragma once
-#include "lucene/ast.hpp"
 #include <charconv>
 #include <cmath>
 #include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
+
+#include "lucene/ast.hpp"
 namespace lucene {
 struct TextValue {
   std::string text;
@@ -14,22 +15,17 @@ struct TextValue {
 inline TextValue term_value(std::string_view raw) {
   TextValue result;
   auto hex = [](char c) -> int {
-    if (c >= '0' && c <= '9')
-      return c - '0';
-    if (c >= 'a' && c <= 'f')
-      return c - 'a' + 10;
-    if (c >= 'A' && c <= 'F')
-      return c - 'A' + 10;
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
     return -1;
   };
   auto unit = [&](std::size_t pos) -> std::optional<unsigned> {
-    if (pos + 4 > raw.size())
-      return {};
+    if (pos + 4 > raw.size()) return {};
     unsigned value = 0;
     for (std::size_t k = 0; k < 4; ++k) {
       const int digit = hex(raw[pos + k]);
-      if (digit < 0)
-        return {};
+      if (digit < 0) return {};
       value = value * 16 + digit;
     }
     return value;
@@ -79,52 +75,46 @@ inline TextValue term_value(std::string_view raw) {
         i += 6;
       }
     }
-    if (cp >= 0xd800 && cp <= 0xdfff)
-      cp = 0xfffd;
+    if (cp >= 0xd800 && cp <= 0xdfff) cp = 0xfffd;
     emit(cp);
   }
   return result;
 }
-inline TextValue quoted_value(const ast::QuotedTerm &n) {
+inline TextValue quoted_value(const ast::QuotedTerm& n) {
   if (n.raw.size() < 2 || n.raw.front() != '"' || n.raw.back() != '"')
     return {{}, "A quoted term requires its opening and closing quotes."};
   return term_value(n.raw.substr(1, n.raw.size() - 2));
 }
-inline TextValue bound_value(const ast::RangeBound &n) {
-  if (n.quoted && (n.raw.size() < 2 || n.raw.front() != '"' || n.raw.back() != '"'))
-    return {{}, "A quoted range bound requires its opening and closing quotes."};
+inline TextValue bound_value(const ast::RangeBound& n) {
+  if (n.quoted &&
+      (n.raw.size() < 2 || n.raw.front() != '"' || n.raw.back() != '"'))
+    return {{},
+            "A quoted range bound requires its opening and closing quotes."};
   return term_value(n.quoted ? n.raw.substr(1, n.raw.size() - 2) : n.raw);
 }
 inline std::optional<float> suffix_number(std::string_view raw) {
-  if (raw.empty())
-    return {};
-  if (raw.front() == '+')
-    raw.remove_prefix(1);
+  if (raw.empty()) return {};
+  if (raw.front() == '+') raw.remove_prefix(1);
   if (raw == "NaN" || raw == "-NaN")
     return std::numeric_limits<float>::quiet_NaN();
-  if (raw == "Infinity")
-    return std::numeric_limits<float>::infinity();
-  if (raw == "-Infinity")
-    return -std::numeric_limits<float>::infinity();
+  if (raw == "Infinity") return std::numeric_limits<float>::infinity();
+  if (raw == "-Infinity") return -std::numeric_limits<float>::infinity();
   if (!raw.empty() && (raw.back() == 'f' || raw.back() == 'F' ||
                        raw.back() == 'd' || raw.back() == 'D'))
     raw.remove_suffix(1);
   bool negative = !raw.empty() && raw.front() == '-';
   auto number = raw;
-  if (negative)
-    number.remove_prefix(1);
+  if (negative) number.remove_prefix(1);
   const bool hex = number.starts_with("0x") || number.starts_with("0X");
   if (hex) {
-    if (number.find_first_of("pP") == number.npos)
-      return {};
+    if (number.find_first_of("pP") == number.npos) return {};
     number.remove_prefix(2);
   }
   float value = 0;
   auto parsed = std::from_chars(
       number.data(), number.data() + number.size(), value,
       hex ? std::chars_format::hex : std::chars_format::general);
-  if (parsed.ptr != number.data() + number.size())
-    return {};
+  if (parsed.ptr != number.data() + number.size()) return {};
   if (parsed.ec == std::errc::result_out_of_range) {
     const auto e = number.find_first_of(hex ? "pP" : "eE");
     value = e != number.npos && e + 1 < number.size() && number[e + 1] == '-'
@@ -143,4 +133,4 @@ inline bool has_wildcard(std::string_view raw) {
   }
   return false;
 }
-} // namespace lucene
+}  // namespace lucene

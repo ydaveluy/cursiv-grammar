@@ -8,8 +8,7 @@
 
 namespace r {
 
-struct RSharedServices : RSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct RSharedServices : RSharedCoreServices, cursiv::SharedLspServices {};
 
 struct RServices final
     : cursiv::LspServicesFor<RCoreServices, RSharedServices> {

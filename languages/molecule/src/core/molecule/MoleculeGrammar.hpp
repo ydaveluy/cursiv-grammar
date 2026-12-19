@@ -48,32 +48,27 @@ struct Molecule : cursiv::GrammarSpec {
   struct Group;
   struct Ion;
 
-  static constexpr auto symbol =
-      ref<Element> | ref<Group> | ref<Ion>;
+  static constexpr auto symbol = ref<Element> | ref<Group> | ref<Ion>;
 
-  struct Structure
-      : rule<assign<&ast::Structure::symbol>(symbol) +
-             option(assign<&ast::Structure::count>(ref<COUNT>))> {};
+  struct Structure : rule<assign<&ast::Structure::symbol>(symbol) +
+                          option(assign<&ast::Structure::count>(ref<COUNT>))> {
+  };
 
   struct Group
-      : rule<lit<"("> +
-             some(append<&ast::Group::structures>(ref<Structure>)) +
+      : rule<lit<"("> + some(append<&ast::Group::structures>(ref<Structure>)) +
              lit<")">> {};
 
   struct Ion
-      : rule<lit<"["> +
-             some(append<&ast::Ion::structures>(ref<Structure>)) +
+      : rule<lit<"["> + some(append<&ast::Ion::structures>(ref<Structure>)) +
              lit<"]">> {};
 
   // A hydrate coefficient multiplies the whole component, including every
   // structure in H2O, rather than only its first element H2.
-  struct Part
-      : rule<option(assign<&ast::Part::multiplier>(ref<COUNT>)) +
-             some(append<&ast::Part::structures>(ref<Structure>))> {};
+  struct Part : rule<option(assign<&ast::Part::multiplier>(ref<COUNT>)) +
+                     some(append<&ast::Part::structures>(ref<Structure>))> {};
 
   struct MoleculeRule
-      : rule<some(append<&ast::Molecule::parts>(ref<Part>), lit<"·">)> {
-  };
+      : rule<some(append<&ast::Molecule::parts>(ref<Part>), lit<"·">)> {};
 
   using entry = MoleculeRule;
   using ignored = WS;

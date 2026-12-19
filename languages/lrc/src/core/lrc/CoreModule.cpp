@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "lrc/CoreServices.hpp"
-#include "lrc/validation/LrcValidator.hpp"
 #include "lrc/generated/Lrc/Module.hpp"
+#include "lrc/validation/LrcValidator.hpp"
 
 namespace lrc {
 

@@ -11,11 +11,11 @@
 #include <string>
 #include <vector>
 
+#include "action/ast.hpp"
+#include "action/generated/Action/Module.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "action/ast.hpp"
-#include "action/generated/Action/Module.hpp"
 
 namespace {
 
@@ -44,7 +44,7 @@ int main() {
   std::vector<fs::path> docs;
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
     for (const fs::directory_entry& entry :
-        fs::recursive_directory_iterator(dir))
+         fs::recursive_directory_iterator(dir))
       if (entry.is_regular_file() && entry.path().extension() == ".act")
         docs.push_back(entry.path());
   if (docs.empty()) return fail("no example documents found");
@@ -53,9 +53,8 @@ int main() {
   fs::path hello_doc;
   for (const fs::path& doc : docs) {
     const std::string text = read_file(doc);
-    const cursiv::ParseResult result = engine().parse(text);
-    if (!result.accepted)
-      return fail(doc.string() + ": the parse was refused");
+    const cursiv::ParseResult result = engine().parse(text, cursiv::kNoCancel);
+    if (!result.accepted) return fail(doc.string() + ": the parse was refused");
     if (result.cst().recovered())
       return fail(doc.string() + ": the parse needed repair");
     if (!result.diagnostics.empty())
@@ -77,7 +76,7 @@ int main() {
   // type right, so only reading the fields back catches it.
   {
     const std::string text = read_file(primes_doc);
-    const cursiv::ParseResult result = engine().parse(text);
+    const cursiv::ParseResult result = engine().parse(text, cursiv::kNoCancel);
     const auto& file = *static_cast<const action::ast::File*>(result.value);
     if (file.modules.size() != 1) return fail("primes.act: wrong module count");
     const action::ast::ProgModule& module = *file.modules[0];
@@ -96,15 +95,14 @@ int main() {
     const auto& proc =
         *static_cast<const action::ast::ProcRoutine*>(module.routines[0]);
     if (proc.name != "Primes") return fail("primes.act: wrong PROC name");
-    if (proc.body.empty())
-      return fail("primes.act: the PROC body is empty");
+    if (proc.body.empty()) return fail("primes.act: the PROC body is empty");
   }
 
   // ...and from example1.act, that a routine call and its string argument
   // survive.
   {
     const std::string text = read_file(hello_doc);
-    const cursiv::ParseResult result = engine().parse(text);
+    const cursiv::ParseResult result = engine().parse(text, cursiv::kNoCancel);
     const auto& file = *static_cast<const action::ast::File*>(result.value);
     const action::ast::ProgModule& module = *file.modules[0];
     const auto& proc =
@@ -119,7 +117,8 @@ int main() {
     if (call.name != "PrintE" || call.args.size() != 1 ||
         call.args[0]->type != &cursiv::kAstTypeTag<action::ast::StrLiteral>)
       return fail("example1.act: wrong PrintE call");
-    const auto& arg = *static_cast<const action::ast::StrLiteral*>(call.args[0]);
+    const auto& arg =
+        *static_cast<const action::ast::StrLiteral*>(call.args[0]);
     if (arg.text != "Hello World")
       return fail("example1.act: the string argument was not read back");
   }
@@ -134,7 +133,7 @@ int main() {
       static std::vector<std::unique_ptr<std::string>> kept;
       kept.push_back(std::make_unique<std::string>(
           "PROC T()\n   BYTE a, b, c, d\n   " + stmt + "\nRETURN\n"));
-      return engine().parse(*kept.back());
+      return engine().parse(*kept.back(), cursiv::kNoCancel);
     };
     const auto first_stmt =
         [](const cursiv::ParseResult& result) -> const action::ast::Stmt* {
@@ -157,9 +156,11 @@ int main() {
         return nullptr;
       return static_cast<const action::ast::AssignStmt*>(stmt)->value;
     };
-    const auto is_binary = [](const action::ast::Expr* e, action::ast::ArithOp op)
-        -> const action::ast::BinaryExpr* {
-      if (e == nullptr || e->type != &cursiv::kAstTypeTag<action::ast::BinaryExpr>)
+    const auto is_binary =
+        [](const action::ast::Expr* e,
+           action::ast::ArithOp op) -> const action::ast::BinaryExpr* {
+      if (e == nullptr ||
+          e->type != &cursiv::kAstTypeTag<action::ast::BinaryExpr>)
         return nullptr;
       const auto* const b = static_cast<const action::ast::BinaryExpr*>(e);
       return b->op == op ? b : nullptr;
@@ -168,8 +169,8 @@ int main() {
     // ACTION! reference manual IV.3.2 and IV.4.1.2: apostrophe-prefixed
     // character constants and arithmetic bitwise operators are native.
     {
-      const auto* character = cursiv::ast_cast<action::ast::NumberLiteral>(
-          as_assign_value("'v"));
+      const auto* character =
+          cursiv::ast_cast<action::ast::NumberLiteral>(as_assign_value("'v"));
       if (!character || character->text != "'v")
         return fail("native character constant was lost");
       for (const char* text : {"b & c", "b AND c"})
@@ -178,18 +179,20 @@ int main() {
       for (const char* text : {"b % c", "b OR c"})
         if (!is_binary(as_assign_value(text), action::ast::ArithOp::bor))
           return fail("native arithmetic bitwise OR was lost");
-      const auto* outer = is_binary(as_assign_value("b % c & d"),
-                                    action::ast::ArithOp::bor);
+      const auto* outer =
+          is_binary(as_assign_value("b % c & d"), action::ast::ArithOp::bor);
       if (!outer || !is_binary(outer->right, action::ast::ArithOp::band))
         return fail("native bitwise precedence was lost");
       const auto quoted = parse_proc("PrintE(\"a \"\"quoted\"\" string\")");
       if (!quoted.accepted || quoted.cst().recovered() ||
           !quoted.diagnostics.empty())
         return fail("native doubled quote did not parse");
-      const auto* call = cursiv::ast_cast<action::ast::RoutineCallStmt>(
-          first_stmt(quoted));
-      const auto* value = call && call->args.size() == 1
-          ? cursiv::ast_cast<action::ast::StrLiteral>(call->args[0]) : nullptr;
+      const auto* call =
+          cursiv::ast_cast<action::ast::RoutineCallStmt>(first_stmt(quoted));
+      const auto* value =
+          call && call->args.size() == 1
+              ? cursiv::ast_cast<action::ast::StrLiteral>(call->args[0])
+              : nullptr;
       if (!value || value->text != "a \"quoted\" string")
         return fail("native doubled quote decoded incorrectly");
     }

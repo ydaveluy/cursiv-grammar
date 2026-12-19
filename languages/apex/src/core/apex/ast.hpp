@@ -65,7 +65,7 @@ struct TypeArgType : cursiv::Extends<TypeArg> {
 
 struct WildcardTypeArg : cursiv::Extends<TypeArg> {
   boolean superBound;  // true: `? super T`; false: `? extends T`
-  TypeRef* bound;       // null: unbounded `?`
+  TypeRef* bound;      // null: unbounded `?`
 };
 
 struct TypeParam : cursiv::Extends<cursiv::AstNode> {

@@ -9,7 +9,7 @@
 namespace yara {
 
 struct YaraSharedServices : YaraSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct YaraServices final
     : cursiv::LspServicesFor<YaraCoreServices, YaraSharedServices> {

@@ -9,11 +9,11 @@
 #include <string>
 #include <vector>
 
+#include "asl/CoreServices.hpp"
+#include "asl/ast.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "asl/CoreServices.hpp"
-#include "asl/ast.hpp"
 
 namespace {
 
@@ -37,8 +37,9 @@ const T* as(const cursiv::AstNode* node) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      asl::AslCoreServices, asl::AslSharedCoreServices, asl::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<asl::AslCoreServices, asl::AslSharedCoreServices,
+                             asl::install_core_module>();
 
   const std::filesystem::path example_dir = CURSIV_EXAMPLE_DIR;
   std::vector<std::filesystem::path> files;
@@ -53,25 +54,29 @@ int main() {
     // tree: its string_views point into the text, and its nodes live in
     // the arena the ParseResult owns.
     const std::string text = read_file(path);
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(path.string() + ": the document does not parse");
     if (!result.diagnostics.empty())
       return fail(path.string() + ": the document carries diagnostics");
 
     const auto* model = as<asl::ast::Model>(result.value);
-    if (model == nullptr) return fail(path.string() + ": the parse built no model");
+    if (model == nullptr)
+      return fail(path.string() + ": the parse built no model");
     if (model->statements.empty())
       return fail(path.string() + ": the model holds no statement");
   }
 
   // Re-parsed on its own, kept alive for the rest of main: a converter that
   // silently yields the wrong value passes every check above.
-  const std::string assignments_text = read_file(example_dir / "assignments.asl");
+  const std::string assignments_text =
+      read_file(example_dir / "assignments.asl");
   const cursiv::ParseResult assignments_result =
-      language.language.parser->parse(assignments_text);
+      language.language.parser->parse(assignments_text, cursiv::kNoCancel);
   const auto* assignments_model = as<asl::ast::Model>(assignments_result.value);
-  if (assignments_model == nullptr) return fail("assignments.asl was not found");
+  if (assignments_model == nullptr)
+    return fail("assignments.asl was not found");
 
   // Read a few real values back: a converter that silently yields the
   // wrong value passes every structural check above.
@@ -90,13 +95,16 @@ int main() {
     return fail("assignments.asl[0]: value is not the integer 5");
 
   const auto* a4 = as<asl::ast::Assignment>(stmts[4]);
-  const auto* a4_value = a4 != nullptr ? as<asl::ast::IntegerConstant>(a4->value) : nullptr;
+  const auto* a4_value =
+      a4 != nullptr ? as<asl::ast::IntegerConstant>(a4->value) : nullptr;
   if (a4_value == nullptr || a4_value->value != -100)
     return fail("assignments.asl[4]: value is not the integer -100");
 
   const auto* a6 = as<asl::ast::Assignment>(stmts[6]);
-  const auto* a6_target = a6 != nullptr ? as<asl::ast::ObjectAttribute>(a6->target) : nullptr;
-  const auto* a6_value = a6 != nullptr ? as<asl::ast::RealConstant>(a6->value) : nullptr;
+  const auto* a6_target =
+      a6 != nullptr ? as<asl::ast::ObjectAttribute>(a6->target) : nullptr;
+  const auto* a6_value =
+      a6 != nullptr ? as<asl::ast::RealConstant>(a6->value) : nullptr;
   if (a6_target == nullptr || a6_target->base != "variable4" ||
       a6_target->attribute != "Real_attribute")
     return fail("assignments.asl[6]: target is not variable4.Real_attribute");
@@ -104,12 +112,14 @@ int main() {
     return fail("assignments.asl[6]: value is not the real 1.23");
 
   const auto* a7 = as<asl::ast::Assignment>(stmts[7]);
-  const auto* a7_value = a7 != nullptr ? as<asl::ast::BooleanConstant>(a7->value) : nullptr;
+  const auto* a7_value =
+      a7 != nullptr ? as<asl::ast::BooleanConstant>(a7->value) : nullptr;
   if (a7_value == nullptr || a7_value->value != true)
     return fail("assignments.asl[7]: value is not the boolean TRUE");
 
   const auto* a14 = as<asl::ast::Assignment>(stmts[14]);
-  const auto* a14_value = a14 != nullptr ? as<asl::ast::TextConstant>(a14->value) : nullptr;
+  const auto* a14_value =
+      a14 != nullptr ? as<asl::ast::TextConstant>(a14->value) : nullptr;
   if (a14_value == nullptr || a14_value->value != "Hello")
     return fail("assignments.asl[14]: value is not the text \"Hello\"");
 

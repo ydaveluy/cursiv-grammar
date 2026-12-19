@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "matlab/CoreServices.hpp"
-#include "matlab/validation/MatlabValidator.hpp"
 #include "matlab/generated/Matlab/Module.hpp"
+#include "matlab/validation/MatlabValidator.hpp"
 
 namespace matlab {
 

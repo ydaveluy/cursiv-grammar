@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "istc/CoreServices.hpp"
-#include "istc/validation/IstcValidator.hpp"
 #include "istc/generated/Istc/Module.hpp"
+#include "istc/validation/IstcValidator.hpp"
 
 namespace istc {
 

@@ -124,7 +124,12 @@ struct SimpleType : cursiv::Extends<TypeSpec> {
   SimpleTypeKind kind{};
 };
 
-enum class ContainerTypeKind : std::uint8_t { sequence, array, atomic_array, mutex };
+enum class ContainerTypeKind : std::uint8_t {
+  sequence,
+  array,
+  atomic_array,
+  mutex
+};
 
 struct ContainerType : cursiv::Extends<TypeSpec> {
   ContainerTypeKind kind{};
@@ -145,7 +150,12 @@ struct FieldedType : cursiv::Extends<TypeSpec> {
   vector<FieldSpec*> fields;
 };
 
-enum class RoutineTypeKind : std::uint8_t { proctype, itertype, creatortype, handlertype };
+enum class RoutineTypeKind : std::uint8_t {
+  proctype,
+  itertype,
+  creatortype,
+  handlertype
+};
 
 // `params` is parenthesized here, matching a routine's own `args`, to
 // delimit the parameter list unambiguously.

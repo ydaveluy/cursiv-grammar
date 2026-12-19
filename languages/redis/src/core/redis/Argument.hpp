@@ -1,16 +1,16 @@
 #pragma once
-#include "redis/ast.hpp"
 #include <string>
+
+#include "redis/ast.hpp"
 namespace redis {
 struct ArgumentValue {
   std::string text;
   bool closed = true;
 };
-inline ArgumentValue argument_value(const ast::Argument &argument) {
+inline ArgumentValue argument_value(const ast::Argument& argument) {
   const auto raw = argument.raw;
   const auto open = raw.find_first_of("\"'");
-  if (open == raw.npos)
-    return {std::string(raw), true};
+  if (open == raw.npos) return {std::string(raw), true};
   ArgumentValue result{std::string(raw.substr(0, open)), false};
   const auto hex = [](char c) {
     return c >= '0' && c <= '9'   ? c - '0'
@@ -37,23 +37,23 @@ inline ArgumentValue argument_value(const ast::Argument &argument) {
           i += 2;
         } else
           switch (c) {
-          case 'n':
-            c = '\n';
-            break;
-          case 'r':
-            c = '\r';
-            break;
-          case 't':
-            c = '\t';
-            break;
-          case 'b':
-            c = '\b';
-            break;
-          case 'a':
-            c = '\a';
-            break;
-          default:
-            break;
+            case 'n':
+              c = '\n';
+              break;
+            case 'r':
+              c = '\r';
+              break;
+            case 't':
+              c = '\t';
+              break;
+            case 'b':
+              c = '\b';
+              break;
+            case 'a':
+              c = '\a';
+              break;
+            default:
+              break;
           }
       }
     }
@@ -61,4 +61,4 @@ inline ArgumentValue argument_value(const ast::Argument &argument) {
   }
   return result;
 }
-} // namespace redis
+}  // namespace redis

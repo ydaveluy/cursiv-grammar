@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "stacktrace/CoreServices.hpp"
-#include "stacktrace/validation/StacktraceValidator.hpp"
 #include "stacktrace/generated/Stacktrace/Module.hpp"
+#include "stacktrace/validation/StacktraceValidator.hpp"
 
 namespace stacktrace {
 

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "tinybasic/CoreServices.hpp"
-#include "tinybasic/validation/TinybasicValidator.hpp"
 #include "tinybasic/generated/Tinybasic/Module.hpp"
+#include "tinybasic/validation/TinybasicValidator.hpp"
 
 namespace tinybasic {
 

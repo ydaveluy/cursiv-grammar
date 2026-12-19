@@ -9,7 +9,7 @@
 namespace pascal {
 
 struct PascalSharedServices : PascalSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct PascalServices final
     : cursiv::LspServicesFor<PascalCoreServices, PascalSharedServices> {

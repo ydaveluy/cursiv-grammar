@@ -9,7 +9,7 @@
 namespace robotwars {
 
 struct RobotwarsSharedServices : RobotwarsSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                 cursiv::SharedLspServices {};
 
 struct RobotwarsServices final
     : cursiv::LspServicesFor<RobotwarsCoreServices, RobotwarsSharedServices> {

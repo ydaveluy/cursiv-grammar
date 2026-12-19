@@ -4,7 +4,11 @@
 
 // Root ST4.3.4 compile-only:41prior expectations plus10classified observations.
 namespace stringtemplate_builtins {
-struct Case { const char* id; std::string_view source; bool valid; };
+struct Case {
+  const char* id;
+  std::string_view source;
+  bool valid;
+};
 inline constexpr Case cases[] = {
     {"first-one", "<first(x)>", true},
     {"first-two", "<first(x,y)>", false},

@@ -1,23 +1,24 @@
-#include "cursiv/parser/Parser.hpp"
-#include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/Check.hpp"
-#include "cursiv/ValidationHelper.hpp"
-#include "cursiv/ValidationResult.hpp"
-#include "redis/Argument.hpp"
-#include "redis/CoreServices.hpp"
 #include <cstdio>
 #include <filesystem>
 #include <string>
 #include <vector>
+
+#include "cursiv/Check.hpp"
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/ValidationResult.hpp"
+#include "cursiv/parser/Parser.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
+#include "redis/Argument.hpp"
+#include "redis/CoreServices.hpp"
 int main() {
   const auto language = cursiv::createLanguage<redis::RedisCoreServices,
-                                                redis::RedisSharedCoreServices,
-                                                redis::install_core_module>();
+                                               redis::RedisSharedCoreServices,
+                                               redis::install_core_module>();
   const auto clean = [&](std::string_view text) {
-    const auto r = language.language.parser->parse(text);
+    const auto r = language.language.parser->parse(text, cursiv::kNoCancel);
     return r.accepted && !r.cst().recovered() && r.diagnostics.empty();
   };
-  const char *const valid[] = {
+  const char* const valid[] = {
       "GET test",
       "SET test val",
       "SET test val NX EX 60",
@@ -52,9 +53,8 @@ int main() {
       "Get test",
       "gEt test",
       "set test val nx ex 60"};
-  for (auto *s : valid)
-    CHECK(clean(s));
-  const char *const runtimeInvalid[] = {"GET",
+  for (auto* s : valid) CHECK(clean(s));
+  const char* const runtimeInvalid[] = {"GET",
                                         "SET a",
                                         "NOTACOMMAND a b",
                                         "GET a b",
@@ -62,27 +62,26 @@ int main() {
                                         "SET \"unterminated",
                                         "GET a\nNOTACOMMAND b",
                                         "GET a GET b"};
-  for (auto *s : runtimeInvalid) {
+  for (auto* s : runtimeInvalid) {
     CHECK(clean(s));
     const auto v = cursiv::test::validationHelper(language.language, s);
     CHECK(!v.diagnostics.empty());
   }
-  for (auto *s : {"get test", "Get test", "gEt test", "set test val nx ex 60",
+  for (auto* s : {"get test", "Get test", "gEt test", "set test val nx ex 60",
                   "ZADD z 1.5 a"})
     CHECK(clean(s));
   const auto check = [&](std::string_view source,
                          std::initializer_list<std::string_view> expected) {
-    const auto r = language.language.parser->parse(source);
+    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
     CHECK(r.accepted && !r.cst().recovered());
-    auto *d = cursiv::ast_cast<redis::ast::Document>(r.value);
+    auto* d = cursiv::ast_cast<redis::ast::Document>(r.value);
     CHECK(d && d->commands.size() == 1);
-    if (!d || d->commands.size() != 1)
-      return;
-    auto *c = d->commands[0];
+    if (!d || d->commands.size() != 1) return;
+    auto* c = d->commands[0];
     CHECK(c->arguments.size() + 1 == expected.size());
     std::size_t i = 0;
     for (auto want : expected) {
-      const auto *v = i ? c->arguments[i - 1] : c->name;
+      const auto* v = i ? c->arguments[i - 1] : c->name;
       CHECK(v && redis::argument_value(*v).text == want);
       ++i;
     }
@@ -95,9 +94,11 @@ int main() {
   check("SET a b\fc", {"SET", "a", "b\fc"});
   check("SET a \"b\"\v\fc", {"SET", "a", "b", "c"});
   {
-    const auto whitespace = language.language.parser->parse("\v\f");
-    const auto *document = whitespace.valueAs<redis::ast::Document>();
-    CHECK(whitespace.accepted && !whitespace.cst().recovered() && whitespace.diagnostics.empty());
+    const auto whitespace =
+        language.language.parser->parse("\v\f", cursiv::kNoCancel);
+    const auto* document = whitespace.valueAs<redis::ast::Document>();
+    CHECK(whitespace.accepted && !whitespace.cst().recovered() &&
+          whitespace.diagnostics.empty());
     CHECK(document && document->commands.empty());
   }
   check("SET mykey myval NX GET EX 60",
@@ -110,8 +111,8 @@ int main() {
   check("SCAN 0 MATCH * COUNT 1 TYPE string",
         {"SCAN", "0", "MATCH", "*", "COUNT", "1", "TYPE", "string"});
   const std::string multi = "SET a 1\nGET a\nDEL a\n";
-  const auto result = language.language.parser->parse(multi);
-  auto *d = cursiv::ast_cast<redis::ast::Document>(result.value);
+  const auto result = language.language.parser->parse(multi, cursiv::kNoCancel);
+  auto* d = cursiv::ast_cast<redis::ast::Document>(result.value);
   CHECK(d && d->commands.size() == 3);
   if (d && d->commands.size() == 3) {
     CHECK(redis::argument_value(*d->commands[0]->name).text == "SET");
@@ -119,7 +120,7 @@ int main() {
     CHECK(redis::argument_value(*d->commands[2]->name).text == "DEL");
   }
   unsigned files = 0;
-  for (const auto &e : std::filesystem::directory_iterator(
+  for (const auto& e : std::filesystem::directory_iterator(
            std::string(CURSIV_EXAMPLE_DIR) + "/example"))
     if (e.path().extension() == ".redis") {
       const auto source = cursiv::test::readFile(e.path().string());

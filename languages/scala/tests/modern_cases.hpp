@@ -1,21 +1,24 @@
 #pragma once
-#include "scala/ast.hpp"
 #include <cstdio>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "cursiv/parser/Parser.hpp"
+#include "scala/ast.hpp"
+
 namespace scala_audit {
 namespace ast = scala::ast;
 template <class T, class Result>
-std::vector<const T *> nodes(const Result &result) {
-  std::vector<const T *> found;
-  for (const auto *node : result.nodes())
-    if (const auto *value = cursiv::ast_cast<T>(node))
-      found.push_back(value);
+std::vector<const T*> nodes(const Result& result) {
+  std::vector<const T*> found;
+  for (const auto* node : result.nodes())
+    if (const auto* value = cursiv::ast_cast<T>(node)) found.push_back(value);
   return found;
 }
-template <class Parser> bool modern_cases(const Parser &parser) {
+// Each case is read as a document, through the language's translator.
+template <class Services>
+bool modern_cases(const Services& language) {
   struct Case {
     std::string_view name;
     std::string_view source;
@@ -23,7 +26,8 @@ template <class Parser> bool modern_cases(const Parser &parser) {
   static constexpr Case cases[] = {
       {"empty-lambda", R"AUDIT(object X { val f = () => 1; val g = { () => 2 } }
 )AUDIT"},
-      {"interpolation-trivia", R"AUDIT(object X { val s = s" leading $name tail "; val t = s"${ /* c */ f(1) } suffix " }
+      {"interpolation-trivia",
+       R"AUDIT(object X { val s = s" leading $name tail "; val t = s"${ /* c */ f(1) } suffix " }
 )AUDIT"},
       {"multiline-trailing-commas", R"AUDIT(object X { def f[A,
 ](x: A,
@@ -86,16 +90,18 @@ template <class Parser> bool modern_cases(const Parser &parser) {
 )AUDIT"},
       {"uppercase-hex", R"AUDIT(object X { val x = 0Xff }
 )AUDIT"},
-      {"unicode-arrows", R"AUDIT(object X { val f: Int ⇒ Int = (x: Int) ⇒ x; val xs = for (x ← ys) yield x; def byName(x: ⇒ Int) = x }
+      {"unicode-arrows",
+       R"AUDIT(object X { val f: Int ⇒ Int = (x: Int) ⇒ x; val xs = for (x ← ys) yield x; def byName(x: ⇒ Int) = x }
 )AUDIT"},
       {"varargs", R"AUDIT(object X { def f(xs:Int*) = xs; val z = f(xs: _*) }
 )AUDIT"},
   };
   bool all = true;
-  for (const auto &test : cases) {
-    const auto result = parser.parse(test.source);
+  for (const auto& test : cases) {
+    const auto result = cursiv::parseDocumentText(
+        language, "file:///X.scala", test.source, cursiv::kNoCancel);
     using namespace ast;
-    const auto *unit = cursiv::ast_cast<CompilationUnit>(result.value);
+    const auto* unit = cursiv::ast_cast<CompilationUnit>(result.value);
     bool ok = result.accepted && !result.cst().recovered() &&
               result.diagnostics.empty() && unit;
     if (test.name == "empty-unit")
@@ -113,9 +119,9 @@ template <class Parser> bool modern_cases(const Parser &parser) {
       ok &= objects.size() == 1 && objects[0]->name == "中文";
       for (auto name : {"变量", "Ⅳ", "á"}) {
         bool found = false;
-        for (const auto *value : nodes<StableId>(result))
+        for (const auto* value : nodes<StableId>(result))
           found |= value->root == name;
-        for (const auto *value : nodes<VarPattern>(result))
+        for (const auto* value : nodes<VarPattern>(result))
           found |= value->name == name;
         ok &= found;
       }
@@ -123,16 +129,15 @@ template <class Parser> bool modern_cases(const Parser &parser) {
                test.name == "slash-operator") {
       bool function = false, infix = false;
       const auto op = test.name == "unicode-operators" ? "⊕" : "+/";
-      for (const auto *value : nodes<DefDef>(result))
+      for (const auto* value : nodes<DefDef>(result))
         function |= value->name == op;
-      for (const auto *value : nodes<InfixExpr>(result))
+      for (const auto* value : nodes<InfixExpr>(result))
         infix |= value->op == op;
       ok &= function && infix;
     } else if (test.name == "operators-comment") {
       const auto values = nodes<InfixExpr>(result);
       ok &= values.size() == 2;
-      for (const auto *value : values)
-        ok &= value->op == "+";
+      for (const auto* value : values) ok &= value->op == "+";
     } else if (test.name == "unicode-string") {
       const auto chars = nodes<CharLit>(result);
       const auto strings = nodes<StringLit>(result);
@@ -164,11 +169,11 @@ template <class Parser> bool modern_cases(const Parser &parser) {
         ok &= values[0]->multiline == (test.name == "interpolation-multiline");
         std::size_t holes = 0;
         bool first = false, second = false, thisRef = false, block = false;
-        for (const auto *part : values[0]->parts)
+        for (const auto* part : values[0]->parts)
           if (part->expression) {
             ++holes;
             block |= cursiv::ast_cast<Block>(part->expression) != nullptr;
-            if (const auto *path = cursiv::ast_cast<PathExpr>(part->expression))
+            if (const auto* path = cursiv::ast_cast<PathExpr>(part->expression))
               if (path->path) {
                 first |= path->path->root == "a";
                 second |= path->path->root == "b";
@@ -182,13 +187,13 @@ template <class Parser> bool modern_cases(const Parser &parser) {
                             : 2u);
         if (test.name == "interpolation-multiple")
           ok &= first && second && thisRef;
-        if (test.name == "interpolation-block")
-          ok &= block;
+        if (test.name == "interpolation-block") ok &= block;
       }
     } else if (test.name == "empty-lambda") {
       const auto values = nodes<Lambda>(result);
       ok &= values.size() == 2;
-      for (const auto* value : values) ok &= value->params.empty() && value->body;
+      for (const auto* value : values)
+        ok &= value->params.empty() && value->body;
     } else if (test.name == "interpolation-trivia") {
       const auto values = nodes<InterpolatedString>(result);
       ok &= values.size() == 2;
@@ -203,18 +208,20 @@ template <class Parser> bool modern_cases(const Parser &parser) {
     } else if (test.name == "multiline-trailing-commas") {
       const auto values = nodes<DefDef>(result);
       ok &= values.size() == 1 && values[0]->typeParams.size() == 1 &&
-            values[0]->paramClauses.size() == 1 && values[0]->paramClauses[0]->params.size() == 1;
+            values[0]->paramClauses.size() == 1 &&
+            values[0]->paramClauses[0]->params.size() == 1;
     } else if (test.name == "unicode-arrows") {
       bool byName = false;
       for (const auto* p : nodes<ParamType>(result)) byName |= p->byName;
-      ok &= nodes<Lambda>(result).size() == 1 && nodes<Generator>(result).size() == 1 &&
+      ok &= nodes<Lambda>(result).size() == 1 &&
+            nodes<Generator>(result).size() == 1 &&
             nodes<FunctionType>(result).size() == 1 && byName;
     } else if (test.name == "interpolation-pattern") {
       const auto values = nodes<InterpolatedPattern>(result);
       ok &= values.size() == 1 && values[0]->prefix == "s";
       if (values.size() == 1) {
         std::size_t holes = 0;
-        for (const auto *part : values[0]->parts)
+        for (const auto* part : values[0]->parts)
           holes += part->pattern != nullptr;
         ok &= holes == 2;
       }
@@ -227,4 +234,4 @@ template <class Parser> bool modern_cases(const Parser &parser) {
   }
   return all;
 }
-} // namespace scala_audit
+}  // namespace scala_audit

@@ -3,16 +3,17 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
+
 #include "cursiv/services/CoreLanguage.hpp"
 #include "promql/CoreServices.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
     &cursiv::registerLanguage<promql::PromqlCoreServices,
-                           promql::PromqlSharedCoreServices,
-                           promql::install_core_module>;
+                              promql::PromqlSharedCoreServices,
+                              promql::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<promql::PromqlSharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<promql::PromqlSharedCoreServices>(argc, argv,
+                                                          kRegister);
 }

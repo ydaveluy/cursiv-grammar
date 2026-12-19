@@ -50,23 +50,26 @@ struct Karel : cursiv::GrammarSpec {
 
   struct WS : terminal<some(cr<R"( \t\r\n)">)> {};
 
-  static constexpr auto InstructionWord =
-      kw<"MOVE"> | kw<"TURNLEFT"> | kw<"PICKBEEPER"> | kw<"PUTBEEPER"> | kw<"TURNOFF">;
+  static constexpr auto InstructionWord = kw<"MOVE"> | kw<"TURNLEFT"> |
+                                          kw<"PICKBEEPER"> | kw<"PUTBEEPER"> |
+                                          kw<"TURNOFF">;
   static constexpr auto ConditionWord =
-      kw<"FRONT-IS-CLEAR"> | kw<"FRONT-IS-BLOCKED"> |
-      kw<"LEFT-IS-CLEAR"> | kw<"LEFT-IS-BLOCKED"> | kw<"RIGHT-IS-CLEAR"> |
-      kw<"RIGHT-IS-BLOCKED"> | kw<"BACK-IS-CLEAR"> | kw<"BACK-IS-BLOCKED"> |
-      kw<"NEXT-TO-A-BEEPER"> | kw<"NOT-NEXT-TO-A-BEEPER"> |
-      kw<"ANY-BEEPERS-IN-BEEPER-BAG"> | kw<"NO-BEEPERS-IN-BEEPER-BAG"> |
-      kw<"FACING-NORTH"> | kw<"NOT-FACING-NORTH"> | kw<"FACING-SOUTH"> |
-      kw<"NOT-FACING-SOUTH"> | kw<"FACING-EAST"> | kw<"NOT-FACING-EAST"> |
-      kw<"FACING-WEST"> | kw<"NOT-FACING-WEST">;
-  static constexpr auto ReservedWord = InstructionWord | ConditionWord |
-      kw<"BEGINNING-OF-PROGRAM"> | kw<"BEGINNING-OF-EXECUTION"> |
-      kw<"END-OF-EXECUTION"> | kw<"END-OF-PROGRAM"> | kw<"DEFINE"> | kw<"AS"> |
-      kw<"BEGIN"> | kw<"END"> | kw<"ITERATE"> | kw<"TIMES"> |
-      kw<"WHILE"> | kw<"DO"> | kw<"IF"> | kw<"THEN"> | kw<"ELSE">;
-  struct ID : terminal<!ReservedWord + cr<"A-Za-z-"> + many(cr<"A-Za-z0-9-">)> {};
+      kw<"FRONT-IS-CLEAR"> | kw<"FRONT-IS-BLOCKED"> | kw<"LEFT-IS-CLEAR"> |
+      kw<"LEFT-IS-BLOCKED"> | kw<"RIGHT-IS-CLEAR"> | kw<"RIGHT-IS-BLOCKED"> |
+      kw<"BACK-IS-CLEAR"> | kw<"BACK-IS-BLOCKED"> | kw<"NEXT-TO-A-BEEPER"> |
+      kw<"NOT-NEXT-TO-A-BEEPER"> | kw<"ANY-BEEPERS-IN-BEEPER-BAG"> |
+      kw<"NO-BEEPERS-IN-BEEPER-BAG"> | kw<"FACING-NORTH"> |
+      kw<"NOT-FACING-NORTH"> | kw<"FACING-SOUTH"> | kw<"NOT-FACING-SOUTH"> |
+      kw<"FACING-EAST"> | kw<"NOT-FACING-EAST"> | kw<"FACING-WEST"> |
+      kw<"NOT-FACING-WEST">;
+  static constexpr auto ReservedWord =
+      InstructionWord | ConditionWord | kw<"BEGINNING-OF-PROGRAM"> |
+      kw<"BEGINNING-OF-EXECUTION"> | kw<"END-OF-EXECUTION"> |
+      kw<"END-OF-PROGRAM"> | kw<"DEFINE"> | kw<"AS"> | kw<"BEGIN"> | kw<"END"> |
+      kw<"ITERATE"> | kw<"TIMES"> | kw<"WHILE"> | kw<"DO"> | kw<"IF"> |
+      kw<"THEN"> | kw<"ELSE">;
+  struct ID : terminal<!ReservedWord + cr<"A-Za-z-"> + many(cr<"A-Za-z0-9-">)> {
+  };
   // The defining syntax has no machine-integer bound on an iteration count.
   struct DIGIT : terminal<d> {};
   struct NUMBER : rule<some(ref<DIGIT>)> {};
@@ -79,9 +82,8 @@ struct Karel : cursiv::GrammarSpec {
   struct Conditional;
   struct Instruction;
 
-  static constexpr auto statement =
-      ref<Block> | ref<Iteration> | ref<Loop> |
-      ref<Conditional> | ref<Instruction>;
+  static constexpr auto statement = ref<Block> | ref<Iteration> | ref<Loop> |
+                                    ref<Conditional> | ref<Instruction>;
 
   struct Block
       : rule<create<ast::Block> + kw<"BEGIN"> +
@@ -99,15 +101,15 @@ struct Karel : cursiv::GrammarSpec {
       : rule<kw<"IF"> + assign<&ast::Conditional::condition>(ref<CONDITION>) +
              kw<"THEN"> + assign<&ast::Conditional::thenBranch>(statement) +
              option(commit(kw<"ELSE">,
-                    assign<&ast::Conditional::elseBranch>(statement)))> {};
+                           assign<&ast::Conditional::elseBranch>(statement)))> {
+  };
 
   struct Instruction
       : rule<assign<&ast::Instruction::op>(ref<INSTR> | ref<ID>)> {};
 
-  struct Definition
-      : rule<create<ast::Definition> + kw<"DEFINE"> +
-             assign<&ast::Definition::name>(ref<ID>) + kw<"AS"> +
-             assign<&ast::Definition::body>(statement)> {};
+  struct Definition : rule<create<ast::Definition> + kw<"DEFINE"> +
+                           assign<&ast::Definition::name>(ref<ID>) + kw<"AS"> +
+                           assign<&ast::Definition::body>(statement)> {};
 
   struct KarelRule
       : rule<create<ast::Program> + kw<"BEGINNING-OF-PROGRAM"> +

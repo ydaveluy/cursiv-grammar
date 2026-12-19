@@ -5,7 +5,7 @@
 #include "mckeemanform/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::bench::runLanguage<
-      mckeemanform::MckeemanFormSharedServices,
-      mckeemanform::register_lsp_services>(argc, argv);
+  return cursiv::bench::runLanguage<mckeemanform::MckeemanFormSharedServices,
+                                    mckeemanform::register_lsp_services>(argc,
+                                                                         argv);
 }

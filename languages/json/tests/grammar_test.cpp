@@ -7,11 +7,11 @@
 #include <iterator>
 #include <string>
 
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "cursiv/ValidationHelper.hpp"
-#include "cursiv/ValidationResult.hpp"
 #include "json/CoreServices.hpp"
 #include "json/JsonString.hpp"
 #include "json/ast.hpp"
@@ -21,7 +21,7 @@ namespace {
 
 namespace fs = std::filesystem;
 
-bool check(const fs::path &file) {
+bool check(const fs::path& file) {
   std::ifstream stream(file);
   if (!stream) {
     std::fprintf(stderr, "json: %s: not readable\n", file.string().c_str());
@@ -31,17 +31,18 @@ bool check(const fs::path &file) {
                          std::istreambuf_iterator<char>());
 
   const auto language = cursiv::createLanguage<json::JsonCoreServices,
-                                                json::JsonSharedCoreServices,
-                                                json::install_core_module>();
+                                               json::JsonSharedCoreServices,
+                                               json::install_core_module>();
 
-  const cursiv::ParseResult result = language.language.parser->parse(text);
+  const cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   if (result.cst().recovered()) {
     std::fprintf(stderr, "json: %s: does not parse clean\n",
                  file.string().c_str());
     return false;
   }
 
-  const cursiv::AstNode *const root = result.value;
+  const cursiv::AstNode* const root = result.value;
   if (root == nullptr || root->type != &cursiv::kAstTypeTag<json::ast::Doc>) {
     std::fprintf(stderr, "json: %s: did not build a Doc\n",
                  file.string().c_str());
@@ -50,7 +51,7 @@ bool check(const fs::path &file) {
   return true;
 }
 
-} // namespace
+}  // namespace
 
 int main() {
   if (!json_key_regressions::run()) {
@@ -64,18 +65,18 @@ int main() {
   {
     const auto audit_language =
         cursiv::createLanguage<json::JsonCoreServices,
-                                json::JsonSharedCoreServices,
-                                json::install_core_module>();
-    const auto audit_result =
-        audit_language.language.parser->parse("[1e-999,-1e-999,1e999]");
+                               json::JsonSharedCoreServices,
+                               json::install_core_module>();
+    const auto audit_result = audit_language.language.parser->parse(
+        "[1e-999,-1e-999,1e999]", cursiv::kNoCancel);
     if (!audit_result.accepted || audit_result.cst().recovered() ||
         !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
       std::fprintf(stderr, "audit regression: clean parse expected\n");
       return 1;
     }
-    const auto *doc = audit_result.valueAs<json::ast::Doc>();
-    auto *const *root = std::get_if<json::ast::Value *>(&doc->value);
-    const auto *array =
+    const auto* doc = audit_result.valueAs<json::ast::Doc>();
+    auto* const* root = std::get_if<json::ast::Value*>(&doc->value);
+    const auto* array =
         root ? cursiv::ast_cast<json::ast::Array>(*root) : nullptr;
     if (!array || array->items.size() != 3 ||
         std::get<double>(array->items[0]) != 0 ||
@@ -92,8 +93,8 @@ int main() {
 
   bool ok = true;
   int count = 0;
-  for (const char *const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR}) {
-    for (const fs::directory_entry &entry : fs::directory_iterator(dir)) {
+  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR}) {
+    for (const fs::directory_entry& entry : fs::directory_iterator(dir)) {
       if (!entry.is_regular_file() || entry.path().extension() != ".json")
         continue;
       ++count;
@@ -106,8 +107,7 @@ int main() {
                  CURSIV_EXAMPLE_DIR);
     return 1;
   }
-  if (!ok)
-    return 1;
+  if (!ok) return 1;
 
   std::printf("json: %d examples parse clean\n", count);
   return 0;

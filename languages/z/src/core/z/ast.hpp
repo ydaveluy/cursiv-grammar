@@ -233,7 +233,8 @@ struct Conjecture : cursiv::Extends<Item> {
 struct OperatorTemplate : cursiv::Extends<Item> {
   string_view category;  // "relation", "function", "generic"
   string_view text;      // the parenthesized name pattern, verbatim
-  string_view precedence;  // original Unicode decimal spelling, no fixed-width limit
+  string_view
+      precedence;  // original Unicode decimal spelling, no fixed-width limit
   bool hasPrec = false;
   bool rightAssoc = false;
 };

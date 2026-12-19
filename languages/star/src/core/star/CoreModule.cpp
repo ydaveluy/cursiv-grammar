@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "star/CoreServices.hpp"
-#include "star/validation/StarValidator.hpp"
 #include "star/generated/Star/Module.hpp"
+#include "star/validation/StarValidator.hpp"
 
 namespace star {
 

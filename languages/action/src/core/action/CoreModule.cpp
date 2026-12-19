@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "action/CoreServices.hpp"
-#include "action/validation/ActionValidator.hpp"
 #include "action/generated/Action/Module.hpp"
+#include "action/validation/ActionValidator.hpp"
 
 namespace action {
 

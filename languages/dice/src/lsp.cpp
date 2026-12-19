@@ -5,7 +5,6 @@
 #include "dice/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      dice::DiceSharedServices>(
+  return cursiv::runLanguageServerMain<dice::DiceSharedServices>(
       argc, argv, "dice-lsp", &dice::register_lsp_services);
 }

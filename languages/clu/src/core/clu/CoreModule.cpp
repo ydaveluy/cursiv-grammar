@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "clu/CoreServices.hpp"
-#include "clu/validation/CluValidator.hpp"
 #include "clu/generated/Clu/Module.hpp"
+#include "clu/validation/CluValidator.hpp"
 
 namespace clu {
 

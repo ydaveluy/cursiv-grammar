@@ -5,7 +5,6 @@
 #include "toml/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      toml::TomlSharedServices>(
+  return cursiv::runLanguageServerMain<toml::TomlSharedServices>(
       argc, argv, "toml-lsp", &toml::register_lsp_services);
 }

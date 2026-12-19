@@ -9,7 +9,7 @@
 namespace javascript {
 
 struct JavaScriptSharedServices : JavaScriptSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                  cursiv::SharedLspServices {};
 
 struct JavaScriptServices final
     : cursiv::LspServicesFor<JavaScriptCoreServices, JavaScriptSharedServices> {

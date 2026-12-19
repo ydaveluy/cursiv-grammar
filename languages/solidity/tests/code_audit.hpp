@@ -28,7 +28,8 @@ inline bool run() {
   {
     const auto result = parser->parse(
         "contract C { ufixed8x1 a; fixed8x0 b; ufixed128x0 c; uint7 d; bytes33 "
-        "e; }");
+        "e; }",
+        cursiv::kNoCancel);
     clean(result);
     const auto* unit = result.valueAs<ast::SourceUnit>();
     const auto* contract =
@@ -59,7 +60,8 @@ inline bool run() {
   {
     const auto result = parser->parse(
         "contract B {} contract C layout at 1 + 2 * 3 is B {} contract D is B "
-        "layout at 42 {}");
+        "layout at 42 {}",
+        cursiv::kNoCancel);
     clean(result);
     const auto* unit = result.valueAs<ast::SourceUnit>();
     check(unit && unit->items.size() == 3, "storage layout contracts");
@@ -93,7 +95,7 @@ inline bool run() {
     const std::string source =
         "contract C { uint constant A = 1e+2; uint constant B = .2E+3; string "
         "constant S = \"a\\\r\nb\"; }";
-    const auto result = parser->parse(source);
+    const auto result = parser->parse(source, cursiv::kNoCancel);
     clean(result);
     const auto* unit = result.valueAs<ast::SourceUnit>();
     const auto* contract =
@@ -125,7 +127,8 @@ inline bool run() {
   {
     const auto result = parser->parse(
         "contract C { function f(bytes calldata a) external { a[:]; a[1:]; "
-        "a[:2]; a[1:2]; } }");
+        "a[:2]; a[1:2]; } }",
+        cursiv::kNoCancel);
     clean(result);
     const auto* unit = result.valueAs<ast::SourceUnit>();
     const auto* contract =
@@ -162,7 +165,7 @@ inline bool run() {
     const std::string source =
         "contract C { function f() public pure { assembly 'evmasm' { let x := "
         "1 } assembly \"\\x65vmasm\" (\"memory-safe\") { pop(1) } } }";
-    const auto result = parser->parse(source);
+    const auto result = parser->parse(source, cursiv::kNoCancel);
     clean(result);
     const auto* unit = result.valueAs<ast::SourceUnit>();
     const auto* contract =
@@ -187,10 +190,9 @@ inline bool run() {
     }
   }
   {
-    auto language =
-        cursiv::createLanguage<solidity::SolidityCoreServices,
-                                solidity::SoliditySharedCoreServices,
-                                solidity::install_core_module>();
+    auto language = cursiv::createLanguage<solidity::SolidityCoreServices,
+                                           solidity::SoliditySharedCoreServices,
+                                           solidity::install_core_module>();
     const std::string source =
         "uint constant M; type T is T; contract C layout at 1 layout at 2 { "
         "address view a; "
@@ -198,7 +200,7 @@ inline bool run() {
         "{} } }";
     cursiv::Document document(
         cursiv::TextDocument::create("memory:solidity", "solidity", 0, source));
-    document.parseResult = parser->parse(source);
+    document.parseResult = parser->parse(source, cursiv::kNoCancel);
     clean(document.parseResult);
     unsigned errors = 0;
     auto sink = [&](cursiv::Diagnostic&&) { ++errors; };

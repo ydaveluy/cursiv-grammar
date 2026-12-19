@@ -9,7 +9,7 @@
 namespace morsecode {
 
 struct MorsecodeSharedServices : MorsecodeSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                 cursiv::SharedLspServices {};
 
 struct MorsecodeServices final
     : cursiv::LspServicesFor<MorsecodeCoreServices, MorsecodeSharedServices> {

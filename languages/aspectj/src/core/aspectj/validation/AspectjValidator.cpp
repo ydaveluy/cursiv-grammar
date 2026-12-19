@@ -2,8 +2,8 @@
 
 #include <memory>
 
-#include "cursiv/validation/ValidationRegistry.hpp"
 #include "aspectj/CoreServices.hpp"
+#include "cursiv/validation/ValidationRegistry.hpp"
 
 namespace aspectj {
 
@@ -14,17 +14,17 @@ void AspectjValidator::checkRecordComponentVarargsIsLast(
   for (std::size_t i = 0; i + 1 < count; ++i) {
     const ast::RecordComponent* const component = record.components[i];
     if (component != nullptr && component->varargs)
-      accept.error(*component, "Only the last record component may be varargs.");
+      accept.error(*component,
+                   "Only the last record component may be varargs.");
   }
 }
 
 void register_validation_checks(AspectjCoreServices& services) {
   using V = AspectjValidator;
   services.validator = std::make_unique<const V>(services);
-  const V& validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-          &V::checkRecordComponentVarargsIsLast>(validator)});
+  services.validationRegistry
+      ->registerChecks<&V::checkRecordComponentVarargsIsLast>(
+          *services.validator);
 }
 
 }  // namespace aspectj

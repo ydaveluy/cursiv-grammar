@@ -2,8 +2,8 @@
 // so the documents under tests/ exercise represented syntax and AST values.
 // Native comparison evidence and coverage limits live in the audit report.
 
-#include <filesystem>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <limits>
@@ -56,77 +56,88 @@ int main() {
   for (const std::string& t : texts)
     if (t.empty()) return fail("a test document is not readable");
 
-  const auto language = cursiv::createLanguage<
-      plucid::PlucidCoreServices, plucid::PlucidSharedCoreServices,
-      plucid::install_core_module>();
+  const auto language = cursiv::createLanguage<plucid::PlucidCoreServices,
+                                               plucid::PlucidSharedCoreServices,
+                                               plucid::install_core_module>();
   // Inputs found by fuzzing that once broke the parser.
   for (const auto& file :
        std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
-    cursiv::test::expectValidTree(
-        *language.language.parser,
-        cursiv::test::readFile(file.path().string()),
-        file.path().filename().string());
-  for(const auto source:{"~5", "a ^ b", "'plain string'", "filter(a,b,c)", "substr(x,y,z)",
-      "if p then a elseif q then b elseif r then c else d fi", "case x of 1:2; default:3; end",
-      "x where // comment\n x=1; end"}) {
-    const auto r=language.language.parser->parse(source);
-    if(!r.accepted||r.cst().recovered()||!r.diagnostics.empty())return fail("source-backed native form rejected");
+    cursiv::test::expectValidTree(*language.language.parser,
+                                  cursiv::test::readFile(file.path().string()),
+                                  file.path().filename().string());
+  for (const auto source :
+       {"~5", "a ^ b", "'plain string'", "filter(a,b,c)", "substr(x,y,z)",
+        "if p then a elseif q then b elseif r then c else d fi",
+        "case x of 1:2; default:3; end", "x where // comment\n x=1; end"}) {
+    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
+    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty())
+      return fail("source-backed native form rejected");
   }
-  for(const auto source:{"filter a,b,c", "substr x,y,z", "x where if=1; end", "if p then a elseif q then b endif"}) {
-    const auto r=language.language.parser->parse(source);
-    if(r.accepted&&!r.cst().recovered()&&r.diagnostics.empty())return fail("native-invalid keyword/transcription form accepted");
+  for (const auto source : {"filter a,b,c", "substr x,y,z", "x where if=1; end",
+                            "if p then a elseif q then b endif"}) {
+    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
+    if (r.accepted && !r.cst().recovered() && r.diagnostics.empty())
+      return fail("native-invalid keyword/transcription form accepted");
   }
 
   {
-    const auto r=language.language.parser->parse(
+    const auto r = language.language.parser->parse(
         "[% ~5, 'text', filter(a,b,c), substr(x,y,z), "
-        "if p then a elseif q then b elseif r then c else d fi %]");
-    const auto* p=r.valueAs<ast::Program>();
-    const auto* list=p?as<ast::ListExpr>(p->expression):nullptr;
-    if(!r.accepted||r.cst().recovered()||!r.diagnostics.empty()||!list||list->items.size()!=5)
+        "if p then a elseif q then b elseif r then c else d fi %]",
+        cursiv::kNoCancel);
+    const auto* p = r.valueAs<ast::Program>();
+    const auto* list = p ? as<ast::ListExpr>(p->expression) : nullptr;
+    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() || !list ||
+        list->items.size() != 5)
       return fail("native forms built no complete list");
-    const auto* number=as<ast::IntegerLit>(list->items[0]);
-    const auto* text=as<ast::StringLit>(list->items[1]);
-    const auto* filter=as<ast::FilterExpr>(list->items[2]);
-    const auto* substr=as<ast::SubstrExpr>(list->items[3]);
-    const auto* conditional=as<ast::IfExpr>(list->items[4]);
-    const auto* first=conditional?as<ast::ElseifTail>(conditional->tail):nullptr;
-    const auto* second=first?as<ast::ElseifTail>(first->tail):nullptr;
-    const auto* last=second?as<ast::ElseTail>(second->tail):nullptr;
-    const auto* result=last?as<ast::Identifier>(last->value):nullptr;
-    if(!number||number->value!=-5||!text||text->value!="text"||
-       !filter||filter->args.size()!=3||!substr||substr->args.size()!=3||
-       !result||result->name!="d")
-      return fail("native literals, argument lists or recursive elseif AST was lost");
+    const auto* number = as<ast::IntegerLit>(list->items[0]);
+    const auto* text = as<ast::StringLit>(list->items[1]);
+    const auto* filter = as<ast::FilterExpr>(list->items[2]);
+    const auto* substr = as<ast::SubstrExpr>(list->items[3]);
+    const auto* conditional = as<ast::IfExpr>(list->items[4]);
+    const auto* first =
+        conditional ? as<ast::ElseifTail>(conditional->tail) : nullptr;
+    const auto* second = first ? as<ast::ElseifTail>(first->tail) : nullptr;
+    const auto* last = second ? as<ast::ElseTail>(second->tail) : nullptr;
+    const auto* result = last ? as<ast::Identifier>(last->value) : nullptr;
+    if (!number || number->value != -5 || !text || text->value != "text" ||
+        !filter || filter->args.size() != 3 || !substr ||
+        substr->args.size() != 3 || !result || result->name != "d")
+      return fail(
+          "native literals, argument lists or recursive elseif AST was lost");
   }
 
   {
-    for (const std::string& source : {std::string("9223372036854775808"), std::string("˜9223372036854775809"),
-                                     std::string(400, '9') + ".0"}) {
-      const auto result = language.language.parser->parse(source);
+    for (const std::string& source :
+         {std::string("9223372036854775808"),
+          std::string("˜9223372036854775809"), std::string(400, '9') + ".0"}) {
+      const auto result =
+          language.language.parser->parse(source, cursiv::kNoCancel);
       if (!result.accepted || result.cst().recovered() ||
           result.diagnostics.size() != 1 ||
           result.diagnostics[0].kind != cursiv::DiagnosticKind::ConversionError)
         return fail("out-of-range literal must report a conversion error");
     }
     const std::string source = "˜9223372036854775808";
-    const auto result = language.language.parser->parse(source);
-    const auto *program = result.valueAs<ast::Program>();
-    const auto *integer = program ? cursiv::ast_cast<ast::IntegerLit>(program->expression) : nullptr;
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty() ||
-        !integer || integer->value != std::numeric_limits<std::int64_t>::min())
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto* program = result.valueAs<ast::Program>();
+    const auto* integer =
+        program ? cursiv::ast_cast<ast::IntegerLit>(program->expression)
+                : nullptr;
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty() || !integer ||
+        integer->value != std::numeric_limits<std::int64_t>::min())
       return fail("minimum signed integer must remain representable");
   }
 
-
   std::vector<cursiv::ParseResult> results;
   for (const std::string& t : texts)
-    results.push_back(language.language.parser->parse(t));
+    results.push_back(language.language.parser->parse(t, cursiv::kNoCancel));
 
   for (const cursiv::ParseResult& r : results) {
     if (r.cst().recovered()) return fail("an example does not parse cleanly");
-    if (!r.diagnostics.empty())
-      return fail("an example carries a diagnostic");
+    if (!r.diagnostics.empty()) return fail("an example carries a diagnostic");
     if (as<ast::Program>(r.value) == nullptr)
       return fail("an example built no program");
   }
@@ -211,15 +222,13 @@ int main() {
 
     ast::IfExpr* const ifElse = as<ast::IfExpr>(root->items[0]);
     ast::ElseTail* const elseTail =
-        ifElse != nullptr ? as<ast::ElseTail>(ifElse->tail)
-                          : nullptr;
+        ifElse != nullptr ? as<ast::ElseTail>(ifElse->tail) : nullptr;
     if (ifElse == nullptr || elseTail == nullptr)
       return fail("flow.plu: if/then/else/fi");
 
     ast::IfExpr* const ifElseif = as<ast::IfExpr>(root->items[1]);
     ast::ElseifTail* const elseifTail =
-        ifElseif != nullptr ? as<ast::ElseifTail>(ifElseif->tail)
-                            : nullptr;
+        ifElseif != nullptr ? as<ast::ElseifTail>(ifElseif->tail) : nullptr;
     if (ifElseif == nullptr || elseifTail == nullptr)
       return fail("flow.plu: if/then/elseif/then/else/fi");
 
@@ -325,7 +334,8 @@ int main() {
         !p8->decls.empty() || p8->definitions.size() != 2 ||
         p8->definitions[0]->name != "f" || p8->definitions[1]->name != "g")
       return fail("precedence.plu: the fby where-clause misparsed");
-    ast::BinaryExpr* const fby0 = as<ast::BinaryExpr>(p8->definitions[0]->value);
+    ast::BinaryExpr* const fby0 =
+        as<ast::BinaryExpr>(p8->definitions[0]->value);
     ast::BinaryExpr* const fby0Right =
         fby0 != nullptr ? as<ast::BinaryExpr>(fby0->right) : nullptr;
     if (fby0 == nullptr || fby0->op != ast::InfixOp::fby ||

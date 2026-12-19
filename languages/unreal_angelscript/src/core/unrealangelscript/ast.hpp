@@ -192,7 +192,7 @@ struct Declarator : cursiv::Extends<cursiv::AstNode> {
 
 struct InitDeclarator : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  Initializer* init;           // braceOrEqualInitializer
+  Initializer* init;              // braceOrEqualInitializer
   vector<Initializer*> callArgs;  // direct-init: `Name(args)`
 };
 
@@ -233,7 +233,7 @@ struct CallExpr : cursiv::Extends<Expr> {
 
 struct IndexExpr : cursiv::Extends<Expr> {
   Expr* array;
-  Expr* index;      // set for the plain-expression form
+  Expr* index;          // set for the plain-expression form
   ListInit* indexList;  // set for the rare bracedInitList form
 };
 

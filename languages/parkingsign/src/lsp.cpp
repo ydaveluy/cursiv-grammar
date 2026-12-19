@@ -5,7 +5,6 @@
 #include "parkingsign/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      parkingsign::ParkingsignSharedServices>(
+  return cursiv::runLanguageServerMain<parkingsign::ParkingsignSharedServices>(
       argc, argv, "parkingsign-lsp", &parkingsign::register_lsp_services);
 }

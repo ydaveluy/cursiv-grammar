@@ -9,7 +9,7 @@
 namespace metric {
 
 struct MetricSharedServices : MetricSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct MetricServices final
     : cursiv::LspServicesFor<MetricCoreServices, MetricSharedServices> {

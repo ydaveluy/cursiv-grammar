@@ -8,13 +8,13 @@
 #include <iterator>
 #include <string>
 
+#include "ctl/CoreServices.hpp"
+#include "ctl/ast.hpp"
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "cursiv/ValidationHelper.hpp"
-#include "cursiv/ValidationResult.hpp"
-#include "ctl/CoreServices.hpp"
-#include "ctl/ast.hpp"
 
 namespace {
 
@@ -32,10 +32,14 @@ const T* as(const cursiv::AstNode* n) {
 
 const char* opSym(ctl::ast::BinaryOp op) {
   switch (op) {
-    case ctl::ast::BinaryOp::conjunction: return "∧";
-    case ctl::ast::BinaryOp::disjunction: return "∨";
-    case ctl::ast::BinaryOp::implication: return "⇒";
-    case ctl::ast::BinaryOp::biconditional: return "⇔";
+    case ctl::ast::BinaryOp::conjunction:
+      return "∧";
+    case ctl::ast::BinaryOp::disjunction:
+      return "∨";
+    case ctl::ast::BinaryOp::implication:
+      return "⇒";
+    case ctl::ast::BinaryOp::biconditional:
+      return "⇔";
   }
   return "?";
 }
@@ -55,15 +59,19 @@ std::string render(const cursiv::AstNode* n) {
   if (const auto* const g = as<ctl::ast::Grouped>(n); g != nullptr)
     return render(g->inner);
   if (const auto* const t = as<ctl::ast::Quantified>(n); t != nullptr)
-    return std::string(t->quantifier == ctl::ast::PathQuantifier::inevitable ? "A" : "E") +
-        render(t->path);
+    return std::string(t->quantifier == ctl::ast::PathQuantifier::inevitable
+                           ? "A"
+                           : "E") +
+           render(t->path);
   if (const auto* const t = as<ctl::ast::UnaryTemporal>(n); t != nullptr) {
     const char* modalities[] = {"X", "F", "G"};
-    return std::string(modalities[static_cast<unsigned>(t->modality)]) + render(t->operand);
+    return std::string(modalities[static_cast<unsigned>(t->modality)]) +
+           render(t->operand);
   }
   if (const auto* const t = as<ctl::ast::BinaryTemporal>(n); t != nullptr)
     return "[" + render(t->left) +
-        (t->relation == ctl::ast::TemporalRelation::until ? "U" : "R") + render(t->right) + "]";
+           (t->relation == ctl::ast::TemporalRelation::until ? "U" : "R") +
+           render(t->right) + "]";
   return "?";
 }
 
@@ -71,9 +79,9 @@ std::string render(const cursiv::AstNode* n) {
 // IMPLIES, IFF, tightest to loosest), plus the regression a
 // flat single level would get backwards.
 bool check_precedence() {
-  const auto language = cursiv::createLanguage<
-      ctl::CtlCoreServices, ctl::CtlSharedCoreServices,
-      ctl::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<ctl::CtlCoreServices, ctl::CtlSharedCoreServices,
+                             ctl::install_core_module>();
 
   struct Probe {
     const char* formula;
@@ -88,11 +96,11 @@ bool check_precedence() {
   bool ok = true;
   for (const Probe& p : probes) {
     const cursiv::ParseResult result =
-        language.language.parser->parse(p.formula);
+        language.language.parser->parse(p.formula, cursiv::kNoCancel);
     const std::string got = render(result.value);
     if (got != p.want) {
-      std::fprintf(stderr, "ctl: %s: got %s want %s\n", p.formula,
-                   got.c_str(), p.want);
+      std::fprintf(stderr, "ctl: %s: got %s want %s\n", p.formula, got.c_str(),
+                   p.want);
       ok = false;
     }
   }
@@ -100,38 +108,64 @@ bool check_precedence() {
 }
 
 bool check_native_forms() {
-  const auto language = cursiv::createLanguage<ctl::CtlCoreServices,
-      ctl::CtlSharedCoreServices, ctl::install_core_module>();
-  struct Probe { const char* text; const char* tree; };
-  for (const Probe p : {
-      Probe{"p_1 and _busy", "(p_1∧_busy)"}, {"Close or Error", "(Close∨Error)"},
-      {"true & false", "(T∧F)"}, {"true_1", "true_1"}, {"notp", "notp"},
-      {"\"A\"", "A"}, {"not p", "~p"}, {"~p", "~p"}, {"\"a b\"", "a b"},
-      {"\"a\\\"b\"", "a\\\"b"}, {"\"\"", ""},
-      {"A X p", "AXp"}, {"E G p", "EGp"}, {"AF p", "AFp"},
-      {"A[p U q]", "A[pUq]"}, {"E(p R q)", "E[pRq]"},
-      {"A(p U q)", "A[pUq]"}, {"E[p R q]", "E[pRq]"},
-      {"p --> q", "(p⇒q)"}, {"AXp", "AXp"}, {"A (X p)", "AXp"}, {"E ((G p))", "EGp"}}) {
-    const auto parsed = language.language.parser->parse(p.text);
-    if (!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty() ||
-        render(parsed.value) != p.tree) {
+  const auto language =
+      cursiv::createLanguage<ctl::CtlCoreServices, ctl::CtlSharedCoreServices,
+                             ctl::install_core_module>();
+  struct Probe {
+    const char* text;
+    const char* tree;
+  };
+  for (const Probe p : {Probe{"p_1 and _busy", "(p_1∧_busy)"},
+                        {"Close or Error", "(Close∨Error)"},
+                        {"true & false", "(T∧F)"},
+                        {"true_1", "true_1"},
+                        {"notp", "notp"},
+                        {"\"A\"", "A"},
+                        {"not p", "~p"},
+                        {"~p", "~p"},
+                        {"\"a b\"", "a b"},
+                        {"\"a\\\"b\"", "a\\\"b"},
+                        {"\"\"", ""},
+                        {"A X p", "AXp"},
+                        {"E G p", "EGp"},
+                        {"AF p", "AFp"},
+                        {"A[p U q]", "A[pUq]"},
+                        {"E(p R q)", "E[pRq]"},
+                        {"A(p U q)", "A[pUq]"},
+                        {"E[p R q]", "E[pRq]"},
+                        {"p --> q", "(p⇒q)"},
+                        {"AXp", "AXp"},
+                        {"A (X p)", "AXp"},
+                        {"E ((G p))", "EGp"}}) {
+    const auto parsed =
+        language.language.parser->parse(p.text, cursiv::kNoCancel);
+    if (!parsed.accepted || parsed.cst().recovered() ||
+        !parsed.diagnostics.empty() || render(parsed.value) != p.tree) {
       std::fprintf(stderr, "ctl: %s: got %s want %s\n", p.text,
                    render(parsed.value).c_str(), p.tree);
       return false;
     }
   }
-  for (const auto& [text, code] : {
-      std::pair{"A", "ctl.operand"}, {"E", "ctl.operand"}, {"not", "ctl.operand"}, {"X p", "ctl.quantifier"}, {"A p", "ctl.path"},
-      {"A X X p", "ctl.state"}, {"p and X q", "ctl.state"},
-      {"A(p U X q)", "ctl.state"}}) {
-    const auto parsed = language.language.parser->parse(text);
-    const auto diagnostics = cursiv::test::validationHelper(language.language, text).diagnostics;
+  for (const auto& [text, code] : {std::pair{"A", "ctl.operand"},
+                                   {"E", "ctl.operand"},
+                                   {"not", "ctl.operand"},
+                                   {"X p", "ctl.quantifier"},
+                                   {"A p", "ctl.path"},
+                                   {"A X X p", "ctl.state"},
+                                   {"p and X q", "ctl.state"},
+                                   {"A(p U X q)", "ctl.state"}}) {
+    const auto parsed =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    const auto diagnostics =
+        cursiv::test::validationHelper(language.language, text).diagnostics;
     bool found = false;
     for (const auto& diagnostic : diagnostics)
-      if (diagnostic.code && diagnostic.code->isString() && diagnostic.code->string() == code)
+      if (diagnostic.code && diagnostic.code->isString() &&
+          diagnostic.code->string() == code)
         found = true;
     if (!parsed.accepted || parsed.cst().recovered() || !found) {
-      std::fprintf(stderr, "ctl: missing runtime diagnostic %s for %s\n", code, text);
+      std::fprintf(stderr, "ctl: missing runtime diagnostic %s for %s\n", code,
+                   text);
       return false;
     }
   }
@@ -142,9 +176,9 @@ bool check_native_forms() {
 // be the (loosest) implication, not the last-written (rightmost) ∧ a
 // flat single level would produce.
 bool check_connectives(const std::filesystem::path& test_dir) {
-  const auto language = cursiv::createLanguage<
-      ctl::CtlCoreServices, ctl::CtlSharedCoreServices,
-      ctl::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<ctl::CtlCoreServices, ctl::CtlSharedCoreServices,
+                             ctl::install_core_module>();
 
   const std::filesystem::path path = test_dir / "connectives.ctl";
   std::ifstream file(path);
@@ -152,7 +186,8 @@ bool check_connectives(const std::filesystem::path& test_dir) {
   const std::string text((std::istreambuf_iterator<char>(file)),
                          std::istreambuf_iterator<char>());
 
-  const cursiv::ParseResult result = language.language.parser->parse(text);
+  const cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   const auto* const top = as<ctl::ast::BinaryProp>(result.value);
   bool ok = top != nullptr && top->op == ctl::ast::BinaryOp::implication;
 
@@ -164,9 +199,9 @@ bool check_connectives(const std::filesystem::path& test_dir) {
       ok ? as<ctl::ast::BinaryProp>(topLeft->left) : nullptr;
   ok = ok && orLeft != nullptr &&
        orLeft->op == ctl::ast::BinaryOp::conjunction &&
-       as<ctl::ast::Quantified>(orLeft->left) != nullptr &&    // AXp
-       as<ctl::ast::Quantified>(orLeft->right) != nullptr &&   // EGq
-       as<ctl::ast::Quantified>(topLeft->right) != nullptr;    // AFr
+       as<ctl::ast::Quantified>(orLeft->left) != nullptr &&   // AXp
+       as<ctl::ast::Quantified>(orLeft->right) != nullptr &&  // EGq
+       as<ctl::ast::Quantified>(topLeft->right) != nullptr;   // AFr
 
   const auto* const topRight =
       ok ? as<ctl::ast::BinaryProp>(top->right) : nullptr;
@@ -177,8 +212,8 @@ bool check_connectives(const std::filesystem::path& test_dir) {
       ok ? as<ctl::ast::BinaryProp>(topRight->left) : nullptr;
   ok = ok && rightLeft != nullptr &&
        rightLeft->op == ctl::ast::BinaryOp::conjunction &&
-       as<ctl::ast::Quantified>(rightLeft->right) != nullptr &&   // A[p U q]
-       as<ctl::ast::Grouped>(rightLeft->left) != nullptr;    // (T<=>~F)
+       as<ctl::ast::Quantified>(rightLeft->right) != nullptr &&  // A[p U q]
+       as<ctl::ast::Grouped>(rightLeft->left) != nullptr;        // (T<=>~F)
 
   if (!ok) fail(path.string() + ": the tree does not match precedence");
   return ok;
@@ -187,10 +222,9 @@ bool check_connectives(const std::filesystem::path& test_dir) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      ctl::CtlCoreServices,
-      ctl::CtlSharedCoreServices,
-      ctl::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<ctl::CtlCoreServices, ctl::CtlSharedCoreServices,
+                             ctl::install_core_module>();
 
   int seen = 0;
   for (const auto& entry :
@@ -203,7 +237,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(entry.path().string() + ": does not parse clean");
 

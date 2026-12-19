@@ -6,6 +6,7 @@
 #include <iterator>
 #include <string>
 
+#include "command_lists.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -13,7 +14,6 @@
 #include "joss/JossGrammar.hpp"
 #include "joss/ast.hpp"
 #include "native_followup_cases.hpp"
-#include "command_lists.hpp"
 
 namespace {
 
@@ -25,22 +25,23 @@ int fail(const char* what) {
 std::string read_file(const char* path) {
   std::ifstream file(path);
   return std::string((std::istreambuf_iterator<char>(file)),
-                      std::istreambuf_iterator<char>());
+                     std::istreambuf_iterator<char>());
 }
 
 }  // namespace
 
 int main() {
   for (const auto text : {"\n__", "\r__", "  \r\n__"})
-    if (joss::form_layout(text).value != "__") return fail("incorrect form layout");
+    if (joss::form_layout(text).value != "__")
+      return fail("incorrect form layout");
   if (joss::form_layout("  ") || joss::form_layout("\r\n") ||
       joss::unquote("") || joss::unquote("\"abc'") ||
       joss::unquote("''").value != "")
     return fail("incorrect conversion of an empty or incomplete field");
 
-  const auto language = cursiv::createLanguage<
-      joss::JossCoreServices, joss::JossSharedCoreServices,
-      joss::install_core_module>();
+  const auto language = cursiv::createLanguage<joss::JossCoreServices,
+                                               joss::JossSharedCoreServices,
+                                               joss::install_core_module>();
 
   if (!joss_native_followup::run(language)) return 1;
   if (!joss_command_lists::run(language)) return 1;
@@ -54,18 +55,22 @@ int main() {
   // The texts must outlive every read of the parsed trees below: every
   // string_view in a CST/AST points into them.
   std::string texts[std::size(docs)];
-  for (std::size_t i = 0; i < std::size(docs); ++i) texts[i] = read_file(docs[i]);
+  for (std::size_t i = 0; i < std::size(docs); ++i)
+    texts[i] = read_file(docs[i]);
 
   for (std::size_t i = 0; i < std::size(docs); ++i) {
     if (texts[i].empty()) return fail("a document is not readable");
 
-    const cursiv::ParseResult result = language.language.parser->parse(texts[i]);
-    if (result.cst().recovered()) return fail("a document does not parse clean");
+    const cursiv::ParseResult result =
+        language.language.parser->parse(texts[i], cursiv::kNoCancel);
+    if (result.cst().recovered())
+      return fail("a document does not parse clean");
     if (!result.diagnostics.empty())
       return fail("a document carries an unexpected diagnostic");
 
     const cursiv::AstNode* const root = result.value;
-    if (root == nullptr || root->type != &cursiv::kAstTypeTag<joss::ast::Program>)
+    if (root == nullptr ||
+        root->type != &cursiv::kAstTypeTag<joss::ast::Program>)
       return fail("the parse built no program");
   }
 
@@ -73,9 +78,10 @@ int main() {
   // silently yields the wrong value would still pass every structural check
   // above.
   const cursiv::ParseResult result =
-      language.language.parser->parse(texts[2]);
+      language.language.parser->parse(texts[2], cursiv::kNoCancel);
   const auto& program = *static_cast<const joss::ast::Program*>(result.value);
-  if (program.statements.size() != 2) return fail("readback.joss has 2 statements");
+  if (program.statements.size() != 2)
+    return fail("readback.joss has 2 statements");
 
   if (program.statements[0]->type !=
       &cursiv::kAstTypeTag<joss::ast::AssignStmt>)
@@ -102,7 +108,8 @@ int main() {
       second.assignment->target->name != "B")
     return fail("the second assignment's target was not read back correctly");
   if (second.assignment->value == nullptr ||
-      second.assignment->value->type != &cursiv::kAstTypeTag<joss::ast::BinMath>)
+      second.assignment->value->type !=
+          &cursiv::kAstTypeTag<joss::ast::BinMath>)
     return fail("the second assignment's value is not a binary expression");
   const auto& sum =
       *static_cast<const joss::ast::BinMath*>(second.assignment->value);

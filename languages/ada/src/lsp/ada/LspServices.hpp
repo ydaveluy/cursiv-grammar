@@ -2,14 +2,13 @@
 // the editor services. To add an editor service, declare it here.
 #pragma once
 
+#include "ada/CoreServices.hpp"
 #include "cursiv/services/LspServicesFor.hpp"
 #include "cursiv/services/SharedLspServices.hpp"
-#include "ada/CoreServices.hpp"
 
 namespace ada {
 
-struct AdaSharedServices : AdaSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct AdaSharedServices : AdaSharedCoreServices, cursiv::SharedLspServices {};
 
 struct AdaServices final
     : cursiv::LspServicesFor<AdaCoreServices, AdaSharedServices> {

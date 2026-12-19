@@ -9,7 +9,7 @@
 namespace langium {
 
 struct LangiumSharedServices : LangiumSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                               cursiv::SharedLspServices {};
 
 struct LangiumServices final
     : cursiv::LspServicesFor<LangiumCoreServices, LangiumSharedServices> {

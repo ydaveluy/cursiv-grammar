@@ -51,12 +51,14 @@ struct ParenExpr : cursiv::Extends<Expr> {
 // eqName of a named type, or is empty for a parenthesized item type.
 struct ItemType : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  vector<string> names;      // kindtest name/wildcard (0/1); PI target (0/1)
-  string_view typeName;           // element/attribute's type annotation; map's key type
-  bool nillable = false;          // element(name, type?) trailing '?'
-  vector<struct SequenceType*> params;  // typedfunctiontest params; typed array/map value type
-  SequenceType* returnType = nullptr;   // typedfunctiontest's return type
-  ItemType* inner = nullptr;      // parenthesizeditemtype; documenttest's element constraint
+  vector<string> names;   // kindtest name/wildcard (0/1); PI target (0/1)
+  string_view typeName;   // element/attribute's type annotation; map's key type
+  bool nillable = false;  // element(name, type?) trailing '?'
+  vector<struct SequenceType*>
+      params;  // typedfunctiontest params; typed array/map value type
+  SequenceType* returnType = nullptr;  // typedfunctiontest's return type
+  ItemType* inner =
+      nullptr;  // parenthesizeditemtype; documenttest's element constraint
 };
 
 struct SequenceType : cursiv::Extends<cursiv::AstNode> {
@@ -160,7 +162,8 @@ struct NodeTest : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct AxisStep : cursiv::Extends<Expr> {
-  string_view axis;  // a forward/reverse axis word, "@", or empty (default child)
+  string_view
+      axis;  // a forward/reverse axis word, "@", or empty (default child)
   NodeTest* test = nullptr;  // null only for the '..' abbreviation
   vector<Expr*> predicates;
 };

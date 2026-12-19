@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "bdf/CoreServices.hpp"
-#include "bdf/validation/BdfValidator.hpp"
 #include "bdf/generated/Bdf/Module.hpp"
+#include "bdf/validation/BdfValidator.hpp"
 
 namespace bdf {
 

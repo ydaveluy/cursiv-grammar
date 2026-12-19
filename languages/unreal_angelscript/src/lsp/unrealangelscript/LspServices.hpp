@@ -9,10 +9,11 @@
 namespace unrealangelscript {
 
 struct UnrealAngelscriptSharedServices : UnrealAngelscriptSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                         cursiv::SharedLspServices {};
 
 struct UnrealAngelscriptServices final
-    : cursiv::LspServicesFor<UnrealAngelscriptCoreServices, UnrealAngelscriptSharedServices> {
+    : cursiv::LspServicesFor<UnrealAngelscriptCoreServices,
+                             UnrealAngelscriptSharedServices> {
   using LspServicesFor::LspServicesFor;
 };
 

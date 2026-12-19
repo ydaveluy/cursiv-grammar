@@ -5,7 +5,6 @@
 #include "spl/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::bench::runLanguage<
-      spl::SplSharedServices,
-      spl::register_lsp_services>(argc, argv);
+  return cursiv::bench::runLanguage<spl::SplSharedServices,
+                                    spl::register_lsp_services>(argc, argv);
 }

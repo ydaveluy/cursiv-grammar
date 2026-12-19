@@ -27,17 +27,15 @@ int fail(const std::string& path, const char* what) {
 int main() {
   if (!audit_regressions::run()) return 1;
   // The whole language in one call: the defaults, then `install_core_module`.
-  const auto language = cursiv::createLanguage<
-      tl::TlCoreServices,
-      tl::TlSharedCoreServices,
-      tl::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<tl::TlCoreServices, tl::TlSharedCoreServices,
+                             tl::install_core_module>();
 
   int failures = 0;
   int count = 0;
   for (const std::filesystem::directory_entry& entry :
        std::filesystem::directory_iterator(CURSIV_TEST_DIR)) {
-    if (!entry.is_regular_file() || entry.path().extension() != ".tl")
-      continue;
+    if (!entry.is_regular_file() || entry.path().extension() != ".tl") continue;
     ++count;
     const std::string path = entry.path().string();
     std::ifstream file(path, std::ios::binary);
@@ -48,7 +46,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     // `recovered()` is set when the parser had to repair the input to keep
     // going: a clean document leaves it false.
     if (result.cst().recovered()) {

@@ -1,12 +1,12 @@
 
 #include <cstdio>
 
+#include "bandwidth_cases.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
+#include "native_followup.hpp"
 #include "pf/CoreServices.hpp"
 #include "pf/ast.hpp"
-#include "native_followup.hpp"
-#include "bandwidth_cases.hpp"
 // The smoke test of the language: every corpus document parses clean, the
 // constructs the corpus never exercises parse from documents of our own,
 // and one document is read back field by field.
@@ -47,9 +47,10 @@ const char* const kFeatures[] = {
 static int audit_regression() {
   const auto language =
       cursiv::createLanguage<pf::PfCoreServices, pf::PfSharedCoreServices,
-                              pf::install_core_module>();
+                             pf::install_core_module>();
   {
-    const auto r = language.language.parser->parse("pass from ::1 to any");
+    const auto r = language.language.parser->parse("pass from ::1 to any",
+                                                   cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
@@ -62,17 +63,21 @@ int main() {
     std::fputs("audit regression failed\n", stderr);
     return 1;
   }
-  const auto language = cursiv::createLanguage<
-      pf::PfCoreServices, pf::PfSharedCoreServices, pf::install_core_module>();
-  if (!pf_followup::run(language.language)) return fail("native follow-up fields or validation differ");
-  if (!bandwidth_cases::run(language.language)) return fail("bandwidth followup failed");
+  const auto language =
+      cursiv::createLanguage<pf::PfCoreServices, pf::PfSharedCoreServices,
+                             pf::install_core_module>();
+  if (!pf_followup::run(language.language))
+    return fail("native follow-up fields or validation differ");
+  if (!bandwidth_cases::run(language.language))
+    return fail("bandwidth followup failed");
 
   for (const char* const name : kExamples) {
     const std::string path = std::string(CURSIV_EXAMPLE_DIR) + "/" + name;
     const std::string text = read_file(path);
     if (text.empty()) return fail(std::string(name) + ": empty or unreadable");
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(std::string(name) + ": does not parse clean");
     if (!result.diagnostics.empty())
@@ -92,7 +97,8 @@ int main() {
     const std::string text = read_file(path);
     if (text.empty()) return fail(std::string(name) + ": empty or unreadable");
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(std::string(name) + ": does not parse clean");
     if (!result.diagnostics.empty())
@@ -106,7 +112,8 @@ int main() {
   // example1.pf, read back field by field.
   const std::string text =
       read_file(std::string(CURSIV_EXAMPLE_DIR) + "/example1.pf");
-  const cursiv::ParseResult result = language.language.parser->parse(text);
+  const cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   const auto& file = *static_cast<const pf::ast::File*>(result.value);
   if (file.lines.size() != 3) return fail("example1.pf: expected three lines");
 

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "limbo/CoreServices.hpp"
-#include "limbo/validation/LimboValidator.hpp"
 #include "limbo/generated/Limbo/Module.hpp"
+#include "limbo/validation/LimboValidator.hpp"
 
 namespace limbo {
 

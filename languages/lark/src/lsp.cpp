@@ -5,7 +5,6 @@
 #include "lark/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      lark::LarkSharedServices>(
+  return cursiv::runLanguageServerMain<lark::LarkSharedServices>(
       argc, argv, "lark-lsp", &lark::register_lsp_services);
 }

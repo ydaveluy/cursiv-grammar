@@ -5,7 +5,6 @@
 #include "newick/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      newick::NewickSharedServices>(
+  return cursiv::runLanguageServerMain<newick::NewickSharedServices>(
       argc, argv, "newick-lsp", &newick::register_lsp_services);
 }

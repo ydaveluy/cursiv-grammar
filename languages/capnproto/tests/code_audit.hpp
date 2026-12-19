@@ -123,7 +123,7 @@ const nested :List(List(UInt32)) = [[1,2,],[],];
 )capnp",
   };
   for (const auto* source : cases) {
-    const auto r = parser->parse(source);
+    const auto r = parser->parse(source, cursiv::kNoCancel);
     clean(r);
     check(r.valueAs<ast::Document>() != nullptr, "document root");
     visit(r.value, [](const auto*) {});
@@ -131,7 +131,8 @@ const nested :List(List(UInt32)) = [[1,2,],[],];
   {
     const auto r = parser->parse(
         "@0xb923423423423423;\n# ignored\rstruct Ignored {}\nstruct Visible "
-        "{}\n");
+        "{}\n",
+        cursiv::kNoCancel);
     clean(r);
     const auto* d = r.valueAs<ast::Document>();
     const auto* visible = d && d->content.size() == 2
@@ -147,7 +148,8 @@ const bytes :Data = 0x"00 41 ff";
 const max :UInt64 = 18446744073709551615;
 const min :Int64 = - 9223372036854775808;
 const float :Float64 = 1.E+2;
-)capnp");
+)capnp",
+                                 cursiv::kNoCancel);
     clean(r);
     const auto* d = r.valueAs<ast::Document>();
     check(d && d->content.size() == 6, "literal declarations");
@@ -185,7 +187,8 @@ const float :Float64 = 1.E+2;
         "@0xb923423423423423; annotation flag (*) :Void; struct Box "
         "@0xf923423423423424 (T,) { value @0 :T; } interface I(T) "
         "extends(Base, Other,) $flag { call @0 [U,] (x :Box(U) $flag,) -> (y "
-        ":Text,) $flag; push @1 () -> stream; }");
+        ":Text,) $flag; push @1 () -> stream; }",
+        cursiv::kNoCancel);
     clean(r);
     const ast::StructDef* box = nullptr;
     const ast::InterfaceDef* iface = nullptr;
@@ -220,7 +223,8 @@ const float :Float64 = 1.E+2;
         "@0xb923423423423423; using Alias = import "
         "\"common.capnp\".Outer(Text).Inner; annotation ann "
         "(file,struct,field) :List(UInt32); $ann([1,2,]); struct S {} using S2 "
-        "= .S;");
+        "= .S;",
+        cursiv::kNoCancel);
     clean(r);
     const ast::UsingAlias* alias = nullptr;
     const ast::AnnotationStmt* statement = nullptr;
@@ -255,8 +259,8 @@ const float :Float64 = 1.E+2;
   {
     auto language =
         cursiv::createLanguage<capnproto::CapnprotoCoreServices,
-                                capnproto::CapnprotoSharedCoreServices,
-                                capnproto::install_core_module>();
+                               capnproto::CapnprotoSharedCoreServices,
+                               capnproto::install_core_module>();
     const std::string source =
         "@1; struct bad_name { x :Text; y @70000 :Text; } annotation "
         "mark(field,field,unknown,*) :Void; const n :UInt64 = "
@@ -265,7 +269,7 @@ const float :Float64 = 1.E+2;
         "{} } using Outer.Inner; struct Inner {}";
     cursiv::Document doc(cursiv::TextDocument::create("memory:capnproto",
                                                       "capnproto", 0, source));
-    doc.parseResult = parser->parse(source);
+    doc.parseResult = parser->parse(source, cursiv::kNoCancel);
     clean(doc.parseResult);
     unsigned errors = 0;
     auto sink = [&](cursiv::Diagnostic&&) { ++errors; };

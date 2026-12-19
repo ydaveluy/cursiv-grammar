@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "arden/CoreServices.hpp"
-#include "arden/validation/ArdenValidator.hpp"
 #include "arden/generated/Arden/Module.hpp"
+#include "arden/validation/ArdenValidator.hpp"
 
 namespace arden {
 

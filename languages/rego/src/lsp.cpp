@@ -5,7 +5,6 @@
 #include "rego/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      rego::RegoSharedServices>(
+  return cursiv::runLanguageServerMain<rego::RegoSharedServices>(
       argc, argv, "rego-lsp", &rego::register_lsp_services);
 }

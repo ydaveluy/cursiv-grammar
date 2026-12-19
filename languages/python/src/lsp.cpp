@@ -5,7 +5,6 @@
 #include "python/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      python::PythonSharedServices>(
+  return cursiv::runLanguageServerMain<python::PythonSharedServices>(
       argc, argv, "python-lsp", &python::register_lsp_services);
 }

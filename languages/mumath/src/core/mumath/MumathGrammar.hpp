@@ -20,10 +20,10 @@ struct Mumath : cursiv::GrammarSpec {
   // The trailing chars go beyond the default word class, so a keyword must
   // not be taken as their prefix.
   static constexpr auto word_boundary = cr<"0-9A-Za-z_#}">;
-  static constexpr auto Reserved =
-      kw<"FUNCTION"> | kw<"ENDFUN"> | kw<"BLOCK"> | kw<"ENDBLOCK"> |
-      kw<"LOOP"> | kw<"ENDLOOP"> | kw<"WHEN"> | kw<"EXIT"> |
-      kw<"AND"> | kw<"OR"> | kw<"NOT">;
+  static constexpr auto Reserved = kw<"FUNCTION"> | kw<"ENDFUN"> | kw<"BLOCK"> |
+                                   kw<"ENDBLOCK"> | kw<"LOOP"> | kw<"ENDLOOP"> |
+                                   kw<"WHEN"> | kw<"EXIT"> | kw<"AND"> |
+                                   kw<"OR"> | kw<"NOT">;
   struct RAW_ID : terminal<cr<"A-Za-z@{#"> + many(cr<"A-Za-z0-9#}">) +
                            option(lit<"["> + some(d) + lit<"]">)> {};
   struct ID : terminal<!Reserved + ref<RAW_ID>> {};
@@ -33,7 +33,8 @@ struct Mumath : cursiv::GrammarSpec {
   struct STRING
       : terminal<as<unquote>(lit<"\""> + many(cr<R"(^")">) + lit<"\"">)> {};
 
-  // Default muSIMP-79 binding powers, with the imported mod/comparison extensions.
+  // Default muSIMP-79 binding powers, with the imported mod/comparison
+  // extensions.
   static constexpr auto RelOp = kw<"EQ"> | lit<"=="> | lit<"<>"> | lit<"<="> |
                                 lit<"<"> | lit<">="> | lit<">"> | lit<"=">;
   static constexpr auto AddOp = lit<"+"> | lit<"-">;
@@ -65,11 +66,12 @@ struct Mumath : cursiv::GrammarSpec {
                    lit<"'"> + assign<&ast::QuotedName::name>(ref<RAW_ID>))  //
              | create<ast::QuotedString>(
                    lit<"'"> + assign<&ast::QuotedString::text>(ref<STRING>))  //
-             | create<ast::GroupedExpression>(
-                   lit<"("> +
-                   assign<&ast::GroupedExpression::expression>(ref<Expression>) +
-                   lit<")">)  //
-             | ref<FunctionDesignator>                                //
+             |
+             create<ast::GroupedExpression>(
+                 lit<"("> +
+                 assign<&ast::GroupedExpression::expression>(ref<Expression>) +
+                 lit<")">)              //
+             | ref<FunctionDesignator>  //
              | create<ast::NameExpression>(
                    assign<&ast::NameExpression::name>(ref<ID>))> {};
 
@@ -81,26 +83,23 @@ struct Mumath : cursiv::GrammarSpec {
                  assign<&ast::BinaryExpression::op>(lit<"^">) +
                  assign<&ast::BinaryExpression::right>(ref<Unary>)))> {};
 
-  struct Unary
-      : rule<create<ast::NegateExpression>(
-                 lit<"-"> +
-                 assign<&ast::NegateExpression::operand>(ref<Unary>)) |
-             create<ast::PositiveExpression>(
-                 lit<"+"> +
-                 assign<&ast::PositiveExpression::operand>(ref<Unary>)) |
-             ref<Power>> {};
+  struct Unary : rule<create<ast::NegateExpression>(
+                          lit<"-"> +
+                          assign<&ast::NegateExpression::operand>(ref<Unary>)) |
+                      create<ast::PositiveExpression>(
+                          lit<"+"> + assign<&ast::PositiveExpression::operand>(
+                                         ref<Unary>)) |
+                      ref<Power>> {};
 
   // Operands of NOT: product, sum, then comparison, which chains to the left.
-  struct Comparison
-      : infix<Unary, ast::BinaryExpression,
-              levels(left(MulOp), left(AddOp), left(RelOp))> {};
+  struct Comparison : infix<Unary, ast::BinaryExpression,
+                            levels(left(MulOp), left(AddOp), left(RelOp))> {};
 
   // NOT is looser than comparison, so `NOT A=B` reads `NOT(A=B)`, not
   // `(NOT A)=B`; stacks (`NOT NOT A`).
   struct Not
       : rule<create<ast::NotExpression>(
-                 kw<"NOT"> +
-                 assign<&ast::NotExpression::operand>(ref<Not>))  //
+                 kw<"NOT"> + assign<&ast::NotExpression::operand>(ref<Not>))  //
              | ref<Comparison>> {};
 
   // AND/OR are the loosest operators: `A<=B AND A>=B` reads
@@ -111,7 +110,7 @@ struct Mumath : cursiv::GrammarSpec {
   struct FunctionDesignator
       : rule<assign<&ast::CallExpression::func>(ref<ID>) + lit<"("> +
              many(append<&ast::CallExpression::args>(ref<Expression> |
-                                                      ref<Assignment>),
+                                                     ref<Assignment>),
                   lit<",">) +
              lit<")">> {};
 
@@ -132,28 +131,25 @@ struct Mumath : cursiv::GrammarSpec {
   struct Stmt : rule<ref<Loop> | ref<When> | ref<Block> | ref<Assignment> |
                      ref<ExpressionStatement>> {};
 
-  struct Block
-      : rule<kw<"BLOCK"> +
-             many(append<&ast::Block::body>(ref<Stmt>), lit<",">) +
-             option(lit<",">) + kw<"ENDBLOCK">> {};
+  struct Block : rule<kw<"BLOCK"> +
+                      many(append<&ast::Block::body>(ref<Stmt>), lit<",">) +
+                      option(lit<",">) + kw<"ENDBLOCK">> {};
 
   struct Loop
-      : rule<kw<"LOOP"> +
-             many(append<&ast::Loop::body>(ref<Stmt>), lit<",">) +
+      : rule<kw<"LOOP"> + many(append<&ast::Loop::body>(ref<Stmt>), lit<",">) +
              option(lit<",">) + kw<"ENDLOOP">> {};
 
   // MATCH(EXIT) closes one list: the first expression is the condition,
   // and any remaining expressions form the conditional exit's body.
   struct When
-      : rule<kw<"WHEN"> +
-             assign<&ast::When::condition>(ref<Expression>) +
+      : rule<kw<"WHEN"> + assign<&ast::When::condition>(ref<Expression>) +
              option(lit<","> +
                     some(append<&ast::When::body>(ref<Stmt>), lit<",">)) +
              option(lit<",">) + kw<"EXIT">> {};
 
   struct FunctionDefinition
-      : rule<kw<"FUNCTION"> +
-             assign<&ast::FunctionDefinition::name>(ref<ID>) + lit<"("> +
+      : rule<kw<"FUNCTION"> + assign<&ast::FunctionDefinition::name>(ref<ID>) +
+             lit<"("> +
              many(append<&ast::FunctionDefinition::params>(ref<ID>), lit<",">) +
              lit<")"> + lit<","> +
              many(append<&ast::FunctionDefinition::body>(ref<Stmt>), lit<",">) +

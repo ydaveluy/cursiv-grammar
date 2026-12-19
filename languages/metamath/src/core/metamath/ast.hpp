@@ -11,7 +11,7 @@ struct IncludeStmt : cursiv::Extends<cursiv::AstNode> {
   string_view filename;
 };
 
-using MathItem = std::variant<std::string_view, IncludeStmt *>;
+using MathItem = std::variant<std::string_view, IncludeStmt*>;
 
 struct MathStatement : cursiv::Extends<cursiv::AstNode> {
   vector<MathItem> math;
@@ -32,7 +32,7 @@ struct ProofStep : cursiv::Extends<cursiv::AstNode> {
   string_view local;
   string_view label;
 };
-using ProofItem = std::variant<std::string_view, ProofStep *, IncludeStmt *>;
+using ProofItem = std::variant<std::string_view, ProofStep*, IncludeStmt*>;
 struct UncompressedProof : cursiv::Extends<cursiv::AstNode> {
   vector<ProofItem> steps;
 };
@@ -40,7 +40,7 @@ struct CompressedProof : cursiv::Extends<cursiv::AstNode> {
   vector<MathItem> labels;
   vector<MathItem> blocks;
 };
-using Proof = std::variant<UncompressedProof *, CompressedProof *>;
+using Proof = std::variant<UncompressedProof*, CompressedProof*>;
 struct ProvableStmt : cursiv::Extends<LabeledStatement> {
   Proof proof;
 };
@@ -51,11 +51,11 @@ struct DeferredStmt : cursiv::Extends<MathStatement> {
 struct ScopeOpen : cursiv::Extends<cursiv::AstNode> {};
 struct ScopeClose : cursiv::Extends<cursiv::AstNode> {};
 using Stmt =
-    std::variant<IncludeStmt *, DeferredStmt *, ScopeOpen *, ScopeClose *,
-                 ConstantStmt *, VariableStmt *, DisjointStmt *, FloatingStmt *,
-                 EssentialStmt *, AxiomStmt *, ProvableStmt *>;
+    std::variant<IncludeStmt*, DeferredStmt*, ScopeOpen*, ScopeClose*,
+                 ConstantStmt*, VariableStmt*, DisjointStmt*, FloatingStmt*,
+                 EssentialStmt*, AxiomStmt*, ProvableStmt*>;
 struct Database : cursiv::Extends<cursiv::AstNode> {
   vector<Stmt> stmts;
 };
 
-} // namespace metamath::ast
+}  // namespace metamath::ast

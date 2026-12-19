@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "pgn/CoreServices.hpp"
-#include "pgn/validation/PgnValidator.hpp"
 #include "pgn/generated/Pgn/Module.hpp"
+#include "pgn/validation/PgnValidator.hpp"
 
 namespace pgn {
 

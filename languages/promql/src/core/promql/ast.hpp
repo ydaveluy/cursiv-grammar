@@ -77,7 +77,8 @@ struct AggregationExpr : cursiv::Extends<Expression> {
   string_view op;
   vector<Expression*> args;
   boolean hasGrouping;
-  boolean without;  // true = WITHOUT, false = BY (meaningful only if hasGrouping)
+  boolean
+      without;  // true = WITHOUT, false = BY (meaningful only if hasGrouping)
   vector<string> groupBy;
 };
 
@@ -87,7 +88,8 @@ struct Grouping : cursiv::Extends<cursiv::AstNode> {
   boolean ignoring;  // false = ON, true = IGNORING
   vector<string> labels;
   boolean hasSide;
-  boolean groupRight;  // true = GROUP_RIGHT, false = GROUP_LEFT (only if hasSide)
+  boolean
+      groupRight;  // true = GROUP_RIGHT, false = GROUP_LEFT (only if hasSide)
   vector<string> sideLabels;
 };
 
@@ -126,8 +128,8 @@ struct FillModifier : cursiv::Extends<cursiv::AstNode> {
 struct BinaryExpr : cursiv::Extends<Expression> {
   Expression* left;
   Operator op;
-  boolean boolMod;      // the BOOL modifier -- comparisons only
-  Grouping* matching;   // the vector-matching clause, or null
+  boolean boolMod;     // the BOOL modifier -- comparisons only
+  Grouping* matching;  // the vector-matching clause, or null
   vector<FillModifier*> fills;
   Expression* right;
 };

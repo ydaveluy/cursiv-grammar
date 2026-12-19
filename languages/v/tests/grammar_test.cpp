@@ -1,7 +1,7 @@
 #include "audit_regressions.hpp"
-#include "native_followup_cases.hpp"
 #include "interpolation_cases.hpp"
 #include "interpolation_targeted_cases.hpp"
+#include "native_followup_cases.hpp"
 // The smoke test of the language: every document in example/ parses clean
 // (no repair, no diagnostic), and one of them is read back for the values
 // its declarations actually hold -- a converter that silently drops or
@@ -41,15 +41,16 @@ const T* as(const cursiv::AstNode* n) {
 std::string read_file(const fs::path& path) {
   std::ifstream file(path);
   return std::string((std::istreambuf_iterator<char>(file)),
-                      std::istreambuf_iterator<char>());
+                     std::istreambuf_iterator<char>());
 }
 
 }  // namespace
 
 int main() {
   if (!audit_regressions::run()) return 1;
-  const auto language = cursiv::createLanguage<
-      v::VCoreServices, v::VSharedCoreServices, v::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<v::VCoreServices, v::VSharedCoreServices,
+                             v::install_core_module>();
   if (!v_followup::run(language)) return 1;
   if (!v_interpolation::run(language.language)) return 1;
   if (!v_interpolation_targeted::run(language.language)) return 1;
@@ -64,20 +65,23 @@ int main() {
 
   for (const fs::path& path : samples) {
     const std::string text = read_file(path);
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail(path.string() + ": the sample does not parse clean");
     if (!result.diagnostics.empty())
       return fail(path.string() + ": the sample raised a diagnostic");
     const cursiv::AstNode* const root = result.value;
-    if (root == nullptr || root->type != &cursiv::kAstTypeTag<v::ast::SourceFile>)
+    if (root == nullptr ||
+        root->type != &cursiv::kAstTypeTag<v::ast::SourceFile>)
       return fail(path.string() + ": the parse built no SourceFile");
   }
 
   // helloworld.v, read back: `areas := [...]` then `for area in areas {...}`.
   const fs::path hello = fs::path(CURSIV_EXAMPLE_DIR) / "helloworld.v";
   const std::string text = read_file(hello);
-  const cursiv::ParseResult result = language.language.parser->parse(text);
+  const cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   const auto& file = *result.valueAs<v::ast::SourceFile>();
   if (file.decls.size() != 1) return fail("helloworld.v: wrong decl count");
 
@@ -99,7 +103,9 @@ int main() {
     return fail("helloworld.v: areas[0] should read 'game'");
 
   const auto* const loop = as<v::ast::ForStmt>(fn->body->stmts[1]);
-  if (loop == nullptr || (!as<v::ast::Ident>(loop->inIterable) || as<v::ast::Ident>(loop->inIterable)->name != "areas") ||
+  if (loop == nullptr ||
+      (!as<v::ast::Ident>(loop->inIterable) ||
+       as<v::ast::Ident>(loop->inIterable)->name != "areas") ||
       loop->inTargets.size() != 1)
     return fail("helloworld.v: the for-in loop was not read back");
   const auto* const target = as<v::ast::Ident>(loop->inTargets[0]);

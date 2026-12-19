@@ -5,7 +5,6 @@
 #include "lpc/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      lpc::LpcSharedServices>(
+  return cursiv::runLanguageServerMain<lpc::LpcSharedServices>(
       argc, argv, "lpc-lsp", &lpc::register_lsp_services);
 }

@@ -1,21 +1,22 @@
 #pragma once
+#include <cstdio>
+#include <string>
+
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/workspace/Document.hpp"
 #include "semver/CoreServices.hpp"
 #include "semver/ast.hpp"
 #include "semver/generated/Semver/Module.hpp"
-#include <cstdio>
-#include <string>
 namespace audit_regressions {
-template <class T> T *as(cursiv::AstNode *p) {
-  return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T *>(p)
-                                                  : nullptr;
+template <class T>
+T* as(cursiv::AstNode* p) {
+  return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T*>(p) : nullptr;
 }
 inline bool run() {
   auto parser = semver::generated::Semver::createParser();
   bool ok = true;
-  auto check = [&](bool value, const char *message) {
+  auto check = [&](bool value, const char* message) {
     if (!value) {
       std::fprintf(stderr, "audit regression: %s\n", message);
       ok = false;
@@ -23,10 +24,11 @@ inline bool run() {
   };
   namespace ast = semver::ast;
 
-  auto r = parser->parse("18446744073709551616.0.0-alpha3.001+build-42.0");
+  auto r = parser->parse("18446744073709551616.0.0-alpha3.001+build-42.0",
+                         cursiv::kNoCancel);
   check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
         "large SemVer with mixed identifiers");
-  auto *v = as<ast::Semver>(r.value);
+  auto* v = as<ast::Semver>(r.value);
   check(v && v->core && v->core->major == "18446744073709551616",
         "unbounded core text");
   check(v && v->preRelease && v->preRelease->identifiers.size() == 2 &&
@@ -39,16 +41,16 @@ inline bool run() {
 
   {
     auto language = cursiv::createLanguage<semver::SemverCoreServices,
-                                            semver::SemverSharedCoreServices,
-                                            semver::install_core_module>();
+                                           semver::SemverSharedCoreServices,
+                                           semver::install_core_module>();
     const std::string input = "01.2.3-01";
     cursiv::Document doc(
         cursiv::TextDocument::create("memory:test", "semver", 0, input));
-    doc.parseResult = parser->parse(input);
+    doc.parseResult = parser->parse(input, cursiv::kNoCancel);
     check(doc.parseResult.accepted && !doc.parseResult.cst().recovered(),
           "semantic error remains syntactically parseable");
     int errors = 0;
-    auto sink = [&](cursiv::Diagnostic &&) { ++errors; };
+    auto sink = [&](cursiv::Diagnostic&&) { ++errors; };
     cursiv::ValidationAcceptor accept(sink, doc, input);
     if (doc.parseResult.value)
       language.language.validator->checkVersion(
@@ -57,4 +59,4 @@ inline bool run() {
   }
   return ok;
 }
-} // namespace audit_regressions
+}  // namespace audit_regressions

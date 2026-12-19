@@ -9,7 +9,7 @@
 namespace edif300 {
 
 struct Edif300SharedServices : Edif300SharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                               cursiv::SharedLspServices {};
 
 struct Edif300Services final
     : cursiv::LspServicesFor<Edif300CoreServices, Edif300SharedServices> {

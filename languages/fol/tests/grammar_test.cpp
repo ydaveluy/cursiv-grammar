@@ -12,7 +12,6 @@
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "fol/CoreServices.hpp"
 #include "fol/ast.hpp"
-
 #include "native_cases.hpp"
 
 namespace {
@@ -31,16 +30,16 @@ T* as(cursiv::AstNode* n) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      fol::FolCoreServices, fol::FolSharedCoreServices,
-      fol::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<fol::FolCoreServices, fol::FolSharedCoreServices,
+                             fol::install_core_module>();
 
   if (!audit_regressions::run(language.language, *language.shared)) return 1;
 
   int total = 0;
   int failures = 0;
   for (const auto& entry :
-      std::filesystem::directory_iterator(CURSIV_EXAMPLE_DIR)) {
+       std::filesystem::directory_iterator(CURSIV_EXAMPLE_DIR)) {
     if (!entry.is_regular_file()) continue;
     ++total;
     const std::filesystem::path path = entry.path();
@@ -55,7 +54,8 @@ int main() {
 
     // `recovered()` is set when the parser had to repair the input to keep
     // going: a clean document leaves it false.
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) {
       fail(path, "the parse was recovered");
       ++failures;
@@ -86,7 +86,7 @@ int main() {
   const std::string funcText((std::istreambuf_iterator<char>(funcFile)),
                              std::istreambuf_iterator<char>());
   const cursiv::ParseResult funcResult =
-      language.language.parser->parse(funcText);
+      language.language.parser->parse(funcText, cursiv::kNoCancel);
   if (funcResult.cst().recovered()) {
     fail(funcPath, "the parse was recovered");
     return 1;
@@ -96,10 +96,12 @@ int main() {
     fail(funcPath, "wrong formula count");
     return 1;
   }
-  fol::ast::EqualityAtom* const eq = as<fol::ast::EqualityAtom>(cond->formulas[0]);
+  fol::ast::EqualityAtom* const eq =
+      as<fol::ast::EqualityAtom>(cond->formulas[0]);
   fol::ast::FuncCall* const call =
       eq != nullptr ? as<fol::ast::FuncCall>(eq->left) : nullptr;
-  if (call == nullptr || call->func != "presidentOf" || call->args.size() != 1) {
+  if (call == nullptr || call->func != "presidentOf" ||
+      call->args.size() != 1) {
     fail(funcPath, "a function call term misread");
     return 1;
   }

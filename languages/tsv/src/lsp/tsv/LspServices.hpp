@@ -8,8 +8,7 @@
 
 namespace tsv {
 
-struct TsvSharedServices : TsvSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct TsvSharedServices : TsvSharedCoreServices, cursiv::SharedLspServices {};
 
 struct TsvServices final
     : cursiv::LspServicesFor<TsvCoreServices, TsvSharedServices> {

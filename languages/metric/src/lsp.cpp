@@ -5,7 +5,6 @@
 #include "metric/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      metric::MetricSharedServices>(
+  return cursiv::runLanguageServerMain<metric::MetricSharedServices>(
       argc, argv, "metric-lsp", &metric::register_lsp_services);
 }

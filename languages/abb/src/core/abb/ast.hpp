@@ -1,6 +1,7 @@
 #pragma once
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include <string_view>
+
+#include "cursiv/syntax-tree/AstNode.hpp"
 
 namespace abb::ast {
 enum class InitKind { Const, Pers, Var };
@@ -56,7 +57,7 @@ struct Declaration : cursiv::Extends<cursiv::AstNode> {
   InitKind kind{};
   string_view type;
   string_view name;
-  Array *dimensions = nullptr;
+  Array* dimensions = nullptr;
   Expr* value = nullptr;
 };
 struct BindingArgument : cursiv::Extends<Argument> {
@@ -79,16 +80,16 @@ struct Return : cursiv::Extends<Statement> {
 };
 struct Branch : cursiv::Extends<cursiv::AstNode> {
   Expr* condition = nullptr;
-  vector<Statement *> statements;
+  vector<Statement*> statements;
 };
 struct If : cursiv::Extends<Statement> {
-  vector<Branch *> branches;
+  vector<Branch*> branches;
   boolean hasElse = false;
-  vector<Statement *> elseStatements;
+  vector<Statement*> elseStatements;
 };
 struct While : cursiv::Extends<Statement> {
   Expr* condition = nullptr;
-  vector<Statement *> statements;
+  vector<Statement*> statements;
 };
 struct For : cursiv::Extends<Statement> {
   string_view variable;
@@ -107,14 +108,20 @@ struct Test : cursiv::Extends<Statement> {
   boolean hasDefault = false;
   vector<Statement*> defaultStatements;
 };
-struct Label : cursiv::Extends<Statement> { string_view name; };
-struct Goto : cursiv::Extends<Statement> { string_view name; };
+struct Label : cursiv::Extends<Statement> {
+  string_view name;
+};
+struct Goto : cursiv::Extends<Statement> {
+  string_view name;
+};
 struct Break : cursiv::Extends<Statement> {};
 struct Continue : cursiv::Extends<Statement> {};
 struct Exit : cursiv::Extends<Statement> {};
 struct Retry : cursiv::Extends<Statement> {};
 struct TryNext : cursiv::Extends<Statement> {};
-struct Raise : cursiv::Extends<Statement> { Expr* error = nullptr; };
+struct Raise : cursiv::Extends<Statement> {
+  Expr* error = nullptr;
+};
 struct Connect : cursiv::Extends<Statement> {
   Expr* target = nullptr;
   string_view trap;
@@ -132,15 +139,15 @@ struct Parameter : cursiv::Extends<cursiv::AstNode> {
   string_view name;
   string_view mode;
   boolean isOptional = false;
-  Array *dimensions = nullptr;
+  Array* dimensions = nullptr;
 };
 struct Routine : cursiv::Extends<cursiv::AstNode> {
   string_view name;
   boolean local = false;
   boolean parenthesized = false;
-  vector<Parameter *> parameters;
-  vector<Declaration *> locals;
-  vector<Statement *> statements;
+  vector<Parameter*> parameters;
+  vector<Declaration*> locals;
+  vector<Statement*> statements;
   BackwardHandler* backward = nullptr;
   ErrorHandler* error = nullptr;
   UndoHandler* undo = nullptr;
@@ -156,16 +163,16 @@ struct RecordField : cursiv::Extends<cursiv::AstNode> {
 };
 struct Record : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  vector<RecordField *> fields;
+  vector<RecordField*> fields;
 };
 struct Module : cursiv::Extends<cursiv::AstNode> {
   string_view name;
   boolean parenthesized = false;
   vector<string_view> options;
-  vector<Record *> records;
-  vector<Declaration *> declarations;
-  vector<Procedure *> procedures;
-  vector<Function *> functions;
+  vector<Record*> records;
+  vector<Declaration*> declarations;
+  vector<Procedure*> procedures;
+  vector<Function*> functions;
   vector<Trap*> traps;
 };
-} // namespace abb::ast
+}  // namespace abb::ast

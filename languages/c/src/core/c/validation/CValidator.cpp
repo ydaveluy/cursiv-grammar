@@ -23,7 +23,8 @@ namespace {
 template <class L>
 inline constexpr std::string_view kSpelling{};
 template <cursiv::str S, bool CI, class G>
-inline constexpr std::string_view kSpelling<cursiv::detail::Lit<S, CI, G>> = S.view();
+inline constexpr std::string_view kSpelling<cursiv::detail::Lit<S, CI, G>> =
+    S.view();
 template <class E>
 struct Words;
 template <class... Es>
@@ -58,18 +59,19 @@ void CValidator::checkReservedNames(const ast::TranslationUnit& unit,
 }
 
 void CValidator::checkEnumBase(const ast::EnumType& type,
-                             cursiv::ValidationAcceptor& accept) const {
+                               cursiv::ValidationAcceptor& accept) const {
   if (type.underlying && !type.hasUnderlyingColon)
     accept.error(type, "Expected ':' before the underlying enum type")
         .property<&ast::EnumType::underlying>();
 }
 
 void CValidator::checkInference(const ast::Specifiers& node,
-                               cursiv::ValidationAcceptor& accept) const {
+                                cursiv::ValidationAcceptor& accept) const {
   if (!node.inferred) return;
   const auto* declaration = cursiv::ast_cast<ast::Declaration>(node.parent);
   if (!declaration || declaration->declarators.size() != 1) {
-    accept.error(node, "C23 type inference needs one initialized object declaration.",
+    accept.error(node,
+                 "C23 type inference needs one initialized object declaration.",
                  "c.inference");
     return;
   }
@@ -78,20 +80,18 @@ void CValidator::checkInference(const ast::Specifiers& node,
   if (!declarator || declarator->name.empty() || declarator->nested ||
       !declarator->pointers.empty() || !declarator->suffixes.empty() ||
       !cursiv::ast_cast<ast::ExprInit>(item->init))
-    accept.error(*declaration, "An inferred object needs a plain name and an expression initializer.",
-                 "c.inference");
+    accept.error(
+        *declaration,
+        "An inferred object needs a plain name and an expression initializer.",
+        "c.inference");
 }
 
 void register_validation_checks(CCoreServices& services) {
   using V = CValidator;
   services.validator = std::make_unique<const V>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkReservedNames>(
-          *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkEnumBase>(
-          *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkInference>(
-          *services.validator)});
+  services.validationRegistry->registerChecks<
+      &V::checkReservedNames, &V::checkEnumBase, &V::checkInference>(
+      *services.validator);
 }
 
 }  // namespace c

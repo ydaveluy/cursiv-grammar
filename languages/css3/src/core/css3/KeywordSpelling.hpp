@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+
 #include "cursiv/grammar/GrammarSpec.hpp"
 
 namespace css3 {
@@ -22,8 +23,8 @@ struct KeywordSpelling : cursiv::GrammarSpec {
     }
   }
   template <unsigned N>
-  static constexpr char digit = N < 10 ? static_cast<char>('0' + N)
-                                      : static_cast<char>('a' + N - 10);
+  static constexpr char digit =
+      N < 10 ? static_cast<char>('0' + N) : static_cast<char>('a' + N - 10);
   template <unsigned Code>
   static consteval auto hex_code() {
     constexpr char high = digit<(Code >> 4)>;
@@ -35,23 +36,28 @@ struct KeywordSpelling : cursiv::GrammarSpec {
     static_assert(C >= 'a' && C <= 'z');
     constexpr auto raw = cr<cases<C>()>;
     constexpr auto code = hex_code<static_cast<unsigned>(C)>() |
-        hex_code<static_cast<unsigned>(C - 'a' + 'A')>();
+                          hex_code<static_cast<unsigned>(C - 'a' + 'A')>();
     constexpr auto short_end = [] {
-      if constexpr (Last) return option(whitespace);
-      else return whitespace | !hex;
+      if constexpr (Last)
+        return option(whitespace);
+      else
+        return whitespace | !hex;
     }();
-    constexpr auto encoded =
-        (repeat<4>(lit<"0">) + code + option(whitespace)) |
-        (repeat<0, 3>(lit<"0">) + code + short_end);
+    constexpr auto encoded = (repeat<4>(lit<"0">) + code + option(whitespace)) |
+                             (repeat<0, 3>(lit<"0">) + code + short_end);
     // A-F are hex digits, so \a is U+000A rather than a simple escape for a.
-    if constexpr (C >= 'a' && C <= 'f') return raw | (lit<"\\"> + encoded);
-    else return raw | (lit<"\\"> + (encoded | raw));
+    if constexpr (C >= 'a' && C <= 'f')
+      return raw | (lit<"\\"> + encoded);
+    else
+      return raw | (lit<"\\"> + (encoded | raw));
   }
   template <cursiv::str Word, std::size_t At = 0>
   static consteval auto word() {
     static_assert(Word.size() > 0);
-    if constexpr (At + 1 == Word.size()) return letter<Word[At], true>();
-    else return letter<Word[At], false>() + word<Word, At + 1>();
+    if constexpr (At + 1 == Word.size())
+      return letter<Word[At], true>();
+    else
+      return letter<Word[At], false>() + word<Word, At + 1>();
   }
 };
 

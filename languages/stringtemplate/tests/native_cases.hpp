@@ -1,17 +1,18 @@
 #pragma once
-#include "cursiv/syntax-tree/AstReflection.hpp"
-#include "cursiv/ValidationHelper.hpp"
-#include "cursiv/ValidationResult.hpp"
-#include "native_projection.hpp"
 #include <fstream>
 #include <sstream>
 #include <unordered_set>
+
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/ValidationResult.hpp"
+#include "cursiv/syntax-tree/AstReflection.hpp"
+#include "native_projection.hpp"
 namespace native_regressions {
-inline int run(const auto &language) {
+inline int run(const auto& language) {
   int errors = 0;
   struct Case {
-    const char *file;
-    const char *tree;
+    const char* file;
+    const char* tree;
   };
   const Case cases[] = {
       {"00.st",
@@ -75,38 +76,39 @@ inline int run(const auto &language) {
       {"41.st",
        R"ST([["tag",["mapping",[["call","f",[["",["name","x"]],["",["name","y"]]]]],[[["call","t",[]]]]],[]]])ST"},
   };
-  for (const auto &c : cases) {
+  for (const auto& c : cases) {
     std::ifstream file(std::string(CURSIV_TEST_DIR) + "/native/" + c.file);
     const std::string source((std::istreambuf_iterator<char>(file)), {});
-    const auto result = language.language.parser->parse(source);
-    const auto *root = cursiv::ast_cast<ast::Template>(result.value);
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto* root = cursiv::ast_cast<ast::Template>(result.value);
     std::ostringstream text;
-    if (root)
-      Projection(text).elements(root->elements);
+    if (root) Projection(text).elements(root->elements);
     bool parents = root && root->parent == nullptr;
-    std::unordered_set<const cursiv::AstNode *> seen;
-    const auto visit = [&](auto &&self, const cursiv::AstNode &n) -> void {
+    std::unordered_set<const cursiv::AstNode*> seen;
+    const auto visit = [&](auto&& self, const cursiv::AstNode& n) -> void {
       if (!seen.insert(&n).second) {
         parents = false;
         return;
       }
       language.language.astReflection->visitProperties(
-          n, [&](std::string_view, std::uint32_t, cursiv::AstNode &child) {
+          n, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
             parents &= child.parent == &n &&
                        result.cst().contains(n.cstNodeId, child.cstNodeId);
             self(self, child);
           });
     };
-    if (root)
-      visit(visit, *root);
+    if (root) visit(visit, *root);
     parents &= seen.size() == result.nodes().size();
-    const auto validation = cursiv::test::validationHelper(language.language, source);
+    const auto validation =
+        cursiv::test::validationHelper(language.language, source);
     const bool expectsArityError = std::string_view(c.file) == "10.st";
     bool validDiagnostics = validation.diagnostics.empty();
     if (expectsArityError) {
       validDiagnostics = false;
       for (const auto& diagnostic : validation.diagnostics)
-        validDiagnostics |= diagnostic.code && *diagnostic.code == "stringtemplate.map-arity";
+        validDiagnostics |=
+            diagnostic.code && *diagnostic.code == "stringtemplate.map-arity";
     }
     if (!result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty() || !parents || text.str() != c.tree ||
@@ -116,7 +118,7 @@ inline int run(const auto &language) {
       ++errors;
     }
   }
-  for (const auto &c :
+  for (const auto& c :
        {std::pair{"<f(x,a=y)>", "stringtemplate.argument-kinds"},
         std::pair{"<f(...,a=x)>", "stringtemplate.argument-forwarding"},
         std::pair{"<x:name>", "stringtemplate.map-target"},
@@ -125,11 +127,12 @@ inline int run(const auto &language) {
         std::pair{"<x,y:{one|<one>}>", "stringtemplate.map-arity"},
         std::pair{"<x;unknown=\"x\">", "stringtemplate.option"},
         std::pair{"<x;separator>", "stringtemplate.option-value"}}) {
-    const auto result = language.language.parser->parse(c.first);
+    const auto result =
+        language.language.parser->parse(c.first, cursiv::kNoCancel);
     const auto validation =
         cursiv::test::validationHelper(language.language, c.first);
     bool found = false;
-    for (const auto &d : validation.diagnostics)
+    for (const auto& d : validation.diagnostics)
       found |= d.code && d.code->isString() && d.code->string() == c.second;
     if (!result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty() || !found) {
@@ -140,4 +143,4 @@ inline int run(const auto &language) {
   }
   return errors;
 }
-} // namespace native_regressions
+}  // namespace native_regressions

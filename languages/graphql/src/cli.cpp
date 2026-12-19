@@ -3,16 +3,17 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
+
 #include "cursiv/services/CoreLanguage.hpp"
 #include "graphql/CoreServices.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
     &cursiv::registerLanguage<graphql::GraphqlCoreServices,
-                           graphql::GraphqlSharedCoreServices,
-                           graphql::install_core_module>;
+                              graphql::GraphqlSharedCoreServices,
+                              graphql::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<graphql::GraphqlSharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<graphql::GraphqlSharedCoreServices>(argc, argv,
+                                                            kRegister);
 }

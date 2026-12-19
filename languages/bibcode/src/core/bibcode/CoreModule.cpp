@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "bibcode/CoreServices.hpp"
-#include "bibcode/validation/BibcodeValidator.hpp"
 #include "bibcode/generated/Bibcode/Module.hpp"
+#include "bibcode/validation/BibcodeValidator.hpp"
 
 namespace bibcode {
 

@@ -1,8 +1,8 @@
 #pragma once
 
 #include "cursiv/services/DefaultCoreService.hpp"
-#include "mps/ast.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
+#include "mps/ast.hpp"
 
 namespace mps {
 

@@ -5,7 +5,6 @@
 #include "quakemap/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      quakemap::QuakemapSharedServices>(
+  return cursiv::runLanguageServerMain<quakemap::QuakemapSharedServices>(
       argc, argv, "quakemap-lsp", &quakemap::register_lsp_services);
 }

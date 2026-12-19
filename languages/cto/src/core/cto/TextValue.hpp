@@ -16,10 +16,12 @@ inline constexpr auto string_value = [](std::string_view token) -> std::string {
   std::string out;
   out.reserve(text.size());
   const auto scalar = [&](std::uint32_t cp) {
-    if (cp < 0x80) out += static_cast<char>(cp);
+    if (cp < 0x80)
+      out += static_cast<char>(cp);
     else {
       const unsigned bytes = cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
-      out += static_cast<char>((0xffu << (8 - bytes)) | (cp >> (6 * (bytes - 1))));
+      out +=
+          static_cast<char>((0xffu << (8 - bytes)) | (cp >> (6 * (bytes - 1))));
       for (unsigned j = bytes - 1; j > 0; --j)
         out += static_cast<char>(0x80 | ((cp >> (6 * (j - 1))) & 63));
     }
@@ -30,13 +32,17 @@ inline constexpr auto string_value = [](std::string_view token) -> std::string {
     return cp;
   };
   for (std::size_t i = 0; i < text.size(); ++i) {
-    if (text[i] != '\\') { out += text[i]; continue; }
+    if (text[i] != '\\') {
+      out += text[i];
+      continue;
+    }
     const char c = text[++i];
     if (c == '\r' || c == '\n') {
       if (c == '\r' && i + 1 < text.size() && text[i + 1] == '\n') ++i;
       continue;
     }
-    if (text.substr(i, 3) == "\xe2\x80\xa8" || text.substr(i, 3) == "\xe2\x80\xa9") {
+    if (text.substr(i, 3) == "\xe2\x80\xa8" ||
+        text.substr(i, 3) == "\xe2\x80\xa9") {
       i += 2;
       continue;
     }
@@ -57,18 +63,33 @@ inline constexpr auto string_value = [](std::string_view token) -> std::string {
     } else if (c >= '0' && c <= '7') {
       unsigned cp = c - '0';
       for (unsigned j = 1; j < (c <= '3' ? 3u : 2u) && i + 1 < text.size() &&
-           text[i + 1] >= '0' && text[i + 1] <= '7'; ++j)
+                           text[i + 1] >= '0' && text[i + 1] <= '7';
+           ++j)
         cp = cp * 8 + text[++i] - '0';
       scalar(cp);
     } else {
       switch (c) {
-        case 'b': out += '\b'; break;
-        case 't': out += '\t'; break;
-        case 'n': out += '\n'; break;
-        case 'v': out += '\v'; break;
-        case 'f': out += '\f'; break;
-        case 'r': out += '\r'; break;
-        default: out += c; break;
+        case 'b':
+          out += '\b';
+          break;
+        case 't':
+          out += '\t';
+          break;
+        case 'n':
+          out += '\n';
+          break;
+        case 'v':
+          out += '\v';
+          break;
+        case 'f':
+          out += '\f';
+          break;
+        case 'r':
+          out += '\r';
+          break;
+        default:
+          out += c;
+          break;
       }
     }
   }

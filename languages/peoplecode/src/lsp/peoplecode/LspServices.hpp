@@ -9,7 +9,7 @@
 namespace peoplecode {
 
 struct PeoplecodeSharedServices : PeoplecodeSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                  cursiv::SharedLspServices {};
 
 struct PeoplecodeServices final
     : cursiv::LspServicesFor<PeoplecodeCoreServices, PeoplecodeSharedServices> {

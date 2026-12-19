@@ -45,13 +45,16 @@ inline void repeated_alignment(const auto& parse, const auto& validate,
       continue;
     }
     const auto* module = result.template valueAs<ast::Module>();
-    const auto* function = module && !module->entities.empty()
-        ? cursiv::ast_cast<ast::FuncDef>(module->entities[0]) : nullptr;
-    const auto* instruction = function && function->body &&
-        !function->body->blocks.empty() &&
-        !function->body->blocks[0]->instructions.empty()
-        ? cursiv::ast_cast<ast::GenericInst>(
-              function->body->blocks[0]->instructions[0]) : nullptr;
+    const auto* function =
+        module && !module->entities.empty()
+            ? cursiv::ast_cast<ast::FuncDef>(module->entities[0])
+            : nullptr;
+    const auto* instruction =
+        function && function->body && !function->body->blocks.empty() &&
+                !function->body->blocks[0]->instructions.empty()
+            ? cursiv::ast_cast<ast::GenericInst>(
+                  function->body->blocks[0]->instructions[0])
+            : nullptr;
     check(instruction && instruction->align.size() == (c.alloca ? 1 : 2) &&
               instruction->align[0] == "4" &&
               instruction->align.back() == (c.alloca ? "4" : "8"),

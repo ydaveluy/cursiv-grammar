@@ -18,9 +18,8 @@ struct Databank : cursiv::GrammarSpec {
 
   struct EOL : terminal<some(cr<R"(\r\n)">)> {};
 
-  struct COMMENT
-      : terminal<lit<"\"c"> + many(cr<R"(^")">) + lit<"\""> + many(lit<" ">) +
-                 some(cr<R"(\r\n)">)> {};
+  struct COMMENT : terminal<lit<"\"c"> + many(cr<R"(^")">) + lit<"\""> +
+                            many(lit<" ">) + some(cr<R"(\r\n)">)> {};
 
   struct FLOATINGPOINT
       : terminal<as<double>(option(cr<"+-">) + some(d) +

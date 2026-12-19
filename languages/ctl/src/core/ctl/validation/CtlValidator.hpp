@@ -1,8 +1,8 @@
 #pragma once
 
+#include "ctl/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "ctl/ast.hpp"
 
 namespace ctl {
 class CtlValidator final : public cursiv::DefaultCoreService {

@@ -9,7 +9,7 @@
 namespace rfc1960 {
 
 struct Rfc1960SharedServices : Rfc1960SharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                               cursiv::SharedLspServices {};
 
 struct Rfc1960Services final
     : cursiv::LspServicesFor<Rfc1960CoreServices, Rfc1960SharedServices> {

@@ -1,6 +1,6 @@
-#include "native_validation.hpp"
 #include "audit_regressions.hpp"
 #include "native_core_regressions.hpp"
+#include "native_validation.hpp"
 // The Squirrel grammar end to end: every corpus example parses clean, real
 // field values are read back out of one of them, and a handful of
 // constructs the corpus does not exercise are covered here with short
@@ -11,11 +11,11 @@
 #include <string>
 #include <string_view>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "cursiv/Check.hpp"
 #include "squirrel/ast.hpp"
 #include "squirrel/generated/Squirrel/Module.hpp"
 
@@ -45,15 +45,17 @@ const std::string& kept(std::string text) {
   return documents.back();
 }
 
-cursiv::ParseResult parse(std::string_view text) { return engine().parse(text); }
+cursiv::ParseResult parse(std::string_view text) {
+  return engine().parse(text, cursiv::kNoCancel);
+}
 
 const char* const kExamples[] = {
-    "ackermann.nut",  "array.nut",         "classattributes.nut",
-    "class.nut",      "coroutines.nut",    "delegation.nut",
-    "fibonacci.nut",  "flow.nut",          "generators.nut",
-    "hello.nut",      "list.nut",          "loops.nut",
-    "matrix.nut",     "metamethods.nut",   "methcall.nut",
-    "regex.nut",      "tailstate.nut",
+    "ackermann.nut", "array.nut",       "classattributes.nut",
+    "class.nut",     "coroutines.nut",  "delegation.nut",
+    "fibonacci.nut", "flow.nut",        "generators.nut",
+    "hello.nut",     "list.nut",        "loops.nut",
+    "matrix.nut",    "metamethods.nut", "methcall.nut",
+    "regex.nut",     "tailstate.nut",
 };
 
 void every_example_parses_clean() {
@@ -131,9 +133,9 @@ void class_values() {
 // comma operator, and `local function`.
 void uncovered_constructs() {
   {
-    const cursiv::ParseResult r = parse(kept(
-        "const LIMIT = 10;\n"
-        "enum Color { Red, Green = 2, Blue }\n"));
+    const cursiv::ParseResult r =
+        parse(kept("const LIMIT = 10;\n"
+                   "enum Color { Red, Green = 2, Blue }\n"));
     CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
     ast::Chunk* const root = as<ast::Chunk>(r.value);
     CHECK(root != nullptr && root->body.size() == 2);
@@ -150,12 +152,12 @@ void uncovered_constructs() {
     }
   }
   {
-    const cursiv::ParseResult r = parse(kept(
-        "try {\n"
-        "    throw \"boom\";\n"
-        "} catch (e) {\n"
-        "    print(e);\n"
-        "}\n"));
+    const cursiv::ParseResult r =
+        parse(kept("try {\n"
+                   "    throw \"boom\";\n"
+                   "} catch (e) {\n"
+                   "    print(e);\n"
+                   "}\n"));
     CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
     ast::Chunk* const root = as<ast::Chunk>(r.value);
     CHECK(root != nullptr && root->body.size() == 1);
@@ -166,21 +168,21 @@ void uncovered_constructs() {
   }
   {
     // Bitwise ops, a short lambda and a native variadic function.
-    const cursiv::ParseResult r = parse(kept(
-        "local m = (a & b) | (c ^ d) | ~e;\n"
-        "local s = a << 2 >> 1 >>> 1;\n"
-        "local f = @(x) x + 1;\n"
-        "function g(a, b, ...) { return a + b; }\n"));
+    const cursiv::ParseResult r =
+        parse(kept("local m = (a & b) | (c ^ d) | ~e;\n"
+                   "local s = a << 2 >> 1 >>> 1;\n"
+                   "local f = @(x) x + 1;\n"
+                   "function g(a, b, ...) { return a + b; }\n"));
     CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
     ast::Chunk* const root = as<ast::Chunk>(r.value);
     CHECK(root != nullptr && root->body.size() == 4);
     if (root != nullptr && root->body.size() == 4) {
-      ast::LocalVarDecl* const lambdaDecl = as<ast::LocalVarDecl>(root->body[2]);
+      ast::LocalVarDecl* const lambdaDecl =
+          as<ast::LocalVarDecl>(root->body[2]);
       CHECK(lambdaDecl != nullptr && lambdaDecl->vars.size() == 1);
       ast::LambdaExpr* const lambda =
-          lambdaDecl != nullptr
-              ? as<ast::LambdaExpr>(lambdaDecl->vars[0]->init)
-              : nullptr;
+          lambdaDecl != nullptr ? as<ast::LambdaExpr>(lambdaDecl->vars[0]->init)
+                                : nullptr;
       CHECK(lambda != nullptr && lambda->params.size() == 1);
 
       ast::FunctionDecl* const g = as<ast::FunctionDecl>(root->body[3]);
@@ -190,9 +192,9 @@ void uncovered_constructs() {
   }
   {
     // The comma operator, and `local function`.
-    const cursiv::ParseResult r = parse(kept(
-        "local x = (1, 2, 3);\n"
-        "local function inc(n) { return n + 1; }\n"));
+    const cursiv::ParseResult r =
+        parse(kept("local x = (1, 2, 3);\n"
+                   "local function inc(n) { return n + 1; }\n"));
     CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
     ast::Chunk* const root = as<ast::Chunk>(r.value);
     CHECK(root != nullptr && root->body.size() == 2);
@@ -250,7 +252,8 @@ void instanceof_precedence() {
 
 int main() {
   if (!audit_regressions::run() || !squirrel_native_validation() ||
-      !squirrel_native_cases::run()) return 1;
+      !squirrel_native_cases::run())
+    return 1;
   every_example_parses_clean();
   ackermann_values();
   class_values();

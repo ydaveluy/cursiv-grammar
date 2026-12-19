@@ -5,7 +5,6 @@
 #include "vhdl/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      vhdl::VhdlSharedServices>(
+  return cursiv::runLanguageServerMain<vhdl::VhdlSharedServices>(
       argc, argv, "vhdl-lsp", &vhdl::register_lsp_services);
 }

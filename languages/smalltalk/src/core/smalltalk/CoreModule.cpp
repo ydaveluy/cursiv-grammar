@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "smalltalk/CoreServices.hpp"
-#include "smalltalk/validation/SmalltalkValidator.hpp"
 #include "smalltalk/generated/Smalltalk/Module.hpp"
+#include "smalltalk/validation/SmalltalkValidator.hpp"
 
 namespace smalltalk {
 

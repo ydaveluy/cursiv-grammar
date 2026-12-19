@@ -1,7 +1,7 @@
 #pragma once
 
-#include "cursiv/services/SharedCoreServices.hpp"
 #include "clojure/LspServices.hpp"
+#include "cursiv/services/SharedCoreServices.hpp"
 
 namespace clojure {
 

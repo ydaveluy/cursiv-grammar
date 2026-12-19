@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "refal/CoreServices.hpp"
-#include "refal/validation/RefalValidator.hpp"
 #include "refal/generated/Refal/Module.hpp"
+#include "refal/validation/RefalValidator.hpp"
 
 namespace refal {
 

@@ -5,7 +5,6 @@
 #include "matlab/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      matlab::MatlabSharedServices>(
+  return cursiv::runLanguageServerMain<matlab::MatlabSharedServices>(
       argc, argv, "matlab-lsp", &matlab::register_lsp_services);
 }

@@ -5,7 +5,6 @@
 #include "pdn/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      pdn::PdnSharedServices>(
+  return cursiv::runLanguageServerMain<pdn::PdnSharedServices>(
       argc, argv, "pdn-lsp", &pdn::register_lsp_services);
 }

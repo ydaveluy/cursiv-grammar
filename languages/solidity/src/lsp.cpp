@@ -5,7 +5,6 @@
 #include "solidity/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      solidity::SoliditySharedServices>(
+  return cursiv::runLanguageServerMain<solidity::SoliditySharedServices>(
       argc, argv, "solidity-lsp", &solidity::register_lsp_services);
 }

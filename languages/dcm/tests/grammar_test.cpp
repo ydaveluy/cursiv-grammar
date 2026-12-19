@@ -26,9 +26,9 @@ int fail(const fs::path& file, const char* what) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      dcm::DcmCoreServices, dcm::DcmSharedCoreServices,
-      dcm::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<dcm::DcmCoreServices, dcm::DcmSharedCoreServices,
+                             dcm::install_core_module>();
 
   int failures = 0;
   int count = 0;
@@ -46,7 +46,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) {
       failures += fail(entry.path(), "the document does not parse clean");
       continue;
@@ -71,11 +72,13 @@ int main() {
         "FESTWERTEBLOCK matrix 03 @ +2\n"
         "WERT .5 +1 012\n. comment between rows\n"
         "WERT -2 1e20 123456789012345678901234567890\nEND";
-    const auto result = language.language.parser->parse(source);
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
     const auto* doc = cursiv::ast_cast<dcm::ast::Document>(result.value);
-    const auto* block = doc && doc->items.size() == 1
-                            ? cursiv::ast_cast<dcm::ast::Kennwerteblock>(doc->items[0])
-                            : nullptr;
+    const auto* block =
+        doc && doc->items.size() == 1
+            ? cursiv::ast_cast<dcm::ast::Kennwerteblock>(doc->items[0])
+            : nullptr;
     if (!result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty() || !block || block->count != 3 ||
         !block->countY || *block->countY != 2 || block->blocks.size() != 2 ||
@@ -85,18 +88,21 @@ int main() {
         block->blocks[0]->numbers[2] != 12 ||
         block->blocks[1]->numbers.size() != 3 ||
         block->blocks[1]->numbers[2] <= 1e29)
-      failures += fail("native-matrix", "matrix dimensions or values were lost");
+      failures +=
+          fail("native-matrix", "matrix dimensions or values were lost");
   }
   {
     const auto result = language.language.parser->parse(
         "KONSERVIERUNG_FORMAT 2.0\n"
         "FESTKENNLINIE curve 2\nWERT 1 2\nEND\n"
         "GRUPPENKENNFELD map 2 2\n*SSTX external_distribution\n"
-        "WERT 1 2\nWERT 3 4\nEND\n! final comment");
+        "WERT 1 2\nWERT 3 4\nEND\n! final comment",
+        cursiv::kNoCancel);
     const auto* doc = cursiv::ast_cast<dcm::ast::Document>(result.value);
-    const auto* curve = doc && doc->items.size() == 2
-                            ? cursiv::ast_cast<dcm::ast::Kennlinie>(doc->items[0])
-                            : nullptr;
+    const auto* curve =
+        doc && doc->items.size() == 2
+            ? cursiv::ast_cast<dcm::ast::Kennlinie>(doc->items[0])
+            : nullptr;
     const auto* map = doc && doc->items.size() == 2
                           ? cursiv::ast_cast<dcm::ast::Kennfeld>(doc->items[1])
                           : nullptr;

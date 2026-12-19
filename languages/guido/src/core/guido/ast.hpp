@@ -1,7 +1,8 @@
 #pragma once
 
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include <cstdint>
+
+#include "cursiv/syntax-tree/AstNode.hpp"
 
 namespace guido::ast {
 
@@ -18,16 +19,16 @@ enum class Accidental : std::uint8_t { sharp, flat };
 struct Duration : cursiv::Extends<cursiv::AstNode> {
   boolean asterisk = false;
   boolean milliseconds = false;
-  Number *numerator = nullptr;
-  Number *denominator = nullptr;
+  Number* numerator = nullptr;
+  Number* denominator = nullptr;
 };
 
 struct Note : cursiv::Extends<SequenceItem> {
   string_view name;
   string_view annotation;
   vector<Accidental> accidentals;
-  Number *octave = nullptr;
-  Duration *duration = nullptr;
+  Number* octave = nullptr;
+  Duration* duration = nullptr;
   string_view dots;
 };
 
@@ -39,11 +40,11 @@ struct Tablature : cursiv::Extends<SequenceItem> {
 };
 
 struct ChordMember : cursiv::Extends<cursiv::AstNode> {
-  vector<SequenceItem *> items;
+  vector<SequenceItem*> items;
 };
 
 struct Chord : cursiv::Extends<SequenceItem> {
-  vector<ChordMember *> members;
+  vector<ChordMember*> members;
 };
 
 struct Parameter : cursiv::Extends<cursiv::AstNode> {
@@ -61,8 +62,8 @@ struct Tag : cursiv::Extends<SequenceItem> {
   string_view id;
   boolean bar = false;
   boolean ranged = false;
-  vector<Parameter *> parameters;
-  vector<SequenceItem *> notes;
+  vector<Parameter*> parameters;
+  vector<SequenceItem*> notes;
 };
 
 struct VariableRef : cursiv::Extends<SequenceItem> {
@@ -71,21 +72,21 @@ struct VariableRef : cursiv::Extends<SequenceItem> {
 
 struct VariableDecl : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  Parameter *value = nullptr;
+  Parameter* value = nullptr;
 };
 
 struct Sequence : cursiv::Extends<cursiv::AstNode> {
-  vector<SequenceItem *> items;
+  vector<SequenceItem*> items;
 };
 
 struct Segment : cursiv::Extends<cursiv::AstNode> {
-  vector<Sequence *> sequences;
+  vector<Sequence*> sequences;
 };
 
 struct Prog : cursiv::Extends<cursiv::AstNode> {
-  vector<VariableDecl *> variables;
-  vector<Segment *> segments;
-  vector<Sequence *> sequences;
+  vector<VariableDecl*> variables;
+  vector<Segment*> segments;
+  vector<Sequence*> sequences;
 };
 
-} // namespace guido::ast
+}  // namespace guido::ast

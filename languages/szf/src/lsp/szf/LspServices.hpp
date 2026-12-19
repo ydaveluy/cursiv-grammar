@@ -8,8 +8,7 @@
 
 namespace szf {
 
-struct SzfSharedServices : SzfSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct SzfSharedServices : SzfSharedCoreServices, cursiv::SharedLspServices {};
 
 struct SzfServices final
     : cursiv::LspServicesFor<SzfCoreServices, SzfSharedServices> {

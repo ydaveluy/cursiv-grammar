@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+
 #include "cursiv/grammar/Conversion.hpp"
 
 namespace css3 {
@@ -21,10 +22,12 @@ inline std::string decode_css(std::string_view body) {
   };
   const auto scalar = [&](std::uint32_t c) {
     if (c == 0 || c > 0x10ffff || (c >= 0xd800 && c <= 0xdfff)) c = 0xfffd;
-    if (c < 0x80) out += static_cast<char>(c);
+    if (c < 0x80)
+      out += static_cast<char>(c);
     else {
       const unsigned bytes = c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
-      out += static_cast<char>((0xffu << (8 - bytes)) | (c >> (6 * (bytes - 1))));
+      out +=
+          static_cast<char>((0xffu << (8 - bytes)) | (c >> (6 * (bytes - 1))));
       for (unsigned j = bytes - 1; j > 0; --j)
         out += static_cast<char>(0x80 | ((c >> (6 * (j - 1))) & 63));
     }
@@ -39,9 +42,11 @@ inline std::string decode_css(std::string_view body) {
       }
       if (hex(c) < 16) {
         std::uint32_t value = hex(c);
-        for (unsigned j = 1; j < 6 && i + 1 < body.size() && hex(body[i + 1]) < 16; ++j)
+        for (unsigned j = 1;
+             j < 6 && i + 1 < body.size() && hex(body[i + 1]) < 16; ++j)
           value = value * 16 + hex(body[++i]);
-        if (i + 1 < body.size() && body.substr(i + 1, 1).find_first_of(" \t\r\n\f") != std::string_view::npos) {
+        if (i + 1 < body.size() && body.substr(i + 1, 1).find_first_of(
+                                       " \t\r\n\f") != std::string_view::npos) {
           c = body[++i];
           if (c == '\r' && i + 1 < body.size() && body[i + 1] == '\n') ++i;
         }
@@ -49,16 +54,19 @@ inline std::string decode_css(std::string_view body) {
         continue;
       }
     }
-    if (c == 0) scalar(0);
+    if (c == 0)
+      scalar(0);
     else if (c == '\r' || c == '\f') {
       if (c == '\r' && i + 1 < body.size() && body[i + 1] == '\n') ++i;
       out += '\n';
-    } else out += c;
+    } else
+      out += c;
   }
   return out;
 }
 
-inline constexpr auto unquote = [](std::string_view text) -> cursiv::ConversionResult<std::string> {
+inline constexpr auto unquote =
+    [](std::string_view text) -> cursiv::ConversionResult<std::string> {
   using Result = cursiv::ConversionResult<std::string>;
   if (text.size() < 2 || (text.front() != '\'' && text.front() != '"') ||
       text.back() != text.front())

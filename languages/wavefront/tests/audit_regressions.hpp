@@ -1,28 +1,30 @@
 #pragma once
+#include <cstdio>
+#include <string>
+
 #include "cursiv/parser/Parser.hpp"
 #include "wavefront/ast.hpp"
 #include "wavefront/generated/Wavefront/Module.hpp"
-#include <cstdio>
-#include <string>
 namespace audit_regressions {
-template <class T> T *as(cursiv::AstNode *p) {
-  return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T *>(p)
-                                                  : nullptr;
+template <class T>
+T* as(cursiv::AstNode* p) {
+  return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T*>(p) : nullptr;
 }
 inline bool run() {
   auto parser = wavefront::generated::Wavefront::createParser();
   bool ok = true;
-  auto check = [&](bool value, const char *message) {
+  auto check = [&](bool value, const char* message) {
     if (!value) {
       std::fprintf(stderr, "audit regression: %s\n", message);
       ok = false;
     }
   };
   namespace ast = wavefront::ast;
-  auto r = parser->parse("v +1e-3 .5 1.\nmtllib materials/a.mtl b.mtl\n");
+  auto r = parser->parse("v +1e-3 .5 1.\nmtllib materials/a.mtl b.mtl\n",
+                         cursiv::kNoCancel);
   check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
         "wavefront valid syntax regression");
 
   return ok;
 }
-} // namespace audit_regressions
+}  // namespace audit_regressions

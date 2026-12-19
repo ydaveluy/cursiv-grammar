@@ -34,21 +34,22 @@ const Doc kDocs[] = {
 
 int main() {
   {
-    const auto audit_language = cursiv::createLanguage<
-      icon::IconCoreServices,
-      icon::IconSharedCoreServices,
-      icon::install_core_module>();
-    const auto audit_result = audit_language.language.parser->parse("procedure main()\nwrite()\nend\n");
-    if (!audit_result.accepted || audit_result.cst().recovered() || !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
+    const auto audit_language =
+        cursiv::createLanguage<icon::IconCoreServices,
+                               icon::IconSharedCoreServices,
+                               icon::install_core_module>();
+    const auto audit_result = audit_language.language.parser->parse(
+        "procedure main()\nwrite()\nend\n", cursiv::kNoCancel);
+    if (!audit_result.accepted || audit_result.cst().recovered() ||
+        !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
       std::fprintf(stderr, "audit regression: clean parse expected\n");
       return 1;
     }
   }
 
-  const auto language = cursiv::createLanguage<
-      icon::IconCoreServices,
-      icon::IconSharedCoreServices,
-      icon::install_core_module>();
+  const auto language = cursiv::createLanguage<icon::IconCoreServices,
+                                               icon::IconSharedCoreServices,
+                                               icon::install_core_module>();
 
   if (!icon_native_followup::run(language.language)) return 1;
 
@@ -56,11 +57,11 @@ int main() {
     std::ifstream file(doc.path);
     if (!file) return fail("an example is not readable");
     const std::string text((std::istreambuf_iterator<char>(file)),
-                            std::istreambuf_iterator<char>());
+                           std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
-    const bool clean =
-        !result.cst().recovered() && result.diagnostics.empty();
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    const bool clean = !result.cst().recovered() && result.diagnostics.empty();
     if (clean == doc.wantsDiagnostic)
       return fail("an example did not parse as expected");
 
@@ -79,12 +80,12 @@ int main() {
   std::ifstream file(CURSIV_TEST_DIR "/features.icn");
   if (!file) return fail("features.icn is not readable");
   const std::string text((std::istreambuf_iterator<char>(file)),
-                          std::istreambuf_iterator<char>());
-  const cursiv::ParseResult result = language.language.parser->parse(text);
+                         std::istreambuf_iterator<char>());
+  const cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   if (result.cst().recovered() || !result.diagnostics.empty())
     return fail("features.icn does not parse clean");
-  const auto& program =
-      *static_cast<const icon::ast::Program*>(result.value);
+  const auto& program = *static_cast<const icon::ast::Program*>(result.value);
 
   const icon::ast::LinkDeclaration* link = nullptr;
   const icon::ast::RecordDeclaration* record = nullptr;
@@ -95,17 +96,16 @@ int main() {
                  ? static_cast<const icon::ast::LinkDeclaration*>(decl)
                  : nullptr;
     if (record == nullptr)
-      record =
-          decl->type == &cursiv::kAstTypeTag<icon::ast::RecordDeclaration>
-              ? static_cast<const icon::ast::RecordDeclaration*>(decl)
-              : nullptr;
+      record = decl->type == &cursiv::kAstTypeTag<icon::ast::RecordDeclaration>
+                   ? static_cast<const icon::ast::RecordDeclaration*>(decl)
+                   : nullptr;
     if (decl->type == &cursiv::kAstTypeTag<icon::ast::Procedure>) {
       const auto* const proc = static_cast<const icon::ast::Procedure*>(decl);
       if (proc->name == "demo") demo = proc;
     }
   }
-  if (link == nullptr || link->files.size() != 2 ||
-      link->files[0] != "util" || link->files[1] != "extra")
+  if (link == nullptr || link->files.size() != 2 || link->files[0] != "util" ||
+      link->files[1] != "extra")
     return fail("link_declaration lost a file name");
   if (record == nullptr || record->name != "point" ||
       record->fields.size() != 2 || record->fields[0] != "x" ||

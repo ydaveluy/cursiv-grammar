@@ -23,9 +23,10 @@ int fail(const std::string& what) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      databank::DatabankCoreServices, databank::DatabankSharedCoreServices,
-      databank::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<databank::DatabankCoreServices,
+                             databank::DatabankSharedCoreServices,
+                             databank::install_core_module>();
 
   int count = 0;
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR}) {
@@ -40,7 +41,8 @@ int main() {
       const std::string text((std::istreambuf_iterator<char>(file)),
                              std::istreambuf_iterator<char>());
 
-      const cursiv::ParseResult result = language.language.parser->parse(text);
+      const cursiv::ParseResult result =
+          language.language.parser->parse(text, cursiv::kNoCancel);
       if (result.cst().recovered()) return fail(path + ": did not parse clean");
 
       const cursiv::AstNode* const root = result.value;
@@ -51,9 +53,10 @@ int main() {
     }
   }
 
-  for (const std::string source : {"-12\n2020.01\n2020.03\n1\nNA\n-2.5e1",
-                                   "0\r\n1\r\n+1.0\r\n"}) {
-    const auto result = language.language.parser->parse(source);
+  for (const std::string source :
+       {"-12\n2020.01\n2020.03\n1\nNA\n-2.5e1", "0\r\n1\r\n+1.0\r\n"}) {
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
     const auto* series = cursiv::ast_cast<databank::ast::Series>(result.value);
     if (!result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty() || !series)
@@ -65,8 +68,10 @@ int main() {
       return fail("native row values were not preserved");
   }
   {
-    const auto result = language.language.parser->parse("0\n1\n1 2\n");
-    if (result.accepted && !result.cst().recovered() && result.diagnostics.empty())
+    const auto result =
+        language.language.parser->parse("0\n1\n1 2\n", cursiv::kNoCancel);
+    if (result.accepted && !result.cst().recovered() &&
+        result.diagnostics.empty())
       return fail("two observations on one line must not form two valid rows");
   }
 

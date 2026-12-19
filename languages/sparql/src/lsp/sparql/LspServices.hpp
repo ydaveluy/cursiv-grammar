@@ -9,7 +9,7 @@
 namespace sparql {
 
 struct SparqlSharedServices : SparqlSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct SparqlServices final
     : cursiv::LspServicesFor<SparqlCoreServices, SparqlSharedServices> {

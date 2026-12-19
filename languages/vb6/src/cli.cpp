@@ -3,16 +3,15 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
+
 #include "cursiv/services/CoreLanguage.hpp"
 #include "vb6/CoreServices.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
-    &cursiv::registerLanguage<vb6::Vb6CoreServices,
-                           vb6::Vb6SharedCoreServices,
-                           vb6::install_core_module>;
+    &cursiv::registerLanguage<vb6::Vb6CoreServices, vb6::Vb6SharedCoreServices,
+                              vb6::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<vb6::Vb6SharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<vb6::Vb6SharedCoreServices>(argc, argv, kRegister);
 }

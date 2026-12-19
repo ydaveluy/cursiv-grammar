@@ -9,7 +9,7 @@
 namespace lisa {
 
 struct LisaSharedServices : LisaSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct LisaServices final
     : cursiv::LspServicesFor<LisaCoreServices, LisaSharedServices> {

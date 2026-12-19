@@ -9,7 +9,7 @@
 namespace tnsnames {
 
 struct TnsnamesSharedServices : TnsnamesSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                cursiv::SharedLspServices {};
 
 struct TnsnamesServices final
     : cursiv::LspServicesFor<TnsnamesCoreServices, TnsnamesSharedServices> {

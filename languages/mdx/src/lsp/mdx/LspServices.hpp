@@ -8,8 +8,7 @@
 
 namespace mdx {
 
-struct MdxSharedServices : MdxSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct MdxSharedServices : MdxSharedCoreServices, cursiv::SharedLspServices {};
 
 struct MdxServices final
     : cursiv::LspServicesFor<MdxCoreServices, MdxSharedServices> {

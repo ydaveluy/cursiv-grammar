@@ -8,7 +8,29 @@
 
 namespace sdl::ast {
 
-enum class Modifier { signed_, unsigned_, mask_, varying_, value_, descriptor_, rtlStrDesc_, in_, out_, list_, optional_, reference_, returnVoid, variable_, fill_, align_, noalign_, common_, global_, typedef_, based_ };
+enum class Modifier {
+  signed_,
+  unsigned_,
+  mask_,
+  varying_,
+  value_,
+  descriptor_,
+  rtlStrDesc_,
+  in_,
+  out_,
+  list_,
+  optional_,
+  reference_,
+  returnVoid,
+  variable_,
+  fill_,
+  align_,
+  noalign_,
+  common_,
+  global_,
+  typedef_,
+  based_
+};
 
 template <class T>
 bool has_modifier(const std::vector<T>& values, T wanted) {
@@ -47,7 +69,15 @@ struct UnaryExpr : cursiv::Extends<Expr> {
   Expr* operand;
 };
 
-enum class BinOp : std::uint8_t { multiply, divide, add, subtract, at, bang, amp };
+enum class BinOp : std::uint8_t {
+  multiply,
+  divide,
+  add,
+  subtract,
+  at,
+  bang,
+  amp
+};
 
 struct BinaryExpr : cursiv::Extends<Expr> {
   Expr* left;
@@ -89,7 +119,9 @@ struct PrimitiveType : cursiv::Extends<TypeRef> {
   vector<Modifier> modifiers;
   string_view keyword;
   bool signed_() const { return has_modifier(modifiers, Modifier::signed_); }
-  bool unsigned_() const { return has_modifier(modifiers, Modifier::unsigned_); }
+  bool unsigned_() const {
+    return has_modifier(modifiers, Modifier::unsigned_);
+  }
   boolean complex_;
   bool mask_() const { return has_modifier(modifiers, Modifier::mask_); }
   bool varying_() const { return has_modifier(modifiers, Modifier::varying_); }
@@ -113,16 +145,24 @@ struct Param : cursiv::Extends<cursiv::AstNode> {
   boolean any_;
   TypeRef* type;
   bool value_() const { return has_modifier(modifiers, Modifier::value_); }
-  bool descriptor_() const { return has_modifier(modifiers, Modifier::descriptor_); }
-  bool rtlStrDesc_() const { return has_modifier(modifiers, Modifier::rtlStrDesc_); }
+  bool descriptor_() const {
+    return has_modifier(modifiers, Modifier::descriptor_);
+  }
+  bool rtlStrDesc_() const {
+    return has_modifier(modifiers, Modifier::rtlStrDesc_);
+  }
   vector<DimSpec*> dimensions;
   bool in_() const { return has_modifier(modifiers, Modifier::in_); }
   bool out_() const { return has_modifier(modifiers, Modifier::out_); }
   bool list_() const { return has_modifier(modifiers, Modifier::list_); }
   vector<string> named;
   vector<Expr*> defaults;
-  bool optional_() const { return has_modifier(modifiers, Modifier::optional_); }
-  bool reference_() const { return has_modifier(modifiers, Modifier::reference_); }
+  bool optional_() const {
+    return has_modifier(modifiers, Modifier::optional_);
+  }
+  bool reference_() const {
+    return has_modifier(modifiers, Modifier::reference_);
+  }
   vector<string> typeNames;
 };
 
@@ -132,9 +172,13 @@ struct EntryOpts : cursiv::Extends<cursiv::AstNode> {
   vector<Modifier> modifiers;
   vector<Param*> params;
   vector<TypeRef*> returnTypes;
-  bool returnVoid() const { return has_modifier(modifiers, Modifier::returnVoid); }
+  bool returnVoid() const {
+    return has_modifier(modifiers, Modifier::returnVoid);
+  }
   vector<string> returnNames;
-  bool variable_() const { return has_modifier(modifiers, Modifier::variable_); }
+  bool variable_() const {
+    return has_modifier(modifiers, Modifier::variable_);
+  }
   vector<string> typeNames;
   vector<string> aliases;
   vector<string> linkages;
@@ -263,7 +307,8 @@ struct ConditionalStmt : cursiv::Extends<Item> {
 };
 
 struct LiteralStmt : cursiv::Extends<Item> {
-  string_view text;  // exact pass-through source between LITERAL; and END_LITERAL
+  string_view
+      text;  // exact pass-through source between LITERAL; and END_LITERAL
 };
 
 struct ReadStmt : cursiv::Extends<Item> {

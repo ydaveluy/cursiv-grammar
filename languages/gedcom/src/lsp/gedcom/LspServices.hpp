@@ -9,7 +9,7 @@
 namespace gedcom {
 
 struct GedcomSharedServices : GedcomSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct GedcomServices final
     : cursiv::LspServicesFor<GedcomCoreServices, GedcomSharedServices> {

@@ -253,7 +253,7 @@ struct FreeStmt : cursiv::Extends<Stmt> {
 
 struct ConstantDecl : cursiv::Extends<Stmt> {
   string_view name;
-  Expr* value;           // '=' exp, or GLOBAL '=' exp
+  Expr* value;            // '=' exp, or GLOBAL '=' exp
   TypeRef* externalType;  // set for `EXTERNAL` with a type
   boolean isGlobal;
 };

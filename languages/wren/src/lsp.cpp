@@ -5,7 +5,6 @@
 #include "wren/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      wren::WrenSharedServices>(
+  return cursiv::runLanguageServerMain<wren::WrenSharedServices>(
       argc, argv, "wren-lsp", &wren::register_lsp_services);
 }

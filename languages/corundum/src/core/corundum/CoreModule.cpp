@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "corundum/CoreServices.hpp"
-#include "corundum/validation/CorundumValidator.hpp"
 #include "corundum/generated/Corundum/Module.hpp"
+#include "corundum/validation/CorundumValidator.hpp"
 
 namespace corundum {
 

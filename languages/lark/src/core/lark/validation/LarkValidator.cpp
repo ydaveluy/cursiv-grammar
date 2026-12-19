@@ -5,8 +5,8 @@
 #include <string_view>
 #include <unordered_set>
 
-#include "cursiv/text/unicode/UnicodeRanges.hpp"
 #include "cursiv/text/scalar_at.hpp"
+#include "cursiv/text/unicode/UnicodeRanges.hpp"
 #include "cursiv/validation/ValidationRegistry.hpp"
 #include "lark/CoreServices.hpp"
 
@@ -17,7 +17,8 @@ bool terminal_name(std::string_view name) {
   return !name.empty() && name.front() >= 'A' && name.front() <= 'Z';
 }
 std::string digits(std::string_view number) {
-  if (number.starts_with('+') || number.starts_with('-')) number.remove_prefix(1);
+  if (number.starts_with('+') || number.starts_with('-'))
+    number.remove_prefix(1);
   std::string out;
   while (!number.empty()) {
     std::size_t width = 0;
@@ -36,7 +37,7 @@ std::string digits(std::string_view number) {
 }  // namespace
 
 void LarkValidator::checkDeclaration(const ast::Declaration& n,
-                                      cursiv::ValidationAcceptor& a) const {
+                                     cursiv::ValidationAcceptor& a) const {
   if (n.terminal && !n.params.empty())
     a.error(n, "Terminals cannot declare template parameters.")
         .property<&ast::Declaration::params>();
@@ -47,7 +48,8 @@ void LarkValidator::checkDeclaration(const ast::Declaration& n,
       n.modifiers != "!?" && n.modifiers != "?!")
     a.error(n, "Each rule modifier can occur only once.")
         .property<&ast::Declaration::modifiers>();
-  if (n.modifiers.find('?') != std::string_view::npos && n.name.starts_with('_'))
+  if (n.modifiers.find('?') != std::string_view::npos &&
+      n.name.starts_with('_'))
     a.error(n, "An inlined rule cannot use the question mark modifier.")
         .property<&ast::Declaration::modifiers>();
   std::unordered_set<std::string_view> seen;
@@ -62,7 +64,7 @@ void LarkValidator::checkDeclaration(const ast::Declaration& n,
 }
 
 void LarkValidator::checkRepeat(const ast::Expr& n,
-                                 cursiv::ValidationAcceptor& a) const {
+                                cursiv::ValidationAcceptor& a) const {
   if (!n.repeatMin || !n.repeatMax) return;
   const auto lo = digits(*n.repeatMin), hi = digits(*n.repeatMax);
   if (n.repeatMin->starts_with('-') && lo != "0")
@@ -70,25 +72,27 @@ void LarkValidator::checkRepeat(const ast::Expr& n,
         .property<&ast::Expr::repeatMin>();
   else if ((n.repeatMax->starts_with('-') && hi != "0") ||
            hi.size() < lo.size() || (hi.size() == lo.size() && hi < lo))
-    a.error(n, "A repetition upper bound cannot be smaller than its lower bound.")
+    a.error(n,
+            "A repetition upper bound cannot be smaller than its lower bound.")
         .property<&ast::Expr::repeatMax>();
 }
 
 void LarkValidator::checkAlias(const ast::Alias& n,
-                                cursiv::ValidationAcceptor& a) const {
+                               cursiv::ValidationAcceptor& a) const {
   if (terminal_name(n.label))
     a.error(n, "An alias must name a rule.").property<&ast::Alias::label>();
 }
 void LarkValidator::checkTemplate(const ast::TemplateUsage& n,
-                                   cursiv::ValidationAcceptor& a) const {
+                                  cursiv::ValidationAcceptor& a) const {
   if (terminal_name(n.name))
     a.error(n, "A template must name a rule.")
         .property<&ast::TemplateUsage::name>();
 }
 void LarkValidator::checkLiteral(const ast::Literal& n,
-                                  cursiv::ValidationAcceptor& a) const {
+                                 cursiv::ValidationAcceptor& a) const {
   if (n.text.starts_with("\"\""))
-    a.error(n, "An empty terminal is not allowed.").property<&ast::Literal::text>();
+    a.error(n, "An empty terminal is not allowed.")
+        .property<&ast::Literal::text>();
   if (n.text.starts_with('/') && n.text.find('\n') != std::string_view::npos &&
       n.text.substr(n.text.rfind('/') + 1).find('x') == std::string_view::npos)
     a.error(n, "A regular expression containing a newline needs the x flag.")
@@ -98,12 +102,10 @@ void LarkValidator::checkLiteral(const ast::Literal& n,
 void register_validation_checks(LarkCoreServices& services) {
   services.validator = std::make_unique<const LarkValidator>(services);
   using V = LarkValidator;
-  services.validationRegistry->registerChecks({
-      cursiv::ValidationRegistry::makeValidationCheck<&V::checkDeclaration>(*services.validator),
-      cursiv::ValidationRegistry::makeValidationCheck<&V::checkRepeat>(*services.validator),
-      cursiv::ValidationRegistry::makeValidationCheck<&V::checkAlias>(*services.validator),
-      cursiv::ValidationRegistry::makeValidationCheck<&V::checkTemplate>(*services.validator),
-      cursiv::ValidationRegistry::makeValidationCheck<&V::checkLiteral>(*services.validator)});
+  services.validationRegistry
+      ->registerChecks<&V::checkDeclaration, &V::checkRepeat, &V::checkAlias,
+                       &V::checkTemplate, &V::checkLiteral>(
+          *services.validator);
 }
 
 }  // namespace lark

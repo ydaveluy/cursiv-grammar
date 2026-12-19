@@ -9,7 +9,7 @@
 namespace vhdl {
 
 struct VhdlSharedServices : VhdlSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct VhdlServices final
     : cursiv::LspServicesFor<VhdlCoreServices, VhdlSharedServices> {

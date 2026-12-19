@@ -14,52 +14,29 @@ struct Infosapient : cursiv::GrammarSpec {
   struct FP_LITERAL : terminal<as<double>(many(d) + lit<"."> + many(d))> {};
 
   static constexpr auto hedge_conv = [](std::string_view t) {
-    if (t == "about")
-      return ast::Hedge::about;
-    if (t == "above")
-      return ast::Hedge::above;
-    if (t == "after")
-      return ast::Hedge::after;
-    if (t == "around")
-      return ast::Hedge::around;
-    if (t == "before")
-      return ast::Hedge::before;
-    if (t == "below")
-      return ast::Hedge::below;
-    if (t == "closeTo")
-      return ast::Hedge::close_to;
-    if (t == "definitely")
-      return ast::Hedge::definitely;
-    if (t == "extremely")
-      return ast::Hedge::extremely;
-    if (t == "generally")
-      return ast::Hedge::generally;
-    if (t == "mostly")
-      return ast::Hedge::mostly;
-    if (t == "must")
-      return ast::Hedge::must;
-    if (t == "near")
-      return ast::Hedge::near;
-    if (t == "negative")
-      return ast::Hedge::negative;
-    if (t == "negatively")
-      return ast::Hedge::negatively;
-    if (t == "not")
-      return ast::Hedge::not_;
-    if (t == "positive")
-      return ast::Hedge::positive;
-    if (t == "positively")
-      return ast::Hedge::positively;
-    if (t == "roughly")
-      return ast::Hedge::roughly;
-    if (t == "should")
-      return ast::Hedge::should;
-    if (t == "slightly")
-      return ast::Hedge::slightly;
-    if (t == "somewhat")
-      return ast::Hedge::somewhat;
-    if (t == "very")
-      return ast::Hedge::very;
+    if (t == "about") return ast::Hedge::about;
+    if (t == "above") return ast::Hedge::above;
+    if (t == "after") return ast::Hedge::after;
+    if (t == "around") return ast::Hedge::around;
+    if (t == "before") return ast::Hedge::before;
+    if (t == "below") return ast::Hedge::below;
+    if (t == "closeTo") return ast::Hedge::close_to;
+    if (t == "definitely") return ast::Hedge::definitely;
+    if (t == "extremely") return ast::Hedge::extremely;
+    if (t == "generally") return ast::Hedge::generally;
+    if (t == "mostly") return ast::Hedge::mostly;
+    if (t == "must") return ast::Hedge::must;
+    if (t == "near") return ast::Hedge::near;
+    if (t == "negative") return ast::Hedge::negative;
+    if (t == "negatively") return ast::Hedge::negatively;
+    if (t == "not") return ast::Hedge::not_;
+    if (t == "positive") return ast::Hedge::positive;
+    if (t == "positively") return ast::Hedge::positively;
+    if (t == "roughly") return ast::Hedge::roughly;
+    if (t == "should") return ast::Hedge::should;
+    if (t == "slightly") return ast::Hedge::slightly;
+    if (t == "somewhat") return ast::Hedge::somewhat;
+    if (t == "very") return ast::Hedge::very;
     return ast::Hedge::in_vicinity_of;
   };
   struct HEDGE
@@ -80,30 +57,18 @@ struct Infosapient : cursiv::GrammarSpec {
       : terminal<as<restriction_conv>(kw<"increased"> | kw<"decreased">)> {};
 
   static constexpr auto operator_conv = [](std::string_view t) {
-    if (t == "and")
-      return ast::LogicalOperator::and_;
-    if (t == "boundedAnd")
-      return ast::LogicalOperator::bounded_and;
-    if (t == "cosineNot")
-      return ast::LogicalOperator::cosine_not;
-    if (t == "meanAnd")
-      return ast::LogicalOperator::mean_and;
-    if (t == "meanOr")
-      return ast::LogicalOperator::mean_or;
-    if (t == "or")
-      return ast::LogicalOperator::or_;
-    if (t == "productAnd")
-      return ast::LogicalOperator::product_and;
-    if (t == "productOr")
-      return ast::LogicalOperator::product_or;
-    if (t == "sugenoNot")
-      return ast::LogicalOperator::sugeno_not;
-    if (t == "thresholdNot")
-      return ast::LogicalOperator::threshold_not;
-    if (t == "yagerAnd")
-      return ast::LogicalOperator::yager_and;
-    if (t == "yagerNot")
-      return ast::LogicalOperator::yager_not;
+    if (t == "and") return ast::LogicalOperator::and_;
+    if (t == "boundedAnd") return ast::LogicalOperator::bounded_and;
+    if (t == "cosineNot") return ast::LogicalOperator::cosine_not;
+    if (t == "meanAnd") return ast::LogicalOperator::mean_and;
+    if (t == "meanOr") return ast::LogicalOperator::mean_or;
+    if (t == "or") return ast::LogicalOperator::or_;
+    if (t == "productAnd") return ast::LogicalOperator::product_and;
+    if (t == "productOr") return ast::LogicalOperator::product_or;
+    if (t == "sugenoNot") return ast::LogicalOperator::sugeno_not;
+    if (t == "thresholdNot") return ast::LogicalOperator::threshold_not;
+    if (t == "yagerAnd") return ast::LogicalOperator::yager_and;
+    if (t == "yagerNot") return ast::LogicalOperator::yager_not;
     return ast::LogicalOperator::yager_or;
   };
   struct LOGICAL_OP
@@ -122,20 +87,20 @@ struct Infosapient : cursiv::GrammarSpec {
       : rule<create<ast::AttribClause>(
             assign<&ast::AttribClause::subject>(ref<IDENTIFIER>) +
             (flag<&ast::AttribClause::plural>(kw<"are">) |
-             (kw<"is"> | kw<"s">))+many(append<&ast::AttribClause::hedges>(ref<HEDGE>)) +
+             (kw<"is"> | kw<"s">)) +
+            many(append<&ast::AttribClause::hedges>(ref<HEDGE>)) +
             (assign<&ast::AttribClause::value>(ref<FP_LITERAL>) |
              assign<&ast::AttribClause::value>(ref<IDENTIFIER>) |
              assign<&ast::AttribClause::value>(ref<RESTRICTION>)))> {};
 
   // Parens build no node: the rule adopts what its body produced.
   struct Operand
-      : rule<(lit<"("> + ref<Clause> + lit<")">) | ref<AttribClause>> {
-  };
+      : rule<(lit<"("> + ref<Clause> + lit<")">) | ref<AttribClause>> {};
 
   // One flat, left-associative level: every fuzzy operator ties operands at
   // the same precedence, so the ladder has no second level to order against.
-  struct ClauseChain
-      : infix<Operand, ast::LogicalExpr, left(ref<LOGICAL_OP>)> {};
+  struct ClauseChain : infix<Operand, ast::LogicalExpr, left(ref<LOGICAL_OP>)> {
+  };
 
   struct Clause : rule<ref<ClauseChain>> {};
 
@@ -143,8 +108,9 @@ struct Infosapient : cursiv::GrammarSpec {
       : rule<create<ast::Consequent>(
             kw<"then"> +
             assign<&ast::Consequent::thenClause>(ref<AttribClause>) +
-            option(kw<"else"> + assign<&ast::Consequent::elseClause>(
-                                    ref<AttribClause>)))> {};
+            option(kw<"else"> +
+                   assign<&ast::Consequent::elseClause>(ref<AttribClause>)))> {
+  };
 
   struct ConditionalRule
       : rule<create<ast::ConditionalRule>(
@@ -157,4 +123,4 @@ struct Infosapient : cursiv::GrammarSpec {
   using ignored = WS;
 };
 
-} // namespace infosapient
+}  // namespace infosapient

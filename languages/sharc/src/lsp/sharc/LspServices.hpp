@@ -9,7 +9,7 @@
 namespace sharc {
 
 struct SharcSharedServices : SharcSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct SharcServices final
     : cursiv::LspServicesFor<SharcCoreServices, SharcSharedServices> {

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "redcode/CoreServices.hpp"
-#include "redcode/validation/RedcodeValidator.hpp"
 #include "redcode/generated/Redcode/Module.hpp"
+#include "redcode/validation/RedcodeValidator.hpp"
 
 namespace redcode {
 

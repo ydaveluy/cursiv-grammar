@@ -5,7 +5,6 @@
 #include "kirikiritjs/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      kirikiritjs::KirikiriTjsSharedServices>(
+  return cursiv::runLanguageServerMain<kirikiritjs::KirikiriTjsSharedServices>(
       argc, argv, "kirikiritjs-lsp", &kirikiritjs::register_lsp_services);
 }

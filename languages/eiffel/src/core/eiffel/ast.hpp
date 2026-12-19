@@ -155,7 +155,7 @@ struct NonObjectCallExpr : cursiv::Extends<Expr> {
 };
 
 struct ManifestConstant : cursiv::Extends<Expr> {
-  Type* type;    // optional leading '{' type '}'
+  Type* type;  // optional leading '{' type '}'
   string_view text;
 };
 

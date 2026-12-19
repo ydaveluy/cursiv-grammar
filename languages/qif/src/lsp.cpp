@@ -5,7 +5,6 @@
 #include "qif/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      qif::QifSharedServices>(
+  return cursiv::runLanguageServerMain<qif::QifSharedServices>(
       argc, argv, "qif-lsp", &qif::register_lsp_services);
 }

@@ -4,11 +4,11 @@
 #include <iterator>
 #include <string>
 
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "cursiv/ValidationHelper.hpp"
-#include "cursiv/ValidationResult.hpp"
 #include "gtin/CoreServices.hpp"
 #include "gtin/ast.hpp"
 
@@ -25,10 +25,10 @@ int main() {
   {
     const auto audit_language =
         cursiv::createLanguage<gtin::GtinCoreServices,
-                                gtin::GtinSharedCoreServices,
-                                gtin::install_core_module>();
-    const auto audit_result =
-        audit_language.language.parser->parse("9991234567890");
+                               gtin::GtinSharedCoreServices,
+                               gtin::install_core_module>();
+    const auto audit_result = audit_language.language.parser->parse(
+        "9991234567890", cursiv::kNoCancel);
     if (!audit_result.accepted || audit_result.cst().recovered() ||
         !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
       std::fprintf(stderr, "audit regression: clean parse expected\n");
@@ -42,7 +42,8 @@ int main() {
           "400638133393112345"}) {
       const auto valid =
           cursiv::test::validationHelper(audit_language.language, text);
-      const auto parsed = audit_language.language.parser->parse(text);
+      const auto parsed =
+          audit_language.language.parser->parse(text, cursiv::kNoCancel);
       const auto* value = parsed.valueAs<gtin::ast::Gtin>();
       if (!valid.diagnostics.empty() || !parsed.accepted ||
           parsed.cst().recovered() || !parsed.diagnostics.empty() || !value ||
@@ -52,7 +53,8 @@ int main() {
     }
     for (const auto text : {"", "123", "4006381333932", "01234566", "120003",
                             "123004", "123405", "12a34", "4006381333931+123"}) {
-      const auto parsed = audit_language.language.parser->parse(text);
+      const auto parsed =
+          audit_language.language.parser->parse(text, cursiv::kNoCancel);
       const auto invalid =
           cursiv::test::validationHelper(audit_language.language, text);
       if (!parsed.accepted || parsed.cst().recovered() ||
@@ -62,8 +64,8 @@ int main() {
   }
 
   const auto language = cursiv::createLanguage<gtin::GtinCoreServices,
-                                                gtin::GtinSharedCoreServices,
-                                                gtin::install_core_module>();
+                                               gtin::GtinSharedCoreServices,
+                                               gtin::install_core_module>();
 
   int total = 0;
   int failures = 0;
@@ -81,7 +83,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(in)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) {
       failures += fail(file, "the document does not parse clean");
       continue;

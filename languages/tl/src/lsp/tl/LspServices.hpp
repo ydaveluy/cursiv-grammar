@@ -8,8 +8,7 @@
 
 namespace tl {
 
-struct TlSharedServices : TlSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct TlSharedServices : TlSharedCoreServices, cursiv::SharedLspServices {};
 
 struct TlServices final
     : cursiv::LspServicesFor<TlCoreServices, TlSharedServices> {

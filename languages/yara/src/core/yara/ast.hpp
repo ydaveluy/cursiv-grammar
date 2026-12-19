@@ -1,10 +1,11 @@
 #pragma once
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include <cstdint>
 #include <string>
 #include <string_view>
 #include <variant>
 #include <vector>
+
+#include "cursiv/syntax-tree/AstNode.hpp"
 
 namespace yara::ast {
 
@@ -29,55 +30,55 @@ struct Literal : cursiv::Extends<Expr> {
 };
 struct PrefixExpr : cursiv::Extends<Expr> {
   string_view op;
-  Expr *operand;
+  Expr* operand;
 };
 struct BinaryExpr : cursiv::Extends<Expr> {
-  Expr *left;
+  Expr* left;
   string_view op;
-  Expr *right;
+  Expr* right;
 };
 struct IndexExpr : cursiv::Extends<Expr> {
-  Expr *base;
-  Expr *index;
+  Expr* base;
+  Expr* index;
 };
 struct MemberExpr : cursiv::Extends<Expr> {
-  Expr *object;
-  Expr *field;
+  Expr* object;
+  Expr* field;
 };
 struct CallExpr : cursiv::Extends<Expr> {
-  Expr *callee;
-  vector<Expr *> args;
+  Expr* callee;
+  vector<Expr*> args;
 };
 struct Range : cursiv::Extends<Expr> {
-  Expr *lo;
-  Expr *hi;
+  Expr* lo;
+  Expr* hi;
 };
 struct OfExpr : cursiv::Extends<Expr> {
-  Expr *quantifier;
+  Expr* quantifier;
   boolean percentage;
   vector<string_view> set;
   boolean them;
-  Range *range;
-  Expr *offset;
+  Range* range;
+  Expr* offset;
 };
 struct InExpr : cursiv::Extends<Expr> {
-  Expr *subject;
-  Range *range;
+  Expr* subject;
+  Range* range;
 };
 struct AtExpr : cursiv::Extends<Expr> {
-  Expr *subject;
-  Expr *offset;
+  Expr* subject;
+  Expr* offset;
 };
 struct SetExpr : cursiv::Extends<Expr> {
-  vector<Expr *> items;
+  vector<Expr*> items;
 };
 struct ForExpr : cursiv::Extends<Expr> {
-  Expr *quantifier;
+  Expr* quantifier;
   vector<string_view> vars;
-  Expr *iterable;
+  Expr* iterable;
   vector<string_view> set;
   boolean them;
-  Expr *body;
+  Expr* body;
 };
 struct Jump : cursiv::Extends<cursiv::AstNode> {
   string_view lo;
@@ -85,12 +86,12 @@ struct Jump : cursiv::Extends<cursiv::AstNode> {
   string_view hi;
 };
 struct Alt;
-using HexItem = std::variant<std::string_view, Jump *, Alt *>;
+using HexItem = std::variant<std::string_view, Jump*, Alt*>;
 struct AltBranch : cursiv::Extends<cursiv::AstNode> {
   vector<HexItem> items;
 };
 struct Alt : cursiv::Extends<cursiv::AstNode> {
-  vector<AltBranch *> branches;
+  vector<AltBranch*> branches;
 };
 struct HexPattern : cursiv::Extends<cursiv::AstNode> {
   vector<HexItem> items;
@@ -98,7 +99,7 @@ struct HexPattern : cursiv::Extends<cursiv::AstNode> {
 struct RegexLit : cursiv::Extends<Expr> {
   string_view text;
 };
-using StringVal = std::variant<std::string, RegexLit *, HexPattern *>;
+using StringVal = std::variant<std::string, RegexLit*, HexPattern*>;
 struct StringModifier : cursiv::Extends<cursiv::AstNode> {
   string_view kind;
   boolean hasArg;
@@ -110,28 +111,32 @@ struct StringModifier : cursiv::Extends<cursiv::AstNode> {
 struct StringDef : cursiv::Extends<cursiv::AstNode> {
   string_view id;
   StringVal value;
-  vector<StringModifier *> modifiers;
+  vector<StringModifier*> modifiers;
 };
 struct IntegerLiteral : cursiv::Extends<cursiv::AstNode> {
   string_view text;
 };
-using MetaVal = std::variant<bool, IntegerLiteral *, double, std::string>;
+using MetaVal = std::variant<bool, IntegerLiteral*, double, std::string>;
 struct MetaEntry : cursiv::Extends<cursiv::AstNode> {
   string_view name;
   MetaVal value;
 };
 struct RuleDecl : cursiv::Extends<cursiv::AstNode> {
   vector<RuleModifier> modifiers;
-  bool isPrivate() const { return has_modifier(modifiers, RuleModifier::isPrivate); }
-  bool isGlobal() const { return has_modifier(modifiers, RuleModifier::isGlobal); }
+  bool isPrivate() const {
+    return has_modifier(modifiers, RuleModifier::isPrivate);
+  }
+  bool isGlobal() const {
+    return has_modifier(modifiers, RuleModifier::isGlobal);
+  }
   string_view name;
   vector<string_view> tags;
-  vector<MetaEntry *> meta;
-  vector<StringDef *> strings;
-  Expr *condition;
+  vector<MetaEntry*> meta;
+  vector<StringDef*> strings;
+  Expr* condition;
 };
-using Declaration = std::variant<ImportDecl *, IncludeDecl *, RuleDecl *>;
+using Declaration = std::variant<ImportDecl*, IncludeDecl*, RuleDecl*>;
 struct Document : cursiv::Extends<cursiv::AstNode> {
   vector<Declaration> declarations;
 };
-} // namespace yara::ast
+}  // namespace yara::ast

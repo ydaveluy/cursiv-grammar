@@ -543,7 +543,7 @@ struct ConstructorDecl : cursiv::Extends<Member> {
   string_view name;
   ParamList* params;
   vector<Initializer*> initializers;
-  Redirection* redirect;         // `: this(...)` / `: this.x(...)`
+  Redirection* redirect;            // `: this(...)` / `: this.x(...)`
   ConstructorRef* factoryRedirect;  // `= Other.ctor`
   Stmt* body;
   Expr* bodyExpr;
@@ -558,7 +558,8 @@ struct MethodDecl : cursiv::Extends<Member> {
   MemberKind kind = MemberKind::function;
   Type* returnType;
   string_view name;  // for op: the operator's spelling
-  vector<TypeParam*> typeParameters;  // a plain function only, never a getter/setter/operator
+  vector<TypeParam*>
+      typeParameters;  // a plain function only, never a getter/setter/operator
   ParamList* params;
   boolean isAsync;
   boolean isGenerator;
@@ -624,8 +625,8 @@ struct EnumDecl : cursiv::Extends<TopLevelDecl> {
 struct TypedefDecl : cursiv::Extends<TopLevelDecl> {
   string_view name;
   vector<TypeParam*> typeParameters;
-  Type* aliasedType;               // `typedef Name<T> = Type;`
-  Type* functionReturnType;        // `typedef Name(params);` form
+  Type* aliasedType;         // `typedef Name<T> = Type;`
+  Type* functionReturnType;  // `typedef Name(params);` form
   ParamList* functionParams;
 };
 

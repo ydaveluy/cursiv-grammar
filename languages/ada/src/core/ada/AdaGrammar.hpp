@@ -11,26 +11,25 @@ struct Ada : cursiv::GrammarSpec {
   // Kept: dropping it changes no tree but costs +26 % instructions.
   static constexpr auto Reserved =
       ikw<"abort"> | ikw<"abs"> | ikw<"abstract"> | ikw<"accept"> |
-      ikw<"access"> | ikw<"aliased"> | ikw<"all"> | ikw<"and"> |
-      ikw<"array"> | ikw<"at"> | ikw<"begin"> | ikw<"body"> | ikw<"case"> |
-      ikw<"constant"> | ikw<"declare"> | ikw<"delay"> | ikw<"delta"> |
-      ikw<"digits"> | ikw<"do"> | ikw<"else"> | ikw<"elsif"> | ikw<"end"> |
-      ikw<"entry"> | ikw<"exception"> | ikw<"exit"> | ikw<"for"> |
-      ikw<"function"> | ikw<"generic"> | ikw<"goto"> | ikw<"if"> |
-      ikw<"in"> | ikw<"interface"> | ikw<"is"> | ikw<"limited"> |
-      ikw<"loop"> | ikw<"mod"> | ikw<"new"> | ikw<"not"> | ikw<"null"> |
-      ikw<"of"> | ikw<"or"> | ikw<"others"> | ikw<"out"> |
-      ikw<"overriding"> | ikw<"package"> | ikw<"pragma"> | ikw<"private"> |
-      ikw<"procedure"> | ikw<"protected"> | ikw<"raise"> | ikw<"range"> |
-      ikw<"record"> | ikw<"rem"> | ikw<"renames"> | ikw<"requeue"> |
-      ikw<"return"> | ikw<"reverse"> | ikw<"select"> | ikw<"separate"> |
-      ikw<"some"> | ikw<"subtype"> | ikw<"synchronized"> | ikw<"tagged"> |
-      ikw<"task"> | ikw<"terminate"> | ikw<"then"> | ikw<"type"> |
-      ikw<"until"> | ikw<"use"> | ikw<"when"> | ikw<"while"> | ikw<"with"> |
-      ikw<"xor">;
+      ikw<"access"> | ikw<"aliased"> | ikw<"all"> | ikw<"and"> | ikw<"array"> |
+      ikw<"at"> | ikw<"begin"> | ikw<"body"> | ikw<"case"> | ikw<"constant"> |
+      ikw<"declare"> | ikw<"delay"> | ikw<"delta"> | ikw<"digits"> | ikw<"do"> |
+      ikw<"else"> | ikw<"elsif"> | ikw<"end"> | ikw<"entry"> |
+      ikw<"exception"> | ikw<"exit"> | ikw<"for"> | ikw<"function"> |
+      ikw<"generic"> | ikw<"goto"> | ikw<"if"> | ikw<"in"> | ikw<"interface"> |
+      ikw<"is"> | ikw<"limited"> | ikw<"loop"> | ikw<"mod"> | ikw<"new"> |
+      ikw<"not"> | ikw<"null"> | ikw<"of"> | ikw<"or"> | ikw<"others"> |
+      ikw<"out"> | ikw<"overriding"> | ikw<"package"> | ikw<"pragma"> |
+      ikw<"private"> | ikw<"procedure"> | ikw<"protected"> | ikw<"raise"> |
+      ikw<"range"> | ikw<"record"> | ikw<"rem"> | ikw<"renames"> |
+      ikw<"requeue"> | ikw<"return"> | ikw<"reverse"> | ikw<"select"> |
+      ikw<"separate"> | ikw<"some"> | ikw<"subtype"> | ikw<"synchronized"> |
+      ikw<"tagged"> | ikw<"task"> | ikw<"terminate"> | ikw<"then"> |
+      ikw<"type"> | ikw<"until"> | ikw<"use"> | ikw<"when"> | ikw<"while"> |
+      ikw<"with"> | ikw<"xor">;
 
-  struct WS
-      : terminal<some(uc::Zs | uc::Cf | cr<R"(\t\n\v\f\r\u0085\u2028\u2029)">)> {};
+  struct WS : terminal<some(uc::Zs | uc::Cf |
+                            cr<R"(\t\n\v\f\r\u0085\u2028\u2029)">)> {};
   struct LINE_COMMENT
       : terminal<lit<"--"> + many(cr<R"(^\r\n\v\f\u0085\u2028\u2029)">)> {};
 
@@ -48,16 +47,20 @@ struct Ada : cursiv::GrammarSpec {
 
   // The underscore between digits is optional, not a true separator:
   // `some(x, sep)` requires sep between every pair, which "64" has none of.
-  static constexpr auto NUMERAL = cr<"0-9"> + many(option(lit<"_">) + cr<"0-9">);
+  static constexpr auto NUMERAL =
+      cr<"0-9"> + many(option(lit<"_">) + cr<"0-9">);
   static constexpr auto EXTENDED_DIGIT = cr<"0-9A-Fa-f">;
   static constexpr auto BASED_NUMERAL =
       EXTENDED_DIGIT + many(option(lit<"_">) + EXTENDED_DIGIT);
   static constexpr auto EXPONENT = cr<"Ee"> + option(lit<"+">) + NUMERAL;
-  static constexpr auto REAL_EXPONENT = EXPONENT | (cr<"Ee"> + lit<"-"> + NUMERAL);
+  static constexpr auto REAL_EXPONENT =
+      EXPONENT | (cr<"Ee"> + lit<"-"> + NUMERAL);
   static constexpr auto DECIMAL_LITERAL =
-      NUMERAL + ((lit<"."> + NUMERAL + option(REAL_EXPONENT)) | option(EXPONENT));
+      NUMERAL +
+      ((lit<"."> + NUMERAL + option(REAL_EXPONENT)) | option(EXPONENT));
   template <auto Delimiter>
-  static constexpr auto BasedDigits = Delimiter + BASED_NUMERAL +
+  static constexpr auto BasedDigits =
+      Delimiter + BASED_NUMERAL +
       ((lit<"."> + BASED_NUMERAL + Delimiter + option(REAL_EXPONENT)) |
        (Delimiter + option(EXPONENT)));
   static constexpr auto BASED_LITERAL =
@@ -116,12 +119,17 @@ struct Ada : cursiv::GrammarSpec {
 
   // -- Operators: each token or fixed word pair hands `op` a constant. -
 
-
-  static constexpr auto LvlMul =
-      as<ast::Operator::multiply>(lit<"*">) | as<ast::Operator::divide>(lit<"/">) | as<ast::Operator::mod_>(ikw<"mod">) | as<ast::Operator::rem_>(ikw<"rem">);
-  static constexpr auto LvlAdd = as<ast::Operator::add>(lit<"+">) | as<ast::Operator::subtract>(lit<"-">) | as<ast::Operator::concat>(lit<"&">);
-  static constexpr auto LvlRel = as<ast::Operator::ne>(lit<"/=">) | as<ast::Operator::le>(lit<"<=">) | as<ast::Operator::ge>(lit<">=">) |
-                                 as<ast::Operator::eq>(lit<"=">) | as<ast::Operator::lt>(lit<"<">) | as<ast::Operator::gt>(lit<">">);
+  static constexpr auto LvlMul = as<ast::Operator::multiply>(lit<"*">) |
+                                 as<ast::Operator::divide>(lit<"/">) |
+                                 as<ast::Operator::mod_>(ikw<"mod">) |
+                                 as<ast::Operator::rem_>(ikw<"rem">);
+  static constexpr auto LvlAdd = as<ast::Operator::add>(lit<"+">) |
+                                 as<ast::Operator::subtract>(lit<"-">) |
+                                 as<ast::Operator::concat>(lit<"&">);
+  static constexpr auto LvlRel =
+      as<ast::Operator::ne>(lit<"/=">) | as<ast::Operator::le>(lit<"<=">) |
+      as<ast::Operator::ge>(lit<">=">) | as<ast::Operator::eq>(lit<"=">) |
+      as<ast::Operator::lt>(lit<"<">) | as<ast::Operator::gt>(lit<">">);
 
   // A document routinely names units and entities outside itself: no
   // `reference<>` here. `with` clauses are handled at Unit level; aspect
@@ -129,7 +137,7 @@ struct Ada : cursiv::GrammarSpec {
   struct AspectName : rule<QualName + option(lit<"'"> + ikw<"class">)> {};
   struct Aspect
       : rule<assign<&ast::Aspect::name>(ref<AspectName>) +
-      option(lit<"=>"> + assign<&ast::Aspect::value>(ref<Expression>))> {
+             option(lit<"=>"> + assign<&ast::Aspect::value>(ref<Expression>))> {
   };
   template <auto Field>
   static constexpr auto AspectSpecOpt =
@@ -138,13 +146,11 @@ struct Ada : cursiv::GrammarSpec {
   // -- Leaves ------------------------------------------------------------
 
   struct Ident : rule<assign<&ast::Ident::text>(Id)> {};
-  struct OpSymbol : rule<assign<&ast::Ident::text>(ref<STRING_LITERAL>)> {
-  };
+  struct OpSymbol : rule<assign<&ast::Ident::text>(ref<STRING_LITERAL>)> {};
   struct Selector : rule<assign<&ast::Ident::text>(SelectorText)> {};
-  struct CharLit
-      : rule<assign<&ast::CharLit::text>(ref<CHARACTER_LITERAL>)> {};
-  struct StringLit
-      : rule<assign<&ast::StringLit::text>(ref<STRING_LITERAL>)> {};
+  struct CharLit : rule<assign<&ast::CharLit::text>(ref<CHARACTER_LITERAL>)> {};
+  struct StringLit : rule<assign<&ast::StringLit::text>(ref<STRING_LITERAL>)> {
+  };
   struct NumericLit
       : rule<assign<&ast::NumericLit::text>(ref<NUMERIC_LITERAL>)> {};
   struct NullLit : rule<create<ast::NullLit>(ikw<"null">)> {};
@@ -161,8 +167,7 @@ struct Ada : cursiv::GrammarSpec {
   struct SubtypeMarkTextRule
       : rule<QualName + option(lit<"'"> + ikw<"class">)> {};
   static constexpr auto SubtypeMarkText = ref<SubtypeMarkTextRule>;
-  struct SubtypeMarkExpr : rule<assign<&ast::Ident::text>(SubtypeMarkText)> {
-  };
+  struct SubtypeMarkExpr : rule<assign<&ast::Ident::text>(SubtypeMarkText)> {};
 
   // -- Name/expression chain --------------------------------------------
 
@@ -175,46 +180,42 @@ struct Ada : cursiv::GrammarSpec {
   struct Arg
       : rule<create<ast::Choice>(
             option(append<&ast::Choice::tests>(ref<Selector>) + lit<"=>">) +
-            assign<&ast::Choice::value>(ref<Box> | ref<Range> |
-                                        ref<CondExpr> | ref<Expression>))> {};
+            assign<&ast::Choice::value>(ref<Box> | ref<Range> | ref<CondExpr> |
+                                        ref<Expression>))> {};
 
   struct NameExpr
-      : rule<(ref<DirectName> | ref<CharLit>) +
-             many(
-                 nest<ast::AllExpr, &ast::AllExpr::prefix>(lit<"."> +
-                                                           ikw<"all">)  //
-                 | nest<ast::SelectExpr, &ast::SelectExpr::prefix>(
-                       lit<"."> +
-                       assign<&ast::SelectExpr::selector>(SelectorText))  //
-                 | nest<ast::CallExpr, &ast::CallExpr::callee>(
-                       lit<"("> +
-                       some(append<&ast::CallExpr::args>(ref<Arg>),
-                            lit<",">) +
-                       lit<")">)  //
-                 | nest<ast::QualifiedExpr, &ast::QualifiedExpr::target>(
-                       lit<"'"> +
-                       assign<&ast::QualifiedExpr::value>(
-                           ref<Aggregate> |
-                           (lit<"("> + ref<Expression> + lit<")">)))  //
-                 | nest<ast::AttrExpr, &ast::AttrExpr::prefix>(
-                       lit<"'"> +
-                       assign<&ast::AttrExpr::attr>(
-                           ref<ID> | ikw<"access"> | ikw<"delta"> |
-                           ikw<"digits"> | ikw<"mod"> | ikw<"range">) +
-                       option(lit<"("> +
-                              assign<&ast::AttrExpr::arg>(ref<CondExpr> |
-                                                    ref<Expression>) +
-                              lit<")">)))> {};
+      : rule<(ref<DirectName> | ref<CharLit>)+many(
+            nest<ast::AllExpr, &ast::AllExpr::prefix>(lit<"."> + ikw<"all">)  //
+            |
+            nest<ast::SelectExpr, &ast::SelectExpr::prefix>(
+                lit<"."> + assign<&ast::SelectExpr::selector>(SelectorText))  //
+            | nest<ast::CallExpr, &ast::CallExpr::callee>(
+                  lit<"("> +
+                  some(append<&ast::CallExpr::args>(ref<Arg>),
+                       lit<",">) +
+                  lit<")">)  //
+            | nest<ast::QualifiedExpr, &ast::QualifiedExpr::target>(
+                  lit<"'"> + assign<&ast::QualifiedExpr::value>(
+                                 ref<Aggregate> |
+                                 (lit<"("> + ref<Expression> + lit<")">)))  //
+            | nest<ast::AttrExpr, &ast::AttrExpr::prefix>(
+                  lit<"'"> +
+                  assign<&ast::AttrExpr::attr>(ref<ID> | ikw<"access"> |
+                                               ikw<"delta"> | ikw<"digits"> |
+                                               ikw<"mod"> | ikw<"range">) +
+                  option(lit<"("> +
+                         assign<&ast::AttrExpr::arg>(ref<CondExpr> |
+                                                     ref<Expression>) +
+                         lit<")">)))> {};
 
   struct Subpool : rule<lit<"("> + ref<NameExpr> + lit<")">> {};
 
   struct AllocatorTarget
       : rule<(ref<SubtypeMarkExpr> +
               nest<ast::QualifiedExpr, &ast::QualifiedExpr::target>(
-                  lit<"'"> +
-                  assign<&ast::QualifiedExpr::value>(
-                      ref<Aggregate> |
-                      (lit<"("> + ref<Expression> + lit<")">))))  //
+                  lit<"'"> + assign<&ast::QualifiedExpr::value>(
+                                 ref<Aggregate> |
+                                 (lit<"("> + ref<Expression> + lit<")">))))  //
              | ref<SubtypeIndication>> {};
 
   struct Allocator
@@ -232,18 +233,17 @@ struct Ada : cursiv::GrammarSpec {
                  assign<&ast::QuantifiedExpr::var>(create<ast::Param>(
                      append<&ast::Param::names>(Id) + ikw<"in"> +
                      option(flag<&ast::Param::reverse_>(ikw<"reverse">)) +
-                     assign<&ast::Param::type>(
-                         ref<DiscreteSubtypeDef>))) +
+                     assign<&ast::Param::type>(ref<DiscreteSubtypeDef>))) +
                  lit<"=>"> +
                  assign<&ast::QuantifiedExpr::predicate>(ref<Expression>))  //
              | create<ast::QuantifiedExpr>(
                    ikw<"for"> + Quantifier +
                    assign<&ast::QuantifiedExpr::var>(create<ast::Param>(
                        append<&ast::Param::names>(Id) +
-                       option(lit<":"> +
-                              assign<&ast::Param::type>(
-                                  ref<SubtypeIndication>)) +
-                       flag<&ast::Param::isOf>(ikw<"of">) + option(flag<&ast::Param::reverse_>(ikw<"reverse">)) +
+                       option(lit<":"> + assign<&ast::Param::type>(
+                                             ref<SubtypeIndication>)) +
+                       flag<&ast::Param::isOf>(ikw<"of">) +
+                       option(flag<&ast::Param::reverse_>(ikw<"reverse">)) +
                        assign<&ast::Param::def>(ref<NameExpr>))) +
                    lit<"=>"> +
                    assign<&ast::QuantifiedExpr::predicate>(ref<Expression>))  //
@@ -260,29 +260,30 @@ struct Ada : cursiv::GrammarSpec {
   struct ParenExpr
       : rule<create<ast::GroupedExpr>(
             lit<"("> +
-            assign<&ast::GroupedExpr::value>(ref<QuantifiedExpr> | ref<CondExpr> | ref<Expression>) +
-             lit<")">)> {};
+            assign<&ast::GroupedExpr::value>(ref<QuantifiedExpr> |
+                                             ref<CondExpr> | ref<Expression>) +
+            lit<")">)> {};
 
-  struct Primary : rule<ref<NumericLit>    //
-                        | ref<NullLit>     //
-                        | ref<StringLit>   //
-                        | ref<Aggregate>       //
-                        | ref<NameExpr>        //
-                        | ref<Allocator>   //
+  struct Primary : rule<ref<NumericLit>   //
+                        | ref<NullLit>    //
+                        | ref<StringLit>  //
+                        | ref<Aggregate>  //
+                        | ref<NameExpr>   //
+                        | ref<Allocator>  //
                         | ref<ParenExpr>> {};
 
-  struct Factor
-      : rule<create<ast::BinaryExpr>(
-                 assign<&ast::BinaryExpr::left>(ref<Primary>) +
-                 assign<&ast::BinaryExpr::op>(as<ast::Operator::power>(lit<"**">)) +
-                 assign<&ast::BinaryExpr::right>(ref<Primary>))  //
-             | create<ast::UnaryExpr>(
-                   assign<&ast::UnaryExpr::op>(ikw<"abs">) +
-                   assign<&ast::UnaryExpr::operand>(ref<Primary>))  //
-             | create<ast::UnaryExpr>(
-                   assign<&ast::UnaryExpr::op>(ikw<"not">) +
-                   assign<&ast::UnaryExpr::operand>(ref<Primary>))  //
-             | ref<Primary>> {};
+  struct Factor : rule<create<ast::BinaryExpr>(
+                           assign<&ast::BinaryExpr::left>(ref<Primary>) +
+                           assign<&ast::BinaryExpr::op>(
+                               as<ast::Operator::power>(lit<"**">)) +
+                           assign<&ast::BinaryExpr::right>(ref<Primary>))  //
+                       | create<ast::UnaryExpr>(
+                             assign<&ast::UnaryExpr::op>(ikw<"abs">) +
+                             assign<&ast::UnaryExpr::operand>(ref<Primary>))  //
+                       | create<ast::UnaryExpr>(
+                             assign<&ast::UnaryExpr::op>(ikw<"not">) +
+                             assign<&ast::UnaryExpr::operand>(ref<Primary>))  //
+                       | ref<Primary>> {};
 
   struct Term : infix<Factor, ast::BinaryExpr, left(LvlMul)> {};
 
@@ -292,8 +293,7 @@ struct Ada : cursiv::GrammarSpec {
                  assign<&ast::UnaryExpr::operand>(ref<Term>))  //
              | ref<Term>> {};
 
-  struct Simple : infix<SignedTerm, ast::BinaryExpr,
-                        left(LvlAdd)> {};
+  struct Simple : infix<SignedTerm, ast::BinaryExpr, left(LvlAdd)> {};
 
   struct DiscreteRange : rule<ref<Range> | ref<SubtypeIndication>> {};
 
@@ -304,10 +304,9 @@ struct Ada : cursiv::GrammarSpec {
   static constexpr auto DiscreteChoice =
       ref<Range> | ref<Expression> | ref<SubtypeIndication>;
 
-  static constexpr auto MembershipList =
-      some(append<&ast::MembershipExpr::choices>(ref<DiscreteRange> |
-                                                  ref<Simple>),
-           ChoiceSeparator);
+  static constexpr auto MembershipList = some(
+      append<&ast::MembershipExpr::choices>(ref<DiscreteRange> | ref<Simple>),
+      ChoiceSeparator);
 
   struct RaiseExpr
       : rule<create<ast::RaiseExpr>(
@@ -322,18 +321,20 @@ struct Ada : cursiv::GrammarSpec {
                  assign<&ast::BinaryExpr::right>(ref<Simple>))  //
              | create<ast::MembershipExpr>(
                    assign<&ast::MembershipExpr::operand>(ref<Simple>) +
-                   option(flag<&ast::MembershipExpr::negated>(
-                       ikw<"not">)) +
+                   option(flag<&ast::MembershipExpr::negated>(ikw<"not">)) +
                    ikw<"in"> + MembershipList)  //
-             | ref<RaiseExpr>  //
+             | ref<RaiseExpr>                   //
              | ref<Simple>> {};
 
   // Read a logical chain permissively. Runtime validation checks that
   // unparenthesized links use one operator kind (Ada RM 4.4).
   struct Expression
       : infix<Relation, ast::BinaryExpr,
-                            left(as<ast::Operator::and_then>(ikw<"and"> + ikw<"then">) | as<ast::Operator::or_else>(ikw<"or"> + ikw<"else">) | as<ast::Operator::and_>(ikw<"and">) |
-                                 as<ast::Operator::or_>(ikw<"or">) | as<ast::Operator::xor_>(ikw<"xor">))> {};
+              left(as<ast::Operator::and_then>(ikw<"and"> + ikw<"then">) |
+                   as<ast::Operator::or_else>(ikw<"or"> + ikw<"else">) |
+                   as<ast::Operator::and_>(ikw<"and">) |
+                   as<ast::Operator::or_>(ikw<"or">) |
+                   as<ast::Operator::xor_>(ikw<"xor">))> {};
 
   struct IfExprElsif
       : rule<create<ast::Choice>(
@@ -351,8 +352,7 @@ struct Ada : cursiv::GrammarSpec {
   struct CaseExprAlt
       : rule<create<ast::Choice>(
             ikw<"when"> +
-            some(append<&ast::Choice::tests>(DiscreteChoice |
-                                             ref<Others>),
+            some(append<&ast::Choice::tests>(DiscreteChoice | ref<Others>),
                  ChoiceSeparator) +
             lit<"=>"> + assign<&ast::Choice::value>(ref<Expression>))> {};
 
@@ -360,8 +360,7 @@ struct Ada : cursiv::GrammarSpec {
       : rule<create<ast::CaseExpr>(
             ikw<"case"> + assign<&ast::CaseExpr::selector>(ref<Expression>) +
             ikw<"is"> +
-            some(append<&ast::CaseExpr::alts>(ref<CaseExprAlt>),
-                 lit<",">))> {};
+            some(append<&ast::CaseExpr::alts>(ref<CaseExprAlt>), lit<",">))> {};
 
   struct CondExpr : rule<ref<IfExpr> | ref<CaseExpr>> {};
 
@@ -375,7 +374,8 @@ struct Ada : cursiv::GrammarSpec {
                 nest<ast::AttrExpr, &ast::AttrExpr::prefix>(
                     assign<&ast::AttrExpr::attr>(ikw<"range">) +
                     option(lit<"("> +
-                           assign<&ast::AttrExpr::arg>(ref<CondExpr> | ref<Expression>) +
+                           assign<&ast::AttrExpr::arg>(ref<CondExpr> |
+                                                       ref<Expression>) +
                            lit<")">)))> {};
 
   struct IndexConstraint
@@ -385,12 +385,11 @@ struct Ada : cursiv::GrammarSpec {
                  lit<",">) +
             lit<")">)> {};
 
-  struct DiscAssoc
-      : rule<create<ast::Choice>(
-            option(some(append<&ast::Choice::tests>(ref<Selector>),
-                        ChoiceSeparator) +
-                   lit<"=>">) +
-            assign<&ast::Choice::value>(ref<Expression>))> {};
+  struct DiscAssoc : rule<create<ast::Choice>(
+                         option(some(append<&ast::Choice::tests>(ref<Selector>),
+                                     ChoiceSeparator) +
+                                lit<"=>">) +
+                         assign<&ast::Choice::value>(ref<Expression>))> {};
 
   struct DiscriminantConstraint
       : rule<create<ast::DiscriminantConstraint>(
@@ -402,10 +401,10 @@ struct Ada : cursiv::GrammarSpec {
 
   struct DigitsConstraint
       : rule<create<ast::DigitsConstraint>(
-            ikw<"digits"> + assign<&ast::DigitsConstraint::digits_>(ref<Simple>) +
+            ikw<"digits"> +
+            assign<&ast::DigitsConstraint::digits_>(ref<Simple>) +
             option(ikw<"range"> +
-                   assign<&ast::DigitsConstraint::range>(ref<Range>)))> {
-  };
+                   assign<&ast::DigitsConstraint::range>(ref<Range>)))> {};
 
   struct DeltaConstraint
       : rule<create<ast::DeltaConstraint>(
@@ -424,52 +423,47 @@ struct Ada : cursiv::GrammarSpec {
                  option(assign<&ast::SubtypeIndication::constraint>(
                      ref<RangeConstraint>)))> {};
 
-  struct Constraint
-      : rule<ref<RangeConstraint> | ref<DigitsConstraint> |
-             ref<DeltaConstraint> | ref<IndexConstraint> |
-             ref<DiscriminantConstraint>> {};
+  struct Constraint : rule<ref<RangeConstraint> | ref<DigitsConstraint> |
+                           ref<DeltaConstraint> | ref<IndexConstraint> |
+                           ref<DiscriminantConstraint>> {};
 
   struct SubtypeIndication
       : rule<create<ast::SubtypeIndication>(
-            option(flag<&ast::SubtypeIndication::nullExclusion>(
-                ikw<"not"> + ikw<"null">)) +
+            option(flag<&ast::SubtypeIndication::nullExclusion>(ikw<"not"> +
+                                                                ikw<"null">)) +
             assign<&ast::SubtypeIndication::mark>(SubtypeMarkText) +
             option(assign<&ast::SubtypeIndication::constraint>(
                 ref<Constraint>)))> {};
 
   struct AccessDef
       : rule<create<ast::AccessDef>(
-                 option(flag<&ast::AccessDef::nullExclusion>(
-                     ikw<"not"> + ikw<"null">)) +
+                 option(flag<&ast::AccessDef::nullExclusion>(ikw<"not"> +
+                                                             ikw<"null">)) +
                  ikw<"access"> +
                  option(flag<&ast::AccessDef::constant_>(ikw<"constant">) |
                         flag<&ast::AccessDef::all_>(ikw<"all">)) +
                  assign<&ast::AccessDef::mark>(SubtypeMarkText) +
-                 option(assign<&ast::AccessDef::constraint>(
-                     ref<Constraint>)))  //
+                 option(
+                     assign<&ast::AccessDef::constraint>(ref<Constraint>)))  //
              | create<ast::AccessDef>(
-                   option(flag<&ast::AccessDef::nullExclusion>(
-                       ikw<"not"> + ikw<"null">)) +
+                   option(flag<&ast::AccessDef::nullExclusion>(ikw<"not"> +
+                                                               ikw<"null">)) +
                    ikw<"access"> +
-                   option(flag<&ast::AccessDef::protected_>(
-                       ikw<"protected">)) +
+                   option(flag<&ast::AccessDef::protected_>(ikw<"protected">)) +
                    flag<&ast::AccessDef::isSubprogram>(ikw<"procedure">) +
-                   option(assign<&ast::AccessDef::params>(
-                       ref<FormalPart>)))  //
+                   option(assign<&ast::AccessDef::params>(ref<FormalPart>)))  //
              | create<ast::AccessDef>(
-                   option(flag<&ast::AccessDef::nullExclusion>(
-                       ikw<"not"> + ikw<"null">)) +
+                   option(flag<&ast::AccessDef::nullExclusion>(ikw<"not"> +
+                                                               ikw<"null">)) +
                    ikw<"access"> +
-                   option(flag<&ast::AccessDef::protected_>(
-                       ikw<"protected">)) +
+                   option(flag<&ast::AccessDef::protected_>(ikw<"protected">)) +
                    flag<&ast::AccessDef::isFunction>(ikw<"function">) +
-                   option(assign<&ast::AccessDef::params>(
-                       ref<FormalPart>)) +
-                   ikw<"return"> + option(flag<&ast::AccessDef::returnNullExclusion>(
+                   option(assign<&ast::AccessDef::params>(ref<FormalPart>)) +
+                   ikw<"return"> +
+                   option(flag<&ast::AccessDef::returnNullExclusion>(
                        ikw<"not"> + ikw<"null">)) +
                    assign<&ast::AccessDef::returnType>(
-                       ref<AccessDef> | ref<SubtypeMarkExpr>))> {
-  };
+                       ref<AccessDef> | ref<SubtypeMarkExpr>))> {};
 
   // -- Formal parts / parameters -----------------------------------------
 
@@ -478,8 +472,8 @@ struct Ada : cursiv::GrammarSpec {
                  some(append<&ast::Param::names>(Id), lit<",">) + lit<":"> +
                  option(flag<&ast::Param::aliased_>(ikw<"aliased">)) +
                  assign<&ast::Param::mode>(ModeText) +
-                 option(flag<&ast::Param::nullExclusion>(
-                     ikw<"not"> + ikw<"null">)) +
+                 option(flag<&ast::Param::nullExclusion>(ikw<"not"> +
+                                                         ikw<"null">)) +
                  assign<&ast::Param::type>(ref<SubtypeMarkExpr>) +
                  option(lit<":="> +
                         assign<&ast::Param::def>(ref<Expression>)))  //
@@ -497,8 +491,8 @@ struct Ada : cursiv::GrammarSpec {
   struct DiscSpec
       : rule<create<ast::Param>(
                  some(append<&ast::Param::names>(Id), lit<",">) + lit<":"> +
-                 option(flag<&ast::Param::nullExclusion>(
-                     ikw<"not"> + ikw<"null">)) +
+                 option(flag<&ast::Param::nullExclusion>(ikw<"not"> +
+                                                         ikw<"null">)) +
                  assign<&ast::Param::type>(ref<SubtypeMarkExpr>) +
                  option(lit<":="> +
                         assign<&ast::Param::def>(ref<Expression>)))  //
@@ -515,15 +509,14 @@ struct Ada : cursiv::GrammarSpec {
 
   static constexpr auto DiscriminantPartOpt =
       assign<&ast::TypeDecl::discriminants>(ref<KnownDiscriminants>) |
-      flag<&ast::TypeDecl::unknownDiscriminants>(
-          lit<"("> + lit<"<>"> + lit<")">);
+      flag<&ast::TypeDecl::unknownDiscriminants>(lit<"("> + lit<"<>"> +
+                                                 lit<")">);
 
   // -- Aggregates ----------------------------------------------------
 
   struct AggItem
       : rule<create<ast::Choice>(
-                 some(append<&ast::Choice::tests>(ref<Selector> |
-                                                  ref<Others>),
+                 some(append<&ast::Choice::tests>(ref<Selector> | ref<Others>),
                       ChoiceSeparator) +
                  lit<"=>"> +
                  assign<&ast::Choice::value>(ref<Box> | ref<Expression>))  //
@@ -532,8 +525,7 @@ struct Ada : cursiv::GrammarSpec {
 
   struct ArrayAggItem
       : rule<create<ast::Choice>(
-            some(append<&ast::Choice::tests>(DiscreteChoice |
-                                             ref<Others>),
+            some(append<&ast::Choice::tests>(DiscreteChoice | ref<Others>),
                  ChoiceSeparator) +
             lit<"=>"> +
             assign<&ast::Choice::value>(ref<Box> | ref<Expression>))> {};
@@ -546,15 +538,13 @@ struct Ada : cursiv::GrammarSpec {
                  | (assign<&ast::Aggregate::ancestorOrTag>(ref<Expression>) +
                     flag<&ast::Aggregate::isExtension>(ikw<"with">) +
                     ((ikw<"null"> + ikw<"record">)  //
-                     | some(append<&ast::Aggregate::items>(
-                                ref<AggItem>),
+                     | some(append<&ast::Aggregate::items>(ref<AggItem>),
                             lit<",">)))  //
                  | some(append<&ast::Aggregate::items>(ref<ArrayAggItem>),
                         lit<",">)  //
                  // A lone association is named, read above: `(E)` is a
                  // parenthesized expression (RM 4.3.1(7), 4.3.3(3)).
-                 | (append<&ast::Aggregate::items>(ref<AggItem>) +
-                    lit<","> +
+                 | (append<&ast::Aggregate::items>(ref<AggItem>) + lit<","> +
                     some(append<&ast::Aggregate::items>(ref<AggItem>),
                          lit<",">))) +
              lit<")">> {};
@@ -569,22 +559,19 @@ struct Ada : cursiv::GrammarSpec {
             assign<&ast::AssignStmt::value>(ref<Expression>) + lit<";">)> {};
 
   static constexpr auto CallArgs =
-      lit<"("> +
-      some(append<&ast::ProcCallStmt::args>(ref<Arg>), lit<",">) +
+      lit<"("> + some(append<&ast::ProcCallStmt::args>(ref<Arg>), lit<",">) +
       lit<")">;
 
-  struct ProcCallStmt
-      : rule<create<ast::ProcCallStmt>(
-            assign<&ast::ProcCallStmt::target>(ref<NameExpr>) +
-            option(CallArgs) + lit<";">)> {};
+  struct ProcCallStmt : rule<create<ast::ProcCallStmt>(
+                            assign<&ast::ProcCallStmt::target>(ref<NameExpr>) +
+                            option(CallArgs) + lit<";">)> {};
 
-  struct ExitStmt
-      : rule<create<ast::ExitStmt>(
-            ikw<"exit"> +
-            option(assign<&ast::ExitStmt::target>(ref<NameExpr>)) +
-            option(ikw<"when"> +
-                   assign<&ast::ExitStmt::cond>(ref<Expression>)) +
-            lit<";">)> {};
+  struct ExitStmt : rule<create<ast::ExitStmt>(
+                        ikw<"exit"> +
+                        option(assign<&ast::ExitStmt::target>(ref<NameExpr>)) +
+                        option(ikw<"when"> +
+                               assign<&ast::ExitStmt::cond>(ref<Expression>)) +
+                        lit<";">)> {};
 
   struct GotoStmt
       : rule<create<ast::GotoStmt>(
@@ -625,8 +612,7 @@ struct Ada : cursiv::GrammarSpec {
 
   struct DelayStmt
       : rule<create<ast::DelayStmt>(
-            ikw<"delay"> +
-            option(flag<&ast::DelayStmt::until_>(ikw<"until">)) +
+            ikw<"delay"> + option(flag<&ast::DelayStmt::until_>(ikw<"until">)) +
             assign<&ast::DelayStmt::value>(ref<Expression>) + lit<";">)> {};
 
   struct AbortStmt
@@ -651,33 +637,32 @@ struct Ada : cursiv::GrammarSpec {
   struct PragmaStmt
       : rule<create<ast::PragmaStmt>(
             ikw<"pragma"> + assign<&ast::PragmaStmt::name>(Id) +
-            option(lit<"("> +
-                   some(append<&ast::PragmaStmt::args>(ref<PragmaArg>),
-                        lit<",">) +
-                   lit<")">) +
+            option(
+                lit<"("> +
+                some(append<&ast::PragmaStmt::args>(ref<PragmaArg>), lit<",">) +
+                lit<")">) +
             lit<";">)> {};
 
   struct PragmaDecl
       : rule<create<ast::PragmaDecl>(
             ikw<"pragma"> + assign<&ast::PragmaDecl::name>(Id) +
-            option(lit<"("> +
-                   some(append<&ast::PragmaDecl::args>(ref<PragmaArg>),
-                        lit<",">) +
-                   lit<")">) +
+            option(
+                lit<"("> +
+                some(append<&ast::PragmaDecl::args>(ref<PragmaArg>), lit<",">) +
+                lit<")">) +
             lit<";">)> {};
 
-  struct SimpleStmt
-      : rule<ref<NullStmt>       //
-            | ref<AssignStmt>    //
-            | ref<ExitStmt>      //
-            | ref<GotoStmt>      //
-            | ref<ReturnStmt>    //
-            | ref<RequeueStmt>   //
-            | ref<DelayStmt>     //
-            | ref<AbortStmt>     //
-            | ref<RaiseStmt>     //
-            | ref<PragmaStmt>    //
-            | ref<ProcCallStmt>> {};
+  struct SimpleStmt : rule<ref<NullStmt>       //
+                           | ref<AssignStmt>   //
+                           | ref<ExitStmt>     //
+                           | ref<GotoStmt>     //
+                           | ref<ReturnStmt>   //
+                           | ref<RequeueStmt>  //
+                           | ref<DelayStmt>    //
+                           | ref<AbortStmt>    //
+                           | ref<RaiseStmt>    //
+                           | ref<PragmaStmt>   //
+                           | ref<ProcCallStmt>> {};
 
   struct CondBlock
       : rule<create<ast::CondBlock>(
@@ -696,8 +681,7 @@ struct Ada : cursiv::GrammarSpec {
   struct CaseAlt
       : rule<create<ast::CaseAlt>(
             ikw<"when"> +
-            some(append<&ast::CaseAlt::choices>(DiscreteChoice |
-                                                ref<Others>),
+            some(append<&ast::CaseAlt::choices>(DiscreteChoice | ref<Others>),
                  ChoiceSeparator) +
             lit<"=>"> + some(append<&ast::CaseAlt::body>(ref<Stmt>)))> {};
 
@@ -714,22 +698,18 @@ struct Ada : cursiv::GrammarSpec {
                                        ref<SubtypeIndication>)) +
                  ikw<"of"> +
                  option(flag<&ast::ForSpec::reverse_>(ikw<"reverse">)) +
-                 flag<&ast::ForSpec::isOf>(
-                     flag<&ast::ForSpec::isIterator>(
-                         assign<&ast::ForSpec::range>(ref<NameExpr>))))  //
+                 flag<&ast::ForSpec::isOf>(flag<&ast::ForSpec::isIterator>(
+                     assign<&ast::ForSpec::range>(ref<NameExpr>))))  //
              // A bare name reads as a subtype: only its declaration could
              // make it an iterator.
              | create<ast::ForSpec>(
                    assign<&ast::ForSpec::var>(Id) + ikw<"in"> +
-                   option(flag<&ast::ForSpec::reverse_>(
-                       ikw<"reverse">)) +
-                   assign<&ast::ForSpec::range>(
-                       ref<DiscreteSubtypeDef>))  //
+                   option(flag<&ast::ForSpec::reverse_>(ikw<"reverse">)) +
+                   assign<&ast::ForSpec::range>(ref<DiscreteSubtypeDef>))  //
              | create<ast::ForSpec>(
                    assign<&ast::ForSpec::var>(Id) +
                    flag<&ast::ForSpec::isIterator>(ikw<"in">) +
-                   option(flag<&ast::ForSpec::reverse_>(
-                       ikw<"reverse">)) +
+                   option(flag<&ast::ForSpec::reverse_>(ikw<"reverse">)) +
                    assign<&ast::ForSpec::range>(ref<NameExpr>))> {};
 
   static constexpr auto IterScheme =
@@ -750,43 +730,40 @@ struct Ada : cursiv::GrammarSpec {
             option(ikw<"declare"> +
                    many(append<&ast::BlockStmt::decls>(ref<DeclItem>))) +
             ikw<"begin"> + assign<&ast::BlockStmt::body>(ref<StmtSeq>) +
-            ikw<"end"> + option(assign<&ast::BlockStmt::endName>(DirectNameText)) + lit<";">)> {};
+            ikw<"end"> +
+            option(assign<&ast::BlockStmt::endName>(DirectNameText)) +
+            lit<";">)> {};
 
   struct AcceptStmt
       : rule<create<ast::AcceptStmt>(
             ikw<"accept"> + assign<&ast::AcceptStmt::name>(Id) +
-            option(lit<"("> +
-                   assign<&ast::AcceptStmt::index>(ref<Expression>) +
+            option(lit<"("> + assign<&ast::AcceptStmt::index>(ref<Expression>) +
                    lit<")">) +
             option(assign<&ast::AcceptStmt::params>(ref<FormalPart>)) +
-            option(ikw<"do"> +
-                   assign<&ast::AcceptStmt::body>(ref<StmtSeq>) +
-                   ikw<"end"> + option(assign<&ast::AcceptStmt::endName>(DirectNameText))) +
+            option(ikw<"do"> + assign<&ast::AcceptStmt::body>(ref<StmtSeq>) +
+                   ikw<"end"> +
+                   option(assign<&ast::AcceptStmt::endName>(DirectNameText))) +
             lit<";">)> {};
 
   struct SelectAlt
       : rule<create<ast::CondBlock>(
-            option(ikw<"when"> + assign<&ast::CondBlock::cond>(ref<Expression>) +
-                   lit<"=>">) +
-            append<&ast::CondBlock::body>(ref<AcceptStmt> |
-                                          ref<DelayStmt> |
+            option(ikw<"when"> +
+                   assign<&ast::CondBlock::cond>(ref<Expression>) + lit<"=>">) +
+            append<&ast::CondBlock::body>(ref<AcceptStmt> | ref<DelayStmt> |
                                           ref<TerminateStmt>) +
             many(append<&ast::CondBlock::body>(ref<Stmt>)))> {};
 
-  struct EntryCallAlt
-      : rule<create<ast::CondBlock>(
-            append<&ast::CondBlock::body>(ref<ProcCallStmt>) +
-            many(append<&ast::CondBlock::body>(ref<Stmt>)))> {};
+  struct EntryCallAlt : rule<create<ast::CondBlock>(
+                            append<&ast::CondBlock::body>(ref<ProcCallStmt>) +
+                            many(append<&ast::CondBlock::body>(ref<Stmt>)))> {};
 
-  struct DelayAlt
-      : rule<create<ast::CondBlock>(
-            append<&ast::CondBlock::body>(ref<DelayStmt>) +
-            many(append<&ast::CondBlock::body>(ref<Stmt>)))> {};
+  struct DelayAlt : rule<create<ast::CondBlock>(
+                        append<&ast::CondBlock::body>(ref<DelayStmt>) +
+                        many(append<&ast::CondBlock::body>(ref<Stmt>)))> {};
 
   struct TriggerAlt
       : rule<create<ast::CondBlock>(
-            append<&ast::CondBlock::body>(ref<ProcCallStmt> |
-                                          ref<DelayStmt>) +
+            append<&ast::CondBlock::body>(ref<ProcCallStmt> | ref<DelayStmt>) +
             many(append<&ast::CondBlock::body>(ref<Stmt>)))> {};
 
   struct SelectStmt
@@ -796,15 +773,14 @@ struct Ada : cursiv::GrammarSpec {
                  many(ikw<"or"> +
                       append<&ast::SelectStmt::alts>(ref<SelectAlt>)) +
                  option(ikw<"else"> +
-                        some(append<&ast::SelectStmt::elseBody>(
-                            ref<Stmt>))) +
+                        some(append<&ast::SelectStmt::elseBody>(ref<Stmt>))) +
                  ikw<"end"> + ikw<"select"> + lit<";">)  //
              | create<ast::SelectStmt>(
                    ikw<"select"> +
                    append<&ast::SelectStmt::alts>(ref<EntryCallAlt>) +
                    flag<&ast::SelectStmt::isTimed>(ikw<"or">) +
-                   append<&ast::SelectStmt::alts>(ref<DelayAlt>) +
-                   ikw<"end"> + ikw<"select"> + lit<";">)  //
+                   append<&ast::SelectStmt::alts>(ref<DelayAlt>) + ikw<"end"> +
+                   ikw<"select"> + lit<";">)  //
              | create<ast::SelectStmt>(
                    ikw<"select"> +
                    append<&ast::SelectStmt::alts>(ref<EntryCallAlt>) +
@@ -819,22 +795,21 @@ struct Ada : cursiv::GrammarSpec {
                    some(append<&ast::SelectStmt::elseBody>(ref<Stmt>)) +
                    ikw<"end"> + ikw<"select"> + lit<";">)> {};
 
-  struct CompoundStmt
-      : rule<ref<IfStmt>          //
-            | ref<CaseStmt>       //
-            | ref<LoopStmt>       //
-            | ref<BlockStmt>      //
-            | ref<ExtReturnStmt>  //
-            | ref<AcceptStmt>     //
-            | ref<SelectStmt>> {};
+  struct CompoundStmt : rule<ref<IfStmt>           //
+                             | ref<CaseStmt>       //
+                             | ref<LoopStmt>       //
+                             | ref<BlockStmt>      //
+                             | ref<ExtReturnStmt>  //
+                             | ref<AcceptStmt>     //
+                             | ref<SelectStmt>> {};
 
   struct LabeledStmt
       : rule<create<ast::LabeledStmt>(
                  some(lit<"<<"> + append<&ast::LabeledStmt::labels>(Id) +
                       lit<">>">) +
-                 option(assign<&ast::LabeledStmt::inner>(ref<SimpleStmt> |
-                                                         ref<CompoundStmt>)))  //
-             | ref<SimpleStmt>  //
+                 option(assign<&ast::LabeledStmt::inner>(
+                     ref<SimpleStmt> | ref<CompoundStmt>)))  //
+             | ref<SimpleStmt>                               //
              | ref<CompoundStmt>> {};
 
   struct Stmt : rule<ref<LabeledStmt>> {};
@@ -843,8 +818,7 @@ struct Ada : cursiv::GrammarSpec {
       : rule<create<ast::ExcHandler>(
             ikw<"when"> +
             option(assign<&ast::ExcHandler::name>(Id) + lit<":">) +
-            some(append<&ast::ExcHandler::choices>(ref<NameExpr> |
-                                                    ref<Others>),
+            some(append<&ast::ExcHandler::choices>(ref<NameExpr> | ref<Others>),
                  ChoiceSeparator) +
             lit<"=>"> + some(append<&ast::ExcHandler::body>(ref<Stmt>)))> {};
 
@@ -852,8 +826,7 @@ struct Ada : cursiv::GrammarSpec {
       : rule<create<ast::StmtSeq>(
             some(append<&ast::StmtSeq::body>(ref<Stmt>)) +
             option(ikw<"exception"> +
-                   some(append<&ast::StmtSeq::handlers>(
-                       ref<ExcHandler>))))> {};
+                   some(append<&ast::StmtSeq::handlers>(ref<ExcHandler>))))> {};
 
   // -- Objects, renamings, exceptions ------------------------------------
 
@@ -862,8 +835,7 @@ struct Ada : cursiv::GrammarSpec {
             some(append<&ast::ObjectDecl::names>(Id), lit<",">) + lit<":"> +
             option(flag<&ast::ObjectDecl::aliased_>(ikw<"aliased">)) +
             option(flag<&ast::ObjectDecl::constant_>(ikw<"constant">)) +
-            assign<&ast::ObjectDecl::type>(ref<AccessDef> |
-                                           ref<ArrayTypeDef> |
+            assign<&ast::ObjectDecl::type>(ref<AccessDef> | ref<ArrayTypeDef> |
                                            ref<SubtypeIndication>) +
             option(lit<":="> +
                    assign<&ast::ObjectDecl::init>(ref<Expression>)) +
@@ -872,19 +844,18 @@ struct Ada : cursiv::GrammarSpec {
   struct NumberDecl
       : rule<create<ast::ObjectDecl>(
             some(append<&ast::ObjectDecl::names>(Id), lit<",">) + lit<":"> +
-            flag<&ast::ObjectDecl::constant_>(ikw<"constant">) +
-            lit<":="> + assign<&ast::ObjectDecl::init>(ref<Expression>) +
-            lit<";">)> {};
+            flag<&ast::ObjectDecl::constant_>(ikw<"constant">) + lit<":="> +
+            assign<&ast::ObjectDecl::init>(ref<Expression>) + lit<";">)> {};
 
   struct ExceptionDecl
       : rule<create<ast::ExceptionDecl>(
-            some(append<&ast::ExceptionDecl::names>(Id), lit<",">) +
-            lit<":"> + ikw<"exception"> + AspectSpecOpt<&ast::ExceptionDecl::aspects> + lit<";">)> {};
+            some(append<&ast::ExceptionDecl::names>(Id), lit<",">) + lit<":"> +
+            ikw<"exception"> + AspectSpecOpt<&ast::ExceptionDecl::aspects> +
+            lit<";">)> {};
 
   template <auto Negative, auto Present>
-  static constexpr auto OverridingOpt =
-      option(option(flag<Negative>(ikw<"not">)) +
-             flag<Present>(ikw<"overriding">));
+  static constexpr auto OverridingOpt = option(
+      option(flag<Negative>(ikw<"not">)) + flag<Present>(ikw<"overriding">));
 
   struct SubprogramSpec
       : rule<create<ast::SubprogramSpec>(
@@ -892,42 +863,40 @@ struct Ada : cursiv::GrammarSpec {
                                &ast::SubprogramSpec::overriding_> +
                  ikw<"procedure"> +
                  assign<&ast::SubprogramSpec::name>(QualName) +
-                 option(assign<&ast::SubprogramSpec::params>(
-                     ref<FormalPart>)))  //
-             | create<ast::SubprogramSpec>(
-                   OverridingOpt<&ast::SubprogramSpec::notOverriding,
-                                 &ast::SubprogramSpec::overriding_> +
-                   flag<&ast::SubprogramSpec::isFunction>(ikw<"function">) +
-                   assign<&ast::SubprogramSpec::name>(
-                       QualName | ref<STRING_LITERAL>) +
-                   option(assign<&ast::SubprogramSpec::params>(
-                       ref<FormalPart>)) +
-                   ikw<"return"> + option(flag<&ast::SubprogramSpec::returnNullExclusion>(
-                       ikw<"not"> + ikw<"null">)) +
-                   assign<&ast::SubprogramSpec::returnType>(
-                       ref<AccessDef> | ref<SubtypeMarkExpr>))> {
-  };
+                 option(
+                     assign<&ast::SubprogramSpec::params>(ref<FormalPart>)))  //
+             |
+             create<ast::SubprogramSpec>(
+                 OverridingOpt<&ast::SubprogramSpec::notOverriding,
+                               &ast::SubprogramSpec::overriding_> +
+                 flag<&ast::SubprogramSpec::isFunction>(ikw<"function">) +
+                 assign<&ast::SubprogramSpec::name>(QualName |
+                                                    ref<STRING_LITERAL>) +
+                 option(assign<&ast::SubprogramSpec::params>(ref<FormalPart>)) +
+                 ikw<"return"> +
+                 option(flag<&ast::SubprogramSpec::returnNullExclusion>(
+                     ikw<"not"> + ikw<"null">)) +
+                 assign<&ast::SubprogramSpec::returnType>(
+                     ref<AccessDef> | ref<SubtypeMarkExpr>))> {};
 
   struct RenameDecl
       : rule<create<ast::RenameDecl>(
                  assign<&ast::RenameDecl::name>(Id) + lit<":"> +
-                 option(flag<&ast::RenameDecl::nullExclusion>(
-                     ikw<"not"> + ikw<"null">)) +
-                 assign<&ast::RenameDecl::type>(
-                     ref<AccessDef> | ref<SubtypeMarkExpr>) +
+                 option(flag<&ast::RenameDecl::nullExclusion>(ikw<"not"> +
+                                                              ikw<"null">)) +
+                 assign<&ast::RenameDecl::type>(ref<AccessDef> |
+                                                ref<SubtypeMarkExpr>) +
                  ikw<"renames"> +
                  assign<&ast::RenameDecl::target>(ref<NameExpr>) +
                  AspectSpecOpt<&ast::RenameDecl::aspects> + lit<";">)  //
              | create<ast::RenameDecl>(
                    assign<&ast::RenameDecl::name>(Id) + lit<":"> +
-                   flag<&ast::RenameDecl::isException>(
-                       ikw<"exception">) +
+                   flag<&ast::RenameDecl::isException>(ikw<"exception">) +
                    ikw<"renames"> +
                    assign<&ast::RenameDecl::target>(ref<NameExpr>) +
                    AspectSpecOpt<&ast::RenameDecl::aspects> + lit<";">)  //
              | create<ast::RenameDecl>(
-                   ikw<"package"> +
-                   assign<&ast::RenameDecl::name>(QualName) +
+                   ikw<"package"> + assign<&ast::RenameDecl::name>(QualName) +
                    flag<&ast::RenameDecl::isPackage>(ikw<"renames">) +
                    assign<&ast::RenameDecl::target>(ref<NameExpr>) +
                    AspectSpecOpt<&ast::RenameDecl::aspects> + lit<";">)  //
@@ -940,15 +909,13 @@ struct Ada : cursiv::GrammarSpec {
                    ikw<"generic"> +
                    assign<&ast::RenameDecl::genericKind>(
                        ikw<"package"> | ikw<"procedure"> | ikw<"function">) +
-                   assign<&ast::RenameDecl::name>(QualName) +
-                   ikw<"renames"> +
+                   assign<&ast::RenameDecl::name>(QualName) + ikw<"renames"> +
                    assign<&ast::RenameDecl::target>(ref<NameExpr>) +
                    AspectSpecOpt<&ast::RenameDecl::aspects> + lit<";">)> {};
 
   // -- Types ---------------------------------------------------------
 
-  struct EnumLiteral
-      : rule<assign<&ast::Ident::text>(Id) | ref<CharLit>> {};
+  struct EnumLiteral : rule<assign<&ast::Ident::text>(Id) | ref<CharLit>> {};
 
   struct EnumTypeDef
       : rule<create<ast::EnumTypeDef>(
@@ -973,11 +940,11 @@ struct Ada : cursiv::GrammarSpec {
       : rule<create<ast::FloatTypeDef>(
             ikw<"digits"> +
             assign<&ast::FloatTypeDef::digits_>(ref<Expression>) +
-            option(ikw<"range"> +
-                   assign<&ast::FloatTypeDef::range>(create<ast::RangeExpr>(
-                       assign<&ast::RangeExpr::low>(ref<Expression>) +
-                       lit<".."> +
-                       assign<&ast::RangeExpr::high>(ref<Expression>)))))> {};
+            option(
+                ikw<"range"> +
+                assign<&ast::FloatTypeDef::range>(create<ast::RangeExpr>(
+                    assign<&ast::RangeExpr::low>(ref<Expression>) + lit<".."> +
+                    assign<&ast::RangeExpr::high>(ref<Expression>)))))> {};
 
   struct OrdinaryFixedDef
       : rule<create<ast::OrdinaryFixedDef>(
@@ -994,38 +961,30 @@ struct Ada : cursiv::GrammarSpec {
             assign<&ast::DecimalFixedDef::delta_>(ref<Expression>) +
             ikw<"digits"> +
             assign<&ast::DecimalFixedDef::digits_>(ref<Expression>) +
-            option(ikw<"range"> +
-                   assign<&ast::DecimalFixedDef::range>(
-                       create<ast::RangeExpr>(
-                           assign<&ast::RangeExpr::low>(ref<Expression>) +
-                           lit<".."> +
-                           assign<&ast::RangeExpr::high>(
-                               ref<Expression>)))))> {};
+            option(
+                ikw<"range"> +
+                assign<&ast::DecimalFixedDef::range>(create<ast::RangeExpr>(
+                    assign<&ast::RangeExpr::low>(ref<Expression>) + lit<".."> +
+                    assign<&ast::RangeExpr::high>(ref<Expression>)))))> {};
 
   struct IndexSubtypeDef
-      : rule<assign<&ast::Ident::text>(QualName) + ikw<"range"> +
-             lit<"<>">> {};
+      : rule<assign<&ast::Ident::text>(QualName) + ikw<"range"> + lit<"<>">> {};
 
   struct ArrayTypeDef
       : rule<create<ast::ArrayTypeDef>(
                  ikw<"array"> + lit<"("> +
-                 some(append<&ast::ArrayTypeDef::indexes>(
-                          ref<IndexSubtypeDef>),
+                 some(append<&ast::ArrayTypeDef::indexes>(ref<IndexSubtypeDef>),
                       lit<",">) +
                  lit<")"> + ikw<"of"> +
-                 option(flag<&ast::ArrayTypeDef::aliased_>(
-                     ikw<"aliased">)) +
+                 option(flag<&ast::ArrayTypeDef::aliased_>(ikw<"aliased">)) +
                  assign<&ast::ArrayTypeDef::componentType>(
                      ref<AccessDef> | ref<SubtypeIndication>))  //
              | create<ast::ArrayTypeDef>(
                    ikw<"array"> + lit<"("> +
-                   some(append<&ast::ArrayTypeDef::indexes>(
-                            ref<DiscreteRange>),
+                   some(append<&ast::ArrayTypeDef::indexes>(ref<DiscreteRange>),
                         lit<",">) +
-                   lit<")"> +
-                   flag<&ast::ArrayTypeDef::constrained>(ikw<"of">) +
-                   option(flag<&ast::ArrayTypeDef::aliased_>(
-                       ikw<"aliased">)) +
+                   lit<")"> + flag<&ast::ArrayTypeDef::constrained>(ikw<"of">) +
+                   option(flag<&ast::ArrayTypeDef::aliased_>(ikw<"aliased">)) +
                    assign<&ast::ArrayTypeDef::componentType>(
                        ref<AccessDef> | ref<SubtypeIndication>))> {};
 
@@ -1033,10 +992,8 @@ struct Ada : cursiv::GrammarSpec {
 
   struct ComponentDecl
       : rule<create<ast::ComponentDecl>(
-            some(append<&ast::ComponentDecl::names>(Id), lit<",">) +
-            lit<":"> +
-            option(flag<&ast::ComponentDecl::aliased_>(
-                ikw<"aliased">)) +
+            some(append<&ast::ComponentDecl::names>(Id), lit<",">) + lit<":"> +
+            option(flag<&ast::ComponentDecl::aliased_>(ikw<"aliased">)) +
             assign<&ast::ComponentDecl::type>(ref<AccessDef> |
                                               ref<SubtypeIndication>) +
             option(lit<":="> +
@@ -1044,14 +1001,12 @@ struct Ada : cursiv::GrammarSpec {
             AspectSpecOpt<&ast::ComponentDecl::aspects> + lit<";">)> {};
 
   struct ComponentItem
-      : rule<ref<ComponentDecl> | ref<AspectClause> |
-             ref<PragmaDecl>> {};
+      : rule<ref<ComponentDecl> | ref<AspectClause> | ref<PragmaDecl>> {};
 
   struct Variant
       : rule<create<ast::Variant>(
             ikw<"when"> +
-            some(append<&ast::Variant::choices>(DiscreteChoice |
-                                                ref<Others>),
+            some(append<&ast::Variant::choices>(DiscreteChoice | ref<Others>),
                  ChoiceSeparator) +
             lit<"=>"> +
             (some(append<&ast::Variant::components>(ref<ComponentItem>))  //
@@ -1061,36 +1016,32 @@ struct Ada : cursiv::GrammarSpec {
 
   struct VariantPart
       : rule<create<ast::VariantPart>(
-            ikw<"case"> +
-            assign<&ast::VariantPart::discriminant>(Id) + ikw<"is"> +
+            ikw<"case"> + assign<&ast::VariantPart::discriminant>(Id) +
+            ikw<"is"> +
             some(append<&ast::VariantPart::variants>(ref<Variant>)) +
             ikw<"end"> + ikw<"case"> + lit<";">)> {};
 
   struct RecordTypeDef
       : rule<create<ast::RecordTypeDef>(
-                 option(option(flag<&ast::RecordTypeDef::abstract_>(ikw<"abstract">)) +
-                        flag<&ast::RecordTypeDef::tagged_>(
-                            ikw<"tagged">)) +
-                 option(flag<&ast::RecordTypeDef::limited_>(
-                     ikw<"limited">)) +
+                 option(option(flag<&ast::RecordTypeDef::abstract_>(
+                            ikw<"abstract">)) +
+                        flag<&ast::RecordTypeDef::tagged_>(ikw<"tagged">)) +
+                 option(flag<&ast::RecordTypeDef::limited_>(ikw<"limited">)) +
                  ikw<"record"> +
                  (some(append<&ast::RecordTypeDef::components>(
-                          ref<ComponentItem>))  //
+                      ref<ComponentItem>))  //
                   | (many(append<&ast::RecordTypeDef::components>(
-                              ref<ComponentItem>)) +
-                     assign<&ast::RecordTypeDef::variant>(
-                         ref<VariantPart>))  //
+                         ref<ComponentItem>)) +
+                     assign<&ast::RecordTypeDef::variant>(ref<VariantPart>))  //
                   | (ikw<"null"> + lit<";">)) +
                  ikw<"end"> + ikw<"record">)  //
              | create<ast::RecordTypeDef>(
-                   option(option(flag<&ast::RecordTypeDef::abstract_>(ikw<"abstract">)) +
-                          flag<&ast::RecordTypeDef::tagged_>(
-                              ikw<"tagged">)) +
-                   option(flag<&ast::RecordTypeDef::limited_>(
-                       ikw<"limited">)) +
+                   option(option(flag<&ast::RecordTypeDef::abstract_>(
+                              ikw<"abstract">)) +
+                          flag<&ast::RecordTypeDef::tagged_>(ikw<"tagged">)) +
+                   option(flag<&ast::RecordTypeDef::limited_>(ikw<"limited">)) +
                    ikw<"null"> +
-                   flag<&ast::RecordTypeDef::isNullRecord>(
-                       ikw<"record">))> {};
+                   flag<&ast::RecordTypeDef::isNullRecord>(ikw<"record">))> {};
 
   struct InterfaceList
       : rule<some(append<&ast::DerivedTypeDef::interfaces>(
@@ -1099,10 +1050,8 @@ struct Ada : cursiv::GrammarSpec {
 
   struct DerivedTypeDef
       : rule<create<ast::DerivedTypeDef>(
-            option(flag<&ast::DerivedTypeDef::abstract_>(
-                ikw<"abstract">)) +
-            option(flag<&ast::DerivedTypeDef::limited_>(
-                ikw<"limited">)) +
+            option(flag<&ast::DerivedTypeDef::abstract_>(ikw<"abstract">)) +
+            option(flag<&ast::DerivedTypeDef::limited_>(ikw<"limited">)) +
             ikw<"new"> +
             assign<&ast::DerivedTypeDef::base>(ref<SubtypeIndication>) +
             option(
@@ -1112,8 +1061,8 @@ struct Ada : cursiv::GrammarSpec {
                                     assign<&ast::Ident::text>(QualName))),
                             ikw<"and">)) +
                 ikw<"with"> +
-                assign<&ast::DerivedTypeDef::extension>(
-                    ref<RecordTypeDef>)))> {};
+                assign<&ast::DerivedTypeDef::extension>(ref<RecordTypeDef>)))> {
+  };
 
   struct InterfaceTypeDef
       : rule<create<ast::InterfaceTypeDef>(
@@ -1129,21 +1078,20 @@ struct Ada : cursiv::GrammarSpec {
 
   struct PrivateTypeDef
       : rule<create<ast::PrivateTypeDef>(
-            option(option(flag<&ast::PrivateTypeDef::abstract_>(ikw<"abstract">)) +
-                   flag<&ast::PrivateTypeDef::tagged_>(ikw<"tagged">)) +
-            option(flag<&ast::PrivateTypeDef::limited_>(
-                ikw<"limited">)) +
+            option(
+                option(flag<&ast::PrivateTypeDef::abstract_>(ikw<"abstract">)) +
+                flag<&ast::PrivateTypeDef::tagged_>(ikw<"tagged">)) +
+            option(flag<&ast::PrivateTypeDef::limited_>(ikw<"limited">)) +
             ikw<"private">)> {};
 
   struct PrivateExtensionDef
       : rule<create<ast::PrivateExtensionDef>(
-            option(flag<&ast::PrivateExtensionDef::abstract_>(
-                ikw<"abstract">)) +
+            option(
+                flag<&ast::PrivateExtensionDef::abstract_>(ikw<"abstract">)) +
             option(assign<&ast::PrivateExtensionDef::kind>(
                 ikw<"limited"> | ikw<"synchronized">)) +
             ikw<"new"> +
-            assign<&ast::PrivateExtensionDef::base>(
-                ref<SubtypeIndication>) +
+            assign<&ast::PrivateExtensionDef::base>(ref<SubtypeIndication>) +
             option(ikw<"and"> +
                    some(append<&ast::PrivateExtensionDef::interfaces>(
                             create<ast::Ident>(
@@ -1151,18 +1099,17 @@ struct Ada : cursiv::GrammarSpec {
                         ikw<"and">)) +
             ikw<"with"> + ikw<"private">)> {};
 
-  struct TypeDef
-      : rule<ref<EnumTypeDef>       //
-            | ref<ModularTypeDef>   //
-            | ref<IntegerTypeDef>   //
-            | ref<FloatTypeDef>     //
-            | ref<OrdinaryFixedDef> //
-            | ref<DecimalFixedDef>  //
-            | ref<ArrayTypeDef>     //
-            | ref<RecordTypeDef>    //
-            | ref<AccessDef>        //
-            | ref<DerivedTypeDef>   //
-            | ref<InterfaceTypeDef>> {};
+  struct TypeDef : rule<ref<EnumTypeDef>         //
+                        | ref<ModularTypeDef>    //
+                        | ref<IntegerTypeDef>    //
+                        | ref<FloatTypeDef>      //
+                        | ref<OrdinaryFixedDef>  //
+                        | ref<DecimalFixedDef>   //
+                        | ref<ArrayTypeDef>      //
+                        | ref<RecordTypeDef>     //
+                        | ref<AccessDef>         //
+                        | ref<DerivedTypeDef>    //
+                        | ref<InterfaceTypeDef>> {};
 
   struct FullTypeDecl
       : rule<create<ast::TypeDecl>(
@@ -1173,28 +1120,24 @@ struct Ada : cursiv::GrammarSpec {
                  AspectSpecOpt<&ast::TypeDecl::aspects> + lit<";">)  //
              | create<ast::TypeDecl>(
                    ikw<"type"> + assign<&ast::TypeDecl::name>(Id) +
-                   option(DiscriminantPartOpt) +
-                   ikw<"is"> +
+                   option(DiscriminantPartOpt) + ikw<"is"> +
                    assign<&ast::TypeDecl::def>(ref<PrivateTypeDef>) +
                    AspectSpecOpt<&ast::TypeDecl::aspects> + lit<";">)  //
              | create<ast::TypeDecl>(
                    ikw<"type"> + assign<&ast::TypeDecl::name>(Id) +
                    option(DiscriminantPartOpt) +
                    flag<&ast::TypeDecl::privateExtension>(ikw<"is">) +
-                   assign<&ast::TypeDecl::def>(
-                       ref<PrivateExtensionDef>) +
+                   assign<&ast::TypeDecl::def>(ref<PrivateExtensionDef>) +
                    AspectSpecOpt<&ast::TypeDecl::aspects> + lit<";">)> {};
 
   struct IncompleteTypeDecl
       : rule<create<ast::TypeDecl>(
             ikw<"type"> + assign<&ast::TypeDecl::name>(Id) +
             option(DiscriminantPartOpt) +
-            option(ikw<"is"> +
-                   flag<&ast::TypeDecl::isTagged>(ikw<"tagged">)) +
+            option(ikw<"is"> + flag<&ast::TypeDecl::isTagged>(ikw<"tagged">)) +
             flag<&ast::TypeDecl::incomplete>(lit<";">))> {};
 
-  struct TypeDecl
-      : rule<ref<FullTypeDecl> | ref<IncompleteTypeDecl>> {};
+  struct TypeDecl : rule<ref<FullTypeDecl> | ref<IncompleteTypeDecl>> {};
 
   struct SubtypeDecl
       : rule<create<ast::TypeDecl>(
@@ -1207,15 +1150,13 @@ struct Ada : cursiv::GrammarSpec {
   struct AbstractSubprogramDecl
       : rule<create<ast::SubprogramDecl>(
             assign<&ast::SubprogramDecl::spec>(ref<SubprogramSpec>) +
-            ikw<"is"> +
-            flag<&ast::SubprogramDecl::abstract_>(ikw<"abstract">) +
+            ikw<"is"> + flag<&ast::SubprogramDecl::abstract_>(ikw<"abstract">) +
             AspectSpecOpt<&ast::SubprogramDecl::aspects> + lit<";">)> {};
 
   struct NullProcedureDecl
       : rule<create<ast::SubprogramDecl>(
             assign<&ast::SubprogramDecl::spec>(ref<SubprogramSpec>) +
-            ikw<"is"> +
-            flag<&ast::SubprogramDecl::isNullProc>(ikw<"null">) +
+            ikw<"is"> + flag<&ast::SubprogramDecl::isNullProc>(ikw<"null">) +
             AspectSpecOpt<&ast::SubprogramDecl::aspects> + lit<";">)> {};
 
   struct ExpressionFuncDecl
@@ -1236,11 +1177,10 @@ struct Ada : cursiv::GrammarSpec {
             assign<&ast::SubprogramBody::spec>(ref<SubprogramSpec>) +
             AspectSpecOpt<&ast::SubprogramBody::aspects> + ikw<"is"> +
             many(append<&ast::SubprogramBody::decls>(ref<DeclItem>)) +
-            ikw<"begin"> +
-            assign<&ast::SubprogramBody::body>(ref<StmtSeq>) +
+            ikw<"begin"> + assign<&ast::SubprogramBody::body>(ref<StmtSeq>) +
             ikw<"end"> +
-            option(assign<&ast::SubprogramBody::endName>(
-                QualName | ref<STRING_LITERAL>)) +
+            option(assign<&ast::SubprogramBody::endName>(QualName |
+                                                         ref<STRING_LITERAL>)) +
             lit<";">)> {};
 
   // -- Packages --------------------------------------------------------
@@ -1260,13 +1200,12 @@ struct Ada : cursiv::GrammarSpec {
   struct PackageBody
       : rule<create<ast::PackageBody>(
             ikw<"package"> + ikw<"body"> +
-            assign<&ast::PackageBody::name>(QualName) + AspectSpecOpt<&ast::PackageBody::aspects> +
-            ikw<"is"> +
+            assign<&ast::PackageBody::name>(QualName) +
+            AspectSpecOpt<&ast::PackageBody::aspects> + ikw<"is"> +
             many(append<&ast::PackageBody::decls>(ref<DeclItem>)) +
             option(ikw<"begin"> +
                    assign<&ast::PackageBody::body>(ref<StmtSeq>)) +
-            ikw<"end"> +
-            option(assign<&ast::PackageBody::endName>(QualName)) +
+            ikw<"end"> + option(assign<&ast::PackageBody::endName>(QualName)) +
             lit<";">)> {};
 
   // -- Entries, tasks, protected objects ---------------------------------
@@ -1274,8 +1213,8 @@ struct Ada : cursiv::GrammarSpec {
   struct EntryDecl
       : rule<create<ast::EntryDecl>(
             OverridingOpt<&ast::EntryDecl::notOverriding,
-                          &ast::EntryDecl::overriding_> + ikw<"entry"> +
-            assign<&ast::EntryDecl::name>(Id) +
+                          &ast::EntryDecl::overriding_> +
+            ikw<"entry"> + assign<&ast::EntryDecl::name>(Id) +
             option(lit<"("> +
                    assign<&ast::EntryDecl::familyRange>(ref<DiscreteRange>) +
                    lit<")">) +
@@ -1297,11 +1236,12 @@ struct Ada : cursiv::GrammarSpec {
             ikw<"when"> + assign<&ast::EntryBody::barrier>(ref<Expression>) +
             ikw<"is"> + many(append<&ast::EntryBody::decls>(ref<DeclItem>)) +
             ikw<"begin"> + assign<&ast::EntryBody::body>(ref<StmtSeq>) +
-            ikw<"end"> + option(assign<&ast::EntryBody::endName>(DirectNameText)) + lit<";">)> {};
+            ikw<"end"> +
+            option(assign<&ast::EntryBody::endName>(DirectNameText)) +
+            lit<";">)> {};
 
-  struct TaskItem
-      : rule<ref<EntryDecl> | ref<AspectClause> |
-             ref<PragmaDecl>> {};
+  struct TaskItem : rule<ref<EntryDecl> | ref<AspectClause> | ref<PragmaDecl>> {
+  };
 
   struct InterfacesAnd
       : rule<some(append<&ast::TaskSpec::interfaces>(
@@ -1310,40 +1250,38 @@ struct Ada : cursiv::GrammarSpec {
 
   struct TaskSpec
       : rule<create<ast::TaskSpec>(
-            ikw<"task"> +
-            option(flag<&ast::TaskSpec::isType>(ikw<"type">)) +
+            ikw<"task"> + option(flag<&ast::TaskSpec::isType>(ikw<"type">)) +
             assign<&ast::TaskSpec::name>(Id) +
             option(assign<&ast::TaskSpec::discriminants>(
                 ref<KnownDiscriminants>)) +
             AspectSpecOpt<&ast::TaskSpec::aspects> +
             option(flag<&ast::TaskSpec::hasDef>(ikw<"is">) +
                    option(ikw<"new"> +
-                          some(append<&ast::TaskSpec::interfaces>(create<ast::Ident>(
-                                   assign<&ast::Ident::text>(QualName))),
+                          some(append<&ast::TaskSpec::interfaces>(
+                                   create<ast::Ident>(
+                                       assign<&ast::Ident::text>(QualName))),
                                ikw<"and">) +
                           ikw<"with">) +
                    many(append<&ast::TaskSpec::items>(ref<TaskItem>)) +
                    option(ikw<"private"> +
                           many(append<&ast::TaskSpec::privateItems>(
                               ref<TaskItem>))) +
-                   ikw<"end"> + option(assign<&ast::TaskSpec::endName>(DirectNameText))) +
+                   ikw<"end"> +
+                   option(assign<&ast::TaskSpec::endName>(DirectNameText))) +
             lit<";">)> {};
 
   struct TaskBody
       : rule<create<ast::TaskBody>(
             ikw<"task"> + ikw<"body"> + assign<&ast::TaskBody::name>(Id) +
             AspectSpecOpt<&ast::TaskBody::aspects> + ikw<"is"> +
-            many(append<&ast::TaskBody::decls>(ref<DeclItem>)) +
-            ikw<"begin"> + assign<&ast::TaskBody::body>(ref<StmtSeq>) +
-            ikw<"end"> + option(assign<&ast::TaskBody::endName>(Id)) +
-            lit<";">)> {};
+            many(append<&ast::TaskBody::decls>(ref<DeclItem>)) + ikw<"begin"> +
+            assign<&ast::TaskBody::body>(ref<StmtSeq>) + ikw<"end"> +
+            option(assign<&ast::TaskBody::endName>(Id)) + lit<";">)> {};
 
-  struct ProtectedOpDecl
-      : rule<ref<SubprogramDecl> | ref<EntryDecl> |
-             ref<AspectClause> | ref<PragmaDecl>> {};
+  struct ProtectedOpDecl : rule<ref<SubprogramDecl> | ref<EntryDecl> |
+                                ref<AspectClause> | ref<PragmaDecl>> {};
 
-  struct ProtectedElemDecl
-      : rule<ref<ProtectedOpDecl> | ref<ComponentDecl>> {};
+  struct ProtectedElemDecl : rule<ref<ProtectedOpDecl> | ref<ComponentDecl>> {};
 
   struct ProtectedSpec
       : rule<create<ast::ProtectedSpec>(
@@ -1353,31 +1291,35 @@ struct Ada : cursiv::GrammarSpec {
             option(assign<&ast::ProtectedSpec::discriminants>(
                 ref<KnownDiscriminants>)) +
             AspectSpecOpt<&ast::ProtectedSpec::aspects> + ikw<"is"> +
-            option(ikw<"new"> +
-                   some(append<&ast::ProtectedSpec::interfaces>(create<ast::Ident>(
-                            assign<&ast::Ident::text>(QualName))),
-                        ikw<"and">) +
-                   ikw<"with">) +
+            option(
+                ikw<"new"> +
+                some(append<&ast::ProtectedSpec::interfaces>(create<ast::Ident>(
+                         assign<&ast::Ident::text>(QualName))),
+                     ikw<"and">) +
+                ikw<"with">) +
             many(append<&ast::ProtectedSpec::items>(ref<ProtectedOpDecl>)) +
             option(ikw<"private"> +
                    many(append<&ast::ProtectedSpec::privateItems>(
                        ref<ProtectedElemDecl>))) +
-            ikw<"end"> + option(assign<&ast::ProtectedSpec::endName>(DirectNameText)) + lit<";">)> {};
+            ikw<"end"> +
+            option(assign<&ast::ProtectedSpec::endName>(DirectNameText)) +
+            lit<";">)> {};
 
   struct ProtectedOperationItem
       : rule<ref<SubprogramDecl> | ref<SubprogramBody> |
-             ref<NullProcedureDecl> | ref<ExpressionFuncDecl> |
-             ref<EntryBody> | ref<AspectClause> |
-             ref<PragmaDecl>> {};
+             ref<NullProcedureDecl> | ref<ExpressionFuncDecl> | ref<EntryBody> |
+             ref<AspectClause> | ref<PragmaDecl>> {};
 
   struct ProtectedBody
       : rule<create<ast::ProtectedBody>(
             ikw<"protected"> + ikw<"body"> +
-            assign<&ast::ProtectedBody::name>(Id) + AspectSpecOpt<&ast::ProtectedBody::aspects> +
-            ikw<"is"> +
+            assign<&ast::ProtectedBody::name>(Id) +
+            AspectSpecOpt<&ast::ProtectedBody::aspects> + ikw<"is"> +
             many(append<&ast::ProtectedBody::items>(
                 ref<ProtectedOperationItem>)) +
-            ikw<"end"> + option(assign<&ast::ProtectedBody::endName>(DirectNameText)) + lit<";">)> {};
+            ikw<"end"> +
+            option(assign<&ast::ProtectedBody::endName>(DirectNameText)) +
+            lit<";">)> {};
 
   // -- Generics -----------------------------------------------------
 
@@ -1385,8 +1327,8 @@ struct Ada : cursiv::GrammarSpec {
       : rule<create<ast::ObjectDecl>(
             some(append<&ast::ObjectDecl::names>(Id), lit<",">) + lit<":"> +
             assign<&ast::ObjectDecl::mode>(ModeText) +
-            option(flag<&ast::ObjectDecl::nullExclusion>(
-                ikw<"not"> + ikw<"null">)) +
+            option(flag<&ast::ObjectDecl::nullExclusion>(ikw<"not"> +
+                                                         ikw<"null">)) +
             assign<&ast::ObjectDecl::type>(ref<AccessDef> |
                                            ref<SubtypeMarkExpr>) +
             option(lit<":="> +
@@ -1395,45 +1337,44 @@ struct Ada : cursiv::GrammarSpec {
 
   struct FormalDerivedDef
       : rule<create<ast::FormalDerivedDef>(
-            option(flag<&ast::FormalDerivedDef::abstract_>(
-                ikw<"abstract">)) +
-            option(flag<&ast::FormalDerivedDef::limited_>(
-                ikw<"limited">)) +
-            option(flag<&ast::FormalDerivedDef::synchronized_>(ikw<"synchronized">)) + ikw<"new"> +
-            assign<&ast::FormalDerivedDef::base>(
-                create<ast::SubtypeIndication>(
-                    assign<&ast::SubtypeIndication::mark>(SubtypeMarkText))) +
-            option(
-                option(ikw<"and"> +
-                       some(append<&ast::FormalDerivedDef::interfaces>(
-                                create<ast::Ident>(
-                                    assign<&ast::Ident::text>(QualName))),
-                            ikw<"and">)) +
-                flag<&ast::FormalDerivedDef::withPrivate>(
-                    ikw<"with"> + ikw<"private">)))> {};
+            option(flag<&ast::FormalDerivedDef::abstract_>(ikw<"abstract">)) +
+            option(flag<&ast::FormalDerivedDef::limited_>(ikw<"limited">)) +
+            option(flag<&ast::FormalDerivedDef::synchronized_>(
+                ikw<"synchronized">)) +
+            ikw<"new"> +
+            assign<&ast::FormalDerivedDef::base>(create<ast::SubtypeIndication>(
+                assign<&ast::SubtypeIndication::mark>(SubtypeMarkText))) +
+            option(option(ikw<"and"> +
+                          some(append<&ast::FormalDerivedDef::interfaces>(
+                                   create<ast::Ident>(
+                                       assign<&ast::Ident::text>(QualName))),
+                               ikw<"and">)) +
+                   flag<&ast::FormalDerivedDef::withPrivate>(
+                       ikw<"with"> + ikw<"private">)))> {};
 
   struct FormalTypeDef
       : rule<create<ast::FormalTypeDef>(lit<"("> + lit<"<>"> + lit<")">)  //
              | create<ast::FormalTypeDef>(
                    assign<&ast::FormalTypeDef::kind>(ikw<"range">) +
                    lit<"<>">)  //
-             | create<ast::FormalTypeDef>(
-                   assign<&ast::FormalTypeDef::kind>(ikw<"mod">) +
-                   lit<"<>">)  //
+             |
+             create<ast::FormalTypeDef>(
+                 assign<&ast::FormalTypeDef::kind>(ikw<"mod">) + lit<"<>">)  //
              | create<ast::FormalTypeDef>(
                    assign<&ast::FormalTypeDef::kind>(ikw<"digits">) +
                    lit<"<>">)  //
              | create<ast::FormalTypeDef>(
-                   assign<&ast::FormalTypeDef::kind>(ikw<"delta">) +
-                   lit<"<>"> + flag<&ast::FormalTypeDef::decimalFixed>(ikw<"digits">) + lit<"<>">)  //
-             | create<ast::FormalTypeDef>(
-                   assign<&ast::FormalTypeDef::kind>(ikw<"delta">) +
-                   lit<"<>">)> {};
+                   assign<&ast::FormalTypeDef::kind>(ikw<"delta">) + lit<"<>"> +
+                   flag<&ast::FormalTypeDef::decimalFixed>(ikw<"digits">) +
+                   lit<"<>">)  //
+             |
+             create<ast::FormalTypeDef>(
+                 assign<&ast::FormalTypeDef::kind>(ikw<"delta">) + lit<"<>">)> {
+  };
 
   struct FormalTypeDefDispatch
-      : rule<ref<FormalDerivedDef> | ref<FormalTypeDef> |
-             ref<ArrayTypeDef> | ref<AccessDef> |
-             ref<InterfaceTypeDef> | ref<PrivateTypeDef>> {};
+      : rule<ref<FormalDerivedDef> | ref<FormalTypeDef> | ref<ArrayTypeDef> |
+             ref<AccessDef> | ref<InterfaceTypeDef> | ref<PrivateTypeDef>> {};
 
   struct GenericFormalType
       : rule<create<ast::TypeDecl>(
@@ -1443,8 +1384,7 @@ struct Ada : cursiv::GrammarSpec {
                  AspectSpecOpt<&ast::TypeDecl::aspects> + lit<";">)  //
              | ref<IncompleteTypeDecl>> {};
 
-  struct SubprogramDefault
-      : rule<ref<NameExpr> | ref<Box> | ref<NullLit>> {};
+  struct SubprogramDefault : rule<ref<NameExpr> | ref<Box> | ref<NullLit>> {};
 
   struct GenericFormalSubprogram
       : rule<create<ast::GenericFormalSubprogram>(
@@ -1456,7 +1396,8 @@ struct Ada : cursiv::GrammarSpec {
                      ikw<"abstract">) +
                  option(assign<&ast::GenericFormalSubprogram::default_>(
                      ref<SubprogramDefault>)) +
-                 AspectSpecOpt<&ast::GenericFormalSubprogram::aspects> + lit<";">)  //
+                 AspectSpecOpt<&ast::GenericFormalSubprogram::aspects> +
+                 lit<";">)  //
              | create<ast::GenericFormalSubprogram>(
                    ikw<"with"> +
                    assign<&ast::GenericFormalSubprogram::spec>(
@@ -1464,7 +1405,8 @@ struct Ada : cursiv::GrammarSpec {
                    option(ikw<"is"> +
                           assign<&ast::GenericFormalSubprogram::default_>(
                               ref<SubprogramDefault>)) +
-                   AspectSpecOpt<&ast::GenericFormalSubprogram::aspects> + lit<";">)> {};
+                   AspectSpecOpt<&ast::GenericFormalSubprogram::aspects> +
+                   lit<";">)> {};
 
   struct GenericFormalPackage
       : rule<create<ast::GenericFormalPackage>(
@@ -1473,37 +1415,38 @@ struct Ada : cursiv::GrammarSpec {
             ikw<"new"> +
             assign<&ast::GenericFormalPackage::instantiated>(QualName) +
             (flag<&ast::GenericFormalPackage::isBox>(
-                 lit<"("> + option(flag<&ast::GenericFormalPackage::othersBox>(ikw<"others">) + lit<"=>">) + lit<"<>"> +
-                 lit<")">)  //
-             | option(lit<"("> +
-                      some(append<&ast::GenericFormalPackage::actuals>(
-                               ref<Arg>),
-                           lit<",">) +
-                      option(lit<","> + flag<&ast::GenericFormalPackage::othersBox>(ikw<"others">) + lit<"=>"> +
-                             lit<"<>">) +
-                      lit<")">)) +
+                 lit<"("> +
+                 option(flag<&ast::GenericFormalPackage::othersBox>(
+                            ikw<"others">) +
+                        lit<"=>">) +
+                 lit<"<>"> + lit<")">)  //
+             |
+             option(lit<"("> +
+                    some(append<&ast::GenericFormalPackage::actuals>(ref<Arg>),
+                         lit<",">) +
+                    option(lit<","> +
+                           flag<&ast::GenericFormalPackage::othersBox>(
+                               ikw<"others">) +
+                           lit<"=>"> + lit<"<>">) +
+                    lit<")">)) +
             AspectSpecOpt<&ast::GenericFormalPackage::aspects> + lit<";">)> {};
 
   struct GenericFormalDecl
       : rule<ref<GenericFormalObject> | ref<GenericFormalType> |
-             ref<GenericFormalSubprogram> |
-             ref<GenericFormalPackage>> {};
+             ref<GenericFormalSubprogram> | ref<GenericFormalPackage>> {};
 
   static constexpr auto GenericFormalPart =
-      ikw<"generic"> +
-      many(append<&ast::GenericDecl::formals>(ref<GenericFormalDecl> |
-                                              ref<UseClause>));
+      ikw<"generic"> + many(append<&ast::GenericDecl::formals>(
+                           ref<GenericFormalDecl> | ref<UseClause>));
 
   struct GenericDecl
       : rule<create<ast::GenericDecl>(
                  GenericFormalPart +
-                 assign<&ast::GenericDecl::subprogSpec>(
-                     ref<SubprogramSpec>) +
+                 assign<&ast::GenericDecl::subprogSpec>(ref<SubprogramSpec>) +
                  AspectSpecOpt<&ast::GenericDecl::aspects> + lit<";">)  //
              | create<ast::GenericDecl>(
                    GenericFormalPart +
-                   assign<&ast::GenericDecl::packageSpec>(
-                       ref<PackageSpec>) +
+                   assign<&ast::GenericDecl::packageSpec>(ref<PackageSpec>) +
                    lit<";">)> {};
 
   struct GenericInstantiation
@@ -1512,17 +1455,17 @@ struct Ada : cursiv::GrammarSpec {
                  assign<&ast::GenericInstantiation::name>(QualName) +
                  ikw<"is"> + ikw<"new"> +
                  assign<&ast::GenericInstantiation::generic>(QualName) +
-                 option(lit<"("> +
-                        some(append<&ast::GenericInstantiation::actuals>(
-                                 ref<Arg>),
-                             lit<",">) +
-                        lit<")">) +
-                 AspectSpecOpt<&ast::GenericInstantiation::aspects> + lit<";">)  //
+                 option(
+                     lit<"("> +
+                     some(append<&ast::GenericInstantiation::actuals>(ref<Arg>),
+                          lit<",">) +
+                     lit<")">) +
+                 AspectSpecOpt<&ast::GenericInstantiation::aspects> +
+                 lit<";">)  //
              | create<ast::GenericInstantiation>(
                    OverridingOpt<&ast::GenericInstantiation::notOverriding,
                                  &ast::GenericInstantiation::overriding_> +
-                   assign<&ast::GenericInstantiation::kind>(
-                       ikw<"procedure">) +
+                   assign<&ast::GenericInstantiation::kind>(ikw<"procedure">) +
                    assign<&ast::GenericInstantiation::name>(QualName) +
                    ikw<"is"> + ikw<"new"> +
                    assign<&ast::GenericInstantiation::generic>(QualName) +
@@ -1531,12 +1474,12 @@ struct Ada : cursiv::GrammarSpec {
                                    ref<Arg>),
                                lit<",">) +
                           lit<")">) +
-                   AspectSpecOpt<&ast::GenericInstantiation::aspects> + lit<";">)  //
+                   AspectSpecOpt<&ast::GenericInstantiation::aspects> +
+                   lit<";">)  //
              | create<ast::GenericInstantiation>(
                    OverridingOpt<&ast::GenericInstantiation::notOverriding,
                                  &ast::GenericInstantiation::overriding_> +
-                   assign<&ast::GenericInstantiation::kind>(
-                       ikw<"function">) +
+                   assign<&ast::GenericInstantiation::kind>(ikw<"function">) +
                    assign<&ast::GenericInstantiation::name>(
                        QualName | ref<STRING_LITERAL>) +
                    ikw<"is"> + ikw<"new"> +
@@ -1546,7 +1489,8 @@ struct Ada : cursiv::GrammarSpec {
                                    ref<Arg>),
                                lit<",">) +
                           lit<")">) +
-                   AspectSpecOpt<&ast::GenericInstantiation::aspects> + lit<";">)> {};
+                   AspectSpecOpt<&ast::GenericInstantiation::aspects> +
+                   lit<";">)> {};
 
   // -- Use clauses, representation clauses -------------------------------
 
@@ -1555,29 +1499,28 @@ struct Ada : cursiv::GrammarSpec {
                  ikw<"use"> +
                  some(append<&ast::UseClause::names>(QualName), lit<",">) +
                  lit<";">)  //
-             | create<ast::UseClause>(
-                   ikw<"use"> +
-                   option(flag<&ast::UseClause::all_>(ikw<"all">)) +
-                   flag<&ast::UseClause::isType>(ikw<"type">) +
-                   some(append<&ast::UseClause::names>(QualName), lit<",">) +
-                   lit<";">)> {};
+             |
+             create<ast::UseClause>(
+                 ikw<"use"> + option(flag<&ast::UseClause::all_>(ikw<"all">)) +
+                 flag<&ast::UseClause::isType>(ikw<"type">) +
+                 some(append<&ast::UseClause::names>(QualName), lit<",">) +
+                 lit<";">)> {};
 
   struct RecordCompClause
       : rule<create<ast::RecordCompClause>(
             assign<&ast::RecordCompClause::name>(QualName) + ikw<"at"> +
             assign<&ast::RecordCompClause::position>(ref<Expression>) +
-            ikw<"range"> +
-            assign<&ast::RecordCompClause::first>(ref<Simple>) + lit<".."> +
-            assign<&ast::RecordCompClause::last>(ref<Simple>) + lit<";">)> {
-  };
+            ikw<"range"> + assign<&ast::RecordCompClause::first>(ref<Simple>) +
+            lit<".."> + assign<&ast::RecordCompClause::last>(ref<Simple>) +
+            lit<";">)> {};
 
   struct AspectClause
       : rule<create<ast::AspectClause>(
                  ikw<"for"> + assign<&ast::AspectClause::name>(QualName) +
                  lit<"'"> +
-                 assign<&ast::AspectClause::attr>(
-                     ref<ID> | ikw<"access"> | ikw<"delta"> | ikw<"digits"> |
-                     ikw<"mod"> | ikw<"range">) +
+                 assign<&ast::AspectClause::attr>(ref<ID> | ikw<"access"> |
+                                                  ikw<"delta"> | ikw<"digits"> |
+                                                  ikw<"mod"> | ikw<"range">) +
                  ikw<"use"> +
                  assign<&ast::AspectClause::value>(ref<Expression>) +
                  lit<";">)  //
@@ -1586,17 +1529,17 @@ struct Ada : cursiv::GrammarSpec {
                    flag<&ast::AspectClause::isEnumRep>(ikw<"use">) +
                    assign<&ast::AspectClause::value>(ref<Aggregate>) +
                    lit<";">)  //
-             | create<ast::AspectClause>(
-                   ikw<"for"> + assign<&ast::AspectClause::name>(QualName) +
-                   ikw<"use"> +
-                   flag<&ast::AspectClause::isRecordRep>(ikw<"record">) +
-                   option(ikw<"at"> + ikw<"mod"> +
-                          assign<&ast::AspectClause::modClause>(
-                              ref<Expression>) +
-                          lit<";">) +
-                   many(append<&ast::AspectClause::components>(
-                       ref<RecordCompClause>)) +
-                   ikw<"end"> + ikw<"record"> + lit<";">)  //
+             |
+             create<ast::AspectClause>(
+                 ikw<"for"> + assign<&ast::AspectClause::name>(QualName) +
+                 ikw<"use"> +
+                 flag<&ast::AspectClause::isRecordRep>(ikw<"record">) +
+                 option(ikw<"at"> + ikw<"mod"> +
+                        assign<&ast::AspectClause::modClause>(ref<Expression>) +
+                        lit<";">) +
+                 many(append<&ast::AspectClause::components>(
+                     ref<RecordCompClause>)) +
+                 ikw<"end"> + ikw<"record"> + lit<";">)  //
              | create<ast::AspectClause>(
                    ikw<"for"> + assign<&ast::AspectClause::name>(Id) +
                    ikw<"use"> + flag<&ast::AspectClause::isAt>(ikw<"at">) +
@@ -1607,70 +1550,69 @@ struct Ada : cursiv::GrammarSpec {
 
   struct BodyStub
       : rule<create<ast::BodyStub>(
-                 assign<&ast::BodyStub::spec>(ref<SubprogramSpec>) +
-                 ikw<"is"> + ikw<"separate"> + AspectSpecOpt<&ast::BodyStub::aspects> + lit<";">)  //
-             | create<ast::BodyStub>(
-                   ikw<"package"> + ikw<"body"> +
-                   assign<&ast::BodyStub::name>(Id) + ikw<"is"> +
-                   ikw<"separate"> + AspectSpecOpt<&ast::BodyStub::aspects> + lit<";">)  //
-             | create<ast::BodyStub>(
-                   ikw<"task"> + ikw<"body"> +
-                   assign<&ast::BodyStub::name>(Id) + ikw<"is"> +
-                   ikw<"separate"> + AspectSpecOpt<&ast::BodyStub::aspects> + lit<";">)  //
-             | create<ast::BodyStub>(
-                   ikw<"protected"> + ikw<"body"> +
-                   assign<&ast::BodyStub::name>(Id) + ikw<"is"> +
-                   ikw<"separate"> + AspectSpecOpt<&ast::BodyStub::aspects> + lit<";">)> {};
+                 assign<&ast::BodyStub::spec>(ref<SubprogramSpec>) + ikw<"is"> +
+                 ikw<"separate"> + AspectSpecOpt<&ast::BodyStub::aspects> +
+                 lit<";">)  //
+             | create<ast::BodyStub>(ikw<"package"> + ikw<"body"> +
+                                     assign<&ast::BodyStub::name>(Id) +
+                                     ikw<"is"> + ikw<"separate"> +
+                                     AspectSpecOpt<&ast::BodyStub::aspects> +
+                                     lit<";">)  //
+             |
+             create<ast::BodyStub>(
+                 ikw<"task"> + ikw<"body"> + assign<&ast::BodyStub::name>(Id) +
+                 ikw<"is"> + ikw<"separate"> +
+                 AspectSpecOpt<&ast::BodyStub::aspects> + lit<";">)  //
+             | create<ast::BodyStub>(ikw<"protected"> + ikw<"body"> +
+                                     assign<&ast::BodyStub::name>(Id) +
+                                     ikw<"is"> + ikw<"separate"> +
+                                     AspectSpecOpt<&ast::BodyStub::aspects> +
+                                     lit<";">)> {};
 
-  struct ProperBody
-      : rule<ref<SubprogramBody> | ref<PackageBody> |
-             ref<TaskBody> | ref<ProtectedBody>> {};
+  struct ProperBody : rule<ref<SubprogramBody> | ref<PackageBody> |
+                           ref<TaskBody> | ref<ProtectedBody>> {};
 
-  struct Subunit
-      : rule<create<ast::Subunit>(
-            ikw<"separate"> + lit<"("> +
-            assign<&ast::Subunit::parent>(QualName) + lit<")"> +
-            assign<&ast::Subunit::body>(ref<ProperBody>))> {};
+  struct Subunit : rule<create<ast::Subunit>(
+                       ikw<"separate"> + lit<"("> +
+                       assign<&ast::Subunit::parent>(QualName) + lit<")"> +
+                       assign<&ast::Subunit::body>(ref<ProperBody>))> {};
 
   struct WithClause
       : rule<create<ast::WithClause>(
                  flag<&ast::WithClause::limited_>(ikw<"limited">) +
-                 option(flag<&ast::WithClause::private_>(
-                     ikw<"private">)) +
+                 option(flag<&ast::WithClause::private_>(ikw<"private">)) +
                  ikw<"with"> +
                  some(append<&ast::WithClause::names>(QualName), lit<",">) +
                  lit<";">)  //
              | create<ast::WithClause>(
-                   option(flag<&ast::WithClause::private_>(
-                       ikw<"private">)) +
+                   option(flag<&ast::WithClause::private_>(ikw<"private">)) +
                    ikw<"with"> +
                    some(append<&ast::WithClause::names>(QualName), lit<",">) +
                    lit<";">)> {};
 
-  struct DeclItem
-      : rule<ref<PragmaDecl>              //
-            | ref<TaskSpec>               //
-            | ref<ProtectedSpec>          //
-            | ref<TypeDecl>               //
-            | ref<SubtypeDecl>            //
-            | ref<ObjectDecl>             //
-            | ref<NumberDecl>             //
-            | ref<AbstractSubprogramDecl> //
-            | ref<NullProcedureDecl>      //
-            | ref<ExpressionFuncDecl>     //
-            | ref<SubprogramDecl>         //
-            | ref<PackageDecl>            //
-            | ref<RenameDecl>             //
-            | ref<ExceptionDecl>          //
-            | ref<GenericDecl>            //
-            | ref<GenericInstantiation>   //
-            | ref<UseClause>              //
-            | ref<AspectClause>           //
-            | ref<SubprogramBody>         //
-            | ref<PackageBody>            //
-            | ref<TaskBody>               //
-            | ref<ProtectedBody>          //
-            | ref<BodyStub>> {};
+  struct DeclItem : rule<ref<PragmaDecl>                //
+                         | ref<TaskSpec>                //
+                         | ref<ProtectedSpec>           //
+                         | ref<TypeDecl>                //
+                         | ref<SubtypeDecl>             //
+                         | ref<ObjectDecl>              //
+                         | ref<NumberDecl>              //
+                         | ref<AbstractSubprogramDecl>  //
+                         | ref<NullProcedureDecl>       //
+                         | ref<ExpressionFuncDecl>      //
+                         | ref<SubprogramDecl>          //
+                         | ref<PackageDecl>             //
+                         | ref<RenameDecl>              //
+                         | ref<ExceptionDecl>           //
+                         | ref<GenericDecl>             //
+                         | ref<GenericInstantiation>    //
+                         | ref<UseClause>               //
+                         | ref<AspectClause>            //
+                         | ref<SubprogramBody>          //
+                         | ref<PackageBody>             //
+                         | ref<TaskBody>                //
+                         | ref<ProtectedBody>           //
+                         | ref<BodyStub>> {};
 
   struct UnitRule
       : rule<create<ast::Unit>(
@@ -1679,9 +1621,8 @@ struct Ada : cursiv::GrammarSpec {
                  append<&ast::Unit::pragmas>(ref<PragmaDecl>)) +
             ((option(flag<&ast::Unit::private_>(ikw<"private">)) +
               assign<&ast::Unit::body>(
-                  ref<SubprogramDecl> | ref<PackageDecl> |
-                  ref<GenericDecl> | ref<GenericInstantiation> |
-                  ref<RenameDecl>))  //
+                  ref<SubprogramDecl> | ref<PackageDecl> | ref<GenericDecl> |
+                  ref<GenericInstantiation> | ref<RenameDecl>))  //
              | assign<&ast::Unit::body>(ref<SubprogramBody> |
                                         ref<PackageBody>)  //
              | assign<&ast::Unit::body>(ref<Subunit>)))> {};

@@ -10,14 +10,14 @@
 #include <string>
 #include <vector>
 
-#include "cursiv/ValidationHelper.hpp"
+#include "acme/CoreServices.hpp"
+#include "acme/ast.hpp"
 #include "cursiv/Check.hpp"
 #include "cursiv/ParseHelper.hpp"
+#include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "acme/CoreServices.hpp"
-#include "acme/ast.hpp"
 
 namespace {
 
@@ -29,7 +29,7 @@ int fail(const std::string& what) {
 const acme::ast::CompUnit* parseClean(const cursiv::Parser& parser,
                                       const std::string& text,
                                       cursiv::ParseResult& out) {
-  out = parser.parse(text);
+  out = parser.parse(text, cursiv::kNoCancel);
   if (out.cst().recovered() || !out.diagnostics.empty()) return nullptr;
   const cursiv::AstNode* const root = out.value;
   if (root == nullptr ||
@@ -50,7 +50,8 @@ int checkReadback(const cursiv::Parser& parser) {
 
   cursiv::ParseResult result;
   const acme::ast::CompUnit* const unit = parseClean(parser, text, result);
-  if (unit == nullptr) return fail("SabPerformanceFamily.acme does not parse clean");
+  if (unit == nullptr)
+    return fail("SabPerformanceFamily.acme does not parse clean");
   if (unit->decls.size() != 1) return fail("expected one top-level decl");
 
   if (unit->decls[0]->type != &cursiv::kAstTypeTag<acme::ast::FamilyDecl>)
@@ -60,8 +61,9 @@ int checkReadback(const cursiv::Parser& parser) {
   if (family.name != "PerformanceFamily")
     return fail("the family name was not read back correctly");
   if (family.members.size() != 3)
-    return fail("expected three members (two property types, one component "
-               "type)");
+    return fail(
+        "expected three members (two property types, one component "
+        "type)");
 
   const acme::ast::PropertyTypeDecl* normalDist = nullptr;
   const acme::ast::ComponentTypeDecl* performingComponent = nullptr;
@@ -70,7 +72,7 @@ int checkReadback(const cursiv::Parser& parser) {
       auto* const decl = static_cast<acme::ast::PropertyTypeDecl*>(member);
       if (decl->name == "NormalDistribution") normalDist = decl;
     } else if (member->type ==
-              &cursiv::kAstTypeTag<acme::ast::ComponentTypeDecl>) {
+               &cursiv::kAstTypeTag<acme::ast::ComponentTypeDecl>) {
       performingComponent = static_cast<acme::ast::ComponentTypeDecl*>(member);
     }
   }
@@ -98,7 +100,8 @@ int checkReadback(const cursiv::Parser& parser) {
     return fail("PerformingComponent should declare one property");
   const auto& latency = *static_cast<const acme::ast::PropertyDecl*>(
       performingComponent->members[0]);
-  if (latency.name != "latency") return fail("the property name is not `latency`");
+  if (latency.name != "latency")
+    return fail("the property name is not `latency`");
   if (latency.type->type != &cursiv::kAstTypeTag<acme::ast::PropTypeRef>)
     return fail("latency's type is not a named reference");
   if (static_cast<const acme::ast::PropTypeRef*>(latency.type)->name !=
@@ -111,27 +114,29 @@ int checkReadback(const cursiv::Parser& parser) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      acme::AcmeCoreServices, acme::AcmeSharedCoreServices,
-      acme::install_core_module>();
+  const auto language = cursiv::createLanguage<acme::AcmeCoreServices,
+                                               acme::AcmeSharedCoreServices,
+                                               acme::install_core_module>();
   // Inputs found by fuzzing that once broke the parser.
   for (const auto& file :
        std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
-    cursiv::test::expectValidTree(
-        *language.language.parser,
-        cursiv::test::readFile(file.path().string()),
-        file.path().filename().string());
+    cursiv::test::expectValidTree(*language.language.parser,
+                                  cursiv::test::readFile(file.path().string()),
+                                  file.path().filename().string());
   {
     const auto result = language.language.parser->parse(
         "System Native = { Property scale : Float = 6.023e23; "
         "Property enabled : Boolean = true; "
-        "Representation R = { System Inner = {}; }; };");
+        "Representation R = { System Inner = {}; }; };",
+        cursiv::kNoCancel);
     if (!result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty())
       return fail("CMU native property/representation example did not parse");
     const auto* unit = result.valueAs<acme::ast::CompUnit>();
-    const auto* system = unit && unit->decls.size() == 1
-        ? cursiv::ast_cast<acme::ast::SystemDecl>(unit->decls[0]) : nullptr;
+    const auto* system =
+        unit && unit->decls.size() == 1
+            ? cursiv::ast_cast<acme::ast::SystemDecl>(unit->decls[0])
+            : nullptr;
     if (!system || system->members.size() != 3)
       return fail("native System members were lost");
     const auto* scale =
@@ -139,8 +144,9 @@ int main() {
     const auto* value = scale ? std::get_if<double>(&scale->value) : nullptr;
     const auto* enabled =
         cursiv::ast_cast<acme::ast::PropertyDecl>(system->members[1]);
-    const auto* type = enabled
-        ? cursiv::ast_cast<acme::ast::PropTypeSimple>(enabled->type) : nullptr;
+    const auto* type =
+        enabled ? cursiv::ast_cast<acme::ast::PropTypeSimple>(enabled->type)
+                : nullptr;
     const auto* representation =
         cursiv::ast_cast<acme::ast::RepresentationDecl>(system->members[2]);
     if (!value || *value != 6.023e23 || !type || type->kind != "Boolean" ||
@@ -149,13 +155,19 @@ int main() {
       return fail("native property or representation has the wrong AST");
   }
   {
-    const auto result = language.language.parser->parse("family F = { final public component type C; }");
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty()) return 1;
+    const auto result = language.language.parser->parse(
+        "family F = { final public component type C; }", cursiv::kNoCancel);
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty())
+      return 1;
     const acme::ast::ComponentTypeDecl* declaration = nullptr;
     for (const auto* node : result.nodes())
-      if (const auto* value = cursiv::ast_cast<acme::ast::ComponentTypeDecl>(node)) declaration = value;
+      if (const auto* value =
+              cursiv::ast_cast<acme::ast::ComponentTypeDecl>(node))
+        declaration = value;
     if (!declaration || declaration->modifiers.size() != 2) return 1;
-    const auto invalid = cursiv::test::validationHelper(language.language, "family F = { PUBLIC public component type C; }");
+    const auto invalid = cursiv::test::validationHelper(
+        language.language, "family F = { PUBLIC public component type C; }");
     if (invalid.diagnostics.size() != 1) return 1;
   }
 
@@ -164,7 +176,7 @@ int main() {
   std::vector<std::string> examples;
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
     for (const std::filesystem::directory_entry& entry :
-        std::filesystem::directory_iterator(dir))
+         std::filesystem::directory_iterator(dir))
       if (entry.is_regular_file() && entry.path().extension() == ".acme")
         examples.push_back(entry.path().string());
   if (examples.empty()) return fail("no .acme document found under example/");
@@ -177,8 +189,9 @@ int main() {
 
     cursiv::ParseResult result;
     if (parseClean(parser, text, result) == nullptr)
-      return fail(path + " does not parse clean (recovered, a diagnostic, "
-                        "or the wrong root type)");
+      return fail(path +
+                  " does not parse clean (recovered, a diagnostic, "
+                  "or the wrong root type)");
   }
 
   if (const int rc = checkReadback(parser); rc != 0) return rc;

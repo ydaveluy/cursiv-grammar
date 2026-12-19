@@ -254,4 +254,4 @@ inline constexpr NativeCase
              true, true, "", 0, 0, "9007199254740993"},
 };
 static_assert(std::size(nativeCases) == 71);
-} // namespace pddl_native_regression_detail
+}  // namespace pddl_native_regression_detail

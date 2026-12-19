@@ -22,12 +22,23 @@ inline std::string decode_string(std::string_view text) {
     if (c == '\\' && i + 1 < text.size()) {
       c = text[++i];
       switch (c) {
-      case 't': c = '\t'; break;
-      case 'b': c = '\b'; break;
-      case 'n': c = '\n'; break;
-      case 'r': c = '\r'; break;
-      case 'f': c = '\f'; break;
-      default: break;
+        case 't':
+          c = '\t';
+          break;
+        case 'b':
+          c = '\b';
+          break;
+        case 'n':
+          c = '\n';
+          break;
+        case 'r':
+          c = '\r';
+          break;
+        case 'f':
+          c = '\f';
+          break;
+        default:
+          break;
       }
     }
     out += c;
@@ -41,7 +52,8 @@ inline constexpr auto head_text = [](std::string_view text) {
   return text.empty() ? text : text.substr(1);
 };
 inline constexpr auto iri_text = [](std::string_view text) {
-  return text.size() >= 2 ? text.substr(1, text.size() - 2) : std::string_view{};
+  return text.size() >= 2 ? text.substr(1, text.size() - 2)
+                          : std::string_view{};
 };
 inline constexpr auto string_text = [](std::string_view text) -> std::string {
   const std::size_t quotes =
@@ -54,7 +66,8 @@ struct Sparql : cursiv::GrammarSpec {
   static constexpr auto source_char = cr<R"(\u{0}-\u{10ffff})">;
   template <auto Excluded>
   static constexpr auto source_except = !Excluded + source_char;
-  struct LINE_COMMENT : terminal<lit<"#"> + many(source_except<cr<R"(\r\n)">>)> {};
+  struct LINE_COMMENT
+      : terminal<lit<"#"> + many(source_except<cr<R"(\r\n)">>)> {};
   struct WS : terminal<some(cr<R"( \t\n\r)">)> {};
 
   // `a` (rdf:type) alone stays case-sensitive; every other keyword below
@@ -63,7 +76,8 @@ struct Sparql : cursiv::GrammarSpec {
 
   static constexpr auto hex = cr<"0-9a-fA-F">;
   static constexpr auto pn_chars_base =
-      cr<"A-Za-zÀ-ÖØ-öø-˿Ͱ-ͽͿ-῿‌-‍⁰-↏Ⰰ-⿯、-퟿豈-﷏ﷰ-�\U00010000-"
+      cr<"A-Za-zÀ-ÖØ-öø-˿Ͱ-ͽͿ-῿‌-‍⁰-↏Ⰰ-⿯、-퟿豈-﷏ﷰ-"
+         "�\U00010000-"
          "\U000EFFFF">;
   static constexpr auto pn_chars_u = pn_chars_base | cr<"_">;
   static constexpr auto pn_chars = pn_chars_u | cr<"0-9·̀-ͯ‿-⁀-">;
@@ -74,8 +88,7 @@ struct Sparql : cursiv::GrammarSpec {
       (lit<"%"> + repeat<2>(hex)) | (lit<"\\"> + cr<"_~.!$&'()*+,;=/?#@%-">);
   static constexpr auto pn_local =
       (pn_chars_u | cr<"0-9:"> | plx) +
-      option(many(pn_chars | cr<".:"> | plx) +
-             (pn_chars | lit<":"> | plx));
+      option(many(pn_chars | cr<".:"> | plx) + (pn_chars | lit<":"> | plx));
   struct PNAME_NS : terminal<pname_ns_body> {};
   struct PNAME_LN : terminal<pname_ns_body + pn_local> {};
 
@@ -88,14 +101,13 @@ struct Sparql : cursiv::GrammarSpec {
   struct BLANK_NODE_LABEL : terminal<as<blank_label>(blank_node_label)> {};
   static constexpr auto varname_extra = cr<"·̀-ͯ‿-⁀">;
   static constexpr auto varname =
-      (pn_chars_u | cr<"0-9">) +
-      many(pn_chars_u | cr<"0-9"> | varname_extra);
+      (pn_chars_u | cr<"0-9">)+many(pn_chars_u | cr<"0-9"> | varname_extra);
   struct VAR1 : terminal<as<head_text>(lit<"?"> + varname)> {};
   struct VAR2 : terminal<as<head_text>(lit<"$"> + varname)> {};
 
-  struct LANGTAG : terminal<as<head_text>(
-                       lit<"@"> + some(cr<"a-zA-Z">) +
-                       many(lit<"-"> + some(cr<"a-zA-Z0-9">)))> {};
+  struct LANGTAG
+      : terminal<as<head_text>(lit<"@"> + some(cr<"a-zA-Z">) +
+                               many(lit<"-"> + some(cr<"a-zA-Z0-9">)))> {};
 
   static constexpr auto exponent = cr<"eE"> + option(cr<"+-">) + some(d);
   static constexpr auto decimal =
@@ -111,12 +123,13 @@ struct Sparql : cursiv::GrammarSpec {
   static constexpr auto echar = lit<"\\"> + cr<R"(tbnrf"'\\)">;
 
   struct STRING_LITERAL1
-      : terminal<as<string_text>(
-            lit<"'"> + many(echar | source_except<cr<R"('\\\n\r)">>) + lit<"'">)> {};
+      : terminal<as<string_text>(lit<"'"> +
+                                 many(echar | source_except<cr<R"('\\\n\r)">>) +
+                                 lit<"'">)> {};
   struct STRING_LITERAL2
-      : terminal<as<string_text>(
-            lit<"\""> + many(echar | source_except<cr<R"("\\\n\r)">>) + lit<"\"">)> {
-  };
+      : terminal<as<string_text>(lit<"\""> +
+                                 many(echar | source_except<cr<R"("\\\n\r)">>) +
+                                 lit<"\"">)> {};
 
   // A triple-quoted string excludes its own quote character and `\`; a
   // raw run of the OTHER quote character is unrestricted.
@@ -132,7 +145,8 @@ struct Sparql : cursiv::GrammarSpec {
                                  lit<"\"\"\"">)> {};
 
   struct IRI_REF
-      : terminal<as<iri_text>(lit<"<"> + many(source_except<cr<R"(\x00- <>"{}|^`\\)">>) +
+      : terminal<as<iri_text>(lit<"<"> +
+                              many(source_except<cr<R"(\x00- <>"{}|^`\\)">>) +
                               lit<">">)> {};
 
   // Only PN_CHARS may abut a keyword: '.', ':', '?' and '$' stay outside so
@@ -142,11 +156,16 @@ struct Sparql : cursiv::GrammarSpec {
   // Operators, each denoting its own constant -- `op` holds what a step
   // means, never what it spelled.
 
-  static constexpr auto OpMul = as<ast::Operator::multiply>(lit<"*">) | as<ast::Operator::divide>(lit<"/">);
-  static constexpr auto OpAdd = as<ast::Operator::add>(lit<"+">) | as<ast::Operator::subtract>(lit<"-">);
-  static constexpr auto OpCompare = as<ast::Operator::not_equal>(lit<"!=">) | as<ast::Operator::less_equal>(lit<"<=">) |
-                                    as<ast::Operator::greater_equal>(lit<">=">) | as<ast::Operator::equal>(lit<"=">) |
-                                    as<ast::Operator::less>(lit<"<">) | as<ast::Operator::greater>(lit<">">);
+  static constexpr auto OpMul = as<ast::Operator::multiply>(lit<"*">) |
+                                as<ast::Operator::divide>(lit<"/">);
+  static constexpr auto OpAdd =
+      as<ast::Operator::add>(lit<"+">) | as<ast::Operator::subtract>(lit<"-">);
+  static constexpr auto OpCompare =
+      as<ast::Operator::not_equal>(lit<"!=">) |
+      as<ast::Operator::less_equal>(lit<"<=">) |
+      as<ast::Operator::greater_equal>(lit<">=">) |
+      as<ast::Operator::equal>(lit<"=">) | as<ast::Operator::less>(lit<"<">) |
+      as<ast::Operator::greater>(lit<">">);
   static constexpr auto OpAnd = as<ast::Operator::logical_and>(lit<"&&">);
   static constexpr auto OpOr = as<ast::Operator::logical_or>(lit<"||">);
 
@@ -207,8 +226,7 @@ struct Sparql : cursiv::GrammarSpec {
 
   struct IriRef : rule<assign<&ast::IriRef::value>(ref<IRI_REF>)> {};
   struct PrefixName : rule<as<prefix_text>(ref<PNAME_NS>)> {};
-  struct PrefixedValue : rule<ref<PNAME_LN> | ref<PNAME_NS>> {
-  };
+  struct PrefixedValue : rule<ref<PNAME_LN> | ref<PNAME_NS>> {};
   struct PrefixedTerm
       : rule<assign<&ast::PrefixedTerm::value>(ref<PrefixedValue>)> {};
   struct BlankNode
@@ -276,20 +294,26 @@ struct Sparql : cursiv::GrammarSpec {
   // A comparison is optional and never chains: `a < b < c` is not SPARQL.
   struct Expression
       : infix<Unary, ast::BinaryExpr,
-              levels(left(OpMul), left(OpAdd), nonassoc(OpCompare), left(OpAnd), left(OpOr))> {};
+              levels(left(OpMul), left(OpAdd), nonassoc(OpCompare), left(OpAnd),
+                     left(OpOr))> {};
 
   static constexpr auto BuiltInName =
-      as<ast::BuiltIn::str>(ikw<"STR">) | as<ast::BuiltIn::lang>(ikw<"LANG">) | as<ast::BuiltIn::lang_matches>(ikw<"LANGMATCHES">) | as<ast::BuiltIn::datatype>(ikw<"DATATYPE">) |
-      as<ast::BuiltIn::bound>(ikw<"BOUND">) | as<ast::BuiltIn::same_term>(ikw<"sameTerm">) | as<ast::BuiltIn::is_iri>(ikw<"isIRI">) | as<ast::BuiltIn::is_iri>(ikw<"isURI">) |
-      as<ast::BuiltIn::is_blank>(ikw<"isBLANK">) | as<ast::BuiltIn::is_literal>(ikw<"isLITERAL">) | as<ast::BuiltIn::regex>(ikw<"REGEX">);
+      as<ast::BuiltIn::str>(ikw<"STR">) | as<ast::BuiltIn::lang>(ikw<"LANG">) |
+      as<ast::BuiltIn::lang_matches>(ikw<"LANGMATCHES">) |
+      as<ast::BuiltIn::datatype>(ikw<"DATATYPE">) |
+      as<ast::BuiltIn::bound>(ikw<"BOUND">) |
+      as<ast::BuiltIn::same_term>(ikw<"sameTerm">) |
+      as<ast::BuiltIn::is_iri>(ikw<"isIRI">) |
+      as<ast::BuiltIn::is_iri>(ikw<"isURI">) |
+      as<ast::BuiltIn::is_blank>(ikw<"isBLANK">) |
+      as<ast::BuiltIn::is_literal>(ikw<"isLITERAL">) |
+      as<ast::BuiltIn::regex>(ikw<"REGEX">);
   struct BuiltInCallRule
       : rule<assign<&ast::BuiltInCall::fn>(BuiltInName) + lit<"("> +
-             many(append<&ast::BuiltInCall::args>(ref<Expression>),
-                  lit<",">) +
+             many(append<&ast::BuiltInCall::args>(ref<Expression>), lit<",">) +
              lit<")">> {};
   static constexpr auto ArgListInto =
-      lit<"("> +
-      many(append<&ast::FuncCall::args>(ref<Expression>), lit<",">) +
+      lit<"("> + many(append<&ast::FuncCall::args>(ref<Expression>), lit<",">) +
       lit<")">;
 
   struct FunctionCall
@@ -303,8 +327,7 @@ struct Sparql : cursiv::GrammarSpec {
 
   struct PrimaryExpr
       : rule<Bracketed | ref<BuiltInCallRule> | ref<IriRefOrFunction> |
-             ref<StringLit> | ref<NumberLitRule> | ref<BoolLit> |
-             ref<Var>> {};
+             ref<StringLit> | ref<NumberLitRule> | ref<BoolLit> | ref<Var>> {};
 
   struct Filter
       : rule<create<ast::Filter>(
@@ -318,8 +341,8 @@ struct Sparql : cursiv::GrammarSpec {
   struct GraphGraphPattern
       : rule<create<ast::GraphGraphPattern>(
             ikw<"GRAPH"> + assign<&ast::GraphGraphPattern::graph>(VarOrIriRef) +
-            assign<&ast::GraphGraphPattern::pattern>(
-                ref<GroupGraphPattern>))> {};
+            assign<&ast::GraphGraphPattern::pattern>(ref<GroupGraphPattern>))> {
+  };
 
   struct GroupOrUnionGraphPattern
       : rule<create<ast::GroupOrUnionGraphPattern>(
@@ -330,8 +353,7 @@ struct Sparql : cursiv::GrammarSpec {
                      ref<GroupGraphPattern>)))> {};
 
   static constexpr auto TriplesInto =
-      some(append<&ast::GroupGraphPattern::elements>(ref<Triples>),
-           lit<".">) +
+      some(append<&ast::GroupGraphPattern::elements>(ref<Triples>), lit<".">) +
       option(lit<".">);
 
   struct GroupGraphPattern
@@ -377,19 +399,16 @@ struct Sparql : cursiv::GrammarSpec {
 
   struct PrefixDecl
       : rule<create<ast::PrefixDecl>(
-            ikw<"PREFIX"> +
-            assign<&ast::PrefixDecl::prefix>(ref<PrefixName>) +
+            ikw<"PREFIX"> + assign<&ast::PrefixDecl::prefix>(ref<PrefixName>) +
             assign<&ast::PrefixDecl::iri>(ref<IRI_REF>))> {};
 
   struct Prologue
       : rule<create<ast::Prologue>(
-            option(ikw<"BASE"> +
-                   assign<&ast::Prologue::base>(ref<IriRef>)) +
+            option(ikw<"BASE"> + assign<&ast::Prologue::base>(ref<IriRef>)) +
             many(append<&ast::Prologue::prefixes>(ref<PrefixDecl>)))> {};
 
   struct Projection
-      : rule<lit<"("> +
-             assign<&ast::Projection::expression>(ref<Expression>) +
+      : rule<lit<"("> + assign<&ast::Projection::expression>(ref<Expression>) +
              ikw<"AS"> + assign<&ast::Projection::variable>(ref<Var>) +
              lit<")">> {};
 
@@ -399,8 +418,8 @@ struct Sparql : cursiv::GrammarSpec {
             option(flag<&ast::SelectQuery::distinct>(ikw<"DISTINCT">) |
                    flag<&ast::SelectQuery::reduced>(ikw<"REDUCED">)) +
             (flag<&ast::SelectQuery::star>(lit<"*">) |
-             some(append<&ast::SelectQuery::vars>(ref<Var> |
-                                                  ref<Projection>))) +
+             some(
+                 append<&ast::SelectQuery::vars>(ref<Var> | ref<Projection>))) +
             many(append<&ast::SelectQuery::datasets>(ref<DatasetClause>)) +
             option(ikw<"WHERE">) +
             assign<&ast::SelectQuery::where>(ref<GroupGraphPattern>) +
@@ -415,24 +434,20 @@ struct Sparql : cursiv::GrammarSpec {
       : rule<create<ast::ConstructQuery>(
             ikw<"CONSTRUCT"> + lit<"{"> + option(ConstructTriplesInto) +
             lit<"}"> +
-            many(append<&ast::ConstructQuery::datasets>(
-                ref<DatasetClause>)) +
+            many(append<&ast::ConstructQuery::datasets>(ref<DatasetClause>)) +
             option(ikw<"WHERE">) +
             assign<&ast::ConstructQuery::where>(ref<GroupGraphPattern>) +
-            assign<&ast::ConstructQuery::modifier>(
-                ref<SolutionModifier>))> {};
+            assign<&ast::ConstructQuery::modifier>(ref<SolutionModifier>))> {};
 
   struct DescribeQuery
       : rule<create<ast::DescribeQuery>(
             ikw<"DESCRIBE"> +
             (flag<&ast::DescribeQuery::star>(lit<"*">) |
              some(append<&ast::DescribeQuery::vars>(VarOrIriRef))) +
-            many(
-                append<&ast::DescribeQuery::datasets>(ref<DatasetClause>)) +
-            option(option(ikw<"WHERE">) + assign<&ast::DescribeQuery::where>(
-                                              ref<GroupGraphPattern>)) +
-            assign<&ast::DescribeQuery::modifier>(ref<SolutionModifier>))> {
-  };
+            many(append<&ast::DescribeQuery::datasets>(ref<DatasetClause>)) +
+            option(option(ikw<"WHERE">) +
+                   assign<&ast::DescribeQuery::where>(ref<GroupGraphPattern>)) +
+            assign<&ast::DescribeQuery::modifier>(ref<SolutionModifier>))> {};
 
   struct AskQuery
       : rule<create<ast::AskQuery>(
@@ -441,14 +456,14 @@ struct Sparql : cursiv::GrammarSpec {
             option(ikw<"WHERE">) +
             assign<&ast::AskQuery::where>(ref<GroupGraphPattern>))> {};
 
-  struct Query : rule<create<ast::Query>(
-                         assign<&ast::Query::prologue>(ref<Prologue>) +
-                         assign<&ast::Query::form>(
-                             ref<SelectQuery> | ref<ConstructQuery> |
-                             ref<DescribeQuery> | ref<AskQuery>))> {};
+  struct Query
+      : rule<create<ast::Query>(
+            assign<&ast::Query::prologue>(ref<Prologue>) +
+            assign<&ast::Query::form>(ref<SelectQuery> | ref<ConstructQuery> |
+                                      ref<DescribeQuery> | ref<AskQuery>))> {};
 
   using entry = Query;
   using ignored = list<WS, LINE_COMMENT>;
 };
 
-} // namespace sparql
+}  // namespace sparql

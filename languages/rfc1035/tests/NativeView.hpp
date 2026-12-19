@@ -1,8 +1,8 @@
 #pragma once
 
-#include "rfc1035/ast.hpp"
-#include "rfc1035/Label.hpp"
 #include "cursiv/utils/JsonValue.hpp"
+#include "rfc1035/Label.hpp"
+#include "rfc1035/ast.hpp"
 
 inline cursiv::JsonValue native_view(const rfc1035::ast::Domain& domain) {
   using J = cursiv::JsonValue;
@@ -15,7 +15,8 @@ inline cursiv::JsonValue native_view(const rfc1035::ast::Domain& domain) {
     const auto value = rfc1035::label_value(raw[i]);
     if (!value) return nullptr;
     J::Array bytes;
-    for (const unsigned char c : *value) bytes.emplace_back(static_cast<int>(c));
+    for (const unsigned char c : *value)
+      bytes.emplace_back(static_cast<int>(c));
     labels.emplace_back(std::move(bytes));
   }
   return J::Object{{"absolute", !raw.empty() && raw.back().empty()},

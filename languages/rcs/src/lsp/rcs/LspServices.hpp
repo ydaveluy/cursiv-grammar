@@ -8,8 +8,7 @@
 
 namespace rcs {
 
-struct RcsSharedServices : RcsSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct RcsSharedServices : RcsSharedCoreServices, cursiv::SharedLspServices {};
 
 struct RcsServices final
     : cursiv::LspServicesFor<RcsCoreServices, RcsSharedServices> {

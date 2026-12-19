@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "desktopentry/CoreServices.hpp"
-#include "desktopentry/validation/DesktopEntryValidator.hpp"
 #include "desktopentry/generated/DesktopEntry/Module.hpp"
+#include "desktopentry/validation/DesktopEntryValidator.hpp"
 
 namespace desktopentry {
 

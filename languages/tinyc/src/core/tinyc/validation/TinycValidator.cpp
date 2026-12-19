@@ -6,8 +6,8 @@
 #include "tinyc/CoreServices.hpp"
 
 namespace tinyc {
-void TinycValidator::checkProgram(const ast::Program &program,
-                                  cursiv::ValidationAcceptor &accept) const {
+void TinycValidator::checkProgram(const ast::Program& program,
+                                  cursiv::ValidationAcceptor& accept) const {
   if (program.statements.size() != 1)
     accept
         .error(program,
@@ -17,8 +17,8 @@ void TinycValidator::checkProgram(const ast::Program &program,
         .property<&ast::Program::statements>(program.statements.empty() ? 0
                                                                         : 1);
 }
-void TinycValidator::checkIdentifier(const ast::Ident &identifier,
-                                     cursiv::ValidationAcceptor &accept) const {
+void TinycValidator::checkIdentifier(const ast::Ident& identifier,
+                                     cursiv::ValidationAcceptor& accept) const {
   if (identifier.name.size() != 1 || identifier.name[0] < 'a' ||
       identifier.name[0] > 'z')
     accept
@@ -27,12 +27,10 @@ void TinycValidator::checkIdentifier(const ast::Ident &identifier,
                "tinyc.variable")
         .property<&ast::Ident::name>();
 }
-void register_validation_checks(TinycCoreServices &services) {
+void register_validation_checks(TinycCoreServices& services) {
   services.validator = std::make_unique<const TinycValidator>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-           &TinycValidator::checkProgram>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &TinycValidator::checkIdentifier>(*services.validator)});
+  services.validationRegistry->registerChecks<&TinycValidator::checkProgram,
+                                              &TinycValidator::checkIdentifier>(
+      *services.validator);
 }
-} // namespace tinyc
+}  // namespace tinyc

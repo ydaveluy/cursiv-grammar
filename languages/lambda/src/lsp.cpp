@@ -5,7 +5,6 @@
 #include "lambda/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      lambda::LambdaSharedServices>(
+  return cursiv::runLanguageServerMain<lambda::LambdaSharedServices>(
       argc, argv, "lambda-lsp", &lambda::register_lsp_services);
 }

@@ -39,7 +39,7 @@ struct CData : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct Text : cursiv::Extends<cursiv::AstNode> {
-  string text; // raw character references; CR/CRLF normalized to LF
+  string text;  // raw character references; CR/CRLF normalized to LF
 };
 
 struct Scriptlet : cursiv::Extends<cursiv::AstNode> {
@@ -59,7 +59,8 @@ struct Element : cursiv::Extends<cursiv::AstNode> {
   vector<Attribute*> attributes;
   vector<ElementContent> content;
   bool selfClosing = false;
-  optional<string_view> closeName;  // absent for void, self-closing or omitted end tags
+  optional<string_view>
+      closeName;  // absent for void, self-closing or omitted end tags
 };
 
 struct Document : cursiv::Extends<cursiv::AstNode> {

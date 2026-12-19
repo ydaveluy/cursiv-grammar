@@ -12,12 +12,12 @@ namespace {
 bool badName(std::string_view name) {
   return name.find_first_of("$/@") != std::string_view::npos;
 }
-} // namespace
+}  // namespace
 
-void AlloyValidator::checkModule(const ast::Module &module,
-                                 cursiv::ValidationAcceptor &accept) const {
+void AlloyValidator::checkModule(const ast::Module& module,
+                                 cursiv::ValidationAcceptor& accept) const {
   std::unordered_set<std::string_view> names;
-  auto declare = [&](const cursiv::AstNode &node, std::string_view name,
+  auto declare = [&](const cursiv::AstNode& node, std::string_view name,
                      std::string_view field, std::size_t index = 0) {
     const auto span = accept.propertySpan(node, field, index)
                           .value_or(accept.spanOfName(name, node));
@@ -29,27 +29,25 @@ void AlloyValidator::checkModule(const ast::Module &module,
                    "alloy.duplicate-signature");
   };
   if (module.moduleDecl)
-    for (const auto *param : module.moduleDecl->names)
-      if (param)
-        declare(*param, param->name, "name");
-  for (const auto *paragraph : module.paragraphs) {
-    if (!paragraph)
-      continue;
-    if (const auto *sig = cursiv::ast_cast<ast::SigDecl>(paragraph))
+    for (const auto* param : module.moduleDecl->names)
+      if (param) declare(*param, param->name, "name");
+  for (const auto* paragraph : module.paragraphs) {
+    if (!paragraph) continue;
+    if (const auto* sig = cursiv::ast_cast<ast::SigDecl>(paragraph))
       for (std::size_t i = 0; i < sig->names.size(); ++i)
         declare(*sig, sig->names[i], "names", i);
-    if (const auto *enumeration = cursiv::ast_cast<ast::EnumDecl>(paragraph)) {
+    if (const auto* enumeration = cursiv::ast_cast<ast::EnumDecl>(paragraph)) {
       declare(*enumeration, enumeration->name, "name");
       for (std::size_t i = 0; i < enumeration->members.size(); ++i)
         declare(*enumeration, enumeration->members[i], "members", i);
     }
-    if (const auto *pred = cursiv::ast_cast<ast::PredDecl>(paragraph))
+    if (const auto* pred = cursiv::ast_cast<ast::PredDecl>(paragraph))
       if (badName(pred->name))
         accept
             .error(*pred, "A declared name cannot contain $, / or @.",
                    "alloy.name")
             .property<&ast::PredDecl::name>();
-    if (const auto *fun = cursiv::ast_cast<ast::FunDecl>(paragraph))
+    if (const auto* fun = cursiv::ast_cast<ast::FunDecl>(paragraph))
       if (badName(fun->name))
         accept
             .error(*fun, "A declared name cannot contain $, / or @.",
@@ -58,15 +56,15 @@ void AlloyValidator::checkModule(const ast::Module &module,
   }
   if (!module.paragraphs.empty() && module.paragraphs[0]) {
     const auto first = accept.spanOf(*module.paragraphs[0]).begin;
-    for (const auto *import : module.imports)
+    for (const auto* import : module.imports)
       if (import && accept.spanOf(*import).begin > first)
         accept.error(*import, "Imports must precede the module's declarations.",
                      "alloy.import-order");
   }
 }
 
-void AlloyValidator::checkSignature(const ast::SigDecl &sig,
-                                    cursiv::ValidationAcceptor &accept) const {
+void AlloyValidator::checkSignature(const ast::SigDecl& sig,
+                                    cursiv::ValidationAcceptor& accept) const {
   std::array<bool, 5> seen{};
   unsigned multiplicities = 0;
   for (std::size_t i = 0; i < sig.qualifiers.size(); ++i) {
@@ -93,7 +91,7 @@ void AlloyValidator::checkSignature(const ast::SigDecl &sig,
 }
 
 void AlloyValidator::checkDeclaration(
-    const ast::Decl &decl, cursiv::ValidationAcceptor &accept) const {
+    const ast::Decl& decl, cursiv::ValidationAcceptor& accept) const {
   if (decl.defined && (decl.namesDisjoint || decl.typeDisjoint))
     accept.error(decl, "A defined field cannot be disjoint.",
                  "alloy.defined-disjoint");
@@ -115,14 +113,14 @@ void AlloyValidator::checkDeclaration(
 }
 
 void AlloyValidator::checkEnumeration(
-    const ast::EnumDecl &value, cursiv::ValidationAcceptor &accept) const {
+    const ast::EnumDecl& value, cursiv::ValidationAcceptor& accept) const {
   if (value.members.empty())
     accept.error(value, "An enumeration requires at least one member.",
                  "alloy.empty-enum");
 }
 
-void AlloyValidator::checkNumber(const ast::NumberExpr &value,
-                                 cursiv::ValidationAcceptor &accept) const {
+void AlloyValidator::checkNumber(const ast::NumberExpr& value,
+                                 cursiv::ValidationAcceptor& accept) const {
   if (value.value > 2147483647)
     accept
         .error(value,
@@ -131,8 +129,8 @@ void AlloyValidator::checkNumber(const ast::NumberExpr &value,
         .property<&ast::NumberExpr::value>();
 }
 
-void AlloyValidator::checkString(const ast::StringExpr &value,
-                                 cursiv::ValidationAcceptor &accept) const {
+void AlloyValidator::checkString(const ast::StringExpr& value,
+                                 cursiv::ValidationAcceptor& accept) const {
   const auto raw = value.raw;
   if (raw.size() == 2)
     accept
@@ -158,15 +156,15 @@ void AlloyValidator::checkString(const ast::StringExpr &value,
 }
 
 void AlloyValidator::checkOverallScope(
-    const ast::Scope &scope, cursiv::ValidationAcceptor &accept) const {
+    const ast::Scope& scope, cursiv::ValidationAcceptor& accept) const {
   if (scope.overall && *scope.overall > 2147483647)
     accept
         .error(scope, "The scope exceeds the Alloy 4 parser's 32-bit range.",
                "alloy.integer-range")
         .property<&ast::Scope::overall>();
 }
-void AlloyValidator::checkCommand(const ast::CmdDecl &command,
-                                  cursiv::ValidationAcceptor &accept) const {
+void AlloyValidator::checkCommand(const ast::CmdDecl& command,
+                                  cursiv::ValidationAcceptor& accept) const {
   if (!command.kind)
     accept.error(command, "A command requires run or check.",
                  "alloy.command-kind");
@@ -178,8 +176,8 @@ void AlloyValidator::checkCommand(const ast::CmdDecl &command,
         .property<&ast::CmdDecl::expects>();
 }
 
-void AlloyValidator::checkScope(const ast::TypeScope &scope,
-                                cursiv::ValidationAcceptor &accept) const {
+void AlloyValidator::checkScope(const ast::TypeScope& scope,
+                                cursiv::ValidationAcceptor& accept) const {
   if (scope.count > 2147483647)
     accept
         .error(scope, "The scope exceeds the Alloy 4 parser's 32-bit range.",
@@ -219,28 +217,13 @@ void AlloyValidator::checkScope(const ast::TypeScope &scope,
                  "alloy.scope-kind");
 }
 
-void register_validation_checks(AlloyCoreServices &services) {
+void register_validation_checks(AlloyCoreServices& services) {
   using V = AlloyValidator;
   services.validator = std::make_unique<const V>(services);
-  const auto &validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkModule>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkSignature>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkDeclaration>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkEnumeration>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkNumber>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkString>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkOverallScope>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkCommand>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkScope>(
-           validator)});
+  services.validationRegistry
+      ->registerChecks<&V::checkModule, &V::checkSignature,
+                       &V::checkDeclaration, &V::checkEnumeration,
+                       &V::checkNumber, &V::checkString, &V::checkOverallScope,
+                       &V::checkCommand, &V::checkScope>(*services.validator);
 }
-} // namespace alloy
+}  // namespace alloy

@@ -3,8 +3,8 @@
 // enforce.
 #pragma once
 
-#include "cursiv/services/DefaultCoreService.hpp"
 #include "creole/ast.hpp"
+#include "cursiv/services/DefaultCoreService.hpp"
 
 namespace creole {
 

@@ -2,14 +2,13 @@
 // the editor services. To add an editor service, declare it here.
 #pragma once
 
+#include "bcl/CoreServices.hpp"
 #include "cursiv/services/LspServicesFor.hpp"
 #include "cursiv/services/SharedLspServices.hpp"
-#include "bcl/CoreServices.hpp"
 
 namespace bcl {
 
-struct BclSharedServices : BclSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct BclSharedServices : BclSharedCoreServices, cursiv::SharedLspServices {};
 
 struct BclServices final
     : cursiv::LspServicesFor<BclCoreServices, BclSharedServices> {

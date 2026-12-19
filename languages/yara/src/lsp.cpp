@@ -5,7 +5,6 @@
 #include "yara/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      yara::YaraSharedServices>(
+  return cursiv::runLanguageServerMain<yara::YaraSharedServices>(
       argc, argv, "yara-lsp", &yara::register_lsp_services);
 }

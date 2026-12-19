@@ -10,10 +10,10 @@
 #include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "cursiv/Check.hpp"
 #include "sdl/CoreServices.hpp"
 #include "sdl/ast.hpp"
 
@@ -31,16 +31,14 @@ int fail(const std::string& what) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      sdl::SdlCoreServices, sdl::SdlSharedCoreServices,
-      sdl::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<sdl::SdlCoreServices, sdl::SdlSharedCoreServices,
+                             sdl::install_core_module>();
   if (!sdl_native_regressions(language)) return 1;
-
 
   const fs::path exampleDir = fs::path(CURSIV_EXAMPLE_DIR) / "example";
   int parsed = 0;
-  for (const fs::directory_entry& entry :
-       fs::directory_iterator(exampleDir)) {
+  for (const fs::directory_entry& entry : fs::directory_iterator(exampleDir)) {
     if (!entry.is_regular_file() || entry.path().extension() != ".sdl")
       continue;
     const std::string path = entry.path().string();
@@ -52,7 +50,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered())
       fail(path + ": the document does not parse clean");
     else if (!result.diagnostics.empty())
@@ -72,7 +71,8 @@ int main() {
       (fs::path(CURSIV_TEST_DIR) / "custom_constructs.sdl").string());
   const std::string customText((std::istreambuf_iterator<char>(custom)),
                                std::istreambuf_iterator<char>());
-  const cursiv::ParseResult r = language.language.parser->parse(customText);
+  const cursiv::ParseResult r =
+      language.language.parser->parse(customText, cursiv::kNoCancel);
   CHECK(!r.cst().recovered());
   CHECK(r.diagnostics.empty());
   auto* const program = r.valueAs<ast::Program>();
@@ -165,7 +165,8 @@ int main() {
 
   const cursiv::ParseResult twice = language.language.parser->parse(
       "MODULE m; ITEM i LONGWORD PREFIX \"a_\" TAG t PREFIX \"b_\"; "
-      "END_MODULE;");
+      "END_MODULE;",
+      cursiv::kNoCancel);
   CHECK(!twice.cst().recovered() && twice.diagnostics.empty());
   const auto* const twiceProgram = twice.valueAs<ast::Program>();
   const auto* const twiceModule =

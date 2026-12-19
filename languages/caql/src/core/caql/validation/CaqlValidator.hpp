@@ -3,9 +3,9 @@
 // itself accepts.
 #pragma once
 
+#include "caql/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "caql/ast.hpp"
 
 namespace caql {
 

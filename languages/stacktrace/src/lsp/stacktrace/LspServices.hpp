@@ -9,7 +9,7 @@
 namespace stacktrace {
 
 struct StacktraceSharedServices : StacktraceSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                  cursiv::SharedLspServices {};
 
 struct StacktraceServices final
     : cursiv::LspServicesFor<StacktraceCoreServices, StacktraceSharedServices> {

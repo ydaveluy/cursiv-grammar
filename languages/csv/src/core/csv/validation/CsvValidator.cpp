@@ -16,17 +16,16 @@ void CsvValidator::checkRowFieldCount(
   const auto& doc = *static_cast<const ast::Doc*>(row.parent);
   if (doc.rows.empty() || &row == doc.rows[0]) return;
   if (row.fields.size() != doc.rows[0]->fields.size())
-    accept.warning(row, "Row has a different number of fields than the "
-                        "first row.");
+    accept.warning(row,
+                   "Row has a different number of fields than the "
+                   "first row.");
 }
 
 void register_validation_checks(CsvCoreServices& services) {
   using V = CsvValidator;
   services.validator = std::make_unique<const V>(services);
-  const V& validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-          &V::checkRowFieldCount>(validator)});
+  services.validationRegistry->registerChecks<&V::checkRowFieldCount>(
+      *services.validator);
 }
 
 }  // namespace csv

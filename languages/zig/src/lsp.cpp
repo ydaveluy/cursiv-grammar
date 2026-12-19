@@ -5,7 +5,6 @@
 #include "zig/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      zig::ZigSharedServices>(
+  return cursiv::runLanguageServerMain<zig::ZigSharedServices>(
       argc, argv, "zig-lsp", &zig::register_lsp_services);
 }

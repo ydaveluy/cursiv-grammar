@@ -9,7 +9,7 @@
 namespace rfc1035 {
 
 struct Rfc1035SharedServices : Rfc1035SharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                               cursiv::SharedLspServices {};
 
 struct Rfc1035Services final
     : cursiv::LspServicesFor<Rfc1035CoreServices, Rfc1035SharedServices> {

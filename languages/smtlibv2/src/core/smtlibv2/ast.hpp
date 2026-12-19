@@ -11,7 +11,7 @@ namespace smtlibv2::ast {
 struct SpecConstant : cursiv::Extends<cursiv::AstNode> {
   boolean isString;
   string text;  // NUMERAL, DECIMAL, HEXADECIMAL and BINARY keep their
-                     // spelling verbatim: SMT-LIB numerals are unbounded.
+                // spelling verbatim: SMT-LIB numerals are unbounded.
 };
 
 // (_ symbol index+) or a bare symbol; indices are numerals or symbols, kept

@@ -18,7 +18,7 @@ struct Fen : cursiv::GrammarSpec {
       : rule<assign<&ast::PieceSquare::piece>(ref<PIECE>) +
              option(assign<&ast::PieceSquare::promotion>(ref<PROMOTION>))> {};
   struct Rank : rule<some(append<&ast::Rank::squares>(ref<Piece>) |
-                              append<&ast::Rank::squares>(ref<NUMBER>))> {};
+                          append<&ast::Rank::squares>(ref<NUMBER>))> {};
   struct Placement
       : rule<some(append<&ast::Placement::ranks>(ref<Rank>), lit<"/">)> {};
   struct FenRule

@@ -79,8 +79,8 @@ struct AssignmentLine : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct Document : cursiv::Extends<cursiv::AstNode> {
-  vector<std::variant<CommentLine*, SourceInclude*, BlankLine*, InstructionLine*, EraseLine*,
-                       AssignmentLine*>>
+  vector<std::variant<CommentLine*, SourceInclude*, BlankLine*,
+                      InstructionLine*, EraseLine*, AssignmentLine*>>
       lines;
 };
 

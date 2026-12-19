@@ -56,8 +56,22 @@ struct Comment : cursiv::Extends<cursiv::AstNode> {
 
 struct Expr : cursiv::Extends<cursiv::AstNode> {};
 
-enum class Op : std::uint8_t { add, sub, mul, div, mod, eq, ne, lt, le, gt, ge,
-                              logical_and, logical_or, logical_not };
+enum class Op : std::uint8_t {
+  add,
+  sub,
+  mul,
+  div,
+  mod,
+  eq,
+  ne,
+  lt,
+  le,
+  gt,
+  ge,
+  logical_and,
+  logical_or,
+  logical_not
+};
 
 struct Number : cursiv::Extends<Expr> {
   bool negative;
@@ -88,7 +102,7 @@ struct Instruction : cursiv::Extends<cursiv::AstNode> {
   Opcode opcode;
   Modifier modifier;
   Field* field_a;
-  Field* field_b;  // nullptr: no second operand
+  Field* field_b;    // nullptr: no second operand
   Comment* comment;  // nullptr: no trailing comment
 };
 

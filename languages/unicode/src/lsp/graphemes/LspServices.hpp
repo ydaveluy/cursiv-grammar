@@ -9,7 +9,7 @@
 namespace graphemes {
 
 struct GraphemesSharedServices : GraphemesSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                 cursiv::SharedLspServices {};
 
 struct GraphemesServices final
     : cursiv::LspServicesFor<GraphemesCoreServices, GraphemesSharedServices> {

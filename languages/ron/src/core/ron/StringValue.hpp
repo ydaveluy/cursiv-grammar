@@ -17,12 +17,19 @@ inline bool valid_utf8(std::string_view text) {
     unsigned trailing = 0;
     std::uint32_t scalar = 0, minimum = 0;
     if (lead >= 0xc2 && lead <= 0xdf) {
-      trailing = 1; scalar = lead & 0x1f; minimum = 0x80;
+      trailing = 1;
+      scalar = lead & 0x1f;
+      minimum = 0x80;
     } else if (lead >= 0xe0 && lead <= 0xef) {
-      trailing = 2; scalar = lead & 0xf; minimum = 0x800;
+      trailing = 2;
+      scalar = lead & 0xf;
+      minimum = 0x800;
     } else if (lead >= 0xf0 && lead <= 0xf4) {
-      trailing = 3; scalar = lead & 7; minimum = 0x10000;
-    } else return false;
+      trailing = 3;
+      scalar = lead & 7;
+      minimum = 0x10000;
+    } else
+      return false;
     if (text.size() - i < trailing) return false;
     while (trailing--) {
       const auto byte = static_cast<unsigned char>(text[i++]);
@@ -30,7 +37,8 @@ inline bool valid_utf8(std::string_view text) {
       scalar = (scalar << 6) | (byte & 0x3f);
     }
     if (scalar < minimum || scalar > 0x10ffff ||
-        (scalar >= 0xd800 && scalar <= 0xdfff)) return false;
+        (scalar >= 0xd800 && scalar <= 0xdfff))
+      return false;
   }
   return true;
 }
@@ -51,11 +59,9 @@ inline constexpr auto unquote =
     const auto first = t.find('"'), last = t.rfind('"');
     return result(t.substr(first + 1, last - first - 1));
   }
-  if (t.starts_with("b"))
-    t.remove_prefix(1);
+  if (t.starts_with("b")) t.remove_prefix(1);
   t = t.substr(1, t.size() - 2);
-  if (t.find('\\') == std::string_view::npos)
-    return result(t);
+  if (t.find('\\') == std::string_view::npos) return result(t);
   std::string out;
   out.reserve(t.size());
   bool valid = true;
@@ -74,8 +80,8 @@ inline constexpr auto unquote =
     const char escaped = t[++i];
     if (escaped == '\n' || escaped == '\r') {
       if (escaped == '\r' && i + 1 < t.size() && t[i + 1] == '\n') ++i;
-      while (i + 1 < t.size() &&
-             std::string_view(" \t\r\n").find(t[i + 1]) != std::string_view::npos)
+      while (i + 1 < t.size() && std::string_view(" \t\r\n").find(t[i + 1]) !=
+                                     std::string_view::npos)
         ++i;
       continue;
     }
@@ -86,11 +92,13 @@ inline constexpr auto unquote =
       const auto end = t.find('}', i + 2);
       const auto digits = t.substr(i + 2, end - i - 2);
       if (digits.size() > 6)
-        return Result::err("Unicode escape must contain one to six hexadecimal digits.");
+        return Result::err(
+            "Unicode escape must contain one to six hexadecimal digits.");
       const auto cp = hex(digits);
       i = end;
       if (!valid || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff))
-        return Result::err("Unicode escape must denote a Unicode scalar value.");
+        return Result::err(
+            "Unicode escape must denote a Unicode scalar value.");
       if (cp < 0x80)
         out += static_cast<char>(cp);
       else {
@@ -100,32 +108,30 @@ inline constexpr auto unquote =
           out += static_cast<char>(0xe0 | (cp >> 12));
         else
           out += static_cast<char>(0xc0 | (cp >> 6));
-        if (cp >= 0x10000)
-          out += static_cast<char>(0x80 | ((cp >> 12) & 63));
-        if (cp >= 0x800)
-          out += static_cast<char>(0x80 | ((cp >> 6) & 63));
+        if (cp >= 0x10000) out += static_cast<char>(0x80 | ((cp >> 12) & 63));
+        if (cp >= 0x800) out += static_cast<char>(0x80 | ((cp >> 6) & 63));
         out += static_cast<char>(0x80 | (cp & 63));
       }
     } else {
       switch (escaped) {
-      case '0':
-        out += '\0';
-        break;
-      case 'b':
-      case 'f':
-        return Result::err("Unknown RON string escape.");
-      case 'n':
-        out += '\n';
-        break;
-      case 'r':
-        out += '\r';
-        break;
-      case 't':
-        out += '\t';
-        break;
-      default:
-        out += escaped;
-        break;
+        case '0':
+          out += '\0';
+          break;
+        case 'b':
+        case 'f':
+          return Result::err("Unknown RON string escape.");
+        case 'n':
+          out += '\n';
+          break;
+        case 'r':
+          out += '\r';
+          break;
+        case 't':
+          out += '\t';
+          break;
+        default:
+          out += escaped;
+          break;
       }
     }
   }

@@ -8,11 +8,11 @@
 #include <iterator>
 #include <string>
 
+#include "bcl/CoreServices.hpp"
+#include "bcl/ast.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "bcl/CoreServices.hpp"
-#include "bcl/ast.hpp"
 
 namespace {
 
@@ -24,9 +24,9 @@ int fail(const std::filesystem::path& file, const char* what) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      bcl::BclCoreServices, bcl::BclSharedCoreServices,
-      bcl::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<bcl::BclCoreServices, bcl::BclSharedCoreServices,
+                             bcl::install_core_module>();
 
   int total = 0;
   int failures = 0;
@@ -45,7 +45,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(in)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     // `recovered()` is set when the parser had to repair the input to keep
     // going: a clean document leaves it false.
     if (result.cst().recovered()) {

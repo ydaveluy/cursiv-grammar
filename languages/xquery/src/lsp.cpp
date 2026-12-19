@@ -5,7 +5,6 @@
 #include "xquery/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      xquery::XQuerySharedServices>(
+  return cursiv::runLanguageServerMain<xquery::XQuerySharedServices>(
       argc, argv, "xquery-lsp", &xquery::register_lsp_services);
 }

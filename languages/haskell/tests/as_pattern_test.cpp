@@ -13,14 +13,14 @@
 int main() {
   const auto language =
       cursiv::createLanguage<haskell::HaskellCoreServices,
-                              haskell::HaskellSharedCoreServices,
-                              haskell::install_core_module>();
+                             haskell::HaskellSharedCoreServices,
+                             haskell::install_core_module>();
   const auto factory = haskell::generated::Haskell::createParser();
   unsigned faithful = 0, gaps = 0;
   for (const auto& c : cases) {
     std::ifstream f(std::string(CURSIV_TEST_DIR) + "/as-patterns/" + c.file);
     const std::string source((std::istreambuf_iterator<char>(f)), {});
-    const auto r = language.language.parser->parse(source);
+    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
     const auto fail = [&](const char* m) {
       std::fprintf(stderr, "%s: %s\n", c.file, m);
       return 1;
@@ -63,7 +63,7 @@ int main() {
         return fail("native AST");
     } else if (c.invisible)
       ++gaps;
-    const auto second = factory->parse(source);
+    const auto second = factory->parse(source, cursiv::kNoCancel);
     if (!second.value || !second.accepted || second.cst().recovered() ||
         !second.diagnostics.empty() || second.cst().text() != source)
       return fail("factory");

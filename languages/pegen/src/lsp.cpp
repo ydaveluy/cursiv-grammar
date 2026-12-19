@@ -5,7 +5,6 @@
 #include "pegen/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      pegen::PegenSharedServices>(
+  return cursiv::runLanguageServerMain<pegen::PegenSharedServices>(
       argc, argv, "pegen-lsp", &pegen::register_lsp_services);
 }

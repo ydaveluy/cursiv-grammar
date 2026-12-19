@@ -5,7 +5,6 @@
 #include "racketisl/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      racketisl::RacketIslSharedServices>(
+  return cursiv::runLanguageServerMain<racketisl::RacketIslSharedServices>(
       argc, argv, "racketisl-lsp", &racketisl::register_lsp_services);
 }

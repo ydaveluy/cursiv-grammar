@@ -9,7 +9,7 @@
 namespace informix {
 
 struct InformixSharedServices : InformixSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                cursiv::SharedLspServices {};
 
 struct InformixServices final
     : cursiv::LspServicesFor<InformixCoreServices, InformixSharedServices> {

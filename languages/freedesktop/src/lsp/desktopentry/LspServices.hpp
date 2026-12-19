@@ -9,10 +9,11 @@
 namespace desktopentry {
 
 struct DesktopEntrySharedServices : DesktopEntrySharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                    cursiv::SharedLspServices {};
 
 struct DesktopEntryServices final
-    : cursiv::LspServicesFor<DesktopEntryCoreServices, DesktopEntrySharedServices> {
+    : cursiv::LspServicesFor<DesktopEntryCoreServices,
+                             DesktopEntrySharedServices> {
   using LspServicesFor::LspServicesFor;
 };
 

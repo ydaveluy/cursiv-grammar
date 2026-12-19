@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "wktcrsv1/CoreServices.hpp"
-#include "wktcrsv1/validation/WktCrsV1Validator.hpp"
 #include "wktcrsv1/generated/WktCrsV1/Module.hpp"
+#include "wktcrsv1/validation/WktCrsV1Validator.hpp"
 
 namespace wktcrsv1 {
 

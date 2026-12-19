@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "bicep/CoreServices.hpp"
-#include "bicep/validation/BicepValidator.hpp"
 #include "bicep/generated/Bicep/Module.hpp"
+#include "bicep/validation/BicepValidator.hpp"
 
 namespace bicep {
 

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "sexpression/CoreServices.hpp"
-#include "sexpression/validation/SexpressionValidator.hpp"
 #include "sexpression/generated/Sexpression/Module.hpp"
+#include "sexpression/validation/SexpressionValidator.hpp"
 
 namespace sexpression {
 

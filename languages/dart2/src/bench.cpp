@@ -5,7 +5,6 @@
 #include "dart2/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::bench::runLanguage<
-      dart2::Dart2SharedServices,
-      dart2::register_lsp_services>(argc, argv);
+  return cursiv::bench::runLanguage<dart2::Dart2SharedServices,
+                                    dart2::register_lsp_services>(argc, argv);
 }

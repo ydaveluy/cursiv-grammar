@@ -2,9 +2,9 @@
 // beyond parsing.
 #pragma once
 
+#include "chip8/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "chip8/ast.hpp"
 
 namespace chip8 {
 

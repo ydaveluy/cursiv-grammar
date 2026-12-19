@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "d2/CoreServices.hpp"
-#include "d2/validation/D2Validator.hpp"
 #include "d2/generated/D2/Module.hpp"
+#include "d2/validation/D2Validator.hpp"
 
 namespace d2 {
 

@@ -270,9 +270,9 @@ struct ImportDeclaration : cursiv::Extends<Statement> {
   ComponentValue* path = nullptr;
   vector<ComponentValue*> morePaths;  // `@import "a", "b"`
   vector<ComponentValue*> modifiers;  // `@import "a" layer(base)`
-  vector<MediaQuery*> media;  // `@import "a" screen`
+  vector<MediaQuery*> media;          // `@import "a" screen`
   boolean hasAs;
-  boolean asModule;  // `as *`
+  boolean asModule;    // `as *`
   string_view asName;  // @use namespace, or @forward prefix without `*`
   ForwardVisibility forwardVisibility = ForwardVisibility::all;
   vector<string_view> forwardedNames;
@@ -284,8 +284,12 @@ struct ImportDeclaration : cursiv::Extends<Statement> {
 struct VariableDeclaration : cursiv::Extends<Statement> {
   vector<VariableModifier> modifiers;
   boolean negative;
-  bool isDefault() const { return has_modifier(modifiers, VariableModifier::isDefault); }
-  bool isGlobal() const { return has_modifier(modifiers, VariableModifier::isGlobal); }
+  bool isDefault() const {
+    return has_modifier(modifiers, VariableModifier::isDefault);
+  }
+  bool isGlobal() const {
+    return has_modifier(modifiers, VariableModifier::isGlobal);
+  }
   string_view nsPrefix;
   string_view name;
   boolean isCustomProperty;
@@ -381,11 +385,12 @@ struct IncludeDeclaration : cursiv::Extends<Statement> {
 // `PseudoSelector` whose args happen to be selector fragments.
 struct TypeRef : cursiv::Extends<ComponentValue> {
   boolean hasNsPrefix;
-  string_view nsPrefix;  // may be "*"
-  boolean isPlaceholder;  // leading `%`
+  string_view nsPrefix;        // may be "*"
+  boolean isPlaceholder;       // leading `%`
   boolean hasParentRefPrefix;  // leading `&`
   boolean universal;
-  ComponentValue* name = nullptr;  // IdentValue or VariableRef; null when universal
+  ComponentValue* name =
+      nullptr;  // IdentValue or VariableRef; null when universal
 };
 
 struct ClassSelector : cursiv::Extends<ComponentValue> {
@@ -438,7 +443,8 @@ struct ExtendDeclaration : cursiv::Extends<Statement> {
   boolean isPlaceholder;  // leading `%`
   boolean hasParentRefPrefix;
   vector<ComponentValue*> targets;
-  SelectorGroup* targetGroup = nullptr;  // selector-list fallback; targets stays legacy-first
+  SelectorGroup* targetGroup =
+      nullptr;  // selector-list fallback; targets stays legacy-first
 };
 
 struct WarnDeclaration : cursiv::Extends<Statement> {

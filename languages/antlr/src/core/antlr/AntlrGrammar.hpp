@@ -16,22 +16,29 @@ inline constexpr auto keepText = [](std::string_view t) { return t; };
 template <auto SuffixM, auto GreedyM, class Question, class Star, class Plus>
 constexpr auto ebnfSuffix() {
   return cursiv::GrammarSpec::option(
-      cursiv::GrammarSpec::assign<SuffixM>(cursiv::GrammarSpec::ref<Question> | cursiv::GrammarSpec::ref<Star> |
-                              cursiv::GrammarSpec::ref<Plus>) +
-      cursiv::GrammarSpec::option(cursiv::GrammarSpec::flag<GreedyM>(cursiv::GrammarSpec::lit<"?">)));
+      cursiv::GrammarSpec::assign<SuffixM>(cursiv::GrammarSpec::ref<Question> |
+                                           cursiv::GrammarSpec::ref<Star> |
+                                           cursiv::GrammarSpec::ref<Plus>) +
+      cursiv::GrammarSpec::option(
+          cursiv::GrammarSpec::flag<GreedyM>(cursiv::GrammarSpec::lit<"?">)));
 }
 
-template <auto M, class OptionText> constexpr auto elementOptions() {
+template <auto M, class OptionText>
+constexpr auto elementOptions() {
   return cursiv::GrammarSpec::option(
       cursiv::GrammarSpec::lit<"<"> +
-      cursiv::GrammarSpec::option(cursiv::GrammarSpec::some(cursiv::GrammarSpec::append<M>(cursiv::GrammarSpec::ref<OptionText>),
-                                  cursiv::GrammarSpec::lit<",">)) +
+      cursiv::GrammarSpec::option(cursiv::GrammarSpec::some(
+          cursiv::GrammarSpec::append<M>(cursiv::GrammarSpec::ref<OptionText>),
+          cursiv::GrammarSpec::lit<",">)) +
       cursiv::GrammarSpec::lit<">">);
 }
 
-template <auto M, class OptionsKw, class Decl> constexpr auto optionsBlock() {
+template <auto M, class OptionsKw, class Decl>
+constexpr auto optionsBlock() {
   return cursiv::GrammarSpec::ref<OptionsKw> +
-         cursiv::GrammarSpec::many(cursiv::GrammarSpec::append<M>(cursiv::GrammarSpec::ref<Decl>) + cursiv::GrammarSpec::lit<";">) +
+         cursiv::GrammarSpec::many(
+             cursiv::GrammarSpec::append<M>(cursiv::GrammarSpec::ref<Decl>) +
+             cursiv::GrammarSpec::lit<";">) +
          cursiv::GrammarSpec::lit<"}">;
 }
 
@@ -40,7 +47,8 @@ struct Antlr : cursiv::GrammarSpec {
   struct LINE_COMMENT : terminal<lit<"//"> + many(cr<R"(^\r\n)">)> {};
   struct WS : terminal<some(cr<R"( \t\r\n\f\uFEFF)">)> {};
 
-  static constexpr auto IdStart = cr<R"(A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFEFE\uFF00-\uFFFD)">;
+  static constexpr auto IdStart = cr<
+      R"(A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFEFE\uFF00-\uFFFD)">;
   static constexpr auto IdContinue =
       IdStart | cr<R"(0-9_\u00B7\u0300-\u036F\u203F-\u2040)">;
   static constexpr auto Uppercase = uc::Lu | cr<R"(\u2160-\u216F)">;
@@ -274,21 +282,17 @@ struct Antlr : cursiv::GrammarSpec {
       some(append<&ast::Grammar::imports>(ref<ImportOne>), lit<",">) + lit<";">;
 
   static constexpr auto TokensClause =
-      ref<TOKENS_KW> +
-      many(append<&ast::Grammar::tokens>(AnyId), lit<",">) +
+      ref<TOKENS_KW> + many(append<&ast::Grammar::tokens>(AnyId), lit<",">) +
       lit<"}">;
 
   static constexpr auto ChannelsClause =
       ref<CHANNELS_KW> +
-      some(append<&ast::Grammar::channels>(AnyId), lit<",">) +
-      lit<"}">;
+      some(append<&ast::Grammar::channels>(AnyId), lit<",">) + lit<"}">;
 
   struct GrammarDecl
       : rule<create<ast::Grammar>(
-            ((flag<&ast::Grammar::lexerOnly>(kw<"lexer">) +
-              kw<"grammar">) |
-             (flag<&ast::Grammar::parserOnly>(kw<"parser">) +
-              kw<"grammar">) |
+            ((flag<&ast::Grammar::lexerOnly>(kw<"lexer">) + kw<"grammar">) |
+             (flag<&ast::Grammar::parserOnly>(kw<"parser">) + kw<"grammar">) |
              kw<"grammar">)+assign<&ast::Grammar::name>(AnyId) +
             lit<";"> +
             many(
@@ -304,4 +308,4 @@ struct Antlr : cursiv::GrammarSpec {
   using hidden = list<LINE_COMMENT, BLOCK_COMMENT>;
 };
 
-} // namespace antlr
+}  // namespace antlr

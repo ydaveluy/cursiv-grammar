@@ -24,11 +24,13 @@ struct Muparser : cursiv::GrammarSpec {
              create<ast::BoolLiteral>(
                  assign<&ast::BoolLiteral::value>(ref<BOOL>)) |
              create<ast::PredefinedConstant>(
-                 assign<&ast::PredefinedConstant::kind>(as<ast::Constant::e>(kw<"_e">) | as<ast::Constant::pi>(kw<"_pi">))) |
+                 assign<&ast::PredefinedConstant::kind>(
+                     as<ast::Constant::e>(kw<"_e">) |
+                     as<ast::Constant::pi>(kw<"_pi">))) |
              create<ast::FunctionCall>(
                  assign<&ast::FunctionCall::name>(ref<ID>) + lit<"("> +
                  many(append<&ast::FunctionCall::args>(ref<Expression>),
-                             lit<",">) +
+                      lit<",">) +
                  lit<")">) |
              create<ast::VariableRef>(
                  assign<&ast::VariableRef::name>(ref<ID>))> {};
@@ -38,11 +40,20 @@ struct Muparser : cursiv::GrammarSpec {
   struct Binary
       : infix<Primary, ast::BinaryExpr,
               levels(right(as<ast::Operator::pow>(lit<"^">)),
-                     prefix<ast::UnaryExpr>(as<ast::Operator::add>(lit<"+">) | as<ast::Operator::sub>(lit<"-">)),
-                     left(as<ast::Operator::mul>(lit<"*">) | as<ast::Operator::div>(lit<"/">)), left(as<ast::Operator::add>(lit<"+">) | as<ast::Operator::sub>(lit<"-">)),
-                     left(as<ast::Operator::lte>(lit<"<=">) | as<ast::Operator::gte>(lit<">=">) | as<ast::Operator::lt>(lit<"<">) | as<ast::Operator::gt>(lit<">">) | as<ast::Operator::eq>(lit<"==">) |
+                     prefix<ast::UnaryExpr>(as<ast::Operator::add>(lit<"+">) |
+                                            as<ast::Operator::sub>(lit<"-">)),
+                     left(as<ast::Operator::mul>(lit<"*">) |
+                          as<ast::Operator::div>(lit<"/">)),
+                     left(as<ast::Operator::add>(lit<"+">) |
+                          as<ast::Operator::sub>(lit<"-">)),
+                     left(as<ast::Operator::lte>(lit<"<=">) |
+                          as<ast::Operator::gte>(lit<">=">) |
+                          as<ast::Operator::lt>(lit<"<">) |
+                          as<ast::Operator::gt>(lit<">">) |
+                          as<ast::Operator::eq>(lit<"==">) |
                           as<ast::Operator::neq>(lit<"!=">)),
-                     left(ref<AND>), left(as<ast::Operator::or_>(lit<"||">)))> {};
+                     left(ref<AND>), left(as<ast::Operator::or_>(lit<"||">)))> {
+  };
 
   struct Conditional
       : rule<ref<Binary> +

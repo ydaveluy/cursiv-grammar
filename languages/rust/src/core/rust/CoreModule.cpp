@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "rust/CoreServices.hpp"
-#include "rust/validation/RustValidator.hpp"
 #include "rust/generated/Rust/Module.hpp"
+#include "rust/validation/RustValidator.hpp"
 
 namespace rust {
 

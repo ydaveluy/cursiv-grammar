@@ -5,8 +5,8 @@
 #include <string_view>
 
 #include "cursiv/grammar/Conversion.hpp"
-#include "cursiv/text/unicode/UnicodeRanges.hpp"
 #include "cursiv/text/scalar_at.hpp"
+#include "cursiv/text/unicode/UnicodeRanges.hpp"
 
 namespace typescript {
 
@@ -16,20 +16,21 @@ inline bool identifier_character(char32_t cp, bool first) {
     const auto ranges = cursiv::unicode::kTables[static_cast<unsigned>(p)];
     return cursiv::unicode::within(ranges.data(), ranges.size(), cp);
   };
-  const bool start = cp == '_' || cp == '$' || property(P::L) || property(P::Nl) ||
-      cp == 0x1885 || cp == 0x1886 || cp == 0x2118 || cp == 0x212e ||
-      cp == 0x309b || cp == 0x309c;
+  const bool start = cp == '_' || cp == '$' || property(P::L) ||
+                     property(P::Nl) || cp == 0x1885 || cp == 0x1886 ||
+                     cp == 0x2118 || cp == 0x212e || cp == 0x309b ||
+                     cp == 0x309c;
   if (first || start) return start;
-  return property(P::Mn) || property(P::Mc) || property(P::Nd) || property(P::Pc) ||
-      cp == 0x200c || cp == 0x200d || cp == 0xb7 || cp == 0x387 ||
-      (cp >= 0x1369 && cp <= 0x1371) || cp == 0x19da ||
-      cp == 0x30fb || cp == 0xff65;
+  return property(P::Mn) || property(P::Mc) || property(P::Nd) ||
+         property(P::Pc) || cp == 0x200c || cp == 0x200d || cp == 0xb7 ||
+         cp == 0x387 || (cp >= 0x1369 && cp <= 0x1371) || cp == 0x19da ||
+         cp == 0x30fb || cp == 0xff65;
 }
 
 // The lexer checks literal characters. Escapes must denote the same character
 // classes, while the AST continues to store their original source spelling.
-inline constexpr auto validate_identifier = [](std::string_view text)
-    -> cursiv::ConversionResult<std::string_view> {
+inline constexpr auto validate_identifier =
+    [](std::string_view text) -> cursiv::ConversionResult<std::string_view> {
   using Result = cursiv::ConversionResult<std::string_view>;
   if (text.find('\\') == text.npos) return Result::ok(text);
   std::size_t at = text.starts_with('#') ? 1 : 0;
@@ -46,10 +47,12 @@ inline constexpr auto validate_identifier = [](std::string_view text)
       if (end == text.npos || end > text.size() || end == at)
         return Result::err("Incomplete identifier escape.");
       std::uint32_t value = 0;
-      const auto result = std::from_chars(text.data() + at, text.data() + end, value, 16);
+      const auto result =
+          std::from_chars(text.data() + at, text.data() + end, value, 16);
       if (result.ec != std::errc{} || result.ptr != text.data() + end ||
           value > 0x10ffff || (value >= 0xd800 && value <= 0xdfff))
-        return Result::err("An identifier escape must denote a Unicode scalar.");
+        return Result::err(
+            "An identifier escape must denote a Unicode scalar.");
       cp = value;
       at = end + (braced ? 1 : 0);
     } else {
@@ -59,7 +62,8 @@ inline constexpr auto validate_identifier = [](std::string_view text)
       at += width;
     }
     if (!identifier_character(cp, first))
-      return Result::err("The escaped character is invalid at this identifier position.");
+      return Result::err(
+          "The escaped character is invalid at this identifier position.");
     first = false;
   }
   return Result::ok(text);

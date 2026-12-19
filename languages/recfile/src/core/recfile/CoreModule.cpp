@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "recfile/CoreServices.hpp"
-#include "recfile/validation/RecfileValidator.hpp"
 #include "recfile/generated/Recfile/Module.hpp"
+#include "recfile/validation/RecfileValidator.hpp"
 
 namespace recfile {
 

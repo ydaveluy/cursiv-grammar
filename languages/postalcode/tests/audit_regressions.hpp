@@ -17,7 +17,7 @@ inline int postalcode_regressions(const cursiv::CoreServices& language) {
     cursiv::Document document(cursiv::TextDocument::create(
         "memory:postalcode", "postalcode", 0, std::string(source)));
     document.language = &language;
-    document.parseResult = language.parser->parse(source);
+    document.parseResult = language.parser->parse(source, cursiv::kNoCancel);
     const auto& result = document.parseResult;
     if (!result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty() || !result.value ||
@@ -34,7 +34,8 @@ inline int postalcode_regressions(const cursiv::CoreServices& language) {
         result.cst().text() != source)
       ++failures;
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.documentValidator->validateDocument(document, diagnostics);
+    language.documentValidator->validateDocument(document, diagnostics,
+                                                 cursiv::kNoCancel);
     if (diagnostics.empty() != valid) ++failures;
   };
   for (const std::string_view source :
@@ -54,9 +55,10 @@ inline int postalcode_regressions(const cursiv::CoreServices& language) {
   cursiv::Document partial(cursiv::TextDocument::create(
       "memory:partial-postalcode", "postalcode", 0, "K1A"));
   partial.language = &language;
-  partial.parseResult = language.parser->parse("K1A");
+  partial.parseResult = language.parser->parse("K1A", cursiv::kNoCancel);
   std::vector<cursiv::Diagnostic> diagnostics;
-  language.documentValidator->validateDocument(partial, diagnostics);
+  language.documentValidator->validateDocument(partial, diagnostics,
+                                               cursiv::kNoCancel);
   if (diagnostics.empty()) ++failures;
   if (failures)
     std::fprintf(stderr, "postalcode: %d regression failure(s)\n", failures);

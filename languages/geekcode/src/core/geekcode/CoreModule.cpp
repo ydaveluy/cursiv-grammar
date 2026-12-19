@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "geekcode/CoreServices.hpp"
-#include "geekcode/validation/GeekcodeValidator.hpp"
 #include "geekcode/generated/Geekcode/Module.hpp"
+#include "geekcode/validation/GeekcodeValidator.hpp"
 
 namespace geekcode {
 

@@ -5,7 +5,6 @@
 #include "thrift/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      thrift::ThriftSharedServices>(
+  return cursiv::runLanguageServerMain<thrift::ThriftSharedServices>(
       argc, argv, "thrift-lsp", &thrift::register_lsp_services);
 }

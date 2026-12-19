@@ -33,8 +33,8 @@ inline constexpr auto unquote = [](std::string_view text) {
   return output;
 };
 
-inline constexpr auto parse_real = [](std::string_view text)
-    -> cursiv::ConversionResult<double> {
+inline constexpr auto parse_real =
+    [](std::string_view text) -> cursiv::ConversionResult<double> {
   std::string unquoted;
   if (text.size() >= 2 && (text.front() == '\"' || text.front() == '\'')) {
     unquoted = unquote(text);
@@ -48,8 +48,7 @@ inline constexpr auto parse_real = [](std::string_view text)
     return cursiv::ConversionResult<double>::err("Expected a number.");
   const bool suffix = text.back() == 'f' || text.back() == 'F' ||
                       text.back() == 'd' || text.back() == 'D';
-  if (suffix)
-    text.remove_suffix(1);
+  if (suffix) text.remove_suffix(1);
   std::string_view unsignedText = text;
   if (unsignedText.starts_with('+') || unsignedText.starts_with('-'))
     unsignedText.remove_prefix(1);
@@ -103,7 +102,7 @@ struct GraphstreamDgs : cursiv::GrammarSpec {
   static constexpr auto real =
       option(lit<"-">) +
       ((((some(d) + lit<"."> + many(d)) | (lit<"."> + some(d))) +
-           option(exponent)) |
+        option(exponent)) |
        (lit<"0"> + cr<"xX"> +
         ((some(hex) + lit<"."> + many(hex)) | (lit<"."> + some(hex))) +
         cr<"pP"> + option(cr<"+-">) + some(d))) +
@@ -128,8 +127,7 @@ struct GraphstreamDgs : cursiv::GrammarSpec {
   struct WORD_VALUE
       // The native parser treats every ASCII digit/- initial word as a
       // number, so malformed 1e3/12x/-word cannot fall back to text.
-      : terminal<!cr<"0-9-"> +
-                 !((true_body | false_body) + !id_char) +
+      : terminal<!cr<"0-9-"> + !((true_body | false_body) + !id_char) +
                  some(id_char)> {};
   struct STEP_VALUE : terminal<as<parse_real>(dq | sq | some(id_char))> {};
   static constexpr auto hexbyte = repeat<2>(hex);
@@ -146,12 +144,14 @@ struct GraphstreamDgs : cursiv::GrammarSpec {
   struct CL : terminal<cr<"cC"> + cr<"lL">> {};
 
   static constexpr auto identifier_body = ref<STRING> | ref<ID>;
-  static constexpr auto direction_body = as<ast::Direction::Backward>(lit<"<">) | as<ast::Direction::Forward>(lit<">">);
+  static constexpr auto direction_body =
+      as<ast::Direction::Backward>(lit<"<">) |
+      as<ast::Direction::Forward>(lit<">">);
   struct Array;
   struct Map;
-  static constexpr auto value_body =
-      ref<INT> | ref<REAL> | ref<TRUE> | ref<FALSE> | ref<COLOR> |
-      ref<Array> | ref<Map> | ref<STRING> | ref<WORD_VALUE>;
+  static constexpr auto value_body = ref<INT> | ref<REAL> | ref<TRUE> |
+                                     ref<FALSE> | ref<COLOR> | ref<Array> |
+                                     ref<Map> | ref<STRING> | ref<WORD_VALUE>;
   struct Array
       : rule<lit<"{"> + many(append<&ast::Array::items>(value_body), lit<",">) +
              lit<"}">> {};
@@ -159,12 +159,12 @@ struct GraphstreamDgs : cursiv::GrammarSpec {
       : rule<assign<&ast::Mapping::key>(identifier_body) +
              option((lit<"="> |
                      lit<":">)+assign<&ast::Mapping::value>(value_body))> {};
-  struct Map
-      : rule<lit<"["> +
-             many(append<&ast::Map::entries>(ref<Mapping>), lit<",">) +
-             option(lit<",">) + lit<"]">> {};
+  struct Map : rule<lit<"["> +
+                    many(append<&ast::Map::entries>(ref<Mapping>), lit<",">) +
+                    option(lit<",">) + lit<"]">> {};
   struct Attribute
-      : rule<((assign<&ast::Attribute::op>(as<ast::AttrOp::Add>(lit<"+">) | as<ast::AttrOp::Remove>(lit<"-">)) +
+      : rule<((assign<&ast::Attribute::op>(as<ast::AttrOp::Add>(lit<"+">) |
+                                           as<ast::AttrOp::Remove>(lit<"-">)) +
                assign<&ast::Attribute::name>(identifier_body)) |
               assign<&ast::Attribute::name>(ref<STRING> | ref<UNSIGNED_ID>)) +
              option((lit<"="> | lit<":">)+some(
@@ -178,8 +178,8 @@ struct GraphstreamDgs : cursiv::GrammarSpec {
       : rule<ref<CN> + assign<&ast::ChangeNode::id>(identifier_body) +
              many(append<&ast::ChangeNode::attributes>(ref<Attribute>))> {};
 
-  struct DelNode
-      : rule<ref<DN> + assign<&ast::DelNode::id>(identifier_body)> {};
+  struct DelNode : rule<ref<DN> + assign<&ast::DelNode::id>(identifier_body)> {
+  };
 
   struct AddEdge
       : rule<ref<AE> + assign<&ast::AddEdge::id>(identifier_body) +
@@ -192,30 +192,27 @@ struct GraphstreamDgs : cursiv::GrammarSpec {
       : rule<ref<CE> + assign<&ast::ChangeEdge::id>(identifier_body) +
              many(append<&ast::ChangeEdge::attributes>(ref<Attribute>))> {};
 
-  struct DelEdge
-      : rule<ref<DE> + assign<&ast::DelEdge::id>(identifier_body)> {};
+  struct DelEdge : rule<ref<DE> + assign<&ast::DelEdge::id>(identifier_body)> {
+  };
 
   struct ChangeGraph
       : rule<ref<CG> +
-             many(append<&ast::ChangeGraph::attributes>(ref<Attribute>))> {
-  };
+             many(append<&ast::ChangeGraph::attributes>(ref<Attribute>))> {};
 
-  struct Step : rule<ref<ST> + assign<&ast::Step::time>(ref<STEP_VALUE>)> {
-  };
+  struct Step : rule<ref<ST> + assign<&ast::Step::time>(ref<STEP_VALUE>)> {};
 
   struct Clear : rule<create<ast::Clear> + ref<CL>> {};
 
   struct Event
-      : rule<(ref<AddNode> | ref<ChangeNode> | ref<DelNode> |
-              ref<AddEdge> | ref<ChangeEdge> | ref<DelEdge> |
-              ref<ChangeGraph> | ref<Step> |
+      : rule<(ref<AddNode> | ref<ChangeNode> | ref<DelNode> | ref<AddEdge> |
+              ref<ChangeEdge> | ref<DelEdge> | ref<ChangeGraph> | ref<Step> |
               ref<Clear>)+(ref<COMMENT> | ref<EOL> | eof)> {};
   struct Document
       : rule<assign<&ast::Document::magic>(ref<MAGIC>) + ref<EOL> +
              tight(assign<&ast::Document::header>(ref<HeaderValue>) +
-                      (ref<EOL> | eof)) +
-             many(append<&ast::Document::events>(ref<Event>) |
-                  ref<COMMENT> | ref<EOL>)> {};
+                   (ref<EOL> | eof)) +
+             many(append<&ast::Document::events>(ref<Event>) | ref<COMMENT> |
+                  ref<EOL>)> {};
   using entry = Document;
   using ignored = WS;
 };

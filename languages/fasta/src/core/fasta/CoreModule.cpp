@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "fasta/CoreServices.hpp"
-#include "fasta/validation/FastaValidator.hpp"
 #include "fasta/generated/Fasta/Module.hpp"
+#include "fasta/validation/FastaValidator.hpp"
 
 namespace fasta {
 

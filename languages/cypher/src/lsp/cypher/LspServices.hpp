@@ -9,7 +9,7 @@
 namespace cypher {
 
 struct CypherSharedServices : CypherSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct CypherServices final
     : cursiv::LspServicesFor<CypherCoreServices, CypherSharedServices> {

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "toml/CoreServices.hpp"
-#include "toml/validation/TomlValidator.hpp"
 #include "toml/generated/Toml/Module.hpp"
+#include "toml/validation/TomlValidator.hpp"
 
 namespace toml {
 

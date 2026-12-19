@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "clojure/CoreServices.hpp"
-#include "clojure/validation/ClojureValidator.hpp"
 #include "clojure/generated/Clojure/Module.hpp"
+#include "clojure/validation/ClojureValidator.hpp"
 
 namespace clojure {
 

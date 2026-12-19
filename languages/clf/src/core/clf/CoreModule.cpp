@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "clf/CoreServices.hpp"
-#include "clf/validation/ClfValidator.hpp"
 #include "clf/generated/Clf/Module.hpp"
+#include "clf/validation/ClfValidator.hpp"
 
 namespace clf {
 

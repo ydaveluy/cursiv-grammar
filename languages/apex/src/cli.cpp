@@ -3,16 +3,16 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
-#include "cursiv/services/CoreLanguage.hpp"
+
 #include "apex/CoreServices.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
     &cursiv::registerLanguage<apex::ApexCoreServices,
-                           apex::ApexSharedCoreServices,
-                           apex::install_core_module>;
+                              apex::ApexSharedCoreServices,
+                              apex::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<apex::ApexSharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<apex::ApexSharedCoreServices>(argc, argv, kRegister);
 }

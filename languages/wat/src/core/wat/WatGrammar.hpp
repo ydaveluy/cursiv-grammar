@@ -3,8 +3,8 @@
 #pragma once
 
 #include <cstdint>
-#include <string>
 #include <optional>
+#include <string>
 
 #include "cursiv/grammar/GrammarSpec.hpp"
 #include "wat/ast.hpp"
@@ -18,7 +18,8 @@ inline constexpr auto hexDigit = [](char c) {
 };
 // wast's Unicode string escape permits internal underscores, including
 // repeated ones, but requires hexadecimal digits at both ends.
-inline constexpr std::optional<std::uint32_t> unicodeScalar(std::string_view text) {
+inline constexpr std::optional<std::uint32_t> unicodeScalar(
+    std::string_view text) {
   if (text.empty() || hexDigit(text.front()) < 0 || hexDigit(text.back()) < 0)
     return {};
   std::uint32_t value = 0;
@@ -54,8 +55,9 @@ inline constexpr auto stringValue = [](std::string_view text) -> std::string {
         c = char(hexDigit(c) * 16 + hexDigit(text[++i]));
       } else if (c == 'u' && i + 1 < text.size() && text[i + 1] == '{') {
         auto end = text.find('}', i + 2);
-        const auto decoded = end == text.npos ? std::nullopt :
-            unicodeScalar(text.substr(i + 2, end - i - 2));
+        const auto decoded =
+            end == text.npos ? std::nullopt
+                             : unicodeScalar(text.substr(i + 2, end - i - 2));
         if (decoded) {
           const auto scalar = *decoded;
           i = end;
@@ -119,8 +121,8 @@ struct Wat : cursiv::GrammarSpec {
 
   struct STRING_
       : terminal<as<stringValue>(
-            lit<"\""> + many((lit<"\\"> + Scalar) | ~(cr<R"("\\)"> | ~Scalar)) + lit<"\"">)> {
-  };
+            lit<"\""> + many((lit<"\\"> + Scalar) | ~(cr<R"("\\)"> | ~Scalar)) +
+            lit<"\"">)> {};
 
   static constexpr auto Letter = cr<"A-Za-z">;
   static constexpr auto SymbolChar = cr<R"(.+*/\\^~=<>!?@#$%&|:'`-)">;
@@ -201,14 +203,13 @@ struct Wat : cursiv::GrammarSpec {
   (lit<"("> + kw<"result"> + many(AddFn(ref<ValueType>)) + lit<")">)
 #define WAT_MEMORY_TYPE(MinM, MaxM) \
   (assign<MinM>(ref<NAT>) + option(assign<MaxM>(ref<NAT>)))
-#define WAT_GLOBAL_TYPE(ValM, MutM)                                        \
+#define WAT_GLOBAL_TYPE(ValM, MutM)                                   \
   (assign<ValM>(ref<ValueType>) | (lit<"("> + flag<MutM>(kw<"mut">) + \
                                    assign<ValM>(ref<ValueType>) + lit<")">))
-#define WAT_MODULE_FIELD(AddFn)                                              \
-  AddFn(ref<TypeDef> | ref<RecGroup> | ref<Global> |             \
-        ref<Table> | ref<Memory> | ref<Func> | ref<Elem> |   \
-        ref<Data> | ref<Start> | ref<Import> | ref<Export> | \
-        ref<Tag> | ref<Annotation>)
+#define WAT_MODULE_FIELD(AddFn)                                        \
+  AddFn(ref<TypeDef> | ref<RecGroup> | ref<Global> | ref<Table> |      \
+        ref<Memory> | ref<Func> | ref<Elem> | ref<Data> | ref<Start> | \
+        ref<Import> | ref<Export> | ref<Tag> | ref<Annotation>)
 
   struct Clause;
   struct FlatMarker;
@@ -265,8 +266,7 @@ struct Wat : cursiv::GrammarSpec {
   struct Annotation
       : rule<flag<&ast::Instr::folded>(lit<"(">) +
              assign<&ast::Instr::op>(ref<ANNOTATION>) +
-             many(addArg(Immediate | ref<AnnotationPosition> |
-                         ref<Expr>)) +
+             many(addArg(Immediate | ref<AnnotationPosition> | ref<Expr>)) +
              lit<")">> {};
   struct Instr : rule<ref<Expr> | ref<FlatInstr>> {};
 
@@ -297,8 +297,8 @@ struct Wat : cursiv::GrammarSpec {
       (assign<&ast::TypeDef::kind>(kw<"array">) +
        many(append<&ast::TypeDef::fields>(ref<Field>)));
   static constexpr auto SharedType =
-      (flag<&ast::TypeDef::shared>(kw<"shared">) + lit<"("> +
-       CompositeType + lit<")">) |
+      (flag<&ast::TypeDef::shared>(kw<"shared">) + lit<"("> + CompositeType +
+       lit<")">) |
       CompositeType;
   struct SubHeader
       : rule<as<[](std::string_view text) { return text.ends_with("final"); }>(
@@ -313,8 +313,7 @@ struct Wat : cursiv::GrammarSpec {
              lit<")"> + lit<")">> {};
   struct RecGroup
       : rule<lit<"("> + kw<"rec"> +
-             many(append<&ast::RecGroup::types>(ref<TypeDef>)) + lit<")">> {
-  };
+             many(append<&ast::RecGroup::types>(ref<TypeDef>)) + lit<")">> {};
 
   struct Global
       : rule<lit<"("> + kw<"global"> +
@@ -346,8 +345,7 @@ struct Wat : cursiv::GrammarSpec {
              option(assign<&ast::Table::name>(ref<VAR>)) +
              many(lit<"("> + kw<"export"> +
                   append<&ast::Table::exports>(ref<STRING_>) + lit<")">) +
-             ((assign<&ast::Table::import_>(ref<InlineImport>) +
-               TableLimits) |
+             ((assign<&ast::Table::import_>(ref<InlineImport>) + TableLimits) |
               TableLimits |
               (assign<&ast::Table::elemType>(kw<"funcref">) + lit<"("> +
                kw<"elem"> +
@@ -433,7 +431,7 @@ struct Wat : cursiv::GrammarSpec {
   };
 
   struct Start : rule<lit<"("> + kw<"start"> +
-                          assign<&ast::Start::func>(varExpr) + lit<")">> {};
+                      assign<&ast::Start::func>(varExpr) + lit<")">> {};
 
   struct Import
       : rule<lit<"("> + kw<"import"> +
@@ -492,8 +490,7 @@ struct Wat : cursiv::GrammarSpec {
               option(assign<&ast::Action::moduleVar>(ref<VAR>)) +
               assign<&ast::Action::name>(ref<STRING_>) + lit<")">)> {};
 
-  static constexpr auto scriptModuleExpr =
-      ref<Module> | ref<BinQuoteModule>;
+  static constexpr auto scriptModuleExpr = ref<Module> | ref<BinQuoteModule>;
 
   struct Assertion
       : rule<lit<"("> +
@@ -521,13 +518,11 @@ struct Wat : cursiv::GrammarSpec {
              assign<&ast::Register::name>(ref<STRING_>) +
              option(assign<&ast::Register::var_>(ref<VAR>)) + lit<")">> {};
 
-  static constexpr auto cmdExpr = ref<Action> | ref<Assertion> |
-                                  ref<Module> | ref<BinQuoteModule> |
-                                  ref<Register>;
+  static constexpr auto cmdExpr = ref<Action> | ref<Assertion> | ref<Module> |
+                                  ref<BinQuoteModule> | ref<Register>;
 
-  struct Script
-      : rule<many(append<&ast::Script::cmds>(cmdExpr)) |
-             some(WAT_MODULE_FIELD(append<&ast::Script::fields>))> {};
+  struct Script : rule<many(append<&ast::Script::cmds>(cmdExpr)) |
+                       some(WAT_MODULE_FIELD(append<&ast::Script::fields>))> {};
 
   using entry = Script;
   using ignored = WS;

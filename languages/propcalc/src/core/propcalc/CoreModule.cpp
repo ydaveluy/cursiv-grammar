@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "propcalc/CoreServices.hpp"
-#include "propcalc/validation/PropcalcValidator.hpp"
 #include "propcalc/generated/Propcalc/Module.hpp"
+#include "propcalc/validation/PropcalcValidator.hpp"
 
 namespace propcalc {
 

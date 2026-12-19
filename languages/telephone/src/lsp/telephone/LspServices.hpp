@@ -9,7 +9,7 @@
 namespace telephone {
 
 struct TelephoneSharedServices : TelephoneSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                 cursiv::SharedLspServices {};
 
 struct TelephoneServices final
     : cursiv::LspServicesFor<TelephoneCoreServices, TelephoneSharedServices> {

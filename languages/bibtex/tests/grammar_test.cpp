@@ -7,22 +7,24 @@
 #include <tuple>
 #include <unordered_set>
 #include <utility>
+
 #include "bibtex/CoreServices.hpp"
 #include "bibtex/ast.hpp"
 #include "bibtex/generated/Bibtex/Module.hpp"
-#include "cursiv/parser/Parser.hpp"
-#include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/Check.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
+#include "cursiv/parser/Parser.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
+#include "cursiv/syntax-tree/AstReflection.hpp"
 
 namespace ast = bibtex::ast;
 int main() {
   auto language = cursiv::createLanguage<bibtex::BibtexCoreServices,
-      bibtex::BibtexSharedCoreServices, bibtex::install_core_module>();
+                                         bibtex::BibtexSharedCoreServices,
+                                         bibtex::install_core_module>();
   const auto parse = [&](std::string_view source) {
-    auto result = language.language.parser->parse(source);
+    auto result = language.language.parser->parse(source, cursiv::kNoCancel);
     CHECK(result.accepted && !result.cst().recovered() &&
           result.diagnostics.empty());
     if (!result.value || result.cst().recovered()) std::exit(1);
@@ -41,10 +43,11 @@ int main() {
     CHECK(nodes.size() == result.nodes().size());
     return result;
   };
-  for (std::string_view type : {"article", "book", "booklet", "inbook",
-       "incollection", "inproceedings", "proceedings", "manual",
-       "mastersthesis", "phdthesis", "misc", "techreport", "unpublished",
-       "software", "data-set", "string_other", "commentary", "3d"}) {
+  for (std::string_view type :
+       {"article", "book", "booklet", "inbook", "incollection", "inproceedings",
+        "proceedings", "manual", "mastersthesis", "phdthesis", "misc",
+        "techreport", "unpublished", "software", "data-set", "string_other",
+        "commentary", "3d"}) {
     const auto source = "@ " + std::string(type) + " (key, title={T})";
     const auto result = parse(source);
     const auto* doc = result.valueAs<ast::Document>();
@@ -90,32 +93,33 @@ text} # 999999999999999999999999999999, field:name = "100% @literal")
   CHECK(comment && comment->raw == "(A (nested) comment)");
   CHECK(cursiv::test::validationHelper(language.language, std::string(mixed))
             .diagnostics.empty());
-  for (const auto& [source, code] : {
-      std::pair{"@book{}", "bibtex.key"},
-      std::pair{"@book{key}", "bibtex.separator"},
-      std::pair{"@book{k,title=}", "bibtex.value"},
-      std::pair{"@book{k,123field={x}}", "bibtex.field-name"},
-      std::pair{"@123{k,title={x}}", "bibtex.entry-type"},
-      std::pair{"@book(k,title={x}}", "bibtex.delimiter"},
-      std::pair{"@preamble{}", "bibtex.value"},
-      std::pair{"@comment(A {unbalanced)", "bibtex.comment-braces"}}) {
+  for (const auto& [source, code] :
+       {std::pair{"@book{}", "bibtex.key"},
+        std::pair{"@book{key}", "bibtex.separator"},
+        std::pair{"@book{k,title=}", "bibtex.value"},
+        std::pair{"@book{k,123field={x}}", "bibtex.field-name"},
+        std::pair{"@123{k,title={x}}", "bibtex.entry-type"},
+        std::pair{"@book(k,title={x}}", "bibtex.delimiter"},
+        std::pair{"@preamble{}", "bibtex.value"},
+        std::pair{"@comment(A {unbalanced)", "bibtex.comment-braces"}}) {
     const auto tree = parse(source);
-    const auto check = cursiv::test::validationHelper(language.language, source);
+    const auto check =
+        cursiv::test::validationHelper(language.language, source);
     CHECK(check.diagnostics.size() == 1);
     CHECK(!check.diagnostics.empty() && check.diagnostics[0].code &&
           *check.diagnostics[0].code == code);
   }
-  for (const auto& [dir, name, count] : {
-      std::tuple{CURSIV_EXAMPLE_DIR, "references.bib", std::size_t{3}},
-      std::tuple{CURSIV_TEST_DIR, "kinds.bib", std::size_t{11}}}) {
+  for (const auto& [dir, name, count] :
+       {std::tuple{CURSIV_EXAMPLE_DIR, "references.bib", std::size_t{3}},
+        std::tuple{CURSIV_TEST_DIR, "kinds.bib", std::size_t{11}}}) {
     const auto source = cursiv::test::readFile(std::string(dir) + "/" + name);
     const auto tree = parse(source);
     CHECK(tree.valueAs<ast::Document>()->declarations.size() == count);
   }
-  for (const auto source : {
-      "junk % @misc{fake,title={X}}\n@misc{real,title={Y}}",
-      "junk\n% @misc{fake,title={X}}\n@misc{real,title={Y}}",
-      "junk % ignored\r@misc{fake,title={X}}\n@misc{real,title={Y}}"}) {
+  for (const auto source :
+       {"junk % @misc{fake,title={X}}\n@misc{real,title={Y}}",
+        "junk\n% @misc{fake,title={X}}\n@misc{real,title={Y}}",
+        "junk % ignored\r@misc{fake,title={X}}\n@misc{real,title={Y}}"}) {
     const auto tree = parse(source);
     const auto* document = tree.valueAs<ast::Document>();
     CHECK(document && document->declarations.size() == 1);
@@ -125,10 +129,10 @@ text} # 999999999999999999999999999999, field:name = "100% @literal")
           real->fields[0]->value->parts.size() == 1 &&
           real->fields[0]->value->parts[0]->text == "Y");
   }
-  for (const auto source : {
-      "junk% ignored @misc{fake,title={X}}\n@misc{real,title={Y}}",
-      "\v% ignored @misc{fake,title={X}}\n@misc{real,title={Y}}",
-      "\f% ignored @misc{fake,title={X}}\n@misc{real,title={Y}}"}) {
+  for (const auto source :
+       {"junk% ignored @misc{fake,title={X}}\n@misc{real,title={Y}}",
+        "\v% ignored @misc{fake,title={X}}\n@misc{real,title={Y}}",
+        "\f% ignored @misc{fake,title={X}}\n@misc{real,title={Y}}"}) {
     const auto tree = parse(source);
     CHECK(tree.valueAs<ast::Document>()->declarations.size() == 2);
   }

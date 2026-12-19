@@ -9,7 +9,7 @@
 namespace http {
 
 struct HttpSharedServices : HttpSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct HttpServices final
     : cursiv::LspServicesFor<HttpCoreServices, HttpSharedServices> {

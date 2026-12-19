@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "powerquery/CoreServices.hpp"
-#include "powerquery/validation/PowerqueryValidator.hpp"
 #include "powerquery/generated/Powerquery/Module.hpp"
+#include "powerquery/validation/PowerqueryValidator.hpp"
 
 namespace powerquery {
 

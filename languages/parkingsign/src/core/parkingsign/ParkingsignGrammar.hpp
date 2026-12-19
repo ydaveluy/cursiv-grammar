@@ -77,9 +77,7 @@ struct Parkingsign : cursiv::GrammarSpec {
              (flag<&ast::NoParkingSign::anyTime>(AnyTimePhrase) |
               assign<&ast::NoParkingSign::time>(ref<TimeRange>)) +
              option(flag<&ast::NoParkingSign::except>(lit<"EXCEPT">)) +
-             option(
-                 assign<&ast::NoParkingSign::exceptDays>(ref<DayRange>))> {
-  };
+             option(assign<&ast::NoParkingSign::exceptDays>(ref<DayRange>))> {};
 
   struct NoStoppingSign
       : rule<option(flag<&ast::NoStoppingSign::towAway>(TowAwayPhrase)) +
@@ -88,15 +86,13 @@ struct Parkingsign : cursiv::GrammarSpec {
                   lit<"VALET"> + lit<"PARKING"> + lit<"ONLY">)) +
              some(append<&ast::NoStoppingSign::times>(ref<TimeRange>)) +
              option(flag<&ast::NoStoppingSign::except>(lit<"EXCEPT">)) +
-             option(
-                 assign<&ast::NoStoppingSign::exceptDays>(ref<DayRange>))> {
+             option(assign<&ast::NoStoppingSign::exceptDays>(ref<DayRange>))> {
   };
 
   struct PassengerLoadingSign
       : rule<option(flag<&ast::PassengerLoadingSign::towAway>(TowAwayPhrase)) +
              lit<"PASSENGER"> + lit<"LOADING"> + lit<"ONLY"> +
-             some(append<&ast::PassengerLoadingSign::times>(
-                 ref<TimeRange>)) +
+             some(append<&ast::PassengerLoadingSign::times>(ref<TimeRange>)) +
              option(flag<&ast::PassengerLoadingSign::except>(lit<"EXCEPT">)) +
              option(assign<&ast::PassengerLoadingSign::exceptDays>(
                  ref<DayRange>))> {};
@@ -154,4 +150,4 @@ struct Parkingsign : cursiv::GrammarSpec {
   using ignored = WS;
 };
 
-} // namespace parkingsign
+}  // namespace parkingsign

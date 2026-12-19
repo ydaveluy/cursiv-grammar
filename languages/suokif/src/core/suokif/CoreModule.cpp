@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "suokif/CoreServices.hpp"
-#include "suokif/validation/SuokifValidator.hpp"
 #include "suokif/generated/Suokif/Module.hpp"
+#include "suokif/validation/SuokifValidator.hpp"
 
 namespace suokif {
 

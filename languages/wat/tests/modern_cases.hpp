@@ -1,21 +1,23 @@
 #pragma once
-#include "cursiv/parser/Parser.hpp"
-#include "cursiv/validation/DocumentValidator.hpp"
-#include "cursiv/workspace/Document.hpp"
-#include "wat/ast.hpp"
 #include <cstdio>
 #include <string>
 #include <string_view>
 #include <type_traits>
 #include <unordered_set>
 #include <vector>
+
+#include "cursiv/parser/Parser.hpp"
+#include "cursiv/validation/DocumentValidator.hpp"
+#include "cursiv/workspace/Document.hpp"
+#include "wat/ast.hpp"
 namespace wat_audit {
-template <class Language> bool modern_cases(const Language &language) {
+template <class Language>
+bool modern_cases(const Language& language) {
   namespace a = wat::ast;
-  const auto &parser = *language.language.parser;
+  const auto& parser = *language.language.parser;
   bool ok = true;
   unsigned checks = 0;
-  auto check = [&](bool v, const char *message) {
+  auto check = [&](bool v, const char* message) {
     ++checks;
     if (!v) {
       std::fprintf(stderr, "wat audit: %s\n", message);
@@ -27,8 +29,11 @@ template <class Language> bool modern_cases(const Language &language) {
     bool validated;
   };
   constexpr Case valid[] = {
-      {"utf8-name", R"WT((module (func (export "\c3\a9") (export "a\00b")) (data "\ff")))WT", true},
-      {"unicode-underscores", R"WT((module (data "\u{1_0000}\u{1__0000}\u{10_ffff}")))WT", true},
+      {"utf8-name",
+       R"WT((module (func (export "\c3\a9") (export "a\00b")) (data "\ff")))WT",
+       true},
+      {"unicode-underscores",
+       R"WT((module (data "\u{1_0000}\u{1__0000}\u{10_ffff}")))WT", true},
       {"empty", R"WT()WT", true},
       {"module", R"WT((module))WT", true},
       {"headerless",
@@ -173,103 +178,85 @@ template <class Language> bool modern_cases(const Language &language) {
     cursiv::Document doc(cursiv::TextDocument::create(
         "file:///audit.wat", "wat", 0, std::string(source)));
     doc.language = &language.language;
-    doc.parseResult = parser.parse(doc.textDocument().getText());
+    doc.parseResult =
+        parser.parse(doc.textDocument().getText(), cursiv::kNoCancel);
     check(doc.parseResult.accepted && !doc.parseRecovered(),
           "runtime fixture parses without repair");
-    if (doc.parseResult.value)
-      doc.parseResult.value->parent = &doc;
+    if (doc.parseResult.value) doc.parseResult.value->parent = &doc;
     std::vector<cursiv::Diagnostic> result;
-    language.language.documentValidator->validateDocument(doc, result);
+    language.language.documentValidator->validateDocument(doc, result,
+                                                          cursiv::kNoCancel);
     return result;
   };
-  for (const auto &entry : valid) {
-    auto parsed = parser.parse(entry.source);
+  for (const auto& entry : valid) {
+    auto parsed = parser.parse(entry.source, cursiv::kNoCancel);
     bool clean = parsed.accepted && !parsed.cst().recovered() &&
                  parsed.diagnostics.empty();
     if (!clean)
       std::fprintf(stderr, "wat native source: %.*s\n", int(entry.name.size()),
                    entry.name.data());
     check(clean, "native parse-positive source parses cleanly");
-    std::unordered_set<const cursiv::AstNode *> reachable;
+    std::unordered_set<const cursiv::AstNode*> reachable;
     bool parents = true;
-    auto walk = [&](auto &&self, const cursiv::AstNode *node,
-                    const cursiv::AstNode *parent) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode* node,
+                    const cursiv::AstNode* parent) -> void {
       if (!node || !reachable.insert(node).second) {
         parents = false;
         return;
       }
       parents &= node->parent == parent;
-      auto child = [&](const cursiv::AstNode *n) {
-        if (n)
-          self(self, n, node);
+      auto child = [&](const cursiv::AstNode* n) {
+        if (n) self(self, n, node);
       };
-      auto variant = [&](const auto &v) {
+      auto variant = [&](const auto& v) {
         std::visit(
-            [&](const auto &x) {
+            [&](const auto& x) {
               if constexpr (std::is_pointer_v<std::decay_t<decltype(x)>>)
                 child(x);
             },
             v);
       };
       if (auto x = cursiv::ast_cast<a::Script>(node)) {
-        for (const auto &c : x->cmds)
-          variant(c);
-        for (const auto &f : x->fields)
-          variant(f);
+        for (const auto& c : x->cmds) variant(c);
+        for (const auto& f : x->fields) variant(f);
       }
       if (auto x = cursiv::ast_cast<a::Module>(node))
-        for (const auto &f : x->fields)
-          variant(f);
+        for (const auto& f : x->fields) variant(f);
       if (auto x = cursiv::ast_cast<a::TypeDef>(node)) {
-        for (auto n : x->params)
-          child(n);
-        for (auto n : x->fields)
-          child(n);
+        for (auto n : x->params) child(n);
+        for (auto n : x->fields) child(n);
       }
       if (auto x = cursiv::ast_cast<a::Global>(node)) {
         child(x->import_);
-        for (auto n : x->init)
-          child(n);
+        for (auto n : x->init) child(n);
       }
       if (auto x = cursiv::ast_cast<a::Table>(node)) {
         child(x->import_);
-        for (auto n : x->inlineExprs)
-          child(n);
+        for (auto n : x->inlineExprs) child(n);
       }
-      if (auto x = cursiv::ast_cast<a::Memory>(node))
-        child(x->import_);
+      if (auto x = cursiv::ast_cast<a::Memory>(node)) child(x->import_);
       if (auto x = cursiv::ast_cast<a::FunctionDecl>(node)) {
         child(x->import_);
-        for (auto n : x->params)
-          child(n);
-        for (auto n : x->locals)
-          child(n);
-        for (auto n : x->body)
-          child(n);
+        for (auto n : x->params) child(n);
+        for (auto n : x->locals) child(n);
+        for (auto n : x->body) child(n);
       }
       if (auto x = cursiv::ast_cast<a::Elem>(node)) {
-        for (auto n : x->offset)
-          child(n);
-        for (auto n : x->expressions)
-          child(n);
+        for (auto n : x->offset) child(n);
+        for (auto n : x->expressions) child(n);
       }
       if (auto x = cursiv::ast_cast<a::Data>(node))
-        for (auto n : x->offset)
-          child(n);
+        for (auto n : x->offset) child(n);
       if (auto x = cursiv::ast_cast<a::Import>(node))
-        for (auto n : x->params)
-          child(n);
+        for (auto n : x->params) child(n);
       if (auto x = cursiv::ast_cast<a::Instr>(node))
-        for (const auto &v : x->args)
-          variant(v);
+        for (const auto& v : x->args) variant(v);
       if (auto x = cursiv::ast_cast<a::Action>(node))
-        for (auto n : x->args)
-          child(n);
+        for (auto n : x->args) child(n);
       if (auto x = cursiv::ast_cast<a::Assertion>(node)) {
         variant(x->module_);
         child(x->action);
-        for (auto n : x->results)
-          child(n);
+        for (auto n : x->results) child(n);
       }
     };
     walk(walk, parsed.value, nullptr);
@@ -285,35 +272,31 @@ template <class Language> bool modern_cases(const Language &language) {
     }
   }
   auto parse = [&](std::string_view name) {
-    for (const auto &c : valid)
-      if (c.name == name)
-        return parser.parse(c.source);
-    return parser.parse("");
+    for (const auto& c : valid)
+      if (c.name == name) return parser.parse(c.source, cursiv::kNoCancel);
+    return parser.parse("", cursiv::kNoCancel);
   };
-  auto module = [](const cursiv::ParseResult &r) {
+  auto module = [](const cursiv::ParseResult& r) {
     auto s = cursiv::ast_cast<a::Script>(r.value);
     auto m =
-        s && !s->cmds.empty() ? std::get_if<a::Module *>(&s->cmds[0]) : nullptr;
+        s && !s->cmds.empty() ? std::get_if<a::Module*>(&s->cmds[0]) : nullptr;
     return m ? *m : nullptr;
   };
-  auto field = [&](const cursiv::ParseResult &r,
-                   std::size_t i) -> const cursiv::AstNode * {
+  auto field = [&](const cursiv::ParseResult& r,
+                   std::size_t i) -> const cursiv::AstNode* {
     auto m = module(r);
     return m && m->fields.size() > i
-               ? std::visit(
-                     [](auto *n) -> const cursiv::AstNode * { return n; },
-                     m->fields[i])
+               ? std::visit([](auto* n) -> const cursiv::AstNode* { return n; },
+                            m->fields[i])
                : nullptr;
   };
-  auto instr = [](const a::Instr *n, std::size_t i) {
-    if (!n || n->args.size() <= i)
-      return static_cast<a::Instr *>(nullptr);
-    auto v = std::get_if<a::Instr *>(&n->args[i]);
+  auto instr = [](const a::Instr* n, std::size_t i) {
+    if (!n || n->args.size() <= i) return static_cast<a::Instr*>(nullptr);
+    auto v = std::get_if<a::Instr*>(&n->args[i]);
     return v ? *v : nullptr;
   };
-  auto text = [](const a::Instr *n, std::size_t i, std::string_view value) {
-    if (!n || n->args.size() <= i)
-      return false;
+  auto text = [](const a::Instr* n, std::size_t i, std::string_view value) {
+    if (!n || n->args.size() <= i) return false;
     auto v = std::get_if<std::string>(&n->args[i]);
     return v && *v == value;
   };
@@ -321,7 +304,8 @@ template <class Language> bool modern_cases(const Language &language) {
     auto r = parse("unicode-underscores");
     auto data = cursiv::ast_cast<a::Data>(field(r, 0));
     check(data && data->strings.size() == 1 &&
-              data->strings[0] == "\xf0\x90\x80\x80\xf0\x90\x80\x80\xf4\x8f\xbf\xbf",
+              data->strings[0] ==
+                  "\xf0\x90\x80\x80\xf0\x90\x80\x80\xf4\x8f\xbf\xbf",
           "Unicode escapes with native internal underscores decode exactly");
   }
   {
@@ -500,7 +484,7 @@ template <class Language> bool modern_cases(const Language &language) {
     auto r = parse("assert-v128");
     auto s = cursiv::ast_cast<a::Script>(r.value);
     auto ret = s && s->cmds.size() == 2
-                   ? std::get_if<a::Assertion *>(&s->cmds[1])
+                   ? std::get_if<a::Assertion*>(&s->cmds[1])
                    : nullptr;
     auto c = ret && *ret && (*ret)->results.size() == 1 ? (*ret)->results[0]
                                                         : nullptr;
@@ -509,7 +493,7 @@ template <class Language> bool modern_cases(const Language &language) {
           "script vector expectation retains shape and all lane values");
     auto q = parse("assert-nan");
     s = cursiv::ast_cast<a::Script>(q.value);
-    ret = s && s->cmds.size() == 2 ? std::get_if<a::Assertion *>(&s->cmds[1])
+    ret = s && s->cmds.size() == 2 ? std::get_if<a::Assertion*>(&s->cmds[1])
                                    : nullptr;
     c = ret && *ret && (*ret)->results.size() == 1 ? (*ret)->results[0]
                                                    : nullptr;
@@ -553,17 +537,20 @@ template <class Language> bool modern_cases(const Language &language) {
           "typed function reference is retained in its parameter type");
   }
   for (const unsigned code : {0U, 9U, 13U, 31U, 127U}) {
-    const std::string source = "(module (data \"a" + std::string(1, char(code)) + "b\"))";
+    const std::string source =
+        "(module (data \"a" + std::string(1, char(code)) + "b\"))";
     const auto errors = diagnostics(source);
-    check(errors.size() == 1 && errors[0].code &&
-              errors[0].code->isString() && errors[0].code->string() == "wat.string",
+    check(errors.size() == 1 && errors[0].code && errors[0].code->isString() &&
+              errors[0].code->string() == "wat.string",
           "unescaped string controls receive a native lexical diagnostic");
   }
-  for (const std::string& source : {std::string(";;\x80\n(module)"),
-                                    std::string("(module (; \xc3 ;))"), std::string("(module (data \"\xc3\"))"),
-                                    std::string("(module (data \"[\xed\xa0\x80]\"))")}) {
-    const auto result = parser.parse(source);
-    check(!result.accepted || result.cst().recovered() || !result.diagnostics.empty(),
+  for (const std::string& source :
+       {std::string(";;\x80\n(module)"), std::string("(module (; \xc3 ;))"),
+        std::string("(module (data \"\xc3\"))"),
+        std::string("(module (data \"[\xed\xa0\x80]\"))")}) {
+    const auto result = parser.parse(source, cursiv::kNoCancel);
+    check(!result.accepted || result.cst().recovered() ||
+              !result.diagnostics.empty(),
           "raw malformed UTF-8 cannot become a WAT string character");
   }
   struct Invalid {
@@ -587,10 +574,10 @@ template <class Language> bool modern_cases(const Language &language) {
       {"(module (func i32.const))", "wat.immediate", ""},
       {"(module (memory 1 (pagesize 3)))", "wat.page-size", "3"},
   };
-  for (const auto &x : invalid) {
+  for (const auto& x : invalid) {
     auto errors = diagnostics(x.source);
     unsigned count = 0;
-    for (const auto &e : errors)
+    for (const auto& e : errors)
       if (e.code && e.code->isString() && e.code->string() == x.code) {
         ++count;
         if (!x.selected.empty())
@@ -606,4 +593,4 @@ template <class Language> bool modern_cases(const Language &language) {
               std::size(valid), checks);
   return ok;
 }
-} // namespace wat_audit
+}  // namespace wat_audit

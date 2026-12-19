@@ -10,9 +10,9 @@
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
+#include "native_followup_cases.hpp"
 #include "tinybasic/CoreServices.hpp"
 #include "tinybasic/ast.hpp"
-#include "native_followup_cases.hpp"
 
 namespace {
 
@@ -24,10 +24,12 @@ int fail(const std::filesystem::path& file, const char* what) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      tinybasic::TinybasicCoreServices, tinybasic::TinybasicSharedCoreServices,
-      tinybasic::install_core_module>();
-  if (!tinybasic_native_followup::run(language)) return fail("native followup", "arithmetic, digits or AST mismatch");
+  const auto language =
+      cursiv::createLanguage<tinybasic::TinybasicCoreServices,
+                             tinybasic::TinybasicSharedCoreServices,
+                             tinybasic::install_core_module>();
+  if (!tinybasic_native_followup::run(language))
+    return fail("native followup", "arithmetic, digits or AST mismatch");
 
   int total = 0;
   int failures = 0;
@@ -45,7 +47,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(in)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     // `recovered()` is set when the parser had to repair the input to keep
     // going: a clean document leaves it false.
     if (result.cst().recovered()) {
@@ -80,7 +83,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(in)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) {
       failures += fail(file, "the document does not parse clean");
       continue;
@@ -96,6 +100,6 @@ int main() {
   if (failures > 0) return 1;
 
   std::printf("tinybasic: %d example(s), %d test document(s) parse\n", total,
-             testDocs);
+              testDocs);
   return 0;
 }

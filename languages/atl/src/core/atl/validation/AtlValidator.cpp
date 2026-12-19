@@ -16,22 +16,23 @@ void AtlValidator::checkRuleNotSelfExtending(
         .property<&ast::MatchedRule::extendsRule>();
 }
 
-void AtlValidator::checkModifiers(const ast::MatchedRule& rule, cursiv::ValidationAcceptor& accept) const {
+void AtlValidator::checkModifiers(const ast::MatchedRule& rule,
+                                  cursiv::ValidationAcceptor& accept) const {
   std::unordered_set<std::string_view> seen;
   for (std::size_t i = 0; i < rule.modifiers.size(); ++i)
     if (!seen.insert(rule.modifiers[i]).second)
-      accept.error(rule, "Duplicate rule modifier: " + std::string(rule.modifiers[i]))
+      accept
+          .error(rule,
+                 "Duplicate rule modifier: " + std::string(rule.modifiers[i]))
           .property<&ast::MatchedRule::modifiers>(i);
 }
 
 void register_validation_checks(AtlCoreServices& services) {
   using V = AtlValidator;
   services.validator = std::make_unique<const V>(services);
-  const V& validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-          &V::checkRuleNotSelfExtending>(validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkModifiers>(validator)});
+  services.validationRegistry
+      ->registerChecks<&V::checkRuleNotSelfExtending, &V::checkModifiers>(
+          *services.validator);
 }
 
 }  // namespace atl

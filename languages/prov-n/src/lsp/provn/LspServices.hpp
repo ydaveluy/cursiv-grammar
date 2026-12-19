@@ -9,7 +9,7 @@
 namespace provn {
 
 struct ProvNSharedServices : ProvNSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct ProvNServices final
     : cursiv::LspServicesFor<ProvNCoreServices, ProvNSharedServices> {

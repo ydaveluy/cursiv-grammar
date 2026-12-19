@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "turing/CoreServices.hpp"
-#include "turing/validation/TuringValidator.hpp"
 #include "turing/generated/Turing/Module.hpp"
+#include "turing/validation/TuringValidator.hpp"
 
 namespace turing {
 

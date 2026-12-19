@@ -14,8 +14,7 @@ struct Pest : cursiv::GrammarSpec {
                  many(ref<BLOCK_COMMENT> | (!lit<"/*"> + !lit<"*/"> + any)) +
                  lit<"*/">> {};
   struct COMMENT
-      : terminal<ref<BLOCK_COMMENT> |
-                 (lit<"//"> + many(cr<R"(^\r\n)">))> {};
+      : terminal<ref<BLOCK_COMMENT> | (lit<"//"> + many(cr<R"(^\r\n)">))> {};
 
   struct IDENTIFIER : terminal<cr<"_a-zA-Z"> + many(cr<"_a-zA-Z0-9">)> {};
 
@@ -33,7 +32,6 @@ struct Pest : cursiv::GrammarSpec {
   struct SEQ_OP : terminal<lit<"~">> {};
   struct CHOICE_OP : terminal<lit<"|">> {};
 
-
   struct Expression;
 
   struct OptionalOp : rule<create<ast::Optional_> + lit<"?">> {};
@@ -44,8 +42,8 @@ struct Pest : cursiv::GrammarSpec {
              assign<&ast::RepeatExact::count>(ref<NUMBER>) + lit<"}">> {};
   struct RepeatMinOp
       : rule<create<ast::RepeatMin> + lit<"{"> +
-             assign<&ast::RepeatMin::min>(ref<NUMBER>) + lit<","> +
-             lit<"}">> {};
+             assign<&ast::RepeatMin::min>(ref<NUMBER>) + lit<","> + lit<"}">> {
+  };
   struct RepeatMaxOp
       : rule<create<ast::RepeatMax> + lit<"{"> + lit<","> +
              assign<&ast::RepeatMax::max>(ref<NUMBER>) + lit<"}">> {};
@@ -55,34 +53,36 @@ struct Pest : cursiv::GrammarSpec {
              assign<&ast::RepeatMinMax::max>(ref<NUMBER>) + lit<"}">> {};
 
   struct Term
-      : rule<option(lit<"#"> + assign<&ast::Term::tag>(ref<IDENTIFIER>) + lit<"=">) +
-             many(append<&ast::Term::prefixes>(as<ast::PrefixOp::positive_predicate>(lit<"&">) |
-                                                as<ast::PrefixOp::negative_predicate>(lit<"!">))) +
+      : rule<option(lit<"#"> + assign<&ast::Term::tag>(ref<IDENTIFIER>) +
+                    lit<"=">) +
+             many(append<&ast::Term::prefixes>(
+                 as<ast::PrefixOp::positive_predicate>(lit<"&">) |
+                 as<ast::PrefixOp::negative_predicate>(lit<"!">))) +
              assign<&ast::Term::item>(
                  (lit<"("> + ref<Expression> + lit<")">)  //
                  | create<ast::Push>(kw<"PUSH"> + lit<"("> +
-                                      assign<&ast::Push::expr>(
-                                          ref<Expression>) +
-                                      lit<")">)  //
+                                     assign<&ast::Push::expr>(ref<Expression>) +
+                                     lit<")">)  //
                  | create<ast::PushLiteral>(
                        kw<"PUSH_LITERAL"> + lit<"("> +
-                       assign<&ast::PushLiteral::text>(ref<STRING>) + lit<")">)  //
+                       assign<&ast::PushLiteral::text>(ref<STRING>) +
+                       lit<")">)  //
                  | create<ast::PeekSlice>(
                        kw<"PEEK"> + lit<"["> +
                        option(assign<&ast::PeekSlice::start>(ref<INTEGER>)) +
                        lit<".."> +
                        option(assign<&ast::PeekSlice::end>(ref<INTEGER>)) +
                        lit<"]">)  //
-                 | create<ast::RuleRef>(
-                       assign<&ast::RuleRef::name>(ref<IDENTIFIER> | kw<"PEEK">))  //
+                 | create<ast::RuleRef>(assign<&ast::RuleRef::name>(
+                       ref<IDENTIFIER> | kw<"PEEK">))  //
                  | create<ast::StringLit>(
                        assign<&ast::StringLit::text>(ref<STRING>))  //
                  | create<ast::InsensitiveStringLit>(
-                       lit<"^"> +
-                       assign<&ast::InsensitiveStringLit::text>(
-                           ref<STRING>))  //
+                       lit<"^"> + assign<&ast::InsensitiveStringLit::text>(
+                                      ref<STRING>))  //
                  | create<ast::CharRange>(
-                       assign<&ast::CharRange::start>(ref<CHARACTER>) + lit<".."> +
+                       assign<&ast::CharRange::start>(ref<CHARACTER>) +
+                       lit<".."> +
                        assign<&ast::CharRange::end>(ref<CHARACTER>))) +
              many(append<&ast::Term::postfixes>(
                  ref<OptionalOp> | ref<ZeroOrMoreOp> | ref<OneOrMoreOp> |
@@ -92,8 +92,7 @@ struct Pest : cursiv::GrammarSpec {
   // Sequence binds before choice.
   struct SequenceRule
       : rule<append<&ast::Sequence::terms>(ref<Term>) +
-             many(ref<SEQ_OP> + append<&ast::Sequence::terms>(ref<Term>))> {
-  };
+             many(ref<SEQ_OP> + append<&ast::Sequence::terms>(ref<Term>))> {};
 
   struct Expression
       : rule<option(ref<CHOICE_OP>) +
@@ -105,14 +104,14 @@ struct Pest : cursiv::GrammarSpec {
   struct RuleDecl
       : rule<assign<&ast::RuleDecl::name>(ref<IDENTIFIER>) + lit<"="> +
              option(assign<&ast::RuleDecl::modifier>(
-                 as<ast::Modifier::silent>(lit<"_">) | as<ast::Modifier::atomic>(lit<"@">) | as<ast::Modifier::compound_atomic>(lit<"$">) |
+                 as<ast::Modifier::silent>(lit<"_">) |
+                 as<ast::Modifier::atomic>(lit<"@">) |
+                 as<ast::Modifier::compound_atomic>(lit<"$">) |
                  as<ast::Modifier::non_atomic>(lit<"!">))) +
-             lit<"{"> +
-             assign<&ast::RuleDecl::expression>(ref<Expression>) +
+             lit<"{"> + assign<&ast::RuleDecl::expression>(ref<Expression>) +
              lit<"}">> {};
 
-  struct Document
-      : rule<many(append<&ast::Document::rules>(ref<RuleDecl>))> {};
+  struct Document : rule<many(append<&ast::Document::rules>(ref<RuleDecl>))> {};
 
   using entry = Document;
   using ignored = WS;

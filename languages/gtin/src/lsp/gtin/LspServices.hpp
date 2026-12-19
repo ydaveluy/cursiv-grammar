@@ -9,7 +9,7 @@
 namespace gtin {
 
 struct GtinSharedServices : GtinSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct GtinServices final
     : cursiv::LspServicesFor<GtinCoreServices, GtinSharedServices> {

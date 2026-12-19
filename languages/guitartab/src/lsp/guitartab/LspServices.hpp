@@ -9,7 +9,7 @@
 namespace guitartab {
 
 struct GuitartabSharedServices : GuitartabSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                 cursiv::SharedLspServices {};
 
 struct GuitartabServices final
     : cursiv::LspServicesFor<GuitartabCoreServices, GuitartabSharedServices> {

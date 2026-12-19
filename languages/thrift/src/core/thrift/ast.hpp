@@ -73,8 +73,7 @@ struct ConstMap;
 // and for a bare identifier reference (kept as a node, not text, so it
 // does not collide with the LITERAL slot of the same variant).
 using ConstValue = std::variant<std::monostate, std::int64_t, double,
-                                std::string, ConstRef*, ConstList*,
-                                ConstMap*>;
+                                std::string, ConstRef*, ConstList*, ConstMap*>;
 
 struct ConstRef : cursiv::Extends<cursiv::AstNode> {
   string_view name;  // unresolved: may name a const, an enum value, or none

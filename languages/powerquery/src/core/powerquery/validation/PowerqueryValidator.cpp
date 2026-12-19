@@ -32,11 +32,10 @@ void PowerqueryValidator::checkTypeParamOrder(
 }
 void register_validation_checks(PowerqueryCoreServices& services) {
   services.validator = std::make_unique<const PowerqueryValidator>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-           &PowerqueryValidator::checkParamOrder>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &PowerqueryValidator::checkTypeParamOrder>(*services.validator)});
+  services.validationRegistry
+      ->registerChecks<&PowerqueryValidator::checkParamOrder,
+                       &PowerqueryValidator::checkTypeParamOrder>(
+          *services.validator);
 }
 
 }  // namespace powerquery

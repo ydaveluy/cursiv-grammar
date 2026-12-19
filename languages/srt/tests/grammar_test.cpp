@@ -10,9 +10,9 @@
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
+#include "native_regressions.hpp"
 #include "srt/CoreServices.hpp"
 #include "srt/ast.hpp"
-#include "native_regressions.hpp"
 
 namespace {
 
@@ -25,10 +25,9 @@ int fail(const std::filesystem::path& file, const char* what) {
 
 int main() {
   // The whole language in one call: the defaults, then `install_core_module`.
-  const auto language = cursiv::createLanguage<
-      srt::SrtCoreServices,
-      srt::SrtSharedCoreServices,
-      srt::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<srt::SrtCoreServices, srt::SrtSharedCoreServices,
+                             srt::install_core_module>();
 
   int total = 0;
   int failures = 0;
@@ -48,7 +47,8 @@ int main() {
       const std::string text((std::istreambuf_iterator<char>(in)),
                              std::istreambuf_iterator<char>());
 
-      const cursiv::ParseResult result = language.language.parser->parse(text);
+      const cursiv::ParseResult result =
+          language.language.parser->parse(text, cursiv::kNoCancel);
       // `recovered()` is set when the parser had to repair the input to keep
       // going: a clean document leaves it false.
       if (result.cst().recovered()) {

@@ -9,10 +9,11 @@
 namespace sexpression {
 
 struct SexpressionSharedServices : SexpressionSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                   cursiv::SharedLspServices {};
 
 struct SexpressionServices final
-    : cursiv::LspServicesFor<SexpressionCoreServices, SexpressionSharedServices> {
+    : cursiv::LspServicesFor<SexpressionCoreServices,
+                             SexpressionSharedServices> {
   using LspServicesFor::LspServicesFor;
 };
 

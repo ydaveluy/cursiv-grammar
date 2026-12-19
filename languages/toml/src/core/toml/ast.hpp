@@ -30,11 +30,13 @@ struct Array;
 struct InlineTable;
 
 using Val = std::variant<std::monostate, bool, std::int64_t, double,
-                          std::string, DateTime, Array*, InlineTable*>;
+                         std::string, DateTime, Array*, InlineTable*>;
 
 // Key components are separate, decoded strings: quoted dots stay inside
 // one component, while separators produce separate components.
-struct Key : cursiv::Extends<cursiv::AstNode> { vector<string> parts; };
+struct Key : cursiv::Extends<cursiv::AstNode> {
+  vector<string> parts;
+};
 
 struct KeyValue : cursiv::Extends<cursiv::AstNode> {
   Key* key;

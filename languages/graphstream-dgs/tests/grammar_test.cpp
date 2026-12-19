@@ -7,30 +7,27 @@
 #include <iterator>
 #include <string>
 
+#include "audit_regressions.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "graphstreamdgs/CoreServices.hpp"
 #include "graphstreamdgs/ast.hpp"
 
-
-#include "audit_regressions.hpp"
-
 namespace {
 
 int fail(const std::filesystem::path& file, const char* what) {
-  std::fprintf(stderr, "graphstreamdgs: %s: %s\n", file.string().c_str(),
-              what);
+  std::fprintf(stderr, "graphstreamdgs: %s: %s\n", file.string().c_str(), what);
   return 1;
 }
 
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      graphstreamdgs::GraphstreamDgsCoreServices,
-      graphstreamdgs::GraphstreamDgsSharedCoreServices,
-      graphstreamdgs::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<graphstreamdgs::GraphstreamDgsCoreServices,
+                             graphstreamdgs::GraphstreamDgsSharedCoreServices,
+                             graphstreamdgs::install_core_module>();
 
   dgs_regressions();
   int failures = 0;
@@ -49,7 +46,8 @@ int main() {
       const std::string text((std::istreambuf_iterator<char>(file)),
                              std::istreambuf_iterator<char>());
 
-      const cursiv::ParseResult result = language.language.parser->parse(text);
+      const cursiv::ParseResult result =
+          language.language.parser->parse(text, cursiv::kNoCancel);
       if (result.cst().recovered()) {
         failures += fail(entry.path(), "the document does not parse");
         continue;

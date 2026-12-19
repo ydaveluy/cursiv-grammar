@@ -5,7 +5,6 @@
 #include "plantuml/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      plantuml::PlantUMLSharedServices>(
+  return cursiv::runLanguageServerMain<plantuml::PlantUMLSharedServices>(
       argc, argv, "plantuml-lsp", &plantuml::register_lsp_services);
 }

@@ -1,4 +1,4 @@
-#include "java/UnicodeEscapes.hpp"
+#include "java/UnicodeEscapeTranslator.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -19,11 +19,10 @@ int hex_digit(char32_t c) {
   if (c >= 0xff41 && c <= 0xff46) return int(c - 0xff41 + 10);
   if (c >= 0xff21 && c <= 0xff26) return int(c - 0xff21 + 10);
   constexpr std::uint16_t zeroes[] = {
-      0x660,  0x6f0,  0x7c0,  0x966,  0x9e6,  0xa66,  0xae6,  0xb66,
-      0xbe6,  0xc66,  0xce6,  0xd66,  0xde6,  0xe50,  0xed0,  0xf20,
-      0x1040, 0x1090, 0x17e0, 0x1810, 0x1946, 0x19d0, 0x1a80, 0x1a90,
-      0x1b50, 0x1bb0, 0x1c40, 0x1c50, 0xa620, 0xa8d0, 0xa900, 0xa9d0,
-      0xa9f0, 0xaa50, 0xabf0, 0xff10};
+      0x660,  0x6f0,  0x7c0,  0x966,  0x9e6,  0xa66,  0xae6,  0xb66,  0xbe6,
+      0xc66,  0xce6,  0xd66,  0xde6,  0xe50,  0xed0,  0xf20,  0x1040, 0x1090,
+      0x17e0, 0x1810, 0x1946, 0x19d0, 0x1a80, 0x1a90, 0x1b50, 0x1bb0, 0x1c40,
+      0x1c50, 0xa620, 0xa8d0, 0xa900, 0xa9d0, 0xa9f0, 0xaa50, 0xabf0, 0xff10};
   for (const auto zero : zeroes)
     if (c >= zero && c < char32_t(zero) + 10) return int(c - zero);
   return -1;
@@ -61,8 +60,8 @@ struct Reader {
       if (source[pos] != '\\' || (wasBackslash && !wasUnicodeEscape)) {
         wasBackslash = wasUnicodeEscape = false;
         ++pos;
-        return {std::uint32_t(static_cast<unsigned char>(source[begin])),
-                begin, pos, false};
+        return {std::uint32_t(static_cast<unsigned char>(source[begin])), begin,
+                pos, false};
       }
       std::size_t p = pos + 1;
       while (p < source.size() && source[p] == 'u') ++p;
@@ -99,8 +98,10 @@ struct Reader {
 
 }  // namespace
 
-void translate_unicode_escapes(std::string_view source,
-                               cursiv::SourceTranslation& out) {
+void UnicodeEscapeTranslator::translate(
+    std::string_view /*uri*/, std::string_view source,
+    cursiv::SourceTranslation& out,
+    const cursiv::CancellationToken& /*cancelToken*/) const {
   if (source.find("\\u") == std::string_view::npos) return;
   Reader reader{source, out};
   for (;;) {
@@ -119,8 +120,8 @@ void translate_unicode_escapes(std::string_view source,
       const std::size_t saved = reader.pos;
       const auto next = reader.next(false);
       if (low(next.value)) {
-        unit.value = 0x10000 + ((unit.value - 0xd800) << 10) +
-                     (next.value - 0xdc00);
+        unit.value =
+            0x10000 + ((unit.value - 0xd800) << 10) + (next.value - 0xdc00);
         unit.end = next.end;
       } else {
         reader.pos = saved;

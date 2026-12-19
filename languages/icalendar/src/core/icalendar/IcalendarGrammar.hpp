@@ -26,41 +26,43 @@ struct Icalendar : cursiv::GrammarSpec {
   struct ParamValue
       : rule<as<trim_ows>(
             many(ref<Quoted> | ref<EscapedSeparator> | ref<PARAM_PIECE>))> {};
-  struct Param
-      : rule<assign<&ast::Param::name>(ref<ParamName>) + lit<"="> +
-             assign<&ast::Param::rawValue>(ref<ParamValue>)> {};
+  struct Param : rule<assign<&ast::Param::name>(ref<ParamName>) + lit<"="> +
+                      assign<&ast::Param::rawValue>(ref<ParamValue>)> {};
 
   static constexpr auto gap = many(cr<R"( \t)"> | fold);
-  struct BEGIN
-      : terminal<cr<"Bb"> + gap + cr<"Ee"> + gap + cr<"Gg"> + gap +
-                 cr<"Ii"> + gap + cr<"Nn"> + gap + &cr<":;">> {};
+  struct BEGIN : terminal<cr<"Bb"> + gap + cr<"Ee"> + gap + cr<"Gg"> + gap +
+                          cr<"Ii"> + gap + cr<"Nn"> + gap + &cr<":;">> {};
   struct END
-      : terminal<cr<"Ee"> + gap + cr<"Nn"> + gap + cr<"Dd"> + gap +
-                 &cr<":;">> {};
+      : terminal<cr<"Ee"> + gap + cr<"Nn"> + gap + cr<"Dd"> + gap + &cr<":;">> {
+  };
 
-  struct PROPERTY_START : terminal<!(ref<BEGIN> | ref<END>) + namePart> {};
-  struct Name : rule<as<property_name>(ref<PROPERTY_START> + many(namePart))> {};
+  struct PROPERTY_START : terminal<!(ref<BEGIN> | ref<END>)+namePart> {};
+  struct Name : rule<as<property_name>(ref<PROPERTY_START> + many(namePart))> {
+  };
 
   struct Property
       : rule<assign<&ast::Property::name>(ref<Name>) +
              many(lit<";"> + append<&ast::Property::params>(ref<Param>)) +
-             option(flag<&ast::Property::hasValueDelimiter>(lit<":">) + assign<&ast::Property::value>(ref<Value>)) +
+             option(flag<&ast::Property::hasValueDelimiter>(lit<":">) +
+                    assign<&ast::Property::value>(ref<Value>)) +
              line_end> {};
 
   struct Component
       : rule<ref<BEGIN> +
-             many(lit<";"> + append<&ast::Component::params>(ref<Param>)) + lit<":"> +
-             assign<&ast::Component::name>(ref<Value>) + ref<EOL> +
+             many(lit<";"> + append<&ast::Component::params>(ref<Param>)) +
+             lit<":"> + assign<&ast::Component::name>(ref<Value>) + ref<EOL> +
              many(ref<EOL> |
                   append<&ast::Component::properties>(ref<Property>) |
                   append<&ast::Component::subcomponents>(ref<Component>)) +
              ref<END> +
-             many(lit<";"> + append<&ast::Component::closeParams>(ref<Param>)) + lit<":"> +
-             assign<&ast::Component::closeName>(ref<Value>) + line_end> {};
+             many(lit<";"> + append<&ast::Component::closeParams>(ref<Param>)) +
+             lit<":"> + assign<&ast::Component::closeName>(ref<Value>) +
+             line_end> {};
 
   struct Document
       : rule<create<ast::Document> +
-             many(ref<EOL> | append<&ast::Document::components>(ref<Component>) |
+             many(ref<EOL> |
+                  append<&ast::Document::components>(ref<Component>) |
                   append<&ast::Document::properties>(ref<Property>))> {};
 
   using entry = Document;

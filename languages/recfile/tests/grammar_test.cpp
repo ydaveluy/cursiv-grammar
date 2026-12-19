@@ -26,17 +26,17 @@ void fail(const std::filesystem::path& file, const char* what) {
 static int audit_regression() {
   const auto language =
       cursiv::createLanguage<recfile::RecfileCoreServices,
-                              recfile::RecfileSharedCoreServices,
-                              recfile::install_core_module>();
+                             recfile::RecfileSharedCoreServices,
+                             recfile::install_core_module>();
   {
-    const auto r = language.language.parser->parse("Name: Ada\n\nName: Bob\n");
+    const auto r = language.language.parser->parse("Name: Ada\n\nName: Bob\n",
+                                                   cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
     const auto* doc = r.valueAs<recfile::ast::Document>();
     if (!doc || doc->entries.size() != 2 ||
-        !std::holds_alternative<recfile::ast::Record*>(
-            doc->entries[0]) ||
+        !std::holds_alternative<recfile::ast::Record*>(doc->entries[0]) ||
         !std::holds_alternative<recfile::ast::Record*>(doc->entries[1]))
       return 1;
   }
@@ -48,43 +48,45 @@ int main() {
     std::fputs("audit regression failed\n", stderr);
     return 1;
   }
-  const auto language = cursiv::createLanguage<
-      recfile::RecfileCoreServices, recfile::RecfileSharedCoreServices,
-      recfile::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<recfile::RecfileCoreServices,
+                             recfile::RecfileSharedCoreServices,
+                             recfile::install_core_module>();
 
   int total = 0;
   int failures = 0;
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
-  for (const auto& entry : std::filesystem::directory_iterator(dir)) {
-    if (!entry.is_regular_file() || entry.path().extension() != ".rec")
-      continue;
-    ++total;
-    const std::filesystem::path path = entry.path();
-    std::ifstream file(path);
-    if (!file) {
-      fail(path, "not readable");
-      ++failures;
-      continue;
-    }
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+    for (const auto& entry : std::filesystem::directory_iterator(dir)) {
+      if (!entry.is_regular_file() || entry.path().extension() != ".rec")
+        continue;
+      ++total;
+      const std::filesystem::path path = entry.path();
+      std::ifstream file(path);
+      if (!file) {
+        fail(path, "not readable");
+        ++failures;
+        continue;
+      }
+      const std::string text((std::istreambuf_iterator<char>(file)),
+                             std::istreambuf_iterator<char>());
 
-    // `recovered()` is set when the parser had to repair the input to keep
-    // going: a clean document leaves it false.
-    const cursiv::ParseResult result = language.language.parser->parse(text);
-    if (result.cst().recovered()) {
-      fail(path, "the parse was recovered");
-      ++failures;
-      continue;
-    }
+      // `recovered()` is set when the parser had to repair the input to keep
+      // going: a clean document leaves it false.
+      const cursiv::ParseResult result =
+          language.language.parser->parse(text, cursiv::kNoCancel);
+      if (result.cst().recovered()) {
+        fail(path, "the parse was recovered");
+        ++failures;
+        continue;
+      }
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<recfile::ast::Document>) {
-      fail(path, "the parse built no Document");
-      ++failures;
+      const cursiv::AstNode* const root = result.value;
+      if (root == nullptr ||
+          root->type != &cursiv::kAstTypeTag<recfile::ast::Document>) {
+        fail(path, "the parse built no Document");
+        ++failures;
+      }
     }
-  }
 
   if (total == 0) {
     std::fprintf(stderr, "recfile: no example files found\n");

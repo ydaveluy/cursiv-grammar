@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "ltl/CoreServices.hpp"
-#include "ltl/validation/LtlValidator.hpp"
 #include "ltl/generated/Ltl/Module.hpp"
+#include "ltl/validation/LtlValidator.hpp"
 
 namespace ltl {
 

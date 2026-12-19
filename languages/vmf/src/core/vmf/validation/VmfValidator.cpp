@@ -26,9 +26,8 @@ void VmfValidator::checkKey(const ast::KeyValue& node,
 
 void register_validation_checks(VmfCoreServices& services) {
   services.validator = std::make_unique<const VmfValidator>(services);
-  services.validationRegistry->registerChecks({
-      cursiv::ValidationRegistry::makeValidationCheck<&VmfValidator::checkKey>(
-          *services.validator)});
+  services.validationRegistry->registerChecks<&VmfValidator::checkKey>(
+      *services.validator);
 }
 
 }  // namespace vmf

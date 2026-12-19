@@ -11,7 +11,8 @@ class AtlValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
 
-  void checkModifiers(const ast::MatchedRule&, cursiv::ValidationAcceptor&) const;
+  void checkModifiers(const ast::MatchedRule&,
+                      cursiv::ValidationAcceptor&) const;
 
   void checkRuleNotSelfExtending(const ast::MatchedRule& rule,
                                  cursiv::ValidationAcceptor& accept) const;

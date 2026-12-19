@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "tiny/CoreServices.hpp"
-#include "tiny/validation/TinyValidator.hpp"
 #include "tiny/generated/Tiny/Module.hpp"
+#include "tiny/validation/TinyValidator.hpp"
 
 namespace tiny {
 

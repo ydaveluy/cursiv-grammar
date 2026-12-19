@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "codeql/CoreServices.hpp"
-#include "codeql/validation/CodeqlValidator.hpp"
 #include "codeql/generated/Codeql/Module.hpp"
+#include "codeql/validation/CodeqlValidator.hpp"
 
 namespace codeql {
 

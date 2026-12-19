@@ -9,10 +9,11 @@
 namespace powerbuilder {
 
 struct PowerbuilderSharedServices : PowerbuilderSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                    cursiv::SharedLspServices {};
 
 struct PowerbuilderServices final
-    : cursiv::LspServicesFor<PowerbuilderCoreServices, PowerbuilderSharedServices> {
+    : cursiv::LspServicesFor<PowerbuilderCoreServices,
+                             PowerbuilderSharedServices> {
   using LspServicesFor::LspServicesFor;
 };
 

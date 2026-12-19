@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "vhdl/CoreServices.hpp"
-#include "vhdl/validation/VhdlValidator.hpp"
 #include "vhdl/generated/Vhdl/Module.hpp"
+#include "vhdl/validation/VhdlValidator.hpp"
 
 namespace vhdl {
 

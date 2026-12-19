@@ -1,7 +1,7 @@
 #pragma once
 #include <string_view>
 struct MetadataCase {
-  const char *file;
+  const char* file;
   std::string_view data;
 };
 inline const MetadataCase cases[] = {

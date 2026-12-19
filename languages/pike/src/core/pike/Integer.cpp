@@ -1,9 +1,9 @@
 #include "pike/Integer.hpp"
+
 #include <algorithm>
 namespace pike {
 std::optional<std::string> integer_value(std::string_view text) {
-  if (text.empty())
-    return {};
+  if (text.empty()) return {};
   unsigned base = 10;
   if (text.size() > 1 && text.front() == '0') {
     base = 8;
@@ -15,17 +15,15 @@ std::optional<std::string> integer_value(std::string_view text) {
       text.remove_prefix(2);
     }
   }
-  if (text.empty())
-    return {};
+  if (text.empty()) return {};
   std::string digits(1, '0');
   for (char c : text) {
     unsigned carry = c >= '0' && c <= '9'   ? c - '0'
                      : c >= 'a' && c <= 'f' ? c - 'a' + 10
                      : c >= 'A' && c <= 'F' ? c - 'A' + 10
                                             : base;
-    if (carry >= base)
-      return {};
-    for (char &d : digits) {
+    if (carry >= base) return {};
+    for (char& d : digits) {
       const unsigned value = unsigned(d - '0') * base + carry;
       d = char('0' + value % 10);
       carry = value / 10;
@@ -38,4 +36,4 @@ std::optional<std::string> integer_value(std::string_view text) {
   std::reverse(digits.begin(), digits.end());
   return digits;
 }
-} // namespace pike
+}  // namespace pike

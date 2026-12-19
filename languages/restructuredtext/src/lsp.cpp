@@ -7,5 +7,6 @@
 int main(int argc, char** argv) {
   return cursiv::runLanguageServerMain<
       restructuredtext::RestructuredtextSharedServices>(
-      argc, argv, "restructuredtext-lsp", &restructuredtext::register_lsp_services);
+      argc, argv, "restructuredtext-lsp",
+      &restructuredtext::register_lsp_services);
 }

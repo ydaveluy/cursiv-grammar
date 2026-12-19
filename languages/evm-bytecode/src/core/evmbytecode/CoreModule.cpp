@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "evmbytecode/CoreServices.hpp"
-#include "evmbytecode/validation/EvmBytecodeValidator.hpp"
 #include "evmbytecode/generated/EvmBytecode/Module.hpp"
+#include "evmbytecode/validation/EvmBytecodeValidator.hpp"
 
 namespace evmbytecode {
 

@@ -9,7 +9,7 @@
 namespace spass {
 
 struct SpassSharedServices : SpassSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct SpassServices final
     : cursiv::LspServicesFor<SpassCoreServices, SpassSharedServices> {

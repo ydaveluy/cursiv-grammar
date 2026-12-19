@@ -9,13 +9,13 @@
 #include <iterator>
 #include <string>
 
-#include "cursiv/parser/Parser.hpp"
-#include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include "clu/CoreServices.hpp"
 #include "clu/ast.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
+#include "cursiv/parser/Parser.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
+#include "cursiv/syntax-tree/AstNode.hpp"
 
 namespace {
 
@@ -25,9 +25,9 @@ int fail(const std::filesystem::path& file, const char* what) {
 }
 
 int check_fields(const std::filesystem::path& dir) {
-  const auto language = cursiv::createLanguage<
-      clu::CluCoreServices, clu::CluSharedCoreServices,
-      clu::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<clu::CluCoreServices, clu::CluSharedCoreServices,
+                             clu::install_core_module>();
 
   const std::filesystem::path file = dir / "bottles-133.clu";
   std::ifstream in(file);
@@ -35,7 +35,8 @@ int check_fields(const std::filesystem::path& dir) {
   const std::string text((std::istreambuf_iterator<char>(in)),
                          std::istreambuf_iterator<char>());
 
-  const cursiv::ParseResult result = language.language.parser->parse(text);
+  const cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   if (result.cst().recovered() || !result.diagnostics.empty())
     return fail(file, "the document does not parse clean");
 
@@ -68,11 +69,11 @@ int check_fields(const std::filesystem::path& dir) {
 // `**` is right-associative (CLU Reference Manual, A.6.11, p.356): the only
 // operator so marked, and the port's own infix table had it left.
 int check_power_right_assoc() {
-  const auto language = cursiv::createLanguage<
-      clu::CluCoreServices, clu::CluSharedCoreServices,
-      clu::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<clu::CluCoreServices, clu::CluSharedCoreServices,
+                             clu::install_core_module>();
   const cursiv::ParseResult r = language.language.parser->parse(
-      "p = proc ()\n    x: int := a + b ** c ** d\nend p\n");
+      "p = proc ()\n    x: int := a + b ** c ** d\nend p\n", cursiv::kNoCancel);
   if (r.cst().recovered() || !r.diagnostics.empty())
     return fail("probe", "a + b ** c ** d does not parse clean");
 
@@ -102,11 +103,11 @@ int check_power_right_assoc() {
 // `foo` names a constant or a type is left to name resolution; a type keyword
 // still opens a type_spec (`R = int`).
 int check_equate_bare_name_reading() {
-  const auto language = cursiv::createLanguage<
-      clu::CluCoreServices, clu::CluSharedCoreServices,
-      clu::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<clu::CluCoreServices, clu::CluSharedCoreServices,
+                             clu::install_core_module>();
   const cursiv::ParseResult r = language.language.parser->parse(
-      "p = proc ()\n    Q = foo\n    R = int\nend p\n");
+      "p = proc ()\n    Q = foo\n    R = int\nend p\n", cursiv::kNoCancel);
   if (r.cst().recovered() || !r.diagnostics.empty())
     return fail("probe", "Q = foo does not parse clean");
   const auto* const module = r.valueAs<clu::ast::Module>();
@@ -131,8 +132,9 @@ int check_equate_bare_name_reading() {
 
 int check_native_shapes() {
   namespace ast = clu::ast;
-  const auto language = cursiv::createLanguage<
-      clu::CluCoreServices, clu::CluSharedCoreServices, clu::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<clu::CluCoreServices, clu::CluSharedCoreServices,
+                             clu::install_core_module>();
   const std::string source = R"clu(
 _P = PROC [T: TYPE] (a: ARRAY[T], s: SEQUENCE[INT]);
   kind: TYPE;
@@ -145,58 +147,80 @@ _P = PROC [T: TYPE] (a: ARRAY[T], s: SEQUENCE[INT]);
   ping() EXCEPT WHEN oops (why: STRING): RETURN; END;
 END _p;
 )clu";
-  const auto result = language.language.parser->parse(source);
+  const auto result =
+      language.language.parser->parse(source, cursiv::kNoCancel);
   const auto* module = result.valueAs<ast::Module>();
-  const auto* routine = module ? cursiv::ast_cast<ast::Routine>(module->routine) : nullptr;
-  if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty() ||
-      !routine || routine->parms.size() != 1 || !routine->parms[0]->isTypeParam ||
-      routine->args.size() != 2 || routine->statements.size() != 8)
-    return fail("native-shapes", "native syntax did not build its complete routine");
-  const auto* array = cursiv::ast_cast<ast::ArrayTypeSpec>(routine->args[0]->type);
-  const auto* seq = cursiv::ast_cast<ast::SequenceTypeSpec>(routine->args[1]->type);
+  const auto* routine =
+      module ? cursiv::ast_cast<ast::Routine>(module->routine) : nullptr;
+  if (!result.accepted || result.cst().recovered() ||
+      !result.diagnostics.empty() || !routine || routine->parms.size() != 1 ||
+      !routine->parms[0]->isTypeParam || routine->args.size() != 2 ||
+      routine->statements.size() != 8)
+    return fail("native-shapes",
+                "native syntax did not build its complete routine");
+  const auto* array =
+      cursiv::ast_cast<ast::ArrayTypeSpec>(routine->args[0]->type);
+  const auto* seq =
+      cursiv::ast_cast<ast::SequenceTypeSpec>(routine->args[1]->type);
   if (!array || !array->element || !seq || !seq->element)
     return fail("native-shapes", "array or sequence element type was lost");
   bool ch = false, str = false, real = false, force = false, zero_call = false,
        continued = false, handler = false;
   for (const auto* node : result.nodes()) {
-    if (const auto* v = cursiv::ast_cast<ast::CharLit>(node)) ch |= v->value == "A";
-    if (const auto* v = cursiv::ast_cast<ast::StringLit>(node)) str |= v->value == "a\n\"b";
-    if (const auto* v = cursiv::ast_cast<ast::RealLit>(node)) real |= v->value == 50.;
-    if (const auto* v = cursiv::ast_cast<ast::ForceExpr>(node)) force |= v->type != nullptr;
-    if (const auto* v = cursiv::ast_cast<ast::Call>(node)) zero_call |= v->args.empty();
+    if (const auto* v = cursiv::ast_cast<ast::CharLit>(node))
+      ch |= v->value == "A";
+    if (const auto* v = cursiv::ast_cast<ast::StringLit>(node))
+      str |= v->value == "a\n\"b";
+    if (const auto* v = cursiv::ast_cast<ast::RealLit>(node))
+      real |= v->value == 50.;
+    if (const auto* v = cursiv::ast_cast<ast::ForceExpr>(node))
+      force |= v->type != nullptr;
+    if (const auto* v = cursiv::ast_cast<ast::Call>(node))
+      zero_call |= v->args.empty();
     continued |= cursiv::ast_cast<ast::ContinueStmt>(node) != nullptr;
     if (const auto* v = cursiv::ast_cast<ast::WhenHandler>(node))
       handler |= v->decls.size() == 1 && v->decls[0]->names.size() == 1 &&
                  v->decls[0]->names[0] == "why";
   }
   if (!ch || !str || !real || !force || !zero_call || !continued || !handler)
-    return fail("native-shapes", "native literal, call or handler capture was lost");
-  const auto validation = cursiv::test::validationHelper(language.language, source);
+    return fail("native-shapes",
+                "native literal, call or handler capture was lost");
+  const auto validation =
+      cursiv::test::validationHelper(language.language, source);
   if (!validation.diagnostics.empty())
     return fail("native-shapes", "case-insensitive END name was rejected");
   const std::string set_source =
       "S = {t | t has equal: proctype(t, t) returns(bool)}; "
       "p = proc [u: type]() where u in S; end p;";
-  const auto set_result = language.language.parser->parse(set_source);
+  const auto set_result =
+      language.language.parser->parse(set_source, cursiv::kNoCancel);
   const auto* set_module = set_result.valueAs<ast::Module>();
-  const auto* set_routine = set_module
-      ? cursiv::ast_cast<ast::Routine>(set_module->routine) : nullptr;
-  const auto* set = set_module && set_module->equates.size() == 1
-      ? std::get_if<ast::TypeSet*>(&set_module->equates[0]->value) : nullptr;
+  const auto* set_routine =
+      set_module ? cursiv::ast_cast<ast::Routine>(set_module->routine)
+                 : nullptr;
+  const auto* set =
+      set_module && set_module->equates.size() == 1
+          ? std::get_if<ast::TypeSet*>(&set_module->equates[0]->value)
+          : nullptr;
   if (!set_result.accepted || set_result.cst().recovered() ||
       !set_result.diagnostics.empty() || !set || !*set || (*set)->name != "t" ||
       (*set)->items.size() != 1 || (*set)->items[0]->name != "t" ||
       (*set)->items[0]->ops.size() != 1 || !set_routine ||
       set_routine->where.size() != 1 || set_routine->where[0]->inName != "S")
-    return fail("native-shapes", "type-set binder, operation or named restriction was lost");
-  for (const char* invalid : {
-           "p = proc t: type() end p", "p = proc(a: array) end p",
-           "p = proc(a: sequence int) end p", "p = proc() x: any := force int end p",
-           "p = proc() x: char := 'ab' end p", "p = proc() x: string := \"a\\q\" end p",
-           "p = proc() int: int end p"}) {
-    const auto bad = language.language.parser->parse(invalid);
+    return fail("native-shapes",
+                "type-set binder, operation or named restriction was lost");
+  for (const char* invalid :
+       {"p = proc t: type() end p", "p = proc(a: array) end p",
+        "p = proc(a: sequence int) end p",
+        "p = proc() x: any := force int end p",
+        "p = proc() x: char := 'ab' end p",
+        "p = proc() x: string := \"a\\q\" end p",
+        "p = proc() int: int end p"}) {
+    const auto bad =
+        language.language.parser->parse(invalid, cursiv::kNoCancel);
     if (bad.accepted && !bad.cst().recovered() && bad.diagnostics.empty())
-      return fail("native-shapes", "old non-native spelling was still accepted");
+      return fail("native-shapes",
+                  "old non-native spelling was still accepted");
   }
   return 0;
 }
@@ -204,9 +228,9 @@ END _p;
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      clu::CluCoreServices, clu::CluSharedCoreServices,
-      clu::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<clu::CluCoreServices, clu::CluSharedCoreServices,
+                             clu::install_core_module>();
 
   if (!clu_converter_cases::run(*language.language.parser)) return 1;
   if (!clu_representation_cases::run(*language.language.parser)) return 1;
@@ -214,39 +238,40 @@ int main() {
   int total = 0;
   int failures = 0;
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
-  for (const std::filesystem::directory_entry& entry :
-       std::filesystem::directory_iterator(dir)) {
-    if (!entry.is_regular_file() || entry.path().extension() != ".clu")
-      continue;
-    const std::filesystem::path& file = entry.path();
-    ++total;
+    for (const std::filesystem::directory_entry& entry :
+         std::filesystem::directory_iterator(dir)) {
+      if (!entry.is_regular_file() || entry.path().extension() != ".clu")
+        continue;
+      const std::filesystem::path& file = entry.path();
+      ++total;
 
-    std::ifstream in(file);
-    if (!in) {
-      failures += fail(file, "the document is not readable");
-      continue;
-    }
-    const std::string text((std::istreambuf_iterator<char>(in)),
-                           std::istreambuf_iterator<char>());
+      std::ifstream in(file);
+      if (!in) {
+        failures += fail(file, "the document is not readable");
+        continue;
+      }
+      const std::string text((std::istreambuf_iterator<char>(in)),
+                             std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
-    // `recovered()` is set when the parser had to repair the input to keep
-    // going: a clean document leaves it false. Every file here is meant to
-    // parse cleanly, so a diagnostic is also a failure.
-    if (result.cst().recovered()) {
-      failures += fail(file, "the document does not parse clean");
-      continue;
-    }
-    if (!result.diagnostics.empty()) {
-      failures += fail(file, "the document carries a diagnostic");
-      continue;
-    }
+      const cursiv::ParseResult result =
+          language.language.parser->parse(text, cursiv::kNoCancel);
+      // `recovered()` is set when the parser had to repair the input to keep
+      // going: a clean document leaves it false. Every file here is meant to
+      // parse cleanly, so a diagnostic is also a failure.
+      if (result.cst().recovered()) {
+        failures += fail(file, "the document does not parse clean");
+        continue;
+      }
+      if (!result.diagnostics.empty()) {
+        failures += fail(file, "the document carries a diagnostic");
+        continue;
+      }
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<clu::ast::Module>)
-      failures += fail(file, "the parse built no Module");
-  }
+      const cursiv::AstNode* const root = result.value;
+      if (root == nullptr ||
+          root->type != &cursiv::kAstTypeTag<clu::ast::Module>)
+        failures += fail(file, "the parse built no Module");
+    }
 
   if (total == 0) return fail(CURSIV_EXAMPLE_DIR, "no example documents");
   if (failures > 0) return 1;

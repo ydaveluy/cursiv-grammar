@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "logo/CoreServices.hpp"
-#include "logo/validation/LogoValidator.hpp"
 #include "logo/generated/Logo/Module.hpp"
+#include "logo/validation/LogoValidator.hpp"
 
 namespace logo {
 

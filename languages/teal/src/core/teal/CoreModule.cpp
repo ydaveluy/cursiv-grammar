@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "teal/CoreServices.hpp"
-#include "teal/validation/TealValidator.hpp"
 #include "teal/generated/Teal/Module.hpp"
+#include "teal/validation/TealValidator.hpp"
 
 namespace teal {
 

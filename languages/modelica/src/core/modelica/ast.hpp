@@ -256,9 +256,9 @@ struct ClassMod : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct Modification : cursiv::Extends<cursiv::AstNode> {
-  ClassMod* mod;       // null: no `(...)` part
+  ClassMod* mod;         // null: no `(...)` part
   string_view assignOp;  // "", "=", ":="
-  Expr* value;          // null: no assigned value
+  Expr* value;           // null: no assigned value
 };
 
 struct ElementMod : cursiv::Extends<Argument> {
@@ -275,9 +275,9 @@ struct ClassDef;
 struct ElementReplaceableArg : cursiv::Extends<Argument> {
   boolean each_;
   boolean final_;
-  ClassDef* classDef;         // one of these two is set
+  ClassDef* classDef;  // one of these two is set
   ComponentClause* component;
-  Name* constrainingClause;    // null: no `constrainedby`
+  Name* constrainingClause;  // null: no `constrainedby`
   ClassMod* constrainingMod;
 };
 
@@ -296,10 +296,10 @@ struct Annotation : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct ImportClause : cursiv::Extends<Element> {
-  string_view alias;              // IDENT '=' form; empty otherwise
+  string_view alias;  // IDENT '=' form; empty otherwise
   Name* name;
-  boolean wildcard;                // `name.*`
-  vector<string_view> selective;   // `name.{a, b}`
+  boolean wildcard;               // `name.*`
+  vector<string_view> selective;  // `name.{a, b}`
   vector<string> docStrings;
   Annotation* annotation;
 };
@@ -324,7 +324,8 @@ struct ComponentClause : cursiv::Extends<cursiv::AstNode> {
   string_view variability;  // "", "discrete", "parameter", "constant"
   string_view causality;    // "", "input", "output"
   Name* type;
-  vector<Expr*> subscripts;  // component_clause only, empty for component_clause1
+  vector<Expr*>
+      subscripts;  // component_clause only, empty for component_clause1
   vector<ComponentDecl*> components;
 };
 
@@ -344,7 +345,7 @@ struct ElementDecl : cursiv::Extends<Element> {
 
 struct CompositionSection : cursiv::Extends<cursiv::AstNode> {
   string_view kind;  // "", "public", "protected", "equation", "algorithm"
-  boolean initial_;   // equation/algorithm sections only
+  boolean initial_;  // equation/algorithm sections only
   vector<Element*> elements;
   vector<Equation*> equations;
   vector<Statement*> statements;
@@ -386,10 +387,10 @@ struct ShortClassSpec : cursiv::Extends<ClassSpec> {
   string_view flowStream;
   string_view variability;
   string_view causality;
-  Name* baseType;             // isEnumeration == false
+  Name* baseType;  // isEnumeration == false
   vector<Expr*> subscripts;
   ClassMod* mod;
-  boolean enumUnspecified;     // `enumeration(:)`
+  boolean enumUnspecified;  // `enumeration(:)`
   vector<EnumLiteral*> literals;
   vector<string> docStrings;
   Annotation* annotation;
@@ -407,7 +408,7 @@ struct ClassDef : cursiv::Extends<cursiv::AstNode> {
   boolean encapsulated_;
   boolean partial_;
   string_view kind;  // class, model, record, block, connector, type, package,
-                      // function, operator
+                     // function, operator
   boolean isOperator;
   boolean isExpandable;
   string_view purity;  // "", "pure", "impure"

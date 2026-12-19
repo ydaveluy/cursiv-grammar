@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "json/CoreServices.hpp"
-#include "json/validation/JsonValidator.hpp"
 #include "json/generated/Json/Module.hpp"
+#include "json/validation/JsonValidator.hpp"
 
 namespace json {
 

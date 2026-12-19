@@ -9,7 +9,7 @@
 namespace verilog {
 
 struct VerilogSharedServices : VerilogSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                               cursiv::SharedLspServices {};
 
 struct VerilogServices final
     : cursiv::LspServicesFor<VerilogCoreServices, VerilogSharedServices> {

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "bibtex/CoreServices.hpp"
-#include "bibtex/validation/BibtexValidator.hpp"
 #include "bibtex/generated/Bibtex/Module.hpp"
+#include "bibtex/validation/BibtexValidator.hpp"
 
 namespace bibtex {
 

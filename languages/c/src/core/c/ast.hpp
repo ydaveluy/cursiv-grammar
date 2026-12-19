@@ -300,9 +300,9 @@ struct Declaration;
 // from a bare reference to a tag declared elsewhere -- empty `members` can't.
 struct TagType : cursiv::Extends<TypeSpec> {
   vector<AttributeSpecifier*> attributes;
-  string_view keyword;  // "struct" or "union", as written
-  string_view name;     // empty for an anonymous aggregate
-  boolean defined;       // a braced member list was present
+  string_view keyword;    // "struct" or "union", as written
+  string_view name;       // empty for an anonymous aggregate
+  boolean defined;        // a braced member list was present
   vector<Item*> members;  // Declaration* or StaticAssertDecl*
 };
 
@@ -417,7 +417,8 @@ struct DesignatedInit : cursiv::Extends<Initializer> {
 // declarator+bitWidth -- the latter alone for an anonymous bit field.
 struct InitDeclarator : cursiv::Extends<cursiv::AstNode> {
   vector<AttributeSpecifier*> attributes;
-  vector<string_view> assemblerNameParts;  // GNU asm label/register string pieces
+  vector<string_view>
+      assemblerNameParts;  // GNU asm label/register string pieces
   Declarator* declarator;
   Initializer* init;
   Expr* bitWidth;

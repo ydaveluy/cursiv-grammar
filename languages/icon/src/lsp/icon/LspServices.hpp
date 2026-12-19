@@ -9,7 +9,7 @@
 namespace icon {
 
 struct IconSharedServices : IconSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct IconServices final
     : cursiv::LspServicesFor<IconCoreServices, IconSharedServices> {

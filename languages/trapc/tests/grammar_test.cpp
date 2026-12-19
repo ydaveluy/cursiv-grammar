@@ -29,17 +29,16 @@ std::string read_file(const std::filesystem::path& path) {
 
 int main() {
   if (!audit_regressions::run()) return 1;
-  const auto language = cursiv::createLanguage<
-      trapc::TrapcCoreServices, trapc::TrapcSharedCoreServices,
-      trapc::install_core_module>();
+  const auto language = cursiv::createLanguage<trapc::TrapcCoreServices,
+                                               trapc::TrapcSharedCoreServices,
+                                               trapc::install_core_module>();
   if (!trapc_followup::run(language)) return 1;
 
   std::vector<std::filesystem::path> examples;
   for (const auto& entry :
        std::filesystem::directory_iterator(CURSIV_EXAMPLE_DIR))
     if (entry.is_regular_file()) examples.push_back(entry.path());
-  for (const auto& entry :
-       std::filesystem::directory_iterator(CURSIV_TEST_DIR))
+  for (const auto& entry : std::filesystem::directory_iterator(CURSIV_TEST_DIR))
     if (entry.is_regular_file() && entry.path().extension() == ".tc")
       examples.push_back(entry.path());
 
@@ -51,7 +50,8 @@ int main() {
   int failures = 0;
   for (const std::filesystem::path& path : examples) {
     const std::string text = read_file(path);
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
 
     if (result.cst().recovered()) {
       std::fprintf(stderr, "trapc: %s does not parse clean\n",
@@ -69,9 +69,9 @@ int main() {
       continue;
     }
 
-    std::printf("trapc: %s parses (%zu items)\n", path.filename().c_str(),
-               static_cast<const trapc::ast::TranslationUnit*>(root)
-                   ->items.size());
+    std::printf(
+        "trapc: %s parses (%zu items)\n", path.filename().c_str(),
+        static_cast<const trapc::ast::TranslationUnit*>(root)->items.size());
   }
 
   if (failures != 0) {

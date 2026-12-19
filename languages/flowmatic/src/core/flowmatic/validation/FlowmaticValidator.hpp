@@ -7,13 +7,13 @@
 namespace flowmatic {
 
 class FlowmaticValidator final : public cursiv::DefaultCoreService {
-public:
+ public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkArithmetic(const ast::ArithmeticStmt &node,
-                       cursiv::ValidationAcceptor &accept) const;
+  void checkArithmetic(const ast::ArithmeticStmt& node,
+                       cursiv::ValidationAcceptor& accept) const;
 };
 
 struct FlowmaticCoreServices;
-void register_validation_checks(FlowmaticCoreServices &services);
+void register_validation_checks(FlowmaticCoreServices& services);
 
-} // namespace flowmatic
+}  // namespace flowmatic

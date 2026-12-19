@@ -4,10 +4,10 @@
 #include "ply/CoreServices.hpp"
 #include "ply/Data.hpp"
 namespace ply {
-void PlyValidator::checkDocument(const ast::Document &document,
-                                 cursiv::ValidationAcceptor &accept) const {
+void PlyValidator::checkDocument(const ast::Document& document,
+                                 cursiv::ValidationAcceptor& accept) const {
   const auto data = read_data(document);
-  for (const auto &issue : data.issues) {
+  for (const auto& issue : data.issues) {
     auto diagnostic = accept.error(*issue.node, issue.message, issue.code);
     if (issue.raw.data() && document.magic.data()) {
       const auto start = static_cast<cursiv::TextOffset>(issue.raw.data() -
@@ -17,10 +17,9 @@ void PlyValidator::checkDocument(const ast::Document &document,
     }
   }
 }
-void register_validation_checks(PlyCoreServices &services) {
+void register_validation_checks(PlyCoreServices& services) {
   services.validator = std::make_unique<const PlyValidator>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-          &PlyValidator::checkDocument>(*services.validator)});
+  services.validationRegistry->registerChecks<&PlyValidator::checkDocument>(
+      *services.validator);
 }
-} // namespace ply
+}  // namespace ply

@@ -5,8 +5,6 @@
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
 #include "limbo/ast.hpp"
-#include "cursiv/validation/ValidationAcceptor.hpp"
-#include "limbo/ast.hpp"
 
 namespace limbo {
 

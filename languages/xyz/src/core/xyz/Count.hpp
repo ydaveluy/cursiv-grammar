@@ -9,8 +9,7 @@
 namespace xyz {
 inline std::optional<std::uint64_t> atom_count(std::string_view text) {
   const bool negative = text.starts_with('-');
-  if (text.starts_with('+') || negative)
-    text.remove_prefix(1);
+  if (text.starts_with('+') || negative) text.remove_prefix(1);
   std::string digits;
   for (std::size_t i = 0; i < text.size(); ++i) {
     if (text[i] == '_') {
@@ -22,8 +21,8 @@ inline std::optional<std::uint64_t> atom_count(std::string_view text) {
     }
   }
   std::uint64_t value = 0;
-  const auto [end, error] = std::from_chars(
-      digits.data(), digits.data() + digits.size(), value);
+  const auto [end, error] =
+      std::from_chars(digits.data(), digits.data() + digits.size(), value);
   if (error != std::errc{} || end != digits.data() + digits.size() ||
       (negative && value != 0))
     return std::nullopt;

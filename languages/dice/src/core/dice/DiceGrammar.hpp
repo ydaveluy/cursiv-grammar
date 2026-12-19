@@ -25,17 +25,18 @@ struct Dice : cursiv::GrammarSpec {
                  option(assign<&ast::DiceRoll::count>(ref<NUMBER>)) +
                  ref<DSEP> + assign<&ast::DiceRoll::sides>(ref<NUMBER>)) |
              create<ast::NumberLiteral>(
-                 option(ref<ADD> | flag<&ast::NumberLiteral::negative>(
-                                       ref<SUBTRACT>)) +
+                 option(ref<ADD> |
+                        flag<&ast::NumberLiteral::negative>(ref<SUBTRACT>)) +
                  assign<&ast::NumberLiteral::value>(ref<NUMBER>)) |
              (lit<"("> + ref<Notation> + lit<")">)> {};
 
   struct Notation : infix<Operand, ast::BinaryNotation,
-                          levels(left(as<ast::Operator::multiply>(lit<"*">) | as<ast::Operator::divide>(lit<"/">)),
+                          levels(left(as<ast::Operator::multiply>(lit<"*">) |
+                                      as<ast::Operator::divide>(lit<"/">)),
                                  left(ref<ADD> | ref<SUBTRACT>))> {};
 
   using entry = Notation;
   using ignored = WS;
 };
 
-} // namespace dice
+}  // namespace dice

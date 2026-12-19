@@ -11,7 +11,8 @@ namespace rfc822 {
 
 inline constexpr auto unquote = [](std::string_view t) -> std::string {
   const auto body = t.substr(1, t.size() - 2);
-  if (body.find_first_of("\\\r") == std::string_view::npos) return std::string(body);
+  if (body.find_first_of("\\\r") == std::string_view::npos)
+    return std::string(body);
   std::string out;
   out.reserve(body.size());
   for (std::size_t i = 0; i < body.size(); ++i) {
@@ -42,40 +43,38 @@ struct Rfc822 : cursiv::GrammarSpec {
 
   static constexpr auto fold = lit<"\r\n"> + &cr<" \t">;
   static constexpr auto pair = lit<"\\"> + (fold | any);
-  struct QUOTED : terminal<as<unquote>(
-                      lit<"\""> + many(pair | fold | cr<R"(^"\\\r\n)">) + lit<"\"">)> {
-  };
-  struct DOMLIT : terminal<as<unquote>(
-                      lit<"["> + many(pair | fold | cr<R"(^[]\\\r\n)">) + lit<"]">)> {
-  };
+  struct QUOTED
+      : terminal<as<unquote>(lit<"\""> + many(pair | fold | cr<R"(^"\\\r\n)">) +
+                             lit<"\"">)> {};
+  struct DOMLIT
+      : terminal<as<unquote>(lit<"["> + many(pair | fold | cr<R"(^[]\\\r\n)">) +
+                             lit<"]">)> {};
 
   static constexpr auto word = ref<ATOM> | ref<QUOTED>;
 
   struct DomainRef : rule<assign<&ast::DomainRef::name>(ref<ATOM>)> {};
-  struct DomainLiteral
-      : rule<assign<&ast::DomainLiteral::text>(ref<DOMLIT>)> {};
+  struct DomainLiteral : rule<assign<&ast::DomainLiteral::text>(ref<DOMLIT>)> {
+  };
   struct Subdomain : rule<ref<DomainRef> | ref<DomainLiteral>> {};
 
   struct AddrSpec
       : rule<some(append<&ast::AddrSpec::localPart>(word), lit<".">) +
              lit<"@"> +
-             some(append<&ast::AddrSpec::domain>(ref<Subdomain>),
-                  lit<".">)> {};
+             some(append<&ast::AddrSpec::domain>(ref<Subdomain>), lit<".">)> {};
 
   struct Route
-      : rule<lit<"@"> + some(append<&ast::Route::domain>(ref<Subdomain>),
-                             lit<".">)> {};
+      : rule<lit<"@"> +
+             some(append<&ast::Route::domain>(ref<Subdomain>), lit<".">)> {};
 
   struct RouteAddr
       : rule<lit<"<"> +
              option(many(lit<",">) +
                     some(append<&ast::RouteAddr::routes>(ref<Route>),
-                         some(lit<",">)) + many(lit<",">) +
-                    lit<":">) +
+                         some(lit<",">)) +
+                    many(lit<",">) + lit<":">) +
              assign<&ast::RouteAddr::addr>(ref<AddrSpec>) + lit<">">> {};
 
-  struct BareMailbox
-      : rule<assign<&ast::BareMailbox::addr>(ref<AddrSpec>)> {};
+  struct BareMailbox : rule<assign<&ast::BareMailbox::addr>(ref<AddrSpec>)> {};
 
   struct NamedMailbox
       : rule<many(append<&ast::NamedMailbox::phrase>(word)) +
@@ -93,8 +92,7 @@ struct Rfc822 : cursiv::GrammarSpec {
 
   struct WS : terminal<some(s)> {};
   struct COMMENT
-      : terminal<lit<"("> +
-                 many(pair | ref<COMMENT> | cr<R"(^()\\)">) +
+      : terminal<lit<"("> + many(pair | ref<COMMENT> | cr<R"(^()\\)">) +
                  lit<")">> {};
   using ignored = WS;
   using hidden = list<COMMENT>;

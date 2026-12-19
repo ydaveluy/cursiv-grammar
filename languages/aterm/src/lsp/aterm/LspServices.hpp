@@ -2,14 +2,14 @@
 // the editor services. To add an editor service, declare it here.
 #pragma once
 
+#include "aterm/CoreServices.hpp"
 #include "cursiv/services/LspServicesFor.hpp"
 #include "cursiv/services/SharedLspServices.hpp"
-#include "aterm/CoreServices.hpp"
 
 namespace aterm {
 
 struct AtermSharedServices : AtermSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct AtermServices final
     : cursiv::LspServicesFor<AtermCoreServices, AtermSharedServices> {

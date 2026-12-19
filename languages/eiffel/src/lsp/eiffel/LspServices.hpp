@@ -9,7 +9,7 @@
 namespace eiffel {
 
 struct EiffelSharedServices : EiffelSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct EiffelServices final
     : cursiv::LspServicesFor<EiffelCoreServices, EiffelSharedServices> {

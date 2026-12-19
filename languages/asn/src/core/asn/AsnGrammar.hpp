@@ -20,12 +20,10 @@ struct Asn : cursiv::GrammarSpec {
 
   // Keep names permissive, but leave a leading minus to SignedNumber.
   static constexpr auto word_boundary = uc::L | uc::Nd | cr<"_$-">;
-  struct ID : terminal<(uc::L | cr<"_$">) + many(uc::L | uc::Nd | cr<"_$-">)> {
-  };
+  struct ID : terminal<(uc::L | cr<"_$">)+many(uc::L | uc::Nd | cr<"_$-">)> {};
 
   struct NUMBER : terminal<some(d)> {};
-  static constexpr auto real_exponent =
-      cr<"eE"> + option(cr<"+-">) + some(d);
+  static constexpr auto real_exponent = cr<"eE"> + option(cr<"+-">) + some(d);
   // X.680 §12.9. A decimal point or exponent distinguishes these from
   // IntegerValue. The point must leave an adjacent range delimiter intact.
   // A leading zero needs a nonzero fractional digit; zero itself is NUMBER.
@@ -38,9 +36,11 @@ struct Asn : cursiv::GrammarSpec {
 
   struct CSTRING
       : terminal<lit<"\""> + many(lit<"\"\""> | cr<"^\"">) + lit<"\"">> {};
-  struct BSTRING : terminal<lit<"'"> + many(cr<R"(01 \t\r\n\f)">) + lit<"'B">> {};
+  struct BSTRING : terminal<lit<"'"> + many(cr<R"(01 \t\r\n\f)">) + lit<"'B">> {
+  };
   // HSTRING joins CSTRING/BSTRING as a builtin value.
-  struct HSTRING : terminal<lit<"'"> + many(cr<R"(0-9a-fA-F \t\r\n\f)">) + lit<"'H">> {};
+  struct HSTRING
+      : terminal<lit<"'"> + many(cr<R"(0-9a-fA-F \t\r\n\f)">) + lit<"'H">> {};
   static constexpr auto SignedNumber = option(lit<"-">) + ref<NUMBER>;
 
   // --- forward declarations --------------------------------------------
@@ -99,18 +99,15 @@ struct Asn : cursiv::GrammarSpec {
   // --- shared fragments (forward-declared refs only) ---------------------
   static constexpr auto any_value =
       ref<NameValue> | ref<IntegerValue> | ref<RealNumberValue> |
-      ref<SpecialRealValue> |
-      ref<CompositeRealValue> | ref<ChoiceValue> |
-      ref<ObjectIdentifierValue> | ref<BooleanValue> |
-      ref<StringValue>;
+      ref<SpecialRealValue> | ref<CompositeRealValue> | ref<ChoiceValue> |
+      ref<ObjectIdentifierValue> | ref<BooleanValue> | ref<StringValue>;
 
   static constexpr auto asn_type =
       ref<TaggedType> | ref<SequenceOrSetType> | ref<SequenceOrSetOfType> |
       ref<ChoiceType> | ref<EnumeratedType> | ref<IntegerType> |
-      ref<BitStringType> | ref<OctetStringType> |
-      ref<ObjectIdType> | ref<ObjectClassFieldType> |
-      ref<BooleanType> | ref<NullType> | ref<RealType> |
-      ref<ReferencedType>;
+      ref<BitStringType> | ref<OctetStringType> | ref<ObjectIdType> |
+      ref<ObjectClassFieldType> | ref<BooleanType> | ref<NullType> |
+      ref<RealType> | ref<ReferencedType>;
 
   static constexpr auto with_constraints =
       many(append<&ast::Type::constraints>(ref<Constraint>));
@@ -124,8 +121,7 @@ struct Asn : cursiv::GrammarSpec {
       option(kw<"EXCEPT"> + assign<&ast::Element::excluded>(subtype_elements));
 
   static constexpr auto token_or_group_spec =
-      ref<SyntaxLiteral> | ref<SyntaxFieldRef> |
-      ref<SyntaxOptionalGroup>;
+      ref<SyntaxLiteral> | ref<SyntaxFieldRef> | ref<SyntaxOptionalGroup>;
 
   // --- values --------------------------------------------------------------
 
@@ -135,21 +131,19 @@ struct Asn : cursiv::GrammarSpec {
   struct NameValue
       : rule<option(assign<&ast::NameValue::moduleRef>(ref<ID>) + lit<".">) +
              assign<&ast::NameValue::name>(ref<ID>)> {};
-  struct IntegerValue
-      : rule<create<ast::IntegerValue>(
-            assign<&ast::IntegerValue::text>(SignedNumber))> {};
-  struct RealNumberValue
-      : rule<assign<&ast::RealNumberValue::text>(
-                 option(lit<"-">) + ref<REAL_NUMBER>)> {};
+  struct IntegerValue : rule<create<ast::IntegerValue>(
+                            assign<&ast::IntegerValue::text>(SignedNumber))> {};
+  struct RealNumberValue : rule<assign<&ast::RealNumberValue::text>(
+                               option(lit<"-">) + ref<REAL_NUMBER>)> {};
   struct BooleanValue
       : rule<create<ast::BooleanValue>(
             flag<&ast::BooleanValue::value>(kw<"TRUE"> | kw<"true">) |
             (kw<"FALSE"> | kw<"false">))> {};
   struct SpecialRealValue
       : rule<assign<&ast::SpecialRealValue::kind>(
-                 as<ast::SpecialReal::plusInfinity>(kw<"PLUS-INFINITY">) |
-                 as<ast::SpecialReal::minusInfinity>(kw<"MINUS-INFINITY">) |
-                 as<ast::SpecialReal::notANumber>(kw<"NOT-A-NUMBER">))> {};
+            as<ast::SpecialReal::plusInfinity>(kw<"PLUS-INFINITY">) |
+            as<ast::SpecialReal::minusInfinity>(kw<"MINUS-INFINITY">) |
+            as<ast::SpecialReal::notANumber>(kw<"NOT-A-NUMBER">))> {};
   static constexpr auto integer_value = ref<IntegerValue> | ref<NameValue>;
   // These component names are ordinary identifiers, not reserved words.
   // Test their text without turning an OID component into a keyword token.
@@ -157,8 +151,8 @@ struct Asn : cursiv::GrammarSpec {
       : rule<lit<"{"> + &kw<"mantissa"> + ref<ID> +
              assign<&ast::CompositeRealValue::mantissa>(integer_value) +
              lit<","> + &kw<"base"> + ref<ID> +
-             assign<&ast::CompositeRealValue::base>(integer_value) +
-             lit<","> + &kw<"exponent"> + ref<ID> +
+             assign<&ast::CompositeRealValue::base>(integer_value) + lit<","> +
+             &kw<"exponent"> + ref<ID> +
              assign<&ast::CompositeRealValue::exponent>(integer_value) +
              lit<"}">> {};
   struct StringValue
@@ -178,8 +172,7 @@ struct Asn : cursiv::GrammarSpec {
             assign<&ast::ObjIdComponent::value>(ref<NUMBER>) |
             (assign<&ast::ObjIdComponent::name>(ref<ID>) +
              option(lit<"("> +
-                    assign<&ast::ObjIdComponent::value>(ref<NUMBER> |
-                                                          ref<ID>) +
+                    assign<&ast::ObjIdComponent::value>(ref<NUMBER> | ref<ID>) +
                     lit<")">)))> {};
   struct ObjectIdentifierValue
       : rule<create<ast::ObjectIdentifierValue>(
@@ -210,36 +203,29 @@ struct Asn : cursiv::GrammarSpec {
             exclusion_tail)> {};
   struct ValueElement
       : rule<create<ast::ValueElement>(
-            assign<&ast::ValueElement::value>(any_value) + exclusion_tail)> {
-  };
+            assign<&ast::ValueElement::value>(any_value) + exclusion_tail)> {};
 
   struct IntersectionGroup
       : rule<create<ast::IntersectionGroup>(
             append<&ast::IntersectionGroup::elements>(subtype_elements) +
-            many((kw<"INTERSECTION"> | lit<"^">) +
-                 append<&ast::IntersectionGroup::elements>(
-                     subtype_elements)))> {};
+            many((kw<"INTERSECTION"> | lit<"^">)+append<
+                 &ast::IntersectionGroup::elements>(subtype_elements)))> {};
 
   struct ElementSetSpec
       : rule<create<ast::ElementSetSpec>(
-            (flag<&ast::ElementSetSpec::allExcept>(kw<"ALL">) +
-             kw<"EXCEPT"> +
-             assign<&ast::ElementSetSpec::allExceptOperand>(
-                 subtype_elements)) |
+            (flag<&ast::ElementSetSpec::allExcept>(kw<"ALL">) + kw<"EXCEPT"> +
+             assign<&ast::ElementSetSpec::allExceptOperand>(subtype_elements)) |
             (append<&ast::ElementSetSpec::unions>(ref<IntersectionGroup>) +
-             many((kw<"UNION"> | lit<"|">) +
-                  append<&ast::ElementSetSpec::unions>(
-                      ref<IntersectionGroup>)) +
-             option(
-                 lit<","> +
-                 flag<&ast::ElementSetSpec::extensible>(lit<"...">) +
-                 option(
-                     lit<","> +
-                     append<&ast::ElementSetSpec::additionalUnions>(
-                         ref<IntersectionGroup>) +
-                     many((kw<"UNION"> | lit<"|">) +
-                          append<&ast::ElementSetSpec::additionalUnions>(
-                              ref<IntersectionGroup>))))))> {};
+             many((kw<"UNION"> | lit<"|">)+append<&ast::ElementSetSpec::unions>(
+                 ref<IntersectionGroup>)) +
+             option(lit<","> +
+                    flag<&ast::ElementSetSpec::extensible>(lit<"...">) +
+                    option(lit<","> +
+                           append<&ast::ElementSetSpec::additionalUnions>(
+                               ref<IntersectionGroup>) +
+                           many((kw<"UNION"> | lit<"|">)+append<
+                                &ast::ElementSetSpec::additionalUnions>(
+                               ref<IntersectionGroup>))))))> {};
 
   struct ValueSet
       : rule<create<ast::ValueSet>(
@@ -257,11 +243,9 @@ struct Asn : cursiv::GrammarSpec {
 
   struct UserDefinedConstraintParam
       : rule<create<ast::UserDefinedConstraintParam>(
-            assign<&ast::UserDefinedConstraintParam::governorType>(
-                asn_type) +
-            option((lit<":"> +
-                    assign<&ast::UserDefinedConstraintParam::value>(
-                        any_value)) |
+            assign<&ast::UserDefinedConstraintParam::governorType>(asn_type) +
+            option((lit<":"> + assign<&ast::UserDefinedConstraintParam::value>(
+                                   any_value)) |
                    assign<&ast::UserDefinedConstraintParam::valueSet>(
                        ref<ValueSet>) |
                    assign<&ast::UserDefinedConstraintParam::object_>(
@@ -273,11 +257,9 @@ struct Asn : cursiv::GrammarSpec {
   // `relative` alone says which form was used.
   struct AtNotation
       : rule<create<ast::AtNotation>(
-            (flag<&ast::AtNotation::relative>(lit<"@.">) +
-             many(lit<".">)) |
-            (lit<"@"> +
-            append<&ast::AtNotation::path>(ref<ID>) +
-            many(lit<"."> + append<&ast::AtNotation::path>(ref<ID>))))> {};
+            (flag<&ast::AtNotation::relative>(lit<"@.">) + many(lit<".">)) |
+            (lit<"@"> + append<&ast::AtNotation::path>(ref<ID>) +
+             many(lit<"."> + append<&ast::AtNotation::path>(ref<ID>))))> {};
 
   struct ComponentPresence
       : rule<create<ast::ComponentPresence>(
@@ -288,16 +270,15 @@ struct Asn : cursiv::GrammarSpec {
   static constexpr auto component_presence_list =
       option(append<&ast::ConstraintSpec::presences>(ref<ComponentPresence>) +
              many(lit<","> + append<&ast::ConstraintSpec::presences>(
-                                  ref<ComponentPresence>))) +
-      option(
-          lit<","> +
-          flag<&ast::ConstraintSpec::presencesExtensible>(lit<"...">) +
-          option(lit<","> +
-                 append<&ast::ConstraintSpec::additionalPresences>(
-                     ref<ComponentPresence>) +
-                 many(lit<","> +
-                      append<&ast::ConstraintSpec::additionalPresences>(
-                          ref<ComponentPresence>))));
+                                 ref<ComponentPresence>))) +
+      option(lit<","> +
+             flag<&ast::ConstraintSpec::presencesExtensible>(lit<"...">) +
+             option(lit<","> +
+                    append<&ast::ConstraintSpec::additionalPresences>(
+                        ref<ComponentPresence>) +
+                    many(lit<","> +
+                         append<&ast::ConstraintSpec::additionalPresences>(
+                             ref<ComponentPresence>))));
 
   // A component-relation constraint's object-set name drops its optional
   // DOT-qualification, using the same fold as `ObjIdComponent`.
@@ -309,16 +290,16 @@ struct Asn : cursiv::GrammarSpec {
               append<&ast::ConstraintSpec::userDefined>(
                   ref<UserDefinedConstraintParam>) +
               many(lit<","> + append<&ast::ConstraintSpec::userDefined>(
-                                   ref<UserDefinedConstraintParam>)) +
+                                  ref<UserDefinedConstraintParam>)) +
               lit<"}">) |
-             (lit<"{"> +
-              assign<&ast::ConstraintSpec::tableObjectSet>(ref<ID>) +
+             (lit<"{"> + assign<&ast::ConstraintSpec::tableObjectSet>(ref<ID>) +
               lit<"}"> +
               option(lit<"{"> +
                      append<&ast::ConstraintSpec::tableAtNotations>(
                          ref<AtNotation>) +
-                     many(lit<","> + append<&ast::ConstraintSpec::tableAtNotations>(
-                                          ref<AtNotation>)) +
+                     many(lit<","> +
+                          append<&ast::ConstraintSpec::tableAtNotations>(
+                              ref<AtNotation>)) +
                      lit<"}">)) |
              (kw<"CONTAINING"> +
               assign<&ast::ConstraintSpec::containingType>(asn_type) +
@@ -331,10 +312,8 @@ struct Asn : cursiv::GrammarSpec {
             option(lit<"!"> +
                    ((assign<&ast::ConstraintSpec::exceptionType>(asn_type) +
                      lit<":"> +
-                     assign<&ast::ConstraintSpec::exceptionValue>(
-                         any_value)) |
-                    assign<&ast::ConstraintSpec::exceptionValue>(
-                        any_value))) +
+                     assign<&ast::ConstraintSpec::exceptionValue>(any_value)) |
+                    assign<&ast::ConstraintSpec::exceptionValue>(any_value))) +
             lit<")">)> {};
 
   // --- types ---------------------------------------------------------------
@@ -350,7 +329,8 @@ struct Asn : cursiv::GrammarSpec {
              assign<&ast::TaggedType::number>(
                  create<ast::IntegerValue>(
                      assign<&ast::IntegerValue::text>(ref<NUMBER>)) |
-                 ref<NameValue>) + lit<"]"> +
+                 ref<NameValue>) +
+             lit<"]"> +
              option(assign<&ast::TaggedType::mode>(
                  as<ast::TagMode::implicit_>(kw<"IMPLICIT">) |
                  as<ast::TagMode::explicit_>(kw<"EXPLICIT">))) +
@@ -358,18 +338,18 @@ struct Asn : cursiv::GrammarSpec {
 
   struct BooleanType
       : rule<create<ast::BooleanType>(kw<"BOOLEAN"> + with_constraints)> {};
-  struct NullType
-      : rule<create<ast::NullType>(kw<"NULL"> + with_constraints)> {};
+  struct NullType : rule<create<ast::NullType>(kw<"NULL"> + with_constraints)> {
+  };
   // REAL: ported next to BOOLEAN/NULL, the two
   // bare-keyword types it sits beside in the lexer.
-  struct RealType
-      : rule<create<ast::RealType>(kw<"REAL"> + with_constraints)> {};
-  struct OctetStringType
-      : rule<create<ast::OctetStringType>(
-            kw<"OCTET"> + kw<"STRING"> + with_constraints)> {};
+  struct RealType : rule<create<ast::RealType>(kw<"REAL"> + with_constraints)> {
+  };
+  struct OctetStringType : rule<create<ast::OctetStringType>(
+                               kw<"OCTET"> + kw<"STRING"> + with_constraints)> {
+  };
   struct ObjectIdType
-      : rule<create<ast::ObjectIdentifierType>(
-            kw<"OBJECT"> + kw<"IDENTIFIER"> + with_constraints)> {};
+      : rule<create<ast::ObjectIdentifierType>(kw<"OBJECT"> + kw<"IDENTIFIER"> +
+                                               with_constraints)> {};
 
   struct NamedNumber
       : rule<create<ast::NamedNumber>(
@@ -379,24 +359,23 @@ struct Asn : cursiv::GrammarSpec {
   struct IntegerType
       : rule<create<ast::IntegerType>(
             kw<"INTEGER"> +
-            option(lit<"{"> +
-                   some(append<&ast::IntegerType::namedNumbers>(
-                            ref<NamedNumber>),
-                        lit<",">) +
-                   lit<"}">) +
+            option(
+                lit<"{"> +
+                some(append<&ast::IntegerType::namedNumbers>(ref<NamedNumber>),
+                     lit<",">) +
+                lit<"}">) +
             with_constraints)> {};
 
   struct NamedBit
       : rule<create<ast::NamedBit>(
             assign<&ast::NamedBit::name>(ref<ID>) + lit<"("> +
-            assign<&ast::NamedBit::value>(ref<NUMBER> | ref<ID>) +
-            lit<")">)> {};
+            assign<&ast::NamedBit::value>(ref<NUMBER> | ref<ID>) + lit<")">)> {
+  };
   struct BitStringType
       : rule<create<ast::BitStringType>(
             kw<"BIT"> + kw<"STRING"> +
             option(lit<"{"> +
-                   some(append<&ast::BitStringType::namedBits>(
-                            ref<NamedBit>),
+                   some(append<&ast::BitStringType::namedBits>(ref<NamedBit>),
                         lit<",">) +
                    lit<"}">) +
             with_constraints)> {};
@@ -421,9 +400,9 @@ struct Asn : cursiv::GrammarSpec {
             lit<"}"> + with_constraints)> {};
 
   struct NamedType
-      : rule<create<ast::NamedType>(
-            assign<&ast::NamedType::name>(ref<ID>) +
-            assign<&ast::NamedType::type>(asn_type))> {};
+      : rule<create<ast::NamedType>(assign<&ast::NamedType::name>(ref<ID>) +
+                                    assign<&ast::NamedType::type>(asn_type))> {
+  };
 
   struct Component
       : rule<create<ast::Component>(
@@ -438,11 +417,12 @@ struct Asn : cursiv::GrammarSpec {
       : rule<create<ast::ExtensionAddition>(
                  append<&ast::ExtensionAddition::items>(ref<Component>)) |
              create<ast::ExtensionAddition>(
-                 flag<&ast::ExtensionAddition::grouped>(lit<"[[">) + option(assign<&ast::ExtensionAddition::version>(ref<NUMBER>) + lit<":">) +
-                 many(append<&ast::ExtensionAddition::items>(
-                ref<Component>),
-            lit<",">) +
-       lit<"]]">)> {};
+                 flag<&ast::ExtensionAddition::grouped>(lit<"[[">) +
+                 option(assign<&ast::ExtensionAddition::version>(ref<NUMBER>) +
+                        lit<":">) +
+                 many(append<&ast::ExtensionAddition::items>(ref<Component>),
+                      lit<",">) +
+                 lit<"]]">)> {};
   static constexpr auto seq_set_ext_item =
       append<&ast::SequenceType::extensions>(ref<SequenceExtension>);
   static constexpr auto seq_set_ext_tail =
@@ -450,7 +430,9 @@ struct Asn : cursiv::GrammarSpec {
       option(lit<","> + some(seq_set_ext_item, lit<",">));
   struct SequenceOrSetType
       : rule<create<ast::SequenceType>(
-            assign<&ast::SequenceType::kind>(as<ast::SeqSetKind::sequence_>(kw<"SEQUENCE">) | as<ast::SeqSetKind::set_>(kw<"SET">)) +
+            assign<&ast::SequenceType::kind>(
+                as<ast::SeqSetKind::sequence_>(kw<"SEQUENCE">) |
+                as<ast::SeqSetKind::set_>(kw<"SET">)) +
             lit<"{"> +
             ((some(append<&ast::SequenceType::components>(ref<Component>),
                    lit<",">) +
@@ -460,11 +442,11 @@ struct Asn : cursiv::GrammarSpec {
 
   struct SequenceOrSetOfType
       : rule<create<ast::SequenceOfType>(
-            assign<&ast::SequenceOfType::kind>(as<ast::SeqSetOfKind::sequenceOf_>(kw<"SEQUENCE">) |
-                                                as<ast::SeqSetOfKind::setOf_>(kw<"SET">)) +
+            assign<&ast::SequenceOfType::kind>(
+                as<ast::SeqSetOfKind::sequenceOf_>(kw<"SEQUENCE">) |
+                as<ast::SeqSetOfKind::setOf_>(kw<"SET">)) +
             option(option(kw<"SIZE">) +
-                   assign<&ast::SequenceOfType::constraint>(
-                       ref<Constraint>)) +
+                   assign<&ast::SequenceOfType::constraint>(ref<Constraint>)) +
             kw<"OF"> +
             (assign<&ast::SequenceOfType::element>(asn_type) |
              assign<&ast::SequenceOfType::namedElement>(ref<NamedType>)) +
@@ -474,11 +456,12 @@ struct Asn : cursiv::GrammarSpec {
       : rule<create<ast::ExtensionAddition>(
                  append<&ast::ExtensionAddition::items>(ref<NamedType>)) |
              create<ast::ExtensionAddition>(
-                 flag<&ast::ExtensionAddition::grouped>(lit<"[[">) + option(assign<&ast::ExtensionAddition::version>(ref<NUMBER>) + lit<":">) +
-                 many(append<&ast::ExtensionAddition::items>(
-                ref<NamedType>),
-            lit<",">) +
-       lit<"]]">)> {};
+                 flag<&ast::ExtensionAddition::grouped>(lit<"[[">) +
+                 option(assign<&ast::ExtensionAddition::version>(ref<NUMBER>) +
+                        lit<":">) +
+                 many(append<&ast::ExtensionAddition::items>(ref<NamedType>),
+                      lit<",">) +
+                 lit<"]]">)> {};
   static constexpr auto choice_ext_item =
       append<&ast::ChoiceType::extensions>(ref<ChoiceExtension>);
   struct ChoiceType
@@ -486,20 +469,17 @@ struct Asn : cursiv::GrammarSpec {
             kw<"CHOICE"> + lit<"{"> +
             some(append<&ast::ChoiceType::alternatives>(ref<NamedType>),
                  lit<",">) +
-            option(lit<","> +
-                   flag<&ast::ChoiceType::extensible>(lit<"...">) +
+            option(lit<","> + flag<&ast::ChoiceType::extensible>(lit<"...">) +
                    option(lit<","> + some(choice_ext_item, lit<",">))) +
             lit<"}"> + with_constraints)> {};
 
-  struct FieldName
-      : rule<create<ast::FieldNameRef>(
-            lit<"&"> + append<&ast::FieldNameRef::path>(ref<ID>) +
-            many(lit<"."> + lit<"&"> +
-                 append<&ast::FieldNameRef::path>(ref<ID>)))> {};
+  struct FieldName : rule<create<ast::FieldNameRef>(
+                         lit<"&"> + append<&ast::FieldNameRef::path>(ref<ID>) +
+                         many(lit<"."> + lit<"&"> +
+                              append<&ast::FieldNameRef::path>(ref<ID>)))> {};
   struct DefinedObjectClass
       : rule<create<ast::DefinedObjectClassRef>(
-            (option(assign<&ast::DefinedObjectClassRef::moduleRef>(
-                        ref<ID>) +
+            (option(assign<&ast::DefinedObjectClassRef::moduleRef>(ref<ID>) +
                     lit<".">) +
              assign<&ast::DefinedObjectClassRef::name>(ref<ID>)) |
             flag<&ast::DefinedObjectClassRef::typeIdentifier>(
@@ -529,27 +509,26 @@ struct Asn : cursiv::GrammarSpec {
             (option(assign<&ast::ReferencedType::moduleRef>(ref<ID>) +
                     lit<".">) +
              assign<&ast::ReferencedType::name>(ref<ID>)) +
-            option(lit<"{"> +
-                   append<&ast::ReferencedType::actualParameters>(
-                       ref<ActualParameter>) +
-                   many(lit<","> +
-                        append<&ast::ReferencedType::actualParameters>(
-                            ref<ActualParameter>)) +
-                   lit<"}">) +
+            option(
+                lit<"{"> +
+                append<&ast::ReferencedType::actualParameters>(
+                    ref<ActualParameter>) +
+                many(lit<","> + append<&ast::ReferencedType::actualParameters>(
+                                    ref<ActualParameter>)) +
+                lit<"}">) +
             with_constraints)> {};
 
   // --- object-class definitions (X.681) ------------------------------------
 
-  struct SyntaxLiteral
-      : rule<assign<&ast::SyntaxLiteral::text>(ref<ID>)> {};
+  struct SyntaxLiteral : rule<assign<&ast::SyntaxLiteral::text>(ref<ID>)> {};
   struct SyntaxFieldRef
       : rule<create<ast::SyntaxFieldRef>(
             lit<"&"> + assign<&ast::SyntaxFieldRef::name>(ref<ID>))> {};
   struct SyntaxOptionalGroup
       : rule<create<ast::SyntaxOptionalGroup>(
             lit<"["> +
-            some(append<&ast::SyntaxOptionalGroup::items>(
-                token_or_group_spec)) +
+            some(
+                append<&ast::SyntaxOptionalGroup::items>(token_or_group_spec)) +
             lit<"]">)> {};
 
   // A bare governing type and a bare governing class both read as one
@@ -565,25 +544,22 @@ struct Asn : cursiv::GrammarSpec {
                  option(
                      flag<&ast::FieldSpec::optional_>(kw<"OPTIONAL">) |
                      (kw<"DEFAULT"> +
-                      (assign<&ast::FieldSpec::defaultValueSet>(
-                           ref<ValueSet>) |
+                      (assign<&ast::FieldSpec::defaultValueSet>(ref<ValueSet>) |
                        assign<&ast::FieldSpec::defaultValue>(any_value))))) |
                 (assign<&ast::FieldSpec::classRef>(
                      ref<TypeIdentifierOrAbstractSyntax>) +
-                 option(
-                     flag<&ast::FieldSpec::optional_>(kw<"OPTIONAL">) |
-                     (kw<"DEFAULT"> +
-                      (assign<&ast::FieldSpec::defaultObjectSet>(
-                           ref<ObjectSet>) |
-                       assign<&ast::FieldSpec::defaultObject>(
-                           ref<Object_>))))) |
+                 option(flag<&ast::FieldSpec::optional_>(kw<"OPTIONAL">) |
+                        (kw<"DEFAULT"> +
+                         (assign<&ast::FieldSpec::defaultObjectSet>(
+                              ref<ObjectSet>) |
+                          assign<&ast::FieldSpec::defaultObject>(
+                              ref<Object_>))))) |
                 (assign<&ast::FieldSpec::type>(asn_type) +
                  option(flag<&ast::FieldSpec::unique_>(kw<"UNIQUE">)) +
                  option(
                      flag<&ast::FieldSpec::optional_>(kw<"OPTIONAL">) |
                      (kw<"DEFAULT"> +
-                      (assign<&ast::FieldSpec::defaultValueSet>(
-                           ref<ValueSet>) |
+                      (assign<&ast::FieldSpec::defaultValueSet>(ref<ValueSet>) |
                        assign<&ast::FieldSpec::defaultObjectSet>(
                            ref<ObjectSet>) |
                        assign<&ast::FieldSpec::defaultValue>(any_value))))) |
@@ -623,8 +599,7 @@ struct Asn : cursiv::GrammarSpec {
   // (see ast.hpp).
   struct Parameter
       : rule<create<ast::Parameter>(
-            option(assign<&ast::Parameter::governorType>(asn_type) +
-                   lit<":">) +
+            option(assign<&ast::Parameter::governorType>(asn_type) + lit<":">) +
             assign<&ast::Parameter::name>(ref<ID>))> {};
 
   struct TypeAssignment
@@ -641,7 +616,7 @@ struct Asn : cursiv::GrammarSpec {
             assign<&ast::ParameterizedAssignment::name>(ref<ID>) + lit<"{"> +
             append<&ast::ParameterizedAssignment::params>(ref<Parameter>) +
             many(lit<","> + append<&ast::ParameterizedAssignment::params>(
-                                 ref<Parameter>)) +
+                                ref<Parameter>)) +
             lit<"}"> + lit<"::="> +
             (assign<&ast::ParameterizedAssignment::asType>(asn_type) |
              assign<&ast::ParameterizedAssignment::asValue>(any_value) |
@@ -654,19 +629,17 @@ struct Asn : cursiv::GrammarSpec {
       : rule<create<ast::ObjectClassAssignment>(
             assign<&ast::ObjectClassAssignment::name>(ref<ID>) + lit<"::="> +
             assign<&ast::ObjectClassAssignment::value>(
-                ref<ObjectClassDefn> |
-                ref<TypeIdentifierOrAbstractSyntax>))> {};
+                ref<ObjectClassDefn> | ref<TypeIdentifierOrAbstractSyntax>))> {
+  };
 
   // Order matters only for readability: the four shapes are lexically
   // disjoint at the first token after the leading IDENTIFIER once the
   // folds above are applied.
-  struct Assignment
-      : rule<ref<ParameterizedAssignment> | ref<ValueAssignment> |
-             ref<TypeAssignment> | ref<ObjectClassAssignment>> {};
+  struct Assignment : rule<ref<ParameterizedAssignment> | ref<ValueAssignment> |
+                           ref<TypeAssignment> | ref<ObjectClassAssignment>> {};
 
-  struct Symbol
-      : rule<create<ast::Symbol>(assign<&ast::Symbol::name>(ref<ID>) +
-                                  option(lit<"{"> + lit<"}">))> {};
+  struct Symbol : rule<create<ast::Symbol>(assign<&ast::Symbol::name>(ref<ID>) +
+                                           option(lit<"{"> + lit<"}">))> {};
   struct ImportsFromModule
       : rule<create<ast::ImportsFromModule>(
             append<&ast::ImportsFromModule::symbols>(ref<Symbol>) +
@@ -675,31 +648,30 @@ struct Asn : cursiv::GrammarSpec {
             kw<"FROM"> +
             assign<&ast::ImportsFromModule::moduleName>(ref<ID>))> {};
 
-
-  static constexpr auto exports_clause =
-      option(flag<&ast::Module::hasExports>(kw<"EXPORTS">) +
-             (flag<&ast::Module::exportsAll>(kw<"ALL">) |
-              option(append<&ast::Module::exports_>(ref<Symbol>) +
-                     many(lit<","> +
-                          append<&ast::Module::exports_>(ref<Symbol>)))) +
-             lit<";">);
-  static constexpr auto imports_clause =
-      option(kw<"IMPORTS"> +
-             option(append<&ast::Module::imports>(ref<ImportsFromModule>) +
-                    many(append<&ast::Module::imports>(
-                        ref<ImportsFromModule>))) +
-             lit<";">);
+  static constexpr auto exports_clause = option(
+      flag<&ast::Module::hasExports>(kw<"EXPORTS">) +
+      (flag<&ast::Module::exportsAll>(kw<"ALL">) |
+       option(append<&ast::Module::exports_>(ref<Symbol>) +
+              many(lit<","> + append<&ast::Module::exports_>(ref<Symbol>)))) +
+      lit<";">);
+  static constexpr auto imports_clause = option(
+      kw<"IMPORTS"> +
+      option(append<&ast::Module::imports>(ref<ImportsFromModule>) +
+             many(append<&ast::Module::imports>(ref<ImportsFromModule>))) +
+      lit<";">);
 
   // The module header's `{ iso(1) member-body(2) }` object identifier is
   // parsed and discarded: it names the module, not its content.
   struct Module
       : rule<create<ast::Module>(
             assign<&ast::Module::name>(ref<ID>) +
-            option(lit<"{"> + many(ref<ID> + lit<"("> + ref<NUMBER> + lit<")">) +
+            option(lit<"{"> +
+                   many(ref<ID> + lit<"("> + ref<NUMBER> + lit<")">) +
                    lit<"}">) +
             kw<"DEFINITIONS"> +
             option(assign<&ast::Module::tagDefault>(
-                as<ast::TagMode::explicit_>(kw<"EXPLICIT"> + kw<"TAGS">) | as<ast::TagMode::implicit_>(kw<"IMPLICIT"> + kw<"TAGS">) |
+                as<ast::TagMode::explicit_>(kw<"EXPLICIT"> + kw<"TAGS">) |
+                as<ast::TagMode::implicit_>(kw<"IMPLICIT"> + kw<"TAGS">) |
                 as<ast::TagMode::automatic_>(kw<"AUTOMATIC"> + kw<"TAGS">))) +
             option(flag<&ast::Module::extensibilityImplied>(
                 kw<"EXTENSIBILITY"> + kw<"IMPLIED">)) +
@@ -707,9 +679,8 @@ struct Asn : cursiv::GrammarSpec {
             many(append<&ast::Module::assignments>(ref<Assignment>)) +
             kw<"END">)> {};
 
-  struct Modules
-      : rule<create<ast::Modules>(
-            some(append<&ast::Modules::modules>(ref<Module>)))> {};
+  struct Modules : rule<create<ast::Modules>(
+                       some(append<&ast::Modules::modules>(ref<Module>)))> {};
 
   using entry = Modules;
   using ignored = WS;

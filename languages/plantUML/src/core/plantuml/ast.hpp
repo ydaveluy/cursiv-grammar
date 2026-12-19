@@ -25,11 +25,11 @@ struct ClassDecl : cursiv::Extends<Element> {
   boolean is_interface;
   string_view name;
   string_view stereotype;  // empty when absent
-  string_view kind;       // abstract/interface use their flags above
+  string_view kind;        // abstract/interface use their flags above
   string_view displayName;
   vector<string_view> extends;
   vector<string_view> implements;
-  BodyBlock* body;         // nullptr when absent
+  BodyBlock* body;  // nullptr when absent
 };
 
 struct EnumDecl : cursiv::Extends<Element> {
@@ -43,8 +43,8 @@ struct EnumDecl : cursiv::Extends<Element> {
 // (`Object : equals()`) -- op and right stay empty in that reading.
 struct Association : cursiv::Extends<Element> {
   string_view left;
-  string_view left_detail;   // quoted multiplicity/role, empty when absent
-  string_view op;            // the arrow's symbols, empty in the name-only form
+  string_view left_detail;  // quoted multiplicity/role, empty when absent
+  string_view op;           // the arrow's symbols, empty in the name-only form
   string_view right;
   string_view right_detail;  // quoted multiplicity/role, empty when absent
   string_view name;          // text after ':', empty when absent
@@ -66,7 +66,8 @@ struct NoteDecl : cursiv::Extends<Element> {
   string_view name;
   boolean onLink;
   string_view color;
-  string_view text;  // multiline form retains its newline and end-note delimiter
+  string_view
+      text;  // multiline form retains its newline and end-note delimiter
 };
 
 struct ContainerDecl : cursiv::Extends<Element> {

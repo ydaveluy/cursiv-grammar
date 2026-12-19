@@ -24,11 +24,14 @@ bool identifierIs(std::string_view source, std::string_view name) {
     const bool braced = source.substr(offset).starts_with("{");
     if (braced) ++offset;
     const auto end = braced ? source.find('}', offset) : offset + 4;
-    if (end == source.npos || end > source.size() || end == offset) return false;
+    if (end == source.npos || end > source.size() || end == offset)
+      return false;
     unsigned value = 0;
-    const auto parsed = std::from_chars(source.data() + offset, source.data() + end, value, 16);
+    const auto parsed =
+        std::from_chars(source.data() + offset, source.data() + end, value, 16);
     if (parsed.ec != std::errc{} || parsed.ptr != source.data() + end ||
-        value != static_cast<unsigned char>(expected)) return false;
+        value != static_cast<unsigned char>(expected))
+      return false;
     offset = end + (braced ? 1 : 0);
   }
   return offset == source.size();
@@ -39,12 +42,14 @@ bool identifierIs(std::string_view source, std::string_view name) {
 // leaving the public AST's raw source views unchanged.
 bool hardKeyword(std::string_view name) {
   static constexpr std::string_view words[] = {
-      "break", "case", "catch", "class", "const", "continue", "debugger",
-      "default", "delete", "do", "else", "enum", "export", "extends",
-      "false", "finally", "for", "function", "if", "import", "in",
-      "instanceof", "new", "null", "return", "super", "switch", "this",
-      "throw", "true", "try", "typeof", "var", "void", "while", "with"};
-  for (const auto word : words) if (identifierIs(name, word)) return true;
+      "break",    "case",    "catch",  "class",      "const", "continue",
+      "debugger", "default", "delete", "do",         "else",  "enum",
+      "export",   "extends", "false",  "finally",    "for",   "function",
+      "if",       "import",  "in",     "instanceof", "new",   "null",
+      "return",   "super",   "switch", "this",       "throw", "true",
+      "try",      "typeof",  "var",    "void",       "while", "with"};
+  for (const auto word : words)
+    if (identifierIs(name, word)) return true;
   return false;
 }
 void checkHardName(const cursiv::AstNode& node, std::string_view name,
@@ -70,22 +75,30 @@ bool propertyName(const ast::Ident& node) {
 
 // The same nearest-function/body boundaries as resource-name checks. These
 // callers own statement/binding names, never computed keys or export names.
-struct NameContext { bool generator = false; bool await = false; };
+struct NameContext {
+  bool generator = false;
+  bool await = false;
+};
 NameContext nameContext(const cursiv::AstNode& node) {
   for (const auto* parent = node.parent; parent; parent = parent->parent) {
     if (const auto* function = cursiv::ast_cast<ast::FunctionDecl>(parent))
       return {function->isGenerator, function->isAsync};
     if (const auto* function = cursiv::ast_cast<ast::FunctionExpr>(parent)) {
       const auto* property = cursiv::ast_cast<ast::Prop>(function->parent);
-      return {function->isGenerator || (property && property->isMethod && property->isGenerator),
-              function->isAsync || (property && property->isMethod && property->isAsync)};
+      return {function->isGenerator ||
+                  (property && property->isMethod && property->isGenerator),
+              function->isAsync ||
+                  (property && property->isMethod && property->isAsync)};
     }
     if (const auto* arrow = cursiv::ast_cast<ast::ArrowFunctionExpr>(parent))
       return {false, arrow->isAsync};
-    if (const auto* member = cursiv::ast_cast<ast::ClassMember>(parent); member && member->body) {
-      const bool staticBlock = member->isStatic() && !member->key && !member->isMethod &&
-                               !member->isGetter && !member->isSetter;
-      return {!staticBlock && member->isGenerator, staticBlock || member->isAsync};
+    if (const auto* member = cursiv::ast_cast<ast::ClassMember>(parent);
+        member && member->body) {
+      const bool staticBlock = member->isStatic() && !member->key &&
+                               !member->isMethod && !member->isGetter &&
+                               !member->isSetter;
+      return {!staticBlock && member->isGenerator,
+              staticBlock || member->isAsync};
     }
   }
   return {};
@@ -96,7 +109,9 @@ void checkContextName(const cursiv::AstNode& node, std::string_view name,
   const auto context = nameContext(node);
   if ((context.generator && identifierIs(name, "yield")) ||
       (context.await && identifierIs(name, "await")))
-    accept.error(node, "This binding or label name is reserved in the enclosing function context.",
+    accept.error(node,
+                 "This binding or label name is reserved in the enclosing "
+                 "function context.",
                  "typescript.contextual-name");
 }
 
@@ -133,8 +148,10 @@ void checkMembers(const Members& members, cursiv::ValidationAcceptor& accept) {
     const auto begin = cst[previous->cstNodeId].end;
     const auto end = cst[current->cstNodeId].begin;
     if (begin <= end && !memberSeparator(cst.text().substr(begin, end - begin)))
-      accept.error(*current, "Expected ';', ',' or a line break between type members.",
-                   "typescript.type-member-separator")
+      accept
+          .error(*current,
+                 "Expected ';', ',' or a line break between type members.",
+                 "typescript.type-member-separator")
           .template property<&ast::TypeMember::key>();
   }
 }
@@ -146,7 +163,8 @@ void TypeScriptValidator::checkObjectMembers(
 }
 
 void TypeScriptValidator::checkInterfaceMembers(
-    const ast::InterfaceDecl& interface, cursiv::ValidationAcceptor& accept) const {
+    const ast::InterfaceDecl& interface,
+    cursiv::ValidationAcceptor& accept) const {
   checkMembers(interface.members, accept);
 }
 
@@ -159,40 +177,65 @@ void TypeScriptValidator::checkIdentifierNames(
     // including an escaped spelling; it is not an ordinary binding name.
     const auto* parameter = cursiv::ast_cast<ast::Param>(node.parent);
     if (parameter && parameter->pattern == identifier &&
-        identifierIs(identifier->name, "this")) return;
+        identifierIs(identifier->name, "this"))
+      return;
     name = identifier->name;
-  } else if (const auto* n = cursiv::ast_cast<ast::FunctionDecl>(&node)) name = n->name;
-  else if (const auto* n = cursiv::ast_cast<ast::FunctionExpr>(&node)) name = n->name;
-  else if (const auto* n = cursiv::ast_cast<ast::ClassDecl>(&node)) name = n->name;
-  else if (const auto* n = cursiv::ast_cast<ast::ClassExpr>(&node)) name = n->name;
-  else if (const auto* n = cursiv::ast_cast<ast::InterfaceDecl>(&node)) name = n->name;
-  else if (const auto* n = cursiv::ast_cast<ast::TypeAliasDecl>(&node)) name = n->name;
-  else if (const auto* n = cursiv::ast_cast<ast::EnumDecl>(&node)) name = n->name;
-  else if (const auto* n = cursiv::ast_cast<ast::TypeParam>(&node)) name = n->name;
-  else if (const auto* n = cursiv::ast_cast<ast::MappedType>(&node)) name = n->name;
-  else if (const auto* n = cursiv::ast_cast<ast::ClassMember>(&node); n && n->isIndex) name = n->indexName;
-  else if (const auto* n = cursiv::ast_cast<ast::TypeMember>(&node); n && n->isIndex) name = n->indexName;
-  else if (const auto* n = cursiv::ast_cast<ast::NamespaceDecl>(&node)) name = n->name;
-  else if (const auto* n = cursiv::ast_cast<ast::NamespaceExportDecl>(&node)) name = n->name;
-  else return;
+  } else if (const auto* n = cursiv::ast_cast<ast::FunctionDecl>(&node))
+    name = n->name;
+  else if (const auto* n = cursiv::ast_cast<ast::FunctionExpr>(&node))
+    name = n->name;
+  else if (const auto* n = cursiv::ast_cast<ast::ClassDecl>(&node))
+    name = n->name;
+  else if (const auto* n = cursiv::ast_cast<ast::ClassExpr>(&node))
+    name = n->name;
+  else if (const auto* n = cursiv::ast_cast<ast::InterfaceDecl>(&node))
+    name = n->name;
+  else if (const auto* n = cursiv::ast_cast<ast::TypeAliasDecl>(&node))
+    name = n->name;
+  else if (const auto* n = cursiv::ast_cast<ast::EnumDecl>(&node))
+    name = n->name;
+  else if (const auto* n = cursiv::ast_cast<ast::TypeParam>(&node))
+    name = n->name;
+  else if (const auto* n = cursiv::ast_cast<ast::MappedType>(&node))
+    name = n->name;
+  else if (const auto* n = cursiv::ast_cast<ast::ClassMember>(&node);
+           n && n->isIndex)
+    name = n->indexName;
+  else if (const auto* n = cursiv::ast_cast<ast::TypeMember>(&node);
+           n && n->isIndex)
+    name = n->indexName;
+  else if (const auto* n = cursiv::ast_cast<ast::NamespaceDecl>(&node))
+    name = n->name;
+  else if (const auto* n = cursiv::ast_cast<ast::NamespaceExportDecl>(&node))
+    name = n->name;
+  else
+    return;
   // TypeRef/TypeQuery and exported/property names deliberately do not pass
   // here: native type references use allowReservedWords=true.
   checkHardName(node, name, accept);
 }
 
-void TypeScriptValidator::checkLabel(const ast::LabeledStmt& node, cursiv::ValidationAcceptor& accept) const {
+void TypeScriptValidator::checkLabel(const ast::LabeledStmt& node,
+                                     cursiv::ValidationAcceptor& accept) const {
   checkContextName(node, node.label, accept);
 }
-void TypeScriptValidator::checkBreak(const ast::BreakStmt& node, cursiv::ValidationAcceptor& accept) const {
+void TypeScriptValidator::checkBreak(const ast::BreakStmt& node,
+                                     cursiv::ValidationAcceptor& accept) const {
   checkContextName(node, node.label, accept);
 }
-void TypeScriptValidator::checkContinue(const ast::ContinueStmt& node, cursiv::ValidationAcceptor& accept) const {
+void TypeScriptValidator::checkContinue(
+    const ast::ContinueStmt& node, cursiv::ValidationAcceptor& accept) const {
   checkContextName(node, node.label, accept);
 }
-void TypeScriptValidator::checkImportBinding(const ast::ImportSpecifier& node, cursiv::ValidationAcceptor& accept) const {
-  checkContextName(node, node.local.empty() ? node.imported : node.local, accept);
+void TypeScriptValidator::checkImportBinding(
+    const ast::ImportSpecifier& node,
+    cursiv::ValidationAcceptor& accept) const {
+  checkContextName(node, node.local.empty() ? node.imported : node.local,
+                   accept);
 }
-void TypeScriptValidator::checkImportEquals(const ast::ImportEqualsDecl& node, cursiv::ValidationAcceptor& accept) const {
+void TypeScriptValidator::checkImportEquals(
+    const ast::ImportEqualsDecl& node,
+    cursiv::ValidationAcceptor& accept) const {
   checkContextName(node, node.name, accept);
 }
 
@@ -203,11 +246,14 @@ void TypeScriptValidator::checkResources(
     accept.error(declaration, message, code).property<&ast::VarDecl::kind>();
   };
   // These are checker diagnostics in TypeScript, not parser restrictions.
-  if (declaration.isDeclare || cursiv::ast_cast<ast::ExportStmt>(declaration.parent)) {
-    report("A resource declaration cannot have a declare or export modifier.", "typescript.using.modifier");
+  if (declaration.isDeclare ||
+      cursiv::ast_cast<ast::ExportStmt>(declaration.parent)) {
+    report("A resource declaration cannot have a declare or export modifier.",
+           "typescript.using.modifier");
     return;
   }
-  bool ambient = false, contextFound = false, asyncContext = false, staticBlock = false;
+  bool ambient = false, contextFound = false, asyncContext = false,
+       staticBlock = false;
   bool generatorContext = false;
   const ast::Program* program = nullptr;
   for (const auto* node = declaration.parent; node; node = node->parent) {
@@ -218,52 +264,67 @@ void TypeScriptValidator::checkResources(
     if (const auto* fn = cursiv::ast_cast<ast::FunctionDecl>(node)) {
       ambient |= fn->isDeclare;
       if (!contextFound) {
-        contextFound = true; asyncContext = fn->isAsync; generatorContext = fn->isGenerator;
+        contextFound = true;
+        asyncContext = fn->isAsync;
+        generatorContext = fn->isGenerator;
       }
     }
-    if (const auto* fn = cursiv::ast_cast<ast::FunctionExpr>(node); fn && !contextFound) {
+    if (const auto* fn = cursiv::ast_cast<ast::FunctionExpr>(node);
+        fn && !contextFound) {
       contextFound = true;
       const auto* property = cursiv::ast_cast<ast::Prop>(fn->parent);
-      asyncContext = fn->isAsync || (property && property->isMethod && property->isAsync);
-      generatorContext = fn->isGenerator || (property && property->isMethod && property->isGenerator);
+      asyncContext =
+          fn->isAsync || (property && property->isMethod && property->isAsync);
+      generatorContext = fn->isGenerator || (property && property->isMethod &&
+                                             property->isGenerator);
     }
-    if (const auto* fn = cursiv::ast_cast<ast::ArrowFunctionExpr>(node); fn && !contextFound) {
-      contextFound = true; asyncContext = fn->isAsync;
+    if (const auto* fn = cursiv::ast_cast<ast::ArrowFunctionExpr>(node);
+        fn && !contextFound) {
+      contextFound = true;
+      asyncContext = fn->isAsync;
     }
     if (const auto* member = cursiv::ast_cast<ast::ClassMember>(node)) {
       ambient |= member->isDeclare();
       if (!contextFound && member->body) {
         contextFound = true;
         staticBlock = member->isStatic() && !member->key && !member->isMethod &&
-            !member->isGetter && !member->isSetter;
+                      !member->isGetter && !member->isSetter;
         asyncContext = !staticBlock && member->isAsync;
         generatorContext = !staticBlock && member->isGenerator;
       }
     }
-    if (const auto* cls = cursiv::ast_cast<ast::ClassDecl>(node)) ambient |= cls->isDeclare;
+    if (const auto* cls = cursiv::ast_cast<ast::ClassDecl>(node))
+      ambient |= cls->isDeclare;
     if (const auto* root = cursiv::ast_cast<ast::Program>(node)) program = root;
   }
   if (ambient) {
-    report("Resource declarations are not allowed in ambient contexts.", "typescript.using.ambient");
+    report("Resource declarations are not allowed in ambient contexts.",
+           "typescript.using.ambient");
     return;
   }
   if (declaration.declarations.empty()) {
-    report("Variable declaration list cannot be empty.", "typescript.using.empty");
+    report("Variable declaration list cannot be empty.",
+           "typescript.using.empty");
     return;
   }
   if (!contextFound && program) {
     const auto& document = accept.document();
     asyncContext = _module.get(document.id, [&] {
-      return std::ranges::any_of(program->body, [](const auto* statement) {
-               const auto* alias = cursiv::ast_cast<ast::ImportEqualsDecl>(statement);
-               return cursiv::ast_cast<ast::ImportStmt>(statement) ||
-                      cursiv::ast_cast<ast::ExportStmt>(statement) ||
-                      (alias && !alias->source.empty());
-             }) ||
-             std::ranges::any_of(document.parseResult.nodes(), [](const auto* node) {
-               const auto* meta = cursiv::ast_cast<ast::MetaProperty>(node);
-               return meta && meta->meta == "import" && meta->property == "meta";
-             });
+      return std::ranges::any_of(
+                 program->body,
+                 [](const auto* statement) {
+                   const auto* alias =
+                       cursiv::ast_cast<ast::ImportEqualsDecl>(statement);
+                   return cursiv::ast_cast<ast::ImportStmt>(statement) ||
+                          cursiv::ast_cast<ast::ExportStmt>(statement) ||
+                          (alias && !alias->source.empty());
+                 }) ||
+             std::ranges::any_of(
+                 document.parseResult.nodes(), [](const auto* node) {
+                   const auto* meta = cursiv::ast_cast<ast::MetaProperty>(node);
+                   return meta && meta->meta == "import" &&
+                          meta->property == "meta";
+                 });
     });
   }
   const auto* forOf = cursiv::ast_cast<ast::ForOfStmt>(declaration.parent);
@@ -272,70 +333,93 @@ void TypeScriptValidator::checkResources(
   const bool ofHeader = forOf && forOf->leftDecl == &declaration;
   const bool inHeader = forIn && forIn->leftDecl == &declaration;
   const bool classicHeader = forClassic && forClassic->initDecl == &declaration;
-  if (inHeader) report("A for-in initializer cannot be a resource declaration.", "typescript.using.for-in");
+  if (inHeader)
+    report("A for-in initializer cannot be a resource declaration.",
+           "typescript.using.for-in");
   if (ofHeader && declaration.declarations.size() != 1)
-    report("A for-of header must declare exactly one variable.", "typescript.using.for-of-count");
+    report("A for-of header must declare exactly one variable.",
+           "typescript.using.for-of-count");
   if (declaration.hasTrailingComma)
-    report("Trailing comma not allowed in a resource declaration list.", "typescript.using.trailing-comma");
+    report("Trailing comma not allowed in a resource declaration list.",
+           "typescript.using.trailing-comma");
   for (const auto* binding : declaration.declarations) {
     if (!binding) continue;
-    if (cursiv::ast_cast<ast::ArrayLit>(binding->id) || cursiv::ast_cast<ast::ObjectLit>(binding->id)) {
-      accept.error(*binding, "Resource declarations may not have binding patterns.", "typescript.using.binding-pattern")
+    if (cursiv::ast_cast<ast::ArrayLit>(binding->id) ||
+        cursiv::ast_cast<ast::ObjectLit>(binding->id)) {
+      accept
+          .error(*binding,
+                 "Resource declarations may not have binding patterns.",
+                 "typescript.using.binding-pattern")
           .property<&ast::Declarator::id>();
       continue;
     }
     if (!ofHeader && !inHeader && !binding->init)
-      accept.error(*binding, "Resource declarations must be initialized.", "typescript.using.initializer")
+      accept
+          .error(*binding, "Resource declarations must be initialized.",
+                 "typescript.using.initializer")
           .property<&ast::Declarator::id>();
     if (ofHeader && binding->init)
-      accept.error(*binding, "A for-of declaration cannot have an initializer.", "typescript.using.for-of-initializer")
+      accept
+          .error(*binding, "A for-of declaration cannot have an initializer.",
+                 "typescript.using.for-of-initializer")
           .property<&ast::Declarator::init>();
     if (ofHeader && binding->typeAnnotation)
-      accept.error(*binding, "A for-of declaration cannot have a type annotation.", "typescript.using.for-of-type")
+      accept
+          .error(*binding,
+                 "A for-of declaration cannot have a type annotation.",
+                 "typescript.using.for-of-type")
           .property<&ast::Declarator::typeAnnotation>();
     if (binding->definite && (binding->init || !binding->typeAnnotation))
-      accept.error(*binding, "Invalid definite assignment assertion on a resource declaration.", "typescript.using.definite")
+      accept
+          .error(*binding,
+                 "Invalid definite assignment assertion on a resource "
+                 "declaration.",
+                 "typescript.using.definite")
           .property<&ast::Declarator::definite>();
-    if (const auto* name = cursiv::ast_cast<ast::Ident>(binding->id); name &&
+    if (const auto* name = cursiv::ast_cast<ast::Ident>(binding->id);
+        name &&
         (identifierIs(name->name, "let") ||
          (identifierIs(name->name, "await") && (asyncContext || staticBlock)) ||
          (identifierIs(name->name, "yield") && generatorContext)))
-      accept.error(*binding, "Reserved resource binding name in this context.", "typescript.using.binding-name")
+      accept
+          .error(*binding, "Reserved resource binding name in this context.",
+                 "typescript.using.binding-name")
           .property<&ast::Declarator::id>();
   }
   if (!ofHeader && !inHeader && !classicHeader) {
     const cursiv::AstNode* statement = &declaration;
-    while (cursiv::ast_cast<ast::LabeledStmt>(statement->parent)) statement = statement->parent;
+    while (cursiv::ast_cast<ast::LabeledStmt>(statement->parent))
+      statement = statement->parent;
     const auto* parent = statement->parent;
-    if (cursiv::ast_cast<ast::IfStmt>(parent) || cursiv::ast_cast<ast::WhileStmt>(parent) ||
-        cursiv::ast_cast<ast::DoWhileStmt>(parent) || cursiv::ast_cast<ast::ForStmt>(parent) ||
-        cursiv::ast_cast<ast::ForOfStmt>(parent) || cursiv::ast_cast<ast::ForInStmt>(parent) ||
+    if (cursiv::ast_cast<ast::IfStmt>(parent) ||
+        cursiv::ast_cast<ast::WhileStmt>(parent) ||
+        cursiv::ast_cast<ast::DoWhileStmt>(parent) ||
+        cursiv::ast_cast<ast::ForStmt>(parent) ||
+        cursiv::ast_cast<ast::ForOfStmt>(parent) ||
+        cursiv::ast_cast<ast::ForInStmt>(parent) ||
         cursiv::ast_cast<ast::WithStmt>(parent))
-      report("A resource statement must be inside a block here.", "typescript.using.block");
+      report("A resource statement must be inside a block here.",
+             "typescript.using.block");
   }
   if (!declaration.isAwaitUsing) return;
-  if (staticBlock) report("await using is not allowed in a class static block.", "typescript.using.await-static");
+  if (staticBlock)
+    report("await using is not allowed in a class static block.",
+           "typescript.using.await-static");
   else if (!asyncContext)
-    report("await using requires an async function or top-level module context.", "typescript.using.await-context");
+    report(
+        "await using requires an async function or top-level module context.",
+        "typescript.using.await-context");
 }
 
 void register_validation_checks(TypeScriptCoreServices& services) {
   using V = TypeScriptValidator;
   services.validator = std::make_unique<const V>(services);
-  services.validationRegistry->registerChecks({
-      cursiv::ValidationRegistry::makeValidationCheck<&V::checkIdentifierNames>(
-          *services.validator),
-      cursiv::ValidationRegistry::makeValidationCheck<&V::checkObjectMembers>(
-          *services.validator),
-      cursiv::ValidationRegistry::makeValidationCheck<&V::checkInterfaceMembers>(
-          *services.validator),
-      cursiv::ValidationRegistry::makeValidationCheck<&V::checkResources>(
-          *services.validator),
-      cursiv::ValidationRegistry::makeValidationCheck<&V::checkLabel>(*services.validator),
-      cursiv::ValidationRegistry::makeValidationCheck<&V::checkBreak>(*services.validator),
-      cursiv::ValidationRegistry::makeValidationCheck<&V::checkContinue>(*services.validator),
-      cursiv::ValidationRegistry::makeValidationCheck<&V::checkImportBinding>(*services.validator),
-      cursiv::ValidationRegistry::makeValidationCheck<&V::checkImportEquals>(*services.validator)});
+  services.validationRegistry
+      ->registerChecks<&V::checkIdentifierNames, &V::checkObjectMembers,
+                       &V::checkInterfaceMembers, &V::checkResources,
+                       &V::checkLabel, &V::checkBreak, &V::checkContinue,
+                       &V::checkImportBinding, &V::checkImportEquals>(
+          *services.validator);
 }
 
 }  // namespace typescript

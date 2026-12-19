@@ -9,11 +9,11 @@
 #include <string>
 #include <variant>
 
+#include "clif/CoreServices.hpp"
+#include "clif/ast.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "clif/CoreServices.hpp"
-#include "clif/ast.hpp"
 
 namespace {
 
@@ -50,9 +50,11 @@ int native_forms(const cursiv::Parser& parser) {
   (cl:comment 'group' (R 'a\'b' "n\"m" '\u00e9') (S))
   (T (cl:comment 'term' f)))
 )clif";
-  const auto result = parser.parse(source);
-  if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty())
-    return fail("ISO 2007 spellings, escaping or multi-phrase comment was refused");
+  const auto result = parser.parse(source, cursiv::kNoCancel);
+  if (!result.accepted || result.cst().recovered() ||
+      !result.diagnostics.empty())
+    return fail(
+        "ISO 2007 spellings, escaping or multi-phrase comment was refused");
   bool roles = false, empty_roles = false, grouped = false, term = false,
        string = false, name = false, unicode = false;
   for (const auto* node : result.nodes()) {
@@ -74,10 +76,12 @@ int native_forms(const cursiv::Parser& parser) {
     if (const auto* n = cursiv::ast_cast<ast::NameTerm>(node))
       name |= n->value == "n\"m";
   }
-  if (!roles || !empty_roles || !grouped || !term || !string || !name || !unicode)
+  if (!roles || !empty_roles || !grouped || !term || !string || !name ||
+      !unicode)
     return fail("ISO 2007 role set, comment or escaped text lost its payload");
-  for (const char* invalid : {"(P and)", "(P cl:module)", "(= a =)", "(P 'bad\\q')"}) {
-    const auto bad = parser.parse(invalid);
+  for (const char* invalid :
+       {"(P and)", "(P cl:module)", "(= a =)", "(P 'bad\\q')"}) {
+    const auto bad = parser.parse(invalid, cursiv::kNoCancel);
     if (bad.accepted && !bad.cst().recovered() && bad.diagnostics.empty())
       return fail("reserved name or unsupported string escape was accepted");
   }
@@ -87,16 +91,16 @@ int native_forms(const cursiv::Parser& parser) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      clif::ClifCoreServices, clif::ClifSharedCoreServices,
-      clif::install_core_module>();
+  const auto language = cursiv::createLanguage<clif::ClifCoreServices,
+                                               clif::ClifSharedCoreServices,
+                                               clif::install_core_module>();
   const cursiv::Parser& parser = *language.language.parser;
   if (native_forms(parser)) return 1;
 
   // module.clif: colore's own sample, wrapped in one named text.
   {
     const std::string text = read(CURSIV_MODULE_SAMPLE);
-    const cursiv::ParseResult result = parser.parse(text);
+    const cursiv::ParseResult result = parser.parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) return fail("module.clif does not parse");
     if (!result.diagnostics.empty())
       return fail("module.clif carries a diagnostic");
@@ -120,7 +124,7 @@ int main() {
   // logic.clif: this port's own corpus, one of each remaining construct.
   {
     const std::string text = read(CURSIV_LOGIC_SAMPLE);
-    const cursiv::ParseResult result = parser.parse(text);
+    const cursiv::ParseResult result = parser.parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) return fail("logic.clif does not parse");
     if (!result.diagnostics.empty())
       return fail("logic.clif carries a diagnostic");
@@ -129,11 +133,13 @@ int main() {
     if (doc->items.size() != 3) return fail("logic.clif: wrong item count");
 
     const auto* module = std::get_if<ast::Phrase*>(&doc->items[0]);
-    const auto* geometry = module != nullptr ? as<ast::Module>(*module) : nullptr;
+    const auto* geometry =
+        module != nullptr ? as<ast::Module>(*module) : nullptr;
     if (geometry == nullptr || geometry->name == nullptr ||
         name_of(geometry->name) != "geometry")
       return fail("logic.clif: the module name did not read back");
-    if (geometry->excludes.size() != 4) return fail("logic.clif: wrong excludes count");
+    if (geometry->excludes.size() != 4)
+      return fail("logic.clif: wrong excludes count");
     if (as<ast::NumeralTerm>(geometry->excludes[2]) == nullptr ||
         as<ast::NumeralTerm>(geometry->excludes[2])->value != "7")
       return fail("logic.clif: the numeral exclude did not read back");

@@ -4,11 +4,11 @@
 #include "upnp/ast.hpp"
 namespace upnp {
 class UpnpValidator final : public cursiv::DefaultCoreService {
-public:
+ public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkComparison(const ast::Comparison &,
-                       cursiv::ValidationAcceptor &) const;
+  void checkComparison(const ast::Comparison&,
+                       cursiv::ValidationAcceptor&) const;
 };
 struct UpnpCoreServices;
-void register_validation_checks(UpnpCoreServices &services);
-} // namespace upnp
+void register_validation_checks(UpnpCoreServices& services);
+}  // namespace upnp

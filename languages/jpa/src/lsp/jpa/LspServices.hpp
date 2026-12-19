@@ -8,8 +8,7 @@
 
 namespace jpa {
 
-struct JpaSharedServices : JpaSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct JpaSharedServices : JpaSharedCoreServices, cursiv::SharedLspServices {};
 
 struct JpaServices final
     : cursiv::LspServicesFor<JpaCoreServices, JpaSharedServices> {

@@ -9,8 +9,10 @@ namespace haskell {
 class HaskellValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkDo(const ast::DoExpr& node, cursiv::ValidationAcceptor& accept) const;
-  void checkRec(const ast::DoStmt& node, cursiv::ValidationAcceptor& accept) const;
+  void checkDo(const ast::DoExpr& node,
+               cursiv::ValidationAcceptor& accept) const;
+  void checkRec(const ast::DoStmt& node,
+                cursiv::ValidationAcceptor& accept) const;
 };
 
 struct HaskellCoreServices;

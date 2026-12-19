@@ -2,8 +2,8 @@
 
 #include <memory>
 
-#include "cursiv/validation/ValidationRegistry.hpp"
 #include "apex/CoreServices.hpp"
+#include "cursiv/validation/ValidationRegistry.hpp"
 
 namespace apex {
 

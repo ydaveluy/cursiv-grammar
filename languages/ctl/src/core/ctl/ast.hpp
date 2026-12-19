@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+
 #include "cursiv/syntax-tree/AstNode.hpp"
 
 namespace ctl::ast {
@@ -9,11 +10,23 @@ struct Proposition : cursiv::Extends<cursiv::AstNode> {};
 struct Missing : cursiv::Extends<Proposition> {};
 struct Top : cursiv::Extends<Proposition> {};
 struct Bottom : cursiv::Extends<Proposition> {};
-struct AtomicProp : cursiv::Extends<Proposition> { string_view name; bool quoted; };
-struct Grouped : cursiv::Extends<Proposition> { Proposition* inner; };
-struct Not : cursiv::Extends<Proposition> { Proposition* operand; };
+struct AtomicProp : cursiv::Extends<Proposition> {
+  string_view name;
+  bool quoted;
+};
+struct Grouped : cursiv::Extends<Proposition> {
+  Proposition* inner;
+};
+struct Not : cursiv::Extends<Proposition> {
+  Proposition* operand;
+};
 
-enum class BinaryOp : std::uint8_t { conjunction, disjunction, implication, biconditional };
+enum class BinaryOp : std::uint8_t {
+  conjunction,
+  disjunction,
+  implication,
+  biconditional
+};
 struct BinaryProp : cursiv::Extends<Proposition> {
   Proposition* left;
   BinaryOp op;

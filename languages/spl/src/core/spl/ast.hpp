@@ -8,7 +8,14 @@
 
 namespace spl::ast {
 
-enum class ArithOp : std::uint8_t { power, multiply, modulo, divide, add, subtract };
+enum class ArithOp : std::uint8_t {
+  power,
+  multiply,
+  modulo,
+  divide,
+  add,
+  subtract
+};
 enum class CompareOp : std::uint8_t { eq, ne, gt, lt, ge, le };
 enum class BoolOp : std::uint8_t { and_, or_, xor_ };
 

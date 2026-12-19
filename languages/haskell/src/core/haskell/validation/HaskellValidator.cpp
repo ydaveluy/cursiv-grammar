@@ -19,8 +19,10 @@ std::size_t lineStart(std::string_view text, std::size_t offset) {
 std::size_t column(std::string_view prefix) {
   std::size_t result = 0;
   for (const unsigned char ch : prefix) {
-    if (ch == '\t') result += 8 - result % 8;
-    else if ((ch & 0xc0) != 0x80) ++result;
+    if (ch == '\t')
+      result += 8 - result % 8;
+    else if ((ch & 0xc0) != 0x80)
+      ++result;
   }
   return result;
 }
@@ -48,9 +50,12 @@ void checkInlineLayout(const cursiv::AstNode& block, const auto& statements,
       if (column(text.substr(line, at.begin - line)) != indent) {
         const auto separator = cursiv::findLeafBeforeOffset(cst, at.begin);
         if (!separator || separator.begin < previous.end ||
-            text.substr(separator.begin, separator.end - separator.begin) != ";")
-          accept.error(*statements[i], "Align this statement with the first statement of the do block.",
-                       "haskell.do-layout");
+            text.substr(separator.begin, separator.end - separator.begin) !=
+                ";")
+          accept.error(
+              *statements[i],
+              "Align this statement with the first statement of the do block.",
+              "haskell.do-layout");
       }
     }
     previous = at;
@@ -60,21 +65,20 @@ void checkInlineLayout(const cursiv::AstNode& block, const auto& statements,
 }  // namespace
 
 void HaskellValidator::checkDo(const ast::DoExpr& node,
-                              cursiv::ValidationAcceptor& accept) const {
+                               cursiv::ValidationAcceptor& accept) const {
   checkInlineLayout(node, node.stmts, accept);
 }
 
 void HaskellValidator::checkRec(const ast::DoStmt& node,
-                               cursiv::ValidationAcceptor& accept) const {
+                                cursiv::ValidationAcceptor& accept) const {
   checkInlineLayout(node, node.recStmts, accept);
 }
 
 void register_validation_checks(HaskellCoreServices& services) {
   using V = HaskellValidator;
   services.validator = std::make_unique<const V>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkDo>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkRec>(*services.validator)});
+  services.validationRegistry->registerChecks<&V::checkDo, &V::checkRec>(
+      *services.validator);
 }
 
 }  // namespace haskell

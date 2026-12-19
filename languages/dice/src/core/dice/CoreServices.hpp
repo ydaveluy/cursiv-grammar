@@ -15,16 +15,15 @@ namespace dice {
 
 struct DiceSharedCoreServices : virtual cursiv::SharedCoreServices {};
 
-struct DiceCoreServices
-    : cursiv::CoreServicesFor<DiceSharedCoreServices> {
+struct DiceCoreServices : cursiv::CoreServicesFor<DiceSharedCoreServices> {
   std::unique_ptr<const DiceValidator> validator;
 
   using CoreServicesFor::CoreServicesFor;
 
   // Lists the services after the default ones, so that a missing required
   // service is reported by name. Add a line for each service you add.
-  void visitServices(
-      cursiv::FunctionRef<void(const cursiv::ServiceSlot&)> yield) const override {
+  void visitServices(cursiv::FunctionRef<void(const cursiv::ServiceSlot&)>
+                         yield) const override {
     cursiv::CoreServices::visitServices(yield);
     yield({"validator", true, validator != nullptr});
   }

@@ -1,10 +1,11 @@
 #include "stl/validation/StlValidator.hpp"
+
 #include "cursiv/validation/ValidationRegistry.hpp"
 #include "stl/Coordinates.hpp"
 #include "stl/CoreServices.hpp"
 namespace stl {
-void StlValidator::checkDocument(const ast::Document &doc,
-                                 cursiv::ValidationAcceptor &accept) const {
+void StlValidator::checkDocument(const ast::Document& doc,
+                                 cursiv::ValidationAcceptor& accept) const {
   if (doc.binary) {
     if (doc.header.size() != 80 || doc.countBytes.size() != 4) {
       accept.error(doc,
@@ -14,8 +15,7 @@ void StlValidator::checkDocument(const ast::Document &doc,
       return;
     }
     std::uint64_t facets = 0;
-    for (const auto *solid : doc.solids)
-      facets += solid->facets.size();
+    for (const auto* solid : doc.solids) facets += solid->facets.size();
     if (facets != little_u32(doc.countBytes) || !doc.trailing.empty())
       accept
           .error(doc,
@@ -25,14 +25,14 @@ void StlValidator::checkDocument(const ast::Document &doc,
   } else if (doc.solids.empty())
     accept.error(doc, "An ASCII STL needs a solid.", "stl.empty");
 }
-void StlValidator::checkSolid(const ast::Solid &solid,
-                              cursiv::ValidationAcceptor &accept) const {
-  const auto *doc = cursiv::ast_cast<ast::Document>(solid.parent);
+void StlValidator::checkSolid(const ast::Solid& solid,
+                              cursiv::ValidationAcceptor& accept) const {
+  const auto* doc = cursiv::ast_cast<ast::Document>(solid.parent);
   if (doc && !doc->binary && !solid.hasEnd)
     accept.error(solid, "The solid needs an endsolid marker.", "stl.end");
 }
-void StlValidator::checkFacet(const ast::Facet &facet,
-                              cursiv::ValidationAcceptor &accept) const {
+void StlValidator::checkFacet(const ast::Facet& facet,
+                              cursiv::ValidationAcceptor& accept) const {
   if (!facet.normal)
     accept.error(facet, "A facet needs a normal vector.", "stl.normal");
   if (facet.vertices.size() != 3)
@@ -41,8 +41,8 @@ void StlValidator::checkFacet(const ast::Facet &facet,
                "stl.vertices")
         .property<&ast::Facet::vertices>();
 }
-void StlValidator::checkTriple(const ast::Triple &triple,
-                               cursiv::ValidationAcceptor &accept) const {
+void StlValidator::checkTriple(const ast::Triple& triple,
+                               cursiv::ValidationAcceptor& accept) const {
   if (!coordinate(triple.i, triple.binary))
     accept.error(triple, "Invalid coordinate number.", "stl.number")
         .property<&ast::Triple::i>();
@@ -53,14 +53,11 @@ void StlValidator::checkTriple(const ast::Triple &triple,
     accept.error(triple, "Invalid coordinate number.", "stl.number")
         .property<&ast::Triple::k>();
 }
-void register_validation_checks(StlCoreServices &services) {
+void register_validation_checks(StlCoreServices& services) {
   using V = StlValidator;
   services.validator = std::make_unique<const V>(services);
-  const auto &v = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkDocument>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkSolid>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkFacet>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkTriple>(v)});
+  services.validationRegistry->registerChecks<&V::checkDocument, &V::checkSolid,
+                                              &V::checkFacet, &V::checkTriple>(
+      *services.validator);
 }
-} // namespace stl
+}  // namespace stl

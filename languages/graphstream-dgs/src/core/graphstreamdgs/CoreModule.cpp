@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "graphstreamdgs/CoreServices.hpp"
-#include "graphstreamdgs/validation/GraphstreamDgsValidator.hpp"
 #include "graphstreamdgs/generated/GraphstreamDgs/Module.hpp"
+#include "graphstreamdgs/validation/GraphstreamDgsValidator.hpp"
 
 namespace graphstreamdgs {
 

@@ -3,10 +3,10 @@
 #include <string>
 #include <unordered_set>
 
-#include "cursiv/parser/Parser.hpp"
-#include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
+#include "cursiv/parser/Parser.hpp"
+#include "cursiv/syntax-tree/AstReflection.hpp"
 #include "pascal/CoreServices.hpp"
 #include "pascal/ast.hpp"
 namespace native_regressions {
@@ -258,7 +258,7 @@ program demo; procedure p(procedure f); begin f; end; procedure q; begin end; be
   };
   for (const auto& c : cases) {
     const std::string text = c.text;
-    const auto r = parser.parse(text);
+    const auto r = parser.parse(text, cursiv::kNoCancel);
     bool parents = r.value != nullptr;
     std::unordered_set<const cursiv::AstNode*> seen;
     const auto walk = [&](auto&& self, const cursiv::AstNode& n) -> void {
@@ -303,44 +303,50 @@ program demo; procedure p(procedure f); begin f; end; procedure q; begin end; be
     const auto* c = s ? as<ast::CallExpr>(s->value) : nullptr;
     return c && i < c->args.size() ? c->args[i]->value : nullptr;
   };
-  for (const auto* invalid : {"program if; begin end.",
-                              "program p; var BeGiN:integer; begin end.",
-                              "program p; const while=1; begin end."}) {
-    const auto result = parser.parse(invalid);
+  for (const auto* invalid :
+       {"program if; begin end.", "program p; var BeGiN:integer; begin end.",
+        "program p; const while=1; begin end."}) {
+    const auto result = parser.parse(invalid, cursiv::kNoCancel);
     check(!result.accepted || result.cst().recovered() ||
-              !result.diagnostics.empty(), "reserved words cannot be ordinary names");
+              !result.diagnostics.empty(),
+          "reserved words cannot be ordinary names");
   }
   {
     const auto result = parser.parse(
-        "program p; var ifx,&if:integer; begin ifx:=1; &if:=ifx; end.");
+        "program p; var ifx,&if:integer; begin ifx:=1; &if:=ifx; end.",
+        cursiv::kNoCancel);
     const auto* program = as<ast::Program>(result.value);
     const auto* decl = program && !program->block->decls.empty()
-                           ? as<ast::VarDecl>(program->block->decls[0]) : nullptr;
+                           ? as<ast::VarDecl>(program->block->decls[0])
+                           : nullptr;
     check(result.accepted && !result.cst().recovered() &&
               result.diagnostics.empty() && decl && decl->names.size() == 2 &&
               decl->names[0] == "ifx" && decl->names[1] == "if",
           "word boundaries and escaped reserved names retain values");
   }
   {
-    const auto result = parser.parse(
-        "program p; begin writeln(+2 ** 3 ** 2,-2 ** 2); end.");
+    const auto result =
+        parser.parse("program p; begin writeln(+2 ** 3 ** 2,-2 ** 2); end.",
+                     cursiv::kNoCancel);
     const auto* power = as<ast::BinaryExpr>(argument(result));
     const auto* first = power ? as<ast::BinaryExpr>(power->left) : nullptr;
     const auto* positive = first ? as<ast::UnaryExpr>(first->left) : nullptr;
     const auto* negative = as<ast::UnaryExpr>(argument(result, 1));
-    const auto* negativePower = negative ? as<ast::BinaryExpr>(negative->operand) : nullptr;
+    const auto* negativePower =
+        negative ? as<ast::BinaryExpr>(negative->operand) : nullptr;
     check(result.accepted && !result.cst().recovered() && power &&
-              power->op == "**" && first && first->op == "**" &&
-              positive && positive->op == "+" && positive->parent == first &&
-              negative && negative->op == "-" && negativePower &&
+              power->op == "**" && first && first->op == "**" && positive &&
+              positive->op == "+" && positive->parent == first && negative &&
+              negative->op == "-" && negativePower &&
               negativePower->op == "**" && negativePower->parent == negative,
-          "FPC power associates left, unary plus is a factor and minus wraps power");
+          "FPC power associates left, unary plus is a factor and minus wraps "
+          "power");
   }
   {
     const std::string text =
         "program p; begin writeln($FF,%101,&17,18446744073709551615,1.25E+02); "
         "end.";
-    const auto r = parser.parse(text);
+    const auto r = parser.parse(text, cursiv::kNoCancel);
     const char* integers[] = {"$FF", "%101", "&17", "18446744073709551615"};
     for (std::size_t i = 0; i < 4; ++i) {
       const auto* n = as<ast::NumberLit>(argument(r, i));
@@ -353,14 +359,14 @@ program demo; procedure p(procedure f); begin f; end; procedure q; begin end; be
   }
   {
     const std::string text = "program p; begin writeln('A'#13#10#$42'Z'); end.";
-    const auto r = parser.parse(text);
+    const auto r = parser.parse(text, cursiv::kNoCancel);
     const auto* s = as<ast::StringLit>(argument(r));
     check(s && s->spelling == "'A'#13#10#$42'Z'",
           "adjacent quoted segments and character codes are lossless");
   }
   {
     const std::string text = "program p; const n=1+2*3; begin end.";
-    const auto r = parser.parse(text);
+    const auto r = parser.parse(text, cursiv::kNoCancel);
     const auto* p = as<ast::Program>(r.value);
     const auto* c = p ? as<ast::ConstDecl>(p->block->decls[0]) : nullptr;
     const auto* add = c ? as<ast::BinaryExpr>(c->value) : nullptr;
@@ -371,7 +377,7 @@ program demo; procedure p(procedure f); begin f; end; procedure q; begin end; be
   }
   {
     const std::string text = "program p; begin System.Writeln(); end.";
-    const auto r = parser.parse(text);
+    const auto r = parser.parse(text, cursiv::kNoCancel);
     const auto* b = block(r);
     const auto* s = b ? as<ast::ExprStmt>(b->statements[0]) : nullptr;
     const auto* c = s ? as<ast::CallExpr>(s->value) : nullptr;
@@ -383,7 +389,7 @@ program demo; procedure p(procedure f); begin f; end; procedure q; begin end; be
   }
   {
     const std::string text = "program p; begin p:=@r.a; end.";
-    const auto r = parser.parse(text);
+    const auto r = parser.parse(text, cursiv::kNoCancel);
     const auto* b = block(r);
     const auto* a = b ? as<ast::AssignStmt>(b->statements[0]) : nullptr;
     const auto* u = a ? as<ast::UnaryExpr>(a->value) : nullptr;
@@ -395,7 +401,7 @@ program demo; procedure p(procedure f); begin f; end; procedure q; begin end; be
         "unit u; interface function f():integer; implementation function "
         "f():integer; begin f:=42; end; initialization writeln(1); "
         "finalization writeln(2); end.";
-    const auto r = parser.parse(text);
+    const auto r = parser.parse(text, cursiv::kNoCancel);
     const auto* u = as<ast::Unit>(r.value);
     const auto* signature = u && u->interfaceDecls.size() == 1
                                 ? as<ast::FuncDecl>(u->interfaceDecls[0])
@@ -412,7 +418,7 @@ program demo; procedure p(procedure f); begin f; end; procedure q; begin end; be
   {
     const std::string text =
         "program p; begin writeln(1 shl 2 + 1 xor 3 and 1); end.";
-    const auto r = parser.parse(text);
+    const auto r = parser.parse(text, cursiv::kNoCancel);
     const auto* x = as<ast::BinaryExpr>(argument(r));
     const auto* a = x ? as<ast::BinaryExpr>(x->left) : nullptr;
     const auto* s = a ? as<ast::BinaryExpr>(a->left) : nullptr;
@@ -425,7 +431,7 @@ program demo; procedure p(procedure f); begin f; end; procedure q; begin end; be
     const std::string text =
         "program p; var &begin:integer; begin &begin:=2; "
         "writeln(true,chr(x+1)); end.";
-    const auto r = parser.parse(text);
+    const auto r = parser.parse(text, cursiv::kNoCancel);
     const auto* p = as<ast::Program>(r.value);
     const auto* v = p ? as<ast::VarDecl>(p->block->decls[0]) : nullptr;
     const auto* b = block(r);
@@ -448,7 +454,7 @@ program demo; procedure p(procedure f); begin f; end; procedure q; begin end; be
        {"program p; begin writeln('a\nb'); end.",
         "program p; begin writeln(#1114112); end.",
         "program p; begin 1:=2; end.", "program p; begin 1+2; end."}) {
-    const auto r = parser.parse(text);
+    const auto r = parser.parse(text, cursiv::kNoCancel);
     const auto validation = cursiv::test::validationHelper(services, text);
     check(r.accepted && !r.cst().recovered() && !validation.diagnostics.empty(),
           "invalid source reaches runtime validation");

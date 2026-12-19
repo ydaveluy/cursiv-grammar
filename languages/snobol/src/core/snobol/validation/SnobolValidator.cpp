@@ -2,16 +2,13 @@
 
 #include <memory>
 
-#include "cursiv/validation/ValidationRegistry.hpp"
 #include "snobol/CoreServices.hpp"
 
 namespace snobol {
 
 // No checks yet: nothing here needs validation beyond parsing.
 void register_validation_checks(SnobolCoreServices& services) {
-  using V = SnobolValidator;
-  services.validator = std::make_unique<const V>(services);
-  services.validationRegistry->registerChecks({});
+  services.validator = std::make_unique<const SnobolValidator>(services);
 }
 
 }  // namespace snobol

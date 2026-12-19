@@ -5,7 +5,6 @@
 #include "oberon/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      oberon::OberonSharedServices>(
+  return cursiv::runLanguageServerMain<oberon::OberonSharedServices>(
       argc, argv, "oberon-lsp", &oberon::register_lsp_services);
 }

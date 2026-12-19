@@ -20,7 +20,8 @@ struct NameRef : cursiv::Extends<Part> {
 };
 
 struct StringLit : cursiv::Extends<Part> {
-  string_view value;  // Includes quotes: single and double quotes have different meanings.
+  string_view value;  // Includes quotes: single and double quotes have
+                      // different meanings.
 };
 
 struct Alts;

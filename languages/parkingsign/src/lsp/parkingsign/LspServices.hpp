@@ -9,10 +9,11 @@
 namespace parkingsign {
 
 struct ParkingsignSharedServices : ParkingsignSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                   cursiv::SharedLspServices {};
 
 struct ParkingsignServices final
-    : cursiv::LspServicesFor<ParkingsignCoreServices, ParkingsignSharedServices> {
+    : cursiv::LspServicesFor<ParkingsignCoreServices,
+                             ParkingsignSharedServices> {
   using LspServicesFor::LspServicesFor;
 };
 

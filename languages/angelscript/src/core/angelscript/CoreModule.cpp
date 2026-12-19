@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "angelscript/CoreServices.hpp"
-#include "angelscript/validation/AngelscriptValidator.hpp"
 #include "angelscript/generated/Angelscript/Module.hpp"
+#include "angelscript/validation/AngelscriptValidator.hpp"
 
 namespace angelscript {
 

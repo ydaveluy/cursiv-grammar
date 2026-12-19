@@ -2,8 +2,8 @@
 // parsing.
 #pragma once
 
-#include "cursiv/services/DefaultCoreService.hpp"
 #include "agc/ast.hpp"
+#include "cursiv/services/DefaultCoreService.hpp"
 
 namespace agc {
 

@@ -5,7 +5,6 @@
 #include "haskell/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      haskell::HaskellSharedServices>(
+  return cursiv::runLanguageServerMain<haskell::HaskellSharedServices>(
       argc, argv, "haskell-lsp", &haskell::register_lsp_services);
 }

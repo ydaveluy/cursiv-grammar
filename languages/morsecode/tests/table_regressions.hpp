@@ -22,7 +22,7 @@ inline int morse_table_regressions(const cursiv::CoreServices& services) {
                          {"...-.- -...-.- ...-. .-... -.-.- .-.-..",
                           {'<', '>', '!', '&', '^', '~'}},
                          {". ........ ..-..", {'e', '\b', 0xC9}}}) {
-    const auto result = services.parser->parse(c.source);
+    const auto result = services.parser->parse(c.source, cursiv::kNoCancel);
     const auto* message =
         cursiv::ast_cast<morsecode::ast::Message>(result.value);
     if (!result.accepted || result.cst().recovered() ||

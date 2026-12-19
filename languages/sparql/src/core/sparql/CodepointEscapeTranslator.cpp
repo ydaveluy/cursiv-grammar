@@ -1,4 +1,4 @@
-#include "sparql/CodepointEscapes.hpp"
+#include "sparql/CodepointEscapeTranslator.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -18,8 +18,10 @@ int hex_digit(char c) {
 
 }  // namespace
 
-void translate_codepoint_escapes(std::string_view source,
-                                 cursiv::SourceTranslation& out) {
+void CodepointEscapeTranslator::translate(
+    std::string_view /*uri*/, std::string_view source,
+    cursiv::SourceTranslation& out,
+    const cursiv::CancellationToken& /*cancelToken*/) const {
   std::size_t pos = 0;
   while ((pos = source.find('\\', pos)) != std::string_view::npos) {
     const std::size_t begin = pos++;

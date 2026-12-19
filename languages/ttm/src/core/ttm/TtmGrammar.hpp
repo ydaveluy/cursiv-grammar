@@ -31,8 +31,9 @@ struct Ttm : cursiv::GrammarSpec {
   struct Active : rule<create<ast::Active> + lit<"#<"> + call_body> {};
   struct Neutral : rule<create<ast::Neutral> + lit<"##<"> + call_body> {};
   struct Program
-      : rule<create<ast::Program> +
-             many(append<&ast::Program::parts>(function | ref<QUOTED> | ref<PLAIN>))> {};
+      : rule<create<ast::Program> + many(append<&ast::Program::parts>(
+                                        function | ref<QUOTED> | ref<PLAIN>))> {
+  };
   using entry = Program;
 };
-} // namespace ttm
+}  // namespace ttm

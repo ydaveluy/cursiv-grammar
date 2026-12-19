@@ -1,8 +1,8 @@
 #pragma once
 
+#include "abnf/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "abnf/ast.hpp"
 
 namespace abnf {
 
@@ -16,8 +16,10 @@ class AbnfValidator final : public cursiv::DefaultCoreService {
   void checkNumber(const ast::NumVal&, cursiv::ValidationAcceptor&) const;
   void checkString(const ast::CharVal&, cursiv::ValidationAcceptor&) const;
   void checkProse(const ast::ProseVal&, cursiv::ValidationAcceptor&) const;
-  void checkConcatenation(const ast::Concatenation&, cursiv::ValidationAcceptor&) const;
-  void checkAlternation(const ast::Alternation&, cursiv::ValidationAcceptor&) const;
+  void checkConcatenation(const ast::Concatenation&,
+                          cursiv::ValidationAcceptor&) const;
+  void checkAlternation(const ast::Alternation&,
+                        cursiv::ValidationAcceptor&) const;
 };
 
 struct AbnfCoreServices;

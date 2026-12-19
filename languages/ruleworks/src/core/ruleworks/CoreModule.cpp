@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "ruleworks/CoreServices.hpp"
-#include "ruleworks/validation/RuleworksValidator.hpp"
 #include "ruleworks/generated/Ruleworks/Module.hpp"
+#include "ruleworks/validation/RuleworksValidator.hpp"
 
 namespace ruleworks {
 

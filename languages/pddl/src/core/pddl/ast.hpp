@@ -76,9 +76,9 @@ struct NameLiteral : cursiv::Extends<cursiv::AstNode> {
 struct InitElement : cursiv::Extends<cursiv::AstNode> {
   NameLiteral* literal = nullptr;  // Literal, TimedLiteral
   boolean isTimed;
-  string_view timestamp;           // TimedLiteral, exact numeric spelling
-  AtomicFormula* head = nullptr;   // Assign: a function head
-  string_view value;               // Assign, exact numeric spelling
+  string_view timestamp;          // TimedLiteral, exact numeric spelling
+  AtomicFormula* head = nullptr;  // Assign: a function head
+  string_view value;              // Assign, exact numeric spelling
 };
 
 enum class ArithOp : std::uint8_t { Mul, Add, Sub, Div };
@@ -89,13 +89,13 @@ enum class ArithOp : std::uint8_t { Mul, Add, Sub, Div };
 // `NaryOp`, `TotalTime` and `IsViolated`.
 struct Expr : cursiv::Extends<cursiv::AstNode> {
   string_view number;             // exact NUMBER; empty for other expressions
-  boolean isDuration;              // '?duration'
-  boolean isTotalTime;             // 'total-time'
-  string_view violatedName;        // '(is-violated NAME)'
-  ArithOp arith{};                 // BinaryOp, NaryOp, Negate
-  vector<Expr*> operands;          // BinaryOp (2), NaryOp (2+), Negate (1)
-  AtomicFormula* head = nullptr;   // a function application or bare symbol
-  string_view variable;            // an object variable, including its ? prefix
+  boolean isDuration;             // '?duration'
+  boolean isTotalTime;            // 'total-time'
+  string_view violatedName;       // '(is-violated NAME)'
+  ArithOp arith{};                // BinaryOp, NaryOp, Negate
+  vector<Expr*> operands;         // BinaryOp (2), NaryOp (2+), Negate (1)
+  AtomicFormula* head = nullptr;  // a function application or bare symbol
+  string_view variable;           // an object variable, including its ? prefix
 };
 
 enum class CompareOp : std::uint8_t { Gt, Lt, Eq, Ge, Le };
@@ -115,11 +115,11 @@ struct GoalFormula : cursiv::Extends<cursiv::AstNode> {
   TypedList* parameters = nullptr;   // exists, forall
   GoalFormula* quantBody = nullptr;  // exists, forall
   boolean isPreference;
-  string_view preferenceName;       // optional ordinary pre-GD preference name
+  string_view preferenceName;  // optional ordinary pre-GD preference name
   GoalFormula* preferenceBody = nullptr;
-  CompareOp compareOp{};             // a comparison
-  Expr* leftExpr = nullptr;          // a comparison
-  Expr* rightExpr = nullptr;         // a comparison
+  CompareOp compareOp{};      // a comparison
+  Expr* leftExpr = nullptr;   // a comparison
+  Expr* rightExpr = nullptr;  // a comparison
 };
 
 // A domain-level constraint: every alternative names distinct operators,
@@ -194,18 +194,19 @@ enum class AssignKind : std::uint8_t {
 // `negated` tells a predicate effect from its `(not ...)` twin, which
 // would otherwise both leave only `head` set.
 struct Effect : cursiv::Extends<cursiv::AstNode> {
-  vector<Effect*> operands;          // And, OneOf
+  vector<Effect*> operands;  // And, OneOf
   boolean isOneOf;
   TypedList* parameters = nullptr;   // Forall
   Effect* body = nullptr;            // Forall, AtTime
   GoalFormula* condition = nullptr;  // When (plain effect)
-  DaGoal* daCondition = nullptr;     // When (durative effect): a durative goal, not a plain one
-  Effect* consequence = nullptr;     // When
-  AssignKind assignOp{};             // set when `value` is (an Assign)
-  AtomicFormula* head = nullptr;     // Assign, NotAtom, Atom
-  Expr* value = nullptr;             // Assign
-  boolean negated;                   // NotAtom vs. Atom
-  string_view timeSpecifier;         // AtTime: "start" or "end"
+  DaGoal* daCondition =
+      nullptr;  // When (durative effect): a durative goal, not a plain one
+  Effect* consequence = nullptr;  // When
+  AssignKind assignOp{};          // set when `value` is (an Assign)
+  AtomicFormula* head = nullptr;  // Assign, NotAtom, Atom
+  Expr* value = nullptr;          // Assign
+  boolean negated;                // NotAtom vs. Atom
+  string_view timeSpecifier;      // AtTime: "start" or "end"
 };
 
 // A duration constraint, merged from its `and`/comparison/timed/empty
@@ -246,8 +247,7 @@ struct DerivedDef : cursiv::Extends<cursiv::AstNode> {
   GoalFormula* body = nullptr;
 };
 
-using StructureItem =
-    std::variant<ActionDef*, DurativeActionDef*, DerivedDef*>;
+using StructureItem = std::variant<ActionDef*, DurativeActionDef*, DerivedDef*>;
 
 struct Domain : cursiv::Extends<cursiv::AstNode> {
   string_view name;

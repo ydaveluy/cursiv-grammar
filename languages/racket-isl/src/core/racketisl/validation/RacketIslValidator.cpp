@@ -3,31 +3,27 @@
 #include <algorithm>
 #include <charconv>
 #include <memory>
-#include "racketisl/validation/ReaderChecks.hpp"
 #include <string>
 #include <vector>
 
 #include "cursiv/validation/ValidationRegistry.hpp"
 #include "racketisl/CoreServices.hpp"
+#include "racketisl/validation/ReaderChecks.hpp"
 
 namespace racketisl {
 namespace {
-void expression(const ast::Datum *datum, cursiv::ValidationAcceptor &accept) {
-  if (!datum)
-    return;
-  if (cursiv::ast_cast<ast::Prefix>(datum))
-    return;
-  const auto *list = cursiv::ast_cast<ast::List>(datum);
-  if (!list || list->opener.size() != 1)
-    return;
-  std::vector<const ast::Datum *> items;
-  for (const auto *item : list->items)
+void expression(const ast::Datum* datum, cursiv::ValidationAcceptor& accept) {
+  if (!datum) return;
+  if (cursiv::ast_cast<ast::Prefix>(datum)) return;
+  const auto* list = cursiv::ast_cast<ast::List>(datum);
+  if (!list || list->opener.size() != 1) return;
+  std::vector<const ast::Datum*> items;
+  for (const auto* item : list->items)
     if (!cursiv::ast_cast<ast::Discard>(item) &&
         !cursiv::ast_cast<ast::Directive>(item))
       items.push_back(item);
-  if (items.empty())
-    return;
-  const auto *head = cursiv::ast_cast<ast::Atom>(items[0]);
+  if (items.empty()) return;
+  const auto* head = cursiv::ast_cast<ast::Atom>(items[0]);
   if (head && (head->text == "quote" || head->text == "quasiquote" ||
                head->text == "syntax" || head->text == "quasisyntax"))
     return;
@@ -35,49 +31,67 @@ void expression(const ast::Datum *datum, cursiv::ValidationAcceptor &accept) {
     accept.error(*list,
                  std::string(head->text) + " expects at least two operands.",
                  "racketisl.boolean.arity");
-  for (const auto *item : items)
-    expression(item, accept);
+  for (const auto* item : items) expression(item, accept);
   expression(list->tail, accept);
 }
-} // namespace
-void RacketIslValidator::checkString(const ast::String &node, cursiv::ValidationAcceptor &accept) const {
-  if (!reader::string(node.text)) accept.error(node, "Invalid reader string escape or byte character.", "racketisl.reader.string");
+}  // namespace
+void RacketIslValidator::checkString(const ast::String& node,
+                                     cursiv::ValidationAcceptor& accept) const {
+  if (!reader::string(node.text))
+    accept.error(node, "Invalid reader string escape or byte character.",
+                 "racketisl.reader.string");
 }
-void RacketIslValidator::checkBytes(const ast::Bytes &node, cursiv::ValidationAcceptor &accept) const {
-  if (!reader::string(node.text)) accept.error(node, "Invalid reader string escape or byte character.", "racketisl.reader.string");
+void RacketIslValidator::checkBytes(const ast::Bytes& node,
+                                    cursiv::ValidationAcceptor& accept) const {
+  if (!reader::string(node.text))
+    accept.error(node, "Invalid reader string escape or byte character.",
+                 "racketisl.reader.string");
 }
-void RacketIslValidator::checkRegex(const ast::Regex &node, cursiv::ValidationAcceptor &accept) const {
-  if (!reader::string(node.text)) accept.error(node, "Invalid reader string escape or byte character.", "racketisl.reader.string");
+void RacketIslValidator::checkRegex(const ast::Regex& node,
+                                    cursiv::ValidationAcceptor& accept) const {
+  if (!reader::string(node.text))
+    accept.error(node, "Invalid reader string escape or byte character.",
+                 "racketisl.reader.string");
 }
-void RacketIslValidator::checkAtom(const ast::Atom &node, cursiv::ValidationAcceptor &accept) const {
-  if (!reader::number(node.text)) accept.error(node, "Invalid numeric reader spelling.", "racketisl.reader.number");
+void RacketIslValidator::checkAtom(const ast::Atom& node,
+                                   cursiv::ValidationAcceptor& accept) const {
+  if (!reader::number(node.text))
+    accept.error(node, "Invalid numeric reader spelling.",
+                 "racketisl.reader.number");
 }
-void RacketIslValidator::checkList(const ast::List &list,
-                                   cursiv::ValidationAcceptor &accept) const {
-  const auto *outer = cursiv::ast_cast<ast::List>(list.parent);
+void RacketIslValidator::checkList(const ast::List& list,
+                                   cursiv::ValidationAcceptor& accept) const {
+  const auto* outer = cursiv::ast_cast<ast::List>(list.parent);
   const bool hashPair = outer && outer->opener.size() >= 5 &&
                         outer->opener.front() == '#' &&
                         (outer->opener[1] == 'h' || outer->opener[1] == 'H');
   std::string opener(list.opener);
-  for (char &c : opener) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+  for (char& c : opener)
+    if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
   if (opener.starts_with("#fx") || opener.starts_with("#fl"))
-    accept.error(list, "Literal typed vectors are not enabled in syntax reading.", "racketisl.reader.vector");
+    accept.error(list,
+                 "Literal typed vectors are not enabled in syntax reading.",
+                 "racketisl.reader.vector");
   if (opener.starts_with("#hash"))
-    for (const auto *item : list.items) {
-      if (cursiv::ast_cast<ast::Discard>(item) || cursiv::ast_cast<ast::Directive>(item)) continue;
-      const auto *pair = cursiv::ast_cast<ast::List>(item);
+    for (const auto* item : list.items) {
+      if (cursiv::ast_cast<ast::Discard>(item) ||
+          cursiv::ast_cast<ast::Directive>(item))
+        continue;
+      const auto* pair = cursiv::ast_cast<ast::List>(item);
       std::size_t keys = 0;
-      if (pair) for (const auto *key : pair->items)
-        keys += !cursiv::ast_cast<ast::Discard>(key) && !cursiv::ast_cast<ast::Directive>(key);
+      if (pair)
+        for (const auto* key : pair->items)
+          keys += !cursiv::ast_cast<ast::Discard>(key) &&
+                  !cursiv::ast_cast<ast::Directive>(key);
       if (!pair || pair->opener.size() != 1 || keys != 1 || !pair->tail)
-        accept.error(list, "A hash entry needs one key, a dot and one value.", "racketisl.reader.hash");
+        accept.error(list, "A hash entry needs one key, a dot and one value.",
+                     "racketisl.reader.hash");
     }
   if (list.tail && !hashPair)
     accept.error(list,
                  "Dotted lists are not enabled in Beginning Student Language.",
                  "racketisl.reader.dot");
-  if (list.opener.empty() || list.closer.empty())
-    return;
+  if (list.opener.empty() || list.closer.empty()) return;
   const char opening = list.opener.back();
   const char expected = opening == '(' ? ')' : opening == '[' ? ']' : '}';
   if (list.closer.front() != expected)
@@ -87,8 +101,8 @@ void RacketIslValidator::checkList(const ast::List &list,
                "racketisl.delimiter")
         .property<&ast::List::closer>();
 }
-void RacketIslValidator::checkPrefix(const ast::Prefix &prefix,
-                                     cursiv::ValidationAcceptor &accept) const {
+void RacketIslValidator::checkPrefix(const ast::Prefix& prefix,
+                                     cursiv::ValidationAcceptor& accept) const {
   if (prefix.marker.starts_with("#") && prefix.marker.ends_with("="))
     accept
         .error(prefix, "Graph syntax is not enabled for syntax reading.",
@@ -96,12 +110,10 @@ void RacketIslValidator::checkPrefix(const ast::Prefix &prefix,
         .property<&ast::Prefix::marker>();
 }
 void RacketIslValidator::checkCharacter(
-    const ast::Character &character, cursiv::ValidationAcceptor &accept) const {
-  if (character.text.size() < 3)
-    return;
+    const ast::Character& character, cursiv::ValidationAcceptor& accept) const {
+  if (character.text.size() < 3) return;
   const auto text = character.text.substr(2);
-  if (text.empty())
-    return;
+  if (text.empty()) return;
   bool valid = true;
   if ((text.front() == 'u' || text.front() == 'U') && text.size() > 1) {
     unsigned value = 0;
@@ -118,9 +130,8 @@ void RacketIslValidator::checkCharacter(
                return (c & 0xc0) != 0x80;
              }) > 1) {
     std::string name(text);
-    for (char &c : name)
-      if (c >= 'A' && c <= 'Z')
-        c += 'a' - 'A';
+    for (char& c : name)
+      if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
     constexpr std::string_view names[] = {
         "nul",  "null", "backspace", "tab",   "newline", "linefeed",
         "vtab", "page", "return",    "space", "rubout"};
@@ -132,33 +143,21 @@ void RacketIslValidator::checkCharacter(
                  "racketisl.reader.character");
 }
 void RacketIslValidator::checkGraphRef(
-    const ast::GraphRef &reference, cursiv::ValidationAcceptor &accept) const {
+    const ast::GraphRef& reference, cursiv::ValidationAcceptor& accept) const {
   accept.error(reference, "Graph syntax is not enabled for syntax reading.",
                "racketisl.reader.graph");
 }
 void RacketIslValidator::checkProgram(
-    const ast::Program &program, cursiv::ValidationAcceptor &accept) const {
-  for (const auto *form : program.forms)
-    expression(form, accept);
+    const ast::Program& program, cursiv::ValidationAcceptor& accept) const {
+  for (const auto* form : program.forms) expression(form, accept);
 }
-void register_validation_checks(RacketIslCoreServices &services) {
+void register_validation_checks(RacketIslCoreServices& services) {
   using V = RacketIslValidator;
   services.validator = std::make_unique<const V>(services);
-  const auto &validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkString>(validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkBytes>(validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkRegex>(validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkAtom>(validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkList>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkProgram>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkPrefix>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkGraphRef>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkCharacter>(
-           validator)});
+  services.validationRegistry
+      ->registerChecks<&V::checkString, &V::checkBytes, &V::checkRegex,
+                       &V::checkAtom, &V::checkList, &V::checkProgram,
+                       &V::checkPrefix, &V::checkGraphRef, &V::checkCharacter>(
+          *services.validator);
 }
-} // namespace racketisl
+}  // namespace racketisl

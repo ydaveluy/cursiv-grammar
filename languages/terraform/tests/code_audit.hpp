@@ -120,14 +120,14 @@ OTHER
 )hcl",
   };
   for (const auto* source : cases) {
-    const auto r = parser->parse(source);
+    const auto r = parser->parse(source, cursiv::kNoCancel);
     clean(r);
     check(r.valueAs<ast::File>() != nullptr, "generic body root");
     visit(r.value, [](const auto*) {});
   }
   for (const auto* source :
        {"a = 1 # ignored\rb = 2\n", "a = 1 // ignored\rb = 2\n"}) {
-    const auto r = parser->parse(source);
+    const auto r = parser->parse(source, cursiv::kNoCancel);
     clean(r);
     const auto* f = r.valueAs<ast::File>();
     const auto* a = f && f->items.size() == 1
@@ -138,7 +138,8 @@ OTHER
   {
     const auto r = parser->parse(
         "moved { from = old.x }\ncustom unquoted \"line\\nlabel\" {}\n_top = "
-        "1\n");
+        "1\n",
+        cursiv::kNoCancel);
     clean(r);
     const auto* f = r.valueAs<ast::File>();
     const auto* b = f && f->items.size() == 3
@@ -160,7 +161,8 @@ OTHER
   }
   {
     const auto r = parser->parse(
-        "locals { a = 123456789012345678901234567890 b = 1.25E+100 }");
+        "locals { a = 123456789012345678901234567890 b = 1.25E+100 }",
+        cursiv::kNoCancel);
     clean(r);
     std::vector<std::string_view> texts;
     visit(r.value, [&](const auto* n) {
@@ -175,7 +177,8 @@ OTHER
   {
     const auto r = parser->parse(
         "locals { a = [for k,v in rows : v if v != null] b = {for k,v in rows "
-        ": k => v... if v != null} }");
+        ": k => v... if v != null} }",
+        cursiv::kNoCancel);
     clean(r);
     std::vector<const ast::ForLoop*> forms;
     visit(r.value, [&](const auto* n) {
@@ -195,7 +198,8 @@ OTHER
   }
   {
     const auto r = parser->parse(
-        "locals { a = rows[*].items[0].name b = rows.*.items[0].name }");
+        "locals { a = rows[*].items[0].name b = rows.*.items[0].name }",
+        cursiv::kNoCancel);
     clean(r);
     const auto* f = r.valueAs<ast::File>();
     const auto* b = f && f->items.size() == 1
@@ -223,7 +227,8 @@ OTHER
   {
     const auto r = parser->parse(
         "locals { x = \"hello ${format(\"%s\", \"world\")}!\" y = [\"abc\", "
-        "\"def\"] z = provider::aws::fn(xs...) }");
+        "\"def\"] z = provider::aws::fn(xs...) }",
+        cursiv::kNoCancel);
     clean(r);
     std::vector<const ast::FuncCall*> calls;
     visit(r.value, [&](const auto* n) {
@@ -238,7 +243,8 @@ OTHER
   }
   {
     const auto r =
-        parser->parse("locals { x = -(a+b)[0] * 2 + 3 ? 1 : true ? 2 : 3 }");
+        parser->parse("locals { x = -(a+b)[0] * 2 + 3 ? 1 : true ? 2 : 3 }",
+                      cursiv::kNoCancel);
     clean(r);
     const ast::TernaryExpr* ternary = nullptr;
     visit(r.value, [&](const auto* n) {
@@ -259,14 +265,14 @@ OTHER
   {
     auto language =
         cursiv::createLanguage<terraform::TerraformCoreServices,
-                                terraform::TerraformSharedCoreServices,
-                                terraform::install_core_module>();
+                               terraform::TerraformSharedCoreServices,
+                               terraform::install_core_module>();
     const std::string source =
         "locals { a = +1 a = [for k,v,w in xs : v...] b = \"\\q%{ endif }%{ if "
         "true }\" }";
     cursiv::Document doc(cursiv::TextDocument::create("memory:terraform",
                                                       "terraform", 0, source));
-    doc.parseResult = parser->parse(source);
+    doc.parseResult = parser->parse(source, cursiv::kNoCancel);
     clean(doc.parseResult);
     unsigned errors = 0;
     auto sink = [&](cursiv::Diagnostic&&) { ++errors; };

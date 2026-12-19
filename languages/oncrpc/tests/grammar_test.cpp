@@ -23,22 +23,24 @@ int fail(const char* what) {
 
 std::string read(const char* path) {
   std::ifstream file(path);
-  return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+  return {std::istreambuf_iterator<char>(file),
+          std::istreambuf_iterator<char>()};
 }
 
 }  // namespace
 
 int main() {
   if (!audit_regressions::run()) return 1;
-  const auto language = cursiv::createLanguage<
-      oncrpc::OncrpcCoreServices, oncrpc::OncrpcSharedCoreServices,
-      oncrpc::install_core_module>();
+  const auto language = cursiv::createLanguage<oncrpc::OncrpcCoreServices,
+                                               oncrpc::OncrpcSharedCoreServices,
+                                               oncrpc::install_core_module>();
 
   for (const char* path : {CURSIV_SAMPLE, CURSIV_EXAMPLE_TYPES}) {
     const std::string text = read(path);
     if (text.empty()) return fail("an example document is not readable");
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) return fail("an example does not parse");
 
     const cursiv::AstNode* const root = result.value;
@@ -48,10 +50,12 @@ int main() {
   }
 
   const std::string text = read(CURSIV_SAMPLE);
-  const cursiv::ParseResult result = language.language.parser->parse(text);
+  const cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   const auto& spec =
       *static_cast<const oncrpc::ast::Specification*>(result.value);
-  if (spec.items.size() != 2) return fail("the sample does not hold two top-level definitions");
+  if (spec.items.size() != 2)
+    return fail("the sample does not hold two top-level definitions");
   if (spec.items[0]->type != &cursiv::kAstTypeTag<oncrpc::ast::StructDef>)
     return fail("the sample's first definition is not the struct");
   if (spec.items[1]->type != &cursiv::kAstTypeTag<oncrpc::ast::ProgramDef>)

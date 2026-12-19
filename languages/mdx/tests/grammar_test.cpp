@@ -8,15 +8,15 @@
 #include <string_view>
 #include <vector>
 
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "key_segments.hpp"
-#include "query_axis_cases.hpp"
 #include "mdx/CoreServices.hpp"
 #include "mdx/ast.hpp"
-#include "cursiv/ValidationHelper.hpp"
-#include "cursiv/ValidationResult.hpp"
+#include "query_axis_cases.hpp"
 
 namespace {
 
@@ -54,11 +54,10 @@ const std::vector<const char*> kOwnDocs = {
 int main() {
   {
     const auto audit_language =
-        cursiv::createLanguage<mdx::MdxCoreServices,
-                                mdx::MdxSharedCoreServices,
-                                mdx::install_core_module>();
+        cursiv::createLanguage<mdx::MdxCoreServices, mdx::MdxSharedCoreServices,
+                               mdx::install_core_module>();
     const auto audit_result = audit_language.language.parser->parse(
-        "select {[Date].[Year].&[2003]} on 0 from [Cube]\n");
+        "select {[Date].[Year].&[2003]} on 0 from [Cube]\n", cursiv::kNoCancel);
     if (!audit_result.accepted || audit_result.cst().recovered() ||
         !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
       std::fprintf(stderr, "audit regression: clean parse expected\n");
@@ -68,7 +67,7 @@ int main() {
 
   const auto language =
       cursiv::createLanguage<mdx::MdxCoreServices, mdx::MdxSharedCoreServices,
-                              mdx::install_core_module>();
+                             mdx::install_core_module>();
 
   if (!check_key_segments(language.language))
     return fail("key segment content/range/parent mismatch");
@@ -78,7 +77,8 @@ int main() {
     const std::string text = read_file(path);
     if (text.empty()) return fail("an example is not readable");
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) return fail("an example does not parse");
     if (!result.diagnostics.empty())
       return fail("an example carries diagnostics");
@@ -93,9 +93,12 @@ int main() {
     const std::string text = read_file(path);
     if (text.empty()) return fail("a construct document is not readable");
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) {
-      for (const auto& d : result.diagnostics) std::fprintf(stderr, "%s: repair kind=%u at=%u:%u\n", path, static_cast<unsigned>(d.kind), d.begin, d.end);
+      for (const auto& d : result.diagnostics)
+        std::fprintf(stderr, "%s: repair kind=%u at=%u:%u\n", path,
+                     static_cast<unsigned>(d.kind), d.begin, d.end);
       return fail("a construct document does not parse");
     }
     if (!result.diagnostics.empty())
@@ -105,7 +108,8 @@ int main() {
   // example1.mdx: two axes (COLUMNS, ROWS), a cube FROM Sales, a slicer.
   {
     const std::string text = read_file(kExamples[0]);
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const auto& select =
         *static_cast<const mdx::ast::SelectStatement*>(result.value);
 
@@ -124,7 +128,8 @@ int main() {
   // than `=`, so `1 + 2 * 3 = 7` groups as `(1 + (2 * 3)) = 7`.
   {
     const std::string text = "SELECT FROM Sales WHERE 1 + 2 * 3 = 7";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty())
       return fail("1 + 2 * 3 = 7: does not parse clean");
     const auto& select =
@@ -145,7 +150,8 @@ int main() {
   // level, so `1 AND 2 XOR 3 OR 4` groups as `((1 AND 2) XOR 3) OR 4`.
   {
     const std::string text = "SELECT FROM Sales WHERE 1 AND 2 XOR 3 OR 4";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty())
       return fail("1 AND 2 XOR 3 OR 4: does not parse clean");
     const auto& select =
@@ -166,7 +172,8 @@ int main() {
   // `(a:b) + c`.
   {
     const std::string text = "SELECT FROM Sales WHERE a:b + c";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty())
       return fail("a:b + c: does not parse clean");
     const auto& select =
@@ -185,7 +192,8 @@ int main() {
   {
     const std::string text =
         "SELECT FROM Sales WHERE CASE WHEN a = b THEN c ELSE d END";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty())
       return fail("a CASE without `:` does not parse clean");
     const auto& select =
@@ -196,34 +204,69 @@ int main() {
   {
     const std::string text =
         "SELECT FROM Sales WHERE CASE WHEN a:b THEN c ELSE d END";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty())
-      return fail("CASE expression should use the ordinary expression syntax; type checking is deferred");
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty())
+      return fail(
+          "CASE expression should use the ordinary expression syntax; type "
+          "checking is deferred");
   }
 
-  for (const auto source : {"WITH MEMBER [Measures].[x] AS 1 SELECT [Measures].[x] ON 0 FROM Sales", "SELECT {} ON AXIS(0) FROM Sales;", "SELECT * FROM Sales", "SELECT {} ON 0 FROM (SELECT {} ON 0 FROM Sales)", "// comment\nSELECT {} ON 0 FROM Sales -- tail\n", "SELECT FROM Sales WHERE a IS b:c^2 * 3 + .5e2", "SELECT FROM Sales WHERE Measures.CurrentMember.Value"}) {
-    const auto result = language.language.parser->parse(source);
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty()) return fail(std::string("native form rejected: ") + source);
+  for (const auto source :
+       {"WITH MEMBER [Measures].[x] AS 1 SELECT [Measures].[x] ON 0 FROM Sales",
+        "SELECT {} ON AXIS(0) FROM Sales;", "SELECT * FROM Sales",
+        "SELECT {} ON 0 FROM (SELECT {} ON 0 FROM Sales)",
+        "// comment\nSELECT {} ON 0 FROM Sales -- tail\n",
+        "SELECT FROM Sales WHERE a IS b:c^2 * 3 + .5e2",
+        "SELECT FROM Sales WHERE Measures.CurrentMember.Value"}) {
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty())
+      return fail(std::string("native form rejected: ") + source);
   }
   {
-    const auto result = language.language.parser->parse("WITH MEMBER [M] AS 2 SELECT {} ON AXIS(0) FROM (SELECT FROM Sales) WHERE a IS b:c^2 * 3");
+    const auto result = language.language.parser->parse(
+        "WITH MEMBER [M] AS 2 SELECT {} ON AXIS(0) FROM (SELECT FROM Sales) "
+        "WHERE a IS b:c^2 * 3",
+        cursiv::kNoCancel);
     const auto* q = result.valueAs<mdx::ast::SelectStatement>();
-    const auto* mul = q ? cursiv::ast_cast<mdx::ast::BinaryExpr>(q->slicer) : nullptr;
-    const auto* power = mul ? cursiv::ast_cast<mdx::ast::BinaryExpr>(mul->left) : nullptr;
-    const auto* range = power ? cursiv::ast_cast<mdx::ast::BinaryExpr>(power->left) : nullptr;
-    const auto* identity = range ? cursiv::ast_cast<mdx::ast::BinaryExpr>(range->left) : nullptr;
-    if (!q || q->formulas.size() != 1 || !q->subquery || q->axes.size() != 1 || !q->axes[0]->axisFunction ||
-        !mul || mul->op != mdx::ast::BinaryOp::multiply || !power || power->op != mdx::ast::BinaryOp::power ||
-        !range || range->op != mdx::ast::BinaryOp::range || !identity || identity->op != mdx::ast::BinaryOp::is_)
+    const auto* mul =
+        q ? cursiv::ast_cast<mdx::ast::BinaryExpr>(q->slicer) : nullptr;
+    const auto* power =
+        mul ? cursiv::ast_cast<mdx::ast::BinaryExpr>(mul->left) : nullptr;
+    const auto* range =
+        power ? cursiv::ast_cast<mdx::ast::BinaryExpr>(power->left) : nullptr;
+    const auto* identity =
+        range ? cursiv::ast_cast<mdx::ast::BinaryExpr>(range->left) : nullptr;
+    if (!q || q->formulas.size() != 1 || !q->subquery || q->axes.size() != 1 ||
+        !q->axes[0]->axisFunction || !mul ||
+        mul->op != mdx::ast::BinaryOp::multiply || !power ||
+        power->op != mdx::ast::BinaryOp::power || !range ||
+        range->op != mdx::ast::BinaryOp::range || !identity ||
+        identity->op != mdx::ast::BinaryOp::is_)
       return fail("native formula/subquery/axis/operator AST lost");
   }
-  for (const auto source : {"SELECT FROM Sales WHERE CASE END", "WITH MEMBER [x] AS 1, SELECT FROM Sales", "SELECT FROM SELECT", "SELECT FROM Sales WHERE CREATE"}) {
-    const auto result = language.language.parser->parse(source);
-    if (result.accepted && !result.cst().recovered() && result.diagnostics.empty()) return fail("non-native keyword/CASE/member syntax accepted");
+  for (const auto source :
+       {"SELECT FROM Sales WHERE CASE END",
+        "WITH MEMBER [x] AS 1, SELECT FROM Sales", "SELECT FROM SELECT",
+        "SELECT FROM Sales WHERE CREATE"}) {
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    if (result.accepted && !result.cst().recovered() &&
+        result.diagnostics.empty())
+      return fail("non-native keyword/CASE/member syntax accepted");
   }
-  for (const auto source : {"SELECT {} ON columns, {} ON 0 FROM Sales", "SELECT {} ON 128 FROM Sales", "SELECT {} ON rows FROM Sales", "SELECT {} ON AXIS(0), {} ON COLUMNS FROM Sales", "SELECT {} ON UNKNOWN FROM Sales"}) {
-    const auto result = cursiv::test::validationHelper(language.language, source);
-    if (result.diagnostics.empty()) return fail("native axis constraint needs diagnostic");
+  for (const auto source :
+       {"SELECT {} ON columns, {} ON 0 FROM Sales",
+        "SELECT {} ON 128 FROM Sales", "SELECT {} ON rows FROM Sales",
+        "SELECT {} ON AXIS(0), {} ON COLUMNS FROM Sales",
+        "SELECT {} ON UNKNOWN FROM Sales"}) {
+    const auto result =
+        cursiv::test::validationHelper(language.language, source);
+    if (result.diagnostics.empty())
+      return fail("native axis constraint needs diagnostic");
   }
   std::puts("mdx: the examples parse");
   return 0;

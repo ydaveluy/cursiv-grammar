@@ -9,7 +9,7 @@
 namespace maml {
 
 struct MamlSharedServices : MamlSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct MamlServices final
     : cursiv::LspServicesFor<MamlCoreServices, MamlSharedServices> {

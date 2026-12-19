@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "sharc/CoreServices.hpp"
-#include "sharc/validation/SharcValidator.hpp"
 #include "sharc/generated/Sharc/Module.hpp"
+#include "sharc/validation/SharcValidator.hpp"
 
 namespace sharc {
 

@@ -16,12 +16,12 @@ struct Field : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct Record : cursiv::Extends<Entry> {
-  vector<Field *> fields;
+  vector<Field*> fields;
   bool terminated = false;
 };
 
 struct Document : cursiv::Extends<cursiv::AstNode> {
-  vector<Entry *> entries;
+  vector<Entry*> entries;
 };
 
-} // namespace qif::ast
+}  // namespace qif::ast

@@ -9,10 +9,10 @@
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "cursiv/Check.hpp"
 #include "native_followup.hpp"
 #include "peoplecode/ast.hpp"
 #include "peoplecode/generated/Peoplecode/Module.hpp"
@@ -46,7 +46,7 @@ void corpus() {
 
   for (const fs::path& file : files) {
     const std::string src = read_file(file);
-    const cursiv::ParseResult r = engine().parse(src);
+    const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
     const bool clean =
         r.accepted && !r.cst().recovered() && r.diagnostics.empty();
     if (!clean)
@@ -67,7 +67,7 @@ void field_values() {
   const std::string src = read_file(
       fs::path(CURSIV_EXAMPLE_DIR) /
       "example/AppClassPC.SSF_SS_PMT.SSF_Student.Student.OnExecute.pc");
-  const cursiv::ParseResult r = engine().parse(src);
+  const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
   CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
   ast::Program* const prog = r.valueAs<ast::Program>();
   CHECK(prog != nullptr);
@@ -121,7 +121,8 @@ void field_values() {
   // A method implementation: an if/else with a nested throw create() call.
   const ast::MethodImplStmt* method = nullptr;
   for (ast::Stmt* const s : prog->statements) {
-    const ast::MethodImplStmt* const m = cursiv::ast_cast<ast::MethodImplStmt>(s);
+    const ast::MethodImplStmt* const m =
+        cursiv::ast_cast<ast::MethodImplStmt>(s);
     if (m != nullptr && m->name == "GetStudentIset") {
       method = m;
       break;
@@ -148,7 +149,7 @@ void field_values() {
 // ">" branch of Evaluate together with When-Other.
 void coverage_document() {
   const std::string src = read_file(fs::path(CURSIV_TEST_DIR) / "coverage.pc");
-  const cursiv::ParseResult r = engine().parse(src);
+  const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
   CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
   ast::Program* const prog = r.valueAs<ast::Program>();
   CHECK(prog != nullptr);
@@ -170,7 +171,8 @@ void coverage_document() {
 
   const ast::MethodImplStmt* compute = nullptr;
   for (ast::Stmt* const s : prog->statements) {
-    const ast::MethodImplStmt* const m = cursiv::ast_cast<ast::MethodImplStmt>(s);
+    const ast::MethodImplStmt* const m =
+        cursiv::ast_cast<ast::MethodImplStmt>(s);
     if (m != nullptr && m->name == "Compute") compute = m;
   }
   CHECK(compute != nullptr);
@@ -180,7 +182,8 @@ void coverage_document() {
   for (ast::Stmt* const s : compute->body) {
     if (const ast::ForStmt* const f = cursiv::ast_cast<ast::ForStmt>(s))
       forStmt = f;
-    if (const ast::EvaluateStmt* const e = cursiv::ast_cast<ast::EvaluateStmt>(s))
+    if (const ast::EvaluateStmt* const e =
+            cursiv::ast_cast<ast::EvaluateStmt>(s))
       evalStmt = e;
   }
   CHECK(forStmt != nullptr && forStmt->step == nullptr);
@@ -193,7 +196,8 @@ void coverage_document() {
     const ast::VarDeclStmt* const decl = cursiv::ast_cast<ast::VarDeclStmt>(s);
     if (decl == nullptr) continue;
     for (ast::VarDeclarator* const v : decl->declarators)
-      if (const ast::DecimalLit* const d = cursiv::ast_cast<ast::DecimalLit>(v->init))
+      if (const ast::DecimalLit* const d =
+              cursiv::ast_cast<ast::DecimalLit>(v->init))
         pi = d;
   }
   CHECK(pi != nullptr && pi->value == 3.14);
@@ -207,7 +211,7 @@ void precedence() {
       "If &a Or &b And &c Then\n"
       "   &x = 1;\n"
       "End-If;\n";
-  const cursiv::ParseResult r = engine().parse(src);
+  const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
   CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
   ast::Program* const prog = r.valueAs<ast::Program>();
   CHECK(prog != nullptr && !prog->statements.empty());

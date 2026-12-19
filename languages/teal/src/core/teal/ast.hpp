@@ -92,7 +92,7 @@ struct FuncBody : cursiv::Extends<cursiv::AstNode> {
   vector<Param*> params;
   boolean vararg;
   Type* varargType;  // `...: typ`, or null
-  RetList* rets;      // `: retlist`, or null
+  RetList* rets;     // `: retlist`, or null
   Block* body;
 };
 struct FunctionExpr : cursiv::Extends<Expr> {

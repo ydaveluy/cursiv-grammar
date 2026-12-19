@@ -9,18 +9,17 @@
 namespace pdn {
 
 class PdnValidator final : public cursiv::DefaultCoreService {
-public:
+ public:
   using cursiv::DefaultCoreService::DefaultCoreService;
 
-  void checkDocument(const ast::Document &, cursiv::ValidationAcceptor &) const;
-  void checkVariation(const ast::Variation &,
-                      cursiv::ValidationAcceptor &) const;
-  void checkResults(const ast::Game &, cursiv::ValidationAcceptor &) const;
-  void checkUniqueTags(const ast::Game &game,
-                       cursiv::ValidationAcceptor &accept) const;
+  void checkDocument(const ast::Document&, cursiv::ValidationAcceptor&) const;
+  void checkVariation(const ast::Variation&, cursiv::ValidationAcceptor&) const;
+  void checkResults(const ast::Game&, cursiv::ValidationAcceptor&) const;
+  void checkUniqueTags(const ast::Game& game,
+                       cursiv::ValidationAcceptor& accept) const;
 };
 
 struct PdnCoreServices;
-void register_validation_checks(PdnCoreServices &services);
+void register_validation_checks(PdnCoreServices& services);
 
-} // namespace pdn
+}  // namespace pdn

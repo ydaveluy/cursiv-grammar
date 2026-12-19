@@ -37,7 +37,8 @@ struct Lua : cursiv::GrammarSpec {
   // `=`, at any level. LONGSTRING and COMMENT share the same fragment.
   struct Level {};
   static constexpr auto Bracket =
-      through(lit<"["> + mark<Level>(many(cr<"=">)) + lit<"[">, lit<"]"> + same<Level> + lit<"]">);
+      through(lit<"["> + mark<Level>(many(cr<"=">)) + lit<"[">,
+              lit<"]"> + same<Level> + lit<"]">);
   struct LONGSTRING : terminal<as<strip_long>(Bracket)> {};
 
   // A `[` that cannot open a long bracket -- what follows it is neither `[`
@@ -58,31 +59,32 @@ struct Lua : cursiv::GrammarSpec {
   // never competes with the `#` (length) operator inside an expression.
   struct SHEBANG : terminal<lit<"#"> + many(cr<R"(^\r\n)">)> {};
 
-  static constexpr auto reserved = kw<"and"> | kw<"break"> | kw<"do"> | kw<"else"> |
-      kw<"elseif"> | kw<"end"> | kw<"false"> | kw<"for"> | kw<"function"> | kw<"goto"> |
+  static constexpr auto reserved =
+      kw<"and"> | kw<"break"> | kw<"do"> | kw<"else"> | kw<"elseif"> |
+      kw<"end"> | kw<"false"> | kw<"for"> | kw<"function"> | kw<"goto"> |
       kw<"if"> | kw<"in"> | kw<"local"> | kw<"nil"> | kw<"not"> | kw<"or"> |
-      kw<"repeat"> | kw<"return"> | kw<"then"> | kw<"true"> | kw<"until"> | kw<"while">;
+      kw<"repeat"> | kw<"return"> | kw<"then"> | kw<"true"> | kw<"until"> |
+      kw<"while">;
   struct ID : terminal<!reserved + cr<"a-zA-Z_"> + many(w)> {};
 
   static constexpr auto exponent = cr<"eE"> + option(cr<"+-">) + some(d);
   static constexpr auto hexExponent = cr<"pP"> + option(cr<"+-">) + some(d);
   static constexpr auto hexDigits = some(cr<"0-9a-fA-F">);
   struct NUMBER
-      : terminal<
-            ((lit<"0"> + cr<"xX"> +
-             ((hexDigits + option(lit<"."> + many(cr<"0-9a-fA-F">))) |
-              (lit<"."> + hexDigits)) +
-             option(hexExponent)) |
-            (((some(d) + option(lit<"."> + many(d))) |
-              (lit<"."> + some(d))) +
-             option(exponent))) + !w + !lit<".">> {};
+      : terminal<((lit<"0"> + cr<"xX"> +
+                   ((hexDigits + option(lit<"."> + many(cr<"0-9a-fA-F">))) |
+                    (lit<"."> + hexDigits)) +
+                   option(hexExponent)) |
+                  (((some(d) + option(lit<"."> + many(d))) |
+                    (lit<"."> + some(d))) +
+                   option(exponent))) +
+                 !w + !lit<".">> {};
 
   // `\z` skips the run of whitespace that follows it, newlines included --
   // the one escape whose effect reaches past its own two characters.
   static constexpr auto escape =
-      lit<"\\"> +
-      ((lit<"z"> + many(Space)) | (lit<"\r"> + option(lit<"\n">)) |
-       (lit<"\n"> + option(lit<"\r">)) | any);
+      lit<"\\"> + ((lit<"z"> + many(Space)) | (lit<"\r"> + option(lit<"\n">)) |
+                   (lit<"\n"> + option(lit<"\r">)) | any);
   struct NORMALSTRING
       : terminal<as<strip1>(lit<"\""> + many(escape | cr<R"(^"\\\r\n)">) +
                             lit<"\"">)> {};
@@ -93,10 +95,10 @@ struct Lua : cursiv::GrammarSpec {
   // Operators, each its own token carrying the constant it denotes rather
   // than its text -- the ladder below reads `op`, never a spelling.
 
-
   struct StringExpr
-      : rule<create<ast::StringExpr>(assign<&ast::StringExpr::value>(
-            ref<NORMALSTRING> | ref<CHARSTRING>) |
+      : rule<create<ast::StringExpr>(
+            assign<&ast::StringExpr::value>(ref<NORMALSTRING> |
+                                            ref<CHARSTRING>) |
             flag<&ast::StringExpr::longForm>(
                 assign<&ast::StringExpr::value>(ref<LONGSTRING>)))> {};
 
@@ -115,10 +117,10 @@ struct Lua : cursiv::GrammarSpec {
       lit<"("> +
       option(some(append<&ast::Call::args>(ref<Expression>), lit<",">)) +
       lit<")">;
-  static constexpr auto ArgsBody =
-      ParenArgs                                       //
-      | append<&ast::Call::args>(ref<TableExpr>)  //
-      | append<&ast::Call::args>(ref<StringExpr>);
+  static constexpr auto ArgsBody = ParenArgs  //
+                                   |
+                                   append<&ast::Call::args>(ref<TableExpr>)  //
+                                   | append<&ast::Call::args>(ref<StringExpr>);
 
   // A `(` after a prefix expression calls it, as Lua 5.2 reads `f\n(g)`: the
   // run of calls takes every `(` that follows.
@@ -166,24 +168,25 @@ struct Lua : cursiv::GrammarSpec {
   struct FuncBody
       : rule<create<ast::FuncBody>(
             lit<"("> +
-            option((some(append<&ast::FuncBody::params>(ref<ID>), lit<",">) +
-                    option(lit<","> +
-                           flag<&ast::FuncBody::vararg>(lit<"...">))) |
-                   flag<&ast::FuncBody::vararg>(lit<"...">)) +
+            option(
+                (some(append<&ast::FuncBody::params>(ref<ID>), lit<",">) +
+                 option(lit<","> + flag<&ast::FuncBody::vararg>(lit<"...">))) |
+                flag<&ast::FuncBody::vararg>(lit<"...">)) +
             lit<")"> + assign<&ast::FuncBody::body>(ref<Block>) + kw<"end">)> {
   };
 
   struct Atom
       : rule<create<ast::NilExpr>(kw<"nil">)  //
-             | create<ast::BoolExpr>(
-                   flag<&ast::BoolExpr::value>(kw<"true">) | kw<"false">)  //
+             | create<ast::BoolExpr>(flag<&ast::BoolExpr::value>(kw<"true">) |
+                                     kw<"false">)   //
              | create<ast::VarargExpr>(lit<"...">)  //
-             | create<ast::NumberExpr>(assign<&ast::NumberExpr::text>(ref<NUMBER>))  //
-             | ref<StringExpr>  //
+             | create<ast::NumberExpr>(
+                   assign<&ast::NumberExpr::text>(ref<NUMBER>))  //
+             | ref<StringExpr>                                   //
              | create<ast::FunctionExpr>(
                    kw<"function"> +
                    assign<&ast::FunctionExpr::body>(ref<FuncBody>))  //
-             | ref<TableExpr>  //
+             | ref<TableExpr>                                        //
              | ref<PrefixExpr>> {};
 
   // `^` binds tighter than the unary operators, which bind tighter than the
@@ -191,20 +194,29 @@ struct Lua : cursiv::GrammarSpec {
   struct Expression
       : infix<Atom, ast::BinaryExpr,
               levels(right(as<ast::BinOp::pow>(lit<"^">)),  //
-                     prefix<ast::UnaryExpr>(
-                         as<ast::UnOp::neg>(lit<"-">) | as<ast::UnOp::lnot>(kw<"not">) |
-                         as<ast::UnOp::len>(lit<"#">) | as<ast::UnOp::bnot>(lit<"~">)),  //
-                     left(as<ast::BinOp::mul>(lit<"*">) | as<ast::BinOp::div>(lit<"/">) | as<ast::BinOp::idiv>(lit<"//">) |
-                          as<ast::BinOp::mod>(lit<"%">)),               //
-                     left(as<ast::BinOp::add>(lit<"+">) | as<ast::BinOp::sub>(lit<"-">)),  //
-                     right(as<ast::BinOp::concat>(lit<"..">)),           //
-                     left(as<ast::BinOp::shl>(lit<"<<">) | as<ast::BinOp::shr>(lit<">>">)),  //
-                     left(as<ast::BinOp::band>(lit<"&">)),              //
-                     left(as<ast::BinOp::bxor>(lit<"~">)),              //
-                     left(as<ast::BinOp::bor>(lit<"|">)),               //
-                     left(as<ast::BinOp::lt>(lit<"<">) | as<ast::BinOp::gt>(lit<">">) | as<ast::BinOp::le>(lit<"<=">) | as<ast::BinOp::ge>(lit<">=">) |
-                          as<ast::BinOp::ne>(lit<"~=">) | as<ast::BinOp::eq>(lit<"==">)),    //
-                     left(as<ast::BinOp::logical_and>(kw<"and">)),            //
+                     prefix<ast::UnaryExpr>(as<ast::UnOp::neg>(lit<"-">) |
+                                            as<ast::UnOp::lnot>(kw<"not">) |
+                                            as<ast::UnOp::len>(lit<"#">) |
+                                            as<ast::UnOp::bnot>(lit<"~">)),  //
+                     left(as<ast::BinOp::mul>(lit<"*">) |
+                          as<ast::BinOp::div>(lit<"/">) |
+                          as<ast::BinOp::idiv>(lit<"//">) |
+                          as<ast::BinOp::mod>(lit<"%">)),  //
+                     left(as<ast::BinOp::add>(lit<"+">) |
+                          as<ast::BinOp::sub>(lit<"-">)),       //
+                     right(as<ast::BinOp::concat>(lit<"..">)),  //
+                     left(as<ast::BinOp::shl>(lit<"<<">) |
+                          as<ast::BinOp::shr>(lit<">>">)),  //
+                     left(as<ast::BinOp::band>(lit<"&">)),  //
+                     left(as<ast::BinOp::bxor>(lit<"~">)),  //
+                     left(as<ast::BinOp::bor>(lit<"|">)),   //
+                     left(as<ast::BinOp::lt>(lit<"<">) |
+                          as<ast::BinOp::gt>(lit<">">) |
+                          as<ast::BinOp::le>(lit<"<=">) |
+                          as<ast::BinOp::ge>(lit<">=">) |
+                          as<ast::BinOp::ne>(lit<"~=">) |
+                          as<ast::BinOp::eq>(lit<"==">)),           //
+                     left(as<ast::BinOp::logical_and>(kw<"and">)),  //
                      left(as<ast::BinOp::logical_or>(kw<"or">)))> {};
 
   struct AttribName
@@ -215,7 +227,8 @@ struct Lua : cursiv::GrammarSpec {
 
   struct ExprStat
       : rule<create<ast::AssignStat>(
-                 some(append<&ast::AssignStat::targets>(ref<PrefixExpr>), lit<",">) +
+                 some(append<&ast::AssignStat::targets>(ref<PrefixExpr>),
+                      lit<",">) +
                  lit<"="> +
                  some(append<&ast::AssignStat::values>(ref<Expression>),
                       lit<",">))  //
@@ -230,16 +243,15 @@ struct Lua : cursiv::GrammarSpec {
   struct IfStat
       : rule<create<ast::IfStat>(
             kw<"if"> + append<&ast::IfStat::clauses>(ref<IfClause>) +
-            many(kw<"elseif"> +
-                 append<&ast::IfStat::clauses>(ref<IfClause>)) +
+            many(kw<"elseif"> + append<&ast::IfStat::clauses>(ref<IfClause>)) +
             option(kw<"else"> + assign<&ast::IfStat::elseBody>(ref<Block>)) +
             kw<"end">)> {};
 
   struct NumericFor
       : rule<create<ast::NumericForStat>(
-            kw<"for"> + assign<&ast::NumericForStat::name>(ref<ID>) +
-            lit<"="> + assign<&ast::NumericForStat::start>(ref<Expression>) +
-            lit<","> + assign<&ast::NumericForStat::stop>(ref<Expression>) +
+            kw<"for"> + assign<&ast::NumericForStat::name>(ref<ID>) + lit<"="> +
+            assign<&ast::NumericForStat::start>(ref<Expression>) + lit<","> +
+            assign<&ast::NumericForStat::stop>(ref<Expression>) +
             option(lit<","> +
                    assign<&ast::NumericForStat::step>(ref<Expression>)) +
             kw<"do"> + assign<&ast::NumericForStat::body>(ref<Block>) +
@@ -247,7 +259,8 @@ struct Lua : cursiv::GrammarSpec {
 
   struct GenericFor
       : rule<create<ast::GenericForStat>(
-            kw<"for"> + some(append<&ast::GenericForStat::names>(ref<ID>), lit<",">) +
+            kw<"for"> +
+            some(append<&ast::GenericForStat::names>(ref<ID>), lit<",">) +
             kw<"in"> +
             some(append<&ast::GenericForStat::exprs>(ref<Expression>),
                  lit<",">) +
@@ -270,35 +283,35 @@ struct Lua : cursiv::GrammarSpec {
   struct LocalStat
       : rule<create<ast::LocalStat>(
             kw<"local"> +
-            some(append<&ast::LocalStat::vars>(ref<AttribName>),
-                 lit<",">) +
-            option(lit<"="> + some(append<&ast::LocalStat::values>(
-                                       ref<Expression>),
-                                   lit<",">)))> {};
+            some(append<&ast::LocalStat::vars>(ref<AttribName>), lit<",">) +
+            option(lit<"="> +
+                   some(append<&ast::LocalStat::values>(ref<Expression>),
+                        lit<",">)))> {};
 
   struct Stat
       : rule<ref<ExprStat>  //
-             | create<ast::LabelStat>(
-                   lit<"::"> + assign<&ast::LabelStat::name>(ref<ID>) +
-                   lit<"::">)  //
+             | create<ast::LabelStat>(lit<"::"> +
+                                      assign<&ast::LabelStat::name>(ref<ID>) +
+                                      lit<"::">)    //
              | create<ast::BreakStat>(kw<"break">)  //
-             | create<ast::GotoStat>(
-                   kw<"goto"> + assign<&ast::GotoStat::label>(ref<ID>))  //
+             | create<ast::GotoStat>(kw<"goto"> +
+                                     assign<&ast::GotoStat::label>(ref<ID>))  //
              | create<ast::DoStat>(kw<"do"> +
                                    assign<&ast::DoStat::body>(ref<Block>) +
                                    kw<"end">)  //
              | create<ast::WhileStat>(
-                   kw<"while"> + assign<&ast::WhileStat::cond>(ref<Expression>) +
-                   kw<"do"> + assign<&ast::WhileStat::body>(ref<Block>) +
-                   kw<"end">)  //
+                   kw<"while"> +
+                   assign<&ast::WhileStat::cond>(ref<Expression>) + kw<"do"> +
+                   assign<&ast::WhileStat::body>(ref<Block>) + kw<"end">)  //
              | create<ast::RepeatStat>(
                    kw<"repeat"> + assign<&ast::RepeatStat::body>(ref<Block>) +
-                   kw<"until"> + assign<&ast::RepeatStat::cond>(ref<Expression>))  //
-             | ref<IfStat>       //
-             | ref<NumericFor>   //
-             | ref<GenericFor>   //
-             | ref<FunctionStat>       //
-             | ref<LocalFunctionStat>  //
+                   kw<"until"> +
+                   assign<&ast::RepeatStat::cond>(ref<Expression>))  //
+             | ref<IfStat>                                           //
+             | ref<NumericFor>                                       //
+             | ref<GenericFor>                                       //
+             | ref<FunctionStat>                                     //
+             | ref<LocalFunctionStat>                                //
              | ref<LocalStat>> {};
 
   struct ReturnStat
@@ -312,7 +325,8 @@ struct Lua : cursiv::GrammarSpec {
       : rule<many(lit<";"> | append<&ast::Block::statements>(ref<Stat>)) +
              option(append<&ast::Block::statements>(ref<ReturnStat>))> {};
 
-  struct Chunk : rule<option(lit<"\ufeff">) + option(ref<SHEBANG>) + ref<Block>> {};
+  struct Chunk
+      : rule<option(lit<"\ufeff">) + option(ref<SHEBANG>) + ref<Block>> {};
 
   using entry = Chunk;
   using ignored = WS;

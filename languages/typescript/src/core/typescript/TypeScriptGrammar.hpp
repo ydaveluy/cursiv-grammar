@@ -15,10 +15,11 @@ inline constexpr auto template_open_text = [](std::string_view text) {
     return Result::err("A template opening fragment needs its backtick.");
   for (std::size_t i = 1; i < text.size(); ++i) {
     if (text[i] == '\\') {
-      if (++i == text.size())
-        return Result::err("Incomplete template escape.");
-    } else if (text[i] == '`' || (text[i] == '$' && i + 1 < text.size() && text[i + 1] == '{')) {
-      return Result::err("A template opening fragment stops before its next delimiter.");
+      if (++i == text.size()) return Result::err("Incomplete template escape.");
+    } else if (text[i] == '`' ||
+               (text[i] == '$' && i + 1 < text.size() && text[i + 1] == '{')) {
+      return Result::err(
+          "A template opening fragment stops before its next delimiter.");
     }
   }
   return Result::ok(text.substr(1));
@@ -28,8 +29,8 @@ struct TypeScriptLexical : cursiv::GrammarSpec {
   // -- Trivia ----
   static constexpr auto LineTerminator = cr<R"(\r\n\u2028\u2029)">;
   static constexpr auto Bom = lit<"\uFEFF">;
-  struct WS
-      : terminal<Bom | some(cr<R"( \t\v\f\r\n\u2028\u2029)"> | uc::Zs)> {};
+  struct WS : terminal<Bom | some(cr<R"( \t\v\f\r\n\u2028\u2029)"> | uc::Zs)> {
+  };
   struct SL_COMMENT : terminal<lit<"//"> + many(~LineTerminator)> {};
   struct ML_COMMENT : terminal<through(lit<"/*">, lit<"*/">)> {};
   struct HTML_COMMENT : terminal<through(lit<"<!--">, lit<"-->">)> {};
@@ -44,12 +45,12 @@ struct TypeScriptLexical : cursiv::GrammarSpec {
 
   // -- Identifiers ----
   static constexpr auto IdEscape =
-      lit<"\\u"> +
-      (repeat<4>(cr<"0-9a-fA-F">) | (lit<"{"> + some(cr<"0-9a-fA-F">) + lit<"}">));
+      lit<"\\u"> + (repeat<4>(cr<"0-9a-fA-F">) |
+                    (lit<"{"> + some(cr<"0-9a-fA-F">) + lit<"}">));
   static constexpr auto IdentifierStart = uc::L | uc::Nl | cr<"_$ᢅᢆ℘℮゛゜">;
-  static constexpr auto IdentifierContinue =
-      IdentifierStart | uc::Mn | uc::Mc | uc::Nd | uc::Pc |
-      cr<"‌‍··፩-፱᧚・･">;
+  static constexpr auto IdentifierContinue = IdentifierStart | uc::Mn | uc::Mc |
+                                             uc::Nd | uc::Pc |
+                                             cr<"‌‍··፩-፱᧚・･">;
   static constexpr auto IdChars =
       (IdentifierStart | IdEscape) + many(IdentifierContinue | IdEscape);
   struct RawId : terminal<as<validate_identifier>(IdChars)> {};
@@ -63,51 +64,57 @@ struct TypeScriptLexical : cursiv::GrammarSpec {
       kw<"while"> | kw<"debugger"> | kw<"function"> | kw<"with"> |
       kw<"default"> | kw<"if"> | kw<"throw"> | kw<"delete"> | kw<"in"> |
       kw<"try"> | kw<"class"> | kw<"enum"> | kw<"extends"> | kw<"super"> |
-      kw<"const"> | kw<"export"> | kw<"import"> | kw<"implements"> |
-      kw<"let"> | kw<"private"> | kw<"public"> | kw<"interface"> |
-      kw<"package"> | kw<"protected"> | kw<"static"> | kw<"await"> |
-      kw<"null"> | kw<"true"> | kw<"false">;
+      kw<"const"> | kw<"export"> | kw<"import"> | kw<"implements"> | kw<"let"> |
+      kw<"private"> | kw<"public"> | kw<"interface"> | kw<"package"> |
+      kw<"protected"> | kw<"static"> | kw<"await"> | kw<"null"> | kw<"true"> |
+      kw<"false">;
   static constexpr auto StrictReserved = StrictReservedButThis | kw<"this">;
   // Usable as a plain name outside their own constructs (plus `require`,
   // `module`, `get`, `set`, widened here to match real TypeScript/
   // JavaScript, where all four are ordinary identifiers everywhere).
   static constexpr auto ContextualKeywordWithoutYield =
-      kw<"async"> | kw<"as"> | kw<"from"> | kw<"of"> |
-      kw<"any"> | kw<"number"> | kw<"boolean"> | kw<"string"> |
-      kw<"unique"> | kw<"symbol"> | kw<"never"> | kw<"undefined"> |
-      kw<"object"> | kw<"keyof"> | kw<"type"> | kw<"constructor"> |
-      kw<"namespace"> | kw<"abstract"> | kw<"module"> | kw<"get"> |
-      kw<"set"> | kw<"readonly"> | kw<"is"> | kw<"declare"> | kw<"asserts"> |
-      kw<"infer"> | kw<"satisfies"> | kw<"global"> | kw<"override"> |
-      kw<"accessor"> | kw<"out"> | kw<"using"> | kw<"defer">;
-  static constexpr auto ContextualKeyword = ContextualKeywordWithoutYield | kw<"yield">;
+      kw<"async"> | kw<"as"> | kw<"from"> | kw<"of"> | kw<"any"> |
+      kw<"number"> | kw<"boolean"> | kw<"string"> | kw<"unique"> |
+      kw<"symbol"> | kw<"never"> | kw<"undefined"> | kw<"object"> |
+      kw<"keyof"> | kw<"type"> | kw<"constructor"> | kw<"namespace"> |
+      kw<"abstract"> | kw<"module"> | kw<"get"> | kw<"set"> | kw<"readonly"> |
+      kw<"is"> | kw<"declare"> | kw<"asserts"> | kw<"infer"> | kw<"satisfies"> |
+      kw<"global"> | kw<"override"> | kw<"accessor"> | kw<"out"> | kw<"using"> |
+      kw<"defer">;
+  static constexpr auto ContextualKeyword =
+      ContextualKeywordWithoutYield | kw<"yield">;
   static constexpr auto AllKeywords = StrictReserved | ContextualKeyword;
 
   struct PlainId : terminal<as<validate_identifier>(!AllKeywords + IdChars)> {};
   struct AnyName : rule<ref<RawId> | AllKeywords> {};
   struct ContextualName : rule<ref<RawId> | ContextualKeyword> {};
   struct IdentName : rule<ref<PlainId> | ContextualKeyword> {};
-  struct GeneratorIdentName : rule<ref<PlainId> | ContextualKeywordWithoutYield> {};
-  struct GeneratorIdent : rule<assign<&ast::Ident::name>(ref<GeneratorIdentName>)> {};
-  struct NonYieldRawId : terminal<as<validate_identifier>(!kw<"yield"> + IdChars)> {};
-  struct GeneratorBindingName : rule<ref<NonYieldRawId> | StrictReserved | ContextualKeywordWithoutYield> {};
+  struct GeneratorIdentName
+      : rule<ref<PlainId> | ContextualKeywordWithoutYield> {};
+  struct GeneratorIdent
+      : rule<assign<&ast::Ident::name>(ref<GeneratorIdentName>)> {};
+  struct NonYieldRawId
+      : terminal<as<validate_identifier>(!kw<"yield"> + IdChars)> {};
+  struct GeneratorBindingName : rule<ref<NonYieldRawId> | StrictReserved |
+                                     ContextualKeywordWithoutYield> {};
   struct KeywordName : rule<AllKeywords> {};
   struct Ident : rule<assign<&ast::Ident::name>(ref<IdentName>)> {};
   // Any word, keywords included: `.foo` and `.#foo` both take one.
-  struct PrivateOrName : terminal<as<validate_identifier>(option(lit<"#">) + IdChars)> {};
+  struct PrivateOrName
+      : terminal<as<validate_identifier>(option(lit<"#">) + IdChars)> {};
   struct PrivateId : terminal<as<validate_identifier>(lit<"#"> + IdChars)> {};
   struct PropertyName : rule<ref<PrivateOrName> | AllKeywords> {};
   struct MemberName : rule<assign<&ast::Ident::name>(ref<PropertyName>)> {};
 
   // A type name, a namespace name, or a `typeof` query, folded into one:
   // any word (keyword or not), joined by one or more dots.
-  struct QualifiedName
-      : rule<(ref<RawId> | AllKeywords) +
-             many(lit<"."> + (ref<RawId> | AllKeywords))> {};
+  struct QualifiedName : rule<(ref<RawId> | AllKeywords) +
+                              many(lit<"."> + (ref<RawId> | AllKeywords))> {};
 
   // `this` and `unique` at the start introduce dedicated type forms.
   struct TypeRefName
-      : rule<!kw<"unique"> + (ref<RawId> | StrictReservedButThis | ContextualKeyword) +
+      : rule<!kw<"unique"> +
+             (ref<RawId> | StrictReservedButThis | ContextualKeyword) +
              many(lit<"."> + (ref<RawId> | AllKeywords))> {};
 
   // -- Literals ---- A digit separator stands only between two digits; a dot
@@ -124,7 +131,8 @@ struct TypeScriptLexical : cursiv::GrammarSpec {
   static constexpr auto NumberBody =
       (DecInt + lit<"."> + option(cr<"0-9"> + DecRest) + option(Exponent)) |
       (lit<"."> + cr<"0-9"> + DecRest + option(Exponent)) |
-      (DecInt + option(Exponent)) | (lit<"0"> + cr<"xX"> + cr<"0-9a-fA-F"> + HexRest) |
+      (DecInt + option(Exponent)) |
+      (lit<"0"> + cr<"xX"> + cr<"0-9a-fA-F"> + HexRest) |
       (lit<"0"> + cr<"oO"> + cr<"0-7"> + OctRest) |
       (lit<"0"> + cr<"bB"> + cr<"01"> + BinRest) |
       // Legacy octal: accepted unconditionally.
@@ -144,7 +152,8 @@ struct TypeScriptLexical : cursiv::GrammarSpec {
   static constexpr auto EscapeSeq = lit<"\\"> + (eol | any);
   struct STRING
       : terminal<(lit<"\""> + many(EscapeSeq | cr<R"(^"\\\r\n)">) + lit<"\"">) |
-                 (lit<"'"> + many(EscapeSeq | cr<R"(^'\\\r\n)">) + lit<"'">)> {};
+                 (lit<"'"> + many(EscapeSeq | cr<R"(^'\\\r\n)">) + lit<"'">)> {
+  };
 
   struct ImportKey : rule<ref<AnyName> | ref<STRING>> {};
 
@@ -152,8 +161,8 @@ struct TypeScriptLexical : cursiv::GrammarSpec {
   static constexpr auto RegexClass =
       lit<"["> + many(RegexBackslash | cr<R"(^\r\n\\])">) + lit<"]">;
   struct REGEX_BODY
-      : terminal<(RegexBackslash | RegexClass | cr<R"(^*\r\n\\/[)">) +
-                 many(RegexBackslash | RegexClass | cr<R"(^\r\n\\/[)">) +
+      : terminal<(RegexBackslash | RegexClass | cr<R"(^*\r\n\\/[)">)+many(
+                     RegexBackslash | RegexClass | cr<R"(^\r\n\\/[)">) +
                  lit<"/"> + many(cr<"a-zA-Z">)> {};
 
   static constexpr auto TemplateChar =
@@ -167,19 +176,17 @@ struct TypeScriptLexical : cursiv::GrammarSpec {
   static constexpr auto TemplateContents =
       append<Quasis>(ref<TplOpen>) +
       tight(many(&lit<"${"> +
-                skip(ignore<WS>,
-                     hide<SL_COMMENT, ML_COMMENT, HTML_COMMENT, CDATA_COMMENT>,
-                     lit<"${"> + append<Values>(ref<ValueRule>) + lit<"}">) +
-                append<Quasis>(ref<TplQuasi>)) +
-               lit<"`">);
-
+                 skip(ignore<WS>,
+                      hide<SL_COMMENT, ML_COMMENT, HTML_COMMENT, CDATA_COMMENT>,
+                      lit<"${"> + append<Values>(ref<ValueRule>) + lit<"}">) +
+                 append<Quasis>(ref<TplQuasi>)) +
+            lit<"`">);
 
   // -- Keys shared by object/class/type/enum members ---- `PrivateOrName`, not
   // `RawId`: a property/type-member/enum-member name may spell any keyword
   // (`class: string;` inside an interface body, e.g.) the same way a class
   // member's own key already could.
-  struct PropKeyIdent
-      : rule<assign<&ast::Ident::name>(ref<PrivateOrName>)> {};
+  struct PropKeyIdent : rule<assign<&ast::Ident::name>(ref<PrivateOrName>)> {};
   struct NumberLit_ : rule<assign<&ast::NumberLit::text>(ref<NUMBER>)> {};
   struct BigIntLit_ : rule<assign<&ast::BigIntLit::text>(ref<BIGINT>)> {};
   struct StringLiteral : rule<assign<&ast::StringLit::text>(ref<STRING>)> {};
@@ -188,10 +195,11 @@ struct TypeScriptLexical : cursiv::GrammarSpec {
   // the specific keyword token wherever both are reachable (`class: string`
   // as a type/enum/object member) -- naming it here directly admits it.
   struct KeywordAsKey
-      : rule<create<ast::Ident>(assign<&ast::Ident::name>(ref<KeywordName>))> {};
-  static constexpr auto PropKey =
-      ref<PropKeyIdent> | ref<StringLiteral> | ref<NumberLit_> |
-      ref<BigIntLit_> | ref<KeywordAsKey>;
+      : rule<create<ast::Ident>(assign<&ast::Ident::name>(ref<KeywordName>))> {
+  };
+  static constexpr auto PropKey = ref<PropKeyIdent> | ref<StringLiteral> |
+                                  ref<NumberLit_> | ref<BigIntLit_> |
+                                  ref<KeywordAsKey>;
 
   static constexpr auto AccessMod =
       kw<"public"> | kw<"private"> | kw<"protected">;
@@ -212,7 +220,8 @@ struct TypeScriptLexical : cursiv::GrammarSpec {
   struct NullLit_ : rule<create<ast::NullLit>(kw<"null">)> {};
   struct BOOL_TOK : terminal<as<bool>(kw<"true"> | kw<"false">)> {};
   struct BoolLit_ : rule<assign<&ast::BoolLit::value>(ref<BOOL_TOK>)> {};
-  struct RegexLit_ : rule<assign<&ast::RegexLit::text>(lit<"/"> + gap::none + ref<REGEX_BODY>)> {};
+  struct RegexLit_ : rule<assign<&ast::RegexLit::text>(lit<"/"> + gap::none +
+                                                       ref<REGEX_BODY>)> {};
 
   struct MetaProperty_
       : rule<create<ast::MetaProperty>(
@@ -230,8 +239,8 @@ struct TypeScriptLexical : cursiv::GrammarSpec {
 
   struct ImportAttribute
       : rule<create<ast::ImportAttribute>(
-            assign<&ast::ImportAttribute::key>(ref<ImportKey>) +
-            lit<":"> + assign<&ast::ImportAttribute::value>(ref<STRING>))> {};
+            assign<&ast::ImportAttribute::key>(ref<ImportKey>) + lit<":"> +
+            assign<&ast::ImportAttribute::value>(ref<STRING>))> {};
 
   template <auto Ptr>
   static constexpr auto ImportAttributesFor =
@@ -245,34 +254,42 @@ struct TypeScriptLexical : cursiv::GrammarSpec {
             option(flag<&ast::ExportSpecifier::isTypeOnly>(kw<"type">)) +
             assign<&ast::ExportSpecifier::local>(ref<ModuleExportName>) +
             option(kw<"as"> + assign<&ast::ExportSpecifier::exported>(
-                                   ref<ModuleExportName>)))> {};
+                                  ref<ModuleExportName>)))> {};
 
   static constexpr auto ExportNamedList =
       lit<"{"> +
       option(append<&ast::ExportStmt::specifiers>(ref<ExportSpecifier>) +
-             many(lit<","> + append<&ast::ExportStmt::specifiers>(
-                                  ref<ExportSpecifier>)) +
+             many(lit<","> +
+                  append<&ast::ExportStmt::specifiers>(ref<ExportSpecifier>)) +
              option(lit<",">)) +
       lit<"}">;
 
   struct ExportStarSpecifier
-      : rule<assign<&ast::ExportSpecifier::exported>(ref<ModuleExportName>)> {
-  };
-
+      : rule<assign<&ast::ExportSpecifier::exported>(ref<ModuleExportName>)> {};
 };
 
 // Named bridges keep the two context graphs and the shared ordinary type graph
 // independent of C++ class-body/auto initialization order.
-template <bool Generator> struct TypeScriptContext;
-template <bool Generator> struct ContextParam;
-template <bool Generator> struct ContextExpression;
-template <bool Generator> struct ContextUnary;
-template <bool Generator> struct ContextStatement;
-template <bool Generator> struct ContextFunctionBody;
-template <bool Generator> struct ContextBlock;
-template <bool Generator> struct ContextAssign;
-template <bool Generator> struct ContextNoInAssign;
-template <bool Generator> struct ContextMethod;
+template <bool Generator>
+struct TypeScriptContext;
+template <bool Generator>
+struct ContextParam;
+template <bool Generator>
+struct ContextExpression;
+template <bool Generator>
+struct ContextUnary;
+template <bool Generator>
+struct ContextStatement;
+template <bool Generator>
+struct ContextFunctionBody;
+template <bool Generator>
+struct ContextBlock;
+template <bool Generator>
+struct ContextAssign;
+template <bool Generator>
+struct ContextNoInAssign;
+template <bool Generator>
+struct ContextMethod;
 struct SharedType;
 struct SharedTypeAnnotation;
 struct SharedTypeReference;
@@ -350,8 +367,9 @@ struct TypeScriptContext : TypeScriptLexical {
                    option(flag<&ast::Param::optional>(lit<"?">)) +
                    option(assign<&ast::Param::typeAnnotation>(
                        ref<SharedTypeAnnotation>)) +
-                   option(lit<"="> + assign<&ast::Param::defaultValue>(
-                                          ref<ContextAssign<GeneratorContext>>)))> {};
+                   option(lit<"="> +
+                          assign<&ast::Param::defaultValue>(
+                              ref<ContextAssign<GeneratorContext>>)))> {};
 
   template <auto Ptr, bool Generator = GeneratorContext>
   static constexpr auto ParamTailFor =
@@ -369,16 +387,18 @@ struct TypeScriptContext : TypeScriptLexical {
              lit<">">);
   template <auto Ptr>
   static constexpr auto TypeArgsClauseFor =
-      lit<"<"> +
-      option(some(append<Ptr>(ref<SharedType>), lit<",">)) +
+      lit<"<"> + option(some(append<Ptr>(ref<SharedType>), lit<",">)) +
       lit<">">;
 
   // -- Types ----
   struct TypeParam
       : rule<create<ast::TypeParam>(
-            many(append<&ast::TypeParam::modifiers>(as<ast::Modifier::isConst>(kw<"const">)) |
-                 append<&ast::TypeParam::modifiers>(as<ast::Modifier::isIn>(kw<"in">)) |
-                 append<&ast::TypeParam::modifiers>(as<ast::Modifier::isOut>(kw<"out">))) +
+            many(append<&ast::TypeParam::modifiers>(
+                     as<ast::Modifier::isConst>(kw<"const">)) |
+                 append<&ast::TypeParam::modifiers>(
+                     as<ast::Modifier::isIn>(kw<"in">)) |
+                 append<&ast::TypeParam::modifiers>(
+                     as<ast::Modifier::isOut>(kw<"out">))) +
             assign<&ast::TypeParam::name>(ref<ContextualName>) +
             option(kw<"extends"> +
                    assign<&ast::TypeParam::constraint>(ref<SharedType>)) +
@@ -391,8 +411,8 @@ struct TypeScriptContext : TypeScriptLexical {
              assign<&ast::PredefinedType::name>(kw<"symbol">)) |
             assign<&ast::PredefinedType::name>(
                 kw<"any"> | kw<"number"> | ref<NUMBER> | ref<BIGINT> |
-                ref<NEGATIVE_LITERAL> | kw<"boolean"> | kw<"true"> | kw<"false"> |
-                kw<"string"> | ref<STRING> | kw<"never"> |
+                ref<NEGATIVE_LITERAL> | kw<"boolean"> | kw<"true"> |
+                kw<"false"> | kw<"string"> | ref<STRING> | kw<"never"> |
                 kw<"undefined"> | kw<"object"> | kw<"void"> | kw<"null">))> {};
 
   struct TypeReference
@@ -408,30 +428,27 @@ struct TypeScriptContext : TypeScriptLexical {
   static constexpr auto TypeMemberEnd = lit<";"> | lit<",">;
   template <auto Ptr>
   static constexpr auto TypeMembers =
-      many(append<Ptr>(ref<SharedTypeMember>) +
-           option(TypeMemberEnd));
+      many(append<Ptr>(ref<SharedTypeMember>) + option(TypeMemberEnd));
 
   struct ObjectType
       : rule<create<ast::ObjectType>(
-            lit<"{"> +
-            TypeMembers<&ast::ObjectType::members> +
-            lit<"}">)> {};
+            lit<"{"> + TypeMembers<&ast::ObjectType::members> + lit<"}">)> {};
 
-  struct SignedReadonly : rule<(lit<"+"> | lit<"-">) + kw<"readonly">> {};
-  struct SignedOptional : rule<(lit<"+"> | lit<"-">) + lit<"?">> {};
+  struct SignedReadonly : rule<(lit<"+"> | lit<"-">)+kw<"readonly">> {};
+  struct SignedOptional : rule<(lit<"+"> | lit<"-">)+lit<"?">> {};
 
   struct MappedType
       : rule<create<ast::MappedType>(
             lit<"{"> +
-            option(assign<&ast::MappedType::readonlyMod>(
-                kw<"readonly"> | ref<SignedReadonly>)) +
-            lit<"["> +
-            assign<&ast::MappedType::name>(ref<ContextualName>) +
+            option(assign<&ast::MappedType::readonlyMod>(kw<"readonly"> |
+                                                         ref<SignedReadonly>)) +
+            lit<"["> + assign<&ast::MappedType::name>(ref<ContextualName>) +
             kw<"in"> + assign<&ast::MappedType::constraint>(ref<SharedType>) +
-            option(kw<"as"> + assign<&ast::MappedType::nameType>(ref<SharedType>)) +
+            option(kw<"as"> +
+                   assign<&ast::MappedType::nameType>(ref<SharedType>)) +
             lit<"]"> +
-            option(assign<&ast::MappedType::optionalMod>(
-                lit<"?"> | ref<SignedOptional>)) +
+            option(assign<&ast::MappedType::optionalMod>(lit<"?"> |
+                                                         ref<SignedOptional>)) +
             option(assign<&ast::MappedType::type>(ref<SharedTypeAnnotation>)) +
             option(TypeMemberEnd) + lit<"}">)> {};
 
@@ -447,16 +464,16 @@ struct TypeScriptContext : TypeScriptLexical {
             option(flag<&ast::NamedTupleMember::rest>(lit<"...">)) +
             assign<&ast::NamedTupleMember::name>(ref<AnyName>) +
             option(flag<&ast::NamedTupleMember::optional>(lit<"?">)) +
-            lit<":"> + assign<&ast::NamedTupleMember::type>(ref<SharedType>))> {};
+            lit<":"> + assign<&ast::NamedTupleMember::type>(ref<SharedType>))> {
+  };
   struct RestType
       : rule<create<ast::RestType>(
             lit<"..."> + assign<&ast::RestType::type>(ref<SharedType>))> {};
   struct OptionalType
       : rule<create<ast::OptionalType>(
             assign<&ast::OptionalType::type>(ref<SharedType>) + lit<"?">)> {};
-  struct TupleElement
-      : rule<ref<NamedTupleMember> | ref<RestType> |
-             ref<OptionalType> | ref<SharedType>> {};
+  struct TupleElement : rule<ref<NamedTupleMember> | ref<RestType> |
+                             ref<OptionalType> | ref<SharedType>> {};
 
   struct TemplateType
       : rule<create<ast::TemplateLiteralType>(
@@ -468,20 +485,18 @@ struct TypeScriptContext : TypeScriptLexical {
             assign<&ast::TypeParam::name>(ref<ContextualName>) +
             option(kw<"extends"> +
                    assign<&ast::TypeParam::constraint>(ref<TypeNoCond>)))> {};
-  struct InferType
-      : rule<create<ast::InferType>(
-            kw<"infer"> +
-            assign<&ast::InferType::typeParam>(ref<InferTypeParam>))> {};
+  struct InferType : rule<create<ast::InferType>(
+                         kw<"infer"> + assign<&ast::InferType::typeParam>(
+                                           ref<InferTypeParam>))> {};
 
   struct ImportType
       : rule<create<ast::ImportType>(
             option(flag<&ast::ImportType::isTypeOf>(kw<"typeof">)) +
             kw<"import"> + lit<"("> +
             assign<&ast::ImportType::argument>(ref<SharedType>) +
-            option(lit<","> +
-                   option(assign<&ast::ImportType::options>(
-                              ref<ObjectLiteral>) +
-                          option(lit<",">))) +
+            option(lit<","> + option(assign<&ast::ImportType::options>(
+                                         ref<ObjectLiteral>) +
+                                     option(lit<",">))) +
             lit<")"> +
             option(lit<"."> +
                    assign<&ast::ImportType::qualifier>(ref<QualifiedName>)) +
@@ -489,11 +504,11 @@ struct TypeScriptContext : TypeScriptLexical {
 
   struct PrimaryTypeBase
       : rule<ref<PredefinedType>  //
-             | ref<ImportType>  //
-             | ref<TypeQuery>  //
+             | ref<ImportType>    //
+             | ref<TypeQuery>     //
              | ref<TemplateType>  //
-             | ref<InferType>  //
-             | ref<ThisType>  //
+             | ref<InferType>     //
+             | ref<ThisType>      //
              | create<ast::KeyOfType>(
                    kw<"keyof"> +
                    assign<&ast::KeyOfType::operand>(ref<PrimaryType>))  //
@@ -502,19 +517,19 @@ struct TypeScriptContext : TypeScriptLexical {
                    assign<&ast::ReadonlyType::operand>(ref<PrimaryType>))  //
              | (lit<"["> +
                 create<ast::TupleType>(option(
-                    some(append<&ast::TupleType::elements>(ref<TupleElement>), lit<",">) +
+                    some(append<&ast::TupleType::elements>(ref<TupleElement>),
+                         lit<",">) +
                     option(lit<",">))) +
-                lit<"]">)  //
-             | ref<MappedType>  //
-             | ref<ObjectType>  //
+                lit<"]">)                //
+             | ref<MappedType>           //
+             | ref<ObjectType>           //
              | ref<SharedTypeReference>  //
              | (lit<"("> + ref<SharedType> + lit<")">)> {};
 
   struct PrimaryType : rule<ref<PrimaryTypeBase> + many(IndexedTypeTail)> {};
 
-  struct TypeBinExpr
-      : infix<PrimaryType, ast::TypeBinExpr,
-              levels(left(lit<"&">), left(lit<"|">))> {};
+  struct TypeBinExpr : infix<PrimaryType, ast::TypeBinExpr,
+                             levels(left(lit<"&">), left(lit<"|">))> {};
 
   struct FunctionType
       : rule<create<ast::FunctionType>(
@@ -524,27 +539,27 @@ struct TypeScriptContext : TypeScriptLexical {
 
   struct ConstructorType
       : rule<create<ast::ConstructorType>(
-            option(flag<&ast::ConstructorType::isAbstract>(
-                kw<"abstract">)) +
-            kw<"new"> +
-            TypeParamsClauseFor<&ast::ConstructorType::typeParams> +
+            option(flag<&ast::ConstructorType::isAbstract>(kw<"abstract">)) +
+            kw<"new"> + TypeParamsClauseFor<&ast::ConstructorType::typeParams> +
             ParamListFor<&ast::ConstructorType::params> + lit<"=>"> +
             assign<&ast::ConstructorType::returnType>(ref<SharedType>))> {};
 
   // The extends type of a conditional and the constraint of an `infer` hold
   // no conditional type of their own.
-  struct TypeNoCond
-      : rule<(option(lit<"|"> | lit<"&">) + ref<TypeBinExpr>)  //
-             | ref<FunctionType>  //
-             | ref<ConstructorType>> {};
+  struct TypeNoCond : rule<(option(lit<"|"> | lit<"&">) + ref<TypeBinExpr>)  //
+                           | ref<FunctionType>                               //
+                           | ref<ConstructorType>> {};
 
   struct Type_
-      : rule<ref<TypeNoCond> +
-             option(nest<ast::ConditionalType, &ast::ConditionalType::checkType>(
-                 !LineBreak + kw<"extends"> +
-                 assign<&ast::ConditionalType::extendsType>(ref<TypeNoCond>) +
-                 lit<"?"> + assign<&ast::ConditionalType::trueType>(ref<SharedType>) +
-                 lit<":"> + assign<&ast::ConditionalType::falseType>(ref<SharedType>)))> {};
+      : rule<
+            ref<TypeNoCond> +
+            option(nest<ast::ConditionalType, &ast::ConditionalType::checkType>(
+                !LineBreak + kw<"extends"> +
+                assign<&ast::ConditionalType::extendsType>(ref<TypeNoCond>) +
+                lit<"?"> +
+                assign<&ast::ConditionalType::trueType>(ref<SharedType>) +
+                lit<":"> +
+                assign<&ast::ConditionalType::falseType>(ref<SharedType>)))> {};
 
   // `x is T` and `this is T` take a whole type; `asserts x` may have none.
   struct TypePredicate
@@ -566,21 +581,20 @@ struct TypeScriptContext : TypeScriptLexical {
   // No binary operator in a computed key: `[K in T]` is a mapped type.
   static constexpr auto TypeMemberPropName =
       (flag<&ast::TypeMember::computed>(lit<"[">) +
-       assign<&ast::TypeMember::key>(ref<ContextUnary<GeneratorContext>>) + lit<"]">)  //
+       assign<&ast::TypeMember::key>(ref<ContextUnary<GeneratorContext>>) +
+       lit<"]">)  //
       | assign<&ast::TypeMember::key>(PropKey);
 
-  struct CallSignature
-      : rule<create<ast::TypeMember>(
-            TypeParamsClauseFor<&ast::TypeMember::typeParams> +
-            flag<&ast::TypeMember::isCall>(lit<"(">) +
-            ParamTailFor<&ast::TypeMember::params> +
-            option(assign<&ast::TypeMember::type>(
-                ref<SharedTypeAnnotation>)))> {};
+  struct CallSignature : rule<create<ast::TypeMember>(
+                             TypeParamsClauseFor<&ast::TypeMember::typeParams> +
+                             flag<&ast::TypeMember::isCall>(lit<"(">) +
+                             ParamTailFor<&ast::TypeMember::params> +
+                             option(assign<&ast::TypeMember::type>(
+                                 ref<SharedTypeAnnotation>)))> {};
 
   struct TypeMember
       : rule<create<ast::TypeMember>(  // index signature
-                 option(flag<&ast::TypeMember::readonly_>(
-                     kw<"readonly">)) +
+                 option(flag<&ast::TypeMember::readonly_>(kw<"readonly">)) +
                  flag<&ast::TypeMember::isIndex>(lit<"[">) +
                  assign<&ast::TypeMember::indexName>(ref<ContextualName>) +
                  lit<":"> +
@@ -593,19 +607,18 @@ struct TypeScriptContext : TypeScriptLexical {
                    ParamListFor<&ast::TypeMember::params> +
                    option(assign<&ast::TypeMember::type>(
                        ref<SharedTypeAnnotation>)))  //
-             | ref<CallSignature>  //
-             | create<ast::TypeMember>(  // getter signature
+             | ref<CallSignature>                    //
+             | create<ast::TypeMember>(              // getter signature
                    flag<&ast::TypeMember::isGetter>(kw<"get">) +
                    TypeMemberPropName + lit<"("> + lit<")"> +
                    option(assign<&ast::TypeMember::type>(
                        ref<SharedTypeAnnotation>)))  //
-             | create<ast::TypeMember>(  // setter signature
+             | create<ast::TypeMember>(              // setter signature
                    flag<&ast::TypeMember::isSetter>(kw<"set">) +
                    TypeMemberPropName + lit<"("> +
                    ParamTailFor<&ast::TypeMember::params>)  //
              | create<ast::TypeMember>(  // method or property signature
-                   option(flag<&ast::TypeMember::readonly_>(
-                       kw<"readonly">)) +
+                   option(flag<&ast::TypeMember::readonly_>(kw<"readonly">)) +
                    TypeMemberPropName +
                    option(flag<&ast::TypeMember::optional>(lit<"?">)) +
                    ((TypeParamsClauseFor<&ast::TypeMember::typeParams> +
@@ -614,23 +627,24 @@ struct TypeScriptContext : TypeScriptLexical {
                      option(assign<&ast::TypeMember::type>(
                                 ref<SharedTypeAnnotation>)  //
                             | (lit<"=>"> + assign<&ast::TypeMember::type>(
-                                              ref<SharedType>))))  //
+                                               ref<SharedType>))))  //
                     | option(assign<&ast::TypeMember::type>(
                           ref<SharedTypeAnnotation>))))> {};
 
   // -- Templates (tag stays null for the untagged use in PrimaryExpr) ----
   static constexpr auto TemplateBody =
       TemplateContents<&ast::TemplateLit::quasis,
-                       &ast::TemplateLit::expressions, ContextExpression<GeneratorContext>>;
+                       &ast::TemplateLit::expressions,
+                       ContextExpression<GeneratorContext>>;
   struct TemplateLiteral : rule<create<ast::TemplateLit>(TemplateBody)> {};
 
   // -- Primary expressions ----
-  struct Literal
-      : rule<ref<NullLit_> | ref<BoolLit_> | ref<StringLiteral> |
-             ref<TemplateLiteral> | ref<RegexLit_> | ref<BigIntLit_> |
-             ref<NumberLit_>> {};
+  struct Literal : rule<ref<NullLit_> | ref<BoolLit_> | ref<StringLiteral> |
+                        ref<TemplateLiteral> | ref<RegexLit_> |
+                        ref<BigIntLit_> | ref<NumberLit_>> {};
 
-  struct ParenExpr : rule<lit<"("> + ref<ContextExpression<GeneratorContext>> + lit<")">> {};
+  struct ParenExpr
+      : rule<lit<"("> + ref<ContextExpression<GeneratorContext>> + lit<")">> {};
 
   template <class Operand>
   struct YieldExpr_
@@ -643,9 +657,11 @@ struct TypeScriptContext : TypeScriptLexical {
   // Outside a generator the native parser recognizes only this same-line
   // identifier/keyword/number/bigint/string lookahead. Templates remain tags.
   static constexpr auto YieldStart = [] {
-    if constexpr (GeneratorContext) return &kw<"yield">;
-    else return &(kw<"yield"> + !LineBreak +
-        (ref<RawId> | ref<NUMBER> | ref<BIGINT> | ref<STRING>));
+    if constexpr (GeneratorContext)
+      return &kw<"yield">;
+    else
+      return &(kw<"yield"> + !LineBreak +
+               (ref<RawId> | ref<NUMBER> | ref<BIGINT> | ref<STRING>));
   }();
 
   // A cast takes a unary expression. Arrows live at assignment level, so
@@ -653,31 +669,33 @@ struct TypeScriptContext : TypeScriptLexical {
   struct TypeAssertionExpr_
       : rule<create<ast::TypeAssertionExpr>(
             TypeArgsClauseFor<&ast::TypeAssertionExpr::typeArgs> +
-            assign<&ast::TypeAssertionExpr::expression>(ref<ContextUnary<GeneratorContext>>))> {};
+            assign<&ast::TypeAssertionExpr::expression>(
+                ref<ContextUnary<GeneratorContext>>))> {};
 
   struct ImportCallExpr_
       : rule<create<ast::ImportCallExpr>(
             kw<"import"> + lit<"("> +
-            assign<&ast::ImportCallExpr::source>(ref<ContextAssign<GeneratorContext>>) +
-            option(lit<","> +
-                   option(assign<&ast::ImportCallExpr::options>(
-                              ref<ContextAssign<GeneratorContext>>) +
-                          option(lit<",">))) +
+            assign<&ast::ImportCallExpr::source>(
+                ref<ContextAssign<GeneratorContext>>) +
+            option(lit<","> + option(assign<&ast::ImportCallExpr::options>(
+                                         ref<ContextAssign<GeneratorContext>>) +
+                                     option(lit<",">))) +
             lit<")">)> {};
 
   struct PrimaryExpr
       : rule<ref<ThisExpr_> | ref<SuperExpr_> | ref<MetaProperty_> |
              ref<ImportCallExpr_> | ref<Literal> | ref<ArrayLiteral> |
-             ref<ObjectLiteral> | ref<ParenExpr> |
-             ref<FunctionExpr_> | ref<ClassExpr_> | ref<TypeAssertionExpr_> |
-             ref<IdentPrimary>> {};
+             ref<ObjectLiteral> | ref<ParenExpr> | ref<FunctionExpr_> |
+             ref<ClassExpr_> | ref<TypeAssertionExpr_> | ref<IdentPrimary>> {};
 
   // -- Member / call / new chain ----
   static constexpr auto Spread = lit<"...">;
-  struct SpreadArg
-      : rule<create<ast::Spread>(
-            Spread + assign<&ast::Spread::argument>(ref<ContextAssign<GeneratorContext>>))> {};
-  static constexpr auto OneArg = ref<SpreadArg> | ref<ContextAssign<GeneratorContext>>;
+  struct SpreadArg : rule<create<ast::Spread>(
+                         Spread + assign<&ast::Spread::argument>(
+                                      ref<ContextAssign<GeneratorContext>>))> {
+  };
+  static constexpr auto OneArg =
+      ref<SpreadArg> | ref<ContextAssign<GeneratorContext>>;
 
   // `?.` is not an optional-chain punctuator before a decimal digit.
   static constexpr auto OptionalChain = lit<"?.", !d>;
@@ -685,10 +703,12 @@ struct TypeScriptContext : TypeScriptLexical {
       nest<ast::MemberExpr, &ast::MemberExpr::object>(
           option(flag<&ast::MemberExpr::optional>(OptionalChain)) +
           flag<&ast::MemberExpr::computed>(lit<"[">) +
-          assign<&ast::MemberExpr::property>(ref<ContextExpression<GeneratorContext>>) + lit<"]">) |
+          assign<&ast::MemberExpr::property>(
+              ref<ContextExpression<GeneratorContext>>) +
+          lit<"]">) |
       nest<ast::MemberExpr, &ast::MemberExpr::object>(
-          (flag<&ast::MemberExpr::optional>(OptionalChain) | lit<".">) +
-          assign<&ast::MemberExpr::property>(ref<MemberName>));
+          (flag<&ast::MemberExpr::optional>(OptionalChain) |
+           lit<".">)+assign<&ast::MemberExpr::property>(ref<MemberName>));
 
   static constexpr auto CallArguments =
       lit<"("> +
@@ -703,8 +723,8 @@ struct TypeScriptContext : TypeScriptLexical {
              option(lit<",">)) +
       lit<")">;
 
-  struct MemberOnlyExpr
-      : rule<(ref<PrimaryExpr> | ref<NewExpr_>) + many(!OptionalChain + MemberTail)> {};
+  struct MemberOnlyExpr : rule<(ref<PrimaryExpr> | ref<NewExpr_>)+many(
+                              !OptionalChain + MemberTail)> {};
 
   struct NewExpr_
       : rule<create<ast::NewExpr>(
@@ -722,36 +742,42 @@ struct TypeScriptContext : TypeScriptLexical {
       nest<ast::TemplateLit, &ast::TemplateLit::tag>(TemplateBody) |
       // No line break before a postfix operator: `a \n ++b` is two statements.
       nest<ast::PostfixUpdateExpr, &ast::PostfixUpdateExpr::operand>(
-          !LineBreak + assign<&ast::PostfixUpdateExpr::op>(lit<"++"> | lit<"--">)) |
-      nest<ast::NonNullExpr, &ast::NonNullExpr::operand>(!LineBreak + lit<"!", !cr<"=">>);
+          !LineBreak +
+          assign<&ast::PostfixUpdateExpr::op>(lit<"++"> | lit<"--">)) |
+      nest<ast::NonNullExpr, &ast::NonNullExpr::operand>(!LineBreak +
+                                                         lit<"!", !cr<"=">>);
 
   struct PostfixExpr
-      : rule<(ref<PrimaryExpr> | ref<NewExpr_>) + many(PostfixTail)> {};
+      : rule<(ref<PrimaryExpr> | ref<NewExpr_>)+many(PostfixTail)> {};
 
-  static constexpr auto IdentPrimaryBody = ref<Ident> | create<ast::Ident>(
-      assign<&ast::Ident::name>(ref<PrivateId>));
+  static constexpr auto IdentPrimaryBody =
+      ref<Ident> |
+      create<ast::Ident>(assign<&ast::Ident::name>(ref<PrivateId>));
   static constexpr auto ContextIdentPrimary = [] {
     if constexpr (GeneratorContext)
-      return ref<GeneratorIdent> | create<ast::Ident>(assign<&ast::Ident::name>(ref<PrivateId>));
-    else return IdentPrimaryBody;
+      return ref<GeneratorIdent> |
+             create<ast::Ident>(assign<&ast::Ident::name>(ref<PrivateId>));
+    else
+      return IdentPrimaryBody;
   }();
   struct IdentPrimary : rule<ContextIdentPrimary> {};
 
   // -- Unary chain ----
   template <class Recursive, class Chain>
   static constexpr auto UnaryBody =
-      create<ast::UnaryExpr>(
-          assign<&ast::UnaryExpr::op>(kw<"delete"> | kw<"void"> | kw<"typeof">) +
-          assign<&ast::UnaryExpr::operand>(ref<Recursive>)) |
+      create<ast::UnaryExpr>(assign<&ast::UnaryExpr::op>(
+                                 kw<"delete"> | kw<"void"> | kw<"typeof">) +
+                             assign<&ast::UnaryExpr::operand>(ref<Recursive>)) |
       create<ast::PrefixUpdateExpr>(
           assign<&ast::PrefixUpdateExpr::op>(lit<"++"> | lit<"--">) +
           assign<&ast::PrefixUpdateExpr::operand>(ref<Recursive>)) |
-      create<ast::UnaryExpr>(
-          assign<&ast::UnaryExpr::op>(lit<"+", !cr<"+=">> | lit<"-", !cr<"-=">> |
-                                     lit<"~"> | lit<"!", !cr<"=">>) +
-          assign<&ast::UnaryExpr::operand>(ref<Recursive>)) |
+      create<ast::UnaryExpr>(assign<&ast::UnaryExpr::op>(
+                                 lit<"+", !cr<"+=">> | lit<"-", !cr<"-=">> |
+                                 lit<"~"> | lit<"!", !cr<"=">>) +
+                             assign<&ast::UnaryExpr::operand>(ref<Recursive>)) |
       create<ast::AwaitExpr>(kw<"await"> +
-          assign<&ast::AwaitExpr::operand>(ref<Recursive>)) | ref<Chain>;
+                             assign<&ast::AwaitExpr::operand>(ref<Recursive>)) |
+      ref<Chain>;
   struct UnaryExpr : rule<UnaryBody<UnaryExpr, PostfixExpr>> {};
 
   static constexpr auto PowerOp = lit<"**", !cr<"=">>;
@@ -759,9 +785,9 @@ struct TypeScriptContext : TypeScriptLexical {
       lit<"*", !cr<"*=">> | lit<"/", !cr<"=">> | lit<"%", !cr<"=">>;
   static constexpr auto AdditiveOp = lit<"+", !cr<"+=">> | lit<"-", !cr<"-=">>;
 
-  struct PowerExpr
-      : infix<UnaryExpr, ast::BinaryExpr, right(PowerOp)> {};
-  struct MultiplyExpr : infix<PowerExpr, ast::BinaryExpr, left(MultiplicativeOp)> {};
+  struct PowerExpr : infix<UnaryExpr, ast::BinaryExpr, right(PowerOp)> {};
+  struct MultiplyExpr
+      : infix<PowerExpr, ast::BinaryExpr, left(MultiplicativeOp)> {};
   struct AddExpr : infix<MultiplyExpr, ast::BinaryExpr, left(AdditiveOp)> {};
   static constexpr auto ShiftOp =
       lit<"<<", !cr<"=">> |
@@ -769,10 +795,9 @@ struct TypeScriptContext : TypeScriptLexical {
       (lit<">"> + gap::none + lit<">", !cr<"=>">>);
 
   // One table for `**` to `<<`; Power, Multiply and Add stay for AssertionTail.
-  struct ShiftExpr
-      : infix<UnaryExpr, ast::BinaryExpr,
-              levels(right(PowerOp), left(MultiplicativeOp), left(AdditiveOp),
-                     left(ShiftOp))> {};
+  struct ShiftExpr : infix<UnaryExpr, ast::BinaryExpr,
+                           levels(right(PowerOp), left(MultiplicativeOp),
+                                  left(AdditiveOp), left(ShiftOp))> {};
 
   template <class Power, class Multiply, class Add>
   static constexpr auto AssertionTailFor =
@@ -792,67 +817,75 @@ struct TypeScriptContext : TypeScriptLexical {
   static constexpr auto AssertionTail =
       AssertionTailFor<PowerExpr, MultiplyExpr, AddExpr>;
   static constexpr auto RelationalOpNoIn =
-      lit<"<="> | lit<">="> | lit<"<", !cr<"=<">> |
-      lit<">", !cr<"=>">> | kw<"instanceof">;
+      lit<"<="> | lit<">="> | lit<"<", !cr<"=<">> | lit<">", !cr<"=>">> |
+      kw<"instanceof">;
 
   struct RelationalExpr
       : rule<(create<ast::AsExpr>(
                   assign<&ast::AsExpr::expression>(ref<RelationalExpr>) +
                   !LineBreak + kw<"as"> +
-                  assign<&ast::AsExpr::target>(ref<SharedType>)) + AssertionTail) |
+                  assign<&ast::AsExpr::target>(ref<SharedType>)) +
+              AssertionTail) |
              (create<ast::SatisfiesExpr>(
                   assign<&ast::SatisfiesExpr::expression>(ref<RelationalExpr>) +
                   !LineBreak + kw<"satisfies"> +
-                  assign<&ast::SatisfiesExpr::target>(ref<SharedType>)) + AssertionTail) |
+                  assign<&ast::SatisfiesExpr::target>(ref<SharedType>)) +
+              AssertionTail) |
              create<ast::BinaryExpr>(
                  assign<&ast::BinaryExpr::left>(ref<RelationalExpr>) +
                  assign<&ast::BinaryExpr::op>(RelationalOpNoIn | kw<"in">) +
                  assign<&ast::BinaryExpr::right>(ref<ShiftExpr>)) |
              ref<ShiftExpr>> {};
 
-  static constexpr auto BinaryLevels = levels(left(lit<"==="> | lit<"!=="> | lit<"==", !cr<"=">> |
-                          lit<"!=", !cr<"=">>),
-                     left(lit<"&", !cr<"&=">>),  //
-                     left(lit<"^", !cr<"=">>),   //
-                     left(lit<"|", !cr<"|=">>),  //
-                     left(lit<"&&", !cr<"=">>),  //
-                     left(lit<"||", !cr<"=">>),  //
-                     left(lit<"??", !cr<"=">>));
+  static constexpr auto BinaryLevels = levels(
+      left(lit<"==="> | lit<"!=="> | lit<"==", !cr<"=">> | lit<"!=", !cr<"=">>),
+      left(lit<"&", !cr<"&=">>),  //
+      left(lit<"^", !cr<"=">>),   //
+      left(lit<"|", !cr<"|=">>),  //
+      left(lit<"&&", !cr<"=">>),  //
+      left(lit<"||", !cr<"=">>),  //
+      left(lit<"??", !cr<"=">>));
   struct BinaryExpr : infix<RelationalExpr, ast::BinaryExpr, BinaryLevels> {};
 
   struct ConditionalExpr
       : rule<create<ast::ConditionalExpr>(
                  assign<&ast::ConditionalExpr::test>(ref<BinaryExpr>) +
                  lit<"?", !cr<"?"> + !(lit<"."> + !d)> +
-                 assign<&ast::ConditionalExpr::consequent>(ref<ContextAssign<GeneratorContext>>) +
+                 assign<&ast::ConditionalExpr::consequent>(
+                     ref<ContextAssign<GeneratorContext>>) +
                  lit<":"> +
-                 assign<&ast::ConditionalExpr::alternate>(ref<ContextAssign<GeneratorContext>>))  //
+                 assign<&ast::ConditionalExpr::alternate>(
+                     ref<ContextAssign<GeneratorContext>>))  //
              | ref<BinaryExpr>> {};
 
-  static constexpr auto AssignmentOp = lit<"=", !cr<"=>">> | lit<"*="> | lit<"/="> | lit<"%="> |
-                    lit<"+="> | lit<"-="> | lit<"<<="> | lit<">>>="> |
-                    lit<">>="> | lit<"&="> | lit<"^="> | lit<"|="> |
-                    lit<"**="> |
-                    lit<"?"
-                        "?="> |
-                    lit<"&&="> | lit<"||=">;
+  static constexpr auto AssignmentOp =
+      lit<"=", !cr<"=>">> | lit<"*="> | lit<"/="> | lit<"%="> | lit<"+="> |
+      lit<"-="> | lit<"<<="> | lit<">>>="> | lit<">>="> | lit<"&="> |
+      lit<"^="> | lit<"|="> | lit<"**="> |
+      lit<"?"
+          "?="> |
+      lit<"&&="> | lit<"||=">;
   struct AssignmentOperator : rule<AssignmentOp> {};
   template <class Binary, class Conditional, class Recursive, class Arrow>
   static constexpr auto AssignmentBody = [] {
-    constexpr auto ordinary = create<ast::AssignExpr>(
-        assign<&ast::AssignExpr::target>(ref<Binary>) +
-        assign<&ast::AssignExpr::op>(ref<AssignmentOperator>) +
-        assign<&ast::AssignExpr::value>(ref<Recursive>)) | ref<Conditional>;
+    constexpr auto ordinary =
+        create<ast::AssignExpr>(
+            assign<&ast::AssignExpr::target>(ref<Binary>) +
+            assign<&ast::AssignExpr::op>(ref<AssignmentOperator>) +
+            assign<&ast::AssignExpr::value>(ref<Recursive>)) |
+        ref<Conditional>;
     // Native5.9.3 dispatches Yield, then Arrow, then conditional/assignment.
     // The generator identifier and single-parameter paths exclude yield.
-    if constexpr (GeneratorContext) return ref<YieldExpr_<Recursive>> | ref<Arrow> | ordinary;
-    else return (YieldStart + ref<YieldExpr_<Recursive>>) |
-        (!YieldStart + (ref<Arrow> | ordinary));
+    if constexpr (GeneratorContext)
+      return ref<YieldExpr_<Recursive>> | ref<Arrow> | ordinary;
+    else
+      return (YieldStart + ref<YieldExpr_<Recursive>>) |
+             (!YieldStart + (ref<Arrow> | ordinary));
   }();
-  struct AssignExpr : rule<AssignmentBody<BinaryExpr, ConditionalExpr, AssignExpr, ArrowFunctionExpr_>> {};
+  struct AssignExpr : rule<AssignmentBody<BinaryExpr, ConditionalExpr,
+                                          AssignExpr, ArrowFunctionExpr_>> {};
 
-  struct Expression
-      : infix<AssignExpr, ast::BinaryExpr, left(lit<",">)> {};
+  struct Expression : infix<AssignExpr, ast::BinaryExpr, left(lit<",">)> {};
 
   // -- Functions ----
   template <bool Generator, auto Types, auto Params, auto Return>
@@ -864,18 +897,23 @@ struct TypeScriptContext : TypeScriptLexical {
   static constexpr auto FunctionExpressionTail =
       option(assign<&ast::FunctionExpr::name>(ref<RawId>)) +
       FunctionSignatureFor<Generator, &ast::FunctionExpr::typeParams,
-                           &ast::FunctionExpr::params, &ast::FunctionExpr::returnType> +
+                           &ast::FunctionExpr::params,
+                           &ast::FunctionExpr::returnType> +
       assign<&ast::FunctionExpr::body>(ref<ContextFunctionBody<Generator>>);
   struct FunctionExpr_
       : rule<create<ast::FunctionExpr>(
-            option(flag<&ast::FunctionExpr::isAsync>(kw<"async">) + !LineBreak) +
+            option(flag<&ast::FunctionExpr::isAsync>(kw<"async">) +
+                   !LineBreak) +
             kw<"function"> +
-            ((flag<&ast::FunctionExpr::isGenerator>(lit<"*">) + FunctionExpressionTail<true>) |
+            ((flag<&ast::FunctionExpr::isGenerator>(lit<"*">) +
+              FunctionExpressionTail<true>) |
              FunctionExpressionTail<false>))> {};
 
   static constexpr auto ArrowSingleName = [] {
-    if constexpr (GeneratorContext) return ref<GeneratorIdent>;
-    else return ref<Ident>;
+    if constexpr (GeneratorContext)
+      return ref<GeneratorIdent>;
+    else
+      return ref<Ident>;
   }();
   struct ArrowSingleParam
       : rule<assign<&ast::Param::pattern>(ArrowSingleName)> {};
@@ -889,52 +927,64 @@ struct TypeScriptContext : TypeScriptLexical {
         TypeParamsClauseFor<&ast::ArrowFunctionExpr::typeParams> + ArrowParams;
     // Parenthesis lookahead runs in the outer Yield context, before params
     // reset it. A generic arrow starts with < and follows its own lookahead.
-    if constexpr (GeneratorContext) return !(lit<"("> + kw<"yield">) + signature;
-    else return signature;
+    if constexpr (GeneratorContext)
+      return !(lit<"("> + kw<"yield">)+signature;
+    else
+      return signature;
   }();
 
   template <class ExpressionBody>
   static constexpr auto ArrowFunctionBody = create<ast::ArrowFunctionExpr>(
       option(flag<&ast::ArrowFunctionExpr::isAsync>(kw<"async">) + !LineBreak) +
       ArrowSignature +
-      option(assign<&ast::ArrowFunctionExpr::returnType>(ref<SharedTypeAnnotation>)) +
+      option(assign<&ast::ArrowFunctionExpr::returnType>(
+          ref<SharedTypeAnnotation>)) +
       !LineBreak + lit<"=>"> +
       (assign<&ast::ArrowFunctionExpr::block>(ref<ContextFunctionBody<false>>) |
        assign<&ast::ArrowFunctionExpr::exprBody>(ref<ExpressionBody>)));
   struct ArrowFunctionExpr_ : rule<ArrowFunctionBody<ContextAssign<false>>> {};
 
   // -- Array / object literals ----
-  struct ArrayElementBeforeComma : rule<(OneArg | create<ast::Elision>)+lit<",">> {};
+  struct ArrayElementBeforeComma
+      : rule<(OneArg | create<ast::Elision>)+lit<",">> {};
   struct ArrayLiteral
       : rule<create<ast::ArrayLit>(
             lit<"["> +
-            many(append<&ast::ArrayLit::elements>(ref<ArrayElementBeforeComma>)) +
+            many(append<&ast::ArrayLit::elements>(
+                ref<ArrayElementBeforeComma>)) +
             option(append<&ast::ArrayLit::elements>(OneArg)) + lit<"]">)> {};
 
   static constexpr auto PropName =
       (flag<&ast::Prop::computed>(lit<"[">) +
-       assign<&ast::Prop::key>(ref<ContextAssign<GeneratorContext>>) + lit<"]">)  //
+       assign<&ast::Prop::key>(ref<ContextAssign<GeneratorContext>>) +
+       lit<"]">)  //
       | assign<&ast::Prop::key>(PropKey);
 
-  struct MethodBody
-      : rule<create<ast::FunctionExpr>(
-            ParamListFor<&ast::FunctionExpr::params, false> +
-            option(assign<&ast::FunctionExpr::returnType>(ref<SharedTypeAnnotation>)) +
-            assign<&ast::FunctionExpr::body>(ref<ContextFunctionBody<false>>))> {};
+  struct MethodBody : rule<create<ast::FunctionExpr>(
+                          ParamListFor<&ast::FunctionExpr::params, false> +
+                          option(assign<&ast::FunctionExpr::returnType>(
+                              ref<SharedTypeAnnotation>)) +
+                          assign<&ast::FunctionExpr::body>(
+                              ref<ContextFunctionBody<false>>))> {};
   struct GenericMethodBody
       : rule<create<ast::FunctionExpr>(
-            FunctionSignatureFor<GeneratorContext, &ast::FunctionExpr::typeParams,
-                                 &ast::FunctionExpr::params, &ast::FunctionExpr::returnType> +
-            assign<&ast::FunctionExpr::body>(ref<ContextFunctionBody<GeneratorContext>>))> {};
+            FunctionSignatureFor<
+                GeneratorContext, &ast::FunctionExpr::typeParams,
+                &ast::FunctionExpr::params, &ast::FunctionExpr::returnType> +
+            assign<&ast::FunctionExpr::body>(
+                ref<ContextFunctionBody<GeneratorContext>>))> {};
 
   template <bool Generator>
-  static constexpr auto ObjectMethodTail = PropName +
-      flag<&ast::Prop::isMethod>(assign<&ast::Prop::value>(ref<ContextMethod<Generator>>));
+  static constexpr auto ObjectMethodTail =
+      PropName + flag<&ast::Prop::isMethod>(
+                     assign<&ast::Prop::value>(ref<ContextMethod<Generator>>));
   struct Property
       : rule<create<ast::Prop>(
-            (PropName + lit<":"> + assign<&ast::Prop::value>(ref<ContextAssign<GeneratorContext>>)) |
+            (PropName + lit<":"> +
+             assign<&ast::Prop::value>(ref<ContextAssign<GeneratorContext>>)) |
             (option(flag<&ast::Prop::isAsync>(kw<"async"> + !LineBreak)) +
-             ((flag<&ast::Prop::isGenerator>(lit<"*">) + ObjectMethodTail<true>) |
+             ((flag<&ast::Prop::isGenerator>(lit<"*">) +
+               ObjectMethodTail<true>) |
               ObjectMethodTail<false>)) |
             (flag<&ast::Prop::isGetter>(kw<"get">) + PropName +
              assign<&ast::Prop::value>(ref<MethodBody>)) |
@@ -946,8 +996,8 @@ struct TypeScriptContext : TypeScriptLexical {
       : rule<create<ast::ObjectLit>(
             lit<"{"> +
             option(append<&ast::ObjectLit::properties>(ref<Property>) +
-                   many(lit<","> + append<&ast::ObjectLit::properties>(
-                                       ref<Property>)) +
+                   many(lit<","> +
+                        append<&ast::ObjectLit::properties>(ref<Property>)) +
                    option(lit<",">)) +
             lit<"}">)> {};
 
@@ -962,7 +1012,9 @@ struct TypeScriptContext : TypeScriptLexical {
 
   struct DecoratorExpr
       : rule<lit<"@"> +
-             (ref<Ident> | (lit<"("> + ref<ContextExpression<GeneratorContext>> + lit<")">)) +
+             (ref<Ident> |
+              (lit<"("> + ref<ContextExpression<GeneratorContext>> +
+               lit<")">)) +
              many(DecoratorMemberTail | DecoratorCallTail)> {};
 
   // -- Classes ----
@@ -970,17 +1022,22 @@ struct TypeScriptContext : TypeScriptLexical {
       : rule<assign<&ast::Ident::name>(ref<PrivateOrName>)> {};
   static constexpr auto ClassMemberKey =
       (flag<&ast::ClassMember::computed>(lit<"[">) +
-       assign<&ast::ClassMember::key>(ref<ContextAssign<GeneratorContext>>) + lit<"]">)  //
-      | assign<&ast::ClassMember::key>(
-            ref<ClassMemberKeyIdent> | ref<StringLiteral> | ref<NumberLit_> |
-            ref<BigIntLit_> | ref<KeywordAsKey>);
+       assign<&ast::ClassMember::key>(ref<ContextAssign<GeneratorContext>>) +
+       lit<"]">)  //
+      | assign<&ast::ClassMember::key>(ref<ClassMemberKeyIdent> |
+                                       ref<StringLiteral> | ref<NumberLit_> |
+                                       ref<BigIntLit_> | ref<KeywordAsKey>);
 
   // The modifiers in any order, an accessibility word among them.
   static constexpr auto ClassModifier =
-      append<&ast::ClassMember::modifiers>(as<ast::Modifier::isDeclare>(kw<"declare">)) |
-      append<&ast::ClassMember::modifiers>(as<ast::Modifier::isStatic>(kw<"static"> + !lit<"{">)) |
-      append<&ast::ClassMember::modifiers>(as<ast::Modifier::isOverride>(kw<"override">)) |
-      append<&ast::ClassMember::modifiers>(as<ast::Modifier::isAccessor>(kw<"accessor">));
+      append<&ast::ClassMember::modifiers>(
+          as<ast::Modifier::isDeclare>(kw<"declare">)) |
+      append<&ast::ClassMember::modifiers>(
+          as<ast::Modifier::isStatic>(kw<"static"> + !lit<"{">)) |
+      append<&ast::ClassMember::modifiers>(
+          as<ast::Modifier::isOverride>(kw<"override">)) |
+      append<&ast::ClassMember::modifiers>(
+          as<ast::Modifier::isAccessor>(kw<"accessor">));
 
   static constexpr auto MemberBase =
       many(append<&ast::ClassMember::decorators>(ref<DecoratorExpr>)) +
@@ -999,56 +1056,58 @@ struct TypeScriptContext : TypeScriptLexical {
       flag<&ast::ClassMember::isMethod>(lit<"(">) +
       ParamTailFor<&ast::ClassMember::params, Generator> +
       option(assign<&ast::ClassMember::returnType>(ref<SharedTypeAnnotation>)) +
-      option(assign<&ast::ClassMember::body>(ref<ContextFunctionBody<Generator>>));
+      option(
+          assign<&ast::ClassMember::body>(ref<ContextFunctionBody<Generator>>));
 
   struct ClassMember
-      : rule<
-            create<ast::ClassMember>(  // static initialisation block
-                many(append<&ast::ClassMember::decorators>(ref<DecoratorExpr>)) +
-                append<&ast::ClassMember::modifiers>(as<ast::Modifier::isStatic>(kw<"static">)) +
-                assign<&ast::ClassMember::body>(ref<ContextBlock<false>>))  //
-            | create<ast::ClassMember>(  // `abstract name(...): T;` / field
-                  many(append<&ast::ClassMember::decorators>(
-                      ref<DecoratorExpr>)) +
-                  option(assign<&ast::ClassMember::accessibility>(AccessMod)) +
-                  assign<&ast::ClassMember::abstractDecl>(
-                      ref<AbstractDecl>))  //
-            | create<ast::ClassMember>(  // method, getter or setter
-                  MemberBase +
-                  (((flag<&ast::ClassMember::isGenerator>(lit<"*">) + ClassMethodTail<true>) |
-                    ClassMethodTail<false>)  //
-                   | (flag<&ast::ClassMember::isGetter>(kw<"get">) +
-                      ClassMemberKey + lit<"("> + lit<")"> +
-                      option(assign<&ast::ClassMember::returnType>(
-                          ref<SharedTypeAnnotation>)) +
-                      option(assign<&ast::ClassMember::body>(
-                          ref<ContextFunctionBody<false>>)))  //
-                   | (flag<&ast::ClassMember::isSetter>(kw<"set">) +
-                      ClassMemberKey + lit<"("> +
-                      ParamTailFor<&ast::ClassMember::params, false> +
-                      option(assign<&ast::ClassMember::body>(
-                          ref<ContextFunctionBody<false>>)))))  //
-            | (create<ast::ClassMember>(  // index signature
+      : rule<create<ast::ClassMember>(  // static initialisation block
+                 many(append<&ast::ClassMember::decorators>(
+                     ref<DecoratorExpr>)) +
+                 append<&ast::ClassMember::modifiers>(
+                     as<ast::Modifier::isStatic>(kw<"static">)) +
+                 assign<&ast::ClassMember::body>(ref<ContextBlock<false>>))  //
+             |
+             create<ast::ClassMember>(  // `abstract name(...): T;` / field
+                 many(append<&ast::ClassMember::decorators>(
+                     ref<DecoratorExpr>)) +
+                 option(assign<&ast::ClassMember::accessibility>(AccessMod)) +
+                 assign<&ast::ClassMember::abstractDecl>(ref<AbstractDecl>))  //
+             | create<ast::ClassMember>(  // method, getter or setter
                    MemberBase +
-                   flag<&ast::ClassMember::isIndex>(lit<"[">) +
-                   assign<&ast::ClassMember::indexName>(ref<ContextualName>) +
-                   lit<":"> +
-                   assign<&ast::ClassMember::indexKeyType>(ref<SharedType>) +
-                   lit<"]"> +
-                   assign<&ast::ClassMember::typeAnnotation>(
-                       ref<SharedTypeAnnotation>)) +
-               Eos)  //
-            // A field ends at `;`, a line break or `}`: without it a modifier
-            // word reads as a field of its own (`readonly type: T` as two).
-            | (create<ast::ClassMember>(  // a field, optionally static
-                   MemberBase + ClassMemberKey +
-                   option(flag<&ast::ClassMember::optional>(lit<"?">)) +
-                   option(flag<&ast::ClassMember::definite>(lit<"!">)) +
-                   option(assign<&ast::ClassMember::typeAnnotation>(
-                       ref<SharedTypeAnnotation>)) +
-                   option(lit<"="> + assign<&ast::ClassMember::value>(
+                   (((flag<&ast::ClassMember::isGenerator>(lit<"*">) +
+                      ClassMethodTail<true>) |
+                     ClassMethodTail<false>)  //
+                    | (flag<&ast::ClassMember::isGetter>(kw<"get">) +
+                       ClassMemberKey + lit<"("> + lit<")"> +
+                       option(assign<&ast::ClassMember::returnType>(
+                           ref<SharedTypeAnnotation>)) +
+                       option(assign<&ast::ClassMember::body>(
+                           ref<ContextFunctionBody<false>>)))  //
+                    | (flag<&ast::ClassMember::isSetter>(kw<"set">) +
+                       ClassMemberKey + lit<"("> +
+                       ParamTailFor<&ast::ClassMember::params, false> +
+                       option(assign<&ast::ClassMember::body>(
+                           ref<ContextFunctionBody<false>>)))))  //
+             | (create<ast::ClassMember>(  // index signature
+                    MemberBase + flag<&ast::ClassMember::isIndex>(lit<"[">) +
+                    assign<&ast::ClassMember::indexName>(ref<ContextualName>) +
+                    lit<":"> +
+                    assign<&ast::ClassMember::indexKeyType>(ref<SharedType>) +
+                    lit<"]"> +
+                    assign<&ast::ClassMember::typeAnnotation>(
+                        ref<SharedTypeAnnotation>)) +
+                Eos)  //
+             // A field ends at `;`, a line break or `}`: without it a modifier
+             // word reads as a field of its own (`readonly type: T` as two).
+             | (create<ast::ClassMember>(  // a field, optionally static
+                    MemberBase + ClassMemberKey +
+                    option(flag<&ast::ClassMember::optional>(lit<"?">)) +
+                    option(flag<&ast::ClassMember::definite>(lit<"!">)) +
+                    option(assign<&ast::ClassMember::typeAnnotation>(
+                        ref<SharedTypeAnnotation>)) +
+                    option(lit<"="> + assign<&ast::ClassMember::value>(
                                           ref<ContextAssign<false>>))) +
-               Eos)> {};
+                Eos)> {};
 
   template <auto Ptr>
   static constexpr auto ClassBodyFor =
@@ -1060,7 +1119,8 @@ struct TypeScriptContext : TypeScriptLexical {
   static constexpr auto ClassHeritageFor =
       option(kw<"extends"> + (assign<SuperPtr>(ref<SharedTypeReference>)  //
                               | assign<ExprPtr>(ref<PostfixExpr>))) +
-      option(kw<"implements"> + some(append<ImplPtr>(ref<SharedTypeReference>), lit<",">));
+      option(kw<"implements"> +
+             some(append<ImplPtr>(ref<SharedTypeReference>), lit<",">));
 
   // No decorator list here: a decorator applies to a class declaration,
   // never to the expression form.
@@ -1096,10 +1156,9 @@ struct TypeScriptContext : TypeScriptLexical {
                    append<&ast::InterfaceDecl::extendsClause>(
                        ref<SharedTypeReference>) +
                    many(lit<","> + append<&ast::InterfaceDecl::extendsClause>(
-                                        ref<SharedTypeReference>))) +
-            lit<"{"> +
-            TypeMembers<&ast::InterfaceDecl::members> +
-            lit<"}"> + option(lit<";">))> {};
+                                       ref<SharedTypeReference>))) +
+            lit<"{"> + TypeMembers<&ast::InterfaceDecl::members> + lit<"}"> +
+            option(lit<";">))> {};
 
   struct TypeAliasDeclaration
       : rule<create<ast::TypeAliasDecl>(
@@ -1111,22 +1170,24 @@ struct TypeScriptContext : TypeScriptLexical {
   struct EnumMember
       : rule<create<ast::EnumMember>(
             assign<&ast::EnumMember::key>(PropKey) +
-            option(lit<"="> +
-                   assign<&ast::EnumMember::value>(ref<ContextAssign<GeneratorContext>>)))> {};
+            option(lit<"="> + assign<&ast::EnumMember::value>(
+                                  ref<ContextAssign<GeneratorContext>>)))> {};
 
   struct EnumDeclaration
       : rule<create<ast::EnumDecl>(
             DeclareFor<&ast::EnumDecl::isDeclare> +
-            option(flag<&ast::EnumDecl::isConst>(kw<"const">)) +
-            kw<"enum"> + assign<&ast::EnumDecl::name>(ref<RawId>) + lit<"{"> +
+            option(flag<&ast::EnumDecl::isConst>(kw<"const">)) + kw<"enum"> +
+            assign<&ast::EnumDecl::name>(ref<RawId>) + lit<"{"> +
             option(append<&ast::EnumDecl::members>(ref<EnumMember>) +
-                   many(lit<","> + append<&ast::EnumDecl::members>(
-                                        ref<EnumMember>)) +
+                   many(lit<","> +
+                        append<&ast::EnumDecl::members>(ref<EnumMember>)) +
                    option(lit<",">)) +
             lit<"}">)> {};
 
   static constexpr auto NamespaceBody =
-      lit<"{"> + many(append<&ast::NamespaceDecl::body>(ref<ContextStatement<GeneratorContext>>)) +
+      lit<"{"> +
+      many(append<&ast::NamespaceDecl::body>(
+          ref<ContextStatement<GeneratorContext>>)) +
       lit<"}">;
 
   // The name stays on the keyword's line: `module` and `namespace` are plain
@@ -1134,8 +1195,7 @@ struct TypeScriptContext : TypeScriptLexical {
   struct NamespaceDeclaration
       : rule<create<ast::NamespaceDecl>(
             DeclareFor<&ast::NamespaceDecl::isDeclare> +
-            ((assign<&ast::NamespaceDecl::kind>(kw<"namespace">) +
-              !LineBreak +
+            ((assign<&ast::NamespaceDecl::kind>(kw<"namespace">) + !LineBreak +
               assign<&ast::NamespaceDecl::name>(ref<QualifiedName>) +
               NamespaceBody)  //
              | (assign<&ast::NamespaceDecl::kind>(kw<"module">) + !LineBreak +
@@ -1156,8 +1216,8 @@ struct TypeScriptContext : TypeScriptLexical {
             option(flag<&ast::Declarator::optional>(lit<"?">)) +
             option(assign<&ast::Declarator::typeAnnotation>(
                 ref<SharedTypeAnnotation>)) +
-            option(lit<"="> +
-                   assign<&ast::Declarator::init>(ref<ContextAssign<GeneratorContext>>)))> {};
+            option(lit<"="> + assign<&ast::Declarator::init>(
+                                  ref<ContextAssign<GeneratorContext>>)))> {};
 
   struct AbstractFieldDecl
       : rule<create<ast::VarDecl>(
@@ -1176,59 +1236,70 @@ struct TypeScriptContext : TypeScriptLexical {
              | create<ast::AbstractDecl>(
                    kw<"abstract"> +
                    flag<&ast::AbstractDecl::isGetter>(kw<"get">) +
-                   assign<&ast::AbstractDecl::name>(ref<AnyName>) +
-                   lit<"("> + lit<")"> +
+                   assign<&ast::AbstractDecl::name>(ref<AnyName>) + lit<"("> +
+                   lit<")"> +
                    option(assign<&ast::AbstractDecl::returnType>(
                        ref<SharedTypeAnnotation>)) +
                    Eos)  //
              | create<ast::AbstractDecl>(
                    kw<"abstract"> +
                    flag<&ast::AbstractDecl::isSetter>(kw<"set">) +
-                   assign<&ast::AbstractDecl::name>(ref<AnyName>) +
-                   lit<"("> + ParamTailFor<&ast::AbstractDecl::params> +
-                   Eos)  //
+                   assign<&ast::AbstractDecl::name>(ref<AnyName>) + lit<"("> +
+                   ParamTailFor<&ast::AbstractDecl::params> + Eos)  //
              | create<ast::AbstractDecl>(
-                   kw<"abstract"> +
-                   assign<&ast::AbstractDecl::declaration>(
-                       ref<VariableStatement>))  //
-             | create<ast::AbstractDecl>(
-                   kw<"abstract"> +
-                   assign<&ast::AbstractDecl::declaration>(
-                       ref<AbstractFieldDecl>) +
-                   Eos)> {};
+                   kw<"abstract"> + assign<&ast::AbstractDecl::declaration>(
+                                        ref<VariableStatement>))  //
+             |
+             create<ast::AbstractDecl>(kw<"abstract"> +
+                                       assign<&ast::AbstractDecl::declaration>(
+                                           ref<AbstractFieldDecl>) +
+                                       Eos)> {};
 
   // Resource for-header initializers keep NoIn through concise arrows;
   // parentheses, arguments and function blocks use ordinary expressions.
-  struct NoInArrowFunctionExpr : rule<ArrowFunctionBody<ContextNoInAssign<false>>> {};
-  struct NoInRelationalExpr : rule<
-      (create<ast::AsExpr>(
-          assign<&ast::AsExpr::expression>(ref<NoInRelationalExpr>) +
-          !LineBreak + kw<"as"> + assign<&ast::AsExpr::target>(ref<SharedType>)) +
-       AssertionTail) |
-      (create<ast::SatisfiesExpr>(
-          assign<&ast::SatisfiesExpr::expression>(ref<NoInRelationalExpr>) +
-          !LineBreak + kw<"satisfies"> + assign<&ast::SatisfiesExpr::target>(ref<SharedType>)) +
-       AssertionTail) |
-      create<ast::BinaryExpr>(
-          assign<&ast::BinaryExpr::left>(ref<NoInRelationalExpr>) +
-          assign<&ast::BinaryExpr::op>(RelationalOpNoIn) +
-          assign<&ast::BinaryExpr::right>(ref<ShiftExpr>)) | ref<ShiftExpr>> {};
-  struct NoInBinaryExpr : infix<NoInRelationalExpr, ast::BinaryExpr, BinaryLevels> {};
-  struct NoInConditionalExpr : rule<create<ast::ConditionalExpr>(
-      assign<&ast::ConditionalExpr::test>(ref<NoInBinaryExpr>) +
-      lit<"?", !cr<"?"> + !(lit<"."> + !d)> +
-      assign<&ast::ConditionalExpr::consequent>(ref<ContextAssign<GeneratorContext>>) + lit<":"> +
-      assign<&ast::ConditionalExpr::alternate>(ref<NoInAssignExpr>)) | ref<NoInBinaryExpr>> {};
-  struct NoInAssignExpr : rule<AssignmentBody<NoInBinaryExpr, NoInConditionalExpr, NoInAssignExpr, NoInArrowFunctionExpr>> {};
-  struct NoInExpression : infix<NoInAssignExpr, ast::BinaryExpr, left(lit<",">)> {};
+  struct NoInArrowFunctionExpr
+      : rule<ArrowFunctionBody<ContextNoInAssign<false>>> {};
+  struct NoInRelationalExpr
+      : rule<(create<ast::AsExpr>(
+                  assign<&ast::AsExpr::expression>(ref<NoInRelationalExpr>) +
+                  !LineBreak + kw<"as"> +
+                  assign<&ast::AsExpr::target>(ref<SharedType>)) +
+              AssertionTail) |
+             (create<ast::SatisfiesExpr>(
+                  assign<&ast::SatisfiesExpr::expression>(
+                      ref<NoInRelationalExpr>) +
+                  !LineBreak + kw<"satisfies"> +
+                  assign<&ast::SatisfiesExpr::target>(ref<SharedType>)) +
+              AssertionTail) |
+             create<ast::BinaryExpr>(
+                 assign<&ast::BinaryExpr::left>(ref<NoInRelationalExpr>) +
+                 assign<&ast::BinaryExpr::op>(RelationalOpNoIn) +
+                 assign<&ast::BinaryExpr::right>(ref<ShiftExpr>)) |
+             ref<ShiftExpr>> {};
+  struct NoInBinaryExpr
+      : infix<NoInRelationalExpr, ast::BinaryExpr, BinaryLevels> {};
+  struct NoInConditionalExpr
+      : rule<create<ast::ConditionalExpr>(
+                 assign<&ast::ConditionalExpr::test>(ref<NoInBinaryExpr>) +
+                 lit<"?", !cr<"?"> + !(lit<"."> + !d)> +
+                 assign<&ast::ConditionalExpr::consequent>(
+                     ref<ContextAssign<GeneratorContext>>) +
+                 lit<":"> +
+                 assign<&ast::ConditionalExpr::alternate>(
+                     ref<NoInAssignExpr>)) |
+             ref<NoInBinaryExpr>> {};
+  struct NoInAssignExpr
+      : rule<AssignmentBody<NoInBinaryExpr, NoInConditionalExpr, NoInAssignExpr,
+                            NoInArrowFunctionExpr>> {};
+  struct NoInExpression
+      : infix<NoInAssignExpr, ast::BinaryExpr, left(lit<",">)> {};
 
   // -- Assignable (var/let/const target, parameter, for-in/of target) ----
   // `AllKeywords`, not only `Ident`: a keyword is a legal binding name too
   // (`const function = ...`), spelled once through the same `KeywordAsKey`
   // sibling `PropKey`/`ClassMemberKey` already use.
-  struct Assignable
-      : rule<ref<Ident> | ref<ArrayLiteral> | ref<ObjectLiteral> |
-             ref<KeywordAsKey>> {};
+  struct Assignable : rule<ref<Ident> | ref<ArrayLiteral> | ref<ObjectLiteral> |
+                           ref<KeywordAsKey>> {};
 
   // -- Statements ----
 
@@ -1236,26 +1307,29 @@ struct TypeScriptContext : TypeScriptLexical {
   static constexpr auto DeclaratorBody =
       assign<&ast::Declarator::id>(ref<Assignable>) +
       option(flag<&ast::Declarator::definite>(lit<"!", !cr<"=">>)) +
-      option(assign<&ast::Declarator::typeAnnotation>(ref<SharedTypeAnnotation>)) +
+      option(
+          assign<&ast::Declarator::typeAnnotation>(ref<SharedTypeAnnotation>)) +
       option(lit<"="> + assign<&ast::Declarator::init>(ref<Initializer>));
   struct Declarator_ : rule<DeclaratorBody<AssignExpr>> {};
   struct ForDeclarator : rule<DeclaratorBody<NoInAssignExpr>> {};
 
   // parser.ts isBindingIdentifier includes future/contextual words. Keep
   // this lexical fragment free of AST construction so heads can read it.
-  static constexpr auto ResourceBindingName = ref<PlainId> | ContextualKeyword |
-      kw<"implements"> | kw<"interface"> | kw<"let"> | kw<"package"> |
-      kw<"private"> | kw<"protected"> | kw<"public"> | kw<"static"> | kw<"await">;
+  static constexpr auto ResourceBindingName =
+      ref<PlainId> | ContextualKeyword | kw<"implements"> | kw<"interface"> |
+      kw<"let"> | kw<"package"> | kw<"private"> | kw<"protected"> |
+      kw<"public"> | kw<"static"> | kw<"await">;
   struct ResourceBindingValue : rule<ResourceBindingName> {};
-  struct ResourceBindingIdent : rule<
-      assign<&ast::Ident::name>(ref<ResourceBindingValue>)> {};
+  struct ResourceBindingIdent
+      : rule<assign<&ast::Ident::name>(ref<ResourceBindingValue>)> {};
   static constexpr auto ResourceBinding =
       ref<ResourceBindingIdent> | ref<ArrayLiteral> | ref<ObjectLiteral>;
   static constexpr auto ResourceFirstBinding = ResourceBindingName | lit<"{">;
   static constexpr auto ResourceFollower = !LineBreak + ResourceFirstBinding;
   static constexpr auto ResourceHead =
       option(kw<"await">) + kw<"using"> + ResourceFollower;
-  // In a for-header, of names a binding before =, ; or :, even across a newline.
+  // In a for-header, of names a binding before =, ; or :, even across a
+  // newline.
   static constexpr auto ResourceForHead =
       (kw<"using"> + ((kw<"of"> + (lit<"="> | lit<";"> | lit<":">)) |
                       (!kw<"of"> + ResourceFollower))) |
@@ -1265,50 +1339,62 @@ struct TypeScriptContext : TypeScriptLexical {
       assign<&ast::VarDecl::kind>(kw<"using">);
   template <class Initializer>
   static constexpr auto ResourceTypeAndInit =
-      option(assign<&ast::Declarator::typeAnnotation>(ref<SharedTypeAnnotation>)) +
+      option(
+          assign<&ast::Declarator::typeAnnotation>(ref<SharedTypeAnnotation>)) +
       option(lit<"="> + assign<&ast::Declarator::init>(ref<Initializer>));
-  struct ResourceDeclarator : rule<create<ast::Declarator>(
-      assign<&ast::Declarator::id>(ResourceBinding) +
-      option(!LineBreak + flag<&ast::Declarator::definite>(lit<"!", !cr<"=">>)) +
-      ResourceTypeAndInit<AssignExpr>)> {};
-  struct ResourceForDeclarator : rule<create<ast::Declarator>(
-      assign<&ast::Declarator::id>(ResourceBinding) +
-      ResourceTypeAndInit<NoInAssignExpr>)> {};
+  struct ResourceDeclarator
+      : rule<create<ast::Declarator>(
+            assign<&ast::Declarator::id>(ResourceBinding) +
+            option(!LineBreak +
+                   flag<&ast::Declarator::definite>(lit<"!", !cr<"=">>)) +
+            ResourceTypeAndInit<AssignExpr>)> {};
+  struct ResourceForDeclarator
+      : rule<create<ast::Declarator>(
+            assign<&ast::Declarator::id>(ResourceBinding) +
+            ResourceTypeAndInit<NoInAssignExpr>)> {};
   static constexpr auto ResourceListElementStart =
       ResourceBindingName | ref<PrivateId> | lit<"["> | lit<"{">;
   static constexpr auto ResourceTrailingComma =
-      flag<&ast::VarDecl::hasTrailingComma>(lit<",">) + !ResourceListElementStart;
-  struct ResourceStatement : rule<
-      create<ast::VarDecl>(
-          option(flag<&ast::VarDecl::isDeclare>(kw<"declare">) + !LineBreak) +
-          ResourceKind + !LineBreak + &ResourceFirstBinding +
-          append<&ast::VarDecl::declarations>(ref<ResourceDeclarator>) +
-          many(lit<","> + append<&ast::VarDecl::declarations>(ref<ResourceDeclarator>)) +
-          option(ResourceTrailingComma)) + Eos> {};
+      flag<&ast::VarDecl::hasTrailingComma>(lit<",">) +
+      !ResourceListElementStart;
+  struct ResourceStatement
+      : rule<create<ast::VarDecl>(
+                 option(flag<&ast::VarDecl::isDeclare>(kw<"declare">) +
+                        !LineBreak) +
+                 ResourceKind + !LineBreak + &ResourceFirstBinding +
+                 append<&ast::VarDecl::declarations>(ref<ResourceDeclarator>) +
+                 many(lit<","> + append<&ast::VarDecl::declarations>(
+                                     ref<ResourceDeclarator>)) +
+                 option(ResourceTrailingComma)) +
+             Eos> {};
   static constexpr auto EmptyResourceForList =
       &(kw<"of"> + ResourceBindingName + lit<")">);
-  struct ResourceForDeclList : rule<create<ast::VarDecl>(
-      &ResourceForHead + ResourceKind +
-      (EmptyResourceForList |
-       (!EmptyResourceForList +
-        append<&ast::VarDecl::declarations>(ref<ResourceForDeclarator>) +
-        many(lit<","> + append<&ast::VarDecl::declarations>(ref<ResourceForDeclarator>)) +
-        option(ResourceTrailingComma))))> {};
+  struct ResourceForDeclList
+      : rule<create<ast::VarDecl>(
+            &ResourceForHead + ResourceKind +
+            (EmptyResourceForList |
+             (!EmptyResourceForList +
+              append<&ast::VarDecl::declarations>(ref<ResourceForDeclarator>) +
+              many(lit<","> + append<&ast::VarDecl::declarations>(
+                                  ref<ResourceForDeclarator>)) +
+              option(ResourceTrailingComma))))> {};
 
   static constexpr auto VarKind = kw<"var"> | kw<"let"> | kw<"const">;
 
   struct VarDeclList
       : rule<create<ast::VarDecl>(
             assign<&ast::VarDecl::kind>(VarKind) +
-            some(append<&ast::VarDecl::declarations>(ref<ForDeclarator>), lit<",">))> {};
+            some(append<&ast::VarDecl::declarations>(ref<ForDeclarator>),
+                 lit<",">))> {};
 
-  struct BareDeclarator_
-      : rule<create<ast::Declarator>(
-            assign<&ast::Declarator::id>(ref<ArrayLiteral> | ref<ObjectLiteral>) +
-            option(assign<&ast::Declarator::typeAnnotation>(
-                ref<SharedTypeAnnotation>)) +
-            lit<"="> +
-            assign<&ast::Declarator::init>(ref<ContextAssign<GeneratorContext>>))> {};
+  struct BareDeclarator_ : rule<create<ast::Declarator>(
+                               assign<&ast::Declarator::id>(
+                                   ref<ArrayLiteral> | ref<ObjectLiteral>) +
+                               option(assign<&ast::Declarator::typeAnnotation>(
+                                   ref<SharedTypeAnnotation>)) +
+                               lit<"="> +
+                               assign<&ast::Declarator::init>(
+                                   ref<ContextAssign<GeneratorContext>>))> {};
 
   // A statement that opens on `{` is a block: an object destructuring
   // assignment there is written in parentheses, as an expression.
@@ -1320,65 +1406,84 @@ struct TypeScriptContext : TypeScriptLexical {
              | (create<ast::VarDecl>(
                     option(assign<&ast::VarDecl::accessibility>(AccessMod)) +
                     assign<&ast::VarDecl::kind>(VarKind) +
-                    option(flag<&ast::VarDecl::isReadonly>(
-                        kw<"readonly">)) +
+                    option(flag<&ast::VarDecl::isReadonly>(kw<"readonly">)) +
                     append<&ast::VarDecl::declarations>(ref<Declarator_>) +
                     many(lit<","> + append<&ast::VarDecl::declarations>(
-                                         ref<Declarator_>))) +
+                                        ref<Declarator_>))) +
                 Eos)  //
              | (create<ast::VarDecl>(
-                    flag<&ast::VarDecl::isDeclare>(kw<"declare">) +
-                    !LineBreak + assign<&ast::VarDecl::kind>(VarKind) +
+                    flag<&ast::VarDecl::isDeclare>(kw<"declare">) + !LineBreak +
+                    assign<&ast::VarDecl::kind>(VarKind) +
                     append<&ast::VarDecl::declarations>(ref<Declarator_>) +
                     many(lit<","> + append<&ast::VarDecl::declarations>(
-                                         ref<Declarator_>))) +
+                                        ref<Declarator_>))) +
                 Eos)> {};
 
   struct ExpressionStatement
       : rule<create<ast::ExprStmt>(
             !(lit<"{"> | kw<"class"> | kw<"function"> | kw<"interface"> |
               kw<"abstract"> | ResourceHead) +
-            assign<&ast::ExprStmt::expression>(ref<ContextExpression<GeneratorContext>>) + Eos)> {};
+            assign<&ast::ExprStmt::expression>(
+                ref<ContextExpression<GeneratorContext>>) +
+            Eos)> {};
 
-  struct BlockStmt_
-      : rule<create<ast::BlockStmt>(
-            lit<"{"> + many(append<&ast::BlockStmt::body>(ref<ContextStatement<GeneratorContext>>)) +
-            lit<"}">)> {};
+  struct BlockStmt_ : rule<create<ast::BlockStmt>(
+                          lit<"{"> +
+                          many(append<&ast::BlockStmt::body>(
+                              ref<ContextStatement<GeneratorContext>>)) +
+                          lit<"}">)> {};
 
-  struct FunctionBody
-      : rule<create<ast::BlockStmt>(
-            lit<"{"> + many(append<&ast::BlockStmt::body>(ref<ContextStatement<GeneratorContext>>)) +
-            lit<"}">)> {};
+  struct FunctionBody : rule<create<ast::BlockStmt>(
+                            lit<"{"> +
+                            many(append<&ast::BlockStmt::body>(
+                                ref<ContextStatement<GeneratorContext>>)) +
+                            lit<"}">)> {};
 
   struct IfStatement
       : rule<create<ast::IfStmt>(
             kw<"if"> + lit<"("> +
-            assign<&ast::IfStmt::test>(ref<ContextExpression<GeneratorContext>>) + lit<")"> +
-            assign<&ast::IfStmt::consequent>(ref<ContextStatement<GeneratorContext>>) +
-            option(commit(kw<"else">, assign<&ast::IfStmt::alternate>(ref<ContextStatement<GeneratorContext>>))))> {};
+            assign<&ast::IfStmt::test>(
+                ref<ContextExpression<GeneratorContext>>) +
+            lit<")"> +
+            assign<&ast::IfStmt::consequent>(
+                ref<ContextStatement<GeneratorContext>>) +
+            option(commit(kw<"else">,
+                          assign<&ast::IfStmt::alternate>(
+                              ref<ContextStatement<GeneratorContext>>))))> {};
 
-  struct DoWhileStatement
-      : rule<create<ast::DoWhileStmt>(
-            kw<"do"> + assign<&ast::DoWhileStmt::body>(ref<ContextStatement<GeneratorContext>>) +
-            kw<"while"> + lit<"("> +
-            assign<&ast::DoWhileStmt::test>(ref<ContextExpression<GeneratorContext>>) + lit<")"> +
-            option(lit<";">))> {};
+  struct DoWhileStatement : rule<create<ast::DoWhileStmt>(
+                                kw<"do"> +
+                                assign<&ast::DoWhileStmt::body>(
+                                    ref<ContextStatement<GeneratorContext>>) +
+                                kw<"while"> + lit<"("> +
+                                assign<&ast::DoWhileStmt::test>(
+                                    ref<ContextExpression<GeneratorContext>>) +
+                                lit<")"> + option(lit<";">))> {};
 
-  struct WhileStatement
-      : rule<create<ast::WhileStmt>(
-            kw<"while"> + lit<"("> +
-            assign<&ast::WhileStmt::test>(ref<ContextExpression<GeneratorContext>>) + lit<")"> +
-            assign<&ast::WhileStmt::body>(ref<ContextStatement<GeneratorContext>>))> {};
+  struct WhileStatement : rule<create<ast::WhileStmt>(
+                              kw<"while"> + lit<"("> +
+                              assign<&ast::WhileStmt::test>(
+                                  ref<ContextExpression<GeneratorContext>>) +
+                              lit<")"> +
+                              assign<&ast::WhileStmt::body>(
+                                  ref<ContextStatement<GeneratorContext>>))> {};
 
   struct ForClassicStatement
       : rule<create<ast::ForStmt>(
             kw<"for"> + lit<"("> +
-            option(assign<&ast::ForStmt::initDecl>(ref<VarDeclList> | ref<ResourceForDeclList>) |
-                   assign<&ast::ForStmt::initExpr>(!ResourceForHead + ref<NoInExpression>)) +
-            lit<";"> + option(assign<&ast::ForStmt::test>(ref<ContextExpression<GeneratorContext>>)) +
+            option(assign<&ast::ForStmt::initDecl>(ref<VarDeclList> |
+                                                   ref<ResourceForDeclList>) |
+                   assign<&ast::ForStmt::initExpr>(!ResourceForHead +
+                                                   ref<NoInExpression>)) +
             lit<";"> +
-            option(assign<&ast::ForStmt::update>(ref<ContextExpression<GeneratorContext>>)) +
-            lit<")"> + assign<&ast::ForStmt::body>(ref<ContextStatement<GeneratorContext>>))> {};
+            option(assign<&ast::ForStmt::test>(
+                ref<ContextExpression<GeneratorContext>>)) +
+            lit<";"> +
+            option(assign<&ast::ForStmt::update>(
+                ref<ContextExpression<GeneratorContext>>)) +
+            lit<")"> +
+            assign<&ast::ForStmt::body>(
+                ref<ContextStatement<GeneratorContext>>))> {};
 
   // All for-header declarations share the native NoIn initializer shape.
   struct ForBindingDecl
@@ -1389,30 +1494,43 @@ struct TypeScriptContext : TypeScriptLexical {
   struct ForInStatement
       : rule<create<ast::ForInStmt>(
             kw<"for"> + lit<"("> +
-            (assign<&ast::ForInStmt::leftDecl>(ref<ForBindingDecl> | ref<ResourceForDeclList>)  //
-             | assign<&ast::ForInStmt::leftExpr>(!ResourceForHead + ref<UnaryExpr>)) +
-            kw<"in"> + assign<&ast::ForInStmt::right>(ref<ContextExpression<GeneratorContext>>) +
-            lit<")"> + assign<&ast::ForInStmt::body>(ref<ContextStatement<GeneratorContext>>))> {};
+            (assign<&ast::ForInStmt::leftDecl>(ref<ForBindingDecl> |
+                                               ref<ResourceForDeclList>)  //
+             | assign<&ast::ForInStmt::leftExpr>(!ResourceForHead +
+                                                 ref<UnaryExpr>)) +
+            kw<"in"> +
+            assign<&ast::ForInStmt::right>(
+                ref<ContextExpression<GeneratorContext>>) +
+            lit<")"> +
+            assign<&ast::ForInStmt::body>(
+                ref<ContextStatement<GeneratorContext>>))> {};
 
   struct ForOfStatement
       : rule<create<ast::ForOfStmt>(
-            kw<"for"> +
-            option(flag<&ast::ForOfStmt::isAwait>(kw<"await">)) +
+            kw<"for"> + option(flag<&ast::ForOfStmt::isAwait>(kw<"await">)) +
             lit<"("> +
-            (assign<&ast::ForOfStmt::leftDecl>(ref<ForBindingDecl> | ref<ResourceForDeclList>)  //
-             | assign<&ast::ForOfStmt::leftExpr>(!ResourceForHead + ref<UnaryExpr>)) +
-            kw<"of"> + assign<&ast::ForOfStmt::right>(ref<ContextAssign<GeneratorContext>>) +
-            option(kw<"as"> + assign<&ast::ForOfStmt::asType>(ref<SharedType>)) +
-            lit<")"> + assign<&ast::ForOfStmt::body>(ref<ContextStatement<GeneratorContext>>))> {};
+            (assign<&ast::ForOfStmt::leftDecl>(ref<ForBindingDecl> |
+                                               ref<ResourceForDeclList>)  //
+             | assign<&ast::ForOfStmt::leftExpr>(!ResourceForHead +
+                                                 ref<UnaryExpr>)) +
+            kw<"of"> +
+            assign<&ast::ForOfStmt::right>(
+                ref<ContextAssign<GeneratorContext>>) +
+            option(kw<"as"> +
+                   assign<&ast::ForOfStmt::asType>(ref<SharedType>)) +
+            lit<")"> +
+            assign<&ast::ForOfStmt::body>(
+                ref<ContextStatement<GeneratorContext>>))> {};
 
   struct IterationStatement
-      : rule<ref<DoWhileStatement> | ref<WhileStatement> |
-             ref<ForOfStatement> | ref<ForInStatement> |
-             ref<ForClassicStatement>> {};
+      : rule<ref<DoWhileStatement> | ref<WhileStatement> | ref<ForOfStatement> |
+             ref<ForInStatement> | ref<ForClassicStatement>> {};
 
   static constexpr auto LabelName = [] {
-    if constexpr (GeneratorContext) return ref<GeneratorIdentName> | kw<"await">;
-    else return ref<IdentName> | kw<"await">;
+    if constexpr (GeneratorContext)
+      return ref<GeneratorIdentName> | kw<"await">;
+    else
+      return ref<IdentName> | kw<"await">;
   }();
   struct ContinueStatement
       : rule<create<ast::ContinueStmt>(
@@ -1429,41 +1547,47 @@ struct TypeScriptContext : TypeScriptLexical {
   struct ReturnStatement
       : rule<create<ast::ReturnStmt>(
             kw<"return"> +
-            option(!LineBreak +
-                   assign<&ast::ReturnStmt::argument>(ref<ContextExpression<GeneratorContext>>)) +
+            option(!LineBreak + assign<&ast::ReturnStmt::argument>(
+                                    ref<ContextExpression<GeneratorContext>>)) +
             Eos)> {};
 
-  struct ThrowStatement
-      : rule<create<ast::ThrowStmt>(
-            kw<"throw"> + !LineBreak +
-            assign<&ast::ThrowStmt::argument>(ref<ContextExpression<GeneratorContext>>) + Eos)> {};
+  struct ThrowStatement : rule<create<ast::ThrowStmt>(
+                              kw<"throw"> + !LineBreak +
+                              assign<&ast::ThrowStmt::argument>(
+                                  ref<ContextExpression<GeneratorContext>>) +
+                              Eos)> {};
 
-  struct WithStatement
-      : rule<create<ast::WithStmt>(
-            kw<"with"> + lit<"("> +
-            assign<&ast::WithStmt::object>(ref<ContextExpression<GeneratorContext>>) + lit<")"> +
-            assign<&ast::WithStmt::body>(ref<ContextStatement<GeneratorContext>>))> {};
+  struct WithStatement : rule<create<ast::WithStmt>(
+                             kw<"with"> + lit<"("> +
+                             assign<&ast::WithStmt::object>(
+                                 ref<ContextExpression<GeneratorContext>>) +
+                             lit<")"> +
+                             assign<&ast::WithStmt::body>(
+                                 ref<ContextStatement<GeneratorContext>>))> {};
 
   struct LabelledStatement
       : rule<create<ast::LabeledStmt>(
-            assign<&ast::LabeledStmt::label>(LabelName) +
-            lit<":"> +
-            assign<&ast::LabeledStmt::body>(ref<ContextStatement<GeneratorContext>>))> {};
+            assign<&ast::LabeledStmt::label>(LabelName) + lit<":"> +
+            assign<&ast::LabeledStmt::body>(
+                ref<ContextStatement<GeneratorContext>>))> {};
 
-  struct CaseClause
-      : rule<create<ast::SwitchCase>(
-            kw<"case"> + assign<&ast::SwitchCase::test>(ref<ContextExpression<GeneratorContext>>) +
-            lit<":"> +
-            many(append<&ast::SwitchCase::consequent>(ref<ContextStatement<GeneratorContext>>)))> {};
-  struct DefaultClause
-      : rule<create<ast::SwitchCase>(
-            kw<"default"> + lit<":"> +
-            many(append<&ast::SwitchCase::consequent>(ref<ContextStatement<GeneratorContext>>)))> {};
+  struct CaseClause : rule<create<ast::SwitchCase>(
+                          kw<"case"> +
+                          assign<&ast::SwitchCase::test>(
+                              ref<ContextExpression<GeneratorContext>>) +
+                          lit<":"> +
+                          many(append<&ast::SwitchCase::consequent>(
+                              ref<ContextStatement<GeneratorContext>>)))> {};
+  struct DefaultClause : rule<create<ast::SwitchCase>(
+                             kw<"default"> + lit<":"> +
+                             many(append<&ast::SwitchCase::consequent>(
+                                 ref<ContextStatement<GeneratorContext>>)))> {};
 
   struct SwitchStatement
       : rule<create<ast::SwitchStmt>(
             kw<"switch"> + lit<"("> +
-            assign<&ast::SwitchStmt::discriminant>(ref<ContextExpression<GeneratorContext>>) +
+            assign<&ast::SwitchStmt::discriminant>(
+                ref<ContextExpression<GeneratorContext>>) +
             lit<")"> + lit<"{"> +
             many(append<&ast::SwitchStmt::cases>(ref<CaseClause>)) +
             option(append<&ast::SwitchStmt::cases>(ref<DefaultClause>) +
@@ -1484,44 +1608,51 @@ struct TypeScriptContext : TypeScriptLexical {
       : rule<create<ast::TryStmt>(
             kw<"try"> + assign<&ast::TryStmt::block>(ref<BlockStmt_>) +
             ((assign<&ast::TryStmt::handler>(ref<CatchClause_>) +
-              option(kw<"finally"> + assign<&ast::TryStmt::finalizer>(
-                                          ref<BlockStmt_>)))  //
+              option(kw<"finally"> +
+                     assign<&ast::TryStmt::finalizer>(ref<BlockStmt_>)))  //
              | (kw<"finally"> +
                 assign<&ast::TryStmt::finalizer>(ref<BlockStmt_>))))> {};
 
   template <bool Generator>
   static constexpr auto FunctionDeclarationTail =
       FunctionSignatureFor<Generator, &ast::FunctionDecl::typeParams,
-                           &ast::FunctionDecl::params, &ast::FunctionDecl::returnType> +
-      (assign<&ast::FunctionDecl::body>(ref<ContextFunctionBody<Generator>>) | Eos);
+                           &ast::FunctionDecl::params,
+                           &ast::FunctionDecl::returnType> +
+      (assign<&ast::FunctionDecl::body>(ref<ContextFunctionBody<Generator>>) |
+       Eos);
   struct FunctionDeclaration
       : rule<create<ast::FunctionDecl>(
             DeclareFor<&ast::FunctionDecl::isDeclare> +
-            option(flag<&ast::FunctionDecl::isAsync>(kw<"async">) + !LineBreak) +
+            option(flag<&ast::FunctionDecl::isAsync>(kw<"async">) +
+                   !LineBreak) +
             kw<"function"> +
             ((flag<&ast::FunctionDecl::isGenerator>(lit<"*">) +
-              assign<&ast::FunctionDecl::name>(ref<RawId>) + FunctionDeclarationTail<true>) |
-             (assign<&ast::FunctionDecl::name>(ref<RawId>) + FunctionDeclarationTail<false>)))> {};
+              assign<&ast::FunctionDecl::name>(ref<RawId>) +
+              FunctionDeclarationTail<true>) |
+             (assign<&ast::FunctionDecl::name>(ref<RawId>) +
+              FunctionDeclarationTail<false>)))> {};
 
   struct Statement
-      : rule<ref<BlockStmt_> | ref<ResourceStatement> | ref<VariableStatement> | ref<ImportStatement> |
-             ref<ImportEqualsStatement> | ref<NamespaceExportDeclaration> |
-             ref<ExportStatement> | ref<EmptyStatement> |
-             ref<ClassDeclaration> | ref<FunctionDeclaration> |
-             ref<InterfaceDeclaration> | ref<IfStatement> |
-             ref<IterationStatement> | ref<ReturnStatement> |
+      : rule<ref<BlockStmt_> | ref<ResourceStatement> | ref<VariableStatement> |
+             ref<ImportStatement> | ref<ImportEqualsStatement> |
+             ref<NamespaceExportDeclaration> | ref<ExportStatement> |
+             ref<EmptyStatement> | ref<ClassDeclaration> |
+             ref<FunctionDeclaration> | ref<InterfaceDeclaration> |
+             ref<IfStatement> | ref<IterationStatement> | ref<ReturnStatement> |
              ref<BreakStatement> | ref<ContinueStatement> |
              ref<SwitchStatement> | ref<ThrowStatement> |
              ref<TypeAliasDeclaration> | ref<EnumDeclaration> |
              ref<NamespaceDeclaration> | ref<WithStatement> |
              ref<DebuggerStatement> | ref<LabelledStatement> |
-             ref<TryStatement> |
-             ref<AbstractDecl> | ref<ExpressionStatement>> {};
+             ref<TryStatement> | ref<AbstractDecl> | ref<ExpressionStatement>> {
+  };
 
   // -- Modules ----
   static constexpr auto ImportBinding = [] {
-    if constexpr (GeneratorContext) return ref<GeneratorBindingName>;
-    else return ref<AnyName>;
+    if constexpr (GeneratorContext)
+      return ref<GeneratorBindingName>;
+    else
+      return ref<AnyName>;
   }();
   // `type` leads a specifier as a modifier or as the name itself: the words
   // after it say which (`type`, `type as`, `type as as`, `type as as as`).
@@ -1529,13 +1660,14 @@ struct TypeScriptContext : TypeScriptLexical {
       : rule<create<ast::ImportSpecifier>(
             option(flag<&ast::ImportSpecifier::isTypeOnly>(kw<"type">)) +
             assign<&ast::ImportSpecifier::imported>(ref<ModuleExportName>) +
-            option(kw<"as"> + assign<&ast::ImportSpecifier::local>(ImportBinding)))> {};
+            option(kw<"as"> +
+                   assign<&ast::ImportSpecifier::local>(ImportBinding)))> {};
 
   static constexpr auto ImportNamedList =
       lit<"{"> +
       option(append<&ast::ImportStmt::specifiers>(ref<ImportSpecifier>) +
-             many(lit<","> + append<&ast::ImportStmt::specifiers>(
-                                  ref<ImportSpecifier>)) +
+             many(lit<","> +
+                  append<&ast::ImportStmt::specifiers>(ref<ImportSpecifier>)) +
              option(lit<",">)) +
       lit<"}">;
 
@@ -1551,32 +1683,31 @@ struct TypeScriptContext : TypeScriptLexical {
   struct ImportStatement
       : rule<create<ast::ImportStmt>(
             kw<"import"> +
-            option(((flag<&ast::ImportStmt::isDeferred>(kw<"defer">) +
-                     append<&ast::ImportStmt::specifiers>(ref<ImportNamespace>)) |
-                    (option(flag<&ast::ImportStmt::isTypeOnly>(kw<"type"> + !kw<"from">)) +
-                     ((append<&ast::ImportStmt::specifiers>(ref<ImportDefault>) +
-                       option(lit<","> +
-                              (append<&ast::ImportStmt::specifiers>(ref<ImportNamespace>) |
-                               ImportNamedList))) |
-                      append<&ast::ImportStmt::specifiers>(ref<ImportNamespace>) |
-                      ImportNamedList))) +
-                   kw<"from">) +
+            option(
+                ((flag<&ast::ImportStmt::isDeferred>(kw<"defer">) +
+                  append<&ast::ImportStmt::specifiers>(ref<ImportNamespace>)) |
+                 (option(flag<&ast::ImportStmt::isTypeOnly>(kw<"type"> +
+                                                            !kw<"from">)) +
+                  ((append<&ast::ImportStmt::specifiers>(ref<ImportDefault>) +
+                    option(lit<","> + (append<&ast::ImportStmt::specifiers>(
+                                           ref<ImportNamespace>) |
+                                       ImportNamedList))) |
+                   append<&ast::ImportStmt::specifiers>(ref<ImportNamespace>) |
+                   ImportNamedList))) +
+                kw<"from">) +
             assign<&ast::ImportStmt::source>(ref<STRING>) +
             ImportAttributesFor<&ast::ImportStmt::attributes> + Eos)> {};
 
   struct ImportEqualsStatement
       : rule<create<ast::ImportEqualsDecl>(
             kw<"import"> +
-            option(flag<&ast::ImportEqualsDecl::isTypeOnly>(
-                kw<"type">)) +
-            assign<&ast::ImportEqualsDecl::name>(ImportBinding) +
-            lit<"="> +
+            option(flag<&ast::ImportEqualsDecl::isTypeOnly>(kw<"type">)) +
+            assign<&ast::ImportEqualsDecl::name>(ImportBinding) + lit<"="> +
             ((kw<"require"> + lit<"("> +
               assign<&ast::ImportEqualsDecl::source>(ref<STRING>) +
               lit<")">)  //
              | assign<&ast::ImportEqualsDecl::entity>(ref<QualifiedName>)) +
             Eos)> {};
-
 
   struct NamespaceExportDeclaration
       : rule<create<ast::NamespaceExportDecl>(
@@ -1587,11 +1718,14 @@ struct TypeScriptContext : TypeScriptLexical {
   // nodes, rather than routing them through an expression-shaped fallback.
   struct DefaultFunctionDeclaration
       : rule<create<ast::FunctionDecl>(
-            option(flag<&ast::FunctionDecl::isAsync>(kw<"async">) + !LineBreak) +
+            option(flag<&ast::FunctionDecl::isAsync>(kw<"async">) +
+                   !LineBreak) +
             kw<"function"> +
             ((flag<&ast::FunctionDecl::isGenerator>(lit<"*">) +
-              option(assign<&ast::FunctionDecl::name>(ref<RawId>)) + FunctionDeclarationTail<true>) |
-             (option(assign<&ast::FunctionDecl::name>(ref<RawId>)) + FunctionDeclarationTail<false>)))> {};
+              option(assign<&ast::FunctionDecl::name>(ref<RawId>)) +
+              FunctionDeclarationTail<true>) |
+             (option(assign<&ast::FunctionDecl::name>(ref<RawId>)) +
+              FunctionDeclarationTail<false>)))> {};
 
   struct DefaultClassDeclaration
       : rule<create<ast::ClassDecl>(
@@ -1606,10 +1740,11 @@ struct TypeScriptContext : TypeScriptLexical {
   // Every declaration kind may be exported: var/class/function plus
   // interface/type/enum/namespace.
   struct ExportDeclaration_
-      : rule<ref<ResourceStatement> | ref<VariableStatement> | ref<ClassDeclaration> |
-             ref<FunctionDeclaration> | ref<InterfaceDeclaration> |
-             ref<TypeAliasDeclaration> | ref<EnumDeclaration> |
-             ref<NamespaceDeclaration> | ref<ImportEqualsStatement>> {};
+      : rule<ref<ResourceStatement> | ref<VariableStatement> |
+             ref<ClassDeclaration> | ref<FunctionDeclaration> |
+             ref<InterfaceDeclaration> | ref<TypeAliasDeclaration> |
+             ref<EnumDeclaration> | ref<NamespaceDeclaration> |
+             ref<ImportEqualsStatement>> {};
 
   struct ExportStatement
       : rule<create<ast::ExportStmt>(
@@ -1617,19 +1752,22 @@ struct TypeScriptContext : TypeScriptLexical {
             kw<"export"> +
             ((flag<&ast::ExportStmt::isDefault>(kw<"default">) +
               (assign<&ast::ExportStmt::declaration>(
-                   ref<DefaultFunctionDeclaration> | ref<DefaultClassDeclaration> |
-                   ref<VariableStatement> | ref<InterfaceDeclaration> |
-                   ref<TypeAliasDeclaration> | ref<EnumDeclaration> |
-                   ref<NamespaceDeclaration> | ref<ImportEqualsStatement>)  //
-               | (assign<&ast::ExportStmt::defaultExpr>(ref<ContextAssign<GeneratorContext>>) +
+                   ref<DefaultFunctionDeclaration> |
+                   ref<DefaultClassDeclaration> | ref<VariableStatement> |
+                   ref<InterfaceDeclaration> | ref<TypeAliasDeclaration> |
+                   ref<EnumDeclaration> | ref<NamespaceDeclaration> |
+                   ref<ImportEqualsStatement>)  //
+               | (assign<&ast::ExportStmt::defaultExpr>(
+                      ref<ContextAssign<GeneratorContext>>) +
                   Eos)))  //
              | (flag<&ast::ExportStmt::isEquals>(lit<"=">) +
-                assign<&ast::ExportStmt::defaultExpr>(ref<ContextAssign<GeneratorContext>>) +
+                assign<&ast::ExportStmt::defaultExpr>(
+                    ref<ContextAssign<GeneratorContext>>) +
                 Eos)  //
              | (option(flag<&ast::ExportStmt::isTypeOnly>(kw<"type">)) +
                 flag<&ast::ExportStmt::isNamespace>(lit<"*">) +
                 option(kw<"as"> + append<&ast::ExportStmt::specifiers>(
-                                       ref<ExportStarSpecifier>)) +
+                                      ref<ExportStarSpecifier>)) +
                 kw<"from"> + assign<&ast::ExportStmt::source>(ref<STRING>) +
                 ImportAttributesFor<&ast::ExportStmt::attributes> + Eos)  //
              | (option(flag<&ast::ExportStmt::isTypeOnly>(kw<"type">)) +
@@ -1638,13 +1776,15 @@ struct TypeScriptContext : TypeScriptLexical {
                        assign<&ast::ExportStmt::source>(ref<STRING>) +
                        ImportAttributesFor<&ast::ExportStmt::attributes>) +
                 Eos)  //
-             | assign<&ast::ExportStmt::declaration>(ref<ExportDeclaration_>)))> {
+             |
+             assign<&ast::ExportStmt::declaration>(ref<ExportDeclaration_>)))> {
   };
 
   struct Program_
       : rule<create<ast::Program>(
             option(gap::none + assign<&ast::Program::prologue>(ref<PROLOGUE>)) +
-            many(append<&ast::Program::body>(ref<ContextStatement<GeneratorContext>>)))> {};
+            many(append<&ast::Program::body>(
+                ref<ContextStatement<GeneratorContext>>)))> {};
 
   using entry = Program_;
   using ignored = WS;

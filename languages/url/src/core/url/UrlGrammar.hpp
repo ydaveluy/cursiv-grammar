@@ -34,32 +34,36 @@ struct Url : cursiv::GrammarSpec {
       option(append<&ast::Path::segments>(ref<Segment>) + SegmentTail);
   struct AuthorityPath : rule<create<ast::Path>(AbsolutePath)> {};
   struct PathRule
-      : rule<create<ast::Path>(AbsolutePath |
-             (append<&ast::Path::segments>(ref<SEGMENT>) + SegmentTail))> {};
+      : rule<create<ast::Path>(
+            AbsolutePath |
+            (append<&ast::Path::segments>(ref<SEGMENT>) + SegmentTail))> {};
   struct RelativePath
-      : rule<create<ast::Path>(AbsolutePath |
-             (append<&ast::Path::segments>(ref<FIRST_SEGMENT>) + SegmentTail))> {};
+      : rule<create<ast::Path>(
+            AbsolutePath |
+            (append<&ast::Path::segments>(ref<FIRST_SEGMENT>) + SegmentTail))> {
+  };
 
   struct SearchParameter
       : rule<create<ast::SearchParameter>(
             option(assign<&ast::SearchParameter::key>(ref<KEY>)) +
             option(flag<&ast::SearchParameter::hasEquals>(lit<"=">) +
-                   option(assign<&ast::SearchParameter::value>(ref<VALUE>))))> {};
+                   option(assign<&ast::SearchParameter::value>(ref<VALUE>))))> {
+  };
   static constexpr auto Authority =
       flag<&ast::Url::hasAuthority>(lit<"//">) +
       option(assign<&ast::Url::login>(ref<Login>)) +
       option(assign<&ast::Url::host>(ref<Hostname>));
-  template<class Path>
+  template <class Path>
   static constexpr auto Body =
       (Authority + option(assign<&ast::Url::path>(ref<AuthorityPath>))) |
       (!lit<"//"> + option(assign<&ast::Url::path>(ref<Path>)));
   struct UrlRule
       : rule<create<ast::Url>(
             ((assign<&ast::Url::scheme>(ref<SCHEME>) + Body<PathRule>) |
-             Body<RelativePath>) +
-            option(flag<&ast::Url::hasQuery>(lit<"?">) +
-                   some(append<&ast::Url::query>(ref<SearchParameter>),
-                        lit<"&">)) +
+             Body<RelativePath>)+option(flag<&ast::Url::hasQuery>(lit<"?">) +
+                                        some(append<&ast::Url::query>(
+                                                 ref<SearchParameter>),
+                                             lit<"&">)) +
             option(flag<&ast::Url::hasFragment>(lit<"#">) +
                    option(assign<&ast::Url::frag>(ref<FRAGMENT>))) +
             option(ref<ENDLINE>))> {};

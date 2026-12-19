@@ -1,12 +1,12 @@
-#include "native_followup.hpp"
-#include "extend_cases.hpp"
-#include "custom_property_cases.hpp"
 #include <cstdio>
 
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/DocumentFactory.hpp"
+#include "custom_property_cases.hpp"
+#include "extend_cases.hpp"
+#include "native_followup.hpp"
 #include "scss/CoreServices.hpp"
 #include "scss/ast.hpp"
 // The grammar end to end: every document under `example/` parses clean --
@@ -39,8 +39,8 @@ bool is(const cursiv::AstNode* node) {
 
 static int audit_regression() {
   const auto language = cursiv::createLanguage<scss::ScssCoreServices,
-                                                scss::ScssSharedCoreServices,
-                                                scss::install_core_module>();
+                                               scss::ScssSharedCoreServices,
+                                               scss::install_core_module>();
   // Keyword-shaped pseudo names must retain the selector AST, including
   // when another pseudo follows. A successful nested-property parse would
   // silently lose the selector even without a recovery diagnostic.
@@ -55,7 +55,7 @@ static int audit_regression() {
       {"a:calc(1):hover {}", "calc", 2},
       {"a:true:hover {}", "true", 2}};
   for (const auto& c : selectorCases) {
-    const auto r = language.language.parser->parse(c.text);
+    const auto r = language.language.parser->parse(c.text, cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         !is<scss::ast::Stylesheet>(r.value))
       return 1;
@@ -65,8 +65,7 @@ static int audit_regression() {
       return 1;
     const auto* rule =
         static_cast<const scss::ast::Ruleset*>(sheet->statements[0]);
-    if (rule->selectors == nullptr ||
-        rule->selectors->selectors.size() != 1 ||
+    if (rule->selectors == nullptr || rule->selectors->selectors.size() != 1 ||
         rule->selectors->selectors[0]->sequences.size() != 1)
       return 1;
     const auto* sequence = rule->selectors->selectors[0]->sequences[0];
@@ -80,7 +79,8 @@ static int audit_regression() {
   {
     const auto r = language.language.parser->parse(
         ".a { margin: auto { bottom: 10px; } "
-        "transition: { property: font-size; } }");
+        "transition: { property: font-size; } }",
+        cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         !is<scss::ast::Stylesheet>(r.value))
       return 1;
@@ -90,8 +90,7 @@ static int audit_regression() {
       return 1;
     const auto* rule =
         static_cast<const scss::ast::Ruleset*>(sheet->statements[0]);
-    if (rule->body == nullptr || rule->body->statements.size() != 2)
-      return 1;
+    if (rule->body == nullptr || rule->body->statements.size() != 2) return 1;
     for (const auto* statement : rule->body->statements) {
       if (!is<scss::ast::PropertyDeclaration>(statement)) return 1;
       const auto* property =
@@ -103,26 +102,28 @@ static int audit_regression() {
   }
   {
     const auto r = language.language.parser->parse(
-        "@for $i from $start + 1 through 5 { .x { width: $i; } }");
+        "@for $i from $start + 1 through 5 { .x { width: $i; } }",
+        cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
   }
   {
     const auto r = language.language.parser->parse(
-        "@function f() { @return 1; @debug 2; }");
+        "@function f() { @return 1; @debug 2; }", cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
   }
   {
     auto doc = language.shared->documentFactory->fromString(
-        "@return 1;", "file:///audit.scss");
+        "@return 1;", "file:///audit.scss", cursiv::kNoCancel);
     if (!doc->parseResult.accepted || doc->parseResult.cst().recovered() ||
         !doc->parseResult.diagnostics.empty())
       return 1;
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(*doc, diagnostics);
+    language.language.documentValidator->validateDocument(*doc, diagnostics,
+                                                          cursiv::kNoCancel);
     if (diagnostics.empty()) return 1;
   }
   return 0;
@@ -133,9 +134,9 @@ int main() {
     std::fputs("audit regression failed\n", stderr);
     return 1;
   }
-  const auto language = cursiv::createLanguage<
-      scss::ScssCoreServices, scss::ScssSharedCoreServices,
-      scss::install_core_module>();
+  const auto language = cursiv::createLanguage<scss::ScssCoreServices,
+                                               scss::ScssSharedCoreServices,
+                                               scss::install_core_module>();
 
   if (!native_followup::run(language)) return 1;
   if (!scss_extend_cases::run(*language.language.parser)) return 1;
@@ -158,11 +159,13 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) {
-      for (const auto &diagnostic : result.diagnostics)
+      for (const auto& diagnostic : result.diagnostics)
         std::fprintf(stderr, "scss parse diagnostic at byte %u..%u (kind %u)\n",
-                     diagnostic.begin, diagnostic.end, unsigned(diagnostic.kind));
+                     diagnostic.begin, diagnostic.end,
+                     unsigned(diagnostic.kind));
       failures += fail(entry.path(), "the document does not parse clean");
       continue;
     }
@@ -188,7 +191,8 @@ int main() {
     std::ifstream file(path);
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const auto& sheet =
         *static_cast<const scss::ast::Stylesheet*>(result.value);
 
@@ -215,8 +219,8 @@ int main() {
       failures += fail(path, "no top-level $black variable declaration");
     } else if (!is<scss::ast::HexColorLit>(black->value)) {
       failures += fail(path, "$black's value is not a hex color");
-    } else if (static_cast<const scss::ast::HexColorLit*>(black->value)
-                   ->text != "#000") {
+    } else if (static_cast<const scss::ast::HexColorLit*>(black->value)->text !=
+               "#000") {
       failures += fail(path, "$black's hex color is not #000");
     } else if (!black->isDefault()) {
       failures += fail(path, "$black does not carry !default");
@@ -256,14 +260,15 @@ int main() {
         "}\n"
         "#{$sel}$y { color: red; }\n";
     const char* const label = "<keyframe interpolation>";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty()) {
       failures += fail(label, "does not parse clean");
     } else {
       const auto& sheet =
           *static_cast<const scss::ast::Stylesheet*>(result.value);
-      auto firstSequence =
-          [](const scss::ast::Ruleset* r) -> const scss::ast::SimpleSelectorSequence* {
+      auto firstSequence = [](const scss::ast::Ruleset* r)
+          -> const scss::ast::SimpleSelectorSequence* {
         if (r == nullptr || r->selectors == nullptr ||
             r->selectors->selectors.size() != 1 ||
             r->selectors->selectors[0]->sequences.size() != 1)
@@ -289,7 +294,8 @@ int main() {
       const scss::ast::SimpleSelectorSequence* stepSeq = firstSequence(step);
       if (stepSeq == nullptr || stepSeq->items.size() != 1 ||
           !is<scss::ast::Interpolation>(stepSeq->items[0])) {
-        failures += fail(label, "the keyframe step's selector is not one interpolation");
+        failures += fail(
+            label, "the keyframe step's selector is not one interpolation");
       } else if (static_cast<const scss::ast::Interpolation*>(stepSeq->items[0])
                      ->trailingUnit != "%") {
         failures += fail(label, "the interpolation's trailing % is lost");
@@ -315,7 +321,8 @@ int main() {
         "$a: 1 + 2 * 3 == 1 + (2 * 3);\n"
         "$b: 1 < 2 and 3 == 4 or 5 > 6;\n";
     const char* const label = "<precedence>";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty()) {
       failures += fail(label, "does not parse clean");
     } else {
@@ -324,8 +331,9 @@ int main() {
       if (sheet.statements.size() != 2) {
         failures += fail(label, "wrong statement count");
       } else {
-        const auto* const a = static_cast<const scss::ast::VariableDeclaration*>(
-            sheet.statements[0]);
+        const auto* const a =
+            static_cast<const scss::ast::VariableDeclaration*>(
+                sheet.statements[0]);
         const auto* const eq =
             is<scss::ast::BinaryExpr>(a->value)
                 ? static_cast<const scss::ast::BinaryExpr*>(a->value)
@@ -341,10 +349,12 @@ int main() {
         if (eq == nullptr || eq->op != scss::ast::Op::eq || add == nullptr ||
             add->op != scss::ast::Op::plus || mul == nullptr ||
             mul->op != scss::ast::Op::times)
-          failures += fail(label, "* does not bind tighter than +, or + than ==");
+          failures +=
+              fail(label, "* does not bind tighter than +, or + than ==");
 
-        const auto* const b = static_cast<const scss::ast::VariableDeclaration*>(
-            sheet.statements[1]);
+        const auto* const b =
+            static_cast<const scss::ast::VariableDeclaration*>(
+                sheet.statements[1]);
         const auto* const orExpr =
             is<scss::ast::BinaryExpr>(b->value)
                 ? static_cast<const scss::ast::BinaryExpr*>(b->value)
@@ -375,7 +385,8 @@ int main() {
         "$g: 1 -2;\n"
         "$h: ($i);\n";
     const char* const label = "<signs>";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty()) {
       failures += fail(label, "does not parse clean");
     } else {
@@ -389,8 +400,7 @@ int main() {
                          ->value
                    : nullptr;
       };
-      const auto binary =
-          [&](std::size_t i) -> const scss::ast::BinaryExpr* {
+      const auto binary = [&](std::size_t i) -> const scss::ast::BinaryExpr* {
         return is<scss::ast::BinaryExpr>(value(i))
                    ? static_cast<const scss::ast::BinaryExpr*>(value(i))
                    : nullptr;
@@ -401,8 +411,7 @@ int main() {
           difference == nullptr || difference->op != scss::ast::Op::minus)
         failures += fail(label, "$b +$c or $e - $f is not one operation");
       if (!is<scss::ast::ListValue>(value(2)) ||
-          static_cast<const scss::ast::ListValue*>(value(2))->items.size() !=
-              2)
+          static_cast<const scss::ast::ListValue*>(value(2))->items.size() != 2)
         failures += fail(label, "1 -2 is not a list of two");
       if (!is<scss::ast::ParenGroup>(value(3)))
         failures += fail(label, "($i) is not a value in parens");
@@ -419,7 +428,8 @@ int main() {
         "  font: bold { family: x; }\n"
         "}\n";
     const char* const label = "<declaration or style rule>";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty()) {
       failures += fail(label, "does not parse clean");
     } else {
@@ -465,7 +475,8 @@ int main() {
         "  &-#{$i}:hover { color: red; }\n"
         "}\n";
     const char* const label = "<interpolated names>";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty()) {
       failures += fail(label, "does not parse clean");
     } else {
@@ -523,7 +534,8 @@ int main() {
         "  &-#{$a}-#{$b} { color: red; }\n"
         "}\n";
     const char* const label = "<parent suffixes>";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty()) {
       failures += fail(label, "does not parse clean");
     } else {
@@ -545,8 +557,8 @@ int main() {
               : nullptr;
       const scss::ast::Block* const body =
           outer != nullptr ? outer->body : nullptr;
-      auto sequence = [&](unsigned i)
-          -> const scss::ast::SimpleSelectorSequence* {
+      auto sequence =
+          [&](unsigned i) -> const scss::ast::SimpleSelectorSequence* {
         if (body == nullptr || body->statements.size() != 2 ||
             !is<scss::ast::Ruleset>(body->statements[i]))
           return nullptr;
@@ -585,7 +597,8 @@ int main() {
         "@import \"a\" screen;\n"
         "$v: \"x\"";
     const char* const label = "<at-rules>";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty()) {
       failures += fail(label, "does not parse clean");
     } else {
@@ -647,7 +660,8 @@ int main() {
         "$b: 1e3;\n"
         "@import url(a.css) layer(base) screen;\n";
     const char* const label = "<units>";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty()) {
       failures += fail(label, "does not parse clean");
     } else {
@@ -662,12 +676,10 @@ int main() {
                    : nullptr;
       };
       if (!is<scss::ast::DimensionLit>(value(0)) ||
-          static_cast<const scss::ast::DimensionLit*>(value(0))->text !=
-              "1in")
+          static_cast<const scss::ast::DimensionLit*>(value(0))->text != "1in")
         failures += fail(label, "1in is not one dimension");
       if (!is<scss::ast::NumberLit>(value(1)) ||
-          static_cast<const scss::ast::NumberLit*>(value(1))->magnitude !=
-              1000)
+          static_cast<const scss::ast::NumberLit*>(value(1))->magnitude != 1000)
         failures += fail(label, "1e3 is not the number 1000");
       const auto* const import =
           sheet.statements.size() == 3 &&
@@ -677,7 +689,8 @@ int main() {
               : nullptr;
       if (import == nullptr || import->modifiers.size() != 1 ||
           import->media.size() != 1)
-        failures += fail(label, "layer(base) screen is not modifier then media");
+        failures +=
+            fail(label, "layer(base) screen is not modifier then media");
     }
   }
 
@@ -688,7 +701,8 @@ int main() {
         "@media not all and (monochrome) {}\n"
         ":not(.a-#{$b}) {}\n";
     const char* const label = "<media query>";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty()) {
       failures += fail(label, "does not parse clean");
     } else {
@@ -705,12 +719,11 @@ int main() {
                                                          : nullptr;
       if (query == nullptr || !query->isNot ||
           !is<scss::ast::IdentValue>(query->typeOrValue) ||
-          static_cast<const scss::ast::IdentValue*>(query->typeOrValue)
-                  ->name != "all" ||
+          static_cast<const scss::ast::IdentValue*>(query->typeOrValue)->name !=
+              "all" ||
           query->expressions.size() != 1 ||
           !is<scss::ast::MediaExpression>(query->expressions[0]) ||
-          static_cast<const scss::ast::MediaExpression*>(
-              query->expressions[0])
+          static_cast<const scss::ast::MediaExpression*>(query->expressions[0])
                   ->feature != "monochrome")
         failures += fail(label, "not all and (monochrome) lost its shape");
 

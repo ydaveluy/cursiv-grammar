@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "abnf/CoreServices.hpp"
-#include "abnf/validation/AbnfValidator.hpp"
 #include "abnf/generated/Abnf/Module.hpp"
+#include "abnf/validation/AbnfValidator.hpp"
 
 namespace abnf {
 

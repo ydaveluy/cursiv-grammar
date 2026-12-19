@@ -9,7 +9,7 @@
 namespace java {
 
 struct JavaSharedServices : JavaSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct JavaServices final
     : cursiv::LspServicesFor<JavaCoreServices, JavaSharedServices> {

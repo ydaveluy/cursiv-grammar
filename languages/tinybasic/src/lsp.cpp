@@ -5,7 +5,6 @@
 #include "tinybasic/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      tinybasic::TinybasicSharedServices>(
+  return cursiv::runLanguageServerMain<tinybasic::TinybasicSharedServices>(
       argc, argv, "tinybasic-lsp", &tinybasic::register_lsp_services);
 }

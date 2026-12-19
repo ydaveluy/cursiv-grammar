@@ -29,8 +29,7 @@ struct Callable : cursiv::GrammarSpec {
              many(append<&ast::Call::args>(f_arg), lit<",">) + lit<")">> {};
 
   struct Program
-      : rule<some(append<&ast::Program::lines>(ref<Line>),
-                  some(ref<EOL>)) +
+      : rule<some(append<&ast::Program::lines>(ref<Line>), some(ref<EOL>)) +
              many(ref<EOL>)> {};
 
   using entry = Program;

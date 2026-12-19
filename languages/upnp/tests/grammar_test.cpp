@@ -24,8 +24,7 @@ int fail(const std::string& what) {
 // Parses every `.upnp` file of `dir`, failing on the first one that does not
 // build a clean SearchCrit. Returns the number parsed, or -1 on failure.
 int checkDir(const cursiv::CoreLanguage<upnp::UpnpCoreServices,
-                                        upnp::UpnpSharedCoreServices>&
-                 language,
+                                        upnp::UpnpSharedCoreServices>& language,
              const char* dir) {
   int count = 0;
   for (const auto& entry : std::filesystem::directory_iterator(dir)) {
@@ -41,7 +40,8 @@ int checkDir(const cursiv::CoreLanguage<upnp::UpnpCoreServices,
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     // `recovered()` is set when the parser had to repair the input, and a
     // value converter that refuses leaves it false -- `diagnostics` is the
     // one list both land on.
@@ -68,9 +68,9 @@ int checkDir(const cursiv::CoreLanguage<upnp::UpnpCoreServices,
 
 int main() {
   if (!audit_regressions::run()) return 1;
-  const auto language = cursiv::createLanguage<
-      upnp::UpnpCoreServices, upnp::UpnpSharedCoreServices,
-      upnp::install_core_module>();
+  const auto language = cursiv::createLanguage<upnp::UpnpCoreServices,
+                                               upnp::UpnpSharedCoreServices,
+                                               upnp::install_core_module>();
 
   const int examples = checkDir(language, CURSIV_EXAMPLE_DIR);
   if (examples < 0) return 1;

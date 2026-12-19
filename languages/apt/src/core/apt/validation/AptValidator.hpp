@@ -1,7 +1,7 @@
 #pragma once
 
-#include "cursiv/services/DefaultCoreService.hpp"
 #include "apt/ast.hpp"
+#include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
 
 namespace apt {

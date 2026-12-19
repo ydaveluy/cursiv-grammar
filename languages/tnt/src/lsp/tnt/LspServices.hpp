@@ -8,8 +8,7 @@
 
 namespace tnt {
 
-struct TntSharedServices : TntSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct TntSharedServices : TntSharedCoreServices, cursiv::SharedLspServices {};
 
 struct TntServices final
     : cursiv::LspServicesFor<TntCoreServices, TntSharedServices> {

@@ -29,8 +29,8 @@ struct Unknown : cursiv::Extends<Header> {
 };
 struct Document : cursiv::Extends<cursiv::AstNode> {
   string_view magic;
-  vector<Header *> header;
+  vector<Header*> header;
   string_view endHeader;
   string_view body;
 };
-} // namespace ply::ast
+}  // namespace ply::ast

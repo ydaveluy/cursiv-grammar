@@ -6,8 +6,8 @@
 #include <string>
 #include <string_view>
 
-#include "cto/ast.hpp"
 #include "cto/TextValue.hpp"
+#include "cto/ast.hpp"
 #include "cursiv/grammar/GrammarSpec.hpp"
 
 namespace cto {
@@ -64,7 +64,7 @@ struct Cto : cursiv::GrammarSpec {
   // spelling at the same length, which the lexer cannot order. Restricted to
   // a non-digit lead, disjoint from the numeric literals below.
   struct IDENTIFIER
-      : terminal<(uc::XID_Start | cr<"_$">) + many(uc::XID_Continue | cr<"_$">)> {
+      : terminal<(uc::XID_Start | cr<"_$">)+many(uc::XID_Continue | cr<"_$">)> {
   };
 
   // Dual-use: a keyword that opens an asset/participant declaration, and
@@ -72,14 +72,17 @@ struct Cto : cursiv::GrammarSpec {
   struct ASSET : terminal<kw<"asset">> {};
   struct PARTICIPANT : terminal<kw<"participant">> {};
 
-  static constexpr auto fieldName = ref<IDENTIFIER> | ref<ASSET> | ref<PARTICIPANT>;
+  static constexpr auto fieldName =
+      ref<IDENTIFIER> | ref<ASSET> | ref<PARTICIPANT>;
 
-  static constexpr auto digits = cr<"0-9"> + option(many(cr<"0-9_">) + cr<"0-9">);
+  static constexpr auto digits =
+      cr<"0-9"> + option(many(cr<"0-9_">) + cr<"0-9">);
 
   // Composer's SignedInteger is decimal even with leading zeroes.
   // Separators and L suffixes remain explicit lexical port extensions.
-  struct DECIMAL_LITERAL
-      : terminal<as<to_integer<10>>(option(cr<"+-">) + digits + option(cr<"lL">))> {};
+  struct DECIMAL_LITERAL : terminal<as<to_integer<10>>(
+                               option(cr<"+-">) + digits + option(cr<"lL">))> {
+  };
 
   static constexpr auto exponent_part = cr<"eE"> + option(cr<"+-">) + digits;
   static constexpr auto float_frac =
@@ -87,14 +90,17 @@ struct Cto : cursiv::GrammarSpec {
       option(exponent_part);
   struct FLOAT_LITERAL
       : terminal<as<to_double>(
-            option(cr<"+-">) + ((float_frac + option(cr<"fFdD">)) |
-            (digits + ((exponent_part + option(cr<"fFdD">)) | cr<"fFdD">))))> {};
+            option(cr<"+-">) +
+            ((float_frac + option(cr<"fFdD">)) |
+             (digits + ((exponent_part + option(cr<"fFdD">)) | cr<"fFdD">))))> {
+  };
 
   inline static constexpr auto to_hex = [](std::string_view text) {
     text.remove_prefix(2);
     return to_integer<16>(text);
   };
-  struct HEX_LITERAL : terminal<as<to_hex>(lit<"0"> + cr<"xX"> + some(cr<"0-9a-fA-F">))> {};
+  struct HEX_LITERAL
+      : terminal<as<to_hex>(lit<"0"> + cr<"xX"> + some(cr<"0-9a-fA-F">))> {};
 
   struct BOOL_LITERAL : terminal<as<bool>(kw<"true"> | kw<"false">)> {};
 
@@ -106,37 +112,43 @@ struct Cto : cursiv::GrammarSpec {
       some(lit<"u">) + repeat<4>(cr<"0-9a-fA-F">);
   static constexpr auto escape =
       lit<"\\"> + (unicode_escape | (lit<"x"> + repeat<2>(cr<"0-9a-fA-F">)) |
-                     octal_escape | lit<"\r\n"> | cr<"^ux0-9">);
+                   octal_escape | lit<"\r\n"> | cr<"^ux0-9">);
   struct CHAR_LITERAL
-      : terminal<as<string_value>(lit<"'"> + many(escape | cr<R"(^'\\\\\r\n\u{2028}\u{2029})">) +
-                             lit<"'">)> {};
+      : terminal<as<string_value>(
+            lit<"'"> + many(escape | cr<R"(^'\\\\\r\n\u{2028}\u{2029})">) +
+            lit<"'">)> {};
   struct STRING_LITERAL
-      : terminal<as<string_value>(lit<"\""> + many(escape | cr<R"(^"\\\\\r\n\u{2028}\u{2029})">) +
-                             lit<"\"">)> {};
+      : terminal<as<string_value>(
+            lit<"\""> + many(escape | cr<R"(^"\\\\\r\n\u{2028}\u{2029})">) +
+            lit<"\"">)> {};
 
   static constexpr auto regexEscape = lit<"\\"> + cr<R"(^\r\n)">;
-  static constexpr auto regexClass = lit<"["> +
-      many(regexEscape | cr<R"(^]\\\r\n)">) + lit<"]">;
-  struct REGEX_EXPR : terminal<as<unquote>(lit<"/"> +
-      (regexEscape | regexClass | cr<R"(^*/[\\\r\n)">) +
-      many(regexEscape | regexClass | cr<R"(^/[\\\r\n)">) + lit<"/">)> {};
+  static constexpr auto regexClass =
+      lit<"["> + many(regexEscape | cr<R"(^]\\\r\n)">) + lit<"]">;
+  struct REGEX_EXPR : terminal<as<unquote>(
+                          lit<"/"> +
+                          (regexEscape | regexClass | cr<R"(^*/[\\\r\n)">)+many(
+                              regexEscape | regexClass | cr<R"(^/[\\\r\n)">) +
+                          lit<"/">)> {};
   struct IMPORT_URI : terminal<some(cr<R"(^ \t\r\n\f{})">)> {};
 
   static constexpr auto literalExpr = ref<BOOL_LITERAL> | ref<DECIMAL_LITERAL> |
                                       ref<FLOAT_LITERAL> | ref<HEX_LITERAL> |
                                       ref<CHAR_LITERAL> | ref<STRING_LITERAL>;
-  static constexpr auto numberExpr =
-      ref<DECIMAL_LITERAL> | ref<FLOAT_LITERAL>;
+  static constexpr auto numberExpr = ref<DECIMAL_LITERAL> | ref<FLOAT_LITERAL>;
 
   struct QualifiedName : rule<some(ref<IDENTIFIER>, lit<".">)> {};
 
   struct Decorator
       : rule<lit<"@"> + assign<&ast::Decorator::name>(ref<QualifiedName>) +
              option(lit<"("> +
-                    option(some(append<&ast::Decorator::arguments>(
+                    option(some(
+                        append<&ast::Decorator::arguments>(
                             create<ast::DecoratorIdentifier>(
-                                assign<&ast::DecoratorIdentifier::name>(ref<IDENTIFIER>) +
-                                option(flag<&ast::DecoratorIdentifier::isArray>(lit<"["> + lit<"]">))) |
+                                assign<&ast::DecoratorIdentifier::name>(
+                                    ref<IDENTIFIER>) +
+                                option(flag<&ast::DecoratorIdentifier::isArray>(
+                                    lit<"["> + lit<"]">))) |
                             literalExpr),
                         lit<",">)) +
                     lit<")">)> {};
@@ -148,46 +160,48 @@ struct Cto : cursiv::GrammarSpec {
   struct Property
       : rule<many(append<&ast::Property::decorators>(ref<Decorator>)) +
              ((kw<"o"> + assign<&ast::Property::typeName>(kw<"String">) +
-              arrayFlag + assign<&ast::Property::name>(fieldName) +
-              option(kw<"default"> + lit<"="> +
-                     assign<&ast::Property::defaultValue>(
-                         ref<CHAR_LITERAL> | ref<STRING_LITERAL>)) +
-              option(kw<"regex"> + lit<"="> +
-                     assign<&ast::Property::regex>(ref<REGEX_EXPR>) +
-                     option(gap::none + assign<&ast::Property::regexFlags>(ref<IDENTIFIER>))) +
-              option(flag<&ast::Property::isOptional>(kw<"optional">))) |
-             (kw<"o"> + assign<&ast::Property::typeName>(kw<"Boolean">) +
-              arrayFlag + assign<&ast::Property::name>(fieldName) +
-              option(kw<"default"> + lit<"="> +
-                     assign<&ast::Property::defaultValue>(ref<BOOL_LITERAL>)) +
-              option(flag<&ast::Property::isOptional>(kw<"optional">))) |
-             (kw<"o"> +
-              assign<&ast::Property::typeName>(kw<"Double"> | kw<"Integer"> |
-                                               kw<"Long">) +
-              arrayFlag + assign<&ast::Property::name>(fieldName) +
-              option(kw<"default"> + lit<"="> +
-                     assign<&ast::Property::defaultValue>(numberExpr)) +
-              option(kw<"range"> + lit<"="> + lit<"["> +
-                     option(assign<&ast::Property::rangeMin>(numberExpr)) +
-                     lit<","> +
-                     option(assign<&ast::Property::rangeMax>(numberExpr)) +
-                     lit<"]">) +
-              option(flag<&ast::Property::isOptional>(kw<"optional">))) |
-             (kw<"o"> + assign<&ast::Property::typeName>(kw<"DateTime">) +
-              arrayFlag + assign<&ast::Property::name>(fieldName) +
-              option(kw<"default"> + lit<"="> +
-                     assign<&ast::Property::defaultValue>(
-                         ref<CHAR_LITERAL> | ref<STRING_LITERAL>)) +
-              option(flag<&ast::Property::isOptional>(kw<"optional">))) |
-             (kw<"o"> + assign<&ast::Property::typeName>(ref<IDENTIFIER>) +
-              arrayFlag + assign<&ast::Property::name>(fieldName) +
-              option(kw<"default"> + lit<"="> +
-                     assign<&ast::Property::defaultValue>(ref<CHAR_LITERAL> | ref<STRING_LITERAL>)) +
-              option(flag<&ast::Property::isOptional>(kw<"optional">))) |
-             (flag<&ast::Property::isReference>(lit<"-->">) +
-              assign<&ast::Property::typeName>(ref<IDENTIFIER>) + arrayFlag +
-              assign<&ast::Property::name>(fieldName) +
-              option(flag<&ast::Property::isOptional>(kw<"optional">))))> {};
+               arrayFlag + assign<&ast::Property::name>(fieldName) +
+               option(kw<"default"> + lit<"="> +
+                      assign<&ast::Property::defaultValue>(
+                          ref<CHAR_LITERAL> | ref<STRING_LITERAL>)) +
+               option(kw<"regex"> + lit<"="> +
+                      assign<&ast::Property::regex>(ref<REGEX_EXPR>) +
+                      option(gap::none + assign<&ast::Property::regexFlags>(
+                                             ref<IDENTIFIER>))) +
+               option(flag<&ast::Property::isOptional>(kw<"optional">))) |
+              (kw<"o"> + assign<&ast::Property::typeName>(kw<"Boolean">) +
+               arrayFlag + assign<&ast::Property::name>(fieldName) +
+               option(kw<"default"> + lit<"="> +
+                      assign<&ast::Property::defaultValue>(ref<BOOL_LITERAL>)) +
+               option(flag<&ast::Property::isOptional>(kw<"optional">))) |
+              (kw<"o"> +
+               assign<&ast::Property::typeName>(kw<"Double"> | kw<"Integer"> |
+                                                kw<"Long">) +
+               arrayFlag + assign<&ast::Property::name>(fieldName) +
+               option(kw<"default"> + lit<"="> +
+                      assign<&ast::Property::defaultValue>(numberExpr)) +
+               option(kw<"range"> + lit<"="> + lit<"["> +
+                      option(assign<&ast::Property::rangeMin>(numberExpr)) +
+                      lit<","> +
+                      option(assign<&ast::Property::rangeMax>(numberExpr)) +
+                      lit<"]">) +
+               option(flag<&ast::Property::isOptional>(kw<"optional">))) |
+              (kw<"o"> + assign<&ast::Property::typeName>(kw<"DateTime">) +
+               arrayFlag + assign<&ast::Property::name>(fieldName) +
+               option(kw<"default"> + lit<"="> +
+                      assign<&ast::Property::defaultValue>(
+                          ref<CHAR_LITERAL> | ref<STRING_LITERAL>)) +
+               option(flag<&ast::Property::isOptional>(kw<"optional">))) |
+              (kw<"o"> + assign<&ast::Property::typeName>(ref<IDENTIFIER>) +
+               arrayFlag + assign<&ast::Property::name>(fieldName) +
+               option(kw<"default"> + lit<"="> +
+                      assign<&ast::Property::defaultValue>(
+                          ref<CHAR_LITERAL> | ref<STRING_LITERAL>)) +
+               option(flag<&ast::Property::isOptional>(kw<"optional">))) |
+              (flag<&ast::Property::isReference>(lit<"-->">) +
+               assign<&ast::Property::typeName>(ref<IDENTIFIER>) + arrayFlag +
+               assign<&ast::Property::name>(fieldName) +
+               option(flag<&ast::Property::isOptional>(kw<"optional">))))> {};
 
   static constexpr auto classModifiers =
       many(append<&ast::ClassDeclaration::decorators>(ref<Decorator>)) +
@@ -204,14 +218,15 @@ struct Cto : cursiv::GrammarSpec {
 
   static constexpr auto classBody =
       lit<"{"> +
-      many(lit<";"> | append<&ast::ClassDeclaration::properties>(ref<Property>)) +
+      many(lit<";"> |
+           append<&ast::ClassDeclaration::properties>(ref<Property>)) +
       lit<"}">;
 
   struct AssetDeclaration
       : rule<create<ast::AssetDeclaration>(
             classModifiers + ref<ASSET> +
-            assign<&ast::Declaration::name>(ref<IDENTIFIER>) +
-            classHeritage + classBody)> {};
+            assign<&ast::Declaration::name>(ref<IDENTIFIER>) + classHeritage +
+            classBody)> {};
 
   struct ConceptDeclaration
       : rule<create<ast::ConceptDeclaration>(
@@ -224,18 +239,20 @@ struct Cto : cursiv::GrammarSpec {
   struct ParticipantDeclaration
       : rule<create<ast::ParticipantDeclaration>(
             classModifiers + ref<PARTICIPANT> +
-            assign<&ast::Declaration::name>(ref<IDENTIFIER>) +
-            classHeritage + classBody)> {};
+            assign<&ast::Declaration::name>(ref<IDENTIFIER>) + classHeritage +
+            classBody)> {};
 
   struct TransactionDeclaration
       : rule<create<ast::TransactionDeclaration>(
             classModifiers + kw<"transaction"> +
-            assign<&ast::Declaration::name>(ref<IDENTIFIER>) + classHeritage + classBody)> {};
+            assign<&ast::Declaration::name>(ref<IDENTIFIER>) + classHeritage +
+            classBody)> {};
 
   struct EventDeclaration
       : rule<create<ast::EventDeclaration>(
-            classModifiers + kw<"event"> + assign<&ast::Declaration::name>(ref<IDENTIFIER>) +
-            classHeritage + classBody)> {};
+            classModifiers + kw<"event"> +
+            assign<&ast::Declaration::name>(ref<IDENTIFIER>) + classHeritage +
+            classBody)> {};
 
   struct EnumConstant
       : rule<many(append<&ast::EnumConstant::decorators>(ref<Decorator>)) +
@@ -251,11 +268,10 @@ struct Cto : cursiv::GrammarSpec {
             lit<"}">)> {};
 
   struct Import
-      : rule<kw<"import"> +
-             assign<&ast::Import::path>(ref<QualifiedName>) +
-             option(lit<"."> +
-                    flag<&ast::Import::wildcard>(lit<"*">)) +
-             option(kw<"from"> + assign<&ast::Import::uri>(ref<IMPORT_URI>))> {};
+      : rule<kw<"import"> + assign<&ast::Import::path>(ref<QualifiedName>) +
+             option(lit<"."> + flag<&ast::Import::wildcard>(lit<"*">)) +
+             option(kw<"from"> + assign<&ast::Import::uri>(ref<IMPORT_URI>))> {
+  };
 
   struct Model
       : rule<create<ast::Model>(
@@ -265,8 +281,7 @@ struct Cto : cursiv::GrammarSpec {
             many(append<&ast::Model::declarations>(
                 ref<AssetDeclaration> | ref<ConceptDeclaration> |
                 ref<EnumDeclaration> | ref<ParticipantDeclaration> |
-                ref<TransactionDeclaration> | ref<EventDeclaration>)))> {
-  };
+                ref<TransactionDeclaration> | ref<EventDeclaration>)))> {};
 
   using entry = Model;
   using ignored = WS;

@@ -13,7 +13,7 @@ class AlefScopeComputation final : public cursiv::DefaultScopeComputation {
 
  protected:
   void addLocalSymbol(cursiv::AstNode& node, const cursiv::Document& document,
-                      cursiv::LocalSymbols& symbols) const override;
+                      cursiv::LocalSymbols::Builder& symbols) const override;
 };
 
 }  // namespace alef

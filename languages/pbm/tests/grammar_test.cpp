@@ -1,11 +1,3 @@
-#include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstReflection.hpp"
-#include "cursiv/ValidationHelper.hpp"
-#include "cursiv/ValidationResult.hpp"
-#include "native_cases.hpp"
-#include "pbm/Bitmap.hpp"
-#include "pbm/CoreServices.hpp"
-#include "pbm/generated/Pbm/Module.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
@@ -13,49 +5,58 @@
 #include <iterator>
 #include <string>
 #include <unordered_set>
+
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/ValidationResult.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
+#include "cursiv/syntax-tree/AstReflection.hpp"
+#include "native_cases.hpp"
+#include "pbm/Bitmap.hpp"
+#include "pbm/CoreServices.hpp"
+#include "pbm/generated/Pbm/Module.hpp"
 namespace ast = pbm::ast;
-std::string source(const std::filesystem::path &file) {
+std::string source(const std::filesystem::path& file) {
   std::ifstream in(file, std::ios::binary);
   return std::string((std::istreambuf_iterator<char>(in)), {});
 }
 int main() {
   const auto language =
       cursiv::createLanguage<pbm::PbmCoreServices, pbm::PbmSharedCoreServices,
-                              pbm::install_core_module>();
+                             pbm::install_core_module>();
   const auto factory = pbm::generated::Pbm::createParser();
   bool ok = true;
-  const auto check = [&](bool value, const char *message) {
+  const auto check = [&](bool value, const char* message) {
     if (!value) {
       std::fprintf(stderr, "pbm: %s\n", message);
       ok = false;
     }
   };
-  for (const auto &c : pbm_native::cases) {
+  for (const auto& c : pbm_native::cases) {
     if (std::ranges::find(pbm_native::gaps, std::string_view(c.file)) !=
         pbm_native::gaps.end())
       continue;
     const auto text =
         source(std::filesystem::path(CURSIV_TEST_DIR) / "native" / c.file);
-    const auto result = language.language.parser->parse(text);
-    const auto other = factory->parse(text);
+    const auto result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    const auto other = factory->parse(text, cursiv::kNoCancel);
     check(result.accepted && !result.cst().recovered() &&
               result.diagnostics.empty(),
           c.file);
     check(!result.references && !other.references,
           "bitmap allocated a reference table");
-    const auto *doc = result.valueAs<ast::Document>();
-    const auto *second = other.valueAs<ast::Document>();
+    const auto* doc = result.valueAs<ast::Document>();
+    const auto* second = other.valueAs<ast::Document>();
     check(doc && second && result.cst().text(doc->cstNodeId) == text, c.file);
-    if (!doc || !second)
-      continue;
+    if (!doc || !second) continue;
     check(doc->images.size() == second->images.size() &&
               doc->trailing == second->trailing,
           c.file);
-    std::unordered_set<const cursiv::AstNode *> seen;
-    const auto walk = [&](auto &&self, const cursiv::AstNode &node) -> void {
+    std::unordered_set<const cursiv::AstNode*> seen;
+    const auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
       check(seen.insert(&node).second, c.file);
       language.language.astReflection->visitProperties(
-          node, [&](std::string_view, std::uint32_t, cursiv::AstNode &child) {
+          node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
             check(child.parent == &node &&
                       result.cst().contains(node.cstNodeId, child.cstNodeId),
                   c.file);
@@ -68,9 +69,9 @@ int main() {
         cursiv::test::validationHelper(language.language, text);
     if (*c.code) {
       bool found = false;
-      for (const auto &d : validation.diagnostics)
+      for (const auto& d : validation.diagnostics)
         found |= d.code && d.code->isString() && d.code->string() == c.code;
-      for (const auto &d : validation.diagnostics) {
+      for (const auto& d : validation.diagnostics) {
         const std::string_view name(c.file);
         if (name == "magic.pbm")
           check(d.range.begin == 0 && d.range.end == 2,
@@ -91,12 +92,11 @@ int main() {
       check(doc->images.size() == c.images.size(), c.file);
       for (std::size_t i = 0; i < doc->images.size() && i < c.images.size();
            ++i) {
-        const auto &expected = c.images[i];
-        const auto &image = *doc->images[i];
+        const auto& expected = c.images[i];
+        const auto& image = *doc->images[i];
         const auto value = pbm::read_bitmap(image);
         std::string pixels;
-        for (bool bit : value.pixels)
-          pixels += bit ? '1' : '0';
+        for (bool bit : value.pixels) pixels += bit ? '1' : '0';
         check(value && image.magic == expected.magic &&
                   value.width == expected.width &&
                   value.height == expected.height && pixels == expected.pixels,
@@ -105,8 +105,8 @@ int main() {
     }
     for (std::size_t i = 0; i < doc->images.size() && i < second->images.size();
          ++i) {
-      const auto &a = *doc->images[i];
-      const auto &b = *second->images[i];
+      const auto& a = *doc->images[i];
+      const auto& b = *second->images[i];
       check(a.magic == b.magic && a.width == b.width && a.height == b.height &&
                 a.separator == b.separator && a.raster == b.raster,
             c.file);
@@ -116,14 +116,14 @@ int main() {
                                {"separator", a.separator},
                                {"raster", a.raster}}) {
         bool found = false;
-        for (auto id = result.cst().subtreeBegin(a.cstNodeId);
-             id < a.cstNodeId; ++id)
+        for (auto id = result.cst().subtreeBegin(a.cstNodeId); id < a.cstNodeId;
+             ++id)
           if (result.cst().grammar()->recordWrites(result.cst()[id],
                                                    field.first)) {
             found = true;
             check(result.cst().text(id) == field.second, c.file);
           }
-        for (const auto &d : validation.diagnostics) {
+        for (const auto& d : validation.diagnostics) {
           const std::string_view name(c.file);
           if (name == "magic.pbm")
             check(d.range.begin == 0 && d.range.end == 2,
@@ -142,11 +142,12 @@ int main() {
       }
     }
   }
-  for (const char *dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
-    for (const auto &entry : std::filesystem::directory_iterator(dir))
+  for (const char* dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
+    for (const auto& entry : std::filesystem::directory_iterator(dir))
       if (entry.is_regular_file() && entry.path().extension() == ".pbm") {
         const auto text = source(entry.path());
-        const auto result = language.language.parser->parse(text);
+        const auto result =
+            language.language.parser->parse(text, cursiv::kNoCancel);
         check(result.accepted && !result.cst().recovered() && result.value &&
                   cursiv::test::validationHelper(language.language, text)
                       .diagnostics.empty(),

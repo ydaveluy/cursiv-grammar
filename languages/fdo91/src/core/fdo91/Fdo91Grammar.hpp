@@ -20,11 +20,20 @@ inline constexpr auto unquote = [](std::string_view text) -> std::string {
     if (c == '\\' && i + 1 < text.size()) {
       c = text[++i];
       switch (c) {
-        case 'n': c = '\n'; break;
-        case 'r': c = '\r'; break;
-        case 't': c = '\t'; break;
-        case '"': break;
-        default: out += '\\'; break;
+        case 'n':
+          c = '\n';
+          break;
+        case 'r':
+          c = '\r';
+          break;
+        case 't':
+          c = '\t';
+          break;
+        case '"':
+          break;
+        default:
+          out += '\\';
+          break;
       }
     }
     out += c;
@@ -34,12 +43,11 @@ inline constexpr auto unquote = [](std::string_view text) -> std::string {
 
 struct Fdo91 : cursiv::GrammarSpec {
   struct WS : terminal<some(cr<R"( \t\r\n)">)> {};
-  struct COMMENT : terminal<(lit<"#"> | lit<";">) + many(cr<R"(^\r\n)">)> {};
+  struct COMMENT : terminal<(lit<"#"> | lit<";">)+many(cr<R"(^\r\n)">)> {};
 
-  struct ID
-      : terminal<!(cr<"a-fA-F"> + many(cr<"0-9a-fA-F">) + lit<"x"> +
-                   !cr<"a-zA-Z_0-9">) +
-                 cr<"a-zA-Z_"> + many(cr<"a-zA-Z_0-9">)> {};
+  struct ID : terminal<!(cr<"a-fA-F"> + many(cr<"0-9a-fA-F">) + lit<"x"> +
+                         !cr<"a-zA-Z_0-9">)+cr<"a-zA-Z_"> +
+                       many(cr<"a-zA-Z_0-9">)> {};
   struct NUMBER : terminal<option(lit<"-">) + some(d)> {};
   struct GID : terminal<option(lit<"-">) + some(d) + lit<"-"> + some(d) +
                         many(d | lit<"-">)> {};
@@ -56,17 +64,15 @@ struct Fdo91 : cursiv::GrammarSpec {
   struct Gid : rule<assign<&ast::Gid::text>(ref<GID>)> {};
 
   struct Atom;
-  struct AtomGroup
-      : rule<some(append<&ast::AtomGroup::atoms>(ref<Atom>))> {};
+  struct AtomGroup : rule<some(append<&ast::AtomGroup::atoms>(ref<Atom>))> {};
   struct NestedGroup
       : rule<lit<"<"> + many(append<&ast::AtomGroup::atoms>(ref<Atom>)) +
              lit<">">> {};
 
   static constexpr auto literal =
       ref<Ident> | ref<Number> | ref<STRING> | ref<Gid> | ref<Hex>;
-  struct Piped
-      : rule<append<&ast::Piped::parts>(literal) +
-             some(lit<"|"> + append<&ast::Piped::parts>(literal))> {};
+  struct Piped : rule<append<&ast::Piped::parts>(literal) +
+                      some(lit<"|"> + append<&ast::Piped::parts>(literal))> {};
   static constexpr auto arg =
       ref<Piped> | literal | ref<NestedGroup> | ref<AtomGroup>;
   static constexpr auto arguments =

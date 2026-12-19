@@ -5,7 +5,6 @@
 #include "provn/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      provn::ProvNSharedServices>(
+  return cursiv::runLanguageServerMain<provn::ProvNSharedServices>(
       argc, argv, "provn-lsp", &provn::register_lsp_services);
 }

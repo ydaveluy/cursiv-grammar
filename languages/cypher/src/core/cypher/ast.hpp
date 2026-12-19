@@ -184,9 +184,9 @@ struct RegularQuery;
 
 // `EXISTS { MATCH ... }` or `EXISTS { <regular query> }`.
 struct ExistsExpr : cursiv::Extends<Expr> {
-  RegularQuery* query;   // the regular-query form
-  Pattern* pattern;      // the bare-pattern form
-  Expr* where_;          // only with the bare-pattern form
+  RegularQuery* query;  // the regular-query form
+  Pattern* pattern;     // the bare-pattern form
+  Expr* where_;         // only with the bare-pattern form
 };
 
 struct PropertyExpr : cursiv::Extends<Expr> {
@@ -267,7 +267,9 @@ struct IndexHint : cursiv::Extends<MatchHint> {
   string_view label;
   string_view property;
 };
-struct JoinHint : cursiv::Extends<MatchHint> { vector<string_view> variables; };
+struct JoinHint : cursiv::Extends<MatchHint> {
+  vector<string_view> variables;
+};
 struct ScanHint : cursiv::Extends<MatchHint> {
   string_view variable;
   string_view label;
@@ -386,8 +388,9 @@ struct ReturnClause : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct ForeachClause;
-using UpdatingStatement = std::variant<CreateClause*, MergeClause*, DeleteClause*,
-    SetClause*, RemoveClause*, ForeachClause*>;
+using UpdatingStatement =
+    std::variant<CreateClause*, MergeClause*, DeleteClause*, SetClause*,
+                 RemoveClause*, ForeachClause*>;
 struct ForeachClause : cursiv::Extends<cursiv::AstNode> {
   string_view variable;
   Expr* source;

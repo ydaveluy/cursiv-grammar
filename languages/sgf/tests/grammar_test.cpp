@@ -33,7 +33,7 @@ int main() {
   // The whole language in one call: the defaults, then `install_core_module`.
   const auto language =
       cursiv::createLanguage<sgf::SgfCoreServices, sgf::SgfSharedCoreServices,
-                              sgf::install_core_module>();
+                             sgf::install_core_module>();
 
   for (const char* path : kFiles) {
     std::ifstream file(path);
@@ -41,7 +41,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     // `recovered()` is set when the parser had to repair the input to keep
     // going: a clean document leaves it false.
     if (result.cst().recovered())

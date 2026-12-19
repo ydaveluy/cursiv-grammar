@@ -8,8 +8,7 @@
 
 namespace lua {
 
-struct LuaSharedServices : LuaSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct LuaSharedServices : LuaSharedCoreServices, cursiv::SharedLspServices {};
 
 struct LuaServices final
     : cursiv::LspServicesFor<LuaCoreServices, LuaSharedServices> {

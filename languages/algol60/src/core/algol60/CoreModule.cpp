@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "algol60/CoreServices.hpp"
-#include "algol60/validation/Algol60Validator.hpp"
 #include "algol60/generated/Algol60/Module.hpp"
+#include "algol60/validation/Algol60Validator.hpp"
 
 namespace algol60 {
 

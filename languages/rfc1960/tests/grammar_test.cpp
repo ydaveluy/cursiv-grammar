@@ -26,7 +26,8 @@ bool checkFile(const Language& language, const char* path) {
   const std::string text((std::istreambuf_iterator<char>(file)),
                          std::istreambuf_iterator<char>());
 
-  const cursiv::ParseResult result = language.language.parser->parse(text);
+  const cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   if (result.cst().recovered()) {
     std::fprintf(stderr, "rfc1960: %s does not parse\n", path);
     return false;
@@ -46,22 +47,24 @@ bool checkFile(const Language& language, const char* path) {
 static int audit_regression() {
   const auto language =
       cursiv::createLanguage<rfc1960::Rfc1960CoreServices,
-                              rfc1960::Rfc1960SharedCoreServices,
-                              rfc1960::install_core_module>();
+                             rfc1960::Rfc1960SharedCoreServices,
+                             rfc1960::install_core_module>();
   {
-    const auto r = language.language.parser->parse("(cn=)");
+    const auto r = language.language.parser->parse("(cn=)", cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
   }
   {
-    const auto r = language.language.parser->parse("(cn=a-b)");
+    const auto r =
+        language.language.parser->parse("(cn=a-b)", cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
   }
   {
-    const auto r = language.language.parser->parse("(cn=Jensen\\*)");
+    const auto r =
+        language.language.parser->parse("(cn=Jensen\\*)", cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
@@ -74,9 +77,10 @@ int main() {
     std::fputs("audit regression failed\n", stderr);
     return 1;
   }
-  const auto language = cursiv::createLanguage<
-      rfc1960::Rfc1960CoreServices, rfc1960::Rfc1960SharedCoreServices,
-      rfc1960::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<rfc1960::Rfc1960CoreServices,
+                             rfc1960::Rfc1960SharedCoreServices,
+                             rfc1960::install_core_module>();
 
   bool ok = true;
   for (const char* const path : {

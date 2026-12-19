@@ -34,8 +34,10 @@ struct Bnf : cursiv::GrammarSpec {
   struct Assign : terminal<lit<"::="> | lit<":≡"> | lit<"-->"> | lit<"→">> {};
   // A header may contain bars. On the right they separate alternatives.
   struct BracketRef : terminal<as<unbracket>(
-      lit<"<"> + ((some(cr<R"(^>|\r\n)">) + lit<">">) |
-                  (some(cr<R"(^>\r\n)">) + lit<">"> + &(many(cr<R"( \t)">) + ref<Assign>))))> {};
+                          lit<"<"> + ((some(cr<R"(^>|\r\n)">) + lit<">">) |
+                                      (some(cr<R"(^>\r\n)">) + lit<">"> +
+                                       &(many(cr<R"( \t)">) + ref<Assign>))))> {
+  };
 
   struct QuotedText
       : terminal<as<unquote>((lit<"\""> + many(cr<R"(^"\r\n)">) + lit<"\"">) |
@@ -51,7 +53,8 @@ struct Bnf : cursiv::GrammarSpec {
       : rule<((!gap::line) | !(Name + Assignment)) +
              (flag<&ast::Element::nonterminal>(
                   assign<&ast::Element::text>(ref<ID> | ref<BracketRef>)) |
-              assign<&ast::Element::text>(ref<QuotedText> | ref<Assign> | ref<TEXT>))> {};
+              assign<&ast::Element::text>(ref<QuotedText> | ref<Assign> |
+                                          ref<TEXT>))> {};
 
   struct Alternative
       : rule<many(append<&ast::Alternative::elements>(ref<Element>))> {};
@@ -63,7 +66,8 @@ struct Bnf : cursiv::GrammarSpec {
 
   struct Grammar
       : rule<create<ast::Grammar> +
-             many(append<&ast::Grammar::productions>(ref<Production>), gap::line)> {};
+             many(append<&ast::Grammar::productions>(ref<Production>),
+                  gap::line)> {};
 
   using entry = Grammar;
   using ignored = WS;

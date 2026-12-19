@@ -5,7 +5,6 @@
 #include "ron/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      ron::RonSharedServices>(
+  return cursiv::runLanguageServerMain<ron::RonSharedServices>(
       argc, argv, "ron-lsp", &ron::register_lsp_services);
 }

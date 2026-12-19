@@ -55,23 +55,26 @@ const ast::Form* find(const ast::Form* root, std::string_view keyword) {
 }
 
 std::string_view as_text(const ast::Value& v) {
-  return std::holds_alternative<std::string_view>(v) ? std::get<std::string_view>(v)
-                                                      : std::string_view{};
+  return std::holds_alternative<std::string_view>(v)
+             ? std::get<std::string_view>(v)
+             : std::string_view{};
 }
 
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      edif300::Edif300CoreServices, edif300::Edif300SharedCoreServices,
-      edif300::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<edif300::Edif300CoreServices,
+                             edif300::Edif300SharedCoreServices,
+                             edif300::install_core_module>();
 
   // -- the upstream corpus: empty.edf --
   const std::string corpusPath = std::string(CURSIV_EXAMPLE_DIR) + "/empty.edf";
   const std::string corpusText = read_file(corpusPath);
   if (corpusText.empty()) return fail("empty.edf: empty or unreadable");
 
-  const cursiv::ParseResult corpus = language.language.parser->parse(corpusText);
+  const cursiv::ParseResult corpus =
+      language.language.parser->parse(corpusText, cursiv::kNoCancel);
   if (corpus.cst().recovered()) return fail("empty.edf: does not parse clean");
   if (!corpus.diagnostics.empty()) return fail("empty.edf: has diagnostics");
 
@@ -106,10 +109,12 @@ int main() {
 
   // -- coverage.edf (ours): keyword levels, expressions, nets, a nested
   // comment, a deliberately invalid document --
-  const std::string covText = read_file(std::string(CURSIV_TEST_DIR) + "/coverage.edf");
+  const std::string covText =
+      read_file(std::string(CURSIV_TEST_DIR) + "/coverage.edf");
   if (covText.empty()) return fail("coverage.edf: empty or unreadable");
 
-  const cursiv::ParseResult cov = language.language.parser->parse(covText);
+  const cursiv::ParseResult cov =
+      language.language.parser->parse(covText, cursiv::kNoCancel);
   if (cov.cst().recovered()) return fail("coverage.edf: does not parse clean");
   if (!cov.diagnostics.empty()) return fail("coverage.edf: has diagnostics");
 
@@ -123,8 +128,7 @@ int main() {
   const ast::Form* net = find(connView, "(connectivityNet");
   if (net == nullptr) return fail("coverage.edf: no connectivityNet");
   const ast::Form* prop = find(connView, "(property");
-  if (prop == nullptr || prop->args.empty() ||
-      as_text(prop->args[0]) != "note")
+  if (prop == nullptr || prop->args.empty() || as_text(prop->args[0]) != "note")
     return fail("coverage.edf: wrong property name");
   // The property's typed value is (string "hello \"there\""): read the
   // wrapped decimal or string text back out to prove a converter ran, not
@@ -152,18 +156,23 @@ int main() {
       !std::holds_alternative<double>(version->args[0]) ||
       !std::holds_alternative<double>(version->args[1]) ||
       !std::holds_alternative<double>(version->args[2]) ||
-      std::get<double>(version->args[0]) != 3 || std::get<double>(version->args[1]) != 0 ||
+      std::get<double>(version->args[0]) != 3 ||
+      std::get<double>(version->args[1]) != 0 ||
       std::get<double>(version->args[2]) != 0)
     return fail("source catalog version arguments changed");
   const ast::Form* string = find(prop, "(string");
-  if (!string || string->args.size() != 1 || as_text(string->args[0]) != "hello there")
+  if (!string || string->args.size() != 1 ||
+      as_text(string->args[0]) != "hello there")
     return fail("typed string property lost its argument");
   for (const char* inserted : {"(and)", "(unknownNativeForm)"}) {
     auto invalid = corpusText;
     invalid.insert(invalid.find_last_of(')'), inserted);
-    const auto parsed = language.language.parser->parse(invalid);
-    if (parsed.accepted && !parsed.cst().recovered() && parsed.diagnostics.empty())
-      return fail("catalog accepted an unknown or misplaced form at the edif root");
+    const auto parsed =
+        language.language.parser->parse(invalid, cursiv::kNoCancel);
+    if (parsed.accepted && !parsed.cst().recovered() &&
+        parsed.diagnostics.empty())
+      return fail(
+          "catalog accepted an unknown or misplaced form at the edif root");
   }
 
   std::puts("edif300: the corpus and coverage documents parse");

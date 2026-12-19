@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "icalendar/CoreServices.hpp"
-#include "icalendar/validation/IcalendarValidator.hpp"
 #include "icalendar/generated/Icalendar/Module.hpp"
+#include "icalendar/validation/IcalendarValidator.hpp"
 
 namespace icalendar {
 

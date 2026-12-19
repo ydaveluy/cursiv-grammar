@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "gml/CoreServices.hpp"
-#include "gml/validation/GmlValidator.hpp"
 #include "gml/generated/Gml/Module.hpp"
+#include "gml/validation/GmlValidator.hpp"
 
 namespace gml {
 

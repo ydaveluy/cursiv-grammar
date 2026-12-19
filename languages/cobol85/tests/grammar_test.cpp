@@ -1,5 +1,5 @@
-#include "communication_cases.hpp"
 #include "audit_regressions.hpp"
+#include "communication_cases.hpp"
 // The smoke test of the language: every document under example/ parses clean
 // (no recovery) and builds a CompilationUnit with at least one program.
 
@@ -9,11 +9,11 @@
 #include <iterator>
 #include <string>
 
+#include "cobol85/CoreServices.hpp"
+#include "cobol85/ast.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "cobol85/CoreServices.hpp"
-#include "cobol85/ast.hpp"
 
 namespace {
 
@@ -26,9 +26,10 @@ int fail(const std::string& file, const char* what) {
 
 int main() {
   if (!audit_regressions::run()) return 1;
-  const auto language = cursiv::createLanguage<
-      cobol85::Cobol85CoreServices, cobol85::Cobol85SharedCoreServices,
-      cobol85::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<cobol85::Cobol85CoreServices,
+                             cobol85::Cobol85SharedCoreServices,
+                             cobol85::install_core_module>();
 
   if (!cobol_communication_cases::run(language.language)) return 1;
 
@@ -51,7 +52,7 @@ int main() {
                              std::istreambuf_iterator<char>());
 
       const cursiv::ParseResult result =
-          language.language.parser->parse(text);
+          language.language.parser->parse(text, cursiv::kNoCancel);
       if (result.cst().recovered()) {
         failures += fail(path, "the document does not parse clean");
         continue;
@@ -62,8 +63,7 @@ int main() {
       }
       const cursiv::AstNode* const root = result.value;
       if (root == nullptr ||
-          root->type !=
-              &cursiv::kAstTypeTag<cobol85::ast::CompilationUnit>) {
+          root->type != &cursiv::kAstTypeTag<cobol85::ast::CompilationUnit>) {
         failures += fail(path, "the parse built no compilation unit");
         continue;
       }
@@ -90,7 +90,8 @@ int main() {
         "    DISPLAY \"one\"\n"
         "END-IF.\n"
         "STOP RUN.\n";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty())
       return fail("<precedence probe>", "does not parse clean");
     const auto& unit =
@@ -120,7 +121,8 @@ int main() {
         "    DISPLAY \"one\"\n"
         "END-IF.\n"
         "STOP RUN.\n";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty())
       return fail("<combined relation probe>", "does not parse clean");
     const auto& unit =
@@ -136,12 +138,12 @@ int main() {
         *static_cast<const cobol85::ast::RelationCond*>(root.left);
     if (left.op != ">")
       return fail("<combined relation probe>",
-                   "the first comparison did not read back");
+                  "the first comparison did not read back");
     const auto& right2 =
         *static_cast<const cobol85::ast::AbbrevCond*>(root.right);
     if (!right2.op.empty() || right2.negated)
       return fail("<combined relation probe>",
-                   "the abbreviated element carries an operator/NOT");
+                  "the abbreviated element carries an operator/NOT");
   }
 
   // AND binds tighter than OR inside the parenthesized list too: `A > (B
@@ -158,7 +160,8 @@ int main() {
         "    DISPLAY \"one\"\n"
         "END-IF.\n"
         "STOP RUN.\n";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty())
       return fail("<combined relation AND/OR probe>", "does not parse clean");
     const auto& unit =
@@ -169,7 +172,8 @@ int main() {
     const auto& root =
         *static_cast<const cobol85::ast::CondBinary*>(ifStmt.cond);
     if (root.op != "OR")
-      return fail("<combined relation AND/OR probe>", "OR is not the root operator");
+      return fail("<combined relation AND/OR probe>",
+                  "OR is not the root operator");
     const auto& right3 =
         *static_cast<const cobol85::ast::AbbrevCond*>(root.right);
     if (right3.value == nullptr)
@@ -177,12 +181,13 @@ int main() {
     const auto& left2 =
         *static_cast<const cobol85::ast::CondBinary*>(root.left);
     if (left2.op != "AND")
-      return fail("<combined relation AND/OR probe>", "AND does not nest under OR");
+      return fail("<combined relation AND/OR probe>",
+                  "AND does not nest under OR");
     const auto& innerLeft =
         *static_cast<const cobol85::ast::RelationCond*>(left2.left);
     if (innerLeft.op != ">")
       return fail("<combined relation AND/OR probe>",
-                   "the first comparison did not read back");
+                  "the first comparison did not read back");
   }
 
   {
@@ -194,7 +199,8 @@ int main() {
         "01  WS-A PIC 9(4) COMP PIC X(4).\n"
         "PROCEDURE DIVISION.\n"
         "STOP RUN.\n";
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty())
       return fail("<repeated clause probe>", "does not parse clean");
     const auto& unit =
@@ -214,7 +220,8 @@ int main() {
         "IDENTIFICATION DIVISION.\nPROGRAM-ID. Attributes.\n"
         "DATA DIVISION.\nWORKING-STORAGE SECTION.\n"
         "01 ITEM GLOBAL PIC X JUSTIFIED RIGHT BLANK WHEN ZERO.\n"
-        "PROCEDURE DIVISION.\nSTOP RUN.\n");
+        "PROCEDURE DIVISION.\nSTOP RUN.\n",
+        cursiv::kNoCancel);
     const cobol85::ast::DataItem* item = nullptr;
     for (const auto* node : parsed.nodes())
       if (const auto* value = cursiv::ast_cast<cobol85::ast::DataItem>(node))
@@ -225,7 +232,8 @@ int main() {
         item->attributes[0] != Attribute::global ||
         item->attributes[1] != Attribute::justified ||
         item->attributes[2] != Attribute::blankWhenZero)
-      return fail("<data attributes>", "all clause attributes retained in order");
+      return fail("<data attributes>",
+                  "all clause attributes retained in order");
   }
 
   return 0;

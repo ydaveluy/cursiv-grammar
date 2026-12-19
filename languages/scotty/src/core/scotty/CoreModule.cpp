@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "scotty/CoreServices.hpp"
-#include "scotty/validation/ScottyValidator.hpp"
 #include "scotty/generated/Scotty/Module.hpp"
+#include "scotty/validation/ScottyValidator.hpp"
 
 namespace scotty {
 

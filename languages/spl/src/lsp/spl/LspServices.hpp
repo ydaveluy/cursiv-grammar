@@ -8,8 +8,7 @@
 
 namespace spl {
 
-struct SplSharedServices : SplSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct SplSharedServices : SplSharedCoreServices, cursiv::SharedLspServices {};
 
 struct SplServices final
     : cursiv::LspServicesFor<SplCoreServices, SplSharedServices> {

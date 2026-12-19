@@ -1,5 +1,6 @@
 #pragma once
 #include <variant>
+
 #include "cursiv/syntax-tree/AstNode.hpp"
 
 namespace bdf::ast {

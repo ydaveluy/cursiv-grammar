@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "guido/CoreServices.hpp"
-#include "guido/validation/GuidoValidator.hpp"
 #include "guido/generated/Guido/Module.hpp"
+#include "guido/validation/GuidoValidator.hpp"
 
 namespace guido {
 

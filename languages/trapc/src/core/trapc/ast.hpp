@@ -252,8 +252,8 @@ struct Declaration;
 // `struct S {...}` is the supported tag kind; no rule builds a union.
 struct TagType : cursiv::Extends<TypeSpec> {
   vector<string_view> attributes;
-  string_view name;  // empty for an anonymous struct
-  boolean defined;   // a braced member list was present
+  string_view name;       // empty for an anonymous struct
+  boolean defined;        // a braced member list was present
   vector<Item*> members;  // Declaration* or StaticAssertItem*
 };
 

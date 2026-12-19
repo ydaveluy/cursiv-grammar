@@ -9,10 +9,11 @@
 namespace infosapient {
 
 struct InfosapientSharedServices : InfosapientSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                   cursiv::SharedLspServices {};
 
 struct InfosapientServices final
-    : cursiv::LspServicesFor<InfosapientCoreServices, InfosapientSharedServices> {
+    : cursiv::LspServicesFor<InfosapientCoreServices,
+                             InfosapientSharedServices> {
   using LspServicesFor::LspServicesFor;
 };
 

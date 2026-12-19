@@ -8,8 +8,7 @@
 
 namespace iri {
 
-struct IriSharedServices : IriSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct IriSharedServices : IriSharedCoreServices, cursiv::SharedLspServices {};
 
 struct IriServices final
     : cursiv::LspServicesFor<IriCoreServices, IriSharedServices> {

@@ -8,8 +8,7 @@
 
 namespace dot {
 
-struct DotSharedServices : DotSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct DotSharedServices : DotSharedCoreServices, cursiv::SharedLspServices {};
 
 struct DotServices final
     : cursiv::LspServicesFor<DotCoreServices, DotSharedServices> {

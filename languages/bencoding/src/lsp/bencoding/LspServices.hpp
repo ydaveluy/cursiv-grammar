@@ -2,14 +2,14 @@
 // the editor services. To add an editor service, declare it here.
 #pragma once
 
+#include "bencoding/CoreServices.hpp"
 #include "cursiv/services/LspServicesFor.hpp"
 #include "cursiv/services/SharedLspServices.hpp"
-#include "bencoding/CoreServices.hpp"
 
 namespace bencoding {
 
 struct BencodingSharedServices : BencodingSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                 cursiv::SharedLspServices {};
 
 struct BencodingServices final
     : cursiv::LspServicesFor<BencodingCoreServices, BencodingSharedServices> {

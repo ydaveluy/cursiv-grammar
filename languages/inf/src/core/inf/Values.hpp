@@ -59,7 +59,8 @@ inline std::string decode_value(const ast::Item& item, const cursiv::Cst& cst) {
           break;
       }
       if (end < text.size() && text[end] == ';')
-        while (end < text.size() && text[end] != '\n' && text[end] != '\r') ++end;
+        while (end < text.size() && text[end] != '\n' && text[end] != '\r')
+          ++end;
       const bool atEof = tail == source.size() ||
                          (tail < source.size() &&
                           (source[tail] == '\0' || source[tail] == '\x1a'));
@@ -68,8 +69,9 @@ inline std::string decode_value(const ast::Item& item, const cursiv::Cst& cst) {
         pending.clear();
         leading = true;
         i = end < text.size() ? end + 1 : end;
-        if (end < text.size() && text[end] == '\r' &&
-            i < text.size() && text[i] == '\n') ++i;
+        if (end < text.size() && text[end] == '\r' && i < text.size() &&
+            text[i] == '\n')
+          ++i;
         while (const auto width = space_size(text, i)) i += width;
         continue;
       }

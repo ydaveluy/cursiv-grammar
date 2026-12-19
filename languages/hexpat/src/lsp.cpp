@@ -5,7 +5,6 @@
 #include "hexpat/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      hexpat::HexpatSharedServices>(
+  return cursiv::runLanguageServerMain<hexpat::HexpatSharedServices>(
       argc, argv, "hexpat-lsp", &hexpat::register_lsp_services);
 }

@@ -17,16 +17,20 @@ void DesktopEntryValidator::checkDocument(
   std::unordered_set<std::string_view> names;
   for (const auto* group : document.groups)
     if (!names.insert(group->name).second)
-      accept.error(*group, "Group names must be unique.",
-                   "desktopentry.duplicate-group").property<&ast::Group::name>();
+      accept
+          .error(*group, "Group names must be unique.",
+                 "desktopentry.duplicate-group")
+          .property<&ast::Group::name>();
 }
 
 void DesktopEntryValidator::checkGroup(
     const ast::Group& group, cursiv::ValidationAcceptor& accept) const {
   for (const unsigned char c : group.name)
     if (c < 0x20 || c >= 0x7f) {
-      accept.error(group, "Group names use printable ASCII characters.",
-                   "desktopentry.group-name").property<&ast::Group::name>();
+      accept
+          .error(group, "Group names use printable ASCII characters.",
+                 "desktopentry.group-name")
+          .property<&ast::Group::name>();
       break;
     }
   std::unordered_set<std::string> keys;
@@ -35,14 +39,26 @@ void DesktopEntryValidator::checkGroup(
     if (const auto* locale = entry->locale) {
       key += '[';
       key += locale->language;
-      if (!locale->country.empty()) { key += '_'; key += locale->country; }
-      if (!locale->encoding.empty()) { key += '.'; key += locale->encoding; }
-      if (!locale->modifier.empty()) { key += '@'; key += locale->modifier; }
+      if (!locale->country.empty()) {
+        key += '_';
+        key += locale->country;
+      }
+      if (!locale->encoding.empty()) {
+        key += '.';
+        key += locale->encoding;
+      }
+      if (!locale->modifier.empty()) {
+        key += '@';
+        key += locale->modifier;
+      }
       key += ']';
     }
     if (!keys.insert(key).second)
-      accept.error(*entry, "Keys including their locale must be unique in a group.",
-                   "desktopentry.duplicate-key").property<&ast::Entry::key>();
+      accept
+          .error(*entry,
+                 "Keys including their locale must be unique in a group.",
+                 "desktopentry.duplicate-key")
+          .property<&ast::Entry::key>();
   }
 }
 
@@ -52,20 +68,17 @@ void DesktopEntryValidator::checkEntry(
       entry.key.find_first_not_of(
           "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-") !=
           entry.key.npos)
-    accept.error(entry, "Key names use A-Z, a-z, 0-9 and hyphen.",
-                 "desktopentry.key-name").property<&ast::Entry::key>();
+    accept
+        .error(entry, "Key names use A-Z, a-z, 0-9 and hyphen.",
+               "desktopentry.key-name")
+        .property<&ast::Entry::key>();
 }
 
 void register_validation_checks(DesktopEntryCoreServices& services) {
-  services.validator =
-      std::make_unique<const DesktopEntryValidator>(services);
-  services.validationRegistry->registerChecks({
-      cursiv::ValidationRegistry::makeValidationCheck<
-          &DesktopEntryValidator::checkDocument>(*services.validator),
-      cursiv::ValidationRegistry::makeValidationCheck<
-          &DesktopEntryValidator::checkGroup>(*services.validator),
-      cursiv::ValidationRegistry::makeValidationCheck<
-          &DesktopEntryValidator::checkEntry>(*services.validator)});
+  services.validator = std::make_unique<const DesktopEntryValidator>(services);
+  services.validationRegistry->registerChecks<
+      &DesktopEntryValidator::checkDocument, &DesktopEntryValidator::checkGroup,
+      &DesktopEntryValidator::checkEntry>(*services.validator);
 }
 
 }  // namespace desktopentry

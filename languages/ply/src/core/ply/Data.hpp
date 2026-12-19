@@ -21,18 +21,18 @@ struct Record {
   std::vector<Field> fields;
 };
 struct ElementData {
-  const ast::Element *declaration = nullptr;
+  const ast::Element* declaration = nullptr;
   std::optional<std::uint64_t> count;
-  std::vector<const ast::Property *> properties;
+  std::vector<const ast::Property*> properties;
   std::vector<Record> records;
   std::uint64_t emptyRecords = 0;
   std::vector<std::string_view> comments;
 };
 struct DataIssue {
-  const cursiv::AstNode *node;
+  const cursiv::AstNode* node;
   std::string_view raw;
-  const char *code;
-  const char *message;
+  const char* code;
+  const char* message;
 };
 struct Data {
   std::string_view encoding;
@@ -44,5 +44,5 @@ struct Data {
   explicit operator bool() const { return issues.empty(); }
 };
 std::string_view canonical_type(std::string_view name);
-Data read_data(const ast::Document &document);
-} // namespace ply
+Data read_data(const ast::Document& document);
+}  // namespace ply

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "lua/CoreServices.hpp"
-#include "lua/validation/LuaValidator.hpp"
 #include "lua/generated/Lua/Module.hpp"
+#include "lua/validation/LuaValidator.hpp"
 
 namespace lua {
 

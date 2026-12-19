@@ -5,7 +5,6 @@
 #include "itn/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      itn::ItnSharedServices>(
+  return cursiv::runLanguageServerMain<itn::ItnSharedServices>(
       argc, argv, "itn-lsp", &itn::register_lsp_services);
 }

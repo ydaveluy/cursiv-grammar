@@ -9,7 +9,7 @@
 namespace racketisl {
 
 struct RacketIslSharedServices : RacketIslSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                 cursiv::SharedLspServices {};
 
 struct RacketIslServices final
     : cursiv::LspServicesFor<RacketIslCoreServices, RacketIslSharedServices> {

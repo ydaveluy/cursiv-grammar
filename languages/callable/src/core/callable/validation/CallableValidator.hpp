@@ -2,9 +2,9 @@
 // symbol table or convention a grammar-level check could judge.
 #pragma once
 
+#include "callable/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "callable/ast.hpp"
 
 namespace callable {
 

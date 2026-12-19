@@ -8,8 +8,7 @@
 
 namespace ron {
 
-struct RonSharedServices : RonSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct RonSharedServices : RonSharedCoreServices, cursiv::SharedLspServices {};
 
 struct RonServices final
     : cursiv::LspServicesFor<RonCoreServices, RonSharedServices> {

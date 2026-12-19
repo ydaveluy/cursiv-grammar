@@ -5,7 +5,6 @@
 #include "icon/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      icon::IconSharedServices>(
+  return cursiv::runLanguageServerMain<icon::IconSharedServices>(
       argc, argv, "icon-lsp", &icon::register_lsp_services);
 }

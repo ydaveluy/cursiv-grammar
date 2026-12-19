@@ -9,7 +9,7 @@
 namespace fasta {
 
 struct FastaSharedServices : FastaSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct FastaServices final
     : cursiv::LspServicesFor<FastaCoreServices, FastaSharedServices> {

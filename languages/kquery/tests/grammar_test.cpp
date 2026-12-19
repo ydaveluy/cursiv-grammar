@@ -7,13 +7,13 @@
 #include <string>
 #include <string_view>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstMetaData.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "cursiv/Check.hpp"
 #include "kquery/ast.hpp"
 #include "kquery/generated/Kquery/Module.hpp"
 
@@ -34,7 +34,7 @@ const cursiv::AstReflection& reflection() {
 }
 
 bool accepts(std::string_view text) {
-  const cursiv::ParseResult r = engine().parse(text);
+  const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   return r.accepted && !r.cst().recovered();
 }
 
@@ -46,7 +46,7 @@ T* as(cursiv::AstNode* n) {
 }
 
 cursiv::ParseResult build(std::string_view text) {
-  cursiv::ParseResult r = engine().parse(text);
+  cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   CHECK(r.accepted);
   CHECK(!r.cst().recovered());
   CHECK(r.diagnostics.empty());
@@ -67,9 +67,10 @@ void accepted_and_refused_texts() {
   CHECK(!accepts("(query [] false"));         // unclosed
   CHECK(!accepts("array a[1] : w32 -> w8"));  // no initializer
   CHECK(!accepts("(query [] )"));             // no query expression
-  CHECK(!accepts("(Add w8 1 2)"));  // a bare expression is not a translation unit
-  CHECK(!accepts("N0:(Add w8 1 2)"));  // ...labelled or not
-  CHECK(!accepts("(query [] false))"));       // a stray extra paren
+  CHECK(
+      !accepts("(Add w8 1 2)"));  // a bare expression is not a translation unit
+  CHECK(!accepts("N0:(Add w8 1 2)"));    // ...labelled or not
+  CHECK(!accepts("(query [] false))"));  // a stray extra paren
 }
 
 // A named abbreviation and a bare reference to the same spelling read as
@@ -81,9 +82,11 @@ void named_and_bare_are_one_class() {
   CHECK(doc != nullptr && doc->units.size() == 1);
   ast::QueryCommand* const q = as<ast::QueryCommand>(doc->units[0]);
   CHECK(q != nullptr);
-  ast::NamedExpr* const named = q != nullptr ? as<ast::NamedExpr>(q->query) : nullptr;
+  ast::NamedExpr* const named =
+      q != nullptr ? as<ast::NamedExpr>(q->query) : nullptr;
   CHECK(named != nullptr && named->name == "N0");
-  ast::BinaryExpr* const add = named != nullptr ? as<ast::BinaryExpr>(named->value) : nullptr;
+  ast::BinaryExpr* const add =
+      named != nullptr ? as<ast::BinaryExpr>(named->value) : nullptr;
   CHECK(add != nullptr && add->op == "Add" && add->width == "w8");
 
   cursiv::ParseResult bare = build("(query [] N0)");
@@ -109,15 +112,17 @@ void array_declarations() {
 }
 
 void update_chain() {
-  cursiv::ParseResult r =
-      build("(query [] (Read w8 0 U0:[1=2,0=3] @ base))");
+  cursiv::ParseResult r = build("(query [] (Read w8 0 U0:[1=2,0=3] @ base))");
   ast::QueryCommand* const q =
       as<ast::QueryCommand>(r.valueAs<ast::Document>()->units[0]);
-  ast::ReadExpr* const read = q != nullptr ? as<ast::ReadExpr>(q->query) : nullptr;
+  ast::ReadExpr* const read =
+      q != nullptr ? as<ast::ReadExpr>(q->query) : nullptr;
   CHECK(read != nullptr && read->op == "Read" && read->width == "w8");
-  ast::NamedExpr* const named = read != nullptr ? as<ast::NamedExpr>(read->array) : nullptr;
+  ast::NamedExpr* const named =
+      read != nullptr ? as<ast::NamedExpr>(read->array) : nullptr;
   CHECK(named != nullptr && named->name == "U0");
-  ast::UpdateExpr* const upd = named != nullptr ? as<ast::UpdateExpr>(named->value) : nullptr;
+  ast::UpdateExpr* const upd =
+      named != nullptr ? as<ast::UpdateExpr>(named->value) : nullptr;
   CHECK(upd != nullptr && upd->updates.size() == 2);
   CHECK(upd != nullptr && as<ast::VarRef>(upd->base) != nullptr &&
         as<ast::VarRef>(upd->base)->name == "base");
@@ -131,10 +136,11 @@ void corpus() {
                                "test4.kquery", "test5.kquery", "test6.kquery",
                                "test7.kquery", "test8.kquery"};
   for (const char* const name : names) {
-    const std::string path = std::string(CURSIV_EXAMPLE_DIR) + "/example/" + name;
+    const std::string path =
+        std::string(CURSIV_EXAMPLE_DIR) + "/example/" + name;
     const std::string text = read_file(path);
     CHECK(!text.empty());
-    const cursiv::ParseResult r = engine().parse(text);
+    const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
     CHECK(r.accepted);
     CHECK(!r.cst().recovered());
     CHECK(r.diagnostics.empty());
@@ -147,7 +153,7 @@ void corpus() {
   // through them.
   const std::string text =
       read_file(std::string(CURSIV_EXAMPLE_DIR) + "/example/test6.kquery");
-  const cursiv::ParseResult r = engine().parse(text);
+  const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   ast::Document* const doc = r.valueAs<ast::Document>();
   CHECK(doc != nullptr && doc->units.size() == 4);
   if (doc == nullptr || doc->units.size() != 4) return;
@@ -187,10 +193,10 @@ void corpus() {
 // without its width, the size-query form, the numeric bases, and the
 // trailing eval lists of a query command.
 void operator_fixture() {
-  const std::string text = read_file(
-      std::string(CURSIV_TEST_DIR) + "/fixtures/operators.kquery");
+  const std::string text =
+      read_file(std::string(CURSIV_TEST_DIR) + "/fixtures/operators.kquery");
   CHECK(!text.empty());
-  const cursiv::ParseResult r = engine().parse(text);
+  const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   CHECK(r.accepted);
   CHECK(!r.cst().recovered());
   CHECK(r.diagnostics.empty());
@@ -209,8 +215,8 @@ void operator_fixture() {
   // Every "(Eq false (OP ...))" constraint's inner operator, in the order
   // written.
   const std::string_view wantOps[] = {
-      "Not", "Shl", "LShr", "AShr", "Xor", "Sub",  "Mul", "UDiv",
-      "URem", "SRem", "Ne",  "Ugt", "Uge", "Slt", "Sgt", "Sge", "Concat"};
+      "Not",  "Shl", "LShr", "AShr", "Xor", "Sub", "Mul", "UDiv",  "URem",
+      "SRem", "Ne",  "Ugt",  "Uge",  "Slt", "Sgt", "Sge", "Concat"};
   for (std::size_t i = 0; i < std::size(wantOps); ++i) {
     ast::BinaryExpr* const outer = as<ast::BinaryExpr>(q->constraints[i]);
     CHECK(outer != nullptr && outer->op == "Eq");
@@ -244,14 +250,21 @@ void native_klee_forms() {
       "array const-array[] : w32 -> w8 = [1_0 20]\n"
       "(query [(Eq (Not false) true) (Eq (Add true false) true)] false "
       "[(Concat w24 (w8 1) (w8 2) (w8 3)) (Concat w8 (w8 1)) "
-      "(Extract 0 (w8 1)) (ZExt (w1 1)) (Select true false true)] [const-array])");
+      "(Extract 0 (w8 1)) (ZExt (w1 1)) (Select true false true)] "
+      "[const-array])");
   const auto* doc = r.valueAs<ast::Document>();
-  const auto* array = doc && doc->units.size() == 2 ? as<ast::ArrayDecl>(doc->units[0]) : nullptr;
-  const auto* query = doc && doc->units.size() == 2 ? as<ast::QueryCommand>(doc->units[1]) : nullptr;
+  const auto* array = doc && doc->units.size() == 2
+                          ? as<ast::ArrayDecl>(doc->units[0])
+                          : nullptr;
+  const auto* query = doc && doc->units.size() == 2
+                          ? as<ast::QueryCommand>(doc->units[1])
+                          : nullptr;
   CHECK(array && array->name == "const-array" && array->size.empty() &&
         array->values.size() == 2 && array->values[0]->text == "1_0");
-  CHECK(query && query->constraints.size() == 2 && query->evalExprs.size() == 5);
-  if (!query || query->evalExprs.size() != 5 || query->constraints.size() != 2) return;
+  CHECK(query && query->constraints.size() == 2 &&
+        query->evalExprs.size() == 5);
+  if (!query || query->evalExprs.size() != 5 || query->constraints.size() != 2)
+    return;
   const auto* first = as<ast::BinaryExpr>(query->constraints[0]);
   const auto* negation = first ? as<ast::UnaryExpr>(first->left) : nullptr;
   CHECK(negation && negation->op == "Not" && negation->width.empty());
@@ -264,7 +277,8 @@ void native_klee_forms() {
   const auto* extension = as<ast::UnaryExpr>(query->evalExprs[3]);
   CHECK(extension && extension->op == "ZExt" && extension->width.empty());
   const auto* select = as<ast::SelectExpr>(query->evalExprs[4]);
-  CHECK(select && select->width.empty() && select->whenTrue && select->whenFalse);
+  CHECK(select && select->width.empty() && select->whenTrue &&
+        select->whenFalse);
   for (const auto text : {"(query [] (Not [w8] 0))", "(query [] (Read w8 0))",
                           "(query [(Eq w8 9)] false)", "(query [1abc] false)",
                           "array true[1] : w32 -> w8 = symbolic",

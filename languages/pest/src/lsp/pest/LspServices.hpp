@@ -9,7 +9,7 @@
 namespace pest {
 
 struct PestSharedServices : PestSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct PestServices final
     : cursiv::LspServicesFor<PestCoreServices, PestSharedServices> {

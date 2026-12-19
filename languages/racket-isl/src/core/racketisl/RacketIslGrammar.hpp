@@ -22,7 +22,8 @@ struct RacketIsl : cursiv::GrammarSpec {
                  (lit<"#"> + cr<"eEiIbBoOdDxX%"> + many(symbol_piece))> {};
   struct KEYWORD : terminal<lit<"#:"> + many(symbol_piece)> {};
   struct BOOLEAN : terminal<(lit<"#true"> | lit<"#false"> | lit<"#t"> |
-                             lit<"#f"> | lit<"#T"> | lit<"#F">)+!(~delimiter)> {};
+                             lit<"#f"> | lit<"#T"> | lit<"#F">)+!(~delimiter)> {
+  };
   static constexpr auto quoted =
       lit<"\""> + many((lit<"\\"> + any) | cr<R"(^"\\)">) + lit<"\"">;
   struct HereTag;
@@ -36,10 +37,12 @@ struct RacketIsl : cursiv::GrammarSpec {
   struct REGEX : terminal<(lit<"#rx"> | lit<"#px">)+option(lit<"#">) + quoted> {
   };
   struct CHARACTER
-      : terminal<lit<"#\\"> + ((lit<"u"> + repeat<0, 4>(cr<"0-9a-fA-F">)) |
-                               (lit<"U"> + repeat<0, 8>(cr<"0-9a-fA-F">)) |
-                               (cr<"0-7"> + repeat<0, 2>(cr<"0-7">)) |
-                               (!cr<"uU"> + uc::Alphabetic + many(uc::Alphabetic)) | any)> {};
+      : terminal<lit<"#\\"> +
+                 ((lit<"u"> + repeat<0, 4>(cr<"0-9a-fA-F">)) |
+                  (lit<"U"> + repeat<0, 8>(cr<"0-9a-fA-F">)) |
+                  (cr<"0-7"> + repeat<0, 2>(cr<"0-7">)) |
+                  (!cr<"uU"> + uc::Alphabetic + many(uc::Alphabetic)) | any)> {
+  };
   struct GRAPH_REF : terminal<lit<"#"> + some(d) + lit<"#">> {};
   struct PREFIX : terminal<lit<"'"> | lit<"`"> | lit<",@"> | lit<","> |
                            lit<"#'"> | lit<"#`"> | lit<"#,@"> | lit<"#,"> |
@@ -52,7 +55,8 @@ struct RacketIsl : cursiv::GrammarSpec {
                          (lit<"("> | lit<"["> | lit<"{">)> {};
   struct CLOSE : terminal<lit<")"> | lit<"]"> | lit<"}">> {};
   struct DIRECTIVE
-      : terminal<(lit<"#lang "> + some(cr<"a-zA-Z0-9_+/-">) + &(whitespace | eof)) |
+      : terminal<(lit<"#lang "> + some(cr<"a-zA-Z0-9_+/-">) +
+                  &(whitespace | eof)) |
                  (lit<"#reader "> + many(cr<R"(^\r\n)">)) |
                  (lit<"#!"> + &cr<" /"> +
                   many(lit<"\\\n"> | (!lit<"\\\n"> + cr<R"(^\n)">)))> {};
@@ -71,20 +75,18 @@ struct RacketIsl : cursiv::GrammarSpec {
   struct Prefix;
   struct Discard;
   static constexpr auto value =
-      ref<Atom> | ref<Boolean> | ref<String> | ref<Character> |
-      ref<Keyword> | ref<Bytes> | ref<Regex> | ref<GraphRef> |
-      ref<List> | ref<Prefix>;
+      ref<Atom> | ref<Boolean> | ref<String> | ref<Character> | ref<Keyword> |
+      ref<Bytes> | ref<Regex> | ref<GraphRef> | ref<List> | ref<Prefix>;
   static constexpr auto datum = value | ref<Discard> | ref<Directive>;
   template <auto Member>
   static constexpr auto OperandInto =
-      many(append<&ast::Datum::discards>(ref<Discard>)) +
-      assign<Member>(value);
+      many(append<&ast::Datum::discards>(ref<Discard>)) + assign<Member>(value);
   struct List : rule<assign<&ast::List::opener>(ref<OPEN>) +
-                         many(append<&ast::List::items>(datum)) +
-                         option(lit<"."> + OperandInto<&ast::List::tail>) +
-                         assign<&ast::List::closer>(ref<CLOSE>)> {};
+                     many(append<&ast::List::items>(datum)) +
+                     option(lit<"."> + OperandInto<&ast::List::tail>) +
+                     assign<&ast::List::closer>(ref<CLOSE>)> {};
   struct Prefix : rule<assign<&ast::Prefix::marker>(ref<PREFIX>) +
-                           OperandInto<&ast::Prefix::value>> {};
+                       OperandInto<&ast::Prefix::value>> {};
   struct Discard : rule<lit<"#;"> + OperandInto<&ast::Discard::value>> {};
   struct Program
       : rule<create<ast::Program> + many(append<&ast::Program::forms>(datum))> {
@@ -93,4 +95,4 @@ struct RacketIsl : cursiv::GrammarSpec {
   using ignored = WS;
   using hidden = list<COMMENT, BLOCK_COMMENT>;
 };
-} // namespace racketisl
+}  // namespace racketisl

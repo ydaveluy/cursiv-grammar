@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "xyz/CoreServices.hpp"
-#include "xyz/validation/XyzValidator.hpp"
 #include "xyz/generated/Xyz/Module.hpp"
+#include "xyz/validation/XyzValidator.hpp"
 
 namespace xyz {
 

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "flatbuffers/CoreServices.hpp"
-#include "flatbuffers/validation/FlatbuffersValidator.hpp"
 #include "flatbuffers/generated/Flatbuffers/Module.hpp"
+#include "flatbuffers/validation/FlatbuffersValidator.hpp"
 
 namespace flatbuffers {
 

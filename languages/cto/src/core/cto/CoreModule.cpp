@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "cto/CoreServices.hpp"
-#include "cto/validation/CtoValidator.hpp"
 #include "cto/generated/Cto/Module.hpp"
+#include "cto/validation/CtoValidator.hpp"
 
 namespace cto {
 

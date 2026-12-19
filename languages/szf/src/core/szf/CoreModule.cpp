@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "szf/CoreServices.hpp"
-#include "szf/validation/SzfValidator.hpp"
 #include "szf/generated/Szf/Module.hpp"
+#include "szf/validation/SzfValidator.hpp"
 
 namespace szf {
 

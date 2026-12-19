@@ -9,7 +9,7 @@
 namespace focal {
 
 struct FocalSharedServices : FocalSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct FocalServices final
     : cursiv::LspServicesFor<FocalCoreServices, FocalSharedServices> {

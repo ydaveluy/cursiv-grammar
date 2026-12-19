@@ -11,8 +11,7 @@
 namespace stringtemplate {
 
 inline constexpr auto textValue = [](std::string_view text) -> std::string {
-  if (text.find('\\') == text.npos)
-    return std::string(text);
+  if (text.find('\\') == text.npos) return std::string(text);
   std::string out;
   out.reserve(text.size());
   for (std::size_t i = 0; i < text.size(); ++i) {
@@ -25,8 +24,7 @@ inline constexpr auto textValue = [](std::string_view text) -> std::string {
 };
 inline constexpr auto stringValue = [](std::string_view text) -> std::string {
   text = text.substr(1, text.size() - 2);
-  if (text.find('\\') == text.npos)
-    return std::string(text);
+  if (text.find('\\') == text.npos) return std::string(text);
   std::string out;
   out.reserve(text.size());
   for (std::size_t i = 0; i < text.size(); ++i) {
@@ -45,14 +43,10 @@ inline constexpr auto stringValue = [](std::string_view text) -> std::string {
   return out;
 };
 inline constexpr auto escapeValue = [](std::string_view text) -> std::string {
-  if (text == "<\\n>")
-    return "\n";
-  if (text == "<\\t>")
-    return "\t";
-  if (text == "<\\ >")
-    return " ";
-  if (text.size() != 8 || text[2] != 'u')
-    return std::string(text);
+  if (text == "<\\n>") return "\n";
+  if (text == "<\\t>") return "\t";
+  if (text == "<\\ >") return " ";
+  if (text.size() != 8 || text[2] != 'u') return std::string(text);
   unsigned value = 0;
   for (std::size_t i = 3; i < 7; ++i) {
     const auto c = text[i];
@@ -60,8 +54,7 @@ inline constexpr auto escapeValue = [](std::string_view text) -> std::string {
                            : c >= 'A' && c <= 'F' ? c - 'A' + 10
                            : c >= 'a' && c <= 'f' ? c - 'a' + 10
                                                   : 16;
-    if (digit == 16)
-      return std::string(text);
+    if (digit == 16) return std::string(text);
     value = value * 16 + digit;
   }
   std::string out;
@@ -101,13 +94,15 @@ struct Stringtemplate : cursiv::GrammarSpec {
 
   // Escapes outside an expression are exactly n, t, space and four hex digits.
   // The separate LINE_BREAK terminal handles <\\\\> followed by a newline.
-  struct ESCAPE_TEXT : terminal<as<escapeValue>(
-                           lit<"<\\"> +
-                           (cr<R"(nt )"> | (lit<"u"> + repeat<4>(cr<"0-9a-fA-F">))) +
-                           lit<">">)> {};
+  struct ESCAPE_TEXT
+      : terminal<as<escapeValue>(
+            lit<"<\\"> +
+            (cr<R"(nt )"> | (lit<"u"> + repeat<4>(cr<"0-9a-fA-F">))) +
+            lit<">">)> {};
 
   static constexpr auto Reserved = kw<"if"> | kw<"elseif"> | kw<"else"> |
-      kw<"endif"> | kw<"super"> | kw<"true"> | kw<"false">;
+                                   kw<"endif"> | kw<"super"> | kw<"true"> |
+                                   kw<"false">;
   static constexpr auto nameChar = cr<"a-zA-Z0-9_-">;
   static constexpr auto IdBody = some(nameChar);
   struct ID : terminal<!Reserved + IdBody> {};
@@ -115,9 +110,9 @@ struct Stringtemplate : cursiv::GrammarSpec {
   struct PARAM_ID : terminal<IdBody> {};
 
   struct STRING
-      : terminal<as<stringValue>(lit<"\""> +
-                                 many((lit<"\\"> + any) | cr<R"(^"\\)">) +
-                                 lit<"\"">)> {};
+      : terminal<as<stringValue>(
+            lit<"\""> + many((lit<"\\"> + any) | cr<R"(^"\\)">) + lit<"\"">)> {
+  };
 
   struct MapExpr;
   struct NoCommaExpr;
@@ -137,11 +132,15 @@ struct Stringtemplate : cursiv::GrammarSpec {
   struct Arg;
   struct BuiltinArg;
   struct BuiltinArgs;
-  template <bool Nested> struct Element;
+  template <bool Nested>
+  struct Element;
   struct ExprTag;
-  template <bool Nested> struct IfBranch;
-  template <bool Nested> struct IfStat;
-  template <bool Nested> struct Region;
+  template <bool Nested>
+  struct IfBranch;
+  template <bool Nested>
+  struct IfStat;
+  template <bool Nested>
+  struct Region;
   struct Option;
 
   // One argument: positional, named (`x=expr`), or the varargs marker
@@ -175,10 +174,10 @@ struct Stringtemplate : cursiv::GrammarSpec {
 
   struct SubTemplateExpr
       : rule<((SP + ref<PARAM_OPEN> +
-                 some((SP +
-                       append<&ast::SubTemplateExpr::params>(ref<PARAM_ID>)),
-                      (SP + lit<",">)) +
-                 (SP + ref<PIPE>)) | (SP + ref<BARE_OPEN>)) +
+               some((SP + append<&ast::SubTemplateExpr::params>(ref<PARAM_ID>)),
+                    (SP + lit<",">)) +
+               (SP + ref<PIPE>)) |
+              (SP + ref<BARE_OPEN>)) +
              many(append<&ast::SubTemplateExpr::body>(ref<Element<true>>)) +
              lit<"}">> {};
 
@@ -203,9 +202,9 @@ struct Stringtemplate : cursiv::GrammarSpec {
 
   // A builtin name: one of the builtin words, only where a `(` follows.
   static constexpr auto builtinGuard =
-      !nameChar + &(many(ref<TMPL_COMMENT> | ref<LINE_BREAK>) +
-                    option(ref<WS>) +
-                    many(ref<TMPL_COMMENT> | ref<LINE_BREAK>) + lit<"(">);
+      !nameChar +
+      &(many(ref<TMPL_COMMENT> | ref<LINE_BREAK>) + option(ref<WS>) +
+        many(ref<TMPL_COMMENT> | ref<LINE_BREAK>) + lit<"(">);
   static constexpr auto BuiltinWord =
       lit<"first", builtinGuard> | lit<"last", builtinGuard> |
       lit<"rest", builtinGuard> | lit<"trunc", builtinGuard> |
@@ -214,14 +213,13 @@ struct Stringtemplate : cursiv::GrammarSpec {
       lit<"reverse", builtinGuard>;
 
   template <bool Builtin>
-  struct QualifiedName
-      : rule<[] {
-          if constexpr (Builtin)
-            return SP + BuiltinWord;
-          else
-            return SP + ((lit<"/"> + SP + ref<ID>) | ref<ID>) +
-                   many(SP + lit<"/"> + SP + ref<ID>);
-        }()> {};
+  struct QualifiedName : rule<[] {
+    if constexpr (Builtin)
+      return SP + BuiltinWord;
+    else
+      return SP + ((lit<"/"> + SP + ref<ID>) |
+                   ref<ID>)+many(SP + lit<"/"> + SP + ref<ID>);
+  }()> {};
 
   // Native builtins take expr?, including a complete zipped map expression
   // as one argument. Preserve the public ArgList/Arg/CallExpr representation.
@@ -230,10 +228,10 @@ struct Stringtemplate : cursiv::GrammarSpec {
   template <bool Builtin, class Arguments>
   static constexpr auto callBody =
       assign<&ast::CallExpr::name>(ref<QualifiedName<Builtin>>) +
-      (SP + lit<"(">) + option(assign<&ast::CallExpr::args>(ref<Arguments>)) +
+      (SP + lit<"(">)+option(assign<&ast::CallExpr::args>(ref<Arguments>)) +
       (SP + lit<")">);
-  struct CallExpr : rule<callBody<true, BuiltinArgs> |
-                         callBody<false, ArgList>> {};
+  struct CallExpr
+      : rule<callBody<true, BuiltinArgs> | callBody<false, ArgList>> {};
 
   struct SuperCallExpr
       : rule<(SP + kw<"super">)+(SP + lit<".">)+(
@@ -269,7 +267,10 @@ struct Stringtemplate : cursiv::GrammarSpec {
              ref<MemberExpr>> {};
 
   struct Conditional : infix<NotCond, ast::BoolBinExpr,
-                             levels(left(as<ast::BoolOp::logical_and>(option(ref<WS>) + (lit<"&&">))), left(as<ast::BoolOp::logical_or>(option(ref<WS>) + (lit<"||">))))> {};
+                             levels(left(as<ast::BoolOp::logical_and>(
+                                        option(ref<WS>) + (lit<"&&">))),
+                                    left(as<ast::BoolOp::logical_or>(
+                                        option(ref<WS>) + (lit<"||">))))> {};
 
   // A colon stage's targets: over-accepts `MemberExpr` in general (a call,
   // a subtemplate or a dynamic call are already reachable through it)
@@ -292,15 +293,15 @@ struct Stringtemplate : cursiv::GrammarSpec {
                   append<&ast::MapExpr::stages>(ref<SingleMapStage>))> {};
 
   struct Option : rule<(SP + assign<&ast::Option::name>(ref<ID>)) +
-                           option((SP + lit<"=">)+assign<&ast::Option::value>(
-                               ref<NoCommaExpr>))> {};
+                       option((SP + lit<"=">)+assign<&ast::Option::value>(
+                           ref<NoCommaExpr>))> {};
 
-  struct ExprTag : rule<create<ast::ExprTag>(
-                       lit<"<"> + assign<&ast::ExprTag::value>(ref<MapExpr>) +
-                       option((SP + lit<";">)+some(
-                           append<&ast::ExprTag::options>(ref<Option>),
-                           (SP + lit<",">))) +
-                       (SP + lit<">">))> {};
+  struct ExprTag
+      : rule<create<ast::ExprTag>(
+            lit<"<"> + assign<&ast::ExprTag::value>(ref<MapExpr>) +
+            option((SP + lit<";">)+some(
+                append<&ast::ExprTag::options>(ref<Option>), (SP + lit<",">))) +
+            (SP + lit<">">))> {};
 
   template <bool Nested>
   struct IfBranch
@@ -312,13 +313,13 @@ struct Stringtemplate : cursiv::GrammarSpec {
   struct IfStat
       : rule<create<ast::IfStat>(
             lit<"<"> +
-            (SP + kw<"if">)+append<&ast::IfStat::branches>(
-                ref<IfBranch<Nested>>) +
+            (SP +
+             kw<"if">)+append<&ast::IfStat::branches>(ref<IfBranch<Nested>>) +
             many(lit<"<"> + (SP + kw<"elseif">)+append<&ast::IfStat::branches>(
                                 ref<IfBranch<Nested>>)) +
             option(lit<"<"> + flag<&ast::IfStat::hasElse>((SP + kw<"else">)) +
-                   (SP + lit<">">)+many(append<&ast::IfStat::elseBody>(
-                       ref<Element<Nested>>))) +
+                   (SP + lit<">">)+many(
+                       append<&ast::IfStat::elseBody>(ref<Element<Nested>>))) +
             lit<"<"> + (SP + kw<"endif">)+(SP + lit<">">))> {};
 
   template <bool Nested>
@@ -338,8 +339,7 @@ struct Stringtemplate : cursiv::GrammarSpec {
 
   struct Template
       : rule<create<ast::Template>(
-            many(append<&ast::Template::elements>(ref<Element<false>>)))> {
-  };
+            many(append<&ast::Template::elements>(ref<Element<false>>)))> {};
 
   static constexpr auto word_boundary = nameChar;
   using entry = Template;
@@ -347,4 +347,4 @@ struct Stringtemplate : cursiv::GrammarSpec {
   using hidden = list<TMPL_COMMENT, LINE_BREAK>;
 };
 
-} // namespace stringtemplate
+}  // namespace stringtemplate

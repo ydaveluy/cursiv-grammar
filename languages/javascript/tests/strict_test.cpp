@@ -8,8 +8,8 @@
 #include <vector>
 
 #include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/validation/Diagnostic.hpp"
 #include "cursiv/services/SharedCoreServices.hpp"
+#include "cursiv/validation/Diagnostic.hpp"
 #include "cursiv/workspace/Document.hpp"
 #include "cursiv/workspace/DocumentBuilder.hpp"
 #include "cursiv/workspace/DocumentFactory.hpp"
@@ -23,16 +23,18 @@ int failures = 0;
 // The error diagnostics a document ends the build with: the parse's and the
 // validator's alike.
 std::size_t errors(std::string_view text) {
-  static const auto language = cursiv::createLanguage<
-      javascript::JavaScriptCoreServices,
-      javascript::JavaScriptSharedCoreServices, javascript::install_core_module>();
+  static const auto language =
+      cursiv::createLanguage<javascript::JavaScriptCoreServices,
+                             javascript::JavaScriptSharedCoreServices,
+                             javascript::install_core_module>();
   static unsigned n = 0;
   auto document = language.shared->documentFactory->fromString(
-      std::string(text), "file:///strict" + std::to_string(n++) + ".js");
+      std::string(text), "file:///strict" + std::to_string(n++) + ".js",
+      cursiv::kNoCancel);
   cursiv::Document* const raw = document.get();
   language.shared->documents->addDocument(std::move(document));
   cursiv::Document* const set[] = {raw};
-  language.shared->documentBuilder->build(set, {});
+  language.shared->documentBuilder->build(set, cursiv::kNoCancel);
   std::size_t count = 0;
   for (const cursiv::Diagnostic& d : raw->diagnostics)
     if (d.severity == cursiv::DiagnosticSeverity::Error) ++count;
@@ -71,7 +73,9 @@ int main() {
   // stays sloppy.
   expect("\"use strict\";\no.let = 1; var p = {static: 2};\n", 0);
   expect("class C { static() {} }\n", 0);
-  expect("function s() { \"use strict\"; }\nfunction n() { var let = 0; }\n", 0);
-  if (failures == 0) std::printf("javascript: strict mode judged after the parse\n");
+  expect("function s() { \"use strict\"; }\nfunction n() { var let = 0; }\n",
+         0);
+  if (failures == 0)
+    std::printf("javascript: strict mode judged after the parse\n");
   return failures == 0 ? 0 : 1;
 }

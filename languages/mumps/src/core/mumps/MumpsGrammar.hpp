@@ -31,18 +31,18 @@ struct Mumps : cursiv::GrammarSpec {
   // this byte guard in a terminal: contextual words like i are also native
   // variable names, and an unguarded keyword would win the lexical tie in i=.
   template <cursiv::str Name>
-  struct CommandWord
-      : terminal<ikw<Name> + &(cr<R"( :;\r\n)"> | eof)> {};
+  struct CommandWord : terminal<ikw<Name> + &(cr<R"( :;\r\n)"> | eof)> {};
 
   // The first word of any command: a FOR or IF takes the command that follows.
   template <cursiv::str... Names>
   static constexpr auto anyWord = (ref<CommandWord<Names>> | ...);
-  static constexpr auto commandStart = anyWord<
-      "SET", "S", "FOR", "F", "WRITE", "W", "READ", "R", "QUIT", "Q", "HALT",
-      "H", "HANG", "NEW", "N", "BREAK", "B", "DO", "D", "KILL", "K", "VIEW",
-      "V", "MERGE", "M", "XECUTE", "X", "IF", "I", "ELSE", "E", "TCOMMIT",
-      "TC", "TRESTART", "TRE", "CLOSE", "C", "GOTO", "G", "JOB", "J", "LOCK",
-      "L", "OPEN", "O", "TROLLBACK", "TRO", "TSTART", "TS", "USE", "U">;
+  static constexpr auto commandStart =
+      anyWord<"SET", "S", "FOR", "F", "WRITE", "W", "READ", "R", "QUIT", "Q",
+              "HALT", "H", "HANG", "NEW", "N", "BREAK", "B", "DO", "D", "KILL",
+              "K", "VIEW", "V", "MERGE", "M", "XECUTE", "X", "IF", "I", "ELSE",
+              "E", "TCOMMIT", "TC", "TRESTART", "TRE", "CLOSE", "C", "GOTO",
+              "G", "JOB", "J", "LOCK", "L", "OPEN", "O", "TROLLBACK", "TRO",
+              "TSTART", "TS", "USE", "U">;
 
   struct ID : terminal<cr<"a-zA-Z%"> + many(cr<"a-zA-Z0-9">)> {};
   struct LABEL : terminal<ref<ID> | some(d)> {};
@@ -62,7 +62,6 @@ struct Mumps : cursiv::GrammarSpec {
   // parser rule in the source expression grammar, so it is added here on
   // the same footing as the arithmetic operators around it.
 
-
   struct Term;
   struct Expression;
   struct Variable;
@@ -80,10 +79,10 @@ struct Mumps : cursiv::GrammarSpec {
              option(flag<&ast::Variable::global>(lit<"^">) |
                     flag<&ast::Variable::extrinsic>(lit<"&">)) +
              assign<&ast::Variable::name>(ref<ID>) +
-             option(lit<"("> +
-                    some(append<&ast::Variable::subscripts>(ref<Arg>),
-                         lit<",">) +
-                    lit<")">)> {};
+             option(
+                 lit<"("> +
+                 some(append<&ast::Variable::subscripts>(ref<Arg>), lit<",">) +
+                 lit<")">)> {};
 
   // A function argument admits a string literal exactly where a command's
   // argument list does ($extract(x,"a","b")): both read the same element.
@@ -91,20 +90,19 @@ struct Mumps : cursiv::GrammarSpec {
       : rule<create<ast::FunctionCall> + lit<"$"> +
              assign<&ast::FunctionCall::name>(ref<ID>) +
              option(lit<"("> +
-                    some(append<&ast::FunctionCall::args>(ref<Arg>),
-                         lit<",">) +
+                    some(append<&ast::FunctionCall::args>(ref<Arg>), lit<",">) +
                     lit<")">)> {};
 
-  struct Term : rule<ref<Variable> | ref<FunctionCall> |
-                         create<ast::StringArg>(
-                             assign<&ast::StringArg::value>(ref<STRING>)) |
-                         create<ast::NumberLiteral>(
-                             assign<&ast::NumberLiteral::value>(ref<NUMBER>)) |
-                         create<ast::GroupedExpression>(
-                             lit<"("> +
-                             assign<&ast::GroupedExpression::expression>(
-                                 ref<Expression>) +
-                             lit<")">)> {};
+  struct Term
+      : rule<ref<Variable> | ref<FunctionCall> |
+             create<ast::StringArg>(
+                 assign<&ast::StringArg::value>(ref<STRING>)) |
+             create<ast::NumberLiteral>(
+                 assign<&ast::NumberLiteral::value>(ref<NUMBER>)) |
+             create<ast::GroupedExpression>(
+                 lit<"("> +
+                 assign<&ast::GroupedExpression::expression>(ref<Expression>) +
+                 lit<")">)> {};
 
   struct UnaryTerm
       : rule<create<ast::UnaryExpression>(
@@ -144,8 +142,7 @@ struct Mumps : cursiv::GrammarSpec {
 
   struct Condition : rule<ref<Expression>> {};
 
-  struct Arg : rule<ref<Expression> | create<ast::BangArg>(lit<"!">)> {
-  };
+  struct Arg : rule<ref<Expression> | create<ast::BangArg>(lit<"!">)> {};
 
   struct Assignment
       : rule<create<ast::Assignment> +
@@ -164,19 +161,18 @@ struct Mumps : cursiv::GrammarSpec {
 
   struct BreakCommand
       : rule<create<ast::BreakCommand> +
-             (ref<CommandWord<"BREAK">> | ref<CommandWord<"B">>) +
-             option(commit(lit<":">,
-                           assign<&ast::BreakCommand::postcondition>(
-                               ref<Condition>)))> {};
+             (ref<CommandWord<"BREAK">> | ref<CommandWord<"B">>)+option(commit(
+                 lit<":">,
+                 assign<&ast::BreakCommand::postcondition>(ref<Condition>)))> {
+  };
 
   struct DoTarget
       : rule<(option(ref<LABEL>) + lit<"^"> + ref<ID>) | ref<LABEL>> {};
   struct DoCommand
       : rule<create<ast::DoCommand> +
-             (ref<CommandWord<"DO">> | ref<CommandWord<"D">>) +
-             option(commit(lit<":">,
-                           assign<&ast::DoCommand::postcondition>(
-                               ref<Condition>))) +
+             (ref<CommandWord<"DO">> | ref<CommandWord<"D">>)+option(commit(
+                 lit<":">,
+                 assign<&ast::DoCommand::postcondition>(ref<Condition>))) +
              option(ref<SPACE> + !ref<SPACE> +
                     assign<&ast::DoCommand::name>(ref<DoTarget>) +
                     option(lit<"("> +
@@ -192,12 +188,11 @@ struct Mumps : cursiv::GrammarSpec {
             option(commit(
                 lit<":">,
                 assign<&ast::ForParameter::step>(ref<Expression>) +
-                    option(commit(lit<":">,
-                                  assign<&ast::ForParameter::end>(
-                                      ref<Expression>))))))> {};
+                    option(commit(lit<":">, assign<&ast::ForParameter::end>(
+                                                ref<Expression>))))))> {};
   struct ForCommand
       : rule<create<ast::ForCommand>(
-            (ref<CommandWord<"FOR">> | ref<CommandWord<"F">>) + ref<SPACE> +
+            (ref<CommandWord<"FOR">> | ref<CommandWord<"F">>)+ref<SPACE> +
             // Commands must not be viable at a control-variable position:
             // otherwise the keyword i steals the variable in FOR i=... .
             ((assign<&ast::ForCommand::variable>(ref<Term>) + lit<"="> +
@@ -209,15 +204,13 @@ struct Mumps : cursiv::GrammarSpec {
                  many(ref<SPACE>)) +
             !(many(ref<SPACE>) + commandStart) +
             option(lit<":"> +
-                   assign<&ast::ForCommand::condition>(ref<Condition>)))> {
-  };
+                   assign<&ast::ForCommand::condition>(ref<Condition>)))> {};
 
   struct HaltCommand
       : rule<create<ast::HaltCommand> +
-             (ref<CommandWord<"HALT">> | ref<CommandWord<"H">>) +
-             option(commit(lit<":">,
-                           assign<&ast::HaltCommand::postcondition>(
-                               ref<Condition>)))> {};
+             (ref<CommandWord<"HALT">> | ref<CommandWord<"H">>)+option(commit(
+                 lit<":">,
+                 assign<&ast::HaltCommand::postcondition>(ref<Condition>)))> {};
 
   struct HangCommand
       : rule<create<ast::HangCommand> +
@@ -228,58 +221,60 @@ struct Mumps : cursiv::GrammarSpec {
              assign<&ast::HangCommand::duration>(ref<Expression>)> {};
 
   struct IfCommand
-      : rule<create<ast::IfCommand> + (ref<CommandWord<"IF">> | ref<CommandWord<"I">>) +
-             option((ref<SPACE> + ref<SPACE> + many(ref<SPACE>) +
-                     (assign<&ast::IfCommand::command>(ref<Command>) |
-                      !commandStart)) |
-                    (ref<SPACE> +
-                     assign<&ast::IfCommand::condition>(ref<Condition>) +
-                     many(lit<","> + append<&ast::IfCommand::moreConditions>(
-                                         ref<Condition>)) +
-                     ((some(ref<SPACE>) +
-                       assign<&ast::IfCommand::command>(ref<Command>)) |
-                      !(some(ref<SPACE>) + commandStart))))> {};
+      : rule<create<ast::IfCommand> +
+             (ref<CommandWord<"IF">> | ref<CommandWord<"I">>)+option(
+                 (ref<SPACE> + ref<SPACE> + many(ref<SPACE>) +
+                  (assign<&ast::IfCommand::command>(ref<Command>) |
+                   !commandStart)) |
+                 (ref<SPACE> +
+                  assign<&ast::IfCommand::condition>(ref<Condition>) +
+                  many(lit<","> + append<&ast::IfCommand::moreConditions>(
+                                      ref<Condition>)) +
+                  ((some(ref<SPACE>) +
+                    assign<&ast::IfCommand::command>(ref<Command>)) |
+                   !(some(ref<SPACE>) + commandStart))))> {};
 
   struct KillCommand
-      : rule<create<ast::KillCommand> + (ref<CommandWord<"KILL">> | ref<CommandWord<"K">>) +
-             option(commit(lit<":">,
-                           assign<&ast::KillCommand::postcondition>(
-                               ref<Condition>))) +
+      : rule<create<ast::KillCommand> +
+             (ref<CommandWord<"KILL">> | ref<CommandWord<"K">>)+option(commit(
+                 lit<":">,
+                 assign<&ast::KillCommand::postcondition>(ref<Condition>))) +
              option(ref<SPACE> + !ref<SPACE> +
                     ((flag<&ast::KillCommand::exclusive>(lit<"(">) +
                       some(append<&ast::KillCommand::args>(ref<Variable>),
-                           lit<",">) + lit<")">) |
+                           lit<",">) +
+                      lit<")">) |
                      some(append<&ast::KillCommand::args>(ref<Arg>),
                           many(ref<SPACE>) + lit<",">)))> {};
 
   struct MergeCommand
       : rule<create<ast::MergeCommand> +
              (ref<CommandWord<"MERGE">> | ref<CommandWord<"M">>)+option(
-                 lit<":"> + assign<&ast::MergeCommand::postcondition>(
-                                ref<Condition>)) +
+                 lit<":"> +
+                 assign<&ast::MergeCommand::postcondition>(ref<Condition>)) +
              some(ref<SPACE>) +
              append<&ast::MergeCommand::pairs>(ref<MergePair>) +
              many(lit<","> +
                   append<&ast::MergeCommand::pairs>(ref<MergePair>))> {};
 
   struct NewCommand
-      : rule<create<ast::NewCommand> + (ref<CommandWord<"NEW">> | ref<CommandWord<"N">>) +
-             option(commit(lit<":">,
-                           assign<&ast::NewCommand::postcondition>(
-                               ref<Condition>))) +
+      : rule<create<ast::NewCommand> +
+             (ref<CommandWord<"NEW">> | ref<CommandWord<"N">>)+option(commit(
+                 lit<":">,
+                 assign<&ast::NewCommand::postcondition>(ref<Condition>))) +
              option(ref<SPACE> + !ref<SPACE> +
                     ((flag<&ast::NewCommand::exclusive>(lit<"(">) +
                       some(append<&ast::NewCommand::args>(ref<Variable>),
-                           lit<",">) + lit<")">) |
+                           lit<",">) +
+                      lit<")">) |
                      some(append<&ast::NewCommand::args>(ref<Arg>),
                           many(ref<SPACE>) + lit<",">)))> {};
 
   struct QuitCommand
       : rule<create<ast::QuitCommand> +
-             (ref<CommandWord<"QUIT">> | ref<CommandWord<"Q">>) +
-             option(commit(lit<":">,
-                           assign<&ast::QuitCommand::postcondition>(
-                               ref<Condition>))) +
+             (ref<CommandWord<"QUIT">> | ref<CommandWord<"Q">>)+option(commit(
+                 lit<":">,
+                 assign<&ast::QuitCommand::postcondition>(ref<Condition>))) +
              option(some(ref<SPACE>) +
                     assign<&ast::QuitCommand::value>(ref<Expression>))> {};
 
@@ -312,8 +307,8 @@ struct Mumps : cursiv::GrammarSpec {
   struct WriteCommand
       : rule<create<ast::WriteCommand> +
              (ref<CommandWord<"WRITE">> | ref<CommandWord<"W">>)+option(
-                 lit<":"> + assign<&ast::WriteCommand::postcondition>(
-                                ref<Condition>)) +
+                 lit<":"> +
+                 assign<&ast::WriteCommand::postcondition>(ref<Condition>)) +
              some(ref<SPACE>) + append<&ast::WriteCommand::args>(ref<Arg>) +
              many(many(ref<SPACE>) + lit<","> +
                   append<&ast::WriteCommand::args>(ref<Arg>))> {};
@@ -321,8 +316,8 @@ struct Mumps : cursiv::GrammarSpec {
   struct XecuteCommand
       : rule<create<ast::XecuteCommand> +
              (ref<CommandWord<"XECUTE">> | ref<CommandWord<"X">>)+option(
-                 lit<":"> + assign<&ast::XecuteCommand::postcondition>(
-                                ref<Condition>)) +
+                 lit<":"> +
+                 assign<&ast::XecuteCommand::postcondition>(ref<Condition>)) +
              some(ref<SPACE>) +
              assign<&ast::XecuteCommand::code>(ref<STRING>)> {};
 
@@ -330,14 +325,19 @@ struct Mumps : cursiv::GrammarSpec {
       : terminal<some((lit<"\""> + stringBody + lit<"\"">) |
                       cr<R"(^ \r\n")">)> {};
 
-  static constexpr auto noArgumentCommand = (ref<CommandWord<"ELSE">> | ref<CommandWord<"E">>) |
-                                            (ref<CommandWord<"TCOMMIT">> | ref<CommandWord<"TC">>) |
-                                            (ref<CommandWord<"TRESTART">> | ref<CommandWord<"TRE">>);
+  static constexpr auto noArgumentCommand =
+      (ref<CommandWord<"ELSE">> | ref<CommandWord<"E">>) |
+      (ref<CommandWord<"TCOMMIT">> | ref<CommandWord<"TC">>) |
+      (ref<CommandWord<"TRESTART">> | ref<CommandWord<"TRE">>);
   static constexpr auto argumentCommand =
-      (ref<CommandWord<"CLOSE">> | ref<CommandWord<"C">>) | (ref<CommandWord<"GOTO">> | ref<CommandWord<"G">>) |
-      (ref<CommandWord<"JOB">> | ref<CommandWord<"J">>) | (ref<CommandWord<"LOCK">> | ref<CommandWord<"L">>) |
-      (ref<CommandWord<"OPEN">> | ref<CommandWord<"O">>) | (ref<CommandWord<"TROLLBACK">> | ref<CommandWord<"TRO">>) |
-      (ref<CommandWord<"TSTART">> | ref<CommandWord<"TS">>) | (ref<CommandWord<"USE">> | ref<CommandWord<"U">>);
+      (ref<CommandWord<"CLOSE">> | ref<CommandWord<"C">>) |
+      (ref<CommandWord<"GOTO">> | ref<CommandWord<"G">>) |
+      (ref<CommandWord<"JOB">> | ref<CommandWord<"J">>) |
+      (ref<CommandWord<"LOCK">> | ref<CommandWord<"L">>) |
+      (ref<CommandWord<"OPEN">> | ref<CommandWord<"O">>) |
+      (ref<CommandWord<"TROLLBACK">> | ref<CommandWord<"TRO">>) |
+      (ref<CommandWord<"TSTART">> | ref<CommandWord<"TS">>) |
+      (ref<CommandWord<"USE">> | ref<CommandWord<"U">>);
   static constexpr auto otherPostcondition = option(commit(
       lit<":">, assign<&ast::OtherCommand::postcondition>(ref<Condition>)));
   struct OtherCommand
@@ -349,30 +349,29 @@ struct Mumps : cursiv::GrammarSpec {
              option(some(ref<SPACE>) + assign<&ast::OtherCommand::argumentText>(
                                            ref<COMMAND_ARGUMENTS>))))> {};
 
-  struct Command
-      : rule<ref<SetCommand> | ref<ForCommand> | ref<WriteCommand> |
-             ref<ReadCommand> | ref<QuitCommand> | ref<HaltCommand> |
-             ref<HangCommand> | ref<NewCommand> | ref<BreakCommand> |
-             ref<DoCommand> | ref<KillCommand> | ref<ViewCommand> |
-             ref<MergeCommand> | ref<XecuteCommand> | ref<IfCommand> | ref<OtherCommand>> {
-  };
+  struct Command : rule<ref<SetCommand> | ref<ForCommand> | ref<WriteCommand> |
+                        ref<ReadCommand> | ref<QuitCommand> | ref<HaltCommand> |
+                        ref<HangCommand> | ref<NewCommand> | ref<BreakCommand> |
+                        ref<DoCommand> | ref<KillCommand> | ref<ViewCommand> |
+                        ref<MergeCommand> | ref<XecuteCommand> |
+                        ref<IfCommand> | ref<OtherCommand>> {};
 
   struct Subproc
       : rule<create<ast::Subproc> + assign<&ast::Subproc::name>(ref<ID>) +
-             option(lit<"("> +
-                    many(append<&ast::Subproc::params>(ref<Variable>),
-                                lit<",">) +
-                    lit<")">) +
+             option(
+                 lit<"("> +
+                 many(append<&ast::Subproc::params>(ref<Variable>), lit<",">) +
+                 lit<")">) +
              some(many(ref<SPACE>) +
                   append<&ast::Subproc::commands>(ref<Command>))> {};
 
   static constexpr auto countLevels = [](std::string_view text) {
     std::uint64_t count = 0;
-    for (const auto c : text) if (c == '.') ++count;
+    for (const auto c : text)
+      if (c == '.') ++count;
     return count;
   };
-  struct LEVEL
-      : terminal<as<countLevels>(lit<"."> + many(cr<". ">))> {};
+  struct LEVEL : terminal<as<countLevels>(lit<"."> + many(cr<". ">))> {};
 
   // Spaces after the head belong to the head; trailing ones follow a level or
   // commands.
@@ -381,7 +380,9 @@ struct Mumps : cursiv::GrammarSpec {
              ((assign<&ast::CodeLine::label>(ref<LABEL>) +
                option(lit<"("> +
                       many(append<&ast::CodeLine::params>(ref<Variable>),
-                           lit<",">) + lit<")">) + some(ref<SPACE>)) |
+                           lit<",">) +
+                      lit<")">) +
+               some(ref<SPACE>)) |
               some(ref<SPACE>)) +
              (ref<NEWLINE> |
               (option(assign<&ast::CodeLine::level>(ref<LEVEL>)) +
@@ -399,16 +400,15 @@ struct Mumps : cursiv::GrammarSpec {
               assign<&ast::RoutineDecl::name>(ref<ROUTINE_NAME>)) +
              option(lit<"("> +
                     many(append<&ast::RoutineDecl::params>(ref<Variable>),
-                                lit<",">) +
+                         lit<",">) +
                     lit<")">) +
              many(ref<SPACE>) + ref<NEWLINE>> {};
 
-  struct Document
-      : rule<create<ast::Document> +
-             some(append<&ast::Document::lines>(ref<CodeLine>) |
-                  append<&ast::Document::lines>(ref<RoutineDecl>) |
-                  tight(ref<NEWLINE>)) +
-             many(ref<SPACE>) + option(ref<NEWLINE>)> {};
+  struct Document : rule<create<ast::Document> +
+                         some(append<&ast::Document::lines>(ref<CodeLine>) |
+                              append<&ast::Document::lines>(ref<RoutineDecl>) |
+                              tight(ref<NEWLINE>)) +
+                         many(ref<SPACE>) + option(ref<NEWLINE>)> {};
 
   using entry = Document;
   using ignored = TAB;

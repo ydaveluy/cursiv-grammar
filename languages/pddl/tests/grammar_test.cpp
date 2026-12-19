@@ -3,10 +3,10 @@
 
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
+#include "native_followup.hpp"
+#include "native_regressions.hpp"
 #include "pddl/CoreServices.hpp"
 #include "pddl/ast.hpp"
-#include "native_regressions.hpp"
-#include "native_followup.hpp"
 #include "preference_cases.hpp"
 // The grammar's smoke test: every document under tests/ (the upstream
 // corpus is empty) parses clean, and real field values read back --  a
@@ -45,12 +45,13 @@ const T* as(const cursiv::AstNode* node) {
 
 static int audit_regression() {
   const auto language = cursiv::createLanguage<pddl::PddlCoreServices,
-                                                pddl::PddlSharedCoreServices,
-                                                pddl::install_core_module>();
+                                               pddl::PddlSharedCoreServices,
+                                               pddl::install_core_module>();
   {
     const auto r = language.language.parser->parse(
         "(define (domain d) (:predicates (p ?x) (q ?x)) (:derived (p ?x) (q "
-        "?x)))");
+        "?x)))",
+        cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
@@ -70,7 +71,8 @@ static int audit_regression() {
   {
     const auto r = language.language.parser->parse(
         "(define (domain d) (:requirements :equality) (:predicates (p)) "
-        "(:action a :parameters (?x ?y) :precondition (= ?x ?y) :effect (p)))");
+        "(:action a :parameters (?x ?y) :precondition (= ?x ?y) :effect (p)))",
+        cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
@@ -98,12 +100,14 @@ int main() {
     std::fputs("audit regression failed\n", stderr);
     return 1;
   }
-  const auto language = cursiv::createLanguage<
-      pddl::PddlCoreServices, pddl::PddlSharedCoreServices,
-      pddl::install_core_module>();
+  const auto language = cursiv::createLanguage<pddl::PddlCoreServices,
+                                               pddl::PddlSharedCoreServices,
+                                               pddl::install_core_module>();
   const cursiv::Parser& parser = *language.language.parser;
-  if (!pddl_preference_cases::run(language.language)) return fail("ordinary preference syntax/AST differs");
-  if (!pddl_followup::run(language.language)) return fail("case/empty logical forms differ");
+  if (!pddl_preference_cases::run(language.language))
+    return fail("ordinary preference syntax/AST differs");
+  if (!pddl_followup::run(language.language))
+    return fail("case/empty logical forms differ");
 
   const char* const docs[] = {
       CURSIV_TEST_DIR "/blocksworld-domain.pddl",
@@ -117,7 +121,7 @@ int main() {
   cursiv::ParseResult results[std::size(docs)];
   for (std::size_t i = 0; i < std::size(docs); ++i) {
     if (texts[i].empty()) return fail("a document is not readable");
-    results[i] = parser.parse(texts[i]);
+    results[i] = parser.parse(texts[i], cursiv::kNoCancel);
     if (results[i].cst().recovered())
       return fail("a document does not parse clean");
     if (!results[i].diagnostics.empty())
@@ -136,7 +140,8 @@ int main() {
     if (domain_p == nullptr || *domain_p == nullptr)
       return fail("blocksworld-domain: content is not a domain");
     const ast::Domain& domain = **domain_p;
-    if (domain.name != "blocksworld") return fail("blocksworld-domain: wrong name");
+    if (domain.name != "blocksworld")
+      return fail("blocksworld-domain: wrong name");
     if (domain.requirements.size() != 12)
       return fail("blocksworld-domain: wrong requirement count");
     if (domain.types == nullptr || domain.types->groups.size() != 1 ||
@@ -153,7 +158,8 @@ int main() {
         domain.predicates[3]->name != "movable" ||
         domain.predicates[3]->parameters == nullptr ||
         domain.predicates[3]->parameters->groups[0]->type->names.size() != 2)
-      return fail("blocksworld-domain: the `either` predicate type did not read back");
+      return fail(
+          "blocksworld-domain: the `either` predicate type did not read back");
     if (domain.functionGroups.size() != 1 ||
         domain.functionGroups[0]->functions.size() != 2 ||
         domain.functionGroups[0]->isNumberTyped)
@@ -168,8 +174,10 @@ int main() {
     if ((*pick_up)->precondition == nullptr ||
         (*pick_up)->precondition->operands.size() != 7 ||
         (*pick_up)->precondition->isOr)
-      return fail("blocksworld-domain: pick-up's precondition did not read back");
-    if ((*pick_up)->effect == nullptr || (*pick_up)->effect->operands.size() != 6)
+      return fail(
+          "blocksworld-domain: pick-up's precondition did not read back");
+    if ((*pick_up)->effect == nullptr ||
+        (*pick_up)->effect->operands.size() != 6)
       return fail("blocksworld-domain: pick-up's effect did not read back");
 
     const auto* derived = std::get_if<ast::DerivedDef*>(&domain.structures[2]);
@@ -177,7 +185,8 @@ int main() {
         (*derived)->parameters == nullptr ||
         (*derived)->parameters->groups[0]->names[0] != "?x" ||
         (*derived)->body == nullptr || (*derived)->body->operands.size() != 2)
-      return fail("blocksworld-domain: the derived predicate did not read back");
+      return fail(
+          "blocksworld-domain: the derived predicate did not read back");
   }
 
   // blocksworld-problem.pddl
@@ -189,9 +198,11 @@ int main() {
     const ast::Problem& problem = **problem_p;
     if (problem.name != "blocksworld-1" || problem.domainName != "blocksworld")
       return fail("blocksworld-problem: names did not read back");
-    if (problem.objects == nullptr || problem.objects->groups[0]->names.size() != 3)
+    if (problem.objects == nullptr ||
+        problem.objects->groups[0]->names.size() != 3)
       return fail("blocksworld-problem: objects did not read back");
-    if (problem.init.size() != 8) return fail("blocksworld-problem: wrong init count");
+    if (problem.init.size() != 8)
+      return fail("blocksworld-problem: wrong init count");
     const ast::InitElement& negated = *problem.init[4];
     if (negated.literal == nullptr || !negated.literal->negated ||
         negated.literal->atom == nullptr ||
@@ -205,7 +216,8 @@ int main() {
     if (problem.goal == nullptr || problem.goal->operands.size() != 3)
       return fail("blocksworld-problem: the goal did not read back");
     if (!problem.hasMetric || problem.metricOptimization != "minimize" ||
-        problem.metricExpr == nullptr || problem.metricExpr->operands.size() != 2)
+        problem.metricExpr == nullptr ||
+        problem.metricExpr->operands.size() != 2)
       return fail("blocksworld-problem: the metric did not read back");
   }
 
@@ -225,17 +237,20 @@ int main() {
     if (domain.structures.size() != 4)
       return fail("rover-domain: wrong structure count");
 
-    const auto* move = std::get_if<ast::DurativeActionDef*>(&domain.structures[0]);
+    const auto* move =
+        std::get_if<ast::DurativeActionDef*>(&domain.structures[0]);
     if (move == nullptr || *move == nullptr || (*move)->name != "move")
       return fail("rover-domain: move did not read back");
     if ((*move)->duration == nullptr || (*move)->duration->operands.size() != 2)
       return fail("rover-domain: move's duration did not read back");
-    if ((*move)->condition == nullptr || (*move)->condition->operands.size() != 4)
+    if ((*move)->condition == nullptr ||
+        (*move)->condition->operands.size() != 4)
       return fail("rover-domain: move's condition did not read back");
     if ((*move)->effect == nullptr || (*move)->effect->operands.size() != 5)
       return fail("rover-domain: move's effect did not read back");
 
-    const auto* no_op = std::get_if<ast::DurativeActionDef*>(&domain.structures[2]);
+    const auto* no_op =
+        std::get_if<ast::DurativeActionDef*>(&domain.structures[2]);
     if (no_op == nullptr || *no_op == nullptr || (*no_op)->name != "no-op")
       return fail("rover-domain: no-op did not read back");
     if ((*no_op)->condition != nullptr)
@@ -249,7 +264,8 @@ int main() {
         (*derived)->parameters->groups[0]->names.size() != 2 ||
         (*derived)->body == nullptr || (*derived)->body->atom == nullptr ||
         (*derived)->body->atom->predicate != "far")
-      return fail("rover-domain: the second derived predicate did not read back");
+      return fail(
+          "rover-domain: the second derived predicate did not read back");
   }
 
   // rover-problem.pddl
@@ -259,11 +275,13 @@ int main() {
     if (problem_p == nullptr || *problem_p == nullptr)
       return fail("rover-problem: content is not a problem");
     const ast::Problem& problem = **problem_p;
-    if (problem.init.size() != 6) return fail("rover-problem: wrong init count");
+    if (problem.init.size() != 6)
+      return fail("rover-problem: wrong init count");
     if (!problem.init[5]->isTimed || problem.init[5]->timestamp != "5")
       return fail("rover-problem: the timed literal did not read back");
 
-    if (problem.constraints == nullptr || problem.constraints->operands.size() != 11)
+    if (problem.constraints == nullptr ||
+        problem.constraints->operands.size() != 11)
       return fail("rover-problem: constraints did not read back");
     const ast::PrefConstraint& reach = *problem.constraints->operands[0];
     if (!reach.isPreference || reach.name != "reach-site1" ||
@@ -275,7 +293,8 @@ int main() {
         always.constraint->op != ast::ConstraintOp::Always)
       return fail("rover-problem: the plain constraint did not read back");
 
-    if (problem.metricExpr == nullptr || problem.metricExpr->operands.size() != 2)
+    if (problem.metricExpr == nullptr ||
+        problem.metricExpr->operands.size() != 2)
       return fail("rover-problem: the metric did not read back");
     const ast::Expr& nary = *problem.metricExpr->operands[0];
     if (nary.operands.size() != 3)
@@ -288,7 +307,7 @@ int main() {
   // An unterminated document must not parse clean.
   {
     const std::string broken = "(define (domain broken) (:action";
-    const cursiv::ParseResult result = parser.parse(broken);
+    const cursiv::ParseResult result = parser.parse(broken, cursiv::kNoCancel);
     if (!result.cst().recovered() && result.diagnostics.empty())
       return fail("an unterminated document was accepted as clean");
   }

@@ -28,11 +28,21 @@ struct KirikiriTjs : cursiv::GrammarSpec {
   static constexpr auto IdChar = IdStart | d;
   static constexpr auto IdPart = IdChar;
   struct RawId : terminal<IdStart + many(IdPart)> {};
-  static constexpr auto ReservedWordSet = kw<"break"> | kw<"continue"> | kw<"const"> | kw<"catch"> | kw<"class"> | kw<"case"> | kw<"debugger"> | kw<"default"> | kw<"delete"> | kw<"do"> | kw<"extends"> | kw<"export"> | kw<"enum"> | kw<"else"> | kw<"function"> | kw<"finally"> | kw<"false"> | kw<"for"> | kw<"global"> | kw<"getter"> | kw<"goto"> | kw<"incontextof"> | kw<"invalidate"> | kw<"instanceof"> | kw<"isvalid"> | kw<"import"> | kw<"int"> | kw<"in"> | kw<"if"> | kw<"null"> | kw<"new"> | kw<"octet"> | kw<"protected"> | kw<"property"> | kw<"private"> | kw<"public"> | kw<"return"> | kw<"real"> | kw<"synchronized"> | kw<"switch"> | kw<"static"> | kw<"setter"> | kw<"string"> | kw<"super"> | kw<"typeof"> | kw<"throw"> | kw<"this"> | kw<"true"> | kw<"try"> | kw<"void"> | kw<"var"> | kw<"while"> | kw<"NaN"> | kw<"Infinity"> | kw<"with">;
+  static constexpr auto ReservedWordSet =
+      kw<"break"> | kw<"continue"> | kw<"const"> | kw<"catch"> | kw<"class"> |
+      kw<"case"> | kw<"debugger"> | kw<"default"> | kw<"delete"> | kw<"do"> |
+      kw<"extends"> | kw<"export"> | kw<"enum"> | kw<"else"> | kw<"function"> |
+      kw<"finally"> | kw<"false"> | kw<"for"> | kw<"global"> | kw<"getter"> |
+      kw<"goto"> | kw<"incontextof"> | kw<"invalidate"> | kw<"instanceof"> |
+      kw<"isvalid"> | kw<"import"> | kw<"int"> | kw<"in"> | kw<"if"> |
+      kw<"null"> | kw<"new"> | kw<"octet"> | kw<"protected"> | kw<"property"> |
+      kw<"private"> | kw<"public"> | kw<"return"> | kw<"real"> |
+      kw<"synchronized"> | kw<"switch"> | kw<"static"> | kw<"setter"> |
+      kw<"string"> | kw<"super"> | kw<"typeof"> | kw<"throw"> | kw<"this"> |
+      kw<"true"> | kw<"try"> | kw<"void"> | kw<"var"> | kw<"while"> |
+      kw<"NaN"> | kw<"Infinity"> | kw<"with">;
   struct PlainNameTok : terminal<!ReservedWordSet + IdStart + many(IdPart)> {};
-  struct Identifier
-      : rule<assign<&ast::Ident::name>(ref<PlainNameTok>)> {
-  };
+  struct Identifier : rule<assign<&ast::Ident::name>(ref<PlainNameTok>)> {};
   struct IdentifierName : rule<create<ast::Ident>(assign<&ast::Ident::name>(
                               ref<RawId> | ReservedWordSet))> {};
 
@@ -40,17 +50,25 @@ struct KirikiriTjs : cursiv::GrammarSpec {
   // part and an exponent (`p`/`P` alongside `e`/`E`).
   static constexpr auto DecimalIntegerLiteral =
       lit<"0"> | (cr<"1-9"> + many(cr<"0-9">));
-  static constexpr auto ExponentPart = cr<"eE"> + many(s) + option(cr<"+-"> + many(s)) + some(d);
-  static constexpr auto BinaryExponent = cr<"pP"> + many(s) + option(cr<"+-"> + many(s)) + some(d);
-  template <auto Digits> static constexpr auto BasedNumber =
-      ((some(Digits) + option(lit<"."> + many(Digits))) | (lit<"."> + some(Digits))) + option(BinaryExponent);
-  struct NUMBER : terminal<
-      (DecimalIntegerLiteral + lit<"."> + many(d) + option(ExponentPart)) |
-      (lit<".", !lit<".">> + some(d) + option(ExponentPart)) |
-      (DecimalIntegerLiteral + option(ExponentPart)) |
-      (lit<"0"> + cr<"xX"> + BasedNumber<cr<"0-9a-fA-F">>) |
-      (lit<"0"> + cr<"bB"> + BasedNumber<cr<"01">>) |
-      (lit<"0"> + some(cr<"0-7">) + option(lit<"."> + many(cr<"0-7">)) + option(BinaryExponent))> {};
+  static constexpr auto ExponentPart =
+      cr<"eE"> + many(s) + option(cr<"+-"> + many(s)) + some(d);
+  static constexpr auto BinaryExponent =
+      cr<"pP"> + many(s) + option(cr<"+-"> + many(s)) + some(d);
+  template <auto Digits>
+  static constexpr auto BasedNumber =
+      ((some(Digits) + option(lit<"."> + many(Digits))) |
+       (lit<"."> + some(Digits))) +
+      option(BinaryExponent);
+  struct NUMBER
+      : terminal<(DecimalIntegerLiteral + lit<"."> + many(d) +
+                  option(ExponentPart)) |
+                 (lit<".", !lit<".">> + some(d) + option(ExponentPart)) |
+                 (DecimalIntegerLiteral + option(ExponentPart)) |
+                 (lit<"0"> + cr<"xX"> + BasedNumber<cr<"0-9a-fA-F">>) |
+                 (lit<"0"> + cr<"bB"> + BasedNumber<cr<"01">>) |
+                 (lit<"0"> + some(cr<"0-7">) +
+                  option(lit<"."> + many(cr<"0-7">)) +
+                  option(BinaryExponent))> {};
 
   // -- Strings ---- Escapes are kept raw, only enough to not hide the closer.
   static constexpr auto EscapeSeq = lit<"\\"> + cr<R"(^\x00)">;
@@ -64,9 +82,11 @@ struct KirikiriTjs : cursiv::GrammarSpec {
                  (lit<"@'"> + many(lit<"\\'"> | cr<"^'">) + lit<"'">)> {};
   // Native octets skip comments before testing their closing delimiter.
   // Source CR/CRLF line boundaries match the native newline-unification stage.
-  struct OCTET : terminal<lit<"<%"> + many(
-      ref<ML_COMMENT> | (ref<SL_COMMENT> + eol) |
-      (!lit<"%>"> + !lit<"/*"> + !lit<"//"> + cr<R"(^\x00)">)) + lit<"%>">> {};
+  struct OCTET
+      : terminal<lit<"<%"> +
+                 many(ref<ML_COMMENT> | (ref<SL_COMMENT> + eol) |
+                      (!lit<"%>"> + !lit<"/*"> + !lit<"//"> + cr<R"(^\x00)">)) +
+                 lit<"%>">> {};
 
   // The native regex lexer does not give [] a delimiter-quoting role.
   // Raw newlines are allowed; only lowercase letters extend its flag token.
@@ -74,22 +94,23 @@ struct KirikiriTjs : cursiv::GrammarSpec {
   static constexpr auto RegexChar = RegexBackslash | cr<R"(^/\\\x00)">;
   struct REGEX
       : terminal<lit<"/"> +
-                 (RegexBackslash | cr<R"(^*/\\\x00)">) + many(RegexChar) +
+                 (RegexBackslash | cr<R"(^*/\\\x00)">)+many(RegexChar) +
                  lit<"/"> + many(cr<"a-z">)> {};
 
   struct NullLit : rule<create<ast::NullLit>(kw<"null">)> {};
   struct VoidLit : rule<create<ast::VoidLit>(kw<"void">)> {};
   struct BOOL_TOK : terminal<as<bool>(kw<"true"> | kw<"false">)> {};
   struct BoolLit : rule<assign<&ast::BoolLit::value>(ref<BOOL_TOK>)> {};
-  struct NumberLit : rule<assign<&ast::NumberLit::text>(ref<NUMBER> | kw<"NaN"> | kw<"Infinity">)> {};
+  struct NumberLit : rule<assign<&ast::NumberLit::text>(
+                         ref<NUMBER> | kw<"NaN"> | kw<"Infinity">)> {};
   struct OctetLit : rule<assign<&ast::OctetLit::text>(ref<OCTET>)> {};
   struct RegexLit : rule<assign<&ast::RegexLit::text>(ref<REGEX>)> {};
   struct StringLit
       : rule<create<ast::StringLit>(some(append<&ast::StringLit::parts>(
             ref<STRING> | ref<TEMPLATE_STRING>)))> {};
-  struct Literal : rule<ref<NullLit> | ref<VoidLit> | ref<BoolLit> |
-                        ref<StringLit> | ref<OctetLit> |
-                        ref<RegexLit> | ref<NumberLit>> {};
+  struct Literal
+      : rule<ref<NullLit> | ref<VoidLit> | ref<BoolLit> | ref<StringLit> |
+             ref<OctetLit> | ref<RegexLit> | ref<NumberLit>> {};
 
   // -- Forward declarations: the expression ladder and its statement peers
   // reach each other mutually. ----
@@ -119,24 +140,25 @@ struct KirikiriTjs : cursiv::GrammarSpec {
   struct SuperExpr : rule<create<ast::SuperExpr>(kw<"super">)> {};
   // `.name` with no receiver: reads the enclosing `with`'s implicit object.
   struct WithDotExpr : rule<create<ast::MemberExpr>(
-                               lit<"."> + assign<&ast::MemberExpr::property>(
-                                              ref<IdentifierName>))> {};
+                           lit<"."> + assign<&ast::MemberExpr::property>(
+                                          ref<IdentifierName>))> {};
 
-  static constexpr auto TypeName = ref<PlainNameTok> | kw<"void"> | kw<"int"> | kw<"real"> | kw<"string"> | kw<"octet">;
+  static constexpr auto TypeName = ref<PlainNameTok> | kw<"void"> | kw<"int"> |
+                                   kw<"real"> | kw<"string"> | kw<"octet">;
 
   struct Param
       : rule<create<ast::Param>(
                  assign<&ast::Param::name>(ref<Identifier>) +
                  option(lit<":"> + assign<&ast::Param::typeName>(TypeName)) +
                  option(lit<"="> +
-                        assign<&ast::Param::defaultValue>(ref<AssignExpr>))) //
+                        assign<&ast::Param::defaultValue>(ref<AssignExpr>)))  //
              | create<ast::Param>(
                    option(assign<&ast::Param::name>(ref<Identifier>) +
-                          option(lit<":"> + assign<&ast::Param::typeName>(TypeName))) +
+                          option(lit<":"> +
+                                 assign<&ast::Param::typeName>(TypeName))) +
                    flag<&ast::Param::rest>(lit<"*">))> {};
   template <auto Ptr>
-  static constexpr auto ParamListInto =
-      some(append<Ptr>(ref<Param>), lit<",">);
+  static constexpr auto ParamListInto = some(append<Ptr>(ref<Param>), lit<",">);
 
   struct AnonFunctionExpr
       : rule<create<ast::FunctionExpr>(
@@ -144,7 +166,8 @@ struct KirikiriTjs : cursiv::GrammarSpec {
             option(lit<"("> +
                    option(ParamListInto<&ast::FunctionExpr::params>) +
                    lit<")">) +
-            option(lit<":"> + assign<&ast::FunctionExpr::returnType>(TypeName)) +
+            option(lit<":"> +
+                   assign<&ast::FunctionExpr::returnType>(TypeName)) +
             assign<&ast::FunctionExpr::body>(ref<Block>))> {};
 
   static constexpr auto ArraySep = lit<","> | lit<"=>">;
@@ -163,28 +186,29 @@ struct KirikiriTjs : cursiv::GrammarSpec {
 
   // Any of `:`, `=`, `=>` or `,` separates a property's key from its value --
   // the language resolves the key at runtime, so the grammar does not judge.
-  struct ObjectProperty : rule<
-      (flag<&ast::Prop::identifierKey>(assign<&ast::Prop::key>(ref<Identifier>) + lit<":">) |
-       (assign<&ast::Prop::key>(ref<AssignExpr>) + (lit<"=>"> | lit<",">))) +
-      assign<&ast::Prop::value>(ref<AssignExpr>)> {};
+  struct ObjectProperty
+      : rule<(flag<&ast::Prop::identifierKey>(
+                  assign<&ast::Prop::key>(ref<Identifier>) + lit<":">) |
+              (assign<&ast::Prop::key>(ref<AssignExpr>) +
+               (lit<"=>"> | lit<",">))) +
+             assign<&ast::Prop::value>(ref<AssignExpr>)> {};
   struct ObjectLiteral
       : rule<create<ast::ObjectLit>(
             VarModifierInto<&ast::ObjectLit::varModifier> + lit<"%["> +
-            option(
-                append<&ast::ObjectLit::properties>(ref<ObjectProperty>) +
-                many(lit<","> + append<&ast::ObjectLit::properties>(
-                                    ref<ObjectProperty>))) +
+            option(append<&ast::ObjectLit::properties>(ref<ObjectProperty>) +
+                   many(lit<","> + append<&ast::ObjectLit::properties>(
+                                       ref<ObjectProperty>))) +
             option(lit<",">) + lit<"]">)> {};
 
   struct PrimaryExpr
-      : rule<ref<ThisExpr> | ref<SuperExpr> | ref<GlobalExpr> | ref<WithDotExpr> |
-             ref<Literal> | ref<ArrayLiteral> | ref<ObjectLiteral> |
-             ref<ParenExpr> | ref<AnonFunctionExpr> | ref<Identifier>> {
-  };
+      : rule<ref<ThisExpr> | ref<SuperExpr> | ref<GlobalExpr> |
+             ref<WithDotExpr> | ref<Literal> | ref<ArrayLiteral> |
+             ref<ObjectLiteral> | ref<ParenExpr> | ref<AnonFunctionExpr> |
+             ref<Identifier>> {};
 
   struct Argument
       : rule<create<ast::Arg>(assign<&ast::Arg::value>(ref<AssignExpr>) +
-                              option(flag<&ast::Arg::star>(lit<"*">))) //
+                              option(flag<&ast::Arg::star>(lit<"*">)))  //
              | create<ast::Arg>(flag<&ast::Arg::star>(lit<"*">))> {};
   template <class T>
   static constexpr auto ArgumentsInto =
@@ -211,82 +235,79 @@ struct KirikiriTjs : cursiv::GrammarSpec {
                  lit<"("> +
                  assign<&ast::TypeConvertExpr::targetType>(TypeConverterText) +
                  lit<")"> +
-                 assign<&ast::TypeConvertExpr::operand>(ref<UnaryChainExpr>)) //
+                 assign<&ast::TypeConvertExpr::operand>(
+                     ref<UnaryChainExpr>))  //
              |
              create<ast::TypeConvertExpr>(
                  assign<&ast::TypeConvertExpr::targetType>(TypeConverterText) +
                  assign<&ast::TypeConvertExpr::operand>(ref<UnaryChainExpr>))> {
   };
   struct MemberCallExpr
-      : rule<ref<PrimaryExpr> + many(nest<ast::MemberExpr,
-                                                &ast::MemberExpr::object>(
-                                               flag<
-                                                   &ast::MemberExpr::computed>(
-                                                   lit<"[">) +
-                                               ExpressionsInto<
-                                                   &ast::MemberExpr::indices> +
-                                               lit<"]">) //
-                                           |
-                                           nest<ast::MemberExpr,
-                                                &ast::MemberExpr::object>(
-                                               lit<"."> +
-                                               assign<
-                                                   &ast::MemberExpr::property>(
-                                                   ref<IdentifierName>)) //
-                                           |
-                                           nest<ast::CallExpr,
-                                                &ast::CallExpr::callee>(
-                                               ArgumentsInto<ast::CallExpr>) //
-                                           |
-                                           nest<ast::PostfixUpdateExpr,
-                                                &ast::PostfixUpdateExpr::
-                                                    operand>(
-                                               assign<
-                                                   &ast::PostfixUpdateExpr::op>(
-                                                   lit<"++"> | lit<"--">)) //
-                                           | nest<ast::EvalExpr,
-                                                  &ast::EvalExpr::operand>(
-                                                 lit<"!", !cr<"=">>))> {};
+      : rule<ref<PrimaryExpr> +
+             many(nest<ast::MemberExpr,
+                       &ast::MemberExpr::object>(
+                      flag<&ast::MemberExpr::computed>(lit<"[">) +
+                      ExpressionsInto<&ast::MemberExpr::indices> + lit<"]">)  //
+                  | nest<ast::MemberExpr,
+                         &ast::MemberExpr::object>(
+                        lit<"."> + assign<&ast::MemberExpr::property>(
+                                       ref<IdentifierName>))  //
+                  |
+                  nest<ast::CallExpr,
+                       &ast::CallExpr::callee>(ArgumentsInto<ast::CallExpr>)  //
+                  | nest<ast::PostfixUpdateExpr,
+                         &ast::PostfixUpdateExpr::operand>(
+                        assign<&ast::PostfixUpdateExpr::op>(lit<"++"> |
+                                                            lit<"--">))  //
+                  | nest<ast::EvalExpr, &ast::EvalExpr::operand>(
+                        lit<"!", !cr<"=">>))> {};
   // Native incontextof is right-associative above unary; instanceof and
   // postfix isvalid are native unary productions, not relational operators.
-  struct ContextExpr : infix<MemberCallExpr, ast::BinaryExpr, right(kw<"incontextof">)> {};
-  struct InstanceExpr : rule<ref<ContextExpr> + option(nest<ast::BinaryExpr, &ast::BinaryExpr::left>(
-      assign<&ast::BinaryExpr::op>(kw<"instanceof">) +
-      assign<&ast::BinaryExpr::right>(ref<UnaryChainExpr>)) |
-      nest<ast::IsValidExpr, &ast::IsValidExpr::operand>(kw<"isvalid">))> {};
+  struct ContextExpr
+      : infix<MemberCallExpr, ast::BinaryExpr, right(kw<"incontextof">)> {};
+  struct InstanceExpr
+      : rule<ref<ContextExpr> +
+             option(nest<ast::BinaryExpr, &ast::BinaryExpr::left>(
+                        assign<&ast::BinaryExpr::op>(kw<"instanceof">) +
+                        assign<&ast::BinaryExpr::right>(ref<UnaryChainExpr>)) |
+                    nest<ast::IsValidExpr, &ast::IsValidExpr::operand>(
+                        kw<"isvalid">))> {};
   struct UnaryChainExpr
-      : rule<ref<NewExpr> | create<ast::CharFromCodeExpr>(lit<"$"> +
+      : rule<ref<NewExpr> |
+             create<ast::CharFromCodeExpr>(
+                 lit<"$"> +
                  assign<&ast::CharFromCodeExpr::operand>(ref<UnaryChainExpr>)) |
-             ref<TypeConvertExpr> | create<ast::CharCodeExpr>(
+             ref<TypeConvertExpr> |
+             create<ast::CharCodeExpr>(
                  lit<"#"> +
-                 assign<&ast::CharCodeExpr::operand>(ref<UnaryChainExpr>)) //
-             | create<ast::ReferenceExpr>(
-                   lit<"&", !cr<"&=">> +
-                   assign<&ast::ReferenceExpr::operand>(ref<UnaryChainExpr>)) //
+                 assign<&ast::CharCodeExpr::operand>(ref<UnaryChainExpr>))  //
+             | create<ast::ReferenceExpr>(lit<"&", !cr<"&=">> +
+                                          assign<&ast::ReferenceExpr::operand>(
+                                              ref<UnaryChainExpr>))  //
              | create<ast::PointerExpr>(
                    lit<"*", !lit<"=">> +
-                   assign<&ast::PointerExpr::operand>(ref<UnaryChainExpr>)) //
+                   assign<&ast::PointerExpr::operand>(ref<UnaryChainExpr>))  //
              | create<ast::DeleteExpr>(
                    kw<"delete"> +
-                   assign<&ast::DeleteExpr::operand>(ref<UnaryChainExpr>)) //
+                   assign<&ast::DeleteExpr::operand>(ref<UnaryChainExpr>))  //
              | create<ast::IsValidExpr>(
                    kw<"isvalid"> +
-                   assign<&ast::IsValidExpr::operand>(ref<UnaryChainExpr>)) //
+                   assign<&ast::IsValidExpr::operand>(ref<UnaryChainExpr>))  //
              | create<ast::TypeofExpr>(
                    kw<"typeof"> +
-                   assign<&ast::TypeofExpr::operand>(ref<UnaryChainExpr>)) //
+                   assign<&ast::TypeofExpr::operand>(ref<UnaryChainExpr>))  //
              | create<ast::InvalidateExpr>(
                    kw<"invalidate"> + assign<&ast::InvalidateExpr::operand>(
-                                          ref<UnaryChainExpr>)) //
+                                          ref<UnaryChainExpr>))  //
              | create<ast::PrefixUpdateExpr>(
                    assign<&ast::PrefixUpdateExpr::op>(lit<"++"> | lit<"--">) +
                    assign<&ast::PrefixUpdateExpr::operand>(
-                       ref<UnaryChainExpr>)) //
+                       ref<UnaryChainExpr>))  //
              | create<ast::UnaryExpr>(
                    assign<&ast::UnaryExpr::op>(lit<"+", !cr<"+=">> |
                                                lit<"-", !cr<"-=">> | lit<"~"> |
                                                lit<"!", !cr<"=">>) +
-                   assign<&ast::UnaryExpr::operand>(ref<UnaryChainExpr>)) //
+                   assign<&ast::UnaryExpr::operand>(ref<UnaryChainExpr>))  //
              | ref<InstanceExpr>> {};
 
   // Native arithmetic through logical precedence. Swap belongs with assignment.
@@ -313,17 +334,17 @@ struct KirikiriTjs : cursiv::GrammarSpec {
                  lit<"?", !cr<".?">> +
                  assign<&ast::TernaryExpr::consequent>(ref<TernaryExpr>) +
                  lit<":"> +
-                 assign<&ast::TernaryExpr::alternate>(ref<TernaryExpr>)) //
+                 assign<&ast::TernaryExpr::alternate>(ref<TernaryExpr>))  //
              | ref<BinaryExpr>> {};
 
   // Right-associative: TJS2's own documentation has `a = b = c = 0` assign
   // to c, then b, then a.
   struct AssignExpr
       : infix<TernaryExpr, ast::AssignExpr,
-              right(lit<"<->"> | lit<"=", !cr<"=>">> | lit<"*="> | lit<"/="> | lit<"%="> |
-                    lit<"+="> | lit<"-="> | lit<"<<="> | lit<">>>="> |
-                    lit<">>="> | lit<"&="> | lit<"^="> | lit<"|="> |
-                    lit<"\\="> | lit<"&&="> | lit<"||=">),
+              right(lit<"<->"> | lit<"=", !cr<"=>">> | lit<"*="> | lit<"/="> |
+                    lit<"%="> | lit<"+="> | lit<"-="> | lit<"<<="> |
+                    lit<">>>="> | lit<">>="> | lit<"&="> | lit<"^="> |
+                    lit<"|="> | lit<"\\="> | lit<"&&="> | lit<"||=">),
               &ast::AssignExpr::target, &ast::AssignExpr::op,
               &ast::AssignExpr::value> {};
 
@@ -332,7 +353,7 @@ struct KirikiriTjs : cursiv::GrammarSpec {
   struct Expression
       : rule<create<ast::IfExpr>(assign<&ast::IfExpr::body>(ref<AssignExpr>) +
                                  kw<"if"> +
-                                 ExpressionsInto<&ast::IfExpr::tests>) //
+                                 ExpressionsInto<&ast::IfExpr::tests>)  //
              | ref<AssignExpr>> {};
 
   // -- Statements ---- No line-break-sensitive ASI: a statement needs `;`
@@ -349,15 +370,17 @@ struct KirikiriTjs : cursiv::GrammarSpec {
             lit<"{"> + many(append<&ast::Block::body>(ref<Statement>)) +
             lit<"}">)> {};
 
-  struct Declarator : rule<create<ast::Declarator>(
-                              assign<&ast::Declarator::id>(ref<Identifier>) +
-                              option(lit<":"> + assign<&ast::Declarator::typeName>(TypeName)) +
-                              option(lit<"="> + assign<&ast::Declarator::init>(
-                                                    ref<AssignExpr>)))> {};
+  struct Declarator
+      : rule<create<ast::Declarator>(
+            assign<&ast::Declarator::id>(ref<Identifier>) +
+            option(lit<":"> + assign<&ast::Declarator::typeName>(TypeName)) +
+            option(lit<"="> +
+                   assign<&ast::Declarator::init>(ref<AssignExpr>)))> {};
   struct VarDecl
       : rule<create<ast::VarDecl>(
             assign<&ast::VarDecl::kind>(kw<"var"> | kw<"const">) +
-            some(append<&ast::VarDecl::declarations>(ref<Declarator>), lit<",">))> {};
+            some(append<&ast::VarDecl::declarations>(ref<Declarator>),
+                 lit<",">))> {};
   struct VariableStatement : rule<ref<VarDecl> + Eos> {};
 
   struct EmptyStatement : rule<create<ast::EmptyStmt>(lit<";">)> {};
@@ -369,7 +392,9 @@ struct KirikiriTjs : cursiv::GrammarSpec {
       : rule<create<ast::IfStmt>(
             kw<"if"> + lit<"("> + ExpressionsInto<&ast::IfStmt::test> +
             lit<")"> + assign<&ast::IfStmt::consequent>(ref<Statement>) +
-            option(commit(kw<"else">, assign<&ast::IfStmt::alternate>(ref<Statement>))))> {};
+            option(commit(kw<"else">,
+                          assign<&ast::IfStmt::alternate>(ref<Statement>))))> {
+  };
 
   struct DoWhileStatement
       : rule<create<ast::DoWhileStmt>(
@@ -422,9 +447,8 @@ struct KirikiriTjs : cursiv::GrammarSpec {
       : rule<create<ast::SwitchStmt>(
             kw<"switch"> + lit<"("> +
             ExpressionsInto<&ast::SwitchStmt::discriminant> + lit<")"> +
-            lit<"{"> +
-            many(append<&ast::SwitchStmt::leading>(ref<Statement>)) +
-            many(append<&ast::SwitchStmt::cases>(ref<CaseClause>) //
+            lit<"{"> + many(append<&ast::SwitchStmt::leading>(ref<Statement>)) +
+            many(append<&ast::SwitchStmt::cases>(ref<CaseClause>)  //
                  | append<&ast::SwitchStmt::cases>(ref<DefaultClause>)) +
             lit<"}">)> {};
 
@@ -454,7 +478,8 @@ struct KirikiriTjs : cursiv::GrammarSpec {
             option(lit<"("> +
                    option(ParamListInto<&ast::FunctionDecl::params>) +
                    lit<")">) +
-            option(lit<":"> + assign<&ast::FunctionDecl::returnType>(TypeName)) +
+            option(lit<":"> +
+                   assign<&ast::FunctionDecl::returnType>(TypeName)) +
             assign<&ast::FunctionDecl::body>(ref<Block>))> {};
 
   struct ClassDeclaration
@@ -470,12 +495,13 @@ struct KirikiriTjs : cursiv::GrammarSpec {
       : rule<create<ast::Accessor>(
                  flag<&ast::Accessor::isGetter>(kw<"getter">) +
                  option(lit<"("> + lit<")">) +
-                 option(lit<":"> + assign<&ast::Accessor::returnType>(TypeName)) +
-                 assign<&ast::Accessor::body>(ref<Block>)) //
+                 option(lit<":"> +
+                        assign<&ast::Accessor::returnType>(TypeName)) +
+                 assign<&ast::Accessor::body>(ref<Block>))  //
              | create<ast::Accessor>(
-                   flag<&ast::Accessor::isSetter>(kw<"setter">) +
-                   lit<"("> + assign<&ast::Accessor::param>(ref<Param>) +
-                   lit<")"> + assign<&ast::Accessor::body>(ref<Block>))> {};
+                   flag<&ast::Accessor::isSetter>(kw<"setter">) + lit<"("> +
+                   assign<&ast::Accessor::param>(ref<Param>) + lit<")"> +
+                   assign<&ast::Accessor::body>(ref<Block>))> {};
   struct PropertyDeclaration
       : rule<create<ast::PropertyDecl>(
             kw<"property"> +
@@ -493,8 +519,8 @@ struct KirikiriTjs : cursiv::GrammarSpec {
              ref<FunctionDecl> | ref<PropertyDeclaration>> {};
 
   struct Program : rule<create<ast::Program>(
-                           option(lit<"\xEF\xBB\xBF">) + option(ref<SHEBANG>) + many(append<&ast::Program::body>(ref<Statement>)))> {
-  };
+                       option(lit<"\xEF\xBB\xBF">) + option(ref<SHEBANG>) +
+                       many(append<&ast::Program::body>(ref<Statement>)))> {};
 
   using entry = Program;
   using ignored = WS;
@@ -502,4 +528,4 @@ struct KirikiriTjs : cursiv::GrammarSpec {
   static constexpr auto word_boundary = IdChar;
 };
 
-} // namespace kirikiritjs
+}  // namespace kirikiritjs

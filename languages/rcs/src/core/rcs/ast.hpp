@@ -17,13 +17,13 @@ struct Admin : cursiv::Extends<cursiv::AstNode> {
   string_view head;
   optional<string_view> branch;
   vector<string_view> access;
-  vector<Symbol *> symbols;
-  vector<Symbol *> locks;
+  vector<Symbol*> symbols;
+  vector<Symbol*> locks;
   bool strict = false;
   optional<string> integrity;
   optional<string> comment;
   optional<string> expand;
-  vector<NewPhrase *> newphrases;
+  vector<NewPhrase*> newphrases;
 };
 
 struct Delta : cursiv::Extends<cursiv::AstNode> {
@@ -34,22 +34,22 @@ struct Delta : cursiv::Extends<cursiv::AstNode> {
   vector<string_view> branches;
   optional<string_view> next;
   optional<string_view> commitid;
-  vector<NewPhrase *> newphrases;
+  vector<NewPhrase*> newphrases;
 };
 
 struct DeltaText : cursiv::Extends<cursiv::AstNode> {
   string_view revision;
   string log;
-  vector<NewPhrase *> newphrases;
+  vector<NewPhrase*> newphrases;
   string text;
   bool hasText = false;
 };
 
 struct File : cursiv::Extends<cursiv::AstNode> {
-  Admin *admin;
-  vector<Delta *> deltas;
+  Admin* admin;
+  vector<Delta*> deltas;
   string desc;
-  vector<DeltaText *> deltatexts;
+  vector<DeltaText*> deltatexts;
 };
 
-} // namespace rcs::ast
+}  // namespace rcs::ast

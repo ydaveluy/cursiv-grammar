@@ -5,7 +5,6 @@
 #include "fen/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      fen::FenSharedServices>(
+  return cursiv::runLanguageServerMain<fen::FenSharedServices>(
       argc, argv, "fen-lsp", &fen::register_lsp_services);
 }

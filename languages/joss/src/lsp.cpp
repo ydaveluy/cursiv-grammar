@@ -5,7 +5,6 @@
 #include "joss/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      joss::JossSharedServices>(
+  return cursiv::runLanguageServerMain<joss::JossSharedServices>(
       argc, argv, "joss-lsp", &joss::register_lsp_services);
 }

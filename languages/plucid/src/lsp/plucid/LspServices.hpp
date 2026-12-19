@@ -9,7 +9,7 @@
 namespace plucid {
 
 struct PlucidSharedServices : PlucidSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct PlucidServices final
     : cursiv::LspServicesFor<PlucidCoreServices, PlucidSharedServices> {

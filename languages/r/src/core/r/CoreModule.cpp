@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "r/CoreServices.hpp"
-#include "r/validation/RValidator.hpp"
 #include "r/generated/R/Module.hpp"
+#include "r/validation/RValidator.hpp"
 
 namespace r {
 

@@ -8,8 +8,7 @@
 
 namespace gml {
 
-struct GmlSharedServices : GmlSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct GmlSharedServices : GmlSharedCoreServices, cursiv::SharedLspServices {};
 
 struct GmlServices final
     : cursiv::LspServicesFor<GmlCoreServices, GmlSharedServices> {

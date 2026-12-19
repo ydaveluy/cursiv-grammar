@@ -5,7 +5,6 @@
 #include "stacktrace/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      stacktrace::StacktraceSharedServices>(
+  return cursiv::runLanguageServerMain<stacktrace::StacktraceSharedServices>(
       argc, argv, "stacktrace-lsp", &stacktrace::register_lsp_services);
 }

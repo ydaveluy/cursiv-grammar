@@ -24,51 +24,53 @@ int fail(const std::filesystem::path& file, const char* what) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      flowmatic::FlowmaticCoreServices, flowmatic::FlowmaticSharedCoreServices,
-      flowmatic::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<flowmatic::FlowmaticCoreServices,
+                             flowmatic::FlowmaticSharedCoreServices,
+                             flowmatic::install_core_module>();
 
   for (const bool closed : {false, true}) {
     const std::string source = closed ? "(1) STOP . (END)" : "(1) STOP .";
-    const auto result = language.language.parser->parse(source);
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
     const auto* program = result.valueAs<flowmatic::ast::Program>();
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty() ||
-        !program || program->hasEnd != closed)
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty() || !program || program->hasEnd != closed)
       return fail("end-marker", "presence of (END) was lost");
   }
 
   int total = 0;
   int failures = native_regressions::run(language);
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
-  for (const std::filesystem::directory_entry& entry :
-       std::filesystem::directory_iterator(dir)) {
-    if (!entry.is_regular_file() ||
-        entry.path().extension() != ".flowmatic")
-      continue;
-    const std::filesystem::path& file = entry.path();
-    ++total;
+    for (const std::filesystem::directory_entry& entry :
+         std::filesystem::directory_iterator(dir)) {
+      if (!entry.is_regular_file() || entry.path().extension() != ".flowmatic")
+        continue;
+      const std::filesystem::path& file = entry.path();
+      ++total;
 
-    std::ifstream in(file);
-    if (!in) {
-      failures += fail(file, "the document is not readable");
-      continue;
+      std::ifstream in(file);
+      if (!in) {
+        failures += fail(file, "the document is not readable");
+        continue;
+      }
+      const std::string text((std::istreambuf_iterator<char>(in)),
+                             std::istreambuf_iterator<char>());
+
+      const cursiv::ParseResult result =
+          language.language.parser->parse(text, cursiv::kNoCancel);
+      // `recovered()` is set when the parser had to repair the input to keep
+      // going: a clean document leaves it false.
+      if (result.cst().recovered() || !result.diagnostics.empty()) {
+        failures += fail(file, "the document does not parse clean");
+        continue;
+      }
+
+      const cursiv::AstNode* const root = result.value;
+      if (root == nullptr ||
+          root->type != &cursiv::kAstTypeTag<flowmatic::ast::Program>)
+        failures += fail(file, "the parse built no Program");
     }
-    const std::string text((std::istreambuf_iterator<char>(in)),
-                           std::istreambuf_iterator<char>());
-
-    const cursiv::ParseResult result = language.language.parser->parse(text);
-    // `recovered()` is set when the parser had to repair the input to keep
-    // going: a clean document leaves it false.
-    if (result.cst().recovered() || !result.diagnostics.empty()) {
-      failures += fail(file, "the document does not parse clean");
-      continue;
-    }
-
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<flowmatic::ast::Program>)
-      failures += fail(file, "the parse built no Program");
-  }
 
   if (total == 0) return fail(CURSIV_EXAMPLE_DIR, "no example documents");
   if (failures > 0) return 1;

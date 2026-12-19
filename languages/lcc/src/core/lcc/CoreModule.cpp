@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "lcc/CoreServices.hpp"
-#include "lcc/validation/LccValidator.hpp"
 #include "lcc/generated/Lcc/Module.hpp"
+#include "lcc/validation/LccValidator.hpp"
 
 namespace lcc {
 

@@ -8,33 +8,32 @@ namespace cpp {
 
 struct Cpp : cursiv::GrammarSpec {
   struct WS : terminal<some(s)> {};
-  static constexpr auto LineSplice =
-      lit<"\\"> + option(lit<"\r">) + lit<"\n">;
-  struct SL_COMMENT
-      : terminal<lit<"//"> + many(LineSplice | cr<R"(^\r\n)">)> {};
+  static constexpr auto LineSplice = lit<"\\"> + option(lit<"\r">) + lit<"\n">;
+  struct SL_COMMENT : terminal<lit<"//"> + many(LineSplice | cr<R"(^\r\n)">)> {
+  };
   struct ML_COMMENT : terminal<through(lit<"/*">, lit<"*/">)> {};
 
   // A preprocessor line, `#define`/`#include`/... included: swallowed whole
   // rather than run, so the macros it names stay unexpanded text. A trailing
   // `\` splices the next physical line into the same directive.
   struct Directive
-      : terminal<(lit<"#"> | lit<"%:">) +
-                 many(LineSplice | cr<R"(^\n)">)> {};
+      : terminal<(lit<"#"> | lit<"%:">)+many(LineSplice | cr<R"(^\n)">)> {};
 
   static constexpr auto HEXDIGIT = cr<"0-9a-fA-F">;
   static constexpr auto UCN =
       (lit<"\\u"> + repeat<4>(HEXDIGIT)) | (lit<"\\U"> + repeat<8>(HEXDIGIT));
-  static constexpr auto LegacyID = cr<"\u00A8\u00AA\u00AD\u00AF\u00B2-\u00B5\u00B7-\u00BA\u00BC-\u00BE"
-      "\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF\u0100-\u167F\u1681-\u180D"
-      "\u180F-\u1FFF\u200B-\u200D\u202A-\u202E\u203F-\u2040\u2054"
-      "\u2060-\u206F\u2070-\u218F\u2460-\u24FF\u2776-\u2793\u2C00-\u2DFF"
-      "\u2E80-\u2FFF\u3004-\u3007\u3021-\u302F\u3031-\u303F\u3040-\uD7FF"
-      "\uF900-\uFD3D\uFD40-\uFDCF\uFDF0-\uFE44\uFE47-\uFFFD"
-      "\U00010000-\U0001FFFD\U00020000-\U0002FFFD\U00030000-\U0003FFFD"
-      "\U00040000-\U0004FFFD\U00050000-\U0005FFFD\U00060000-\U0006FFFD"
-      "\U00070000-\U0007FFFD\U00080000-\U0008FFFD\U00090000-\U0009FFFD"
-      "\U000A0000-\U000AFFFD\U000B0000-\U000BFFFD\U000C0000-\U000CFFFD"
-      "\U000D0000-\U000DFFFD\U000E0000-\U000EFFFD">;
+  static constexpr auto LegacyID =
+      cr<"\u00A8\u00AA\u00AD\u00AF\u00B2-\u00B5\u00B7-\u00BA\u00BC-\u00BE"
+         "\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF\u0100-\u167F\u1681-\u180D"
+         "\u180F-\u1FFF\u200B-\u200D\u202A-\u202E\u203F-\u2040\u2054"
+         "\u2060-\u206F\u2070-\u218F\u2460-\u24FF\u2776-\u2793\u2C00-\u2DFF"
+         "\u2E80-\u2FFF\u3004-\u3007\u3021-\u302F\u3031-\u303F\u3040-\uD7FF"
+         "\uF900-\uFD3D\uFD40-\uFDCF\uFDF0-\uFE44\uFE47-\uFFFD"
+         "\U00010000-\U0001FFFD\U00020000-\U0002FFFD\U00030000-\U0003FFFD"
+         "\U00040000-\U0004FFFD\U00050000-\U0005FFFD\U00060000-\U0006FFFD"
+         "\U00070000-\U0007FFFD\U00080000-\U0008FFFD\U00090000-\U0009FFFD"
+         "\U000A0000-\U000AFFFD\U000B0000-\U000BFFFD\U000C0000-\U000CFFFD"
+         "\U000D0000-\U000DFFFD\U000E0000-\U000EFFFD">;
   static constexpr auto LegacyStart =
       ~(~LegacyID | cr<"\u0300-\u036F\u1DC0-\u1DFF\u20D0-\u20FF\uFE20-\uFE2F">);
   static constexpr auto IdChars =
@@ -46,63 +45,67 @@ struct Cpp : cursiv::GrammarSpec {
   // not just between preprocessor-directive lines. `\u`/`\U` here are a
   // universal-character-name too -- same spelling as in `ID` above.
   static constexpr auto ESCAPE =
-      lit<"\\"> + (cr<R"(abfnrtv\\"'?)">                //
-                   | (lit<"x"> + some(HEXDIGIT))       //
-                   | (lit<"u"> + repeat<4>(HEXDIGIT))  //
-                   | (lit<"U"> + repeat<8>(HEXDIGIT))  //
+      lit<"\\"> + (cr<R"(abfnrtv\\"'?)">                                  //
+                   | (lit<"x"> + some(HEXDIGIT))                          //
+                   | (lit<"u"> + repeat<4>(HEXDIGIT))                     //
+                   | (lit<"U"> + repeat<8>(HEXDIGIT))                     //
                    | (cr<"0-7"> + option(cr<"0-7">) + option(cr<"0-7">))  //
                    | (option(lit<"\r">) + lit<"\n">));
 
   static constexpr auto INTEGERSUFFIX =
       (cr<"uU"> + option(lit<"ll"> | lit<"LL"> | cr<"lL">))  //
-      | ((lit<"ll"> | lit<"LL"> | cr<"lL">) + option(cr<"uU">));
+      | ((lit<"ll"> | lit<"LL"> | cr<"lL">)+option(cr<"uU">));
   static constexpr auto INT_BODY =
       ((lit<"0"> + cr<"xX"> + HEXDIGIT + many(option(lit<"'">) + HEXDIGIT))  //
-       | (lit<"0"> + cr<"bB"> + cr<"01"> + many(option(lit<"'">) + cr<"01">))  //
-       | (cr<"1-9"> + many(option(lit<"'">) + d))                           //
+       |
+       (lit<"0"> + cr<"bB"> + cr<"01"> + many(option(lit<"'">) + cr<"01">))  //
+       | (cr<"1-9"> + many(option(lit<"'">) + d))                            //
        | (lit<"0"> + many(option(lit<"'">) + cr<"0-7">)));
   struct INT_LIT : terminal<INT_BODY + option(INTEGERSUFFIX)> {};
 
   static constexpr auto DIGITSEQ = d + many(option(lit<"'">) + d);
-  static constexpr auto HEXDIGITSEQ = HEXDIGIT + many(option(lit<"'">) + HEXDIGIT);
+  static constexpr auto HEXDIGITSEQ =
+      HEXDIGIT + many(option(lit<"'">) + HEXDIGIT);
   static constexpr auto EXPONENT = cr<"eE"> + option(cr<"+-">) + DIGITSEQ;
   static constexpr auto HEXEXPONENT = cr<"pP"> + option(cr<"+-">) + DIGITSEQ;
   static constexpr auto FLOAT_BODY =
       (((option(DIGITSEQ) + lit<"."> + DIGITSEQ) | (DIGITSEQ + lit<".">)) +
        option(EXPONENT))  //
-      | (DIGITSEQ + EXPONENT)
-      | (lit<"0"> + cr<"xX"> +
-         ((HEXDIGITSEQ + option(lit<"."> + option(HEXDIGITSEQ))) |
-          (lit<"."> + HEXDIGITSEQ)) + HEXEXPONENT);
+      | (DIGITSEQ + EXPONENT) |
+      (lit<"0"> + cr<"xX"> +
+       ((HEXDIGITSEQ + option(lit<"."> + option(HEXDIGITSEQ))) |
+        (lit<"."> + HEXDIGITSEQ)) +
+       HEXEXPONENT);
   struct FLOAT_LIT : terminal<FLOAT_BODY + option(cr<"flFL">)> {};
 
   static constexpr auto ENCODING_PREFIX = lit<"u8"> | cr<"uUL">;
-  static constexpr auto CHAR_BODY =
-      option(ENCODING_PREFIX) + lit<"'"> +
-      some(ESCAPE | (!cr<R"('\r\n)"> + any)) + lit<"'">;
+  static constexpr auto CHAR_BODY = option(ENCODING_PREFIX) + lit<"'"> +
+                                    some(ESCAPE | (!cr<R"('\r\n)"> + any)) +
+                                    lit<"'">;
   struct CHAR_LIT : terminal<CHAR_BODY> {};
 
   static constexpr auto STRING_BODY = option(ENCODING_PREFIX) + lit<"\""> +
-                                       many(ESCAPE | (!cr<R"("\r\n)"> + any)) +
-                                       lit<"\"">;
+                                      many(ESCAPE | (!cr<R"("\r\n)"> + any)) +
+                                      lit<"\"">;
   struct STRING_LIT : terminal<STRING_BODY> {};
 
   // A raw string's delimiter is a run `mark<>` remembers and `same<>` reads
   // back on the closer -- checked, not merely assumed to match.
   struct RawDelim {};
-  static constexpr auto RAW_STRING_BODY =
-      through(option(ENCODING_PREFIX) + lit<"R\""> +
-       mark<RawDelim>(many(cr<R"chars(^ ()\\\t\v\f\r\n)chars">)) + lit<"(">, lit<")"> + same<RawDelim> + lit<"\"">);
+  static constexpr auto RAW_STRING_BODY = through(
+      option(ENCODING_PREFIX) + lit<"R\""> +
+          mark<RawDelim>(many(cr<R"chars(^ ()\\\t\v\f\r\n)chars">)) + lit<"(">,
+      lit<")"> + same<RawDelim> + lit<"\"">);
   struct RAW_STRING_LIT : terminal<RAW_STRING_BODY> {};
 
   static constexpr auto UD_SUFFIX = IdChars;
   struct UD_LIT : terminal<(INT_BODY + UD_SUFFIX) | (FLOAT_BODY + UD_SUFFIX) |
-                           (CHAR_BODY + UD_SUFFIX) |
-                           (STRING_BODY + UD_SUFFIX) |
+                           (CHAR_BODY + UD_SUFFIX) | (STRING_BODY + UD_SUFFIX) |
                            (RAW_STRING_BODY + UD_SUFFIX)> {};
 
   // C++14 digraphs, including the <:: tokenization exception.
-  static constexpr auto LBracket = lit<"["> | lit<"<:", !(lit<":"> + !cr<":>">)>;
+  static constexpr auto LBracket =
+      lit<"["> | lit<"<:", !(lit<":"> + !cr<":>">)>;
   static constexpr auto RBracket = lit<"]"> | lit<":>">;
   static constexpr auto LBrace = lit<"{"> | lit<"<%">;
   static constexpr auto RBrace = lit<"}"> | lit<"%>">;
@@ -128,15 +131,16 @@ struct Cpp : cursiv::GrammarSpec {
       Qualifier | BuiltinTypeWord | ClassKeyKw | kw<"alignas"> | kw<"alignof"> |
       kw<"and"> | kw<"and_eq"> | kw<"asm"> | kw<"bitand"> | kw<"bitor"> |
       kw<"break"> | kw<"case"> | kw<"catch"> | kw<"compl"> | kw<"const_cast"> |
-      kw<"continue"> | kw<"decltype"> | kw<"default"> | kw<"delete"> | kw<"do"> |
-      kw<"dynamic_cast"> | kw<"else"> | kw<"enum"> | kw<"export"> | kw<"false"> |
-      kw<"for"> | kw<"goto"> | kw<"if"> | kw<"namespace"> | kw<"new"> |
-      kw<"noexcept"> | kw<"not"> | kw<"not_eq"> | kw<"nullptr"> | kw<"operator"> |
-      kw<"or"> | kw<"or_eq"> | kw<"private"> | kw<"protected"> | kw<"public"> |
-      kw<"reinterpret_cast"> | kw<"return"> | kw<"sizeof"> | kw<"static_assert"> |
-      kw<"static_cast"> | kw<"switch"> | kw<"template"> | kw<"this"> |
-      kw<"throw"> | kw<"true"> | kw<"try"> | kw<"typeid"> | kw<"typename"> |
-      kw<"using"> | kw<"while"> | kw<"xor"> | kw<"xor_eq">;
+      kw<"continue"> | kw<"decltype"> | kw<"default"> | kw<"delete"> |
+      kw<"do"> | kw<"dynamic_cast"> | kw<"else"> | kw<"enum"> | kw<"export"> |
+      kw<"false"> | kw<"for"> | kw<"goto"> | kw<"if"> | kw<"namespace"> |
+      kw<"new"> | kw<"noexcept"> | kw<"not"> | kw<"not_eq"> | kw<"nullptr"> |
+      kw<"operator"> | kw<"or"> | kw<"or_eq"> | kw<"private"> |
+      kw<"protected"> | kw<"public"> | kw<"reinterpret_cast"> | kw<"return"> |
+      kw<"sizeof"> | kw<"static_assert"> | kw<"static_cast"> | kw<"switch"> |
+      kw<"template"> | kw<"this"> | kw<"throw"> | kw<"true"> | kw<"try"> |
+      kw<"typeid"> | kw<"typename"> | kw<"using"> | kw<"while"> | kw<"xor"> |
+      kw<"xor_eq">;
 
   struct TypeId;
   struct NewTypeId;
@@ -194,30 +198,27 @@ struct Cpp : cursiv::GrammarSpec {
   // A type name is any identifier, with no symbol table to say otherwise: a
   // class, enum or typedef name all collapse to this one rule.
   struct TypedefName : rule<ref<PlainIdent>> {};
-  struct TheTypeName
-      : rule<ref<SimpleTemplateId> | ref<TypedefName>> {};
+  struct TheTypeName : rule<ref<SimpleTemplateId> | ref<TypedefName>> {};
 
   struct NamespaceName : rule<ref<PlainIdent>> {};
 
   struct DecltypeOrTypeName
-      : rule<ref<DecltypeSpecifier> | ref<TheTypeName> | ref<NamespaceName>> {
-  };
+      : rule<ref<DecltypeSpecifier> | ref<TheTypeName> | ref<NamespaceName>> {};
 
   struct NestedNameSpecifier
       : rule<(option(assign<&ast::QualifiedName::qualifier>(
                   ref<DecltypeOrTypeName>)) +
               lit<"::">)  //
-             | (assign<&ast::QualifiedName::qualifier>(
-                    ref<NestedNameSpecifier>) +
-                assign<&ast::QualifiedName::id>(
-                    ref<PlainIdent> |
-                    (option(kw<"template">) + ref<SimpleTemplateId>)) +
-                lit<"::">)> {};
+             |
+             (assign<&ast::QualifiedName::qualifier>(ref<NestedNameSpecifier>) +
+              assign<&ast::QualifiedName::id>(
+                  ref<PlainIdent> |
+                  (option(kw<"template">) + ref<SimpleTemplateId>)) +
+              lit<"::">)> {};
 
   struct QualifiedId
       : rule<assign<&ast::QualifiedName::qualifier>(ref<NestedNameSpecifier>) +
-             option(flag<&ast::QualifiedName::templateKw>(
-                 kw<"template">)) +
+             option(flag<&ast::QualifiedName::templateKw>(kw<"template">)) +
              assign<&ast::QualifiedName::id>(ref<UnqualifiedId>)> {};
 
   // `N::X` is one QualifiedName holding the prefix and the name; a bare `X`
@@ -244,14 +245,12 @@ struct Cpp : cursiv::GrammarSpec {
       | lit<"+"> | lit<"-"> | lit<"*"> | lit<"/"> | lit<"%"> |
       (lit<"^"> | kw<"xor">) | (lit<"&"> | kw<"bitand">) |
       (lit<"|"> | kw<"bitor">) | (lit<"~"> | kw<"compl">) |
-      (lit<"!"> | kw<"not">) |
-      lit<"=", !cr<"=">> | ref<OpShl> | ref<OpShr> | lit<">>="> |
-      lit<"<<="> | lit<"+="> | lit<"-="> | lit<"*="> | lit<"/="> |
-      lit<"%="> | (lit<"^="> | kw<"xor_eq">) |
-      (lit<"&="> | kw<"and_eq">) | (lit<"|="> | kw<"or_eq">) | lit<"=="> |
-      (lit<"!="> | kw<"not_eq">) | lit<"<="> | lit<">="> |
-      (lit<"&&"> | kw<"and">) | (lit<"||"> | kw<"or">) | lit<"++"> |
-      lit<"--"> | lit<","> | lit<"->*"> | lit<"->"> |
+      (lit<"!"> | kw<"not">) | lit<"=", !cr<"=">> | ref<OpShl> | ref<OpShr> |
+      lit<">>="> | lit<"<<="> | lit<"+="> | lit<"-="> | lit<"*="> | lit<"/="> |
+      lit<"%="> | (lit<"^="> | kw<"xor_eq">) | (lit<"&="> | kw<"and_eq">) |
+      (lit<"|="> | kw<"or_eq">) | lit<"=="> | (lit<"!="> | kw<"not_eq">) |
+      lit<"<="> | lit<">="> | (lit<"&&"> | kw<"and">) | (lit<"||"> | kw<"or">) |
+      lit<"++"> | lit<"--"> | lit<","> | lit<"->*"> | lit<"->"> |
       ref<OpCallParens> | ref<OpSubscriptBrackets> | Gt | Lt;
 
   struct OperatorFunctionId
@@ -270,37 +269,36 @@ struct Cpp : cursiv::GrammarSpec {
              assign<&ast::LiteralOperatorName::suffix>(ref<ID>)> {};
 
   struct DestructorNameSimple
-      : rule<lit<"~"> +
-             assign<&ast::DestructorName::target>(ref<TheTypeName> |
-                                                   ref<DecltypeSpecifier>)> {
-  };
+      : rule<lit<"~"> + assign<&ast::DestructorName::target>(
+                            ref<TheTypeName> | ref<DecltypeSpecifier>)> {};
 
   template <class Expr>
-  static constexpr auto TemplateArgument = append<&ast::TemplateId::args>(
-      ref<ExpandedTypeId> | ref<TypeId> | ref<TemplatePackExpansion> |
-      ref<Expr>);
+  static constexpr auto TemplateArgument =
+      append<&ast::TemplateId::args>(ref<ExpandedTypeId> | ref<TypeId> |
+                                     ref<TemplatePackExpansion> | ref<Expr>);
 
   // A `>` with an operand written after it, read as greater-than.
   static constexpr auto GreaterThan =
-      Gt +
-      (lit<"("> | lit<"*"> | lit<"&"> | lit<"+"> | lit<"-"> | lit<"++"> |
-       lit<"--">) +
-      (ref<ID> | ref<INT_LIT> | ref<FLOAT_LIT> | ref<CHAR_LIT> |
-       ref<STRING_LIT> | ref<RAW_STRING_LIT> | ref<UD_LIT> | lit<"("> |
-       lit<"::"> | lit<"*"> | lit<"&"> | lit<"+"> | lit<"-"> | lit<"!"> |
-       lit<"~"> | lit<"++"> | lit<"--">);
+      Gt + (lit<"("> | lit<"*"> | lit<"&"> | lit<"+"> | lit<"-"> | lit<"++"> |
+            lit<"--">)+(ref<ID> | ref<INT_LIT> | ref<FLOAT_LIT> |
+                        ref<CHAR_LIT> | ref<STRING_LIT> | ref<RAW_STRING_LIT> |
+                        ref<UD_LIT> | lit<"("> | lit<"::"> | lit<"*"> |
+                        lit<"&"> | lit<"+"> | lit<"-"> | lit<"!"> | lit<"~"> |
+                        lit<"++"> | lit<"--">);
 
   // A last argument looser than `<` closes only where `>` is not greater-than.
   struct TemplateId
-      : rule<assign<&ast::TemplateId::templateName>(ref<PlainIdent> |
-                 ref<OperatorFunctionId> | ref<LiteralOperatorId>) + Lt +
-             (Gt  //
-              | (many(TemplateArgument<TemplateConditionalExpression> +
-                      lit<",">) +
-                 ((TemplateArgument<TemplateRelationalExpression> + Gt)  //
-                  | (append<&ast::TemplateId::args>(
-                         ref<TemplateLooseExpression>) +
-                     !GreaterThan + Gt))))> {};
+      : rule<
+            assign<&ast::TemplateId::templateName>(ref<PlainIdent> |
+                                                   ref<OperatorFunctionId> |
+                                                   ref<LiteralOperatorId>) +
+            Lt +
+            (Gt  //
+             |
+             (many(TemplateArgument<TemplateConditionalExpression> + lit<",">) +
+              ((TemplateArgument<TemplateRelationalExpression> + Gt)  //
+               | (append<&ast::TemplateId::args>(ref<TemplateLooseExpression>) +
+                  !GreaterThan + Gt))))> {};
 
   struct SimpleTemplateId : rule<ref<TemplateId>> {};
 
@@ -372,15 +370,12 @@ struct Cpp : cursiv::GrammarSpec {
   struct IntegerLiteral : rule<assign<&ast::IntLit::text>(ref<INT_LIT>)> {};
   struct FloatingLiteral : rule<assign<&ast::FloatLit::text>(ref<FLOAT_LIT>)> {
   };
-  struct CharacterLiteral : rule<assign<&ast::CharLit::text>(ref<CHAR_LIT>)> {
-  };
-  struct StringLiteral
-      : rule<some(append<&ast::StringLit::pieces>(ref<STRING_LIT> |
-                                                   ref<RAW_STRING_LIT>))> {};
+  struct CharacterLiteral : rule<assign<&ast::CharLit::text>(ref<CHAR_LIT>)> {};
+  struct StringLiteral : rule<some(append<&ast::StringLit::pieces>(
+                             ref<STRING_LIT> | ref<RAW_STRING_LIT>))> {};
   struct BoolLiteral
-      : rule<create<ast::BoolLit>(
-                 flag<&ast::BoolLit::value>(kw<"true">) |
-                 kw<"false">)> {};
+      : rule<create<ast::BoolLit>(flag<&ast::BoolLit::value>(kw<"true">) |
+                                  kw<"false">)> {};
   struct PointerLiteral : rule<create<ast::NullptrLit>(kw<"nullptr">)> {};
   struct UserDefinedLiteral
       : rule<assign<&ast::UserDefinedLit::text>(ref<UD_LIT>)> {};
@@ -398,16 +393,16 @@ struct Cpp : cursiv::GrammarSpec {
                  option(flag<&ast::Capture::byRef>(lit<"&"> | kw<"bitand">)) +
                  assign<&ast::Capture::name>(ref<ID>) +
                  option(flag<&ast::Capture::pack>(lit<"...">)))  //
-             | create<ast::Capture>(
-                   flag<&ast::Capture::isThis>(kw<"this">))> {};
+             | create<ast::Capture>(flag<&ast::Capture::isThis>(kw<"this">))> {
+  };
   struct InitCapture
       : rule<create<ast::Capture>(
-                 option(flag<&ast::Capture::byRef>(lit<"&"> | kw<"bitand">)) +
-                 assign<&ast::Capture::name>(ref<ID>) +
-                 ((lit<"="> + assign<&ast::Capture::init>(ref<InitializerClause>)) |
-                  (lit<"("> + assign<&ast::Capture::init>(ref<Expression>) +
-                   lit<")">) |
-                  assign<&ast::Capture::init>(ref<BracedInitList>)))> {};
+            option(flag<&ast::Capture::byRef>(lit<"&"> | kw<"bitand">)) +
+            assign<&ast::Capture::name>(ref<ID>) +
+            ((lit<"="> + assign<&ast::Capture::init>(ref<InitializerClause>)) |
+             (lit<"("> + assign<&ast::Capture::init>(ref<Expression>) +
+              lit<")">) |
+             assign<&ast::Capture::init>(ref<BracedInitList>)))> {};
   struct Capture : rule<ref<InitCapture> | ref<SimpleCapture>> {};
   // Plain combinators, not rules of their own: each writes straight into
   // `ast::LambdaExpr`, so naming either as a `ref<>`-called rule would make
@@ -415,13 +410,16 @@ struct Cpp : cursiv::GrammarSpec {
   // that -- "this alternative can create twice"). Inlined into
   // LambdaExpression's one `create<>` below, there is only the one head.
   static constexpr auto CaptureDefault =
-      assign<&ast::LambdaExpr::captureDefault>(lit<"&"> | kw<"bitand"> | lit<"=">);
+      assign<&ast::LambdaExpr::captureDefault>(lit<"&"> | kw<"bitand"> |
+                                               lit<"=">);
   static constexpr auto LambdaIntroducer =
       LBracket +
-      option((some(append<&ast::LambdaExpr::captures>(ref<Capture>), lit<",">)) |
-             (CaptureDefault +
-              option(lit<","> +
-                     some(append<&ast::LambdaExpr::captures>(ref<Capture>), lit<",">)))) +
+      option(
+          (some(append<&ast::LambdaExpr::captures>(ref<Capture>), lit<",">)) |
+          (CaptureDefault +
+           option(lit<","> +
+                  some(append<&ast::LambdaExpr::captures>(ref<Capture>),
+                       lit<",">)))) +
       RBracket;
   static constexpr auto LambdaDeclarator =
       flag<&ast::LambdaExpr::hasDeclarator>(lit<"(">) +
@@ -434,128 +432,124 @@ struct Cpp : cursiv::GrammarSpec {
       option(lit<"->"> +
              assign<&ast::LambdaExpr::trailingReturnType>(ref<TypeId>));
   struct LambdaExpression
-      : rule<create<ast::LambdaExpr>(LambdaIntroducer +
-                                     option(LambdaDeclarator) +
-                                     assign<&ast::LambdaExpr::body>(
-                                         ref<CompoundStatement>))> {};
+      : rule<create<ast::LambdaExpr>(
+            LambdaIntroducer + option(LambdaDeclarator) +
+            assign<&ast::LambdaExpr::body>(ref<CompoundStatement>))> {};
 
-  struct PrimaryExpression
-      : rule<ref<Literal> | ref<ThisExpr> |
-             (lit<"("> + ref<Expression> + lit<")">) | ref<IdExpression> |
-             ref<LambdaExpression>> {};
+  struct PrimaryExpression : rule<ref<Literal> | ref<ThisExpr> |
+                                  (lit<"("> + ref<Expression> + lit<")">) |
+                                  ref<IdExpression> | ref<LambdaExpression>> {};
 
   struct NamedCast
       : rule<create<ast::NamedCastExpr>(
-                 assign<&ast::NamedCastExpr::kind>(
-                     kw<"dynamic_cast"> | kw<"static_cast"> |
-                     kw<"reinterpret_cast"> | kw<"const_cast">) +
-                 Lt + assign<&ast::NamedCastExpr::type>(ref<TypeId>) + Gt +
-                 lit<"("> +
-                 assign<&ast::NamedCastExpr::operand>(ref<Expression>) +
-                 lit<")">)> {};
+            assign<&ast::NamedCastExpr::kind>(
+                kw<"dynamic_cast"> | kw<"static_cast"> |
+                kw<"reinterpret_cast"> | kw<"const_cast">) +
+            Lt + assign<&ast::NamedCastExpr::type>(ref<TypeId>) + Gt +
+            lit<"("> + assign<&ast::NamedCastExpr::operand>(ref<Expression>) +
+            lit<")">)> {};
 
-  struct TypeidExpr
-      : rule<create<ast::TypeidExpr>(
-                 kw<"typeid"> + lit<"("> +
-                 (assign<&ast::TypeidExpr::expr>(ref<Expression>)  //
-                  | assign<&ast::TypeidExpr::type>(ref<TypeId>)) +
-                 lit<")">)> {};
+  struct TypeidExpr : rule<create<ast::TypeidExpr>(
+                          kw<"typeid"> + lit<"("> +
+                          (assign<&ast::TypeidExpr::expr>(ref<Expression>)  //
+                           | assign<&ast::TypeidExpr::type>(ref<TypeId>)) +
+                          lit<")">)> {};
 
   struct FunctionalCast
       : rule<create<ast::FunctionalCastExpr>(
-                 assign<&ast::FunctionalCastExpr::type>(ref<TypeId>) +
-                 ((lit<"("> +
-                   option(some(append<&ast::FunctionalCastExpr::args>(
-                                   ref<Argument>),
-                               lit<",">)) +
-                   lit<")">)  //
-                  | (flag<&ast::FunctionalCastExpr::braced>(LBrace) +
-                     option(some(append<&ast::FunctionalCastExpr::args>(
-                                     ref<Argument>),
-                                 lit<",">) +
-                            option(lit<",">)) +
-                     RBrace)))> {};
+            assign<&ast::FunctionalCastExpr::type>(ref<TypeId>) +
+            ((lit<"("> +
+              option(some(append<&ast::FunctionalCastExpr::args>(ref<Argument>),
+                          lit<",">)) +
+              lit<")">)  //
+             |
+             (flag<&ast::FunctionalCastExpr::braced>(LBrace) +
+              option(some(append<&ast::FunctionalCastExpr::args>(ref<Argument>),
+                          lit<",">) +
+                     option(lit<",">)) +
+              RBrace)))> {};
 
   struct PseudoDestructorName
       : rule<option(assign<&ast::DestructorName::qualifier>(
                  ref<NestedNameSpecifier>)) +
-             option(assign<&ast::DestructorName::extraType>(
-                        ref<TheTypeName>) +
+             option(assign<&ast::DestructorName::extraType>(ref<TheTypeName>) +
                     lit<"::">) +
              lit<"~"> +
-             assign<&ast::DestructorName::target>(
-                 ref<TheTypeName> | ref<DecltypeSpecifier>)> {};
+             assign<&ast::DestructorName::target>(ref<TheTypeName> |
+                                                  ref<DecltypeSpecifier>)> {};
 
-  struct MemberName
-      : rule<(option(kw<"template">) + ref<IdExpression>)  //
-             | ref<PseudoDestructorName>> {};
+  struct MemberName : rule<(option(kw<"template">) + ref<IdExpression>)  //
+                           | ref<PseudoDestructorName>> {};
 
   struct PostfixExpression
-      : rule<(ref<PrimaryExpression> | ref<FunctionalCast> | ref<NamedCast> |
-              ref<TypeidExpr>) +
-             many(nest<ast::IndexExpr, &ast::IndexExpr::array>(
-                      LBracket +
-                      assign<&ast::IndexExpr::index>(
-                          ref<Expression> | ref<BracedInitList>) +
-                      RBracket)  //
-                  | nest<ast::CallExpr, &ast::CallExpr::callee>(
-                        lit<"("> +
-                        option(some(append<&ast::CallExpr::args>(
-                                        ref<Argument>),
-                                    lit<",">)) +
-                        lit<")">)  //
-                  | nest<ast::MemberExpr, &ast::MemberExpr::object>(
-                        flag<&ast::MemberExpr::arrow>(lit<"->">) +
-                        assign<&ast::MemberExpr::member>(ref<MemberName>))  //
-                  | nest<ast::MemberExpr, &ast::MemberExpr::object>(
-                        lit<"."> +
-                        assign<&ast::MemberExpr::member>(ref<MemberName>))  //
-                  | nest<ast::PostfixExpr, &ast::PostfixExpr::operand>(
-                        assign<&ast::PostfixExpr::op>(lit<"++"> |
-                                                      lit<"--">)))> {};
+      : rule<(
+            ref<PrimaryExpression> | ref<FunctionalCast> | ref<NamedCast> |
+            ref<TypeidExpr>)+many(nest<ast::IndexExpr,
+                                       &ast::IndexExpr::array>(
+                                      LBracket +
+                                      assign<&ast::IndexExpr::index>(
+                                          ref<Expression> |
+                                          ref<BracedInitList>) +
+                                      RBracket)  //
+                                  |
+                                  nest<ast::CallExpr, &ast::CallExpr::callee>(
+                                      lit<"("> +
+                                      option(some(append<&ast::CallExpr::args>(
+                                                      ref<Argument>),
+                                                  lit<",">)) +
+                                      lit<")">)  //
+                                  |
+                                  nest<ast::MemberExpr,
+                                       &ast::MemberExpr::object>(
+                                      flag<&ast::MemberExpr::arrow>(lit<"->">) +
+                                      assign<&ast::MemberExpr::member>(
+                                          ref<MemberName>))  //
+                                  | nest<ast::MemberExpr,
+                                         &ast::MemberExpr::object>(
+                                        lit<"."> +
+                                        assign<&ast::MemberExpr::member>(
+                                            ref<MemberName>))  //
+                                  | nest<ast::PostfixExpr,
+                                         &ast::PostfixExpr::operand>(
+                                        assign<&ast::PostfixExpr::op>(
+                                            lit<"++"> | lit<"--">)))> {};
 
-  static constexpr auto UnaryOp =
-      lit<"*"> | (lit<"&"> | kw<"bitand">) | lit<"+"> |
-      (lit<"~"> | kw<"compl">) | lit<"-"> | (lit<"!"> | kw<"not">);
+  static constexpr auto UnaryOp = lit<"*"> | (lit<"&"> | kw<"bitand">) |
+                                  lit<"+"> | (lit<"~"> | kw<"compl">) |
+                                  lit<"-"> | (lit<"!"> | kw<"not">);
 
   struct NewExpression
       : rule<create<ast::NewExpr>(
-                 option(flag<&ast::NewExpr::globalScope>(lit<"::">)) +
-                 kw<"new"> +
-                 option(lit<"("> +
-                        some(append<&ast::NewExpr::placement>(
-                                 ref<Argument>),
-                             lit<",">) +
-                        lit<")">) +
-                 (assign<&ast::NewExpr::type>(ref<NewTypeId>)  //
-                  | (lit<"("> + assign<&ast::NewExpr::type>(ref<TypeId>) +
-                     lit<")">)) +
-                 option(flag<&ast::NewExpr::hasInit>((lit<"("> +
-                         option(some(append<&ast::NewExpr::initArgs>(
-                                         ref<Argument>),
-                                     lit<",">)) +
-                         lit<")">)  //
-                        | (flag<&ast::NewExpr::braced>(LBrace) +
-                           option(some(append<&ast::NewExpr::initArgs>(
-                                           ref<Argument>),
-                                       lit<",">) +
-                                  option(lit<",">)) +
-                           RBrace))))> {};
+            option(flag<&ast::NewExpr::globalScope>(lit<"::">)) + kw<"new"> +
+            option(lit<"("> +
+                   some(append<&ast::NewExpr::placement>(ref<Argument>),
+                        lit<",">) +
+                   lit<")">) +
+            (assign<&ast::NewExpr::type>(ref<NewTypeId>)  //
+             |
+             (lit<"("> + assign<&ast::NewExpr::type>(ref<TypeId>) + lit<")">)) +
+            option(flag<&ast::NewExpr::hasInit>(
+                (lit<"("> +
+                 option(some(append<&ast::NewExpr::initArgs>(ref<Argument>),
+                             lit<",">)) +
+                 lit<")">)  //
+                | (flag<&ast::NewExpr::braced>(LBrace) +
+                   option(some(append<&ast::NewExpr::initArgs>(ref<Argument>),
+                               lit<",">) +
+                          option(lit<",">)) +
+                   RBrace))))> {};
 
   struct DeleteExpression
       : rule<create<ast::DeleteExpr>(
-                 option(flag<&ast::DeleteExpr::globalScope>(
-                     lit<"::">)) +
-                 kw<"delete"> +
-                 option(flag<&ast::DeleteExpr::isArray>(LBracket) +
-                        RBracket) +
-                 assign<&ast::DeleteExpr::operand>(ref<CastExpression>))> {};
+            option(flag<&ast::DeleteExpr::globalScope>(lit<"::">)) +
+            kw<"delete"> +
+            option(flag<&ast::DeleteExpr::isArray>(LBracket) + RBracket) +
+            assign<&ast::DeleteExpr::operand>(ref<CastExpression>))> {};
 
   struct NoExceptExpr
       : rule<create<ast::NoexceptExpr>(
-                 kw<"noexcept"> + lit<"("> +
-                 assign<&ast::NoexceptExpr::expr>(ref<Expression>) +
-                 lit<")">)> {};
+            kw<"noexcept"> + lit<"("> +
+            assign<&ast::NoexceptExpr::expr>(ref<Expression>) + lit<")">)> {};
 
   struct UnaryExpression
       : rule<create<ast::PrefixExpr>(
@@ -564,10 +558,10 @@ struct Cpp : cursiv::GrammarSpec {
              | create<ast::PrefixExpr>(
                    assign<&ast::PrefixExpr::op>(UnaryOp) +
                    assign<&ast::PrefixExpr::operand>(ref<CastExpression>))  //
-             | create<ast::SizeofTypeExpr>(
-                   kw<"sizeof"> + lit<"("> +
-                   assign<&ast::SizeofTypeExpr::type>(ref<TypeId>) +
-                   lit<")">)  //
+             |
+             create<ast::SizeofTypeExpr>(
+                 kw<"sizeof"> + lit<"("> +
+                 assign<&ast::SizeofTypeExpr::type>(ref<TypeId>) + lit<")">)  //
              | create<ast::SizeofPackExpr>(
                    kw<"sizeof"> + lit<"..."> + lit<"("> +
                    assign<&ast::SizeofPackExpr::name>(ref<ID>) + lit<")">)  //
@@ -577,8 +571,8 @@ struct Cpp : cursiv::GrammarSpec {
              | create<ast::AlignofExpr>(
                    kw<"alignof"> + lit<"("> +
                    assign<&ast::AlignofExpr::type>(ref<TypeId>) + lit<")">)  //
-             | ref<NoExceptExpr> | ref<NewExpression> |
-             ref<DeleteExpression> | ref<PostfixExpression>> {};
+             | ref<NoExceptExpr> | ref<NewExpression> | ref<DeleteExpression> |
+             ref<PostfixExpression>> {};
 
   struct CastExpression
       : rule<create<ast::CastExpr>(
@@ -594,10 +588,9 @@ struct Cpp : cursiv::GrammarSpec {
   // Reuse adjacent operator rules while keeping individual '>' tokens
   // available to close nested template arguments.
   struct ShiftOp : rule<ref<OpShl> | ref<OpShr>> {};
-  struct ShiftExpression
-      : infix<CastExpression, ast::BinaryExpr,
-              levels(left(OpPtrMem), left(OpMul), left(OpAdd),
-                     left(ref<ShiftOp>))> {};
+  struct ShiftExpression : infix<CastExpression, ast::BinaryExpr,
+                                 levels(left(OpPtrMem), left(OpMul),
+                                        left(OpAdd), left(ref<ShiftOp>))> {};
 
   static constexpr auto OpRel = lit<"<="> | lit<">="> | Lt | Gt;
   static constexpr auto OpEq = lit<"=="> | lit<"!="> | kw<"not_eq">;
@@ -607,21 +600,19 @@ struct Cpp : cursiv::GrammarSpec {
   static constexpr auto OpLogAnd = lit<"&&"> | kw<"and">;
   static constexpr auto OpLogOr = lit<"||"> | kw<"or">;
 
-  struct BinaryExpression
-      : infix<ShiftExpression, ast::BinaryExpr,
-              levels(left(OpRel),     //
-                     left(OpEq),      //
-                     left(OpBitAnd),  //
-                     left(OpBitXor),  //
-                     left(OpBitOr),   //
-                     left(OpLogAnd),  //
-                     left(OpLogOr))> {};
+  struct BinaryExpression : infix<ShiftExpression, ast::BinaryExpr,
+                                  levels(left(OpRel),     //
+                                         left(OpEq),      //
+                                         left(OpBitAnd),  //
+                                         left(OpBitXor),  //
+                                         left(OpBitOr),   //
+                                         left(OpLogAnd),  //
+                                         left(OpLogOr))> {};
 
   struct ConditionalExpression
       : rule<create<ast::CondExpr>(
                  assign<&ast::CondExpr::cond>(ref<BinaryExpression>) +
-                 lit<"?"> +
-                 assign<&ast::CondExpr::thenValue>(ref<Expression>) +
+                 lit<"?"> + assign<&ast::CondExpr::thenValue>(ref<Expression>) +
                  lit<":"> +
                  assign<&ast::CondExpr::elseValue>(
                      ref<AssignmentExpression>))  //
@@ -699,31 +690,29 @@ struct Cpp : cursiv::GrammarSpec {
                  assign<&ast::AssignExpr::target>(ref<BinaryExpression>) +
                  assign<&ast::AssignExpr::op>(AssignOp) +
                  assign<&ast::AssignExpr::value>(ref<InitializerClause>))  //
-             | create<ast::ThrowExpr>(
-                   kw<"throw"> +
-                   option(assign<&ast::ThrowExpr::value>(
-                       ref<AssignmentExpression>)))  //
+             | create<ast::ThrowExpr>(kw<"throw"> +
+                                      option(assign<&ast::ThrowExpr::value>(
+                                          ref<AssignmentExpression>)))  //
              | ref<ConditionalExpression>> {};
 
   struct Expression
-      : infix<AssignmentExpression, ast::BinaryExpr, left(lit<",">)> {
-  };
+      : infix<AssignmentExpression, ast::BinaryExpr, left(lit<",">)> {};
 
   struct ConstantExpression : rule<ref<ConditionalExpression>> {};
 
   struct PackExpansion
       : rule<create<ast::PackExpansionExpr>(
-            assign<&ast::PackExpansionExpr::pattern>(ref<InitializerClause>) + lit<"...">)> {};
+            assign<&ast::PackExpansionExpr::pattern>(ref<InitializerClause>) +
+            lit<"...">)> {};
   struct Argument : rule<ref<PackExpansion> | ref<InitializerClause>> {};
 
   struct BracedInitList
       : rule<create<ast::BracedInitList>(
-                 LBrace +
-                 option(some(append<&ast::BracedInitList::items>(
-                                 ref<Argument>),
-                             lit<",">) +
-                        option(lit<",">)) +
-                 RBrace)> {};
+            LBrace +
+            option(some(append<&ast::BracedInitList::items>(ref<Argument>),
+                        lit<",">) +
+                   option(lit<",">)) +
+            RBrace)> {};
 
   struct InitializerClause
       : rule<ref<AssignmentExpression> | ref<BracedInitList>> {};
@@ -754,14 +743,13 @@ struct Cpp : cursiv::GrammarSpec {
 
   struct ExceptionSpec
       : rule<create<ast::ExceptionSpec>(
-                 flag<&ast::ExceptionSpec::dynamic>(kw<"throw">) +
-                 lit<"("> +
-                 option(some(append<&ast::ExceptionSpec::types>(ref<ExpandedTypeId> | ref<TypeId>),
+                 flag<&ast::ExceptionSpec::dynamic>(kw<"throw">) + lit<"("> +
+                 option(some(append<&ast::ExceptionSpec::types>(
+                                 ref<ExpandedTypeId> | ref<TypeId>),
                              lit<",">)) +
                  lit<")">)  //
              | create<ast::ExceptionSpec>(
-                   flag<&ast::ExceptionSpec::isNoexcept>(
-                       kw<"noexcept">) +
+                   flag<&ast::ExceptionSpec::isNoexcept>(kw<"noexcept">) +
                    option(lit<"("> +
                           assign<&ast::ExceptionSpec::noexceptExpr>(
                               ref<ConstantExpression>) +
@@ -794,26 +782,27 @@ struct Cpp : cursiv::GrammarSpec {
                                              ref<UnnamedPackDeclarator> |
                                              ref<AbstractDeclarator>)) +
       option(lit<"="> + assign<&ast::Param::defaultValue>(Default));
-  struct Param : rule<create<ast::Param>(ParamBody<ref<InitializerClause>>)> {
-  };
+  struct Param : rule<create<ast::Param>(ParamBody<ref<InitializerClause>>)> {};
 
   static constexpr auto TypeIdBody =
       assign<&ast::TypeId::specifiers>(ref<DeclSpecifierSeq>) +
       option(assign<&ast::TypeId::declarator>(ref<AbstractDeclarator>));
   struct TypeId : rule<create<ast::TypeId>(TypeIdBody)> {};
-  struct ExpandedTypeId : rule<create<ast::TypeId>(
-      TypeIdBody + flag<&ast::TypeId::packExpansion>(lit<"...">))> {};
+  struct ExpandedTypeId
+      : rule<create<ast::TypeId>(
+            TypeIdBody + flag<&ast::TypeId::packExpansion>(lit<"...">))> {};
 
   // A new-type-id cannot consume constructor parentheses as a function
   // declarator: those parentheses are the new-initializer.
   struct NewDeclarator
       : rule<create<ast::Declarator>(
-          (some(append<&ast::Declarator::pointers>(ref<PointerOperator>)) +
-           many(append<&ast::Declarator::suffixes>(ref<ArraySuffix>))) |
-          some(append<&ast::Declarator::suffixes>(ref<ArraySuffix>)))> {};
-  struct NewTypeId : rule<create<ast::TypeId>(
-      assign<&ast::TypeId::specifiers>(ref<DeclSpecifierSeq>) +
-      option(assign<&ast::TypeId::declarator>(ref<NewDeclarator>)))> {};
+            (some(append<&ast::Declarator::pointers>(ref<PointerOperator>)) +
+             many(append<&ast::Declarator::suffixes>(ref<ArraySuffix>))) |
+            some(append<&ast::Declarator::suffixes>(ref<ArraySuffix>)))> {};
+  struct NewTypeId
+      : rule<create<ast::TypeId>(
+            assign<&ast::TypeId::specifiers>(ref<DeclSpecifierSeq>) +
+            option(assign<&ast::TypeId::declarator>(ref<NewDeclarator>)))> {};
 
   static constexpr auto AbstractTail =
       (lit<"("> + assign<&ast::Declarator::nested>(ref<AbstractDeclarator>) +
@@ -823,17 +812,16 @@ struct Cpp : cursiv::GrammarSpec {
 
   struct AbstractDeclarator
       : rule<option(flag<&ast::Declarator::pack>(lit<"...">)) +
-             ((some(append<&ast::Declarator::pointers>(
-                        ref<PointerOperator>)) +
+             ((some(append<&ast::Declarator::pointers>(ref<PointerOperator>)) +
                option(AbstractTail))  //
               | AbstractTail) +
              option(lit<"->"> + assign<&ast::Declarator::trailingReturnType>(
-                                     ref<TypeId>))> {};
+                                    ref<TypeId>))> {};
 
   struct UnnamedPackDeclarator
       : rule<create<ast::Declarator>(
-          many(append<&ast::Declarator::pointers>(ref<PointerOperator>)) +
-          flag<&ast::Declarator::pack>(lit<"...">))> {};
+            many(append<&ast::Declarator::pointers>(ref<PointerOperator>)) +
+            flag<&ast::Declarator::pack>(lit<"...">))> {};
 
   // A member function's own declarator: whether the pure-specifier `= 0` is
   // allowed is checked structurally here instead of by walking the tree
@@ -875,11 +863,10 @@ struct Cpp : cursiv::GrammarSpec {
   // -- Type specifiers --------------------------------------------------
 
   // A name followed by `::` always opens a nested-name-specifier.
-  struct NamedTypeSpec
-      : rule<create<ast::NamedType>(
-                 assign<&ast::NamedType::name>(Qualified<TheTypeName> |
-                                               QualifiedTemplateId) +
-                 !lit<"::">)> {};
+  struct NamedTypeSpec : rule<create<ast::NamedType>(
+                             assign<&ast::NamedType::name>(
+                                 Qualified<TheTypeName> | QualifiedTemplateId) +
+                             !lit<"::">)> {};
 
   struct ElaboratedTypeSpecifier
       : rule<create<ast::ElaboratedType>(
@@ -895,21 +882,20 @@ struct Cpp : cursiv::GrammarSpec {
 
   struct TypeNameSpecifier
       : rule<create<ast::TypenameType>(
-                 kw<"typename"> +
-                 assign<&ast::TypenameType::name>(create<ast::QualifiedName>(
-                     assign<&ast::QualifiedName::qualifier>(
-                         ref<NestedNameSpecifier>) +
-                     assign<&ast::QualifiedName::id>(
-                         ref<PlainIdent> |
-                         (option(kw<"template">) +
-                          ref<SimpleTemplateId>)))))> {};
+            kw<"typename"> +
+            assign<&ast::TypenameType::name>(create<ast::QualifiedName>(
+                assign<&ast::QualifiedName::qualifier>(
+                    ref<NestedNameSpecifier>) +
+                assign<&ast::QualifiedName::id>(
+                    ref<PlainIdent> |
+                    (option(kw<"template">) + ref<SimpleTemplateId>)))))> {};
 
   struct DecltypeSpecifier
       : rule<create<ast::DecltypeType>(
-                 kw<"decltype"> + lit<"("> +
-                 (flag<&ast::DecltypeType::isAuto>(kw<"auto">)  //
-                  | assign<&ast::DecltypeType::expr>(ref<Expression>)) +
-                 lit<")">)> {};
+            kw<"decltype"> + lit<"("> +
+            (flag<&ast::DecltypeType::isAuto>(kw<"auto">)  //
+             | assign<&ast::DecltypeType::expr>(ref<Expression>)) +
+            lit<")">)> {};
 
   struct BuiltinTypeSpecifier
       : rule<some(append<&ast::BuiltinType::keywords>(BuiltinTypeWord))> {};
@@ -917,9 +903,9 @@ struct Cpp : cursiv::GrammarSpec {
   static constexpr auto DeclQualifier =
       append<&ast::Specifiers::qualifiers>(Qualifier);
   static constexpr auto TypeSpecifier =
-      ref<BuiltinTypeSpecifier> | ref<ClassSpecifier> |
-      ref<EnumSpecifier> | ref<ElaboratedTypeSpecifier> |
-      ref<TypeNameSpecifier> | ref<DecltypeSpecifier> | ref<NamedTypeSpec>;
+      ref<BuiltinTypeSpecifier> | ref<ClassSpecifier> | ref<EnumSpecifier> |
+      ref<ElaboratedTypeSpecifier> | ref<TypeNameSpecifier> |
+      ref<DecltypeSpecifier> | ref<NamedTypeSpec>;
 
   // Pin the node type explicitly; attributes follow the complete sequence.
   struct DeclSpecifierSeq
@@ -965,8 +951,7 @@ struct Cpp : cursiv::GrammarSpec {
 
   struct AccessLabel
       : rule<create<ast::AccessLabel>(
-                 assign<&ast::AccessLabel::keyword>(AccessSpecKw) +
-                 lit<":">)> {};
+            assign<&ast::AccessLabel::keyword>(AccessSpecKw) + lit<":">)> {};
 
   // Tried first: a function-shaped declarator followed by `= 0` reads as
   // pure, ordered choice's answer for the fork against the general branch's
@@ -995,12 +980,11 @@ struct Cpp : cursiv::GrammarSpec {
 
   struct StaticAssertDecl
       : rule<create<ast::StaticAssertDecl>(
-                 kw<"static_assert"> + lit<"("> +
-                 assign<&ast::StaticAssertDecl::cond>(
-                     ref<ConstantExpression>) +
-                 option(lit<","> + assign<&ast::StaticAssertDecl::message>(
-                                       ref<STRING_LIT>)) +
-                 lit<")"> + lit<";">)> {};
+            kw<"static_assert"> + lit<"("> +
+            assign<&ast::StaticAssertDecl::cond>(ref<ConstantExpression>) +
+            option(lit<","> +
+                   assign<&ast::StaticAssertDecl::message>(ref<STRING_LIT>)) +
+            lit<")"> + lit<";">)> {};
 
   struct AliasDeclaration
       : rule<create<ast::AliasDecl>(
@@ -1010,14 +994,12 @@ struct Cpp : cursiv::GrammarSpec {
 
   struct UsingDecl
       : rule<create<ast::UsingDecl>(
-                 kw<"using"> +
-                 ((option(flag<&ast::UsingDecl::typenameKw>(
-                       kw<"typename">)) +
-                   assign<&ast::UsingDecl::name>(
-                       Qualified<UnqualifiedId>))  //
-                  | (lit<"::"> +
-                     assign<&ast::UsingDecl::name>(ref<UnqualifiedId>))) +
-                 lit<";">)> {};
+            kw<"using"> +
+            ((option(flag<&ast::UsingDecl::typenameKw>(kw<"typename">)) +
+              assign<&ast::UsingDecl::name>(Qualified<UnqualifiedId>))  //
+             |
+             (lit<"::"> + assign<&ast::UsingDecl::name>(ref<UnqualifiedId>))) +
+            lit<";">)> {};
 
   struct EmptyDecl : rule<create<ast::EmptyDecl>(lit<";">)> {};
 
@@ -1032,9 +1014,8 @@ struct Cpp : cursiv::GrammarSpec {
             lit<";">)> {};
 
   struct MemberDeclaration
-      : rule<ref<StaticAssertDecl> | ref<TemplateDecl> |
-             ref<AliasDeclaration> | ref<UsingDecl> |
-             ref<EmptyDecl> | ref<FunctionDefinition> |
+      : rule<ref<StaticAssertDecl> | ref<TemplateDecl> | ref<AliasDeclaration> |
+             ref<UsingDecl> | ref<EmptyDecl> | ref<FunctionDefinition> |
              ref<PlainMemberDecl>> {};
 
   // -- Enums --------------------------------------------------------
@@ -1111,8 +1092,7 @@ struct Cpp : cursiv::GrammarSpec {
                  assign<&ast::SwitchStmt::cond>(ref<Condition>) + lit<")"> +
                  assign<&ast::SwitchStmt::body>(ref<Statement>)))> {};
 
-  struct SelectionStatement
-      : rule<ref<IfStatement> | ref<SwitchStatement>> {};
+  struct SelectionStatement : rule<ref<IfStatement> | ref<SwitchStatement>> {};
 
   struct WhileStatement
       : rule<Attrs<&ast::Item::attributes> +
@@ -1136,8 +1116,8 @@ struct Cpp : cursiv::GrammarSpec {
             some(append<&ast::Declaration::declarators>(ref<InitDeclarator>),
                  lit<",">) +
             lit<";">)> {};
-  struct ForInitStatement
-      : rule<ref<ForInitDecl> | ref<ExpressionStatement>> {};
+  struct ForInitStatement : rule<ref<ForInitDecl> | ref<ExpressionStatement>> {
+  };
 
   struct ForStatement
       : rule<Attrs<&ast::Item::attributes> +
@@ -1162,9 +1142,9 @@ struct Cpp : cursiv::GrammarSpec {
                  lit<")"> +
                  assign<&ast::ForRangeStmt::body>(ref<Statement>)))> {};
 
-  struct IterationStatement
-      : rule<ref<WhileStatement> | ref<DoStatement> | ref<ForStatement> |
-             ref<ForRangeStatement>> {};
+  struct IterationStatement : rule<ref<WhileStatement> | ref<DoStatement> |
+                                   ref<ForStatement> | ref<ForRangeStatement>> {
+  };
 
   struct JumpStatement
       : rule<Attrs<&ast::Item::attributes> +
@@ -1195,13 +1175,11 @@ struct Cpp : cursiv::GrammarSpec {
   struct MemInit
       : rule<assign<&ast::MemInit::target>(BaseTypeExpr) +
              ((lit<"("> +
-               option(some(append<&ast::MemInit::args>(
-                               ref<Argument>),
+               option(some(append<&ast::MemInit::args>(ref<Argument>),
                            lit<",">)) +
                lit<")">)  //
               | (flag<&ast::MemInit::braced>(LBrace) +
-                 option(some(append<&ast::MemInit::args>(
-                                 ref<Argument>),
+                 option(some(append<&ast::MemInit::args>(ref<Argument>),
                              lit<",">) +
                         option(lit<",">)) +
                  RBrace)) +
@@ -1237,15 +1215,14 @@ struct Cpp : cursiv::GrammarSpec {
 
   struct InitDeclarator
       : rule<assign<&ast::InitDeclarator::declarator>(ref<Declarator>) +
-             option((lit<"("> +
-                     some(append<&ast::InitDeclarator::directInit>(
-                              ref<Argument>),
-                          lit<",">) +
-                     lit<")">)  //
-                    | (lit<"="> + assign<&ast::InitDeclarator::init>(
-                                       ref<InitializerClause>))  //
-                    | assign<&ast::InitDeclarator::init>(
-                          ref<BracedInitList>))> {};
+             option(
+                 (lit<"("> +
+                  some(append<&ast::InitDeclarator::directInit>(ref<Argument>),
+                       lit<",">) +
+                  lit<")">)  //
+                 | (lit<"="> + assign<&ast::InitDeclarator::init>(
+                                   ref<InitializerClause>))  //
+                 | assign<&ast::InitDeclarator::init>(ref<BracedInitList>))> {};
 
   // `int;` alone with no declarator IS accepted (an empty declarator list
   // is legal); a declarator with no specifiers at all is not -- that
@@ -1261,18 +1238,16 @@ struct Cpp : cursiv::GrammarSpec {
             lit<";">)> {};
 
   struct AsmDecl
-      : rule<create<ast::AsmDecl>(
-                 kw<"asm"> + lit<"("> +
-                 assign<&ast::AsmDecl::code>(ref<STRING_LIT>) + lit<")"> +
-                 lit<";">)> {};
+      : rule<create<ast::AsmDecl>(kw<"asm"> + lit<"("> +
+                                  assign<&ast::AsmDecl::code>(ref<STRING_LIT>) +
+                                  lit<")"> + lit<";">)> {};
 
   struct NamespaceAliasDecl
       : rule<create<ast::NamespaceAliasDecl>(
-                 kw<"namespace"> +
-                 assign<&ast::NamespaceAliasDecl::name>(ref<ID>) + lit<"="> +
-                 assign<&ast::NamespaceAliasDecl::target>(
-                     Qualified<NamespaceName>) +
-                 lit<";">)> {};
+            kw<"namespace"> + assign<&ast::NamespaceAliasDecl::name>(ref<ID>) +
+            lit<"="> +
+            assign<&ast::NamespaceAliasDecl::target>(Qualified<NamespaceName>) +
+            lit<";">)> {};
 
   struct UsingDirective
       : rule<create<ast::UsingDirective>(
@@ -1282,9 +1257,8 @@ struct Cpp : cursiv::GrammarSpec {
             lit<";">)> {};
 
   struct BlockDeclaration
-      : rule<ref<SimpleDeclaration> | ref<AsmDecl> |
-             ref<NamespaceAliasDecl> | ref<UsingDecl> |
-             ref<UsingDirective> | ref<StaticAssertDecl> |
+      : rule<ref<SimpleDeclaration> | ref<AsmDecl> | ref<NamespaceAliasDecl> |
+             ref<UsingDecl> | ref<UsingDirective> | ref<StaticAssertDecl> |
              ref<AliasDeclaration> | ref<OpaqueEnumDecl>> {};
 
   struct AttributeDecl
@@ -1293,23 +1267,19 @@ struct Cpp : cursiv::GrammarSpec {
 
   struct LinkageSpec
       : rule<create<ast::LinkageSpec>(
-                 kw<"extern"> +
-                 assign<&ast::LinkageSpec::lang>(ref<STRING_LIT>) +
-                 ((LBrace +
-                   many(append<&ast::LinkageSpec::items>(ref<Declaration>)) +
-                   RBrace)  //
-                  | append<&ast::LinkageSpec::items>(
-                        ref<Declaration>)))> {};
+            kw<"extern"> + assign<&ast::LinkageSpec::lang>(ref<STRING_LIT>) +
+            ((LBrace +
+              many(append<&ast::LinkageSpec::items>(ref<Declaration>)) +
+              RBrace)  //
+             | append<&ast::LinkageSpec::items>(ref<Declaration>)))> {};
 
   struct NamespaceDecl
       : rule<create<ast::NamespaceDecl>(
-                 option(flag<&ast::NamespaceDecl::isInline>(
-                     kw<"inline">)) +
-                 kw<"namespace"> +
-                 option(assign<&ast::NamespaceDecl::name>(ref<ID>)) +
-                 LBrace +
-                 many(append<&ast::NamespaceDecl::items>(ref<Declaration>)) +
-                 RBrace)> {};
+            option(flag<&ast::NamespaceDecl::isInline>(kw<"inline">)) +
+            kw<"namespace"> +
+            option(assign<&ast::NamespaceDecl::name>(ref<ID>)) + LBrace +
+            many(append<&ast::NamespaceDecl::items>(ref<Declaration>)) +
+            RBrace)> {};
 
   struct FunctionDefinition
       : rule<Attrs<&ast::FunctionDef::attributes> +
@@ -1340,64 +1310,55 @@ struct Cpp : cursiv::GrammarSpec {
 
   // `>` closes the parameter list, so a default has none.
   struct ValueTemplateParam
-      : rule<create<ast::Param>(
-            ParamBody<ref<TemplateConditionalExpression> |
-                      ref<BracedInitList>>)> {};
+      : rule<create<ast::Param>(ParamBody<ref<TemplateConditionalExpression> |
+                                          ref<BracedInitList>>)> {};
 
   struct ParamTemplateParam
-      : rule<assign<&ast::ParamTemplateParam::param>(
-            ref<ValueTemplateParam>)> {};
+      : rule<assign<&ast::ParamTemplateParam::param>(ref<ValueTemplateParam>)> {
+  };
 
   struct TypeTemplateParam
       : rule<create<ast::TypeTemplateParam>(
-                 ((kw<"template"> + Lt +
-                   some(append<&ast::TypeTemplateParam::templateParams>(
-                            ref<TemplateParameter>),
-                        lit<",">) +
-                   Gt + (kw<"class"> | kw<"typename">))  //
-                  | (kw<"class"> | kw<"typename">)) +
-                 option(flag<&ast::TypeTemplateParam::pack>(
-                     lit<"...">)) +
-                 option(assign<&ast::TypeTemplateParam::name>(ref<ID>)) +
-                 option(lit<"="> +
-                        assign<&ast::TypeTemplateParam::defaultType>(
-                            ref<TypeId>)))> {};
+            ((kw<"template"> + Lt +
+              some(append<&ast::TypeTemplateParam::templateParams>(
+                       ref<TemplateParameter>),
+                   lit<",">) +
+              Gt + (kw<"class"> | kw<"typename">))  //
+             | (kw<"class"> | kw<"typename">)) +
+            option(flag<&ast::TypeTemplateParam::pack>(lit<"...">)) +
+            option(assign<&ast::TypeTemplateParam::name>(ref<ID>)) +
+            option(lit<"="> + assign<&ast::TypeTemplateParam::defaultType>(
+                                  ref<TypeId>)))> {};
 
   struct TemplateParameter
       : rule<ref<TypeTemplateParam> | ref<ParamTemplateParam>> {};
 
   struct TemplateDecl
       : rule<create<ast::TemplateDecl>(
-                 kw<"template"> + Lt +
-                 some(append<&ast::TemplateDecl::params>(
-                          ref<TemplateParameter>),
-                      lit<",">) +
-                 Gt + assign<&ast::TemplateDecl::body>(ref<Declaration>))> {};
+            kw<"template"> + Lt +
+            some(append<&ast::TemplateDecl::params>(ref<TemplateParameter>),
+                 lit<",">) +
+            Gt + assign<&ast::TemplateDecl::body>(ref<Declaration>))> {};
 
   struct ExplicitInstantiation
       : rule<create<ast::ExplicitInstantiation>(
-                 option(flag<&ast::ExplicitInstantiation::isExtern>(
-                     kw<"extern">)) +
-                 kw<"template"> +
-                 assign<&ast::ExplicitInstantiation::decl>(
-                     ref<Declaration>))> {};
+            option(flag<&ast::ExplicitInstantiation::isExtern>(kw<"extern">)) +
+            kw<"template"> +
+            assign<&ast::ExplicitInstantiation::decl>(ref<Declaration>))> {};
 
   struct ExplicitSpecialization
       : rule<create<ast::ExplicitSpecialization>(
-                 kw<"template"> + Lt + Gt +
-                 assign<&ast::ExplicitSpecialization::decl>(
-                     ref<Declaration>))> {};
+            kw<"template"> + Lt + Gt +
+            assign<&ast::ExplicitSpecialization::decl>(ref<Declaration>))> {};
 
   struct Declaration
       : rule<ref<BlockDeclaration> | ref<FunctionDefinition> |
              ref<TemplateDecl> | ref<ExplicitInstantiation> |
              ref<ExplicitSpecialization> | ref<LinkageSpec> |
-             ref<NamespaceDecl> | ref<EmptyDecl> |
-             ref<AttributeDecl>> {};
+             ref<NamespaceDecl> | ref<EmptyDecl> | ref<AttributeDecl>> {};
 
   struct TranslationUnit
-      : rule<many(append<&ast::TranslationUnit::items>(ref<Declaration>))> {
-  };
+      : rule<many(append<&ast::TranslationUnit::items>(ref<Declaration>))> {};
 
   using entry = TranslationUnit;
   static constexpr auto word_boundary = uc::XID_Continue | LegacyID;

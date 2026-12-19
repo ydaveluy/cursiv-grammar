@@ -9,7 +9,8 @@ namespace tcpheader {
 class TcpheaderValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkHeader(const ast::SegmentHeader&, cursiv::ValidationAcceptor&) const;
+  void checkHeader(const ast::SegmentHeader&,
+                   cursiv::ValidationAcceptor&) const;
 };
 
 struct TcpheaderCoreServices;

@@ -9,7 +9,8 @@ namespace propcalc {
 class PropcalcValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkVariable(const ast::VariableRef&, cursiv::ValidationAcceptor&) const;
+  void checkVariable(const ast::VariableRef&,
+                     cursiv::ValidationAcceptor&) const;
 };
 
 struct PropcalcCoreServices;

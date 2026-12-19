@@ -9,7 +9,7 @@
 namespace pike {
 
 struct PikeSharedServices : PikeSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct PikeServices final
     : cursiv::LspServicesFor<PikeCoreServices, PikeSharedServices> {

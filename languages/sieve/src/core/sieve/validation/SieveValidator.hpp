@@ -6,16 +6,16 @@
 
 namespace sieve {
 class SieveValidator final : public cursiv::DefaultCoreService {
-public:
+ public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkNumber(const ast::Number &, cursiv::ValidationAcceptor &) const;
-  void checkString(const ast::String &, cursiv::ValidationAcceptor &) const;
-  void checkStringList(const ast::StringList &,
-                       cursiv::ValidationAcceptor &) const;
-  void checkTest(const ast::Test &, cursiv::ValidationAcceptor &) const;
-  void checkCommand(const ast::Command &, cursiv::ValidationAcceptor &) const;
-  void checkScript(const ast::Script &, cursiv::ValidationAcceptor &) const;
+  void checkNumber(const ast::Number&, cursiv::ValidationAcceptor&) const;
+  void checkString(const ast::String&, cursiv::ValidationAcceptor&) const;
+  void checkStringList(const ast::StringList&,
+                       cursiv::ValidationAcceptor&) const;
+  void checkTest(const ast::Test&, cursiv::ValidationAcceptor&) const;
+  void checkCommand(const ast::Command&, cursiv::ValidationAcceptor&) const;
+  void checkScript(const ast::Script&, cursiv::ValidationAcceptor&) const;
 };
 struct SieveCoreServices;
-void register_validation_checks(SieveCoreServices &services);
-} // namespace sieve
+void register_validation_checks(SieveCoreServices& services);
+}  // namespace sieve

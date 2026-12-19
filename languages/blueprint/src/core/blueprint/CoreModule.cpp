@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "blueprint/CoreServices.hpp"
-#include "blueprint/validation/BlueprintValidator.hpp"
 #include "blueprint/generated/Blueprint/Module.hpp"
+#include "blueprint/validation/BlueprintValidator.hpp"
 
 namespace blueprint {
 

@@ -7,13 +7,13 @@
 namespace evmbytecode {
 
 class EvmBytecodeValidator final : public cursiv::DefaultCoreService {
-public:
+ public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkPush(const ast::Push &, cursiv::ValidationAcceptor &) const;
-  void checkInstruction(const ast::Instr &, cursiv::ValidationAcceptor &) const;
+  void checkPush(const ast::Push&, cursiv::ValidationAcceptor&) const;
+  void checkInstruction(const ast::Instr&, cursiv::ValidationAcceptor&) const;
 };
 
 struct EvmBytecodeCoreServices;
-void register_validation_checks(EvmBytecodeCoreServices &services);
+void register_validation_checks(EvmBytecodeCoreServices& services);
 
-} // namespace evmbytecode
+}  // namespace evmbytecode

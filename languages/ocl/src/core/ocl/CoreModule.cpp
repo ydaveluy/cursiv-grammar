@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "ocl/CoreServices.hpp"
-#include "ocl/validation/OclValidator.hpp"
 #include "ocl/generated/Ocl/Module.hpp"
+#include "ocl/validation/OclValidator.hpp"
 
 namespace ocl {
 

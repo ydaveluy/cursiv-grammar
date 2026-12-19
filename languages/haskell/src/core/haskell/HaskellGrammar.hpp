@@ -41,9 +41,9 @@ struct Haskell : cursiv::GrammarSpec {
   // A line with nothing but whitespace and comments does not end a logical
   // line: folded into NEWLINE, as python's port does. The indentation is read
   // where NEWLINE ends, so a comment line at any column decides nothing.
-  static constexpr auto blank_line = many(horizontalWhite) +
-                                     many(block_comment + many(horizontalWhite)) +
-                                     option(comment_body) + newline;
+  static constexpr auto blank_line =
+      many(horizontalWhite) + many(block_comment + many(horizontalWhite)) +
+      option(comment_body) + newline;
   struct NEWLINE : terminal<newline + many(blank_line)> {};
   struct SL_COMMENT : terminal<comment_body> {};
   struct ML_COMMENT : terminal<block_comment> {};
@@ -160,39 +160,36 @@ struct Haskell : cursiv::GrammarSpec {
                    binExponent))> {};
 
   static constexpr auto charEscapeBody =
-      cr<R"(abfnrtv\\"')"> |
-      (lit<"x"> + some(cr<"0-9a-fA-F">)) |
+      cr<R"(abfnrtv\\"')"> | (lit<"x"> + some(cr<"0-9a-fA-F">)) |
       (lit<"o"> + some(cr<"0-7">)) | some(d) |
       (lit<"^"> + (cr<"A-Z@_"> | lit<"["> | lit<"\\"> | lit<"]"> | lit<"^">)) |
       lit<"NUL"> | lit<"SOH"> | lit<"STX"> | lit<"ETX"> | lit<"EOT"> |
-      lit<"ENQ"> | lit<"ACK"> | lit<"BEL"> | lit<"BS"> | lit<"HT"> |
-      lit<"LF"> | lit<"VT"> | lit<"FF"> | lit<"CR"> | lit<"SO"> |
-      lit<"SI"> | lit<"DLE"> | lit<"DC1"> | lit<"DC2"> | lit<"DC3"> |
-      lit<"DC4"> | lit<"NAK"> | lit<"SYN"> | lit<"ETB"> | lit<"CAN"> |
-      lit<"EM"> | lit<"SUB"> | lit<"ESC"> | lit<"FS"> | lit<"GS"> |
-      lit<"RS"> | lit<"US"> | lit<"SP"> | lit<"DEL">;
+      lit<"ENQ"> | lit<"ACK"> | lit<"BEL"> | lit<"BS"> | lit<"HT"> | lit<"LF"> |
+      lit<"VT"> | lit<"FF"> | lit<"CR"> | lit<"SO"> | lit<"SI"> | lit<"DLE"> |
+      lit<"DC1"> | lit<"DC2"> | lit<"DC3"> | lit<"DC4"> | lit<"NAK"> |
+      lit<"SYN"> | lit<"ETB"> | lit<"CAN"> | lit<"EM"> | lit<"SUB"> |
+      lit<"ESC"> | lit<"FS"> | lit<"GS"> | lit<"RS"> | lit<"US"> | lit<"SP"> |
+      lit<"DEL">;
   static constexpr auto charEscape = lit<"\\"> + charEscapeBody;
   // Literal whitespace is restricted to an ordinary space. A string gap
   // consumes both backslashes and one or more white characters as one token.
   static constexpr auto literalChar =
       (!horizontalWhite + cr<R"(^\x00-\x1f\x7f-\x9f\\)">) | lit<" ">;
   struct CHAR_TOK
-      : terminal<lit<"'"> + (charEscape | (!lit<"'"> + literalChar)) + lit<"'">> {};
-  struct STRING_TOK
-      : terminal<lit<"\""> +
-                 many(charEscape | (lit<"\\"> + lit<"&">) |
-                      (lit<"\\"> + some(whitechar) + lit<"\\">) |
-                      (!lit<"\""> + literalChar)) + lit<"\"">> {};
+      : terminal<lit<"'"> + (charEscape | (!lit<"'"> + literalChar)) +
+                 lit<"'">> {};
+  struct STRING_TOK : terminal<lit<"\""> +
+                               many(charEscape | (lit<"\\"> + lit<"&">) |
+                                    (lit<"\\"> + some(whitechar) + lit<"\\">) |
+                                    (!lit<"\""> + literalChar)) +
+                               lit<"\"">> {};
 
   struct IntLit : rule<create<ast::IntLit>(assign<&ast::IntLit::text>(
-                          ref<HEX_TOK> | ref<OCTAL_TOK> | ref<BINARY_TOK> |
-                          ref<DECIMAL_TOK>))> {};
+                      ref<HEX_TOK> | ref<OCTAL_TOK> | ref<BINARY_TOK> |
+                      ref<DECIMAL_TOK>))> {};
   struct FloatLit : rule<assign<&ast::FloatLit::text>(ref<FLOAT_TOK>)> {};
-  struct CharLit
-      : rule<assign<&ast::CharLit::text>(ref<CHAR_TOK>)> {
-  };
-  struct StringLit : rule<assign<&ast::StringLit::text>(ref<STRING_TOK>)> {
-  };
+  struct CharLit : rule<assign<&ast::CharLit::text>(ref<CHAR_TOK>)> {};
+  struct StringLit : rule<assign<&ast::StringLit::text>(ref<STRING_TOK>)> {};
 
   // A pragma body from right after its keyword through `#-}`, for the
   // pragmas this port accepts but does not model further.
@@ -220,26 +217,33 @@ struct Haskell : cursiv::GrammarSpec {
   struct TypeEqn;
 
   template <auto Member, auto Item>
-  static constexpr auto bracedItems = many(ref<NEWLINE>) + lit<"{"> + many(lit<";">) +
-      many(append<Member>(Item) + some(lit<";">)) + option(append<Member>(Item)) + lit<"}">;
+  static constexpr auto bracedItems =
+      many(ref<NEWLINE>) + lit<"{"> + many(lit<";">) +
+      many(append<Member>(Item) + some(lit<";">)) +
+      option(append<Member>(Item)) + lit<"}">;
   template <auto Member, auto Item>
-  static constexpr auto inlineItems = append<Member>(Item) + many(lit<";"> + append<Member>(Item));
+  static constexpr auto inlineItems =
+      append<Member>(Item) + many(lit<";"> + append<Member>(Item));
   template <auto Member, auto Item>
-  static constexpr auto layoutItems = some(append<Member>(Item) + many(lit<";">) + many(ref<NEWLINE>));
+  static constexpr auto layoutItems =
+      some(append<Member>(Item) + many(lit<";">) + many(ref<NEWLINE>));
   struct IndentPadding : terminal<some(cr<R"( \t)">)> {};
   template <auto Body>
-  static constexpr auto indented = some(ref<NEWLINE>) + indent + Body +
-      dedent + option(ref<IndentPadding>);
+  static constexpr auto indented =
+      some(ref<NEWLINE>) + indent + Body + dedent + option(ref<IndentPadding>);
   template <auto Member, auto Item>
-  static constexpr auto genericBlock = bracedItems<Member, Item> |
-      indented<layoutItems<Member, Item>> | inlineItems<Member, Item>;
+  static constexpr auto genericBlock =
+      bracedItems<Member, Item> | indented<layoutItems<Member, Item>> |
+      inlineItems<Member, Item>;
   template <auto BodyPtr>
   static constexpr auto declBlock = genericBlock<BodyPtr, ref<Decl_>>;
   template <auto BodyPtr>
   static constexpr auto whereDecls =
-      kw<"where"> + (declBlock<BodyPtr> | &(some(ref<NEWLINE>) + !indent) | eof);
+      kw<"where"> +
+      (declBlock<BodyPtr> | &(some(ref<NEWLINE>) + !indent) | eof);
   template <auto BodyPtr>
-  static constexpr auto stmtBlock = bracedItems<BodyPtr, ref<DoStmt_>> |
+  static constexpr auto stmtBlock =
+      bracedItems<BodyPtr, ref<DoStmt_>> |
       indented<layoutItems<BodyPtr, ref<DoStmt_>>> |
       (inlineItems<BodyPtr, ref<DoStmt_>> +
        option(indented<layoutItems<BodyPtr, ref<DoStmt_>>>));
@@ -279,8 +283,7 @@ struct Haskell : cursiv::GrammarSpec {
   // =====
   // Types, patterns and kinds all reuse this same grammar.
 
-  struct TyVarExpr
-      : rule<assign<&ast::TyVar::name>(ref<VarIdTerm>)> {};
+  struct TyVarExpr : rule<assign<&ast::TyVar::name>(ref<VarIdTerm>)> {};
   struct TyConExpr : rule<create<ast::TyCon>(
                          option(assign<&ast::TyCon::qualifier>(ref<QUAL_TOK>)) +
                          assign<&ast::TyCon::name>(ref<CONID_TOK>))> {};
@@ -291,11 +294,11 @@ struct Haskell : cursiv::GrammarSpec {
             lit<"`">)> {};
 
   struct TyBndr
-      : rule<create<ast::TyBndr>(assign<&ast::TyBndr::name>(ref<VarIdTerm>)) //
+      : rule<create<ast::TyBndr>(assign<&ast::TyBndr::name>(ref<VarIdTerm>))  //
              |
              create<ast::TyBndr>(
                  lit<"("> + assign<&ast::TyBndr::name>(ref<VarIdTerm>) +
-                 DCOLON + assign<&ast::TyBndr::kind>(ref<Type_>) + lit<")">) //
+                 DCOLON + assign<&ast::TyBndr::kind>(ref<Type_>) + lit<")">)  //
              | create<ast::TyBndr>(
                    lit<"{"> + assign<&ast::TyBndr::name>(ref<VarIdTerm>) +
                    option(DCOLON + assign<&ast::TyBndr::kind>(ref<Type_>)) +
@@ -307,28 +310,28 @@ struct Haskell : cursiv::GrammarSpec {
 
   struct AType
       : rule<create<ast::TyBang>(assign<&ast::TyBang::marker>(TILDE) +
-                                 assign<&ast::TyBang::type>(ref<AType>)) //
+                                 assign<&ast::TyBang::type>(ref<AType>))  //
              | create<ast::TyBang>(assign<&ast::TyBang::marker>(lit<"!">) +
-                                   assign<&ast::TyBang::type>(ref<AType>)) //
-             | create<ast::TyWildcard>(lit<"_">)                           //
+                                   assign<&ast::TyBang::type>(ref<AType>))  //
+             | create<ast::TyWildcard>(lit<"_">)                            //
              | create<ast::TyLit>(assign<&ast::TyLit::text>(
                    ref<HEX_TOK> | ref<OCTAL_TOK> | ref<BINARY_TOK> |
-                   ref<DECIMAL_TOK> | ref<STRING_TOK>)) //
+                   ref<DECIMAL_TOK> | ref<STRING_TOK>))  //
              | create<ast::TyList>(lit<"["> +
                                    assign<&ast::TyList::item>(ref<Type_>) +
-                                   lit<"]">)                      //
-             | create<ast::TyUnboxedTuple>(lit<"(#"> + lit<"#)">) //
+                                   lit<"]">)                       //
+             | create<ast::TyUnboxedTuple>(lit<"(#"> + lit<"#)">)  //
              | create<ast::TyUnboxedTuple>(
                    lit<"(#"> + append<&ast::TyUnboxedTuple::items>(ref<Type_>) +
                    some(lit<","> +
                         append<&ast::TyUnboxedTuple::items>(ref<Type_>)) +
-                   lit<"#)">) //
+                   lit<"#)">)  //
              | create<ast::TyPromotedList>(
                    lit<"'"> + lit<"["> +
                    option(append<&ast::TyPromotedList::items>(ref<Type_>) +
                           many(lit<","> + append<&ast::TyPromotedList::items>(
                                               ref<Type_>))) +
-                   lit<"]">) //
+                   lit<"]">)  //
              | create<ast::TyPromotedTuple>(
                    lit<"'"> + lit<"("> +
                    append<&ast::TyPromotedTuple::items>(ref<Type_>) +
@@ -338,32 +341,35 @@ struct Haskell : cursiv::GrammarSpec {
              | ref<TyConExpr>                                           //
              | ref<TyVarExpr>                                           //
              | create<ast::TyCon>(assign<&ast::TyCon::name>(lit<"*">))  //
-             | create<ast::TyCon>(assign<&ast::TyCon::name>(ref<BuiltinTypeName>)) //
+             | create<ast::TyCon>(
+                   assign<&ast::TyCon::name>(ref<BuiltinTypeName>))  //
              // An explicit-kind binder in a header's own argument list, e.g.
              // `type family F (a :: k) ...`.
              | create<ast::TyKindSig>(
                    lit<"("> + assign<&ast::TyKindSig::type>(ref<TyVarExpr>) +
                    DCOLON + assign<&ast::TyKindSig::kind>(ref<Type_>) +
-                   lit<")">)                      //
-             | (lit<"("> + ref<Type_> + lit<")">) //
+                   lit<")">)                       //
+             | (lit<"("> + ref<Type_> + lit<")">)  //
              | create<ast::TyTuple>(
                    lit<"("> + append<&ast::TyTuple::items>(ref<Type_>) +
                    some(lit<","> + append<&ast::TyTuple::items>(ref<Type_>)) +
                    lit<")">)> {};
 
   struct TypeAtomOrOp
-      : rule<ref<AType> | create<ast::TyVisibleArg>(ATSIGN +
-                   assign<&ast::TyVisibleArg::type>(ref<AType>)) | ref<TyOpExpr>> {};
+      : rule<ref<AType> |
+             create<ast::TyVisibleArg>(
+                 ATSIGN + assign<&ast::TyVisibleArg::type>(ref<AType>)) |
+             ref<TyOpExpr>> {};
 
   struct BType
       : rule<create<ast::TyApp>(
                  append<&ast::TyApp::atoms>(ref<TypeAtomOrOp>) +
-                 some(append<&ast::TyApp::atoms>(ref<TypeAtomOrOp>))) //
+                 some(append<&ast::TyApp::atoms>(ref<TypeAtomOrOp>)))  //
              | ref<TypeAtomOrOp>> {};
 
   struct Type_
       : rule<create<ast::TyFun>(assign<&ast::TyFun::from>(ref<BType>) + RARROW +
-                                assign<&ast::TyFun::to>(ref<Type_>)) //
+                                assign<&ast::TyFun::to>(ref<Type_>))  //
              | ref<BType>> {};
 
   struct CType
@@ -371,10 +377,10 @@ struct Haskell : cursiv::GrammarSpec {
                  kw<"forall"> + append<&ast::TyForall::vars>(ref<TyBndr>) +
                  many(append<&ast::TyForall::vars>(ref<TyBndr>)) +
                  (lit<"."> | RARROW) +
-                 assign<&ast::TyForall::body>(ref<CType>)) //
+                 assign<&ast::TyForall::body>(ref<CType>))  //
              | create<ast::TyContext>(
                    assign<&ast::TyContext::context>(ref<BType>) + DARROW +
-                   assign<&ast::TyContext::body>(ref<CType>)) //
+                   assign<&ast::TyContext::body>(ref<CType>))  //
              | ref<Type_>> {};
 
   struct KindSigType
@@ -391,7 +397,7 @@ struct Haskell : cursiv::GrammarSpec {
 
   struct FieldBind
       : rule<create<ast::FieldBind>(
-                 flag<&ast::FieldBind::isWildcard>(DOTDOT)) //
+                 flag<&ast::FieldBind::isWildcard>(DOTDOT))  //
              | create<ast::FieldBind>(
                    option(assign<&ast::FieldBind::qualifier>(ref<QUAL_TOK>)) +
                    assign<&ast::FieldBind::name>(ref<VarIdTerm>) +
@@ -402,21 +408,21 @@ struct Haskell : cursiv::GrammarSpec {
       : rule<create<ast::CompQual>(
                  kw<"then"> + kw<"group"> + kw<"by"> +
                  assign<&ast::CompQual::byExpr>(ref<Exp>) + kw<"using"> +
-                 assign<&ast::CompQual::usingExpr>(ref<Exp>)) //
+                 assign<&ast::CompQual::usingExpr>(ref<Exp>))  //
              | create<ast::CompQual>(
                    kw<"then"> + kw<"group"> + kw<"using"> +
-                   assign<&ast::CompQual::usingExpr>(ref<Exp>)) //
+                   assign<&ast::CompQual::usingExpr>(ref<Exp>))  //
              | create<ast::CompQual>(
                    kw<"then"> + assign<&ast::CompQual::transformFn>(ref<Exp>) +
-                   kw<"by"> + assign<&ast::CompQual::byExpr>(ref<Exp>)) //
+                   kw<"by"> + assign<&ast::CompQual::byExpr>(ref<Exp>))  //
              |
              create<ast::CompQual>(
-                 kw<"then"> + assign<&ast::CompQual::transformFn>(ref<Exp>)) //
+                 kw<"then"> + assign<&ast::CompQual::transformFn>(ref<Exp>))  //
              | create<ast::CompQual>(kw<"let"> +
-                                     declBlock<&ast::CompQual::letDecls>) //
+                                     declBlock<&ast::CompQual::letDecls>)  //
              | create<ast::CompQual>(
                    assign<&ast::CompQual::bindPattern>(ref<Pat>) + LARROW +
-                   assign<&ast::CompQual::value>(ref<Exp>)) //
+                   assign<&ast::CompQual::value>(ref<Exp>))  //
              | create<ast::CompQual>(assign<&ast::CompQual::value>(ref<Exp>))> {
   };
 
@@ -431,18 +437,18 @@ struct Haskell : cursiv::GrammarSpec {
   struct CaseAlt_
       : rule<create<ast::CaseAlt>(
             assign<&ast::CaseAlt::pattern>(ref<Pat>) +
-            ((RARROW + assign<&ast::CaseAlt::body>(ref<Exp>)) //
+            ((RARROW + assign<&ast::CaseAlt::body>(ref<Exp>))  //
              | some(append<&ast::CaseAlt::guards>(ref<GuardedExpr>))) +
             option(whereDecls<&ast::CaseAlt::whereDecls>))> {};
 
   struct DoStmt_
       : rule<create<ast::DoStmt>(kw<"let"> +
-                                 declBlock<&ast::DoStmt::letDecls>) //
+                                 declBlock<&ast::DoStmt::letDecls>)  //
              | create<ast::DoStmt>(kw<"rec"> +
-                                   stmtBlock<&ast::DoStmt::recStmts>) //
+                                   stmtBlock<&ast::DoStmt::recStmts>)  //
              | create<ast::DoStmt>(assign<&ast::DoStmt::bindPattern>(ref<Pat>) +
                                    LARROW +
-                                   assign<&ast::DoStmt::value>(ref<Exp>)) //
+                                   assign<&ast::DoStmt::value>(ref<Exp>))  //
              | create<ast::DoStmt>(assign<&ast::DoStmt::value>(ref<Exp>))> {};
 
   struct QuasiName
@@ -463,110 +469,116 @@ struct Haskell : cursiv::GrammarSpec {
   struct AsBinder : rule<create<ast::Var> +
                          option(assign<&ast::Var::qualifier>(ref<QUAL_TOK>)) +
                          assign<&ast::Var::name>(ref<AsName>)> {};
-  static constexpr auto letBody = kw<"in"> + assign<&ast::LetExpr::body>(ref<Exp>);
-  static constexpr auto letContinuation = letBody | indented<letBody + many(ref<NEWLINE>)>;
-  static constexpr auto letBraces = bracedItems<&ast::LetExpr::decls, ref<Decl_>>;
-  static constexpr auto letDecls = ((letBraces | inlineItems<&ast::LetExpr::decls, ref<Decl_>>) +
-      letContinuation) |
-      indented<((letBraces + many(ref<NEWLINE>)) | layoutItems<&ast::LetExpr::decls, ref<Decl_>>) +
-               letContinuation + many(ref<NEWLINE>)>;
+  static constexpr auto letBody =
+      kw<"in"> + assign<&ast::LetExpr::body>(ref<Exp>);
+  static constexpr auto letContinuation =
+      letBody | indented<letBody + many(ref<NEWLINE>)>;
+  static constexpr auto letBraces =
+      bracedItems<&ast::LetExpr::decls, ref<Decl_>>;
+  static constexpr auto letDecls =
+      ((letBraces |
+        inlineItems<&ast::LetExpr::decls, ref<Decl_>>)+letContinuation) |
+      indented<((letBraces + many(ref<NEWLINE>)) |
+                layoutItems<&ast::LetExpr::decls, ref<Decl_>>)+letContinuation +
+               many(ref<NEWLINE>)>;
 
   struct Aexp
       : rule<create<ast::AsPat>(assign<&ast::AsPat::binder>(ref<AsBinder>) +
                                 ATSIGN +
-                                assign<&ast::AsPat::pattern>(ref<Aexp>)) //
-             | ref<VarExpr>                                              //
-             | ref<ConExpr>                                              //
-             | ref<FloatLit>                                         //
-             | ref<IntLit>                                           //
-             | ref<CharLit>                                          //
-             | ref<StringLit>                                        //
-             | create<ast::WildcardPat>(lit<"_">)                        //
+                                assign<&ast::AsPat::pattern>(ref<Aexp>))  //
+             | ref<VarExpr>                                               //
+             | ref<ConExpr>                                               //
+             | ref<FloatLit>                                              //
+             | ref<IntLit>                                                //
+             | ref<CharLit>                                               //
+             | ref<StringLit>                                             //
+             | create<ast::WildcardPat>(lit<"_">)                         //
              | create<ast::LazyPat>(
-                   TILDE + assign<&ast::LazyPat::pattern>(ref<Aexp>)) //
+                   TILDE + assign<&ast::LazyPat::pattern>(ref<Aexp>))  //
              | create<ast::BangPat>(
-                   lit<"!"> + assign<&ast::BangPat::pattern>(ref<Aexp>)) //
+                   lit<"!"> + assign<&ast::BangPat::pattern>(ref<Aexp>))  //
              | create<ast::Lambda>(
                    BACKSLASH + some(append<&ast::Lambda::params>(ref<Apat>)) +
-                   RARROW + assign<&ast::Lambda::body>(ref<Exp>)) //
-             | create<ast::LetExpr>(kw<"let"> + letDecls) //
+                   RARROW + assign<&ast::Lambda::body>(ref<Exp>))  //
+             | create<ast::LetExpr>(kw<"let"> + letDecls)          //
              | create<ast::LambdaCaseExpr>(
                    BACKSLASH + kw<"case"> +
-                   altBlock<&ast::LambdaCaseExpr::alts>) //
+                   altBlock<&ast::LambdaCaseExpr::alts>)  //
              | create<ast::IfExpr>(
                    kw<"if"> + assign<&ast::IfExpr::cond>(ref<Exp>) +
                    many(lit<";">) + kw<"then"> +
                    assign<&ast::IfExpr::thenBranch>(ref<Exp>) + many(lit<";">) +
-                   kw<"else"> + assign<&ast::IfExpr::elseBranch>(ref<Exp>)) //
+                   kw<"else"> + assign<&ast::IfExpr::elseBranch>(ref<Exp>))  //
              | create<ast::MultiIfExpr>(
                    kw<"if"> + option(lit<"{">) +
                    some(append<&ast::MultiIfExpr::arms>(ref<GuardedExpr>)) +
-                   option(lit<"}">)) //
+                   option(lit<"}">))  //
              | create<ast::CaseExpr>(
                    kw<"case"> + assign<&ast::CaseExpr::scrutinee>(ref<Exp>) +
-                   kw<"of"> + altBlock<&ast::CaseExpr::alts>)                 //
-             | create<ast::DoExpr>(kw<"do"> + stmtBlock<&ast::DoExpr::stmts>) //
+                   kw<"of"> + altBlock<&ast::CaseExpr::alts>)  //
+             |
+             create<ast::DoExpr>(kw<"do"> + stmtBlock<&ast::DoExpr::stmts>)  //
              | create<ast::DoExpr>(flag<&ast::DoExpr::isMdo>(kw<"mdo">) +
-                                   stmtBlock<&ast::DoExpr::stmts>) //
-             | create<ast::TupleExpr>(lit<"("> + lit<")">)         //
-             | (lit<"("> + ref<Exp> + lit<")">)                    //
+                                   stmtBlock<&ast::DoExpr::stmts>)  //
+             | create<ast::TupleExpr>(lit<"("> + lit<")">)          //
+             | (lit<"("> + ref<Exp> + lit<")">)                     //
              | create<ast::TupleExpr>(
                    lit<"("> + append<&ast::TupleExpr::items>(ref<Exp>) +
                    some(lit<","> + append<&ast::TupleExpr::items>(ref<Exp>)) +
-                   lit<")">)                                        //
-             | create<ast::UnboxedTupleExpr>(lit<"(#"> + lit<"#)">) //
+                   lit<")">)                                         //
+             | create<ast::UnboxedTupleExpr>(lit<"(#"> + lit<"#)">)  //
              | create<ast::UnboxedTupleExpr>(
                    lit<"(#"> + append<&ast::UnboxedTupleExpr::items>(ref<Exp>) +
                    some(lit<","> +
                         append<&ast::UnboxedTupleExpr::items>(ref<Exp>)) +
-                   lit<"#)">) //
+                   lit<"#)">)  //
              | create<ast::LeftSection>(
-                   lit<"("> +
-                   assign<&ast::LeftSection::op>(Qop) +
+                   lit<"("> + assign<&ast::LeftSection::op>(Qop) +
                    assign<&ast::LeftSection::operand>(ref<InfixExp>) +
-                   lit<")">) //
+                   lit<")">)  //
              |
              create<ast::RightSection>(
                  lit<"("> + assign<&ast::RightSection::operand>(ref<InfixExp>) +
-                 assign<&ast::RightSection::op>(Qop) +
-                 lit<")">)                                //
-             | ref<ParenVarOp>                            //
-             | ref<ParenConOp>                            //
-             | create<ast::ListExpr>(lit<"["> + lit<"]">) //
+                 assign<&ast::RightSection::op>(Qop) + lit<")">)  //
+             | ref<ParenVarOp>                                    //
+             | ref<ParenConOp>                                    //
+             | create<ast::ListExpr>(lit<"["> + lit<"]">)         //
              |
              create<ast::ListCompExpr>(
                  lit<"["> + assign<&ast::ListCompExpr::body>(ref<Exp>) + PIPE +
-                 guardListImpl<&ast::ListCompExpr::quals> + lit<"]">) //
+                 guardListImpl<&ast::ListCompExpr::quals> + lit<"]">)  //
              | create<ast::ArithSeqExpr>(
                    lit<"["> + assign<&ast::ArithSeqExpr::from>(ref<Exp>) +
                    lit<","> + assign<&ast::ArithSeqExpr::thenExpr>(ref<Exp>) +
                    DOTDOT + option(assign<&ast::ArithSeqExpr::to>(ref<Exp>)) +
-                   lit<"]">) //
+                   lit<"]">)  //
              | create<ast::ArithSeqExpr>(
                    lit<"["> + assign<&ast::ArithSeqExpr::from>(ref<Exp>) +
                    DOTDOT + option(assign<&ast::ArithSeqExpr::to>(ref<Exp>)) +
-                   lit<"]">) //
+                   lit<"]">)  //
              | create<ast::ListExpr>(
-                   lit<"["> + some(append<&ast::ListExpr::items>(ref<Exp>), lit<",">) +
-                   lit<"]">) //
+                   lit<"["> +
+                   some(append<&ast::ListExpr::items>(ref<Exp>), lit<",">) +
+                   lit<"]">)  //
              | create<ast::Splice>(flag<&ast::Splice::isTyped>(lit<"$$">) +
-                                   assign<&ast::Splice::value>(ref<Aexp>)) //
+                                   assign<&ast::Splice::value>(ref<Aexp>))  //
              | create<ast::Splice>(lit<"$"> +
-                                   assign<&ast::Splice::value>(ref<Aexp>)) //
+                                   assign<&ast::Splice::value>(ref<Aexp>))  //
              | create<ast::Quote>(flag<&ast::Quote::isTyped>(lit<"[||">) +
                                   assign<&ast::Quote::exprBody>(ref<Exp>) +
-                                  lit<"||]">) //
+                                  lit<"||]">)  //
              | create<ast::Quote>(lit<"[|"> +
                                   assign<&ast::Quote::exprBody>(ref<Exp>) +
-                                  lit<"|]">) //
+                                  lit<"|]">)  //
              | create<ast::Quote>(lit<"[t|"> +
                                   assign<&ast::Quote::typeBody>(ref<Type_>) +
-                                  lit<"|]">) //
+                                  lit<"|]">)  //
              | create<ast::Quote>(flag<&ast::Quote::isPat>(lit<"[p|">) +
                                   assign<&ast::Quote::exprBody>(ref<InfixExp>) +
-                                  lit<"|]">) //
-             | create<ast::Quote>(
-                   lit<"[d|"> + declBlock<&ast::Quote::declBody> + lit<"|]">) //
+                                  lit<"|]">)  //
+             |
+             create<ast::Quote>(lit<"[d|"> + declBlock<&ast::Quote::declBody> +
+                                lit<"|]">)  //
              | create<ast::QuasiQuote>(
                    assign<&ast::QuasiQuote::quoter>(ref<QuasiName>) +
                    assign<&ast::QuasiQuote::body>(ref<QuasiPayload>))> {};
@@ -589,7 +601,7 @@ struct Haskell : cursiv::GrammarSpec {
 
   struct Exp10
       : rule<create<ast::NegApp>(lit<"-"> +
-                                 assign<&ast::NegApp::operand>(ref<Fexp>)) //
+                                 assign<&ast::NegApp::operand>(ref<Fexp>))  //
              | ref<Fexp>> {};
 
   // An operator starting a further line continues the chain -- unlike a
@@ -599,17 +611,17 @@ struct Haskell : cursiv::GrammarSpec {
       : rule<create<ast::OpChain>(
                  assign<&ast::OpChain::first>(ref<Exp10>) +
                  some(append<&ast::OpChain::ops>(Qop) +
-                      append<&ast::OpChain::operands>(ref<Exp10>))) //
+                      append<&ast::OpChain::operands>(ref<Exp10>)))  //
              | ref<Exp10>> {};
 
   struct Exp : rule<create<ast::TypeSig>(
                         assign<&ast::TypeSig::value>(ref<InfixExp>) + DCOLON +
-                        assign<&ast::TypeSig::type>(ref<CType>)) //
+                        assign<&ast::TypeSig::type>(ref<CType>))  //
                     | create<ast::ArrowCmd>(
                           assign<&ast::ArrowCmd::left>(ref<InfixExp>) +
                           assign<&ast::ArrowCmd::op>(lit<"-<<"> | lit<"-<"> |
                                                      lit<">>-"> | lit<">-">) +
-                          assign<&ast::ArrowCmd::right>(ref<Exp>)) //
+                          assign<&ast::ArrowCmd::right>(ref<Exp>))  //
                     | ref<InfixExp>> {};
 
   struct Pat : rule<ref<Exp>> {};
@@ -629,7 +641,7 @@ struct Haskell : cursiv::GrammarSpec {
       : rule<create<ast::ValueDecl>(
             assign<&ast::ValueDecl::lhs>(ref<InfixExp>) +
             option(DCOLON + assign<&ast::ValueDecl::resultSig>(ref<CType>)) +
-            (append<&ast::ValueDecl::rhs>(ref<PlainRhs>) //
+            (append<&ast::ValueDecl::rhs>(ref<PlainRhs>)  //
              | some(append<&ast::ValueDecl::rhs>(ref<GuardedRhsOne>))) +
             option(whereDecls<&ast::ValueDecl::whereDecls>))> {};
 
@@ -650,17 +662,16 @@ struct Haskell : cursiv::GrammarSpec {
       : rule<create<ast::PatternSynonymDecl>(
             kw<"pattern"> +
             assign<&ast::PatternSynonymDecl::lhs>(ref<InfixExp>) +
-            ((flag<&ast::PatternSynonymDecl::isExplicitBidirectional>(
-                  EQSIGN) +
-              assign<&ast::PatternSynonymDecl::pattern>(ref<Pat>)) //
+            ((flag<&ast::PatternSynonymDecl::isExplicitBidirectional>(EQSIGN) +
+              assign<&ast::PatternSynonymDecl::pattern>(ref<Pat>))  //
              | (LARROW + assign<&ast::PatternSynonymDecl::pattern>(ref<Pat>) +
                 option(kw<"where"> +
                        declBlock<&ast::PatternSynonymDecl::whereDecls>))))> {};
 
   template <auto Kw>
-  static constexpr auto genericPragmaBody =
-      create<ast::PragmaDecl>(lit<"{-#"> + assign<&ast::PragmaDecl::kind>(Kw) +
-                              assign<&ast::PragmaDecl::body>(tight(ref<PragmaTail>)));
+  static constexpr auto genericPragmaBody = create<ast::PragmaDecl>(
+      lit<"{-#"> + assign<&ast::PragmaDecl::kind>(Kw) +
+      assign<&ast::PragmaDecl::body>(tight(ref<PragmaTail>)));
 
   // A long extension list commonly wraps -- unlike other decls, the
   // pragma's own braces make a further physical line unambiguous.
@@ -684,12 +695,13 @@ struct Haskell : cursiv::GrammarSpec {
   struct InlinePragma
       : rule<genericPragmaBody<ikw<"INLINE"> | ikw<"NOINLINE">>> {};
   struct SpecialisePragma
-      : rule<genericPragmaBody<ikw<"SPECIALISE_INLINE"> | ikw<"SPECIALISE">>> {};
+      : rule<genericPragmaBody<ikw<"SPECIALISE_INLINE"> | ikw<"SPECIALISE">>> {
+  };
   struct SccPragma : rule<genericPragmaBody<ikw<"SCC">>> {};
   struct MinimalPragma : rule<genericPragmaBody<ikw<"MINIMAL">>> {};
   struct CompletePragma : rule<genericPragmaBody<ikw<"COMPLETE">>> {};
   struct CapiCtype : rule<lit<"{-#"> + ikw<"CTYPE"> + ref<STRING_TOK> +
-                              option(ref<STRING_TOK>) + lit<"#-}">> {};
+                          option(ref<STRING_TOK>) + lit<"#-}">> {};
 
   // DATA / NEWTYPE / GADT
   // ======================
@@ -705,7 +717,7 @@ struct Haskell : cursiv::GrammarSpec {
                  many(lit<","> + append<&ast::ConstructorDecl::gadtNames>(
                                      ref<CONID_TOK>)) +
                  DCOLON +
-                 assign<&ast::ConstructorDecl::gadtType>(ref<CType>)) //
+                 assign<&ast::ConstructorDecl::gadtType>(ref<CType>))  //
              | create<ast::ConstructorDecl>(
                    option(kw<"forall"> +
                           some(append<&ast::ConstructorDecl::forallVars>(
@@ -728,8 +740,9 @@ struct Haskell : cursiv::GrammarSpec {
             option(assign<&ast::DerivingClause::strategy>(
                 kw<"stock"> | kw<"anyclass"> | kw<"newtype">)) +
             ((lit<"("> +
-              option(some(append<&ast::DerivingClause::types>(ref<CType>), lit<",">)) +
-              lit<")">) //
+              option(some(append<&ast::DerivingClause::types>(ref<CType>),
+                          lit<",">)) +
+              lit<")">)  //
              | append<&ast::DerivingClause::types>(ref<CType>)) +
             option(kw<"via"> +
                    assign<&ast::DerivingClause::viaType>(ref<CType>)))> {};
@@ -739,48 +752,46 @@ struct Haskell : cursiv::GrammarSpec {
             create<ast::DataDecl>(
                 kw<"data"> + flag<&ast::DataDecl::isFamily>(kw<"family">) +
                 assign<&ast::DataDecl::header>(ref<BType>) +
-                option(DCOLON + assign<&ast::DataDecl::kindSig>(ref<CType>))) //
+                option(DCOLON +
+                       assign<&ast::DataDecl::kindSig>(ref<CType>)))  //
             |
             create<ast::DataDecl>(
-                (kw<"data"> |
-                 flag<&ast::DataDecl::isNewtype>(kw<"newtype">)) +
+                (kw<"data"> | flag<&ast::DataDecl::isNewtype>(kw<"newtype">)) +
                 option(flag<&ast::DataDecl::isInstance>(kw<"instance">)) +
                 option(assign<&ast::DataDecl::ctype>(tight(ref<CapiCtype>))) +
                 option(assign<&ast::DataDecl::context>(ref<BType>) + DARROW) +
                 assign<&ast::DataDecl::header>(ref<BType>) +
                 ((EQSIGN +
-                  append<&ast::DataDecl::constructors>(
-                      ref<ConstructorDecl>) +
+                  append<&ast::DataDecl::constructors>(ref<ConstructorDecl>) +
                   many(PIPE + append<&ast::DataDecl::constructors>(
-                                  ref<ConstructorDecl>))) //
+                                  ref<ConstructorDecl>)))  //
                  |
                  (option(DCOLON + assign<&ast::DataDecl::kindSig>(ref<CType>)) +
                   option(flag<&ast::DataDecl::isGadt>(kw<"where">) +
                          genericBlock<&ast::DataDecl::constructors,
                                       ref<ConstructorDecl>>))) +
-                many(append<&ast::DataDecl::derivings>(
-                    ref<DerivingClause>)))> {};
+                many(append<&ast::DataDecl::derivings>(ref<DerivingClause>)))> {
+  };
 
   // TYPE SYNONYMS / FAMILIES
   // ========================
 
   struct TypeEqn : rule<create<ast::TypeDecl>(
-                           assign<&ast::TypeDecl::header>(ref<BType>) + EQSIGN +
-                           assign<&ast::TypeDecl::rhs>(ref<CType>))> {};
+                       assign<&ast::TypeDecl::header>(ref<BType>) + EQSIGN +
+                       assign<&ast::TypeDecl::rhs>(ref<CType>))> {};
 
   struct TypeDecl
       : rule<create<ast::TypeDecl>(
-                 kw<"type"> +
-                 flag<&ast::TypeDecl::isFamily>(kw<"family">) +
+                 kw<"type"> + flag<&ast::TypeDecl::isFamily>(kw<"family">) +
                  assign<&ast::TypeDecl::header>(ref<BType>) +
                  option(DCOLON + assign<&ast::TypeDecl::kindSig>(ref<CType>)) +
                  option(kw<"where"> + genericBlock<&ast::TypeDecl::familyEqns,
-                                                   ref<TypeEqn>>)) //
-             | create<ast::TypeDecl>(
-                   kw<"type"> +
-                   flag<&ast::TypeDecl::isInstance>(kw<"instance">) +
-                   assign<&ast::TypeDecl::header>(ref<BType>) + EQSIGN +
-                   assign<&ast::TypeDecl::rhs>(ref<CType>)) //
+                                                   ref<TypeEqn>>))  //
+             |
+             create<ast::TypeDecl>(
+                 kw<"type"> + flag<&ast::TypeDecl::isInstance>(kw<"instance">) +
+                 assign<&ast::TypeDecl::header>(ref<BType>) + EQSIGN +
+                 assign<&ast::TypeDecl::rhs>(ref<CType>))  //
              | create<ast::TypeDecl>(
                    kw<"type"> + assign<&ast::TypeDecl::header>(ref<BType>) +
                    EQSIGN + assign<&ast::TypeDecl::rhs>(ref<CType>))> {};
@@ -788,7 +799,8 @@ struct Haskell : cursiv::GrammarSpec {
   struct StandaloneKindSig
       : rule<create<ast::StandaloneKindSigDecl>(
             kw<"type"> +
-            some(append<&ast::StandaloneKindSigDecl::names>(ref<InfixExp>), lit<",">) +
+            some(append<&ast::StandaloneKindSigDecl::names>(ref<InfixExp>),
+                 lit<",">) +
             DCOLON + assign<&ast::StandaloneKindSigDecl::kind>(ref<CType>))> {};
 
   struct RoleDecl
@@ -858,7 +870,7 @@ struct Haskell : cursiv::GrammarSpec {
                 option(assign<&ast::ForeignDecl::safety>(Safety)) +
                 option(assign<&ast::ForeignDecl::externName>(ref<STRING_TOK>)) +
                 assign<&ast::ForeignDecl::varName>(ref<VarIdTerm>) + DCOLON +
-                assign<&ast::ForeignDecl::type>(ref<CType>)) //
+                assign<&ast::ForeignDecl::type>(ref<CType>))  //
             |
             create<ast::ForeignDecl>(
                 kw<"foreign"> + kw<"export"> +
@@ -869,32 +881,31 @@ struct Haskell : cursiv::GrammarSpec {
 
   // A NESTED declaration: everything a `where`/`let`/class/instance body
   // may hold. Top-level declarations (below) add module-only forms.
-  struct Decl_ : rule<ref<TypeSigDecl>        //
-                      | ref<FixityDecl>       //
-                      | ref<PatSynDecl>       //
-                      | ref<LanguagePragma>   //
-                      | ref<OptionsPragma>    //
-                      | ref<InlinePragma>     //
-                      | ref<SpecialisePragma> //
-                      | ref<SccPragma>        //
-                      | ref<MinimalPragma>    //
-                      | ref<CompletePragma>   //
-                      | ref<UnknownPragma>
-                      | ref<ValueDecl>> {};
+  struct Decl_ : rule<ref<TypeSigDecl>         //
+                      | ref<FixityDecl>        //
+                      | ref<PatSynDecl>        //
+                      | ref<LanguagePragma>    //
+                      | ref<OptionsPragma>     //
+                      | ref<InlinePragma>      //
+                      | ref<SpecialisePragma>  //
+                      | ref<SccPragma>         //
+                      | ref<MinimalPragma>     //
+                      | ref<CompletePragma>    //
+                      | ref<UnknownPragma> | ref<ValueDecl>> {};
 
-  struct TopDecl_ : rule<ref<ClassDecl>            //
-                         | ref<StandaloneKindSig>  //
-                         | ref<DataDecl>           //
-                         | ref<TypeDecl>           //
-                         | ref<InstanceDecl>       //
-                         | ref<StandaloneDeriving> //
-                         | ref<RoleDecl>           //
-                         | ref<DefaultDecl>        //
-                         | ref<ForeignDecl>        //
-                         | ref<DeprecatedPragma>   //
-                         | ref<WarningPragma>      //
-                         | ref<RulesPragma>        //
-                         | ref<AnnPragma>          //
+  struct TopDecl_ : rule<ref<ClassDecl>             //
+                         | ref<StandaloneKindSig>   //
+                         | ref<DataDecl>            //
+                         | ref<TypeDecl>            //
+                         | ref<InstanceDecl>        //
+                         | ref<StandaloneDeriving>  //
+                         | ref<RoleDecl>            //
+                         | ref<DefaultDecl>         //
+                         | ref<ForeignDecl>         //
+                         | ref<DeprecatedPragma>    //
+                         | ref<WarningPragma>       //
+                         | ref<RulesPragma>         //
+                         | ref<AnnPragma>           //
                          | ref<Decl_>> {};
 
   // IMPORTS / EXPORTS / MODULE
@@ -905,7 +916,7 @@ struct Haskell : cursiv::GrammarSpec {
             assign<&ast::ImportItem::name>(ref<VarIdTerm> | ref<CONID_TOK> |
                                            ref<ParenOpName>) +
             option((lit<"("> + flag<&ast::ImportItem::wildcard>(DOTDOT) +
-                    lit<")">) //
+                    lit<")">)  //
                    | (lit<"("> +
                       option(append<&ast::ImportItem::subNames>(
                                  ref<VarIdTerm> | ref<CONID_TOK>) +
@@ -917,13 +928,15 @@ struct Haskell : cursiv::GrammarSpec {
   struct ImportDecl
       : rule<create<ast::ImportDecl>(
             kw<"import"> +
-            option(flag<&ast::ImportDecl::source>(
-                lit<"{-#"> + kw<"SOURCE"> + lit<"#-}">)) +
+            option(flag<&ast::ImportDecl::source>(lit<"{-#"> + kw<"SOURCE"> +
+                                                  lit<"#-}">)) +
             option(flag<&ast::ImportDecl::safe>(ref<SafeKw>)) +
             ((flag<&ast::ImportDecl::qualified>(ref<QualifiedKw>) +
-              option(assign<&ast::ImportDecl::packageLiteral>(ref<STRING_TOK>)) +
+              option(
+                  assign<&ast::ImportDecl::packageLiteral>(ref<STRING_TOK>)) +
               assign<&ast::ImportDecl::moduleName>(ref<MODID_TOK>)) |
-             (option(assign<&ast::ImportDecl::packageLiteral>(ref<STRING_TOK>)) +
+             (option(
+                  assign<&ast::ImportDecl::packageLiteral>(ref<STRING_TOK>)) +
               assign<&ast::ImportDecl::moduleName>(ref<MODID_TOK>) +
               option(flag<&ast::ImportDecl::qualified>(ref<QualifiedKw>)))) +
             option(kw<"as"> +
@@ -943,13 +956,12 @@ struct Haskell : cursiv::GrammarSpec {
   struct ExportItem
       : rule<create<ast::ExportItem>(
                  flag<&ast::ExportItem::isModule>(kw<"module">) +
-                 assign<&ast::ExportItem::name>(ref<MODID_TOK>)) //
+                 assign<&ast::ExportItem::name>(ref<MODID_TOK>))  //
              |
              create<ast::ExportItem>(
                  assign<&ast::ExportItem::name>(ref<ExportName>) +
-                 option((lit<"("> +
-                         flag<&ast::ExportItem::wildcard>(DOTDOT) +
-                         lit<")">) //
+                 option((lit<"("> + flag<&ast::ExportItem::wildcard>(DOTDOT) +
+                         lit<")">)  //
                         | (lit<"("> +
                            option(append<&ast::ExportItem::subNames>(
                                       ref<VarIdTerm> | ref<CONID_TOK>) +
@@ -960,8 +972,7 @@ struct Haskell : cursiv::GrammarSpec {
 
   static constexpr auto ModuleExports =
       flag<&ast::Module::hasExports>(lit<"(">) +
-      option(
-          some(append<&ast::Module::exports>(ref<ExportItem>), lit<",">)) +
+      option(some(append<&ast::Module::exports>(ref<ExportItem>), lit<",">)) +
       option(lit<",">) + lit<")">;
 
   // Between two declarations: a `;` or a newline, or none after a layout
@@ -978,14 +989,16 @@ struct Haskell : cursiv::GrammarSpec {
                               many(lit<";">) + many(ref<NEWLINE>));
 
   // Header pragmas precede the module's layout block.
-  struct HeaderGap : terminal<eol + many(blank_line) + some(horizontalWhite) +
-                              &(lit<"{-#"> | lit<"{", !lit<"-">> | kw<"module">)> {};
+  struct HeaderGap
+      : terminal<eol + many(blank_line) + some(horizontalWhite) +
+                 &(lit<"{-#"> | lit<"{", !lit<"-">> | kw<"module">)> {};
   static constexpr auto header_newline = ref<HeaderGap> | ref<NEWLINE>;
   struct Module
       : rule<create<ast::Module>(
             option(header_newline) +
             many(append<&ast::Module::pragmas>(ref<LanguagePragma> |
-                                               ref<OptionsPragma> | ref<UnknownPragma>) +
+                                               ref<OptionsPragma> |
+                                               ref<UnknownPragma>) +
                  many(lit<";">) + many(header_newline)) +
             option(kw<"module"> + assign<&ast::Module::name>(ref<MODID_TOK>) +
                    option(ModuleExports) + kw<"where"> + many(ref<NEWLINE>)) +
@@ -998,4 +1011,4 @@ struct Haskell : cursiv::GrammarSpec {
   static constexpr auto word_boundary = cr<R"(a-zA-Z0-9_'#\u{80}-\u{10FFFF})">;
 };
 
-} // namespace haskell
+}  // namespace haskell

@@ -72,10 +72,15 @@ list(LENGTH _ports _total)
 message(STATUS "cursiv_grammars: ${_count} of ${_total} ports")
 
 # Run only the benchmarks already built; `bench` remains the build target.
-add_custom_target(run-bench
-    COMMAND ${CMAKE_COMMAND}
-        "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
-        "-DCONFIG=$<CONFIG>"
-        -P "${CMAKE_CURRENT_SOURCE_DIR}/bench/run.cmake"
-    USES_TERMINAL
-    VERBATIM)
+function(add_bench_run target suite)
+  add_custom_target(${target}
+      COMMAND ${CMAKE_COMMAND}
+          "-DBUILD_DIR=${CMAKE_BINARY_DIR}" "-DSUITE=${suite}"
+          "-DCONFIG=$<CONFIG>"
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/bench/run.cmake"
+      USES_TERMINAL
+      VERBATIM)
+endfunction()
+add_bench_run(run-bench cli)
+add_bench_run(run-bench-balanced balanced)
+add_bench_run(run-bench-recovery recovery)

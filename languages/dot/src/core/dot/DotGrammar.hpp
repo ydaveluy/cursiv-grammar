@@ -23,7 +23,8 @@ inline constexpr auto quoted = [](std::string_view text) -> std::string {
       if (c == '\n') continue;
       if (c != '"') out += '\\';
       out += c;
-    } else out += text[i];
+    } else
+      out += text[i];
   }
   return out;
 };
@@ -50,11 +51,13 @@ struct Dot : cursiv::GrammarSpec {
   static constexpr auto StandaloneBom = lit<"\xEF\xBB\xBF"> + !NameContinue;
   struct BOM : terminal<StandaloneBom> {};
 
-  struct ID : terminal<!StandaloneBom + (cr<"a-zA-Z_"> | cr<R"(\u{80}-\u{10FFFF})">) +
-                       many(cr<"a-zA-Z_0-9"> | cr<R"(\u{80}-\u{10FFFF})">)> {};
+  struct ID : terminal<!StandaloneBom +
+                       (cr<"a-zA-Z_"> | cr<R"(\u{80}-\u{10FFFF})">)+many(
+                           cr<"a-zA-Z_0-9"> | cr<R"(\u{80}-\u{10FFFF})">)> {};
   struct NUMBER
-      : terminal<option(lit<"-">) +
-                 ((lit<"."> + some(d)) | (some(d) + option(lit<"."> + many(d))))> {};
+      : terminal<option(lit<"-">) + ((lit<"."> + some(d)) |
+                                     (some(d) + option(lit<"."> + many(d))))> {
+  };
   struct STRING
       : terminal<as<quoted>(
             lit<"\""> + many((lit<"\\"> + any) | cr<R"(^"\\)">) + lit<"\"">)> {
@@ -77,10 +80,12 @@ struct Dot : cursiv::GrammarSpec {
   struct AttrPair
       : rule<assign<&ast::AttrPair::name>(Id) +
              option(lit<"="> + AttributeValue<&ast::AttrPair::value,
-                                             &ast::AttrPair::valueIsHtml>) +
+                                              &ast::AttrPair::valueIsHtml>) +
              option(lit<";"> | lit<",">)> {};
   struct AttrList
-      : rule<some(lit<"["> + many(append<&ast::AttrList::pairs>(ref<AttrPair>)) + lit<"]">)> {};
+      : rule<some(lit<"["> +
+                  many(append<&ast::AttrList::pairs>(ref<AttrPair>)) +
+                  lit<"]">)> {};
   struct NodeId
       : rule<assign<&ast::NodeId::id>(Id) +
              option(lit<":"> + assign<&ast::NodeId::portName>(Id) +
@@ -91,26 +96,35 @@ struct Dot : cursiv::GrammarSpec {
   static constexpr auto Endpoint = ref<NodeGroup> | ref<Subgraph>;
   struct CompoundStmt
       : rule<append<&ast::CompoundStmt::endpoints>(Endpoint) +
-             many(append<&ast::CompoundStmt::ops>(as<ast::EdgeOp::directed>(lit<"->">) | as<ast::EdgeOp::undirected>(lit<"--">)) +
+             many(append<&ast::CompoundStmt::ops>(
+                      as<ast::EdgeOp::directed>(lit<"->">) |
+                      as<ast::EdgeOp::undirected>(lit<"--">)) +
                   append<&ast::CompoundStmt::endpoints>(Endpoint)) +
              option(assign<&ast::CompoundStmt::attrs>(ref<AttrList>))> {};
   struct AttrStmt
-      : rule<assign<&ast::AttrStmt::target>(as<ast::AttrTarget::graphAttr>(ikw<"graph">) | as<ast::AttrTarget::nodeAttr>(ikw<"node">) | as<ast::AttrTarget::edgeAttr>(ikw<"edge">)) +
+      : rule<assign<&ast::AttrStmt::target>(
+                 as<ast::AttrTarget::graphAttr>(ikw<"graph">) |
+                 as<ast::AttrTarget::nodeAttr>(ikw<"node">) |
+                 as<ast::AttrTarget::edgeAttr>(ikw<"edge">)) +
              option(assign<&ast::AttrStmt::macroName>(Id) + lit<"=">) +
              assign<&ast::AttrStmt::attrs>(ref<AttrList>)> {};
-  struct AssignStmt
-      : rule<assign<&ast::AssignStmt::name>(Id) + lit<"="> +
-             AttributeValue<&ast::AssignStmt::value,
-                            &ast::AssignStmt::valueIsHtml>> {};
+  struct AssignStmt : rule<assign<&ast::AssignStmt::name>(Id) + lit<"="> +
+                           AttributeValue<&ast::AssignStmt::value,
+                                          &ast::AssignStmt::valueIsHtml>> {};
   struct Subgraph
       : rule<option(ikw<"subgraph"> + option(assign<&ast::Subgraph::id>(Id))) +
-             lit<"{"> + many(append<&ast::Subgraph::statements>(ref<Stmt>) + option(lit<";">)) + lit<"}">> {};
+             lit<"{"> +
+             many(append<&ast::Subgraph::statements>(ref<Stmt>) +
+                  option(lit<";">)) +
+             lit<"}">> {};
   struct Stmt : rule<ref<AttrStmt> | ref<AssignStmt> | ref<CompoundStmt>> {};
-  struct Graph
-      : rule<option(flag<&ast::Graph::strict_>(ikw<"strict">)) +
-             (flag<&ast::Graph::directed>(ikw<"digraph">) | ikw<"graph">) +
-             option(assign<&ast::Graph::id>(Id)) + lit<"{"> +
-             many(append<&ast::Graph::statements>(ref<Stmt>) + option(lit<";">)) + lit<"}">> {};
+  struct Graph : rule<option(flag<&ast::Graph::strict_>(ikw<"strict">)) +
+                      (flag<&ast::Graph::directed>(ikw<"digraph">) |
+                       ikw<"graph">)+option(assign<&ast::Graph::id>(Id)) +
+                      lit<"{"> +
+                      many(append<&ast::Graph::statements>(ref<Stmt>) +
+                           option(lit<";">)) +
+                      lit<"}">> {};
 
   using entry = Graph;
   using ignored = list<WS, ML_COMMENT, SL_COMMENT, PREPROC, BOM>;

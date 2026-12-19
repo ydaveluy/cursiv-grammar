@@ -7,14 +7,14 @@
 namespace turtledoc {
 
 class TurtleDocValidator final : public cursiv::DefaultCoreService {
-public:
+ public:
   using cursiv::DefaultCoreService::DefaultCoreService;
 
-  void checkDocument(const ast::Document &document,
-                     cursiv::ValidationAcceptor &accept) const;
+  void checkDocument(const ast::Document& document,
+                     cursiv::ValidationAcceptor& accept) const;
 };
 
 struct TurtleDocCoreServices;
-void register_validation_checks(TurtleDocCoreServices &services);
+void register_validation_checks(TurtleDocCoreServices& services);
 
-} // namespace turtledoc
+}  // namespace turtledoc

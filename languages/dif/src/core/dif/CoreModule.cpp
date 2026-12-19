@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "dif/CoreServices.hpp"
-#include "dif/validation/DifValidator.hpp"
 #include "dif/generated/Dif/Module.hpp"
+#include "dif/validation/DifValidator.hpp"
 
 namespace dif {
 

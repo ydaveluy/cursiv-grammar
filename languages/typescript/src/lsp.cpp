@@ -5,7 +5,6 @@
 #include "typescript/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      typescript::TypeScriptSharedServices>(
+  return cursiv::runLanguageServerMain<typescript::TypeScriptSharedServices>(
       argc, argv, "typescript-lsp", &typescript::register_lsp_services);
 }

@@ -8,8 +8,8 @@
 
 namespace recfile {
 
-void RecfileValidator::checkField(const ast::Field &field,
-                                  cursiv::ValidationAcceptor &accept) const {
+void RecfileValidator::checkField(const ast::Field& field,
+                                  cursiv::ValidationAcceptor& accept) const {
   if (!field_name(field.key))
     accept
         .error(field,
@@ -18,7 +18,7 @@ void RecfileValidator::checkField(const ast::Field &field,
                "recfile.name")
         .property<&ast::Field::key>();
   if (!field.indentation.empty())
-    if (const auto *record = cursiv::ast_cast<ast::Record>(field.parent);
+    if (const auto* record = cursiv::ast_cast<ast::Record>(field.parent);
         record && !record->lines.empty() && record->lines[0] != &field)
       accept
           .error(
@@ -27,7 +27,7 @@ void RecfileValidator::checkField(const ast::Field &field,
               "recfile.indentation")
           .property<&ast::Field::indentation>();
   if (!field.terminated && !field.parts.empty()) {
-    const auto &last = *field.parts.back();
+    const auto& last = *field.parts.back();
     if (last.text.ends_with('\\') ||
         (last.join == ast::Join::newline && last.text.empty()))
       accept.error(field, "The field ends in an incomplete continuation.",
@@ -40,8 +40,8 @@ void RecfileValidator::checkField(const ast::Field &field,
   }
 }
 
-void RecfileValidator::checkComment(const ast::Comment &comment,
-                                    cursiv::ValidationAcceptor &accept) const {
+void RecfileValidator::checkComment(const ast::Comment& comment,
+                                    cursiv::ValidationAcceptor& accept) const {
   if (!comment.indentation.empty() &&
       cursiv::ast_cast<ast::Record>(comment.parent))
     accept
@@ -51,21 +51,18 @@ void RecfileValidator::checkComment(const ast::Comment &comment,
         .property<&ast::Comment::indentation>();
 }
 
-void RecfileValidator::checkRawLine(const ast::RawLine &line,
-                                    cursiv::ValidationAcceptor &accept) const {
+void RecfileValidator::checkRawLine(const ast::RawLine& line,
+                                    cursiv::ValidationAcceptor& accept) const {
   accept.error(line, "Expected a field name followed by ':', or a comment.",
                "recfile.line");
 }
 
-void register_validation_checks(RecfileCoreServices &services) {
+void register_validation_checks(RecfileCoreServices& services) {
   services.validator = std::make_unique<const RecfileValidator>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-           &RecfileValidator::checkField>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &RecfileValidator::checkComment>(*services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-           &RecfileValidator::checkRawLine>(*services.validator)});
+  services.validationRegistry->registerChecks<&RecfileValidator::checkField,
+                                              &RecfileValidator::checkComment,
+                                              &RecfileValidator::checkRawLine>(
+      *services.validator);
 }
 
-} // namespace recfile
+}  // namespace recfile

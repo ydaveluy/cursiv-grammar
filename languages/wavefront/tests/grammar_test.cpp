@@ -64,13 +64,14 @@ const char* const kExamples[] = {
 
 using Language =
     decltype(cursiv::createLanguage<wavefront::WavefrontCoreServices,
-                                     wavefront::WavefrontSharedCoreServices,
-                                     wavefront::install_core_module>());
+                                    wavefront::WavefrontSharedCoreServices,
+                                    wavefront::install_core_module>());
 
 cursiv::ParseResult parse_clean(const Language& language,
                                 const std::string& path,
                                 const std::string& text) {
-  cursiv::ParseResult result = language.language.parser->parse(text);
+  cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   if (result.cst().recovered()) {
     std::fprintf(stderr, "wavefront: %s: does not parse clean\n", path.c_str());
     return result;
@@ -94,12 +95,15 @@ int main() {
   if (!audit_regressions::run() || !code_audit::run()) return 1;
   const auto language =
       cursiv::createLanguage<wavefront::WavefrontCoreServices,
-                              wavefront::WavefrontSharedCoreServices,
-                              wavefront::install_core_module>();
+                             wavefront::WavefrontSharedCoreServices,
+                             wavefront::install_core_module>();
 
-  for (const char* source : {"cstype bezier rat\n", "cstype rat bezier rat\n"}) {
-    const auto parsed = language.language.parser->parse(source);
-    if (parsed.accepted && !parsed.cst().recovered() && parsed.diagnostics.empty())
+  for (const char* source :
+       {"cstype bezier rat\n", "cstype rat bezier rat\n"}) {
+    const auto parsed =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    if (parsed.accepted && !parsed.cst().recovered() &&
+        parsed.diagnostics.empty())
       return fail("rat must precede the curve/surface type");
   }
 
@@ -198,8 +202,7 @@ int main() {
     if (v0.x != 0.0 || v0.y != 2.0 || v0.z != 2.0 || v0.w.has_value())
       return fail("b1_20_cube.obj: wrong first vertex");
 
-    if (doc->statements[8]->type !=
-        &cursiv::kAstTypeTag<wavefront::ast::Faces>)
+    if (doc->statements[8]->type != &cursiv::kAstTypeTag<wavefront::ast::Faces>)
       return fail("b1_20_cube.obj: statement 8 is not Faces");
     const auto& f0 =
         *static_cast<const wavefront::ast::Faces*>(doc->statements[8]);
@@ -220,8 +223,7 @@ int main() {
     if (doc == nullptr) return 1;
     if (doc->statements.size() != 20)
       return fail("b1_43_cube_with_group_names.obj: expected 20 statements");
-    if (doc->statements[8]->type !=
-        &cursiv::kAstTypeTag<wavefront::ast::Group>)
+    if (doc->statements[8]->type != &cursiv::kAstTypeTag<wavefront::ast::Group>)
       return fail(
           "b1_43_cube_with_group_names.obj: statement 8 is not a Group");
     const auto& g =

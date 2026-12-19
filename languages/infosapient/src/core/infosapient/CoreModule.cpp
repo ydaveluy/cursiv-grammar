@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "infosapient/CoreServices.hpp"
-#include "infosapient/validation/InfosapientValidator.hpp"
 #include "infosapient/generated/Infosapient/Module.hpp"
+#include "infosapient/validation/InfosapientValidator.hpp"
 
 namespace infosapient {
 

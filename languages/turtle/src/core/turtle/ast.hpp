@@ -38,8 +38,8 @@ struct BoolLit : cursiv::Extends<Term> {
 
 struct RdfLiteral : cursiv::Extends<Term> {
   string value;
-  string_view lang;   // set for a `@lang` tag, else empty
-  Term* datatype{};    // set for a `^^iri` suffix, else null
+  string_view lang;  // set for a `@lang` tag, else empty
+  Term* datatype{};  // set for a `^^iri` suffix, else null
 };
 
 struct PredicateObject : cursiv::Extends<cursiv::AstNode> {

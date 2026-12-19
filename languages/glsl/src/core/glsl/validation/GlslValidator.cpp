@@ -1,9 +1,5 @@
 #include "glsl/validation/GlslValidator.hpp"
-#include "cursiv/syntax-tree/AstReflection.hpp"
-#include "cursiv/validation/ValidationRegistry.hpp"
-#include "glsl/CoreServices.hpp"
-#include "glsl/Directives.hpp"
-#include "glsl/GlslGrammar.hpp"
+
 #include <algorithm>
 #include <cctype>
 #include <memory>
@@ -12,27 +8,28 @@
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/syntax-tree/AstReflection.hpp"
+#include "cursiv/validation/ValidationRegistry.hpp"
+#include "glsl/CoreServices.hpp"
+#include "glsl/Directives.hpp"
+#include "glsl/GlslGrammar.hpp"
+
 namespace glsl {
 namespace {
 int digit(char c) {
-  if (c >= '0' && c <= '9')
-    return c - '0';
-  if (c >= 'a' && c <= 'f')
-    return c - 'a' + 10;
-  if (c >= 'A' && c <= 'F')
-    return c - 'A' + 10;
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
   return 16;
 }
 bool number(std::string_view source) {
   const auto text = unsplice(source);
   std::size_t i = 0;
   const bool hex = text.starts_with("0x") || text.starts_with("0X");
-  if (hex)
-    i = 2;
+  if (hex) i = 2;
   const auto digits = [&](int radix) {
     const auto start = i;
-    while (i < text.size() && digit(text[i]) < radix)
-      ++i;
+    while (i < text.size() && digit(text[i]) < radix) ++i;
     return i - start;
   };
   auto count = digits(hex ? 16 : 10);
@@ -42,23 +39,19 @@ bool number(std::string_view source) {
     ++i;
     count += digits(10);
   }
-  if (!count)
-    return false;
+  if (!count) return false;
   if (!hex && i < text.size() && (text[i] == 'e' || text[i] == 'E')) {
     floating = true;
     ++i;
-    if (i < text.size() && (text[i] == '+' || text[i] == '-'))
-      ++i;
-    if (!digits(10))
-      return false;
+    if (i < text.size() && (text[i] == '+' || text[i] == '-')) ++i;
+    if (!digits(10)) return false;
   }
   if (!floating && !hex && text[0] == '0')
     for (std::size_t j = 0; j < i; ++j)
-      if (text[j] == '8' || text[j] == '9')
-        return false;
+      if (text[j] == '8' || text[j] == '9') return false;
   const auto originalSuffix = text.substr(i);
   std::string suffix(originalSuffix);
-  for (auto &c : suffix)
+  for (auto& c : suffix)
     c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
   if (floating)
     return suffix.empty() || suffix == "f" || suffix == "lf" ||
@@ -68,17 +61,16 @@ bool number(std::string_view source) {
   return suffix.empty() || suffix == "u" || suffix == "l" || suffix == "ul" ||
          suffix == "s" || suffix == "us";
 }
-bool lvalue(const ast::Expr *expr) {
-  if (cursiv::ast_cast<ast::Ident>(expr))
-    return true;
-  if (const auto *m = cursiv::ast_cast<ast::MemberExpr>(expr))
+bool lvalue(const ast::Expr* expr) {
+  if (cursiv::ast_cast<ast::Ident>(expr)) return true;
+  if (const auto* m = cursiv::ast_cast<ast::MemberExpr>(expr))
     return lvalue(m->object);
-  if (const auto *i = cursiv::ast_cast<ast::IndexExpr>(expr))
+  if (const auto* i = cursiv::ast_cast<ast::IndexExpr>(expr))
     return i->index && lvalue(i->array);
   return false;
 }
-bool loop(const cursiv::AstNode &node, bool allowSwitch) {
-  for (auto *p = node.parent; p; p = p->parent)
+bool loop(const cursiv::AstNode& node, bool allowSwitch) {
+  for (auto* p = node.parent; p; p = p->parent)
     if (cursiv::ast_cast<ast::ForStmt>(p) ||
         cursiv::ast_cast<ast::WhileStmt>(p) ||
         cursiv::ast_cast<ast::DoWhileStmt>(p) ||
@@ -94,11 +86,10 @@ bool identifier(std::string_view text) {
     return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
   });
 }
-} // namespace
-void GlslValidator::checkType(const ast::TypeRef &n,
-                              cursiv::ValidationAcceptor &a) const {
-  if (n.name != "coopmat" || n.parameters.empty())
-    return;
+}  // namespace
+void GlslValidator::checkType(const ast::TypeRef& n,
+                              cursiv::ValidationAcceptor& a) const {
+  if (n.name != "coopmat" || n.parameters.empty()) return;
   if (n.parameters.size() != 5)
     a.error(n,
             "coopmat requires a component type, scope, rows, columns and use.",
@@ -108,76 +99,75 @@ void GlslValidator::checkType(const ast::TypeRef &n,
     a.error(n, "The first coopmat parameter must name a component type.",
             "glsl.type-parameter");
 }
-void GlslValidator::checkNumber(const ast::NumberLit &n,
-                                cursiv::ValidationAcceptor &a) const {
+void GlslValidator::checkNumber(const ast::NumberLit& n,
+                                cursiv::ValidationAcceptor& a) const {
   if (!number(n.text))
     a.error(n, "Invalid GLSL numeric literal.", "glsl.number");
 }
-void GlslValidator::checkString(const ast::StringLit &n,
-                                cursiv::ValidationAcceptor &a) const {
+void GlslValidator::checkString(const ast::StringLit& n,
+                                cursiv::ValidationAcceptor& a) const {
   const auto text = unsplice(n.text);
   if (text.find_first_of("\r\n") != text.npos)
     a.error(n, "A string literal cannot contain an unescaped line break.",
             "glsl.string");
 }
-void GlslValidator::checkAssignment(const ast::AssignExpr &n,
-                                    cursiv::ValidationAcceptor &a) const {
+void GlslValidator::checkAssignment(const ast::AssignExpr& n,
+                                    cursiv::ValidationAcceptor& a) const {
   if (!lvalue(n.target))
     a.error(n, "An assignment requires a writable expression.", "glsl.lvalue");
 }
-void GlslValidator::checkPrefix(const ast::PrefixOpExpr &n,
-                                cursiv::ValidationAcceptor &a) const {
+void GlslValidator::checkPrefix(const ast::PrefixOpExpr& n,
+                                cursiv::ValidationAcceptor& a) const {
   if ((n.op == "++" || n.op == "--") && !lvalue(n.operand))
     a.error(n, "Increment requires a writable expression.", "glsl.lvalue");
 }
-void GlslValidator::checkPostfix(const ast::PostfixOpExpr &n,
-                                 cursiv::ValidationAcceptor &a) const {
+void GlslValidator::checkPostfix(const ast::PostfixOpExpr& n,
+                                 cursiv::ValidationAcceptor& a) const {
   if (!lvalue(n.operand))
     a.error(n, "Increment requires a writable expression.", "glsl.lvalue");
 }
-void GlslValidator::checkBreak(const ast::BreakStmt &n,
-                               cursiv::ValidationAcceptor &a) const {
+void GlslValidator::checkBreak(const ast::BreakStmt& n,
+                               cursiv::ValidationAcceptor& a) const {
   if (!loop(n, true))
     a.error(n, "break requires a loop or switch.", "glsl.break");
 }
-void GlslValidator::checkContinue(const ast::ContinueStmt &n,
-                                  cursiv::ValidationAcceptor &a) const {
-  if (!loop(n, false))
-    a.error(n, "continue requires a loop.", "glsl.continue");
+void GlslValidator::checkContinue(const ast::ContinueStmt& n,
+                                  cursiv::ValidationAcceptor& a) const {
+  if (!loop(n, false)) a.error(n, "continue requires a loop.", "glsl.continue");
 }
-void GlslValidator::checkStruct(const ast::StructSpecifier &n,
-                                cursiv::ValidationAcceptor &a) const {
+void GlslValidator::checkStruct(const ast::StructSpecifier& n,
+                                cursiv::ValidationAcceptor& a) const {
   if (n.members.empty())
     a.error(n, "A structure requires a member.", "glsl.struct");
 }
-void GlslValidator::checkLayout(const ast::LayoutQualifierId &n,
-                                cursiv::ValidationAcceptor &a) const {
-  const auto *value = cursiv::ast_cast<ast::NumberLit>(n.value);
+void GlslValidator::checkLayout(const ast::LayoutQualifierId& n,
+                                cursiv::ValidationAcceptor& a) const {
+  const auto* value = cursiv::ast_cast<ast::NumberLit>(n.value);
   if ((n.name == "local_size_x" || n.name == "local_size_y" ||
        n.name == "local_size_z" || n.name == "max_vertices") &&
       value && value->text == "0")
     a.error(n, "This layout size must be positive.", "glsl.layout");
 }
-void GlslValidator::checkDirectives(const ast::TranslationUnit &n,
-                                    cursiv::ValidationAcceptor &a) const {
-  std::vector<const ast::RawDirective *> directives;
-  const auto visit = [&](auto &&self, const cursiv::AstNode &node) -> void {
-    if (const auto *d = cursiv::ast_cast<ast::RawDirective>(&node))
+void GlslValidator::checkDirectives(const ast::TranslationUnit& n,
+                                    cursiv::ValidationAcceptor& a) const {
+  std::vector<const ast::RawDirective*> directives;
+  const auto visit = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    if (const auto* d = cursiv::ast_cast<ast::RawDirective>(&node))
       directives.push_back(d);
     services.astReflection->visitProperties(
-        node, [&](std::string_view, std::uint32_t, cursiv::AstNode &child) {
+        node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
           self(self, child);
         });
   };
   visit(visit, n);
-  std::sort(directives.begin(), directives.end(), [&](auto *x, auto *y) {
+  std::sort(directives.begin(), directives.end(), [&](auto* x, auto* y) {
     return a.spanOf(*x).begin < a.spanOf(*y).begin;
   });
-  std::vector<std::pair<const ast::RawDirective *, bool>> stack;
+  std::vector<std::pair<const ast::RawDirective*, bool>> stack;
   bool versionSeen = false;
-  for (const auto *d : directives) {
+  for (const auto* d : directives) {
     const auto text = read_directive(d->text);
-    const auto &name = text.name;
+    const auto& name = text.name;
     const std::string_view args = text.arguments;
     bool valid = true;
     if (name == "define") {
@@ -202,11 +192,9 @@ void GlslValidator::checkDirectives(const ast::TranslationUnit &n,
                             : parameter.substr(first, last - first + 1);
             valid &= identifier(parameter) &&
                      names.insert(std::string(parameter)).second;
-            if (comma == parameters.npos)
-              break;
+            if (comma == parameters.npos) break;
             parameters.remove_prefix(comma + 1);
-            if (parameters.empty())
-              valid = false;
+            if (parameters.empty()) valid = false;
           }
         }
       }
@@ -257,8 +245,7 @@ void GlslValidator::checkDirectives(const ast::TranslationUnit &n,
     else if (name == "else" || name == "elif") {
       if (stack.empty() || stack.back().second)
         a.error(*d, "Unexpected conditional directive.", "glsl.conditional");
-      if (!stack.empty() && name == "else")
-        stack.back().second = true;
+      if (!stack.empty() && name == "else") stack.back().second = true;
     } else if (name == "endif") {
       if (stack.empty())
         a.error(*d, "#endif has no matching conditional.", "glsl.conditional");
@@ -266,26 +253,17 @@ void GlslValidator::checkDirectives(const ast::TranslationUnit &n,
         stack.pop_back();
     }
   }
-  for (const auto &entry : stack)
+  for (const auto& entry : stack)
     a.error(*entry.first, "The conditional directive is not closed.",
             "glsl.conditional");
 }
-void register_validation_checks(GlslCoreServices &services) {
+void register_validation_checks(GlslCoreServices& services) {
   services.validator = std::make_unique<const GlslValidator>(services);
   using V = GlslValidator;
-  const auto &v = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkType>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkNumber>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkString>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkAssignment>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkPrefix>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkPostfix>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkBreak>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkContinue>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkStruct>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkLayout>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkDirectives>(
-           v)});
+  services.validationRegistry->registerChecks<
+      &V::checkType, &V::checkNumber, &V::checkString, &V::checkAssignment,
+      &V::checkPrefix, &V::checkPostfix, &V::checkBreak, &V::checkContinue,
+      &V::checkStruct, &V::checkLayout, &V::checkDirectives>(
+      *services.validator);
 }
-} // namespace glsl
+}  // namespace glsl

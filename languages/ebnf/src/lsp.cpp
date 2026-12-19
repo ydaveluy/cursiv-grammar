@@ -5,7 +5,6 @@
 #include "ebnf/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      ebnf::EbnfSharedServices>(
+  return cursiv::runLanguageServerMain<ebnf::EbnfSharedServices>(
       argc, argv, "ebnf-lsp", &ebnf::register_lsp_services);
 }

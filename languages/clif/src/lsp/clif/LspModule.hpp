@@ -1,7 +1,7 @@
 #pragma once
 
-#include "cursiv/services/SharedCoreServices.hpp"
 #include "clif/LspServices.hpp"
+#include "cursiv/services/SharedCoreServices.hpp"
 
 namespace clif {
 

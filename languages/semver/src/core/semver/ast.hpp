@@ -14,4 +14,4 @@ struct Semver : cursiv::Extends<cursiv::AstNode> {
   Segment* preRelease;
   Segment* build;
 };
-}
+}  // namespace semver::ast

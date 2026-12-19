@@ -5,7 +5,6 @@
 #include "focal/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      focal::FocalSharedServices>(
+  return cursiv::runLanguageServerMain<focal::FocalSharedServices>(
       argc, argv, "focal-lsp", &focal::register_lsp_services);
 }

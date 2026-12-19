@@ -9,7 +9,7 @@
 namespace javacc {
 
 struct JavaccSharedServices : JavaccSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct JavaccServices final
     : cursiv::LspServicesFor<JavaccCoreServices, JavaccSharedServices> {

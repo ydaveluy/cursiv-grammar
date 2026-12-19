@@ -23,18 +23,15 @@ inline constexpr auto string_value = [](std::string_view t) {
 // `from_chars` takes a leading '-' but never a leading '+' -- unlike
 // `strtod`/`strtoll` -- so a `+`-prefixed literal drops the sign here too.
 inline constexpr auto strip_to = [](std::string_view t, std::size_t skip) {
-  if (skip < t.size() && t[skip] == '+')
-    ++skip;
+  if (skip < t.size() && t[skip] == '+') ++skip;
   std::string out;
   out.reserve(t.size() - skip);
   for (char c : t.substr(skip))
-    if (c != '_')
-      out += c;
+    if (c != '_') out += c;
   return out;
 };
 
-inline constexpr auto dec_int_value =
-    [](std::string_view t) -> std::int64_t {
+inline constexpr auto dec_int_value = [](std::string_view t) -> std::int64_t {
   const std::string s = strip_to(t, 0);
   std::int64_t v = 0;
   const auto [ptr, ec] = std::from_chars(s.data(), s.data() + s.size(), v);
@@ -43,8 +40,7 @@ inline constexpr auto dec_int_value =
 };
 
 template <int Base>
-inline constexpr auto radix_int_value =
-    [](std::string_view t) -> std::int64_t {
+inline constexpr auto radix_int_value = [](std::string_view t) -> std::int64_t {
   const std::string s = strip_to(t, 2);
   std::uint64_t v = 0;
   const auto [ptr, ec] =
@@ -62,11 +58,9 @@ inline constexpr auto float_value = [](std::string_view t) -> double {
   std::string_view t2 = s;
   const std::from_chars_result r =
       std::from_chars(s.data(), s.data() + s.size(), v);
-  if (r.ec == std::errc{})
-    return v;
+  if (r.ec == std::errc{}) return v;
   const bool negative = t2.starts_with('-');
-  if (negative)
-    t2.remove_prefix(1);
+  if (negative) t2.remove_prefix(1);
   const auto e = t2.find_first_of("eE");
   auto mantissa = t2.substr(0, e);
   long long exponent = 0;
@@ -76,18 +70,15 @@ inline constexpr auto float_value = [](std::string_view t) -> double {
     if (!digits.empty() && (digits[0] == '+' || digits[0] == '-'))
       digits.remove_prefix(1);
     for (char c : digits)
-      if (exponent < 1000000)
-        exponent = exponent * 10 + c - '0';
-    if (minus)
-      exponent = -exponent;
+      if (exponent < 1000000) exponent = exponent * 10 + c - '0';
+    if (minus) exponent = -exponent;
   }
   const auto dot = mantissa.find('.');
   const auto whole = dot == std::string_view::npos ? mantissa.size() : dot;
   long long digit = 0, first = -1;
   for (char c : mantissa)
     if (c != '.') {
-      if (first < 0 && c != '0')
-        first = digit;
+      if (first < 0 && c != '0') first = digit;
       ++digit;
     }
   const bool underflow =
@@ -115,8 +106,7 @@ struct Toml : cursiv::GrammarSpec {
   struct WS : terminal<some(cr<R"( \t)">)> {};
   struct NL : terminal<some(option(lit<"\r">) + lit<"\n">)> {};
   struct COMMENT
-      : terminal<lit<"#"> +
-                 many(cr<R"(\t\x20-\x7E\u{80}-\u{10FFFF})">)> {};
+      : terminal<lit<"#"> + many(cr<R"(\t\x20-\x7E\u{80}-\u{10FFFF})">)> {};
 
   struct UNQUOTED_KEY : terminal<some(cr<"A-Za-z0-9_-">)> {};
 
@@ -126,12 +116,12 @@ struct Toml : cursiv::GrammarSpec {
   static constexpr auto source_char = cr<R"(\u{0}-\u{10ffff})">;
   static constexpr auto esc = lit<"\\"> + source_char;
   struct BASIC_STRING
-      : terminal<as<string_value>(lit<"\""> + many(esc | (!cr<R"("\\\n)"> + source_char)) +
+      : terminal<as<string_value>(lit<"\""> +
+                                  many(esc | (!cr<R"("\\\n)"> + source_char)) +
                                   lit<"\"">)> {};
   struct LITERAL_STRING
       : terminal<as<string_value>(lit<"'"> + many(!cr<R"('\n)"> + source_char) +
-                                  lit<"'">)> {
-  };
+                                  lit<"'">)> {};
   struct ML_BASIC_STRING
       : terminal<as<string_value>(lit<"\"\"\""> +
                                   many(esc | (!cr<R"("\\)"> + source_char) |
@@ -140,8 +130,7 @@ struct Toml : cursiv::GrammarSpec {
                                   lit<"\"\"\""> + repeat<0, 2>(lit<"\"">))> {};
   struct ML_LITERAL_STRING
       : terminal<as<string_value>(lit<"'''"> + many(!lit<"'''"> + source_char) +
-                                  lit<"'''"> +
-                                  repeat<0, 2>(lit<"'">))> {};
+                                  lit<"'''"> + repeat<0, 2>(lit<"'">))> {};
 
   static constexpr auto zero_prefixable_int = d + many(d | (lit<"_"> + d));
   static constexpr auto dec_int_body =
@@ -209,8 +198,7 @@ struct Toml : cursiv::GrammarSpec {
       ref<LOCAL_TIME> | ref<Array> | ref<InlineTable>;
 
   struct KeyValue : rule<assign<&ast::KeyValue::key>(ref<DottedKey>) +
-                             lit<"="> + assign<&ast::KeyValue::value>(value)> {
-  };
+                         lit<"="> + assign<&ast::KeyValue::value>(value)> {};
 
   // `skip()` regions may only narrow the ambient trivia, never widen it (a
   // state cannot un-skip a token on exit), so a multi-line array spells its
@@ -227,12 +215,10 @@ struct Toml : cursiv::GrammarSpec {
 
   struct InlineTable
       : rule<lit<"{"> +
-             many(append<&ast::InlineTable::entries>(ref<KeyValue>),
-                  lit<",">) +
+             many(append<&ast::InlineTable::entries>(ref<KeyValue>), lit<",">) +
              lit<"}">> {};
 
-  static constexpr auto trailing_comment =
-      tight(option(ref<COMMENT>));
+  static constexpr auto trailing_comment = tight(option(ref<COMMENT>));
   static constexpr auto line_end = &(ref<COMMENT> | ref<NL> | eof);
   static constexpr auto line_body =
       option(append<&ast::Table::entries>(ref<KeyValue>) + line_end) +
@@ -255,4 +241,4 @@ struct Toml : cursiv::GrammarSpec {
   using ignored = WS;
 };
 
-} // namespace toml
+}  // namespace toml

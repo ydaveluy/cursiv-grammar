@@ -16,34 +16,40 @@ struct Javadoc : cursiv::GrammarSpec {
   static constexpr auto stars = some(!lit<"*/"> + lit<"*">);
   static constexpr auto indentSpace = many(cr<R"( \t\f)">);
   static constexpr auto margin = indentSpace + stars;
-  struct START : terminal<many(cr<R"( \t\f\r\n)">) + lit<"/**"> +
-                          option(stars) + option(margin + &(indentSpace + lit<"@"> + NameStart))> {};
+  struct START
+      : terminal<many(cr<R"( \t\f\r\n)">) + lit<"/**"> + option(stars) +
+                 option(margin + &(indentSpace + lit<"@"> + NameStart))> {};
   struct END : terminal<some(lit<"*">) + lit<"/">> {};
   struct NL : terminal<eol | lit<"\f">> {};
   struct DECORATED_NL : terminal<(eol + option(margin)) | lit<"\f">> {};
 
-  template<bool Wrapped> struct Brace;
-  template<bool Wrapped>
+  template <bool Wrapped>
+  struct Brace;
+  template <bool Wrapped>
   static constexpr auto inlineChar = [] {
     if constexpr (Wrapped)
       return cr<"^{}*"> | (!lit<"*/"> + lit<"*">);
     else
       return cr<"^{}">;
   }();
-  template<bool Wrapped>
+  template <bool Wrapped>
   struct RawInlineText : terminal<some(inlineChar<Wrapped>)> {};
-  template<bool Wrapped>
-  struct Brace
-      : rule<lit<"{"> + many(ref<RawInlineText<Wrapped>> | ref<Brace<Wrapped>>) + lit<"}">> {};
-  template<bool Wrapped>
-  struct InlineContent : rule<many(ref<RawInlineText<Wrapped>> | ref<Brace<Wrapped>>)> {};
+  template <bool Wrapped>
+  struct Brace : rule<lit<"{"> +
+                      many(ref<RawInlineText<Wrapped>> | ref<Brace<Wrapped>>) +
+                      lit<"}">> {};
+  template <bool Wrapped>
+  struct InlineContent
+      : rule<many(ref<RawInlineText<Wrapped>> | ref<Brace<Wrapped>>)> {};
   struct WrappedInlineTag;
   struct BareInlineTag;
   struct WrappedInlineBrace;
   struct BareInlineBrace;
-  template <bool Wrapped> using InlineTag =
+  template <bool Wrapped>
+  using InlineTag =
       std::conditional_t<Wrapped, WrappedInlineTag, BareInlineTag>;
-  template <bool Wrapped> using InlineBrace =
+  template <bool Wrapped>
+  using InlineBrace =
       std::conditional_t<Wrapped, WrappedInlineBrace, BareInlineBrace>;
 
   static constexpr auto FreeStructuredName =
@@ -51,7 +57,8 @@ struct Javadoc : cursiv::GrammarSpec {
   static constexpr auto LinkName =
       lit<"link", !NamePart> | lit<"linkplain", !NamePart>;
   static constexpr auto IndexName = lit<"index", !NamePart>;
-  static constexpr auto StructuredName = FreeStructuredName | LinkName | IndexName;
+  static constexpr auto StructuredName =
+      FreeStructuredName | LinkName | IndexName;
   struct FREE_NAME : terminal<FreeStructuredName> {};
   struct LINK_NAME : terminal<LinkName> {};
   struct INDEX_NAME : terminal<IndexName> {};
@@ -60,15 +67,22 @@ struct Javadoc : cursiv::GrammarSpec {
   struct BRACE_OPEN : terminal<!lit<"{@"> + lit<"{">> {};
   struct INLINE_CLOSE : terminal<lit<"}">> {};
 
-  template <bool Wrapped> static constexpr auto rawChar = [] {
-    if constexpr (Wrapped) return cr<"^*"> | (!lit<"*/"> + lit<"*">);
-    else return any;
+  template <bool Wrapped>
+  static constexpr auto rawChar = [] {
+    if constexpr (Wrapped)
+      return cr<"^*"> | (!lit<"*/"> + lit<"*">);
+    else
+      return any;
   }();
-  template <bool Wrapped> static constexpr auto headerSpace = [] {
-    if constexpr (Wrapped) return cr<" \t"> | ref<DECORATED_NL>;
-    else return cr<" \t"> | ref<NL>;
+  template <bool Wrapped>
+  static constexpr auto headerSpace = [] {
+    if constexpr (Wrapped)
+      return cr<" \t"> | ref<DECORATED_NL>;
+    else
+      return cr<" \t"> | ref<NL>;
   }();
-  template <bool Wrapped> struct HeaderSpace : terminal<some(headerSpace<Wrapped>)> {};
+  template <bool Wrapped>
+  struct HeaderSpace : terminal<some(headerSpace<Wrapped>)> {};
 
   // Only the label of a link is inlineContent in DocTrees. The reference is
   // retained as one opaque source token, including whitespace inside ()/<>.
@@ -76,13 +90,16 @@ struct Javadoc : cursiv::GrammarSpec {
   struct BareReferenceParens;
   struct WrappedReferenceAngles;
   struct BareReferenceAngles;
-  template <bool Wrapped> using ReferenceParens =
+  template <bool Wrapped>
+  using ReferenceParens =
       std::conditional_t<Wrapped, WrappedReferenceParens, BareReferenceParens>;
-  template <bool Wrapped> using ReferenceAngles =
+  template <bool Wrapped>
+  using ReferenceAngles =
       std::conditional_t<Wrapped, WrappedReferenceAngles, BareReferenceAngles>;
-  template <bool Wrapped> static constexpr auto referenceNested =
-      (!cr<"(){}<>"> + rawChar<Wrapped>) |
-      ref<ReferenceParens<Wrapped>> | ref<ReferenceAngles<Wrapped>>;
+  template <bool Wrapped>
+  static constexpr auto referenceNested =
+      (!cr<"(){}<>"> + rawChar<Wrapped>) | ref<ReferenceParens<Wrapped>> |
+      ref<ReferenceAngles<Wrapped>>;
   struct WrappedReferenceParens
       : terminal<lit<"("> + many(referenceNested<true>) + lit<")">> {};
   struct BareReferenceParens
@@ -91,35 +108,47 @@ struct Javadoc : cursiv::GrammarSpec {
       : terminal<lit<"<"> + many(referenceNested<true>) + lit<">">> {};
   struct BareReferenceAngles
       : terminal<lit<"<"> + many(referenceNested<false>) + lit<">">> {};
-  template <bool Wrapped> struct ReferenceHead
+  template <bool Wrapped>
+  struct ReferenceHead
       : terminal<many(headerSpace<Wrapped>) +
                  some((!cr<R"( \t\r\n\f(){}<>)"> + rawChar<Wrapped>) |
-                      ref<ReferenceParens<Wrapped>> | ref<ReferenceAngles<Wrapped>>)> {};
-  template <bool Wrapped> struct QuotedIndexHead
-      : terminal<lit<"\""> + many(!lit<"\""> + rawChar<Wrapped>) + lit<"\"">> {};
-  template <bool Wrapped> struct IndexHead
-      : terminal<many(headerSpace<Wrapped>) +
-                 (ref<QuotedIndexHead<Wrapped>> |
-                  (!lit<"\""> + some(!cr<R"( \t\r\n\f{})"> + rawChar<Wrapped>)))> {};
+                      ref<ReferenceParens<Wrapped>> |
+                      ref<ReferenceAngles<Wrapped>>)> {};
+  template <bool Wrapped>
+  struct QuotedIndexHead
+      : terminal<lit<"\""> + many(!lit<"\""> + rawChar<Wrapped>) + lit<"\"">> {
+  };
+  template <bool Wrapped>
+  struct IndexHead : terminal<many(headerSpace<Wrapped>) +
+                              (ref<QuotedIndexHead<Wrapped>> |
+                               (!lit<"\""> + some(!cr<R"( \t\r\n\f{})"> +
+                                                  rawChar<Wrapped>)))> {};
 
-  template <auto Member, bool Wrapped> static constexpr auto parts =
+  template <auto Member, bool Wrapped>
+  static constexpr auto parts =
       many(append<Member>(ref<InlineTag<Wrapped>> | ref<InlineBrace<Wrapped>> |
                           ref<RawInlineText<Wrapped>>));
-  template <bool Wrapped> static constexpr auto linkParts =
+  template <bool Wrapped>
+  static constexpr auto linkParts =
       ((append<&ast::InlineTag::parts>(ref<ReferenceHead<Wrapped>>) +
         parts<&ast::InlineTag::parts, Wrapped>) |
        option(append<&ast::InlineTag::parts>(ref<HeaderSpace<Wrapped>>)));
-  template <bool Wrapped> static constexpr auto indexParts =
+  template <bool Wrapped>
+  static constexpr auto indexParts =
       ((append<&ast::InlineTag::parts>(ref<IndexHead<Wrapped>>) +
         parts<&ast::InlineTag::parts, Wrapped>) |
        option(append<&ast::InlineTag::parts>(ref<HeaderSpace<Wrapped>>)));
-  template <bool Wrapped> static constexpr auto inlineTagBody =
+  template <bool Wrapped>
+  static constexpr auto inlineTagBody =
       assign<&ast::InlineTag::open>(ref<INLINE_OPEN>) +
-      ((flag<&ast::InlineTag::structured>(assign<&ast::InlineTag::name>(ref<FREE_NAME>)) +
+      ((flag<&ast::InlineTag::structured>(
+            assign<&ast::InlineTag::name>(ref<FREE_NAME>)) +
         parts<&ast::InlineTag::parts, Wrapped>) |
-       (flag<&ast::InlineTag::structured>(assign<&ast::InlineTag::name>(ref<LINK_NAME>)) +
+       (flag<&ast::InlineTag::structured>(
+            assign<&ast::InlineTag::name>(ref<LINK_NAME>)) +
         linkParts<Wrapped>) |
-       (flag<&ast::InlineTag::structured>(assign<&ast::InlineTag::name>(ref<INDEX_NAME>)) +
+       (flag<&ast::InlineTag::structured>(
+            assign<&ast::InlineTag::name>(ref<INDEX_NAME>)) +
         indexParts<Wrapped>) |
        (assign<&ast::InlineTag::name>(ref<RAW_NAME>) +
         assign<&ast::InlineTag::content>(ref<InlineContent<Wrapped>>))) +
@@ -128,10 +157,12 @@ struct Javadoc : cursiv::GrammarSpec {
   struct BareInlineTag : rule<inlineTagBody<false>> {};
   struct WrappedInlineBrace
       : rule<assign<&ast::InlineBrace::open>(ref<BRACE_OPEN>) +
-             parts<&ast::InlineBrace::parts, true> + assign<&ast::InlineBrace::close>(ref<INLINE_CLOSE>)> {};
+             parts<&ast::InlineBrace::parts, true> +
+             assign<&ast::InlineBrace::close>(ref<INLINE_CLOSE>)> {};
   struct BareInlineBrace
       : rule<assign<&ast::InlineBrace::open>(ref<BRACE_OPEN>) +
-             parts<&ast::InlineBrace::parts, false> + assign<&ast::InlineBrace::close>(ref<INLINE_CLOSE>)> {};
+             parts<&ast::InlineBrace::parts, false> +
+             assign<&ast::InlineBrace::close>(ref<INLINE_CLOSE>)> {};
 
   template <bool Wrapped>
   static constexpr auto ordinary = [] {
@@ -142,7 +173,8 @@ struct Javadoc : cursiv::GrammarSpec {
       return cr<R"(^{\r\n\f)"> | (!lit<"{@"> + lit<"{">) | lit<"{@@">;
   }();
 
-  template <bool Wrapped> struct Text : terminal<some(ordinary<Wrapped>)> {};
+  template <bool Wrapped>
+  struct Text : terminal<some(ordinary<Wrapped>)> {};
   template <bool Wrapped>
   struct FirstText
       : terminal<((cr<"@"> + cr<"@*">) | (!cr<R"( @\t)"> + ordinary<Wrapped>)) +
@@ -181,13 +213,12 @@ struct Javadoc : cursiv::GrammarSpec {
   }();
 
   template <bool Wrapped>
-  struct BlockTag
-      : rule<option(ref<SPACE>) + lit<"@"> +
-             assign<&ast::BlockTag::name>(ref<NAME>) +
-             many(append<&ast::BlockTag::content>(ref<InlineTag<Wrapped>> |
-                                                  ref<Text<Wrapped>>)) +
-             finishLine<&ast::BlockTag::content, Wrapped> +
-             many(line<&ast::BlockTag::content, Wrapped>)> {};
+  struct BlockTag : rule<option(ref<SPACE>) + lit<"@"> +
+                         assign<&ast::BlockTag::name>(ref<NAME>) +
+                         many(append<&ast::BlockTag::content>(
+                             ref<InlineTag<Wrapped>> | ref<Text<Wrapped>>)) +
+                         finishLine<&ast::BlockTag::content, Wrapped> +
+                         many(line<&ast::BlockTag::content, Wrapped>)> {};
 
   struct WrappedDocument
       : rule<create<ast::Documentation> +
@@ -199,9 +230,7 @@ struct Javadoc : cursiv::GrammarSpec {
       : rule<create<ast::Documentation> +
              option(line<&ast::Documentation::description, false, true> +
                     many(line<&ast::Documentation::description, false>)) +
-             many(
-                 append<&ast::Documentation::tags>(ref<BlockTag<false>>))> {
-  };
+             many(append<&ast::Documentation::tags>(ref<BlockTag<false>>))> {};
   struct EmptyDocument : rule<create<ast::Documentation> +
                               flag<&ast::Documentation::wrapped>(lit<"/**/">)> {
   };
@@ -210,4 +239,4 @@ struct Javadoc : cursiv::GrammarSpec {
   using entry = Documentation;
 };
 
-} // namespace javadoc
+}  // namespace javadoc

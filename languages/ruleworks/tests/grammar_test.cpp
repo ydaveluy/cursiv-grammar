@@ -1,10 +1,10 @@
-#include "native_followup.hpp"
 #include <cstdio>
 
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/DocumentFactory.hpp"
+#include "native_followup.hpp"
 #include "ruleworks/CoreServices.hpp"
 #include "ruleworks/ast.hpp"
 // The smoke test of the language: build the container the way a workspace
@@ -18,9 +18,9 @@
 #include <string_view>
 #include <variant>
 
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
+#include "cursiv/syntax-tree/AstNode.hpp"
 
 namespace {
 
@@ -53,12 +53,13 @@ const ruleworks::ast::Program* as_program(const cursiv::ParseResult& result) {
 static int audit_regression() {
   const auto language =
       cursiv::createLanguage<ruleworks::RuleworksCoreServices,
-                              ruleworks::RuleworksSharedCoreServices,
-                              ruleworks::install_core_module>();
+                             ruleworks::RuleworksSharedCoreServices,
+                             ruleworks::install_core_module>();
   {
     const auto r = language.language.parser->parse(
         "(entry-block main)\n(on-entry (write "
-        "(integer 1 2)))\n(end-block main)");
+        "(integer 1 2)))\n(end-block main)",
+        cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
@@ -67,12 +68,13 @@ static int audit_regression() {
     auto doc = language.shared->documentFactory->fromString(
         "(entry-block main)\n(on-entry (write (integer 1 2)))\n(end-block "
         "main)",
-        "file:///audit.rul");
+        "file:///audit.rul", cursiv::kNoCancel);
     if (!doc->parseResult.accepted || doc->parseResult.cst().recovered() ||
         !doc->parseResult.diagnostics.empty())
       return 1;
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(*doc, diagnostics);
+    language.language.documentValidator->validateDocument(*doc, diagnostics,
+                                                          cursiv::kNoCancel);
     if (diagnostics.empty()) return 1;
   }
   return 0;
@@ -83,9 +85,10 @@ int main() {
     std::fputs("audit regression failed\n", stderr);
     return 1;
   }
-  const auto language = cursiv::createLanguage<
-      ruleworks::RuleworksCoreServices, ruleworks::RuleworksSharedCoreServices,
-      ruleworks::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<ruleworks::RuleworksCoreServices,
+                             ruleworks::RuleworksSharedCoreServices,
+                             ruleworks::install_core_module>();
 
   if (!native_followup::run(language)) return 1;
 
@@ -105,7 +108,7 @@ int main() {
     bool ok = false;
     texts[i] = read_file(examples[i], ok);
     if (!ok) return fail(examples[i], "the example is not readable");
-    results[i] = language.language.parser->parse(texts[i]);
+    results[i] = language.language.parser->parse(texts[i], cursiv::kNoCancel);
     if (results[i].cst().recovered())
       return fail(examples[i], "the example does not parse cleanly");
     if (!results[i].diagnostics.empty())
@@ -141,18 +144,18 @@ int main() {
     }
   }
   if (!sawIterator) return fail(examples[1], "the iterator class is missing");
-  if (!sawIncrementRule)
-    return fail(examples[1], "increment-rule is missing");
+  if (!sawIncrementRule) return fail(examples[1], "increment-rule is missing");
 
   // The coverage document: constructs the corpus never reaches (method,
   // generic-method, external-routine, catch, sql-* actions, ce_disjunction,
   // neg_ce, and SQL actions). Lives under tests/, not example/:
   // it is not part of the upstream corpus.
   bool ok = false;
-  const std::string coverageText = read_file(CURSIV_TEST_DIR "/coverage.rul", ok);
+  const std::string coverageText =
+      read_file(CURSIV_TEST_DIR "/coverage.rul", ok);
   if (!ok) return fail("coverage.rul", "is not readable");
   const cursiv::ParseResult coverage =
-      language.language.parser->parse(coverageText);
+      language.language.parser->parse(coverageText, cursiv::kNoCancel);
   if (coverage.cst().recovered())
     return fail("coverage.rul", "does not parse cleanly");
   if (!coverage.diagnostics.empty())

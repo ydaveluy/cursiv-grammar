@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "lolcode/CoreServices.hpp"
-#include "lolcode/validation/LolcodeValidator.hpp"
 #include "lolcode/generated/Lolcode/Module.hpp"
+#include "lolcode/validation/LolcodeValidator.hpp"
 
 namespace lolcode {
 

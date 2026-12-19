@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "robotwars/CoreServices.hpp"
-#include "robotwars/validation/RobotwarsValidator.hpp"
 #include "robotwars/generated/Robotwars/Module.hpp"
+#include "robotwars/validation/RobotwarsValidator.hpp"
 
 namespace robotwars {
 

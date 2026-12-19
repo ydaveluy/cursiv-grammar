@@ -44,8 +44,7 @@ struct AmazonStatesLanguageIntrinsicFunctions : cursiv::GrammarSpec {
       (lit<"\""> + many((lit<"\\"> + any) | cr<R"(^"\\)">) + lit<"\"">);
   struct JSON_PATH_BRACKET
       : terminal<lit<"["> +
-                 many(path_quoted | ref<JSON_PATH_BRACKET> |
-                      cr<R"(^[]'")">) +
+                 many(path_quoted | ref<JSON_PATH_BRACKET> | cr<R"(^[]'")">) +
                  lit<"]">> {};
   static constexpr auto json_path_bracket = ref<JSON_PATH_BRACKET>;
   static constexpr auto json_path_body =
@@ -58,28 +57,40 @@ struct AmazonStatesLanguageIntrinsicFunctions : cursiv::GrammarSpec {
   struct UUID : terminal<as<ast::Function::uuid>(kw<"UUID">)> {};
 
   static constexpr auto state_fun_name =
-      as<ast::Function::format>(kw<"Format">) | as<ast::Function::string_to_json>(kw<"StringToJson">) | as<ast::Function::json_to_string>(kw<"JsonToString">) |
-      as<ast::Function::array_partition>(kw<"ArrayPartition">) | as<ast::Function::array_contains>(kw<"ArrayContains">) | as<ast::Function::array_range>(kw<"ArrayRange">) |
-      as<ast::Function::array_get_item>(kw<"ArrayGetItem">) | as<ast::Function::array_length>(kw<"ArrayLength">) | as<ast::Function::array_unique>(kw<"ArrayUnique">) | as<ast::Function::array>(kw<"Array">) |
-      as<ast::Function::base64_encode>(kw<"Base64Encode">) | as<ast::Function::base64_decode>(kw<"Base64Decode">) | as<ast::Function::hash>(kw<"Hash">) | as<ast::Function::json_merge>(kw<"JsonMerge">) |
-      as<ast::Function::math_random>(kw<"MathRandom">) | as<ast::Function::math_add>(kw<"MathAdd">) | as<ast::Function::string_split>(kw<"StringSplit">) | ref<UUID>;
+      as<ast::Function::format>(kw<"Format">) |
+      as<ast::Function::string_to_json>(kw<"StringToJson">) |
+      as<ast::Function::json_to_string>(kw<"JsonToString">) |
+      as<ast::Function::array_partition>(kw<"ArrayPartition">) |
+      as<ast::Function::array_contains>(kw<"ArrayContains">) |
+      as<ast::Function::array_range>(kw<"ArrayRange">) |
+      as<ast::Function::array_get_item>(kw<"ArrayGetItem">) |
+      as<ast::Function::array_length>(kw<"ArrayLength">) |
+      as<ast::Function::array_unique>(kw<"ArrayUnique">) |
+      as<ast::Function::array>(kw<"Array">) |
+      as<ast::Function::base64_encode>(kw<"Base64Encode">) |
+      as<ast::Function::base64_decode>(kw<"Base64Decode">) |
+      as<ast::Function::hash>(kw<"Hash">) |
+      as<ast::Function::json_merge>(kw<"JsonMerge">) |
+      as<ast::Function::math_random>(kw<"MathRandom">) |
+      as<ast::Function::math_add>(kw<"MathAdd">) |
+      as<ast::Function::string_split>(kw<"StringSplit">) | ref<UUID>;
 
   struct FuncCall;
 
   struct FuncArg
       : rule<create<ast::StringArg>(
-                 assign<&ast::StringArg::value>(ref<STRING>))             //
-             | create<ast::IntArg>(assign<&ast::IntArg::value>(ref<INT>)) //
+                 assign<&ast::StringArg::value>(ref<STRING>))              //
+             | create<ast::IntArg>(assign<&ast::IntArg::value>(ref<INT>))  //
              | create<ast::FloatArg>(
-                   assign<&ast::FloatArg::value>(ref<NUMBER>))               //
-             | create<ast::BoolArg>(assign<&ast::BoolArg::value>(ref<BOOL>)) //
-             | create<ast::NullArg>(kw<"null">) //
+                   assign<&ast::FloatArg::value>(ref<NUMBER>))                //
+             | create<ast::BoolArg>(assign<&ast::BoolArg::value>(ref<BOOL>))  //
+             | create<ast::NullArg>(kw<"null">)                               //
              | create<ast::ContextPathArg>(assign<&ast::ContextPathArg::path>(
-                   ref<CONTEXT_PATH_STRING>)) //
+                   ref<CONTEXT_PATH_STRING>))  //
              | create<ast::JsonPathArg>(
-                   assign<&ast::JsonPathArg::path>(ref<JSON_PATH_STRING>)) //
+                   assign<&ast::JsonPathArg::path>(ref<JSON_PATH_STRING>))  //
              | create<ast::VariableArg>(
-                   assign<&ast::VariableArg::expression>(ref<VARIABLE>)) //
+                   assign<&ast::VariableArg::expression>(ref<VARIABLE>))  //
              | ref<FuncCall>> {};
 
   struct FuncCall
@@ -92,4 +103,4 @@ struct AmazonStatesLanguageIntrinsicFunctions : cursiv::GrammarSpec {
   using ignored = WS;
 };
 
-} // namespace amazonstateslanguageintrinsicfunctions
+}  // namespace amazonstateslanguageintrinsicfunctions

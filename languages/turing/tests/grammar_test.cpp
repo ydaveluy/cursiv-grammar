@@ -6,15 +6,15 @@
 #include <string>
 #include <variant>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/workspace/Document.hpp"
-#include "turing/CoreServices.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "cursiv/Check.hpp"
+#include "cursiv/workspace/Document.hpp"
+#include "three_type_cases.hpp"
+#include "turing/CoreServices.hpp"
 #include "turing/ast.hpp"
 #include "turing/generated/Turing/Module.hpp"
-#include "three_type_cases.hpp"
 
 namespace {
 
@@ -29,7 +29,7 @@ const cursiv::Parser& engine() {
 // The AST holds views into `text`, so every caller keeps it alive for as
 // long as it reads the result.
 cursiv::ParseResult parse(std::string_view text) {
-  cursiv::ParseResult r = engine().parse(text);
+  cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   CHECK(r.accepted);
   CHECK(!r.cst().recovered());
   CHECK(r.diagnostics.empty());
@@ -39,8 +39,7 @@ cursiv::ParseResult parse(std::string_view text) {
 }
 
 std::string load(const char* name) {
-  const std::string path =
-      std::string(CURSIV_EXAMPLE_DIR) + "/example/" + name;
+  const std::string path = std::string(CURSIV_EXAMPLE_DIR) + "/example/" + name;
   const std::string src = cursiv::test::readFile(path);
   CHECK(!src.empty());
   return src;
@@ -116,8 +115,7 @@ void reads_the_showcase() {
     CHECK(square->isFunction);
     CHECK(square->params.size() == 1);
     CHECK(square->returnType != nullptr &&
-          square->returnType->type ==
-              &cursiv::kAstTypeTag<ast::StandardType>);
+          square->returnType->type == &cursiv::kAstTypeTag<ast::StandardType>);
     CHECK(square->endName == "Square");
   }
 }
@@ -136,8 +134,8 @@ void operator_precedence() {
     cursiv::ParseResult r = parse("var x : int\nx := a + b * c\n");
     ast::BinaryExpr* const add = rhs_of(r);
     CHECK(add != nullptr && add->op == ast::BinOp::add);
-    CHECK(add != nullptr &&
-          static_cast<ast::BinaryExpr*>(add->right)->op == ast::BinOp::multiply);
+    CHECK(add != nullptr && static_cast<ast::BinaryExpr*>(add->right)->op ==
+                                ast::BinOp::multiply);
   }
   {
     cursiv::ParseResult r = parse("var x : int\nx := a < b and c < d\n");
@@ -151,25 +149,27 @@ void operator_precedence() {
     ast::BinaryExpr* const orExpr = rhs_of(r);
     CHECK(orExpr != nullptr && orExpr->op == ast::BinOp::logicalOr);
     CHECK(orExpr != nullptr &&
-          static_cast<ast::BinaryExpr*>(orExpr->left)->op == ast::BinOp::logicalAnd);
+          static_cast<ast::BinaryExpr*>(orExpr->left)->op ==
+              ast::BinOp::logicalAnd);
   }
   {
     // The report groups exponentiation from left to right.
     cursiv::ParseResult r = parse("var x : int\nx := 2 ** 3 ** 2\n");
     ast::BinaryExpr* const outer = rhs_of(r);
     CHECK(outer != nullptr && outer->op == ast::BinOp::exponent);
-    CHECK(outer != nullptr &&
-          static_cast<ast::BinaryExpr*>(outer->left)->op == ast::BinOp::exponent);
+    CHECK(outer != nullptr && static_cast<ast::BinaryExpr*>(outer->left)->op ==
+                                  ast::BinOp::exponent);
   }
 }
 
 void native_report_regressions() {
-  for (const auto text : {"", "var x : int; x := 1;",
-                          "proc p begin return; end; end p;", "x := 0.", "x := .1", "x := 2E4", "x := - 56.1e+27",
-                          "var a : array 1..10 of int", "x := 2 ** - 3 ** 2",
-                          "proc p end p", "fcn f : int result 1 end f",
-                          "x := a in b", "x := a not in b", "x := a -> b",
-                          "/* comment */ put \"ok\" % EOF"}) parse(text);
+  for (const auto text :
+       {"", "var x : int; x := 1;", "proc p begin return; end; end p;",
+        "x := 0.", "x := .1", "x := 2E4", "x := - 56.1e+27",
+        "var a : array 1..10 of int", "x := 2 ** - 3 ** 2", "proc p end p",
+        "fcn f : int result 1 end f", "x := a in b", "x := a not in b",
+        "x := a -> b", "/* comment */ put \"ok\" % EOF"})
+    parse(text);
   {
     auto r = parse("x := -2 ** 2");
     const auto* p = static_cast<ast::Program*>(r.value);
@@ -197,7 +197,8 @@ void native_report_regressions() {
     const auto* p = static_cast<ast::Program*>(r.value);
     const auto* value = static_cast<ast::AssignStmt*>(p->items[0])->value;
     CHECK(value->type == &cursiv::kAstTypeTag<ast::StringLit>);
-    CHECK(static_cast<const ast::StringLit*>(value)->value == "a\n\t\x1b\x7f\\\"");
+    CHECK(static_cast<const ast::StringLit*>(value)->value ==
+          "a\n\t\x1b\x7f\\\"");
   }
   {
     auto r = parse("x := - 9223372036854775808");
@@ -205,25 +206,28 @@ void native_report_regressions() {
     const auto* value = static_cast<ast::AssignStmt*>(p->items[0])->value;
     CHECK(value->type == &cursiv::kAstTypeTag<ast::IntLit>);
     if (value->type == &cursiv::kAstTypeTag<ast::IntLit>)
-      CHECK(static_cast<const ast::IntLit*>(value)->value == (-9223372036854775807LL - 1));
+      CHECK(static_cast<const ast::IntLit*>(value)->value ==
+            (-9223372036854775807LL - 1));
   }
-  for (const auto text : {R"(put "raw
-newline")", R"(put "bad\q")", "var if : int",
-      "var aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa : int"}) {
-    const auto r = engine().parse(text);
+  for (const auto text :
+       {R"(put "raw
+newline")",
+        R"(put "bad\q")", "var if : int",
+        "var aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa : int"}) {
+    const auto r = engine().parse(text, cursiv::kNoCancel);
     CHECK(!r.accepted || r.cst().recovered() || !r.diagnostics.empty());
   }
 }
 
 void case_default_validation() {
-  const auto language = cursiv::createLanguage<
-      turing::TuringCoreServices, turing::TuringSharedCoreServices,
-      turing::install_core_module>();
+  const auto language = cursiv::createLanguage<turing::TuringCoreServices,
+                                               turing::TuringSharedCoreServices,
+                                               turing::install_core_module>();
   for (const auto source : {"case x of label 1: label : end case",
                             "case x of label : label 1: end case",
                             "case x of label : label : end case"}) {
-    cursiv::Document doc(cursiv::TextDocument::create(
-        "memory:turing", "turing", 0, source));
+    cursiv::Document doc(
+        cursiv::TextDocument::create("memory:turing", "turing", 0, source));
     doc.parseResult = parse(source);
     unsigned errors = 0;
     auto sink = [&](cursiv::Diagnostic&&) { ++errors; };
@@ -231,13 +235,15 @@ void case_default_validation() {
     const auto* program = static_cast<ast::Program*>(doc.parseResult.value);
     language.language.validator->checkCaseLabels(
         *static_cast<ast::CaseStmt*>(program->items[0]), accept);
-    CHECK(errors == (std::string_view(source).starts_with("case x of label 1:") ? 0 : 1));
+    CHECK(errors ==
+          (std::string_view(source).starts_with("case x of label 1:") ? 0 : 1));
   }
 }
 
 int main() {
   const auto language = cursiv::createLanguage<turing::TuringCoreServices,
-      turing::TuringSharedCoreServices, turing::install_core_module>();
+                                               turing::TuringSharedCoreServices,
+                                               turing::install_core_module>();
   if (!turing_three_types::run(language.language)) return 1;
   every_example_parses_clean();
   reads_the_grammars_v4_sample();

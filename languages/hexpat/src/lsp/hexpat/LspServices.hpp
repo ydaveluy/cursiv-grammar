@@ -9,7 +9,7 @@
 namespace hexpat {
 
 struct HexpatSharedServices : HexpatSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct HexpatServices final
     : cursiv::LspServicesFor<HexpatCoreServices, HexpatSharedServices> {

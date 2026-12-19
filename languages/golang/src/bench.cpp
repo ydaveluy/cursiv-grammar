@@ -5,7 +5,6 @@
 #include "golang/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::bench::runLanguage<
-      golang::GolangSharedServices,
-      golang::register_lsp_services>(argc, argv);
+  return cursiv::bench::runLanguage<golang::GolangSharedServices,
+                                    golang::register_lsp_services>(argc, argv);
 }

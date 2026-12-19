@@ -1,12 +1,13 @@
 #pragma once
 
-#include "cursiv/grammar/GrammarSpec.hpp"
 #include "ctl/ast.hpp"
+#include "cursiv/grammar/GrammarSpec.hpp"
 
 namespace ctl {
 
 inline constexpr auto quoted_name = [](std::string_view text) {
-  return text.size() >= 2 ? text.substr(1, text.size() - 2) : std::string_view{};
+  return text.size() >= 2 ? text.substr(1, text.size() - 2)
+                          : std::string_view{};
 };
 
 struct Ctl : cursiv::GrammarSpec {
@@ -16,7 +17,8 @@ struct Ctl : cursiv::GrammarSpec {
   static constexpr auto modality = lit<"X"> | lit<"F"> | lit<"G">;
 
   // Compact AXp and EFp retain their temporal meaning.
-  struct ATOMIC : terminal<!((quantifier + modality) | modality) + cr<"a-zA-Z_"> + many(word_boundary)> {};
+  struct ATOMIC : terminal<!((quantifier + modality) | modality) +
+                           cr<"a-zA-Z_"> + many(word_boundary)> {};
   struct QUOTED : terminal<as<quoted_name>(
                       lit<"\""> + many((lit<"\\"> + any) | cr<R"(^"\\\r\n)">) +
                       lit<"\"">)> {};
@@ -41,23 +43,32 @@ struct Ctl : cursiv::GrammarSpec {
               &ast::BinaryTemporal::left, &ast::BinaryTemporal::relation,
               &ast::BinaryTemporal::right> {};
 
-  struct Primary : rule<
-      create<ast::Top>(lit<"⊤"> | kw<"true">) |
-      create<ast::Bottom>(lit<"⊥"> | kw<"false">) |
-      create<ast::AtomicProp>(assign<&ast::AtomicProp::name>(ref<ATOMIC>) |
-          flag<&ast::AtomicProp::quoted>(assign<&ast::AtomicProp::name>(ref<QUOTED>))) |
-      create<ast::Quantified>(
-          assign<&ast::Quantified::quantifier>(as<ast::PathQuantifier::inevitable>(lit<"A">) | ref<EXISTS>) +
-          assign<&ast::Quantified::path>(ref<Primary>)) |
-      create<ast::UnaryTemporal>(
-          assign<&ast::UnaryTemporal::modality>(as<ast::TemporalModality::next>(lit<"X">) | as<ast::TemporalModality::finally>(lit<"F">) | as<ast::TemporalModality::globally>(lit<"G">)) +
-          assign<&ast::UnaryTemporal::operand>(ref<Primary>)) |
-      create<ast::Grouped>(
-          (lit<"("> + assign<&ast::Grouped::inner>(ref<Proposition>) + lit<")">) |
-          (lit<"["> + assign<&ast::Grouped::inner>(ref<Proposition>) + lit<"]">)) |
-      create<ast::Not>((lit<"⌐"> | lit<"~"> | kw<"not">) +
-                       assign<&ast::Not::operand>(ref<Primary>)) |
-      create<ast::Missing>> {};
+  struct Primary
+      : rule<create<ast::Top>(lit<"⊤"> | kw<"true">) |
+             create<ast::Bottom>(lit<"⊥"> | kw<"false">) |
+             create<ast::AtomicProp>(
+                 assign<&ast::AtomicProp::name>(ref<ATOMIC>) |
+                 flag<&ast::AtomicProp::quoted>(
+                     assign<&ast::AtomicProp::name>(ref<QUOTED>))) |
+             create<ast::Quantified>(
+                 assign<&ast::Quantified::quantifier>(
+                     as<ast::PathQuantifier::inevitable>(lit<"A">) |
+                     ref<EXISTS>) +
+                 assign<&ast::Quantified::path>(ref<Primary>)) |
+             create<ast::UnaryTemporal>(
+                 assign<&ast::UnaryTemporal::modality>(
+                     as<ast::TemporalModality::next>(lit<"X">) |
+                     as<ast::TemporalModality::finally>(lit<"F">) |
+                     as<ast::TemporalModality::globally>(lit<"G">)) +
+                 assign<&ast::UnaryTemporal::operand>(ref<Primary>)) |
+             create<ast::Grouped>(
+                 (lit<"("> + assign<&ast::Grouped::inner>(ref<Proposition>) +
+                  lit<")">) |
+                 (lit<"["> + assign<&ast::Grouped::inner>(ref<Proposition>) +
+                  lit<"]">)) |
+             create<ast::Not>((lit<"⌐"> | lit<"~"> | kw<"not">)+assign<
+                              &ast::Not::operand>(ref<Primary>)) |
+             create<ast::Missing>> {};
 
   using entry = Proposition;
   using ignored = WS;

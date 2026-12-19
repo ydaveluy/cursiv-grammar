@@ -35,14 +35,16 @@ int fail(const fs::path& file, const char* what) {
 int check_expression_values(const fs::path& path,
                             const cursiv::ParseResult& result) {
   const auto& doc = *static_cast<const ast::Document*>(result.value);
-  if (doc.body.empty() || doc.body[0]->type != &cursiv::kAstTypeTag<ast::Select>)
+  if (doc.body.empty() ||
+      doc.body[0]->type != &cursiv::kAstTypeTag<ast::Select>)
     return fail(path, "no leading select");
   const auto& select = *static_cast<const ast::Select*>(doc.body[0]);
   if (select.results.size() < 6) return fail(path, "select has too few items");
 
   const auto int_value = [](const ast::Expr* e) -> const std::int64_t* {
     if (e->type != &cursiv::kAstTypeTag<ast::Literal>) return nullptr;
-    return std::get_if<std::int64_t>(&static_cast<const ast::Literal*>(e)->value);
+    return std::get_if<std::int64_t>(
+        &static_cast<const ast::Literal*>(e)->value);
   };
   const auto negated_int = [](const ast::Expr* e) -> const std::int64_t* {
     if (e->type != &cursiv::kAstTypeTag<ast::UnaryExpr>) return nullptr;
@@ -102,12 +104,12 @@ int check_coverage(const fs::path& path, const cursiv::ParseResult& result) {
 }  // namespace
 
 static int audit_regression() {
-  const auto language =
-      cursiv::createLanguage<codeql::CodeqlCoreServices,
-                              codeql::CodeqlSharedCoreServices,
-                              codeql::install_core_module>();
+  const auto language = cursiv::createLanguage<codeql::CodeqlCoreServices,
+                                               codeql::CodeqlSharedCoreServices,
+                                               codeql::install_core_module>();
   {
-    const auto r = language.language.parser->parse("select \"a\\nb\", - -1");
+    const auto r = language.language.parser->parse("select \"a\\nb\", - -1",
+                                                   cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
@@ -128,14 +130,14 @@ static int audit_regression() {
   }
   {
     const auto r = language.language.parser->parse(
-        "private signature predicate p(int x);");
+        "private signature predicate p(int x);", cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
   }
   {
     const auto r = language.language.parser->parse(
-        "signature class C { predicate p(int x); }");
+        "signature class C { predicate p(int x); }", cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
@@ -145,23 +147,30 @@ static int audit_regression() {
         "signature module S {} module Arg {} module Generic<S M> {} "
         "import Generic<Arg> as Inst "
         "overlay[local?] predicate p() { 1 = 1 } "
-        "where (1 = 1 implies 2 = 2) implies (3 = 3 implies 4 = 4) select 1");
+        "where (1 = 1 implies 2 = 2) implies (3 = 3 implies 4 = 4) select 1",
+        cursiv::kNoCancel);
     const auto* doc = r.valueAs<codeql::ast::Document>();
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        !doc || doc->body.size() != 6) return 1;
-    const auto* import_decl = cursiv::ast_cast<codeql::ast::ImportDecl>(doc->body[3]);
-    const auto* predicate = cursiv::ast_cast<codeql::ast::Predicate>(doc->body[4]);
-    if (!import_decl || import_decl->modulePath != "Generic<Arg>" || !import_decl->alias ||
-        *import_decl->alias != "Inst" || !predicate || predicate->annotations.size() != 1 ||
+    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() || !doc ||
+        doc->body.size() != 6)
+      return 1;
+    const auto* import_decl =
+        cursiv::ast_cast<codeql::ast::ImportDecl>(doc->body[3]);
+    const auto* predicate =
+        cursiv::ast_cast<codeql::ast::Predicate>(doc->body[4]);
+    if (!import_decl || import_decl->modulePath != "Generic<Arg>" ||
+        !import_decl->alias || *import_decl->alias != "Inst" || !predicate ||
+        predicate->annotations.size() != 1 ||
         predicate->annotations[0]->name != "overlay" ||
         predicate->annotations[0]->args.size() != 1 ||
-        predicate->annotations[0]->args[0] != "local?") return 1;
+        predicate->annotations[0]->args[0] != "local?")
+      return 1;
   }
   {
     const auto r = language.language.parser->parse(
-        "where 1 = 1 implies 2 = 2 implies 3 = 3 select 1");
+        "where 1 = 1 implies 2 = 2 implies 3 = 3 select 1", cursiv::kNoCancel);
     if (r.diagnostics.empty())
-      return fail("native-implication", "an unparenthesized implication chain needs a diagnostic");
+      return fail("native-implication",
+                  "an unparenthesized implication chain needs a diagnostic");
   }
   return 0;
 }
@@ -171,9 +180,9 @@ int main() {
     std::fputs("audit regression failed\n", stderr);
     return 1;
   }
-  const auto language = cursiv::createLanguage<
-      codeql::CodeqlCoreServices, codeql::CodeqlSharedCoreServices,
-      codeql::install_core_module>();
+  const auto language = cursiv::createLanguage<codeql::CodeqlCoreServices,
+                                               codeql::CodeqlSharedCoreServices,
+                                               codeql::install_core_module>();
 
   int failures = 0;
   int count = 0;
@@ -186,13 +195,14 @@ int main() {
     } else {
       const std::string text((std::istreambuf_iterator<char>(file)),
                              std::istreambuf_iterator<char>());
-      const cursiv::ParseResult result = language.language.parser->parse(text);
+      const cursiv::ParseResult result =
+          language.language.parser->parse(text, cursiv::kNoCancel);
       if (result.cst().recovered()) {
         failures += fail(path, "does not parse clean");
       } else if (!result.diagnostics.empty()) {
         failures += fail(path, "carries diagnostics");
       } else if (result.value == nullptr ||
-                result.value->type != &cursiv::kAstTypeTag<ast::Document>) {
+                 result.value->type != &cursiv::kAstTypeTag<ast::Document>) {
         failures += fail(path, "built no Document");
       } else {
         failures += check_coverage(path, result);
@@ -215,7 +225,8 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) {
       failures += fail(path, "the document does not parse clean");
       continue;

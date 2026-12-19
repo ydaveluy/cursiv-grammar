@@ -9,7 +9,7 @@
 namespace metamath {
 
 struct MetamathSharedServices : MetamathSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                cursiv::SharedLspServices {};
 
 struct MetamathServices final
     : cursiv::LspServicesFor<MetamathCoreServices, MetamathSharedServices> {

@@ -9,7 +9,7 @@
 namespace redcode {
 
 struct RedcodeSharedServices : RedcodeSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                               cursiv::SharedLspServices {};
 
 struct RedcodeServices final
     : cursiv::LspServicesFor<RedcodeCoreServices, RedcodeSharedServices> {

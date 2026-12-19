@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "edif300/CoreServices.hpp"
-#include "edif300/validation/Edif300Validator.hpp"
 #include "edif300/generated/Edif300/Module.hpp"
+#include "edif300/validation/Edif300Validator.hpp"
 
 namespace edif300 {
 

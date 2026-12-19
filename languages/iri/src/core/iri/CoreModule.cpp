@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "iri/CoreServices.hpp"
-#include "iri/validation/IriValidator.hpp"
 #include "iri/generated/Iri/Module.hpp"
+#include "iri/validation/IriValidator.hpp"
 
 namespace iri {
 

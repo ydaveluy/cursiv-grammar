@@ -12,15 +12,15 @@ namespace rfc1960::ast {
 struct Filter : cursiv::Extends<cursiv::AstNode> {};
 
 struct And : cursiv::Extends<Filter> {
-  vector<Filter *> operands;
+  vector<Filter*> operands;
 };
 
 struct Or : cursiv::Extends<Filter> {
-  vector<Filter *> operands;
+  vector<Filter*> operands;
 };
 
 struct Not : cursiv::Extends<Filter> {
-  Filter *operand = nullptr;
+  Filter* operand = nullptr;
 };
 
 enum class CompareOp : std::uint8_t {
@@ -49,4 +49,4 @@ struct Extensible : cursiv::Extends<Filter> {
   string_view value;
 };
 
-} // namespace rfc1960::ast
+}  // namespace rfc1960::ast

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "qif/CoreServices.hpp"
-#include "qif/validation/QifValidator.hpp"
 #include "qif/generated/Qif/Module.hpp"
+#include "qif/validation/QifValidator.hpp"
 
 namespace qif {
 

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "pddl/CoreServices.hpp"
-#include "pddl/validation/PddlValidator.hpp"
 #include "pddl/generated/Pddl/Module.hpp"
+#include "pddl/validation/PddlValidator.hpp"
 
 namespace pddl {
 

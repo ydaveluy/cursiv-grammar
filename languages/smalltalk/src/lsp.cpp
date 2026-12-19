@@ -5,7 +5,6 @@
 #include "smalltalk/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      smalltalk::SmalltalkSharedServices>(
+  return cursiv::runLanguageServerMain<smalltalk::SmalltalkSharedServices>(
       argc, argv, "smalltalk-lsp", &smalltalk::register_lsp_services);
 }

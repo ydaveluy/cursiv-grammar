@@ -6,8 +6,8 @@
 #include "stellaris/CoreServices.hpp"
 
 namespace stellaris {
-void StellarisValidator::checkGroup(
-    const ast::Group& node, cursiv::ValidationAcceptor& accept) const {
+void StellarisValidator::checkGroup(const ast::Group& node,
+                                    cursiv::ValidationAcceptor& accept) const {
   if (!node.closed)
     accept.error(node, "Expected a closing brace.", "stellaris.unclosed-group");
 }
@@ -24,14 +24,13 @@ void StellarisValidator::checkDocument(
   for (const auto& item : node.items)
     if (!cursiv::ast_cast<ast::KeyValue>(item) &&
         !cursiv::ast_cast<ast::ParameterDefinition>(item))
-      accept.error(node, "Expected an object entry.", "stellaris.document-item");
+      accept.error(node, "Expected an object entry.",
+                   "stellaris.document-item");
 }
 void register_validation_checks(StellarisCoreServices& services) {
   services.validator = std::make_unique<const StellarisValidator>(services);
-  const auto& validator = *services.validator;
-  services.validationRegistry->registerChecks({
-      cursiv::ValidationRegistry::makeValidationCheck<&StellarisValidator::checkGroup>(validator),
-      cursiv::ValidationRegistry::makeValidationCheck<&StellarisValidator::checkOperator>(validator),
-      cursiv::ValidationRegistry::makeValidationCheck<&StellarisValidator::checkDocument>(validator)});
+  services.validationRegistry->registerChecks<
+      &StellarisValidator::checkGroup, &StellarisValidator::checkOperator,
+      &StellarisValidator::checkDocument>(*services.validator);
 }
 }  // namespace stellaris

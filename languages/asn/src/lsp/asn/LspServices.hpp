@@ -2,14 +2,13 @@
 // the editor services. To add an editor service, declare it here.
 #pragma once
 
+#include "asn/CoreServices.hpp"
 #include "cursiv/services/LspServicesFor.hpp"
 #include "cursiv/services/SharedLspServices.hpp"
-#include "asn/CoreServices.hpp"
 
 namespace asn {
 
-struct AsnSharedServices : AsnSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct AsnSharedServices : AsnSharedCoreServices, cursiv::SharedLspServices {};
 
 struct AsnServices final
     : cursiv::LspServicesFor<AsnCoreServices, AsnSharedServices> {

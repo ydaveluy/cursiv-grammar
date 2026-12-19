@@ -5,7 +5,6 @@
 #include "edn/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      edn::EdnSharedServices>(
+  return cursiv::runLanguageServerMain<edn::EdnSharedServices>(
       argc, argv, "edn-lsp", &edn::register_lsp_services);
 }

@@ -5,12 +5,12 @@
 #include <string>
 #include <string_view>
 
+#include "awk/CoreServices.hpp"
+#include "awk/ast.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
-#include "awk/CoreServices.hpp"
-#include "awk/ast.hpp"
 
 namespace {
 
@@ -24,9 +24,9 @@ int fail(const fs::path& file, const char* what) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      awk::AwkCoreServices, awk::AwkSharedCoreServices,
-      awk::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<awk::AwkCoreServices, awk::AwkSharedCoreServices,
+                             awk::install_core_module>();
 
   int failures = 0;
   int count = 0;
@@ -45,9 +45,10 @@ int main() {
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result = language.language.parser->parse(text);
-    const bool clean =
-        result.accepted && !result.cst().recovered() && result.diagnostics.empty();
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    const bool clean = result.accepted && !result.cst().recovered() &&
+                       result.diagnostics.empty();
 
     if (!clean) {
       failures += fail(entry.path(), "the document does not parse clean");
@@ -71,9 +72,9 @@ int main() {
     std::ifstream file(path);
     const std::string text((std::istreambuf_iterator<char>(file)),
                            std::istreambuf_iterator<char>());
-    const cursiv::ParseResult result = language.language.parser->parse(text);
-    const auto& program =
-        *static_cast<const awk::ast::Program*>(result.value);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    const auto& program = *static_cast<const awk::ast::Program*>(result.value);
     auto is = [](const cursiv::AstNode* node, auto tagOf) {
       return node != nullptr && node->type == tagOf;
     };

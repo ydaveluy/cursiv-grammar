@@ -5,7 +5,6 @@
 #include "redis/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      redis::RedisSharedServices>(
+  return cursiv::runLanguageServerMain<redis::RedisSharedServices>(
       argc, argv, "redis-lsp", &redis::register_lsp_services);
 }

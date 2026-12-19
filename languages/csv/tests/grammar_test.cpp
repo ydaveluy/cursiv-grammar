@@ -23,16 +23,16 @@ void fail(const std::filesystem::path& file, const char* what) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      csv::CsvCoreServices, csv::CsvSharedCoreServices,
-      csv::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<csv::CsvCoreServices, csv::CsvSharedCoreServices,
+                             csv::install_core_module>();
 
   if (value_regressions::run(language)) return 1;
 
   int total = 0;
   int failures = 0;
   for (const auto& entry :
-      std::filesystem::directory_iterator(CURSIV_EXAMPLE_DIR)) {
+       std::filesystem::directory_iterator(CURSIV_EXAMPLE_DIR)) {
     if (!entry.is_regular_file()) continue;
     ++total;
     const std::filesystem::path path = entry.path();
@@ -47,7 +47,8 @@ int main() {
 
     // `recovered()` is set when the parser had to repair the input to keep
     // going: a clean document leaves it false.
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) {
       fail(path, "the parse was recovered");
       ++failures;
@@ -55,8 +56,7 @@ int main() {
     }
 
     const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<csv::ast::Doc>) {
+    if (root == nullptr || root->type != &cursiv::kAstTypeTag<csv::ast::Doc>) {
       fail(path, "the parse built no Doc");
       ++failures;
     }
@@ -64,16 +64,17 @@ int main() {
 
   // A document does not imply a header or a final line ending. Blank
   // fields and actual blank lines still have their own positions.
-  for (const auto &[text, rowCount] :
+  for (const auto& [text, rowCount] :
        {std::pair<std::string_view, std::size_t>{"", 0},
         {"a,b", 1},
         {"a,b\n", 1},
         {"a,b\r\nc,d", 2},
         {",,\n\n", 2}}) {
-    const auto result = language.language.parser->parse(text);
-    const auto *doc = result.value && result.value->type ==
+    const auto result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    const auto* doc = result.value && result.value->type ==
                                           &cursiv::kAstTypeTag<csv::ast::Doc>
-                          ? static_cast<const csv::ast::Doc *>(result.value)
+                          ? static_cast<const csv::ast::Doc*>(result.value)
                           : nullptr;
     if (result.cst().recovered() || !doc || doc->rows.size() != rowCount ||
         (text == ",,\n\n" && (doc->rows[0]->fields.size() != 3 ||

@@ -44,7 +44,9 @@ struct Variable : cursiv::Extends<MathExpr> {
   MathExpr* secondIndex;
 };
 
-struct AbsoluteMath : cursiv::Extends<MathExpr> { MathExpr* inner; };
+struct AbsoluteMath : cursiv::Extends<MathExpr> {
+  MathExpr* inner;
+};
 
 enum class UnaryFn : std::uint8_t {
   sqrt_,
@@ -118,8 +120,8 @@ struct BoolChain : cursiv::Extends<BoolExpr> {
 
 struct RangeVal : cursiv::Extends<cursiv::AstNode> {
   MathExpr* start;
-  MathExpr* step;   // null for a plain value
-  RangeVal* rest;   // null unless step is set
+  MathExpr* step;  // null for a plain value
+  RangeVal* rest;  // null unless step is set
 };
 
 struct Conditional : cursiv::Extends<cursiv::AstNode> {};
@@ -134,7 +136,9 @@ struct ForCond : cursiv::Extends<Conditional> {
 };
 
 // Every direct/indirect command, whether or not a STEPNUMBER prefixes it.
-struct Command : cursiv::Extends<cursiv::AstNode> { Conditional* cond; };
+struct Command : cursiv::Extends<cursiv::AstNode> {
+  Conditional* cond;
+};
 
 struct GoCmd : cursiv::Extends<Command> {};
 struct CancelCmd : cursiv::Extends<Command> {};
@@ -163,7 +167,9 @@ struct ToCmd : cursiv::Extends<Command> {
 struct SetCmd : cursiv::Extends<Command> {
   Assignment* assignment;
 };
-struct LetCmd : cursiv::Extends<Command> { Assignment* assignment; };
+struct LetCmd : cursiv::Extends<Command> {
+  Assignment* assignment;
+};
 
 struct DoCmd : cursiv::Extends<Command> {
   Selector* target;

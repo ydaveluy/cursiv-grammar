@@ -8,13 +8,13 @@
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "cursiv/Check.hpp"
+#include "native_regressions.hpp"
 #include "pest/CoreServices.hpp"
 #include "pest/ast.hpp"
-#include "native_regressions.hpp"
 
 namespace {
 
@@ -29,9 +29,9 @@ std::string read_file(const fs::path& path) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      pest::PestCoreServices, pest::PestSharedCoreServices,
-      pest::install_core_module>();
+  const auto language = cursiv::createLanguage<pest::PestCoreServices,
+                                               pest::PestSharedCoreServices,
+                                               pest::install_core_module>();
 
   std::vector<fs::path> examples;
   for (const auto& entry : fs::directory_iterator(CURSIV_EXAMPLE_DIR))
@@ -40,7 +40,8 @@ int main() {
 
   for (const fs::path& path : examples) {
     const std::string text = read_file(path);
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) {
       std::printf("FAIL %s: did not parse clean\n", path.c_str());
       ++cursiv::test::failures;
@@ -72,7 +73,8 @@ int main() {
   {
     const std::string text =
         read_file(fs::path(CURSIV_TEST_DIR) / "features.pest");
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     CHECK(!result.cst().recovered());
     CHECK(result.diagnostics.empty());
     const auto* const doc =

@@ -2,17 +2,20 @@
 // the editor services. To add an editor service, declare it here.
 #pragma once
 
+#include "amazonstateslanguageintrinsicfunctions/CoreServices.hpp"
 #include "cursiv/services/LspServicesFor.hpp"
 #include "cursiv/services/SharedLspServices.hpp"
-#include "amazonstateslanguageintrinsicfunctions/CoreServices.hpp"
 
 namespace amazonstateslanguageintrinsicfunctions {
 
-struct AmazonStatesLanguageIntrinsicFunctionsSharedServices : AmazonStatesLanguageIntrinsicFunctionsSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct AmazonStatesLanguageIntrinsicFunctionsSharedServices
+    : AmazonStatesLanguageIntrinsicFunctionsSharedCoreServices,
+      cursiv::SharedLspServices {};
 
 struct AmazonStatesLanguageIntrinsicFunctionsServices final
-    : cursiv::LspServicesFor<AmazonStatesLanguageIntrinsicFunctionsCoreServices, AmazonStatesLanguageIntrinsicFunctionsSharedServices> {
+    : cursiv::LspServicesFor<
+          AmazonStatesLanguageIntrinsicFunctionsCoreServices,
+          AmazonStatesLanguageIntrinsicFunctionsSharedServices> {
   using LspServicesFor::LspServicesFor;
 };
 

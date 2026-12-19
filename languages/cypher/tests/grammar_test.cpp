@@ -50,7 +50,8 @@ T* as(cursiv::AstNode* n) {
 int check_match1(const auto& language, const fs::path& dir) {
   const fs::path path = dir / "example" / "match1.cypher";
   const std::string text = read(path);
-  const cursiv::ParseResult result = language.language.parser->parse(text);
+  const cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   if (result.cst().recovered() || !result.diagnostics.empty())
     return fail(path, "does not parse clean");
 
@@ -95,7 +96,8 @@ int check_match1(const auto& language, const fs::path& dir) {
   if (part->ret == nullptr || part->ret->body == nullptr ||
       part->ret->body->items.size() != 2)
     return fail(path, "expected a RETURN with two items");
-  auto* const item0 = as<cypher::ast::PropertyExpr>(part->ret->body->items[0]->value);
+  auto* const item0 =
+      as<cypher::ast::PropertyExpr>(part->ret->body->items[0]->value);
   if (item0 == nullptr || item0->property != "propertyA")
     return fail(path, "wrong first return item");
 
@@ -107,7 +109,7 @@ int check_match1(const auto& language, const fs::path& dir) {
 // not catch if it silently returned the wrong value.
 int check_literals(const auto& language) {
   const cursiv::ParseResult r = language.language.parser->parse(
-      "RETURN \"a\\nb\\101c\\u0041\", 0x1A, 0o17, n:Person");
+      "RETURN \"a\\nb\\101c\\u0041\", 0x1A, 0o17, n:Person", cursiv::kNoCancel);
   if (r.cst().recovered() || !r.diagnostics.empty())
     return fail("<literals>", "does not parse clean");
   cypher::ast::Script* const script = as<cypher::ast::Script>(r.value);
@@ -116,24 +118,28 @@ int check_literals(const auto& language) {
           ? std::get_if<cypher::ast::RegularQuery*>(&script->query)
           : nullptr;
   cypher::ast::QueryPart* const part =
-      (regular != nullptr && *regular != nullptr && (*regular)->first != nullptr &&
-       (*regular)->first->parts.size() == 1)
+      (regular != nullptr && *regular != nullptr &&
+       (*regular)->first != nullptr && (*regular)->first->parts.size() == 1)
           ? (*regular)->first->parts[0]
           : nullptr;
   if (part == nullptr || part->ret == nullptr || part->ret->body == nullptr ||
       part->ret->body->items.size() != 4)
     return fail("<literals>", "expected a RETURN with four items");
 
-  auto* const str = as<cypher::ast::StringLit>(part->ret->body->items[0]->value);
+  auto* const str =
+      as<cypher::ast::StringLit>(part->ret->body->items[0]->value);
   if (str == nullptr || str->value != "a\nbAcA")
     return fail("<literals>", "escape decoding is wrong");
-  auto* const hex = as<cypher::ast::NumberLit>(part->ret->body->items[1]->value);
+  auto* const hex =
+      as<cypher::ast::NumberLit>(part->ret->body->items[1]->value);
   if (hex == nullptr || hex->text != "0x1A")
     return fail("<literals>", "hex literal text is wrong");
-  auto* const oct = as<cypher::ast::NumberLit>(part->ret->body->items[2]->value);
+  auto* const oct =
+      as<cypher::ast::NumberLit>(part->ret->body->items[2]->value);
   if (oct == nullptr || oct->text != "0o17")
     return fail("<literals>", "octal literal text is wrong");
-  auto* const labels = as<cypher::ast::HasLabelsExpr>(part->ret->body->items[3]->value);
+  auto* const labels =
+      as<cypher::ast::HasLabelsExpr>(part->ret->body->items[3]->value);
   if (labels == nullptr || labels->labels.size() != 1 ||
       labels->labels[0] != "Person")
     return fail("<literals>", "has-labels expression is wrong");
@@ -145,7 +151,7 @@ int check_literals(const auto& language) {
 // right). `2^3^2` must build `2^(3^2)`, not `(2^3)^2`.
 int check_power_right_assoc(const auto& language) {
   const cursiv::ParseResult r =
-      language.language.parser->parse("RETURN 2^3^2");
+      language.language.parser->parse("RETURN 2^3^2", cursiv::kNoCancel);
   if (r.cst().recovered() || !r.diagnostics.empty())
     return fail("<power>", "does not parse clean");
   cypher::ast::Script* const script = as<cypher::ast::Script>(r.value);
@@ -154,15 +160,16 @@ int check_power_right_assoc(const auto& language) {
           ? std::get_if<cypher::ast::RegularQuery*>(&script->query)
           : nullptr;
   cypher::ast::QueryPart* const part =
-      (regular != nullptr && *regular != nullptr && (*regular)->first != nullptr &&
-       (*regular)->first->parts.size() == 1)
+      (regular != nullptr && *regular != nullptr &&
+       (*regular)->first != nullptr && (*regular)->first->parts.size() == 1)
           ? (*regular)->first->parts[0]
           : nullptr;
   if (part == nullptr || part->ret == nullptr || part->ret->body == nullptr ||
       part->ret->body->items.size() != 1)
     return fail("<power>", "expected a RETURN with one item");
 
-  auto* const outer = as<cypher::ast::BinaryExpr>(part->ret->body->items[0]->value);
+  auto* const outer =
+      as<cypher::ast::BinaryExpr>(part->ret->body->items[0]->value);
   if (outer == nullptr || outer->op != cypher::ast::Operator::power)
     return fail("<power>", "expected a power expression");
   auto* const left = as<cypher::ast::NumberLit>(outer->left);
@@ -187,7 +194,8 @@ int check_one(const fs::path& path, const auto& parse) {
   if (!result.diagnostics.empty())
     return fail(path, "the document carries diagnostics");
   const cursiv::AstNode* const root = result.value;
-  if (root == nullptr || root->type != &cursiv::kAstTypeTag<cypher::ast::Script>)
+  if (root == nullptr ||
+      root->type != &cursiv::kAstTypeTag<cypher::ast::Script>)
     return fail(path, "the parse built no Script");
   return 0;
 }
@@ -195,13 +203,12 @@ int check_one(const fs::path& path, const auto& parse) {
 }  // namespace
 
 static int audit_regression() {
-  const auto language =
-      cursiv::createLanguage<cypher::CypherCoreServices,
-                              cypher::CypherSharedCoreServices,
-                              cypher::install_core_module>();
+  const auto language = cursiv::createLanguage<cypher::CypherCoreServices,
+                                               cypher::CypherSharedCoreServices,
+                                               cypher::install_core_module>();
   {
-    const auto r =
-        language.language.parser->parse("RETURN 1 < 2 < 3, (1 < 2) < 3");
+    const auto r = language.language.parser->parse(
+        "RETURN 1 < 2 < 3, (1 < 2) < 3", cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
@@ -224,14 +231,15 @@ static int audit_regression() {
   }
   {
     const auto r = language.language.parser->parse(
-        "MATCH (`a``b`) WHERE `a``b`.name =~ 'A.*' RETURN `a``b`");
+        "MATCH (`a``b`) WHERE `a``b`.name =~ 'A.*' RETURN `a``b`",
+        cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
   }
   {
-    const auto r =
-        language.language.parser->parse("MATCH (`\\u0061`) RETURN `a`");
+    const auto r = language.language.parser->parse(
+        "MATCH (`\\u0061`) RETURN `a`", cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
@@ -244,9 +252,9 @@ int main() {
     std::fputs("audit regression failed\n", stderr);
     return 1;
   }
-  const auto language = cursiv::createLanguage<
-      cypher::CypherCoreServices, cypher::CypherSharedCoreServices,
-      cypher::install_core_module>();
+  const auto language = cursiv::createLanguage<cypher::CypherCoreServices,
+                                               cypher::CypherSharedCoreServices,
+                                               cypher::install_core_module>();
   if (!cypher_legacy::run(language.language)) return 1;
   {
     const std::string source = R"cypher(MATCH (a€)−−〉(b)
@@ -255,19 +263,24 @@ RETURN [{items: [{name: 'x'}]}][0].items[0].name,
        '\U0001F600', '\uD83D\uDE00', 'line
 text', 'a' IN ['a'] IS NOT NULL
 )cypher";
-    const auto result = language.language.parser->parse(source);
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty())
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty())
       return 1;
     bool selector = false, arrow = false, identifier = false, multiline = false,
          predicateChain = false, setVariable = false;
     std::size_t emoji = 0;
     for (const auto* node : result.nodes()) {
-      if (const auto* property = cursiv::ast_cast<cypher::ast::PropertyExpr>(node))
+      if (const auto* property =
+              cursiv::ast_cast<cypher::ast::PropertyExpr>(node))
         selector |= property->property == "name" &&
                     cursiv::ast_cast<cypher::ast::IndexExpr>(property->object);
-      if (const auto* relation = cursiv::ast_cast<cypher::ast::RelationshipPattern>(node))
+      if (const auto* relation =
+              cursiv::ast_cast<cypher::ast::RelationshipPattern>(node))
         arrow |= relation->pointsRight && !relation->pointsLeft;
-      if (const auto* pattern = cursiv::ast_cast<cypher::ast::NodePattern>(node))
+      if (const auto* pattern =
+              cursiv::ast_cast<cypher::ast::NodePattern>(node))
         identifier |= pattern->variable == "a€";
       if (const auto* set = cursiv::ast_cast<cypher::ast::SetVariable>(node))
         setVariable |= set->symbol == "a€" &&
@@ -276,10 +289,12 @@ text', 'a' IN ['a'] IS NOT NULL
         emoji += text->value == "\xf0\x9f\x98\x80";
         multiline |= text->value == "line\ntext";
       }
-      if (const auto* isNull = cursiv::ast_cast<cypher::ast::IsNullExpr>(node)) {
-        const auto* in = cursiv::ast_cast<cypher::ast::BinaryExpr>(isNull->operand);
-        predicateChain |= isNull->negated && in &&
-                          in->op == cypher::ast::Operator::in_;
+      if (const auto* isNull =
+              cursiv::ast_cast<cypher::ast::IsNullExpr>(node)) {
+        const auto* in =
+            cursiv::ast_cast<cypher::ast::BinaryExpr>(isNull->operand);
+        predicateChain |=
+            isNull->negated && in && in->op == cypher::ast::Operator::in_;
       }
     }
     if (!selector || !arrow || !identifier || !multiline || !predicateChain ||
@@ -287,28 +302,30 @@ text', 'a' IN ['a'] IS NOT NULL
       return 1;
   }
   const auto parse = [&](std::string_view text) {
-    return language.language.parser->parse(text);
+    return language.language.parser->parse(text, cursiv::kNoCancel);
   };
   // ASCII arrows share literal tokens with comparisons in expression
   // states. They must retain their pattern role in comprehensions too.
-  for (const std::string_view source : {
-           "RETURN [(a)-->()WHERE a:Label|55 + a.prop]",
-           "RETURN [p = (a)-->()WHERE a:Label|55 + a.prop]",
-           "RETURN [p = (a)-->(b) WHERE b.age > 0 | p]",
-           "RETURN [(a)-->() | a]",
-           "RETURN [(a)-->() WHERE true | a]",
-           "RETURN [(a)-->() WHERE a:Label | a]",
-           "RETURN [(a)<--(b) | b]",
-           "RETURN [(a)⟨‐‐(b) | b]"}) {
+  for (const std::string_view source :
+       {"RETURN [(a)-->()WHERE a:Label|55 + a.prop]",
+        "RETURN [p = (a)-->()WHERE a:Label|55 + a.prop]",
+        "RETURN [p = (a)-->(b) WHERE b.age > 0 | p]", "RETURN [(a)-->() | a]",
+        "RETURN [(a)-->() WHERE true | a]",
+        "RETURN [(a)-->() WHERE a:Label | a]", "RETURN [(a)<--(b) | b]",
+        "RETURN [(a)⟨‐‐(b) | b]"}) {
     const auto result = parse(source);
     const cypher::ast::PatternComprehensionExpr* comprehension = nullptr;
     for (const auto* node : result.nodes())
-      if (const auto* value = cursiv::ast_cast<cypher::ast::PatternComprehensionExpr>(node))
+      if (const auto* value =
+              cursiv::ast_cast<cypher::ast::PatternComprehensionExpr>(node))
         comprehension = value;
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty() ||
-        !comprehension || !comprehension->pattern || !comprehension->projection ||
-        bool(comprehension->where_) != (source.find("WHERE") != std::string_view::npos))
-      return fail("<pattern-comprehension>", "pattern, filter or projection was repaired/lost");
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty() || !comprehension ||
+        !comprehension->pattern || !comprehension->projection ||
+        bool(comprehension->where_) !=
+            (source.find("WHERE") != std::string_view::npos))
+      return fail("<pattern-comprehension>",
+                  "pattern, filter or projection was repaired/lost");
   }
 
   const fs::path dir = CURSIV_EXAMPLE_DIR;
@@ -331,9 +348,9 @@ text', 'a' IN ['a'] IS NOT NULL
   failures += check_power_right_assoc(language);
 
   const fs::path testDir = CURSIV_TEST_DIR;
-  for (const char* name : {"coverage.cypher", "coverage_qpp.cypher",
-                            "coverage_call.cypher", "coverage_call_star.cypher",
-                            "coverage_call_bare.cypher"})
+  for (const char* name :
+       {"coverage.cypher", "coverage_qpp.cypher", "coverage_call.cypher",
+        "coverage_call_star.cypher", "coverage_call_bare.cypher"})
     failures += check_one(testDir / name, parse);
 
   if (failures > 0) return 1;

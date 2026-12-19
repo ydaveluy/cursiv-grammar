@@ -2,14 +2,14 @@
 // the editor services. To add an editor service, declare it here.
 #pragma once
 
+#include "antlr/CoreServices.hpp"
 #include "cursiv/services/LspServicesFor.hpp"
 #include "cursiv/services/SharedLspServices.hpp"
-#include "antlr/CoreServices.hpp"
 
 namespace antlr {
 
 struct AntlrSharedServices : AntlrSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct AntlrServices final
     : cursiv::LspServicesFor<AntlrCoreServices, AntlrSharedServices> {

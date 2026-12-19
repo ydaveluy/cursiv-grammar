@@ -17,9 +17,8 @@ void OdinValidator::checkStructTags(const ast::StructType& node,
 
 void register_validation_checks(OdinCoreServices& services) {
   services.validator = std::make_unique<const OdinValidator>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-          &OdinValidator::checkStructTags>(*services.validator)});
+  services.validationRegistry->registerChecks<&OdinValidator::checkStructTags>(
+      *services.validator);
 }
 
 }  // namespace odin

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "rego/CoreServices.hpp"
-#include "rego/validation/RegoValidator.hpp"
 #include "rego/generated/Rego/Module.hpp"
+#include "rego/validation/RegoValidator.hpp"
 
 namespace rego {
 

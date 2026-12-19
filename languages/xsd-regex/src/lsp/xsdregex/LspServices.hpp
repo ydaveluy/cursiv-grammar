@@ -9,7 +9,7 @@
 namespace xsdregex {
 
 struct XsdRegexSharedServices : XsdRegexSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                cursiv::SharedLspServices {};
 
 struct XsdRegexServices final
     : cursiv::LspServicesFor<XsdRegexCoreServices, XsdRegexSharedServices> {

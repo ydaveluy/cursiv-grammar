@@ -2,18 +2,18 @@
 // the other services generated from the grammar, then your own, such as the
 // validation checks.
 
-#include "cursiv/parser/Parser.hpp"
+#include <memory>
+
 #include "java/CoreServices.hpp"
-#include "java/UnicodeEscapes.hpp"
-#include "java/validation/JavaValidator.hpp"
+#include "java/UnicodeEscapeTranslator.hpp"
 #include "java/generated/Java/Module.hpp"
+#include "java/validation/JavaValidator.hpp"
 
 namespace java {
 
 void install_core_module(JavaCoreServices& services) {
   java::generated::Java::installGeneratedModule(services);
-  services.parser = cursiv::translatingParser(std::move(services.parser),
-                                               translate_unicode_escapes);
+  services.sourceTranslator = std::make_unique<UnicodeEscapeTranslator>();
   register_validation_checks(services);
 }
 

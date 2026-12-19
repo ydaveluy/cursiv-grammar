@@ -9,7 +9,7 @@
 namespace dart2 {
 
 struct Dart2SharedServices : Dart2SharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct Dart2Services final
     : cursiv::LspServicesFor<Dart2CoreServices, Dart2SharedServices> {

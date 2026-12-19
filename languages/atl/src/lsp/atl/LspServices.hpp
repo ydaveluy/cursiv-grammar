@@ -2,14 +2,13 @@
 // the editor services. To add an editor service, declare it here.
 #pragma once
 
+#include "atl/CoreServices.hpp"
 #include "cursiv/services/LspServicesFor.hpp"
 #include "cursiv/services/SharedLspServices.hpp"
-#include "atl/CoreServices.hpp"
 
 namespace atl {
 
-struct AtlSharedServices : AtlSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct AtlSharedServices : AtlSharedCoreServices, cursiv::SharedLspServices {};
 
 struct AtlServices final
     : cursiv::LspServicesFor<AtlCoreServices, AtlSharedServices> {

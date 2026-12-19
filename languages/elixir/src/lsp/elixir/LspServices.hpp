@@ -9,7 +9,7 @@
 namespace elixir {
 
 struct ElixirSharedServices : ElixirSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct ElixirServices final
     : cursiv::LspServicesFor<ElixirCoreServices, ElixirSharedServices> {

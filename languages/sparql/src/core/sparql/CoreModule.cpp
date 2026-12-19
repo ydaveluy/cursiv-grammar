@@ -2,18 +2,18 @@
 // the other services generated from the grammar, then your own, such as the
 // validation checks.
 
-#include "cursiv/parser/Parser.hpp"
-#include "sparql/CodepointEscapes.hpp"
+#include <memory>
+
+#include "sparql/CodepointEscapeTranslator.hpp"
 #include "sparql/CoreServices.hpp"
-#include "sparql/validation/SparqlValidator.hpp"
 #include "sparql/generated/Sparql/Module.hpp"
+#include "sparql/validation/SparqlValidator.hpp"
 
 namespace sparql {
 
 void install_core_module(SparqlCoreServices& services) {
   sparql::generated::Sparql::installGeneratedModule(services);
-  services.parser = cursiv::translatingParser(std::move(services.parser),
-                                               translate_codepoint_escapes);
+  services.sourceTranslator = std::make_unique<CodepointEscapeTranslator>();
   register_validation_checks(services);
 }
 

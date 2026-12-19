@@ -9,7 +9,7 @@
 namespace glsl {
 
 struct GlslSharedServices : GlslSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct GlslServices final
     : cursiv::LspServicesFor<GlslCoreServices, GlslSharedServices> {

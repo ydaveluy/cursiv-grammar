@@ -8,8 +8,7 @@
 
 namespace wkt {
 
-struct WktSharedServices : WktSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct WktSharedServices : WktSharedCoreServices, cursiv::SharedLspServices {};
 
 struct WktServices final
     : cursiv::LspServicesFor<WktCoreServices, WktSharedServices> {

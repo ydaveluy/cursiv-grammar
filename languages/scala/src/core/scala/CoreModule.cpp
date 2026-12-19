@@ -2,20 +2,18 @@
 // the other services generated from the grammar, then your own, such as the
 // validation checks.
 
-#include <utility>
+#include <memory>
 
-#include "cursiv/parser/Parser.hpp"
 #include "scala/CoreServices.hpp"
 #include "scala/UnicodeSource.hpp"
-#include "scala/validation/ScalaValidator.hpp"
 #include "scala/generated/Scala/Module.hpp"
+#include "scala/validation/ScalaValidator.hpp"
 
 namespace scala {
 
 void install_core_module(ScalaCoreServices& services) {
   scala::generated::Scala::installGeneratedModule(services);
-  services.parser = cursiv::translatingParser(
-      std::move(services.parser), translate_unicode_source);
+  services.sourceTranslator = std::make_unique<UnicodeEscapeTranslator>();
   register_validation_checks(services);
 }
 

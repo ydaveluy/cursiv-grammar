@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "graphemes/CoreServices.hpp"
-#include "graphemes/validation/GraphemesValidator.hpp"
 #include "graphemes/generated/Graphemes/Module.hpp"
+#include "graphemes/validation/GraphemesValidator.hpp"
 
 namespace graphemes {
 

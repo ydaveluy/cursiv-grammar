@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "vb6/CoreServices.hpp"
-#include "vb6/validation/Vb6Validator.hpp"
 #include "vb6/generated/Vb6/Module.hpp"
+#include "vb6/validation/Vb6Validator.hpp"
 
 namespace vb6 {
 

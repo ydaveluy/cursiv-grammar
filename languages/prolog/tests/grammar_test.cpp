@@ -1,11 +1,3 @@
-#include "cursiv/parser/Parser.hpp"
-#include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstReflection.hpp"
-#include "cursiv/validation/DocumentValidator.hpp"
-#include "cursiv/workspace/Document.hpp"
-#include "prolog/CoreServices.hpp"
-#include "prolog/ast.hpp"
-#include "reader_cases.hpp"
 #include <bit>
 #include <cstdio>
 #include <fstream>
@@ -15,91 +7,115 @@
 #include <unordered_set>
 #include <utility>
 
+#include "cursiv/parser/Parser.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
+#include "cursiv/syntax-tree/AstReflection.hpp"
+#include "cursiv/validation/DocumentValidator.hpp"
+#include "cursiv/workspace/Document.hpp"
+#include "prolog/CoreServices.hpp"
+#include "prolog/ast.hpp"
+#include "reader_cases.hpp"
+
 namespace {
 int failures = 0;
 int checks = 0;
-void check(bool ok, const char *message) {
+void check(bool ok, const char* message) {
   ++checks;
   if (!ok) {
     ++failures;
     std::fprintf(stderr, "prolog: %s\n", message);
   }
 }
-std::string read(const char *path) {
+std::string read(const char* path) {
   std::ifstream file(path);
   return {std::istreambuf_iterator<char>(file), {}};
 }
-bool ownsAll(const cursiv::ParseResult &result,
-             const cursiv::AstReflection &reflection,
-             const cursiv::AstNode *parent) {
-  std::unordered_set<const cursiv::AstNode *> reached;
+bool ownsAll(const cursiv::ParseResult& result,
+             const cursiv::AstReflection& reflection,
+             const cursiv::AstNode* parent) {
+  std::unordered_set<const cursiv::AstNode*> reached;
   bool parents = true;
-  std::function<void(const cursiv::AstNode &, const cursiv::AstNode *)> visit =
-      [&](const auto &node, const auto *expected) {
+  std::function<void(const cursiv::AstNode&, const cursiv::AstNode*)> visit =
+      [&](const auto& node, const auto* expected) {
         parents &= node.parent == expected;
         if (!reached.insert(&node).second) {
           parents = false;
           return;
         }
         reflection.visitProperties(
-            node, [&](auto, auto, auto &child) { visit(child, &node); });
+            node, [&](auto, auto, auto& child) { visit(child, &node); });
       };
-  if (result.value)
-    visit(*result.value, parent);
+  if (result.value) visit(*result.value, parent);
   return parents && reached.size() == result.nodes().size();
 }
-} // namespace
+}  // namespace
 int main() {
   namespace a = prolog::ast;
   auto language = cursiv::createLanguage<prolog::PrologCoreServices,
-                                          prolog::PrologSharedCoreServices,
-                                          prolog::install_core_module>();
+                                         prolog::PrologSharedCoreServices,
+                                         prolog::install_core_module>();
   {
-    const std::string source="f(1_ /* outer ' /* inner */ outer */ 2,0x1_ % line\n f,16'f_ /* gap */ f). tag{[]:1,'[]':2}.";
-    cursiv::Document document(cursiv::TextDocument::create("file:///native.pl","prolog",0,source));
-    document.language=&language.language;
-    document.parseResult=language.language.parser->parse(source);
-    auto* p=document.parseResult.valueAs<a::PText>();
-    auto* call=p&&p->items.size()==2?cursiv::ast_cast<a::CompoundTerm>(p->items[0]->term):nullptr;
-    auto* dict=p&&p->items.size()==2?cursiv::ast_cast<a::DictTerm>(p->items[1]->term):nullptr;
-    check(document.parseResult.accepted&&!document.parseRecovered()&&document.parseResult.diagnostics.empty()&&
-        call&&call->args.size()==3&&dict&&dict->entries.size()==2,"native grouped-comment integers and nil dict key parse");
-    if(call&&call->args.size()==3) {
-      const char* expected[]={"12","31","255"};
-      for(unsigned i=0;i<3;++i) {
-        auto* n=cursiv::ast_cast<a::IntegerTerm>(call->args[i]);
-        check(n&&n->value==expected[i],"grouped numeric comments do not corrupt integer AST value");
+    const std::string source =
+        "f(1_ /* outer ' /* inner */ outer */ 2,0x1_ % line\n f,16'f_ /* gap "
+        "*/ f). tag{[]:1,'[]':2}.";
+    cursiv::Document document(
+        cursiv::TextDocument::create("file:///native.pl", "prolog", 0, source));
+    document.language = &language.language;
+    document.parseResult =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    auto* p = document.parseResult.valueAs<a::PText>();
+    auto* call = p && p->items.size() == 2
+                     ? cursiv::ast_cast<a::CompoundTerm>(p->items[0]->term)
+                     : nullptr;
+    auto* dict = p && p->items.size() == 2
+                     ? cursiv::ast_cast<a::DictTerm>(p->items[1]->term)
+                     : nullptr;
+    check(document.parseResult.accepted && !document.parseRecovered() &&
+              document.parseResult.diagnostics.empty() && call &&
+              call->args.size() == 3 && dict && dict->entries.size() == 2,
+          "native grouped-comment integers and nil dict key parse");
+    if (call && call->args.size() == 3) {
+      const char* expected[] = {"12", "31", "255"};
+      for (unsigned i = 0; i < 3; ++i) {
+        auto* n = cursiv::ast_cast<a::IntegerTerm>(call->args[i]);
+        check(n && n->value == expected[i],
+              "grouped numeric comments do not corrupt integer AST value");
       }
     }
-    if(dict&&dict->entries.size()==2)
-      check(cursiv::ast_cast<a::NilTerm>(dict->entries[0]->key)&&
-          cursiv::ast_cast<a::AtomTerm>(dict->entries[1]->key),"nil and quoted atom remain distinct dict keys");
-    if(document.parseResult.value)document.parseResult.value->parent=&document;
+    if (dict && dict->entries.size() == 2)
+      check(cursiv::ast_cast<a::NilTerm>(dict->entries[0]->key) &&
+                cursiv::ast_cast<a::AtomTerm>(dict->entries[1]->key),
+            "nil and quoted atom remain distinct dict keys");
+    if (document.parseResult.value)
+      document.parseResult.value->parent = &document;
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document,diagnostics);
-    check(diagnostics.empty(),"native nil and grouped numeric comments need no diagnostic");
+    language.language.documentValidator->validateDocument(document, diagnostics,
+                                                          cursiv::kNoCancel);
+    check(diagnostics.empty(),
+          "native nil and grouped numeric comments need no diagnostic");
   }
   for (auto path : {CURSIV_EXAMPLE1, CURSIV_CONSTRUCTS}) {
     auto source = read(path);
-    auto result = language.language.parser->parse(source);
+    auto result = language.language.parser->parse(source, cursiv::kNoCancel);
     check(result.accepted && !result.cst().recovered() &&
               result.diagnostics.empty(),
           path);
   }
   // SWI read_term/3 distinguishes adjacent functor parentheses from the
   // parenthesised operand of a prefix operator, including after comments.
-  for (std::string_view op : {
-           "-", "+", "\\", "\\+", ":-", "?-", "$", "discontiguous", "dynamic",
-           "volatile", "thread_local", "initialization", "thread_initialization",
-           "module_transparent", "multifile", "meta_predicate", "public",
-           "table"}) {
+  for (std::string_view op :
+       {"-", "+", "\\", "\\+", ":-", "?-", "$", "discontiguous", "dynamic",
+        "volatile", "thread_local", "initialization", "thread_initialization",
+        "module_transparent", "multifile", "meta_predicate", "public",
+        "table"}) {
     const std::string source = std::string(op) + "(a,b). " + std::string(op) +
                                " (a,b). " + std::string(op) +
                                " /*comment*/(a,b).";
     cursiv::Document document(cursiv::TextDocument::create(
         "file:///functor.pl", "prolog", 0, source));
     document.language = &language.language;
-    document.parseResult = language.language.parser->parse(source);
+    document.parseResult =
+        language.language.parser->parse(source, cursiv::kNoCancel);
     check(document.parseResult.accepted && !document.parseRecovered() &&
               document.parseResult.diagnostics.empty(),
           "prefix/functor cases parse without recovery");
@@ -110,23 +126,23 @@ int main() {
       check(call && call->functor == op && call->args.size() == 2,
             "adjacent parentheses give a two-argument compound");
       if (call && call->args.size() == 2) {
-        const auto &cst = document.parseResult.cst();
-        const auto &span = cst[call->cstNodeId];
-        check(span.begin == 0 && span.end == op.size() + 5,
-              "compound span keeps its initial functor and closing parenthesis");
+        const auto& cst = document.parseResult.cst();
+        const auto& span = cst[call->cstNodeId];
+        check(
+            span.begin == 0 && span.end == op.size() + 5,
+            "compound span keeps its initial functor and closing parenthesis");
         for (unsigned i = 0; i < 2; ++i) {
-          const auto &arg = cst[call->args[i]->cstNodeId];
+          const auto& arg = cst[call->args[i]->cstNodeId];
           check(arg.begin == op.size() + 1 + 2 * i && arg.end == arg.begin + 1,
                 "compound argument spans keep their source positions");
         }
       }
       for (unsigned i = 1; i < 3; ++i) {
         auto prefix = cursiv::ast_cast<a::UnaryTerm>(root->items[i]->term);
-        auto group = prefix
-                         ? cursiv::ast_cast<a::BracedTerm>(prefix->operand)
-                         : nullptr;
-        auto comma = group ? cursiv::ast_cast<a::BinaryTerm>(group->inner)
-                           : nullptr;
+        auto group =
+            prefix ? cursiv::ast_cast<a::BracedTerm>(prefix->operand) : nullptr;
+        auto comma =
+            group ? cursiv::ast_cast<a::BinaryTerm>(group->inner) : nullptr;
         check(prefix && prefix->op == op && comma && comma->op == ",",
               "layout keeps the prefix's single comma-expression operand");
       }
@@ -137,14 +153,15 @@ int main() {
                   &document),
           "prefix/functor AST parents and ownership");
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document,
-                                                          diagnostics);
+    language.language.documentValidator->validateDocument(document, diagnostics,
+                                                          cursiv::kNoCancel);
     check(diagnostics.empty(), "valid prefix/functor forms need no diagnostic");
   }
   {
     const std::string source =
-        "f('a·b', 'A·b', Àname, àname, ªname, µname, ºname, λname, Αname, a·name).";
-    auto result = language.language.parser->parse(source);
+        "f('a·b', 'A·b', Àname, àname, ªname, µname, ºname, λname, Αname, "
+        "a·name).";
+    auto result = language.language.parser->parse(source, cursiv::kNoCancel);
     check(result.accepted && !result.cst().recovered() &&
               result.diagnostics.empty(),
           "Latin1 names, quoted punctuation and wide names parse");
@@ -161,7 +178,7 @@ int main() {
         check(cursiv::ast_cast<a::VariableTerm>(call->args[i]) != nullptr,
               "native variable-start class stays a variable");
       auto first = cursiv::ast_cast<a::AtomTerm>(call->args[0]);
-      const auto &span = result.cst()[call->args[0]->cstNodeId];
+      const auto& span = result.cst()[call->args[0]->cstNodeId];
       check(first && first->value == "a·b" && span.begin == 2 && span.end == 8,
             "quoted middle dot keeps its value and original quoted span");
     }
@@ -172,12 +189,13 @@ int main() {
     cursiv::Document document(cursiv::TextDocument::create(
         "file:///identifier.pl", "prolog", 0, source));
     document.language = &language.language;
-    document.parseResult = language.language.parser->parse(source);
+    document.parseResult =
+        language.language.parser->parse(source, cursiv::kNoCancel);
     if (document.parseResult.value)
       document.parseResult.value->parent = &document;
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document,
-                                                          diagnostics);
+    language.language.documentValidator->validateDocument(document, diagnostics,
+                                                          cursiv::kNoCancel);
     check(!diagnostics.empty(),
           "invalid Latin1 text cannot silently become an identifier or layout");
   }
@@ -188,7 +206,8 @@ int main() {
     cursiv::Document document(cursiv::TextDocument::create(
         "file:///argument-operators.pl", "prolog", 0, source));
     document.language = &language.language;
-    document.parseResult = language.language.parser->parse(source);
+    document.parseResult =
+        language.language.parser->parse(source, cursiv::kNoCancel);
     check(document.parseResult.accepted && !document.parseRecovered() &&
               document.parseResult.diagnostics.empty(),
           "operators remain available inside arguments and list tails");
@@ -196,11 +215,14 @@ int main() {
     check(root && root->items.size() == 5, "argument operator item count");
     if (root && root->items.size() == 5) {
       auto call = cursiv::ast_cast<a::CompoundTerm>(root->items[0]->term);
-      check(call && call->args.size() == 7, "comma separates compound arguments");
+      check(call && call->args.size() == 7,
+            "comma separates compound arguments");
       if (call && call->args.size() == 7) {
-        for (auto [at, op] : {std::pair{0u, ";"}, {2u, "->"}, {3u, ":-"}, {6u, "|"}}) {
+        for (auto [at, op] :
+             {std::pair{0u, ";"}, {2u, "->"}, {3u, ":-"}, {6u, "|"}}) {
           auto binary = cursiv::ast_cast<a::BinaryTerm>(call->args[at]);
-          check(binary && binary->op == op, "argument binary operator preserved");
+          check(binary && binary->op == op,
+                "argument binary operator preserved");
         }
         for (auto [at, op] : {std::pair{4u, ":-"}, {5u, "dynamic"}}) {
           auto unary = cursiv::ast_cast<a::UnaryTerm>(call->args[at]);
@@ -212,14 +234,16 @@ int main() {
       check(list && list->items.size() == 2 && tail && tail->op == ";",
             "list comma and bar separate items and tail, not their operators");
       auto dict = cursiv::ast_cast<a::DictTerm>(root->items[2]->term);
-      auto value = dict && dict->entries.size() == 1
-                       ? cursiv::ast_cast<a::BinaryTerm>(dict->entries[0]->value)
-                       : nullptr;
-      check(value && value->op == "|", "bar remains an operator in a dict value");
+      auto value =
+          dict && dict->entries.size() == 1
+              ? cursiv::ast_cast<a::BinaryTerm>(dict->entries[0]->value)
+              : nullptr;
+      check(value && value->op == "|",
+            "bar remains an operator in a dict value");
       for (unsigned i : {3u, 4u}) {
         auto binary = cursiv::ast_cast<a::BinaryTerm>(root->items[i]->term);
-        auto dollar = binary ? cursiv::ast_cast<a::UnaryTerm>(binary->left)
-                             : nullptr;
+        auto dollar =
+            binary ? cursiv::ast_cast<a::UnaryTerm>(binary->left) : nullptr;
         check(binary && dollar && dollar->op == "$" &&
                   binary->op == (i == 3 ? "." : "**"),
               "dollar prefix binds before dot and power");
@@ -231,13 +255,13 @@ int main() {
                   &document),
           "argument operator AST parents and ownership");
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document,
-                                                          diagnostics);
+    language.language.documentValidator->validateDocument(document, diagnostics,
+                                                          cursiv::kNoCancel);
     check(diagnostics.empty(), "valid argument operators need no diagnostic");
   }
   {
     const std::string source = "-a^b. -2^2. - 2^2. f().";
-    auto result = language.language.parser->parse(source);
+    auto result = language.language.parser->parse(source, cursiv::kNoCancel);
     check(result.accepted && !result.cst().recovered() &&
               result.diagnostics.empty(),
           "priority cases parse");
@@ -267,7 +291,7 @@ int main() {
   {
     const std::string source =
         R"(f('a', a, "x\u03bb\x0\z", `ab`, 16'ff, 0'λ, 1e3, 1.2e-3, 1r2).)";
-    auto result = language.language.parser->parse(source);
+    auto result = language.language.parser->parse(source, cursiv::kNoCancel);
     check(result.accepted && !result.cst().recovered() &&
               result.diagnostics.empty(),
           "literal cases parse");
@@ -286,9 +310,9 @@ int main() {
             "string Unicode and NUL decoded");
       auto hex = cursiv::ast_cast<a::IntegerTerm>(call->args[4]);
       auto character = cursiv::ast_cast<a::IntegerTerm>(call->args[5]);
-      check(hex && hex->value == "255" && character &&
-                character->value == "955",
-            "radix and character integer values");
+      check(
+          hex && hex->value == "255" && character && character->value == "955",
+          "radix and character integer values");
       auto codes = cursiv::ast_cast<a::CodeListTerm>(call->args[3]);
       check(codes && codes->value == "ab", "backquoted code-list text");
       auto rational = cursiv::ast_cast<a::RationalTerm>(call->args[8]);
@@ -300,7 +324,7 @@ int main() {
 
   {
     const std::string source = "f(1.25NaN, 1.5NaN, -1.75NaN).";
-    auto result = language.language.parser->parse(source);
+    auto result = language.language.parser->parse(source, cursiv::kNoCancel);
     auto root = cursiv::ast_cast<a::PText>(result.value);
     auto call = root && root->items.size() == 1
                     ? cursiv::ast_cast<a::CompoundTerm>(root->items[0]->term)
@@ -318,7 +342,7 @@ int main() {
   }
   {
     const std::string source = "f([](), '[]'()).";
-    auto result = language.language.parser->parse(source);
+    auto result = language.language.parser->parse(source, cursiv::kNoCancel);
     auto root = cursiv::ast_cast<a::PText>(result.value);
     auto call = root && root->items.size() == 1
                     ? cursiv::ast_cast<a::CompoundTerm>(root->items[0]->term)
@@ -332,12 +356,13 @@ int main() {
             "the empty-list functor differs from the quoted atom");
     }
   }
-  for (const auto &fixture : readerCases) {
+  for (const auto& fixture : readerCases) {
     const std::string source = fixture.source;
     cursiv::Document document(
         cursiv::TextDocument::create("file:///reader.pl", "prolog", 0, source));
     document.language = &language.language;
-    document.parseResult = language.language.parser->parse(source);
+    document.parseResult =
+        language.language.parser->parse(source, cursiv::kNoCancel);
     check(document.parseResult.accepted && !document.parseRecovered() &&
               document.parseResult.diagnostics.empty(),
           fixture.name);
@@ -347,31 +372,43 @@ int main() {
                   &document),
           fixture.name);
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document,
-                                                          diagnostics);
+    language.language.documentValidator->validateDocument(document, diagnostics,
+                                                          cursiv::kNoCancel);
     check(diagnostics.empty(), fixture.name);
   }
-  for(const auto source:{"{}{}.","!{a:1}.",";{a:1}.","|{a:1}."}) {
-    cursiv::Document document(cursiv::TextDocument::create("file:///dict-tag.pl","prolog",0,source));
-    document.language=&language.language;
-    document.parseResult=language.language.parser->parse(source);
-    if(document.parseResult.value)document.parseResult.value->parent=&document;
+  for (const auto source : {"{}{}.", "!{a:1}.", ";{a:1}.", "|{a:1}."}) {
+    cursiv::Document document(cursiv::TextDocument::create(
+        "file:///dict-tag.pl", "prolog", 0, source));
+    document.language = &language.language;
+    document.parseResult =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    if (document.parseResult.value)
+      document.parseResult.value->parent = &document;
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document,diagnostics);
-    check(!diagnostics.empty(),"native-invalid unquoted dict tag needs a diagnostic");
+    language.language.documentValidator->validateDocument(document, diagnostics,
+                                                          cursiv::kNoCancel);
+    check(!diagnostics.empty(),
+          "native-invalid unquoted dict tag needs a diagnostic");
   }
-  for(const auto source:{"'{}'{a:1}.","'!'{a:1}.","+{a:1}.","table{a:1}.","1_/*r'*/2r3_/*quote'*/4."}) {
-    cursiv::Document document(cursiv::TextDocument::create("file:///dict-tag.pl","prolog",0,source));
-    document.language=&language.language;
-    document.parseResult=language.language.parser->parse(source);
-    if(document.parseResult.value)document.parseResult.value->parent=&document;
+  for (const auto source : {"'{}'{a:1}.", "'!'{a:1}.", "+{a:1}.", "table{a:1}.",
+                            "1_/*r'*/2r3_/*quote'*/4."}) {
+    cursiv::Document document(cursiv::TextDocument::create(
+        "file:///dict-tag.pl", "prolog", 0, source));
+    document.language = &language.language;
+    document.parseResult =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    if (document.parseResult.value)
+      document.parseResult.value->parent = &document;
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document,diagnostics);
-    check(document.parseResult.accepted&&!document.parseRecovered()&&diagnostics.empty(),"native quoted/graphic/keyword dict tags remain valid");
+    language.language.documentValidator->validateDocument(document, diagnostics,
+                                                          cursiv::kNoCancel);
+    check(document.parseResult.accepted && !document.parseRecovered() &&
+              diagnostics.empty(),
+          "native quoted/graphic/keyword dict tags remain valid");
   }
   struct InvalidCase {
-    const char *source;
-    const char *code;
+    const char* source;
+    const char* code;
   };
   const InvalidCase invalid[] = {
       {"f(1.0NaN).", "prolog.float-nan"},
@@ -394,22 +431,23 @@ int main() {
       {"f(١2).", "prolog.integer"},
       {"f(0b102).", "prolog.integer"},
   };
-  for (const auto &fixture : invalid) {
+  for (const auto& fixture : invalid) {
     const std::string source = fixture.source;
     cursiv::Document document(cursiv::TextDocument::create(
         "file:///invalid.pl", "prolog", 0, source));
     document.language = &language.language;
-    document.parseResult = language.language.parser->parse(source);
+    document.parseResult =
+        language.language.parser->parse(source, cursiv::kNoCancel);
     check(document.parseResult.accepted && !document.parseRecovered() &&
               document.parseResult.diagnostics.empty(),
           fixture.source);
     if (document.parseResult.value)
       document.parseResult.value->parent = &document;
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document,
-                                                          diagnostics);
+    language.language.documentValidator->validateDocument(document, diagnostics,
+                                                          cursiv::kNoCancel);
     bool found = false;
-    for (const auto &d : diagnostics)
+    for (const auto& d : diagnostics)
       if (d.code && d.code->isString() && d.code->string() == fixture.code &&
           d.range.begin < d.range.end && d.range.end <= source.size())
         found = true;

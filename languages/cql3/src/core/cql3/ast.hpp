@@ -84,7 +84,7 @@ struct FuncCall : cursiv::Extends<Expr> {
   string keyspace;
   string name;
   boolean star;      // NAME(*)
-  boolean uuidCall;   // the UUID() built-in, spelled without a name token
+  boolean uuidCall;  // the UUID() built-in, spelled without a name token
   vector<Expr*> args;
 };
 struct MapEntry : cursiv::Extends<cursiv::AstNode> {
@@ -178,8 +178,8 @@ struct ColumnDef : cursiv::Extends<cursiv::AstNode> {
   string name;
   ColumnType* type;
   boolean isStatic;
-  ColumnMask* mask;      // null when unmasked
-  boolean primaryKey;    // the inline `PRIMARY KEY` marker
+  ColumnMask* mask;    // null when unmasked
+  boolean primaryKey;  // the inline `PRIMARY KEY` marker
 };
 
 struct PrimaryKey : cursiv::Extends<cursiv::AstNode> {
@@ -251,10 +251,15 @@ struct InitCondHash : cursiv::Extends<InitCond> {
   vector<InitCondHashEntry*> entries;
 };
 
-enum class RoleOptionKind : std::uint8_t { password, login, superuser, options };
+enum class RoleOptionKind : std::uint8_t {
+  password,
+  login,
+  superuser,
+  options
+};
 struct RoleOption : cursiv::Extends<cursiv::AstNode> {
   RoleOptionKind kind;
-  string stringValue;    // PASSWORD = '...'
+  string stringValue;         // PASSWORD = '...'
   boolean boolValue;          // LOGIN/SUPERUSER = true|false
   vector<OptionEntry*> hash;  // OPTIONS = {...}
 };
@@ -327,13 +332,13 @@ enum class ArithOp : std::uint8_t { plus, minus };
 struct CounterOp : cursiv::Extends<cursiv::AstNode> {
   string nameOperand;
   ArithOp op;
-  bool deltaFirst;  // list prepend differs from append
+  bool deltaFirst;     // list prepend differs from append
   Expr* deltaOperand;  // IntLit, SetLit, MapLit or ListLit
 };
 struct Assignment : cursiv::Extends<cursiv::AstNode> {
   string column;
-  Expr* index;            // A map key, list index or bind marker.
-  Expr* value;            // the plain RHS; null when counterOp is set
+  Expr* index;  // A map key, list index or bind marker.
+  Expr* value;  // the plain RHS; null when counterOp is set
   CounterOp* counterOp;
 };
 
@@ -350,8 +355,8 @@ struct DeleteItem : cursiv::Extends<cursiv::AstNode> {
 struct SelectElement : cursiv::Extends<cursiv::AstNode> {
   boolean qualifiedStar;  // `name.*`
   string qualifier;
-  string name;  // a plain column, with an optional alias
-  FuncCall* call;     // a function call, with an optional alias
+  string name;       // a plain column, with an optional alias
+  FuncCall* call;    // a function call, with an optional alias
   Expr* expression;  // complex selection, exclusive with name/call
   string alias;
 };

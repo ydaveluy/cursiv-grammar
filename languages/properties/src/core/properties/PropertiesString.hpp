@@ -17,24 +17,35 @@ struct DecodedText {
 inline DecodedText decode_text(std::string_view raw) {
   std::string line;
   std::vector<std::size_t> offsets;
-  auto put_raw = [&](std::size_t i) { line += raw[i]; offsets.push_back(i); };
+  auto put_raw = [&](std::size_t i) {
+    line += raw[i];
+    offsets.push_back(i);
+  };
   std::size_t i = 0;
-  while (i < raw.size() && (raw[i] == ' ' || raw[i] == '\t' || raw[i] == '\f')) ++i;
+  while (i < raw.size() && (raw[i] == ' ' || raw[i] == '\t' || raw[i] == '\f'))
+    ++i;
   while (i < raw.size()) {
-    if (raw[i] != '\\') { put_raw(i++); continue; }
-    if (i + 1 == raw.size()) break; // LineReader drops an odd final backslash.
+    if (raw[i] != '\\') {
+      put_raw(i++);
+      continue;
+    }
+    if (i + 1 == raw.size()) break;  // LineReader drops an odd final backslash.
     if (raw[i + 1] == '\r' || raw[i + 1] == '\n') {
       ++i;
       const char nl = raw[i++];
       if (nl == '\r' && i < raw.size() && raw[i] == '\n') ++i;
-      while (i < raw.size() && (raw[i] == ' ' || raw[i] == '\t' || raw[i] == '\f')) ++i;
+      while (i < raw.size() &&
+             (raw[i] == ' ' || raw[i] == '\t' || raw[i] == '\f'))
+        ++i;
       continue;
     }
-    put_raw(i++); put_raw(i++);
+    put_raw(i++);
+    put_raw(i++);
   }
   DecodedText result;
   auto scalar = [&](std::uint32_t cp) {
-    if (cp < 0x80) result.text += static_cast<char>(cp);
+    if (cp < 0x80)
+      result.text += static_cast<char>(cp);
     else if (cp < 0x800) {
       result.text += static_cast<char>(0xc0 | cp >> 6);
       result.text += static_cast<char>(0x80 | (cp & 63));
@@ -54,18 +65,22 @@ inline DecodedText decode_text(std::string_view raw) {
     cp = 0;
     for (std::size_t k = 0; k < 4; ++k) {
       const char c = line[at + k];
-      const int d = c >= '0' && c <= '9' ? c - '0' :
-                    c >= 'a' && c <= 'f' ? c - 'a' + 10 :
-                    c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+      const int d = c >= '0' && c <= '9'   ? c - '0'
+                    : c >= 'a' && c <= 'f' ? c - 'a' + 10
+                    : c >= 'A' && c <= 'F' ? c - 'A' + 10
+                                           : -1;
       if (d < 0) return false;
       cp = cp * 16 + static_cast<unsigned>(d);
     }
     return true;
   };
   for (i = 0; i < line.size(); ++i) {
-    if (line[i] != '\\') { result.text += line[i]; continue; }
+    if (line[i] != '\\') {
+      result.text += line[i];
+      continue;
+    }
     const auto begin = i;
-    const char c = line[++i]; // Every retained backslash has a following byte.
+    const char c = line[++i];  // Every retained backslash has a following byte.
     if (c == 'u') {
       std::uint32_t cp;
       if (!hex(i + 1, cp)) {
@@ -84,12 +99,17 @@ inline DecodedText decode_text(std::string_view raw) {
         }
       }
       scalar(cp);
-    } else if (c == 'n') result.text += '\n';
-    else if (c == 'r') result.text += '\r';
-    else if (c == 't') result.text += '\t';
-    else if (c == 'f') result.text += '\f';
-    else result.text += c;
+    } else if (c == 'n')
+      result.text += '\n';
+    else if (c == 'r')
+      result.text += '\r';
+    else if (c == 't')
+      result.text += '\t';
+    else if (c == 'f')
+      result.text += '\f';
+    else
+      result.text += c;
   }
   return result;
 }
-} // namespace properties
+}  // namespace properties

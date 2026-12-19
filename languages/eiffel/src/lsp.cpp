@@ -5,7 +5,6 @@
 #include "eiffel/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      eiffel::EiffelSharedServices>(
+  return cursiv::runLanguageServerMain<eiffel::EiffelSharedServices>(
       argc, argv, "eiffel-lsp", &eiffel::register_lsp_services);
 }

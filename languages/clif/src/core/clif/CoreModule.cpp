@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "clif/CoreServices.hpp"
-#include "clif/validation/ClifValidator.hpp"
 #include "clif/generated/Clif/Module.hpp"
+#include "clif/validation/ClifValidator.hpp"
 
 namespace clif {
 

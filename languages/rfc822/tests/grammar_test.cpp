@@ -1,10 +1,10 @@
 
 #include <cstdio>
 
-#include "cursiv/parser/Parser.hpp"
-#include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
+#include "cursiv/parser/Parser.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
 #include "rfc822/CoreServices.hpp"
 #include "rfc822/ast.hpp"
 // The smoke test of the language: build the container the way a workspace
@@ -56,7 +56,7 @@ int check_plain_address(const cursiv::Parser& parser,
                         const std::filesystem::path& dir) {
   const std::filesystem::path file = dir / "example2.rfc822";
   const std::string text = read_file(file);
-  const cursiv::ParseResult r = parser.parse(text);
+  const cursiv::ParseResult r = parser.parse(text, cursiv::kNoCancel);
   if (r.cst().recovered() || !r.diagnostics.empty())
     return fail(file, "does not parse clean");
 
@@ -76,10 +76,11 @@ int check_plain_address(const cursiv::Parser& parser,
 
 // A group of named, route-addressed mailboxes -- a shape no example in
 // the corpus exercises.
-int check_group(const cursiv::Parser& parser, const std::filesystem::path& dir) {
+int check_group(const cursiv::Parser& parser,
+                const std::filesystem::path& dir) {
   const std::filesystem::path file = dir / "group.rfc822";
   const std::string text = read_file(file);
-  const cursiv::ParseResult r = parser.parse(text);
+  const cursiv::ParseResult r = parser.parse(text, cursiv::kNoCancel);
   if (r.cst().recovered() || !r.diagnostics.empty())
     return fail(file, "does not parse clean");
 
@@ -103,7 +104,8 @@ int check_group(const cursiv::Parser& parser, const std::filesystem::path& dir) 
     return fail(file, "the second mailbox is wrong");
   const ast::DomainRef* const relay =
       bob->routeAddr->routes[0]->domain.size() == 1
-          ? cursiv::ast_cast<ast::DomainRef>(bob->routeAddr->routes[0]->domain[0])
+          ? cursiv::ast_cast<ast::DomainRef>(
+                bob->routeAddr->routes[0]->domain[0])
           : nullptr;
   if (relay == nullptr || relay->name != "relay")
     return fail(file, "the route domain is wrong");
@@ -115,7 +117,7 @@ int check_quoted_local(const cursiv::Parser& parser,
                        const std::filesystem::path& dir) {
   const std::filesystem::path file = dir / "quoted-local.rfc822";
   const std::string text = read_file(file);
-  const cursiv::ParseResult r = parser.parse(text);
+  const cursiv::ParseResult r = parser.parse(text, cursiv::kNoCancel);
   if (r.cst().recovered() || !r.diagnostics.empty())
     return fail(file, "does not parse clean");
   const ast::BareMailbox* const mailbox = r.valueAs<ast::BareMailbox>();
@@ -130,7 +132,7 @@ int check_domain_literal(const cursiv::Parser& parser,
                          const std::filesystem::path& dir) {
   const std::filesystem::path file = dir / "domain-literal.rfc822";
   const std::string text = read_file(file);
-  const cursiv::ParseResult r = parser.parse(text);
+  const cursiv::ParseResult r = parser.parse(text, cursiv::kNoCancel);
   if (r.cst().recovered() || !r.diagnostics.empty())
     return fail(file, "does not parse clean");
   const ast::BareMailbox* const mailbox = r.valueAs<ast::BareMailbox>();
@@ -147,41 +149,52 @@ int check_domain_literal(const cursiv::Parser& parser,
 }  // namespace
 
 static int audit_regression() {
-  const auto language =
-      cursiv::createLanguage<rfc822::Rfc822CoreServices,
-                              rfc822::Rfc822SharedCoreServices,
-                              rfc822::install_core_module>();
-  for (const auto& [text, value] : {
-           std::pair<std::string_view, std::string_view>{"\"a\r\n b\"@example.org", "a b"},
-           {"\"a\r\n\t b\"@example.org", "a\t b"},
-           {"\"a\\\r\n b\"@example.org", "a\r\nb"}}) {
-    const auto parsed = language.language.parser->parse(text);
+  const auto language = cursiv::createLanguage<rfc822::Rfc822CoreServices,
+                                               rfc822::Rfc822SharedCoreServices,
+                                               rfc822::install_core_module>();
+  for (const auto& [text, value] :
+       {std::pair<std::string_view, std::string_view>{"\"a\r\n b\"@example.org",
+                                                      "a b"},
+        {"\"a\r\n\t b\"@example.org", "a\t b"},
+        {"\"a\\\r\n b\"@example.org", "a\r\nb"}}) {
+    const auto parsed =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const auto* mailbox = parsed.valueAs<rfc822::ast::BareMailbox>();
-    if (!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty() ||
-        !mailbox || !mailbox->addr || !localPartIs(*mailbox->addr, {value})) return 1;
+    if (!parsed.accepted || parsed.cst().recovered() ||
+        !parsed.diagnostics.empty() || !mailbox || !mailbox->addr ||
+        !localPartIs(*mailbox->addr, {value}))
+      return 1;
   }
   {
-    const auto parsed = language.language.parser->parse("a@[one\r\n two]");
+    const auto parsed =
+        language.language.parser->parse("a@[one\r\n two]", cursiv::kNoCancel);
     const auto* mailbox = parsed.valueAs<rfc822::ast::BareMailbox>();
-    const auto* domain = mailbox && mailbox->addr && mailbox->addr->domain.size() == 1
-        ? cursiv::ast_cast<rfc822::ast::DomainLiteral>(mailbox->addr->domain[0]) : nullptr;
-    if (!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty() ||
-        !domain || domain->text != "one two") return 1;
+    const auto* domain =
+        mailbox && mailbox->addr && mailbox->addr->domain.size() == 1
+            ? cursiv::ast_cast<rfc822::ast::DomainLiteral>(
+                  mailbox->addr->domain[0])
+            : nullptr;
+    if (!parsed.accepted || parsed.cst().recovered() ||
+        !parsed.diagnostics.empty() || !domain || domain->text != "one two")
+      return 1;
   }
-  for (const auto* text : {"Friends: ,a@example.org,,b@example.net,;",
-                            "Friends: ,,,;", "Friends: a@example.org,;",
-                            "Name<,@one,,@two,:a@example.org>"}) {
-    const auto parsed = language.language.parser->parse(text);
-    const auto checked = cursiv::test::validationHelper(language.language, text);
-    if (!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty() ||
-        !checked.diagnostics.empty()) return 1;
+  for (const auto* text :
+       {"Friends: ,a@example.org,,b@example.net,;", "Friends: ,,,;",
+        "Friends: a@example.org,;", "Name<,@one,,@two,:a@example.org>"}) {
+    const auto parsed =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    const auto checked =
+        cursiv::test::validationHelper(language.language, text);
+    if (!parsed.accepted || parsed.cst().recovered() ||
+        !parsed.diagnostics.empty() || !checked.diagnostics.empty())
+      return 1;
   }
-  for (const std::string_view text : {
-           R"(a(one\)two)@example.com)",
-           R"(a(one\(two)@example.com)",
-           R"(a(one\\two)@example.com)",
-           R"(a(outer(inner\)tail) end)@example.com)"}) {
-    const auto result = language.language.parser->parse(text);
+  for (const std::string_view text :
+       {R"(a(one\)two)@example.com)", R"(a(one\(two)@example.com)",
+        R"(a(one\\two)@example.com)",
+        R"(a(outer(inner\)tail) end)@example.com)"}) {
+    const auto result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     const auto* mailbox = result.valueAs<rfc822::ast::BareMailbox>();
     if (!result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty() || !mailbox || !mailbox->addr ||
@@ -189,14 +202,17 @@ static int audit_regression() {
         mailbox->addr->domain.size() != 2)
       return 1;
   }
-  for (const std::string_view text : {
-           "Friends: Alice<a@example.com>Bob<b@example.org>;",
-           "Friends: Alice<a@example.com>(,)Bob<b@example.org>;",
-           "Friends: Alice<@one,@two:a@example.com>Bob<b@example.org>;"}) {
-    const auto parsed = language.language.parser->parse(text);
-    if (!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty())
+  for (const std::string_view text :
+       {"Friends: Alice<a@example.com>Bob<b@example.org>;",
+        "Friends: Alice<a@example.com>(,)Bob<b@example.org>;",
+        "Friends: Alice<@one,@two:a@example.com>Bob<b@example.org>;"}) {
+    const auto parsed =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    if (!parsed.accepted || parsed.cst().recovered() ||
+        !parsed.diagnostics.empty())
       return 1;
-    const auto checked = cursiv::test::validationHelper(language.language, std::string(text));
+    const auto checked =
+        cursiv::test::validationHelper(language.language, std::string(text));
     if (checked.diagnostics.size() != 1 || !checked.diagnostics[0].code ||
         !checked.diagnostics[0].code->isString() ||
         checked.diagnostics[0].code->string() != "rfc822.separator" ||
@@ -205,28 +221,34 @@ static int audit_regression() {
       return 1;
   }
   {
-    const auto r = language.language.parser->parse("<foo@example.org>");
+    const auto r =
+        language.language.parser->parse("<foo@example.org>", cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
   }
   {
-    const auto r = language.language.parser->parse("\"a.b\"@example.org");
+    const auto r = language.language.parser->parse("\"a.b\"@example.org",
+                                                   cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
   }
   {
-    const auto r=language.language.parser->parse("Friends: a@example.org, b@example.com;");
-    if(!r.accepted || r.cst().recovered() || !r.diagnostics.empty()) return 1;
-    const auto* group=r.valueAs<rfc822::ast::Group>();
-    if(!group || group->mailboxes.size()!=2) return 1;
+    const auto r = language.language.parser->parse(
+        "Friends: a@example.org, b@example.com;", cursiv::kNoCancel);
+    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty()) return 1;
+    const auto* group = r.valueAs<rfc822::ast::Group>();
+    if (!group || group->mailboxes.size() != 2) return 1;
   }
   {
-    const auto r=language.language.parser->parse("<@a.example,@b.example:user@example.org>");
-    if(!r.accepted || r.cst().recovered() || !r.diagnostics.empty()) return 1;
-    const auto* mailbox=r.valueAs<rfc822::ast::NamedMailbox>();
-    if(!mailbox || !mailbox->routeAddr || mailbox->routeAddr->routes.size()!=2) return 1;
+    const auto r = language.language.parser->parse(
+        "<@a.example,@b.example:user@example.org>", cursiv::kNoCancel);
+    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty()) return 1;
+    const auto* mailbox = r.valueAs<rfc822::ast::NamedMailbox>();
+    if (!mailbox || !mailbox->routeAddr ||
+        mailbox->routeAddr->routes.size() != 2)
+      return 1;
   }
   return 0;
 }
@@ -237,9 +259,9 @@ int main() {
     return 1;
   }
   // The whole language in one call: the defaults, then `install_core_module`.
-  const auto language = cursiv::createLanguage<
-      rfc822::Rfc822CoreServices, rfc822::Rfc822SharedCoreServices,
-      rfc822::install_core_module>();
+  const auto language = cursiv::createLanguage<rfc822::Rfc822CoreServices,
+                                               rfc822::Rfc822SharedCoreServices,
+                                               rfc822::install_core_module>();
   const cursiv::Parser& parser = *language.language.parser;
   const std::filesystem::path dir(CURSIV_EXAMPLE_DIR);
   const std::filesystem::path test_dir(CURSIV_TEST_DIR);
@@ -253,7 +275,7 @@ int main() {
     ++total;
 
     const std::string text = read_file(file);
-    const cursiv::ParseResult result = parser.parse(text);
+    const cursiv::ParseResult result = parser.parse(text, cursiv::kNoCancel);
     // `recovered()` is set when the parser had to repair the input to keep
     // going: a clean document leaves it false. Every document in this
     // corpus is expected to be a clean, valid rfc822 address or group.

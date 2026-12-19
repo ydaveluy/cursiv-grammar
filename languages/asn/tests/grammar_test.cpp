@@ -12,8 +12,8 @@
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "tags_real.hpp"
 #include "real_numbers.hpp"
+#include "tags_real.hpp"
 
 namespace {
 
@@ -27,7 +27,7 @@ int fail(const char* what) {
 std::string read(const char* path) {
   std::ifstream file(path);
   return std::string((std::istreambuf_iterator<char>(file)),
-                      std::istreambuf_iterator<char>());
+                     std::istreambuf_iterator<char>());
 }
 
 template <class T>
@@ -45,9 +45,9 @@ const ast::Decl* find(const ast::Module& module, std::string_view name) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      asn::AsnCoreServices, asn::AsnSharedCoreServices,
-      asn::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<asn::AsnCoreServices, asn::AsnSharedCoreServices,
+                             asn::install_core_module>();
 
   if (!asn_tests::tagsAndReal(language.language))
     return fail("tags/REAL native syntax, AST or local validation failed");
@@ -67,7 +67,8 @@ bits BIT STRING ::= '10
 01'B
 hex OCTET STRING ::= 'AF 09'H
 END
-)asn");
+)asn",
+                                                        cursiv::kNoCancel);
     if (!result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty())
       return fail("native lexical forms do not parse clean");
@@ -84,8 +85,7 @@ END
     if (module.assignments.size() != 5 || integer == nullptr ||
         integer->text != "-1" || string == nullptr ||
         string->text != R"asn("a""b\c")asn" || type == nullptr ||
-        type->namedNumbers.size() != 2 ||
-        type->namedNumbers[1]->value != "-1")
+        type->namedNumbers.size() != 2 || type->namedNumbers[1]->value != "-1")
       return fail("native lexical forms lost their AST classification/text");
   }
 
@@ -94,19 +94,20 @@ END
     const auto result = language.language.parser->parse(
         "M DEFINITIONS ::= BEGIN EXPORTS; T ::= SEQUENCE { a INTEGER, ..., [[ "
         "2: b BOOLEAN, c INTEGER ]], d INTEGER } END N DEFINITIONS ::= BEGIN "
-        "END");
+        "END",
+        cursiv::kNoCancel);
     if (!result.accepted || result.cst().recovered() ||
         !result.diagnostics.empty()) {
       std::fprintf(stderr, "audit regression: parse failed\n");
       return 1;
     }
-    const auto *modules = result.valueAs<asn::ast::Modules>();
+    const auto* modules = result.valueAs<asn::ast::Modules>();
     if (!modules || modules->modules.size() != 2 ||
         !modules->modules[0]->hasExports || modules->modules[1]->hasExports)
       return 1;
-    const asn::ast::SequenceType *sequence = nullptr;
-    for (const auto *node : result.nodes())
-      if (const auto *type = cursiv::ast_cast<asn::ast::SequenceType>(node))
+    const asn::ast::SequenceType* sequence = nullptr;
+    for (const auto* node : result.nodes())
+      if (const auto* type = cursiv::ast_cast<asn::ast::SequenceType>(node))
         sequence = type;
     if (!sequence || sequence->extensions.size() != 2 ||
         !sequence->extensions[0]->grouped ||
@@ -123,7 +124,7 @@ END
   // example1.asn / example2.asn: the corpus's shipped samples.
   {
     const std::string text = read(CURSIV_EXAMPLE1_SAMPLE);
-    const cursiv::ParseResult result = parser.parse(text);
+    const cursiv::ParseResult result = parser.parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) return fail("example1.asn does not parse");
     if (!result.diagnostics.empty())
       return fail("example1.asn carries a diagnostic");
@@ -134,7 +135,8 @@ END
     if (module == nullptr || module->name != "MyModule")
       return fail("example1.asn: the module did not read back");
     const auto* myTypes = as<ast::TypeAssignment>(find(*module, "MyTypes"));
-    if (myTypes == nullptr) return fail("example1.asn: MyTypes did not read back");
+    if (myTypes == nullptr)
+      return fail("example1.asn: MyTypes did not read back");
     const auto* seq = as<ast::SequenceType>(myTypes->type);
     if (seq == nullptr || seq->kind != ast::SeqSetKind::sequence_ ||
         seq->components.size() != 3)
@@ -153,7 +155,7 @@ END
 
   {
     const std::string text = read(CURSIV_EXAMPLE2_SAMPLE);
-    const cursiv::ParseResult result = parser.parse(text);
+    const cursiv::ParseResult result = parser.parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) return fail("example2.asn does not parse");
     if (!result.diagnostics.empty())
       return fail("example2.asn carries a diagnostic");
@@ -169,14 +171,14 @@ END
     const auto* seq2 = as<ast::SequenceType>(myTypes2->type);
     if (seq2 == nullptr || seq2->components.size() != 4)
       return fail("example2.asn: MyTypes2's SEQUENCE did not read back");
-    const auto* bitStr2 = as<ast::BitStringType>(seq2->components[3]->item->type);
+    const auto* bitStr2 =
+        as<ast::BitStringType>(seq2->components[3]->item->type);
     if (bitStr2 == nullptr || bitStr2->constraints.size() != 0)
       return fail("example2.asn: myBitString2's type did not read back");
     if (seq2->components[3]->default_ == nullptr ||
         as<ast::StringValue>(seq2->components[3]->default_) == nullptr)
       return fail("example2.asn: myBitString2's DEFAULT did not read back");
-    const auto* absentPresent =
-        seq2->components[2]->item->type;
+    const auto* absentPresent = seq2->components[2]->item->type;
     const auto* refType = as<ast::ReferencedType>(absentPresent);
     if (refType == nullptr || refType->name != "MyTypes" ||
         refType->constraints.size() != 1)
@@ -187,7 +189,7 @@ END
   // shipped examples do not reach.
   {
     const std::string text = read(CURSIV_CONSTRUCTS_SAMPLE);
-    const cursiv::ParseResult result = parser.parse(text);
+    const cursiv::ParseResult result = parser.parse(text, cursiv::kNoCancel);
     if (result.cst().recovered()) return fail("constructs.asn does not parse");
     if (!result.diagnostics.empty())
       return fail("constructs.asn carries a diagnostic");
@@ -204,11 +206,11 @@ END
       return fail("constructs.asn: EXPORTS/IMPORTS did not read back");
 
     const auto* rec = as<ast::TypeAssignment>(find(module, "Rec"));
-    const auto* recSeq = rec != nullptr ? as<ast::SequenceType>(rec->type) : nullptr;
+    const auto* recSeq =
+        rec != nullptr ? as<ast::SequenceType>(rec->type) : nullptr;
     if (recSeq == nullptr || !recSeq->extensible ||
-        recSeq->components.size() != 2 ||
-        recSeq->extensions.size() != 2 ||
-        std::get<ast::Component *>(recSeq->extensions[1]->items[0])
+        recSeq->components.size() != 2 || recSeq->extensions.size() != 2 ||
+        std::get<ast::Component*>(recSeq->extensions[1]->items[0])
                 ->componentsOf == nullptr)
       return fail("constructs.asn: Rec's extension marker did not read back");
     if (!recSeq->components[0]->optional_ ||
@@ -242,33 +244,32 @@ END
             : nullptr;
     if (rangeEl == nullptr || !rangeEl->lowerExclusive ||
         !rangeEl->upperExclusive)
-      return fail("constructs.asn: RangedInt's exclusive range did not read back");
+      return fail(
+          "constructs.asn: RangedInt's exclusive range did not read back");
 
     const auto* named = as<ast::TypeAssignment>(find(module, "Named"));
     const auto* namedIntType =
         named != nullptr ? as<ast::IntegerType>(named->type) : nullptr;
     if (namedIntType == nullptr || namedIntType->namedNumbers.size() != 2 ||
         namedIntType->namedNumbers[1]->value != "-1")
-      return fail("constructs.asn: Named's negative named number did not "
-                   "read back");
+      return fail(
+          "constructs.asn: Named's negative named number did not "
+          "read back");
 
     const auto* hex = as<ast::TypeAssignment>(find(module, "Hex"));
     if (hex == nullptr) return fail("constructs.asn: Hex did not read back");
 
     const auto* idExample =
         as<ast::ValueAssignment>(find(module, "id-example"));
-    const auto* oid =
-        idExample != nullptr
-            ? as<ast::ObjectIdentifierValue>(idExample->value)
-            : nullptr;
+    const auto* oid = idExample != nullptr
+                          ? as<ast::ObjectIdentifierValue>(idExample->value)
+                          : nullptr;
     if (oid == nullptr || oid->components.size() != 3)
       return fail("constructs.asn: id-example's OID did not read back");
 
-    const auto* choiceVal =
-        as<ast::ValueAssignment>(find(module, "choiceVal"));
+    const auto* choiceVal = as<ast::ValueAssignment>(find(module, "choiceVal"));
     const auto* choiceValNode =
-        choiceVal != nullptr ? as<ast::ChoiceValue>(choiceVal->value)
-                              : nullptr;
+        choiceVal != nullptr ? as<ast::ChoiceValue>(choiceVal->value) : nullptr;
     if (choiceValNode == nullptr || choiceValNode->alternative != "i")
       return fail("constructs.asn: choiceVal did not read back");
 
@@ -286,16 +287,14 @@ END
     const auto* myClass =
         as<ast::ObjectClassAssignment>(find(module, "MY-CLASS"));
     const auto* classDefn =
-        myClass != nullptr ? as<ast::ObjectClassDefn>(myClass->value)
-                            : nullptr;
+        myClass != nullptr ? as<ast::ObjectClassDefn>(myClass->value) : nullptr;
     if (classDefn == nullptr || classDefn->fields.size() != 3 ||
         classDefn->syntax.size() != 5)
       return fail("constructs.asn: MY-CLASS did not read back");
 
     const auto* field = as<ast::TypeAssignment>(find(module, "Field"));
     const auto* fieldType =
-        field != nullptr ? as<ast::ObjectClassFieldType>(field->type)
-                          : nullptr;
+        field != nullptr ? as<ast::ObjectClassFieldType>(field->type) : nullptr;
     if (fieldType == nullptr || fieldType->class_->name != "MY-CLASS" ||
         fieldType->field->path.size() != 1 ||
         fieldType->field->path[0] != "Type")
@@ -303,8 +302,7 @@ END
 
     const auto* presence = as<ast::TypeAssignment>(find(module, "Presence"));
     const auto* presenceType =
-        presence != nullptr ? as<ast::ReferencedType>(presence->type)
-                             : nullptr;
+        presence != nullptr ? as<ast::ReferencedType>(presence->type) : nullptr;
     const auto* presenceConstraint =
         presenceType != nullptr && presenceType->constraints.size() == 1
             ? as<ast::ConstraintSpec>(presenceType->constraints[0])
@@ -316,10 +314,9 @@ END
 
     const auto* userConstrained =
         as<ast::TypeAssignment>(find(module, "UserConstrained"));
-    const auto* ucType =
-        userConstrained != nullptr
-            ? as<ast::IntegerType>(userConstrained->type)
-            : nullptr;
+    const auto* ucType = userConstrained != nullptr
+                             ? as<ast::IntegerType>(userConstrained->type)
+                             : nullptr;
     const auto* ucConstraint =
         ucType != nullptr && ucType->constraints.size() == 1
             ? as<ast::ConstraintSpec>(ucType->constraints[0])
@@ -329,8 +326,7 @@ END
 
     const auto* content = as<ast::TypeAssignment>(find(module, "Content"));
     const auto* contentType =
-        content != nullptr ? as<ast::OctetStringType>(content->type)
-                            : nullptr;
+        content != nullptr ? as<ast::OctetStringType>(content->type) : nullptr;
     const auto* contentConstraint =
         contentType != nullptr && contentType->constraints.size() == 1
             ? as<ast::ConstraintSpec>(contentType->constraints[0])
@@ -340,9 +336,9 @@ END
       return fail("constructs.asn: Content did not read back");
 
     const auto* qualified = as<ast::TypeAssignment>(find(module, "Qualified"));
-    const auto* qualifiedType =
-        qualified != nullptr ? as<ast::ReferencedType>(qualified->type)
-                              : nullptr;
+    const auto* qualifiedType = qualified != nullptr
+                                    ? as<ast::ReferencedType>(qualified->type)
+                                    : nullptr;
     if (qualifiedType == nullptr || qualifiedType->moduleRef != "OtherModule" ||
         qualifiedType->name != "Foo")
       return fail("constructs.asn: Qualified did not read back");

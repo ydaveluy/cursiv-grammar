@@ -9,7 +9,7 @@
 namespace limbo {
 
 struct LimboSharedServices : LimboSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct LimboServices final
     : cursiv::LspServicesFor<LimboCoreServices, LimboSharedServices> {

@@ -9,7 +9,7 @@
 namespace mumps {
 
 struct MumpsSharedServices : MumpsSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct MumpsServices final
     : cursiv::LspServicesFor<MumpsCoreServices, MumpsSharedServices> {

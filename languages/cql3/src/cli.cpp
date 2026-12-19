@@ -3,16 +3,16 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
-#include "cursiv/services/CoreLanguage.hpp"
+
 #include "cql3/CoreServices.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
     &cursiv::registerLanguage<cql3::Cql3CoreServices,
-                           cql3::Cql3SharedCoreServices,
-                           cql3::install_core_module>;
+                              cql3::Cql3SharedCoreServices,
+                              cql3::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<cql3::Cql3SharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<cql3::Cql3SharedCoreServices>(argc, argv, kRegister);
 }

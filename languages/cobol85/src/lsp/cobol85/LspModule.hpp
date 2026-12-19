@@ -1,7 +1,7 @@
 #pragma once
 
-#include "cursiv/services/SharedCoreServices.hpp"
 #include "cobol85/LspServices.hpp"
+#include "cursiv/services/SharedCoreServices.hpp"
 
 namespace cobol85 {
 

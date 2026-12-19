@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "scss/CoreServices.hpp"
-#include "scss/validation/ScssValidator.hpp"
 #include "scss/generated/Scss/Module.hpp"
+#include "scss/validation/ScssValidator.hpp"
 
 namespace scss {
 

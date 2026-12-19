@@ -2,9 +2,9 @@
 // parsing.
 #pragma once
 
+#include "css3/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "css3/ast.hpp"
 
 namespace css3 {
 

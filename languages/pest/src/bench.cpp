@@ -5,7 +5,6 @@
 #include "pest/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::bench::runLanguage<
-      pest::PestSharedServices,
-      pest::register_lsp_services>(argc, argv);
+  return cursiv::bench::runLanguage<pest::PestSharedServices,
+                                    pest::register_lsp_services>(argc, argv);
 }

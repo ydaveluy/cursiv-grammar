@@ -39,10 +39,10 @@ int main() {
   {
     const auto audit_language =
         cursiv::createLanguage<gdscript::GdscriptCoreServices,
-                                gdscript::GdscriptSharedCoreServices,
-                                gdscript::install_core_module>();
+                               gdscript::GdscriptSharedCoreServices,
+                               gdscript::install_core_module>();
     const auto audit_result = audit_language.language.parser->parse(
-        "func f():\n    var x: int = 1\n    var y := 2\n");
+        "func f():\n    var x: int = 1\n    var y := 2\n", cursiv::kNoCancel);
     if (!audit_result.accepted || audit_result.cst().recovered() ||
         !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
       std::fprintf(stderr, "audit regression: clean parse expected\n");
@@ -61,16 +61,19 @@ int main() {
 
   const auto language =
       cursiv::createLanguage<gdscript::GdscriptCoreServices,
-                              gdscript::GdscriptSharedCoreServices,
-                              gdscript::install_core_module>();
+                             gdscript::GdscriptSharedCoreServices,
+                             gdscript::install_core_module>();
   if (!gdscript_pattern_rest::run(language.language)) return 1;
   // Blank and comment lines before the first declaration keep the level; an
   // indented declaration does not.
-  for (const char* source : {"   # c\nvar x = 1\n", "\n\n# a\n  # b\n\n\t# c\nvar x = 1\n"})
-    if (!cursiv::test::validationHelper(language.language, source).diagnostics.empty())
+  for (const char* source :
+       {"   # c\nvar x = 1\n", "\n\n# a\n  # b\n\n\t# c\nvar x = 1\n"})
+    if (!cursiv::test::validationHelper(language.language, source)
+             .diagnostics.empty())
       return fail(std::string("diagnostics on leading comments: ") + source);
   for (const char* source : {"  var x = 1\n", "var x = 1\n  var y = 2\n"})
-    if (cursiv::test::validationHelper(language.language, source).diagnostics.empty())
+    if (cursiv::test::validationHelper(language.language, source)
+            .diagnostics.empty())
       return fail(std::string("unexpected indentation accepted: ") + source);
 
   int checked = 0;
@@ -89,7 +92,8 @@ int main() {
     // The text must outlive every read of the tree: every string_view in
     // the AST points into it.
     const std::string text = readFile(entry);
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
 
     if (result.cst().recovered())
       return fail(entry.string() + ": the document does not parse");
@@ -106,7 +110,8 @@ int main() {
   {
     const std::string text = readFile(
         std::filesystem::path(CURSIV_EXAMPLE_DIR) / "issue2422_expr_order.gd");
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty())
       return fail("issue2422_expr_order.gd: unexpected diagnostics");
     const auto* const program =
@@ -129,7 +134,8 @@ int main() {
   {
     const std::string text =
         readFile(std::filesystem::path(CURSIV_TEST_DIR) / "custom_features.gd");
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty())
       return fail("custom_features.gd: unexpected diagnostics");
     const auto* const program =

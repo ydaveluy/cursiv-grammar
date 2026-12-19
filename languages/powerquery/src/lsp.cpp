@@ -5,7 +5,6 @@
 #include "powerquery/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      powerquery::PowerquerySharedServices>(
+  return cursiv::runLanguageServerMain<powerquery::PowerquerySharedServices>(
       argc, argv, "powerquery-lsp", &powerquery::register_lsp_services);
 }

@@ -9,10 +9,11 @@
 namespace fusiontables {
 
 struct FusionTablesSharedServices : FusionTablesSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                    cursiv::SharedLspServices {};
 
 struct FusionTablesServices final
-    : cursiv::LspServicesFor<FusionTablesCoreServices, FusionTablesSharedServices> {
+    : cursiv::LspServicesFor<FusionTablesCoreServices,
+                             FusionTablesSharedServices> {
   using LspServicesFor::LspServicesFor;
 };
 

@@ -29,10 +29,8 @@ void KarelValidator::checkUniqueDefinitions(
 void register_validation_checks(KarelCoreServices& services) {
   using V = KarelValidator;
   services.validator = std::make_unique<const V>(services);
-  const V& validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-          &V::checkUniqueDefinitions>(validator)});
+  services.validationRegistry->registerChecks<&V::checkUniqueDefinitions>(
+      *services.validator);
 }
 
 }  // namespace karel

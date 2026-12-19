@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "rfc822/CoreServices.hpp"
-#include "rfc822/validation/Rfc822Validator.hpp"
 #include "rfc822/generated/Rfc822/Module.hpp"
+#include "rfc822/validation/Rfc822Validator.hpp"
 
 namespace rfc822 {
 

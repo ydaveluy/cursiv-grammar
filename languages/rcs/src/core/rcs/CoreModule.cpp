@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "rcs/CoreServices.hpp"
-#include "rcs/validation/RcsValidator.hpp"
 #include "rcs/generated/Rcs/Module.hpp"
+#include "rcs/validation/RcsValidator.hpp"
 
 namespace rcs {
 

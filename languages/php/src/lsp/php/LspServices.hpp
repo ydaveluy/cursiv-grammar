@@ -8,8 +8,7 @@
 
 namespace php {
 
-struct PhpSharedServices : PhpSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct PhpSharedServices : PhpSharedCoreServices, cursiv::SharedLspServices {};
 
 struct PhpServices final
     : cursiv::LspServicesFor<PhpCoreServices, PhpSharedServices> {

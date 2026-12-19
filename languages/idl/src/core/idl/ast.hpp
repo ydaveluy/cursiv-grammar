@@ -13,17 +13,17 @@ namespace idl::ast {
 
 struct Expr;
 struct AnnotationArgument : cursiv::Extends<cursiv::AstNode> {
-  string_view name; // empty for positional syntax
-  Expr *value;
+  string_view name;  // empty for positional syntax
+  Expr* value;
 };
 
 struct AnnotationUse : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  vector<AnnotationArgument *> arguments;
+  vector<AnnotationArgument*> arguments;
   boolean hasArguments;
 };
 struct Annotated : cursiv::Extends<cursiv::AstNode> {
-  vector<AnnotationUse *> annotations;
+  vector<AnnotationUse*> annotations;
 };
 
 // Base of anything that can appear in a module/interface/value/... body.
@@ -37,7 +37,7 @@ struct Decl : cursiv::Extends<Annotated> {};
 struct TypeSpec : cursiv::Extends<Annotated> {};
 
 // Namespace scope, so the AstNode vocabulary is out of reach here.
-using Type = std::variant<TypeSpec *, Decl *>;
+using Type = std::variant<TypeSpec*, Decl*>;
 
 struct Expr;
 
@@ -67,7 +67,7 @@ enum class BaseType : std::uint8_t {
   object_,
   value_base,
   void_,
-  fixed_, // bare fixed in const_type
+  fixed_,  // bare fixed in const_type
 };
 
 struct BaseTypeRef : cursiv::Extends<TypeSpec> {
@@ -79,43 +79,43 @@ struct NamedTypeRef : cursiv::Extends<TypeSpec> {
 };
 
 struct StringTypeRef : cursiv::Extends<TypeSpec> {
-  Expr *bound; // null: unbounded
+  Expr* bound;  // null: unbounded
 };
 struct WStringTypeRef : cursiv::Extends<TypeSpec> {
-  Expr *bound;
+  Expr* bound;
 };
 struct SequenceTypeRef : cursiv::Extends<TypeSpec> {
-  TypeSpec *element;
-  Expr *bound;
+  TypeSpec* element;
+  Expr* bound;
 };
 struct SetTypeRef : cursiv::Extends<TypeSpec> {
-  TypeSpec *element;
-  Expr *bound;
+  TypeSpec* element;
+  Expr* bound;
 };
 struct MapTypeRef : cursiv::Extends<TypeSpec> {
-  TypeSpec *keyType;
-  TypeSpec *valueType;
-  Expr *bound;
+  TypeSpec* keyType;
+  TypeSpec* valueType;
+  Expr* bound;
 };
 struct FixedPtTypeRef : cursiv::Extends<TypeSpec> {
-  Expr *digits;
-  Expr *scale;
+  Expr* digits;
+  Expr* scale;
 };
 
 // Constant expressions: `const_exp` and `positive_int_const`.
 struct Expr : cursiv::Extends<Annotated> {};
 
 struct BinaryExpr : cursiv::Extends<Expr> {
-  Expr *left;
+  Expr* left;
   string_view op;
-  Expr *right;
+  Expr* right;
 };
 struct UnaryExpr : cursiv::Extends<Expr> {
   string_view op;
-  Expr *operand;
+  Expr* operand;
 };
 struct ParenExpr : cursiv::Extends<Expr> {
-  Expr *inner;
+  Expr* inner;
 };
 struct NameExpr : cursiv::Extends<Expr> {
   string_view name;
@@ -137,7 +137,8 @@ struct WCharLit : cursiv::Extends<Expr> {
 };
 struct StringLit : cursiv::Extends<Expr> {
   string_view text;
-  vector<string_view> continuations; // adjacent literals, with boundaries intact
+  vector<string_view>
+      continuations;  // adjacent literals, with boundaries intact
 };
 struct WStringLit : cursiv::Extends<Expr> {
   string_view text;
@@ -151,38 +152,38 @@ struct BoolLit : cursiv::Extends<Expr> {
 // (`array_declarator`) unify into one shape.
 struct Declarator : cursiv::Extends<Annotated> {
   string_view name;
-  vector<Expr *> arraySizes;
+  vector<Expr*> arraySizes;
 };
 
 struct Member : cursiv::Extends<Annotated> {
   Type type;
-  vector<Declarator *> declarators;
+  vector<Declarator*> declarators;
 };
 
 // `struct`/`union`/`enum`/`bitset`/`bitmask`, each a `Decl` and a `TypeSpec`
 // only through the `Type` variant above, never a common node.
 struct StructDecl : cursiv::Extends<Decl> {
   string_view name;
-  string_view base; // empty: no `: scoped_name`
-  vector<Member *> members;
+  string_view base;  // empty: no `: scoped_name`
+  vector<Member*> members;
 };
 
 struct CaseLabel : cursiv::Extends<Annotated> {
-  Expr *value; // null when `default_`
+  Expr* value;  // null when `default_`
   boolean default_;
 };
 struct ElementSpec : cursiv::Extends<Annotated> {
   Type type;
-  Declarator *declarator;
+  Declarator* declarator;
 };
 struct CaseStmt : cursiv::Extends<Annotated> {
-  vector<CaseLabel *> labels;
-  ElementSpec *element;
+  vector<CaseLabel*> labels;
+  ElementSpec* element;
 };
 struct UnionDecl : cursiv::Extends<Decl> {
   string_view name;
   Type switchType;
-  vector<CaseStmt *> cases;
+  vector<CaseStmt*> cases;
 };
 
 struct EnumeratorDecl : cursiv::Extends<Annotated> {
@@ -190,33 +191,33 @@ struct EnumeratorDecl : cursiv::Extends<Annotated> {
 };
 struct EnumDecl : cursiv::Extends<Decl> {
   string_view name;
-  vector<EnumeratorDecl *> enumerators;
+  vector<EnumeratorDecl*> enumerators;
 };
 
 struct BitfieldSpec : cursiv::Extends<Annotated> {
-  Expr *width;
+  Expr* width;
   optional<BaseType> type;
-  vector<string_view> names; // may be empty: an anonymous padding bit
+  vector<string_view> names;  // may be empty: an anonymous padding bit
 };
 struct BitsetDecl : cursiv::Extends<Decl> {
   string_view name;
   string_view base;
-  vector<BitfieldSpec *> fields;
+  vector<BitfieldSpec*> fields;
 };
 
 struct BitmaskDecl : cursiv::Extends<Decl> {
   string_view name;
-  vector<EnumeratorDecl *> values; // each bit value owns its annotations
+  vector<EnumeratorDecl*> values;  // each bit value owns its annotations
 };
 
 struct ExceptionDecl : cursiv::Extends<Decl> {
   string_view name;
-  vector<Member *> members;
+  vector<Member*> members;
 };
 
 struct TypedefDecl : cursiv::Extends<Decl> {
   Type type;
-  vector<Declarator *> declarators;
+  vector<Declarator*> declarators;
 };
 
 struct NativeDecl : cursiv::Extends<Decl> {
@@ -230,31 +231,31 @@ struct UnionForwardDecl : cursiv::Extends<Decl> {
 };
 
 struct ConstDecl : cursiv::Extends<Decl> {
-  TypeSpec *type;
+  TypeSpec* type;
   string_view name;
-  Expr *value;
+  Expr* value;
 };
 
 struct AttrDecl : cursiv::Extends<Decl> {
   boolean readonly_;
-  TypeSpec *type;
+  TypeSpec* type;
   vector<string_view> names;
-  vector<string_view> getRaises; // meaningful only when names.size() == 1
-  vector<string_view> setRaises; // never set when readonly_
+  vector<string_view> getRaises;  // meaningful only when names.size() == 1
+  vector<string_view> setRaises;  // never set when readonly_
 };
 
 enum class ParamDir : std::uint8_t { in_, out_, inout_ };
 struct Param : cursiv::Extends<Annotated> {
   ParamDir dir;
-  TypeSpec *type;
+  TypeSpec* type;
   string_view name;
 };
 
 struct OpDecl : cursiv::Extends<Decl> {
   boolean oneway_;
-  TypeSpec *returnType; // `BaseTypeRef{kind: void_}` for `void`
+  TypeSpec* returnType;  // `BaseTypeRef{kind: void_}` for `void`
   string_view name;
-  vector<Param *> params;
+  vector<Param*> params;
   vector<string_view> raises;
   vector<string_view> context;
 };
@@ -272,14 +273,14 @@ struct TypePrefixDecl : cursiv::Extends<Decl> {
 };
 
 struct AnnotationMember : cursiv::Extends<Decl> {
-  TypeSpec *type;
+  TypeSpec* type;
   string_view name;
-  Expr *defaultValue; // null: no `default`
+  Expr* defaultValue;  // null: no `default`
 };
 struct AnnotationDecl : cursiv::Extends<Decl> {
   string_view name;
   string_view base;
-  vector<Decl *> members; // AnnotationMember, EnumDecl, ConstDecl, TypedefDecl
+  vector<Decl*> members;  // AnnotationMember, EnumDecl, ConstDecl, TypedefDecl
 };
 struct AnnotationForwardDecl : cursiv::Extends<Decl> {
   string_view name;
@@ -295,12 +296,12 @@ struct InterfaceDecl : cursiv::Extends<Decl> {
   boolean local_;
   string_view name;
   vector<string_view> bases;
-  vector<Decl *> exports;
+  vector<Decl*> exports;
 };
 
 struct ModuleDecl : cursiv::Extends<Decl> {
   string_view name;
-  vector<Decl *> definitions;
+  vector<Decl*> definitions;
 };
 
 // `valuetype`: box/abstract-forward/abstract-full/forward/full each their own
@@ -318,16 +319,16 @@ struct ValueAbsDecl : cursiv::Extends<Decl> {
   boolean truncatable_;
   vector<string_view> valueBases;
   vector<string_view> supports_;
-  vector<Decl *> exports;
+  vector<Decl*> exports;
 };
 struct StateMember : cursiv::Extends<Decl> {
   boolean public_;
   Type type;
-  vector<Declarator *> declarators;
+  vector<Declarator*> declarators;
 };
 struct InitDecl : cursiv::Extends<Decl> {
   string_view name;
-  vector<Param *> params;
+  vector<Param*> params;
   vector<string_view> raises;
 };
 struct ValueDecl : cursiv::Extends<Decl> {
@@ -336,7 +337,7 @@ struct ValueDecl : cursiv::Extends<Decl> {
   boolean truncatable_;
   vector<string_view> valueBases;
   vector<string_view> supports_;
-  vector<Decl *> elements; // export_, StateMember, InitDecl
+  vector<Decl*> elements;  // export_, StateMember, InitDecl
 };
 
 // `eventtype`: the same three shapes as valuetype, minus the box form.
@@ -349,7 +350,7 @@ struct EventAbsDecl : cursiv::Extends<Decl> {
   boolean truncatable_;
   vector<string_view> valueBases;
   vector<string_view> supports_;
-  vector<Decl *> exports;
+  vector<Decl*> exports;
 };
 struct EventDecl : cursiv::Extends<Decl> {
   boolean custom_;
@@ -357,7 +358,7 @@ struct EventDecl : cursiv::Extends<Decl> {
   boolean truncatable_;
   vector<string_view> valueBases;
   vector<string_view> supports_;
-  vector<Decl *> elements;
+  vector<Decl*> elements;
 };
 
 struct ProvidesDecl : cursiv::Extends<Decl> {
@@ -387,19 +388,19 @@ struct ComponentForwardDecl : cursiv::Extends<Decl> {
 };
 struct ComponentDecl : cursiv::Extends<Decl> {
   string_view name;
-  string_view base; // empty: no inheritance
+  string_view base;  // empty: no inheritance
   vector<string_view> supports_;
-  vector<Decl *> exports;
+  vector<Decl*> exports;
 };
 
 struct FactoryDecl : cursiv::Extends<Decl> {
   string_view name;
-  vector<Param *> params;
+  vector<Param*> params;
   vector<string_view> raises;
 };
 struct FinderDecl : cursiv::Extends<Decl> {
   string_view name;
-  vector<Param *> params;
+  vector<Param*> params;
   vector<string_view> raises;
 };
 struct HomeDecl : cursiv::Extends<Decl> {
@@ -407,13 +408,13 @@ struct HomeDecl : cursiv::Extends<Decl> {
   string_view base;
   vector<string_view> supports_;
   string_view manages_;
-  string_view primaryKey; // empty: no primarykey clause
-  vector<Decl *> exports; // export_, FactoryDecl, FinderDecl
+  string_view primaryKey;  // empty: no primarykey clause
+  vector<Decl*> exports;   // export_, FactoryDecl, FinderDecl
 };
 
 struct Specification : cursiv::Extends<Annotated> {
-  vector<ImportDecl *> imports;
-  vector<Decl *> definitions;
+  vector<ImportDecl*> imports;
+  vector<Decl*> definitions;
 };
 
-} // namespace idl::ast
+}  // namespace idl::ast

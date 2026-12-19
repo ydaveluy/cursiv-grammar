@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "wkt/CoreServices.hpp"
-#include "wkt/validation/WktValidator.hpp"
 #include "wkt/generated/Wkt/Module.hpp"
+#include "wkt/validation/WktValidator.hpp"
 
 namespace wkt {
 

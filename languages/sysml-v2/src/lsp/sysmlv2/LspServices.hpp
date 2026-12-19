@@ -9,7 +9,7 @@
 namespace sysmlv2 {
 
 struct SysmlV2SharedServices : SysmlV2SharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                               cursiv::SharedLspServices {};
 
 struct SysmlV2Services final
     : cursiv::LspServicesFor<SysmlV2CoreServices, SysmlV2SharedServices> {

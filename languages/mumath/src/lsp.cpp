@@ -5,7 +5,6 @@
 #include "mumath/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      mumath::MumathSharedServices>(
+  return cursiv::runLanguageServerMain<mumath::MumathSharedServices>(
       argc, argv, "mumath-lsp", &mumath::register_lsp_services);
 }

@@ -13,14 +13,12 @@ namespace csv {
 
 inline constexpr auto undouble = [](std::string_view t) -> std::string {
   const std::string_view body = t.substr(1, t.size() - 2);
-  if (body.find('"') == std::string_view::npos)
-    return std::string(body);
+  if (body.find('"') == std::string_view::npos) return std::string(body);
   std::string out;
   out.reserve(body.size());
   for (std::size_t i = 0; i < body.size(); ++i) {
     out += body[i];
-    if (body[i] == '"')
-      ++i;
+    if (body[i] == '"') ++i;
   }
   return out;
 };
@@ -34,17 +32,15 @@ struct Csv : cursiv::GrammarSpec {
                               lit<"\"">)> {};
 
   struct Field : rule<assign<&ast::Field::text>(ref<TEXT> | ref<STRING>) |
-                          create<ast::Field>> {};
+                      create<ast::Field>> {};
 
-  struct Row
-      : rule<some(append<&ast::Row::fields>(ref<Field>), lit<",">)> {};
+  struct Row : rule<some(append<&ast::Row::fields>(ref<Field>), lit<",">)> {};
 
   struct Doc : rule<create<ast::Doc> +
-                        many(append<&ast::Doc::rows>(ref<Row>) + ref<EOL>) +
-                        option(!eof + append<&ast::Doc::rows>(ref<Row>))> {
-  };
+                    many(append<&ast::Doc::rows>(ref<Row>) + ref<EOL>) +
+                    option(!eof + append<&ast::Doc::rows>(ref<Row>))> {};
 
   using entry = Doc;
 };
 
-} // namespace csv
+}  // namespace csv

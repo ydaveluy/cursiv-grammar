@@ -8,13 +8,13 @@
 namespace javadoc {
 
 class JavadocValidator final : public cursiv::DefaultCoreService {
-public:
+ public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkInline(const ast::InlineTag &, cursiv::ValidationAcceptor &) const;
-  void checkBlock(const ast::BlockTag &, cursiv::ValidationAcceptor &) const;
+  void checkInline(const ast::InlineTag&, cursiv::ValidationAcceptor&) const;
+  void checkBlock(const ast::BlockTag&, cursiv::ValidationAcceptor&) const;
 };
 
 struct JavadocCoreServices;
-void register_validation_checks(JavadocCoreServices &services);
+void register_validation_checks(JavadocCoreServices& services);
 
-} // namespace javadoc
+}  // namespace javadoc

@@ -5,7 +5,6 @@
 #include "sexpression/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      sexpression::SexpressionSharedServices>(
+  return cursiv::runLanguageServerMain<sexpression::SexpressionSharedServices>(
       argc, argv, "sexpression-lsp", &sexpression::register_lsp_services);
 }

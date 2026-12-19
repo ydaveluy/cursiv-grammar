@@ -8,14 +8,15 @@
 // no bitwise ops, no assignment).
 #pragma once
 
-#include "cursiv/grammar/GrammarSpec.hpp"
 #include "corundum/ast.hpp"
+#include "cursiv/grammar/GrammarSpec.hpp"
 
 namespace corundum {
 
 struct Corundum : cursiv::GrammarSpec {
   struct WS : terminal<some(cr<R"( \t)">)> {};
-  struct SL_COMMENT : terminal<lit<"#"> + many(cr<R"(^\r\n)">) + option(eol)> {};
+  struct SL_COMMENT : terminal<lit<"#"> + many(cr<R"(^\r\n)">) + option(eol)> {
+  };
   struct ML_COMMENT
       : terminal<through(lit<"=begin">, lit<"=end">) + option(eol)> {};
 
@@ -36,10 +37,10 @@ struct Corundum : cursiv::GrammarSpec {
                  (lit<"'"> + many(EscapedQuote | (!cr<R"('\r\n)"> + any)) +
                   lit<"'">)> {};
 
-
   static constexpr auto AnyAssignOp =
-      as<ast::AssignOp::assign>(lit<"=">) | as<ast::AssignOp::add>(lit<"+=">) | as<ast::AssignOp::sub>(lit<"-=">) |
-      as<ast::AssignOp::mul>(lit<"*=">) | as<ast::AssignOp::div>(lit<"/=">) | as<ast::AssignOp::mod>(lit<"%=">) |
+      as<ast::AssignOp::assign>(lit<"=">) | as<ast::AssignOp::add>(lit<"+=">) |
+      as<ast::AssignOp::sub>(lit<"-=">) | as<ast::AssignOp::mul>(lit<"*=">) |
+      as<ast::AssignOp::div>(lit<"/=">) | as<ast::AssignOp::mod>(lit<"%=">) |
       as<ast::AssignOp::exp>(lit<"**=">);
 
   struct MulOp : terminal<as<ast::BinOp::mul>(lit<"*">)> {};
@@ -54,8 +55,7 @@ struct Corundum : cursiv::GrammarSpec {
   struct Expression;
   struct Value;
 
-  struct IdentAtom
-      : rule<assign<&ast::Ident::name>(ref<ID>)> {};
+  struct IdentAtom : rule<assign<&ast::Ident::name>(ref<ID>)> {};
   struct GlobalIdentAtom
       : rule<assign<&ast::GlobalIdent::name>(ref<ID_GLOBAL>)> {};
 
@@ -72,49 +72,46 @@ struct Corundum : cursiv::GrammarSpec {
             ((lit<"("> + option(CallArgList) + lit<")">) | CallArgList))> {};
 
   static constexpr auto Writable =
-      (ref<IdentAtom> | ref<GlobalIdentAtom>) + option(IndexSuffix);
+      (ref<IdentAtom> | ref<GlobalIdentAtom>)+option(IndexSuffix);
 
-  struct FuncArg
-      : rule<create<ast::NamedArg>(
-                 assign<&ast::NamedArg::name>(ref<ID>) + as<ast::AssignOp::assign>(lit<"=">) +
-                 assign<&ast::NamedArg::value>(ref<Value>))  //
-             | ref<Value>> {};
+  struct FuncArg : rule<create<ast::NamedArg>(
+                            assign<&ast::NamedArg::name>(ref<ID>) +
+                            as<ast::AssignOp::assign>(lit<"=">) +
+                            assign<&ast::NamedArg::value>(ref<Value>))  //
+                        | ref<Value>> {};
 
-  struct IntLitAtom
-      : rule<assign<&ast::IntLit::value>(ref<INT>)> {};
-  struct FloatLitAtom
-      : rule<assign<&ast::FloatLit::value>(ref<FLOAT>)> {};
-  struct StringLitAtom
-      : rule<assign<&ast::StringLit::text>(ref<LITERAL>)> {};
-  struct BoolLitAtom
-      : rule<create<ast::BoolLit>(
-            assign<&ast::BoolLit::value>(as<true>(kw<"true">) | as<false>(kw<"false">)))> {};
+  struct IntLitAtom : rule<assign<&ast::IntLit::value>(ref<INT>)> {};
+  struct FloatLitAtom : rule<assign<&ast::FloatLit::value>(ref<FLOAT>)> {};
+  struct StringLitAtom : rule<assign<&ast::StringLit::text>(ref<LITERAL>)> {};
+  struct BoolLitAtom : rule<create<ast::BoolLit>(assign<&ast::BoolLit::value>(
+                           as<true>(kw<"true">) | as<false>(kw<"false">)))> {};
 
   struct ArrayLitAtom
       : rule<lit<"["> +
-             create<ast::ArrayLit>(
-                 option(some(append<&ast::ArrayLit::elements>(ref<Value>),
-                             lit<",">))) +
+             create<ast::ArrayLit>(option(some(
+                 append<&ast::ArrayLit::elements>(ref<Value>), lit<",">))) +
              lit<"]">> {};
 
-  struct ValuePrimary : rule<ref<CallAtom> | Writable
-                             | ref<IntLitAtom>    //
-                             | ref<FloatLitAtom>  //
-                             | ref<StringLitAtom> //
+  struct ValuePrimary : rule<ref<CallAtom> | Writable | ref<IntLitAtom>  //
+                             | ref<FloatLitAtom>                         //
+                             | ref<StringLitAtom>                        //
                              | (lit<"("> + ref<Value> + lit<")">)> {};
 
   // Value is the narrower arithmetic domain used by the source grammar.
 
   struct Value : infix<ValuePrimary, ast::BinaryExpr,
-                       levels(left(as<ast::BinOp::mul>(lit<"*">) | as<ast::BinOp::div>(lit<"/">) |
+                       levels(left(as<ast::BinOp::mul>(lit<"*">) |
+                                   as<ast::BinOp::div>(lit<"/">) |
                                    as<ast::BinOp::mod>(lit<"%">)),  //
-                              left(as<ast::BinOp::add>(lit<"+">) | as<ast::BinOp::sub>(lit<"-">)))> {};
+                              left(as<ast::BinOp::add>(lit<"+">) |
+                                   as<ast::BinOp::sub>(lit<"-">)))> {};
 
   struct ExprPrimary
-      : rule<ref<CallAtom> | (Writable +
+      : rule<ref<CallAtom> |
+             (Writable +
               option(nest<ast::Assign, &ast::Assign::target>(
                   assign<&ast::Assign::op>(AnyAssignOp) +
-                  (assign<&ast::Assign::value>(ref<ArrayLitAtom>)  //
+                  (assign<&ast::Assign::value>(ref<ArrayLitAtom>)      //
                    | assign<&ast::Assign::value>(ref<Expression>)))))  //
              | ref<IntLitAtom>                                         //
              | ref<FloatLitAtom>                                       //
@@ -128,20 +125,27 @@ struct Corundum : cursiv::GrammarSpec {
 
   struct UnaryExpr
       : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(ref<NotTok> | as<ast::UnOp::bit_not>(lit<"~">)) +
+                 assign<&ast::UnaryExpr::op>(ref<NotTok> |
+                                             as<ast::UnOp::bit_not>(lit<"~">)) +
                  assign<&ast::UnaryExpr::operand>(ref<UnaryExpr>))  //
              | ref<Power>> {};
 
   struct Expression
       : infix<UnaryExpr, ast::BinaryExpr,
-              levels(left(ref<MulOp> | as<ast::BinOp::div>(lit<"/">) | as<ast::BinOp::mod>(lit<"%">)),          //
-                     left(ref<AddOp> | as<ast::BinOp::sub>(lit<"-">)),                       //
-                     left(as<ast::BinOp::shl>(lit<"<<">) | as<ast::BinOp::shr>(lit<">>">)),                       //
-                     left(as<ast::BinOp::bit_and>(lit<"&">)),                                 //
-                     left(as<ast::BinOp::bit_or>(lit<"|">) | as<ast::BinOp::bit_xor>(lit<"^">)),                  //
-                     left(as<ast::BinOp::lt>(lit<"<">) | as<ast::BinOp::gt>(lit<">">) | as<ast::BinOp::le>(lit<"<=">) |  //
-                          as<ast::BinOp::ge>(lit<">=">)),                              //
-                     left(as<ast::BinOp::eq>(lit<"==">) | as<ast::BinOp::ne>(lit<"!=">)),                      //
+              levels(left(ref<MulOp> | as<ast::BinOp::div>(lit<"/">) |
+                          as<ast::BinOp::mod>(lit<"%">)),               //
+                     left(ref<AddOp> | as<ast::BinOp::sub>(lit<"-">)),  //
+                     left(as<ast::BinOp::shl>(lit<"<<">) |
+                          as<ast::BinOp::shr>(lit<">>">)),     //
+                     left(as<ast::BinOp::bit_and>(lit<"&">)),  //
+                     left(as<ast::BinOp::bit_or>(lit<"|">) |
+                          as<ast::BinOp::bit_xor>(lit<"^">)),  //
+                     left(as<ast::BinOp::lt>(lit<"<">) |
+                          as<ast::BinOp::gt>(lit<">">) |
+                          as<ast::BinOp::le>(lit<"<=">) |  //
+                          as<ast::BinOp::ge>(lit<">=">)),  //
+                     left(as<ast::BinOp::eq>(lit<"==">) |
+                          as<ast::BinOp::ne>(lit<"!=">)),  //
                      left(ref<OrOp> | ref<AndOp>))> {};
 
   struct Condition;
@@ -157,19 +161,17 @@ struct Corundum : cursiv::GrammarSpec {
       : rule<ref<Comparison> | (lit<"("> + ref<Condition> + lit<")">)> {};
   // The author's comparison_list is right-recursive, with all four
   // boolean/bitwise spellings on one level. This differs from rvalue.
-  struct Condition
-      : infix<ConditionAtom, ast::BinaryExpr,
-              right(ref<AndOp> | ref<OrOp> |
-                    as<ast::BinOp::logical_and>(lit<"&">) |
-                    as<ast::BinOp::logical_or>(lit<"|">))> {};
+  struct Condition : infix<ConditionAtom, ast::BinaryExpr,
+                           right(ref<AndOp> | ref<OrOp> |
+                                 as<ast::BinOp::logical_and>(lit<"&">) |
+                                 as<ast::BinOp::logical_or>(lit<"|">))> {};
   static constexpr auto ConditionalValue = ref<Condition> | ref<Expression>;
 
   static constexpr auto Terminator = some(lit<";"> | ref<CRLF>);
 
-  struct Block
-      : rule<create<ast::Block> +
-             some(option(append<&ast::Block::statements>(ref<Stmt>)) +
-                  (lit<";"> | ref<CRLF>))> {};
+  struct Block : rule<create<ast::Block> +
+                      some(option(append<&ast::Block::statements>(ref<Stmt>)) +
+                           (lit<";"> | ref<CRLF>))> {};
 
   struct Retry : rule<create<ast::Retry>(kw<"retry">)> {};
   struct Break : rule<create<ast::Break>(kw<"break">)> {};
@@ -177,17 +179,15 @@ struct Corundum : cursiv::GrammarSpec {
   struct LoopBlock
       : rule<create<ast::Block> +
              some((append<&ast::Block::statements>(ref<Stmt>) + Terminator) |
-                  (append<&ast::Block::statements>(ref<Retry>) +
-                   Terminator) |
-                  (append<&ast::Block::statements>(ref<Break>) +
-                   Terminator))> {};
+                  (append<&ast::Block::statements>(ref<Retry>) + Terminator) |
+                  (append<&ast::Block::statements>(ref<Break>) + Terminator))> {
+  };
 
   struct ElsIf
       : rule<kw<"elsif"> +
              create<ast::ElsIf>(assign<&ast::ElsIf::cond>(ConditionalValue) +
                                 ref<CRLF> +
-                                assign<&ast::ElsIf::body>(ref<LoopBlock>))> {
-  };
+                                assign<&ast::ElsIf::body>(ref<LoopBlock>))> {};
 
   static constexpr auto ConditionalTail =
       assign<&ast::Conditional::cond>(ConditionalValue) + ref<CRLF> +
@@ -197,14 +197,13 @@ struct Corundum : cursiv::GrammarSpec {
              assign<&ast::Conditional::elseBody>(ref<LoopBlock>));
 
   struct If
-      : rule<kw<"if"> + create<ast::Conditional>(ConditionalTail) +
-             kw<"end">> {};
+      : rule<kw<"if"> + create<ast::Conditional>(ConditionalTail) + kw<"end">> {
+  };
 
-  struct Unless
-      : rule<create<ast::Conditional>(
-                 flag<&ast::Conditional::negated>(kw<"unless">) +
-                 ConditionalTail) +
-             kw<"end">> {};
+  struct Unless : rule<create<ast::Conditional>(
+                           flag<&ast::Conditional::negated>(kw<"unless">) +
+                           ConditionalTail) +
+                       kw<"end">> {};
 
   struct While
       : rule<kw<"while"> +
@@ -214,32 +213,28 @@ struct Corundum : cursiv::GrammarSpec {
              kw<"end">> {};
 
   struct AssignItem
-      : rule<create<ast::Assign>(
-            assign<&ast::Assign::target>(ref<IdentAtom>) +
-            assign<&ast::Assign::op>(AnyAssignOp) +
-            assign<&ast::Assign::value>(ref<Value>))> {};
+      : rule<create<ast::Assign>(assign<&ast::Assign::target>(ref<IdentAtom>) +
+                                 assign<&ast::Assign::op>(AnyAssignOp) +
+                                 assign<&ast::Assign::value>(ref<Value>))> {};
 
   static constexpr auto ForClauses =
       some(append<&ast::For::init>(ref<AssignItem>), lit<",">) + lit<";"> +
       assign<&ast::For::cond>(ConditionalValue) + lit<";"> +
       some(append<&ast::For::step>(ref<AssignItem>), lit<",">);
 
-  struct For
-      : rule<kw<"for"> +
-             create<ast::For>(
-                 ((lit<"("> + ForClauses + lit<")">) | ForClauses) +
-                 ref<CRLF> + assign<&ast::For::body>(ref<LoopBlock>)) +
-             kw<"end">> {};
+  struct For : rule<kw<"for"> +
+                    create<ast::For>(
+                        ((lit<"("> + ForClauses + lit<")">) | ForClauses) +
+                        ref<CRLF> + assign<&ast::For::body>(ref<LoopBlock>)) +
+                    kw<"end">> {};
 
   struct Return
       : rule<kw<"return"> +
-             create<ast::Return>(assign<&ast::Return::value>(ref<Value>))> {
-  };
+             create<ast::Return>(assign<&ast::Return::value>(ref<Value>))> {};
 
   struct Require
-      : rule<kw<"require"> +
-             create<ast::Require>(
-                 assign<&ast::Require::value>(ref<StringLitAtom>))> {};
+      : rule<kw<"require"> + create<ast::Require>(assign<&ast::Require::value>(
+                                 ref<StringLitAtom>))> {};
 
   struct Pir
       : rule<kw<"pir"> +
@@ -253,19 +248,18 @@ struct Corundum : cursiv::GrammarSpec {
       : rule<kw<"def"> +
              create<ast::FuncDef>(
                  assign<&ast::FuncDef::name>(ref<ID_FUNCTION> | ref<ID>) +
-                 option((lit<"("> + option(ParamList) + lit<")">) |
-                        ParamList) +
+                 option((lit<"("> + option(ParamList) + lit<")">) | ParamList) +
                  ref<CRLF> + assign<&ast::FuncDef::body>(ref<Block>)) +
              kw<"end">> {};
 
-  struct Stmt : rule<ref<If>        //
-                     | ref<Unless>  //
-                     | ref<While>   //
-                     | ref<For>     //
-                     | ref<Return>  //
-                     | ref<Require> //
-                     | ref<Pir>     //
-                     | ref<FuncDef> //
+  struct Stmt : rule<ref<If>         //
+                     | ref<Unless>   //
+                     | ref<While>    //
+                     | ref<For>      //
+                     | ref<Return>   //
+                     | ref<Require>  //
+                     | ref<Pir>      //
+                     | ref<FuncDef>  //
                      | ref<Expression>> {};
 
   using entry = Block;

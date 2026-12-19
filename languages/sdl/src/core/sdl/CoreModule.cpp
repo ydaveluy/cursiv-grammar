@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "sdl/CoreServices.hpp"
-#include "sdl/validation/SdlValidator.hpp"
 #include "sdl/generated/Sdl/Module.hpp"
+#include "sdl/validation/SdlValidator.hpp"
 
 namespace sdl {
 

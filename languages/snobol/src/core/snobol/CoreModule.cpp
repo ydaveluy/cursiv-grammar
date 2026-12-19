@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "snobol/CoreServices.hpp"
-#include "snobol/validation/SnobolValidator.hpp"
 #include "snobol/generated/Snobol/Module.hpp"
+#include "snobol/validation/SnobolValidator.hpp"
 
 namespace snobol {
 

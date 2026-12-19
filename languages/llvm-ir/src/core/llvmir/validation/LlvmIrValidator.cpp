@@ -163,9 +163,10 @@ void LlvmIrValidator::checkInstruction(
       accept.error(node, "a void instruction cannot have a result name");
     for (std::size_t i = 0; i < n->align.size(); ++i)
       if (!alignment(n->align[i]))
-        accept.error(*n,
-                     "instruction alignment must be a power of two no greater "
-                     "than 4294967296")
+        accept
+            .error(*n,
+                   "instruction alignment must be a power of two no greater "
+                   "than 4294967296")
             .property<&ast::GenericInst::align>(i)
             .code("llvmir.alignment");
     for (std::size_t i = 0; i < n->addrSpace.size(); ++i) {
@@ -198,11 +199,17 @@ void LlvmIrValidator::checkInstruction(
                    "elementwise atomicrmw cannot be sequentially consistent");
     std::unordered_set<std::string_view> uniqueFlags;
     for (const auto flag : n->flags) {
-      if (one_of(flag, {"nuw", "nsw", "nneg"}) && !uniqueFlags.insert(flag).second)
-        accept.error(node, "Duplicate instruction flag.", "llvmir.duplicate-flag");
-      if (one_of(flag, {"afn", "arcp", "contract", "fast", "ninf", "nnan", "nsz", "reassoc"}) &&
-          !one_of(n->op, {"fneg", "fadd", "fsub", "fmul", "fdiv", "frem", "fcmp", "select", "fptrunc", "fpext", "sitofp", "uitofp"}))
-        accept.error(node, "Fast-math flag is invalid for this opcode.", "llvmir.fast-math");
+      if (one_of(flag, {"nuw", "nsw", "nneg"}) &&
+          !uniqueFlags.insert(flag).second)
+        accept.error(node, "Duplicate instruction flag.",
+                     "llvmir.duplicate-flag");
+      if (one_of(flag, {"afn", "arcp", "contract", "fast", "ninf", "nnan",
+                        "nsz", "reassoc"}) &&
+          !one_of(n->op,
+                  {"fneg", "fadd", "fsub", "fmul", "fdiv", "frem", "fcmp",
+                   "select", "fptrunc", "fpext", "sitofp", "uitofp"}))
+        accept.error(node, "Fast-math flag is invalid for this opcode.",
+                     "llvmir.fast-math");
       if ((flag == "disjoint" && n->op != "or") ||
           (flag == "nneg" && !one_of(n->op, {"zext", "uitofp"})) ||
           (one_of(flag, {"nuw", "nsw"}) &&
@@ -212,7 +219,8 @@ void LlvmIrValidator::checkInstruction(
     }
   } else if (const auto* n = cursiv::ast_cast<ast::CallInst>(&node)) {
     if (n->forwardsVarargs && (!n->tailKind || *n->tailKind != "musttail"))
-      accept.error(node, "Only a musttail call may forward variadic arguments.", "llvmir.varargs-forward");
+      accept.error(node, "Only a musttail call may forward variadic arguments.",
+                   "llvmir.varargs-forward");
     if (n->result && n->type && cursiv::ast_cast<ast::VoidType>(n->type))
       accept.error(node, "a void call cannot have a result name");
   } else if (node.result && (cursiv::ast_cast<ast::RetInst>(&node) ||
@@ -295,18 +303,9 @@ void LlvmIrValidator::checkModule(const ast::Module& node,
 void register_validation_checks(LlvmIrCoreServices& services) {
   using V = LlvmIrValidator;
   services.validator = std::make_unique<const V>(services);
-  const auto& validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkType>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkAttribute>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkInstruction>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkMetadata>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkModule>(
-           validator)});
+  services.validationRegistry
+      ->registerChecks<&V::checkType, &V::checkAttribute, &V::checkInstruction,
+                       &V::checkMetadata, &V::checkModule>(*services.validator);
 }
 
 }  // namespace llvmir

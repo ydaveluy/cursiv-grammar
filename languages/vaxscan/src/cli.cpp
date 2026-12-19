@@ -3,16 +3,17 @@
 // errors, 2 for invalid arguments or paths, 3 for an internal or output error.
 
 #include "cursiv/cli.hpp"
+
 #include "cursiv/services/CoreLanguage.hpp"
 #include "vaxscan/CoreServices.hpp"
 
 // Adds the language to the workspace that the command line creates.
 constexpr auto kRegister =
     &cursiv::registerLanguage<vaxscan::VaxscanCoreServices,
-                           vaxscan::VaxscanSharedCoreServices,
-                           vaxscan::install_core_module>;
+                              vaxscan::VaxscanSharedCoreServices,
+                              vaxscan::install_core_module>;
 
 int main(int argc, char** argv) {
-  return cursiv::runCli<vaxscan::VaxscanSharedCoreServices>(
-      argc, argv, kRegister);
+  return cursiv::runCli<vaxscan::VaxscanSharedCoreServices>(argc, argv,
+                                                            kRegister);
 }

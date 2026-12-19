@@ -16,13 +16,43 @@ enum class ArithOp : uint8_t { add, sub, mul, div, mod };
 enum class LogicalOp : uint8_t { logical_and, logical_or };
 
 enum class ActionKind : uint8_t {
-  add_state, after, at, bind, call_inherited, close_file, copy, debug,
-  default_, for_each, function_call, if_, make, modify, open_file, quit,
-  remove, remove_every, restore_state, return_, save_state, specialize,
-  trace, while_, write,
-  sql_attach, sql_commit, sql_delete, sql_detach, sql_fetch_each,
-  sql_fetch_as_object, sql_insert, sql_insert_from_object, sql_rollback,
-  sql_start, sql_update, sql_update_from_object,
+  add_state,
+  after,
+  at,
+  bind,
+  call_inherited,
+  close_file,
+  copy,
+  debug,
+  default_,
+  for_each,
+  function_call,
+  if_,
+  make,
+  modify,
+  open_file,
+  quit,
+  remove,
+  remove_every,
+  restore_state,
+  return_,
+  save_state,
+  specialize,
+  trace,
+  while_,
+  write,
+  sql_attach,
+  sql_commit,
+  sql_delete,
+  sql_detach,
+  sql_fetch_each,
+  sql_fetch_as_object,
+  sql_insert,
+  sql_insert_from_object,
+  sql_rollback,
+  sql_start,
+  sql_update,
+  sql_update_from_object,
 };
 
 struct Value : cursiv::Extends<cursiv::AstNode> {};
@@ -104,7 +134,8 @@ struct LhsTerm : cursiv::Extends<cursiv::AstNode> {
 struct CeForm : cursiv::Extends<cursiv::AstNode> {
   string className;
   vector<LhsTerm*> terms;
-  boolean openEnded; // retained for compatibility; clean CEs always close with )
+  boolean
+      openEnded;  // retained for compatibility; clean CEs always close with )
 };
 
 struct Ce : cursiv::Extends<cursiv::AstNode> {
@@ -158,7 +189,7 @@ struct ParamDecl : cursiv::Extends<cursiv::AstNode> {
   Value* arrayLength = nullptr;
   boolean compound;
   string_view type;
-  string domainClass; // INSTANCE OF class in method parameters/results
+  string domainClass;  // INSTANCE OF class in method parameters/results
   string_view mechanism;
 };
 

@@ -5,7 +5,6 @@
 #include "informix/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      informix::InformixSharedServices>(
+  return cursiv::runLanguageServerMain<informix::InformixSharedServices>(
       argc, argv, "informix-lsp", &informix::register_lsp_services);
 }

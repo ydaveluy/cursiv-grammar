@@ -6,7 +6,15 @@
 
 namespace typescript::ast {
 
-enum class Modifier { isConst, isIn, isOut, isStatic, isDeclare, isOverride, isAccessor };
+enum class Modifier {
+  isConst,
+  isIn,
+  isOut,
+  isStatic,
+  isDeclare,
+  isOverride,
+  isAccessor
+};
 
 template <class T>
 bool has_modifier(const std::vector<T>& values, T wanted) {
@@ -38,7 +46,7 @@ struct Param : cursiv::Extends<cursiv::AstNode> {
   string_view accessibility;  // "public" | "private" | "protected" | empty
   boolean isOverride;
   boolean isReadonly;
-  Expr* pattern;               // Ident, ArrayLit or ObjectLit
+  Expr* pattern;  // Ident, ArrayLit or ObjectLit
   boolean optional;
   Type* typeAnnotation;
   Expr* defaultValue;
@@ -48,7 +56,8 @@ struct Param : cursiv::Extends<cursiv::AstNode> {
 
 struct PredefinedType : cursiv::Extends<Type> {
   boolean unique;
-  string_view name;  // a keyword ("any", "number", ...) or a literal type's text
+  string_view
+      name;  // a keyword ("any", "number", ...) or a literal type's text
 };
 
 struct ThisType : cursiv::Extends<Type> {};
@@ -113,7 +122,7 @@ struct TemplateLiteralType : cursiv::Extends<Type> {
 struct ImportType : cursiv::Extends<Type> {
   boolean isTypeOf;
   Type* argument;
-  Expr* options;  // `{ with: { ... } }`
+  Expr* options;          // `{ with: { ... } }`
   string_view qualifier;  // dotted, after the closing parenthesis
   vector<Type*> typeArgs;
 };
@@ -260,8 +269,9 @@ struct Prop : cursiv::Extends<cursiv::AstNode> {
   // Both null for `...expr` (spread) and for the permissive `{expr}`
   // shorthand also allowed there: tell them apart by whether `value` is a
   // `Spread`.
-  Expr* key;    // null for a spread or shorthand property
-  Expr* value;  // FunctionExpr* for get/set/method; the argument when key is null
+  Expr* key;  // null for a spread or shorthand property
+  Expr*
+      value;  // FunctionExpr* for get/set/method; the argument when key is null
 };
 
 struct ObjectLit : cursiv::Extends<Expr> {
@@ -298,8 +308,8 @@ struct ClassExpr : cursiv::Extends<Expr> {
   boolean isAbstract;
   string_view name;  // empty when anonymous
   vector<TypeParam*> typeParams;
-  Type* superClass;   // a TypeRef, from `extends typeReference`
-  Expr* superExpr;    // `extends mixin(Base)`: an expression that is no TypeRef
+  Type* superClass;  // a TypeRef, from `extends typeReference`
+  Expr* superExpr;   // `extends mixin(Base)`: an expression that is no TypeRef
   vector<Type*> implementsClause;
   vector<ClassMember*> members;
 };
@@ -317,30 +327,37 @@ struct ClassMember : cursiv::Extends<cursiv::AstNode> {
   bool isStatic() const { return has_modifier(modifiers, Modifier::isStatic); }
   boolean isAbstract;
   boolean isReadonly;
-  bool isDeclare() const { return has_modifier(modifiers, Modifier::isDeclare); }
-  bool isOverride() const { return has_modifier(modifiers, Modifier::isOverride); }
-  bool isAccessor() const { return has_modifier(modifiers, Modifier::isAccessor); }
+  bool isDeclare() const {
+    return has_modifier(modifiers, Modifier::isDeclare);
+  }
+  bool isOverride() const {
+    return has_modifier(modifiers, Modifier::isOverride);
+  }
+  bool isAccessor() const {
+    return has_modifier(modifiers, Modifier::isAccessor);
+  }
   string_view accessibility;
   boolean isGetter;
   boolean isSetter;
   boolean isMethod;
   boolean isAsync;
   boolean isGenerator;
-  boolean isIndex;       // `[key: string]: T`
+  boolean isIndex;  // `[key: string]: T`
   boolean computed;
   boolean optional;
-  boolean definite;  // `x!: T`
+  boolean definite;       // `x!: T`
   string_view indexName;  // index signature's bracketed parameter name
   Type* indexKeyType;     // index signature's key type
   Expr* key;  // null for a static block, an index signature or an abstract form
-  Type* typeAnnotation;  // a field's type
+  Type* typeAnnotation;           // a field's type
   vector<TypeParam*> typeParams;  // method/getter/setter
   vector<Param*> params;          // method/getter/setter
   Type* returnType;               // method/getter/setter
-  Expr* value;   // a field's initializer; null for a method/getter/setter/block
+  Expr* value;  // a field's initializer; null for a method/getter/setter/block
   BlockStmt* body;  // method/getter/setter/static-block body; null for a
-                     // field or a body-less overload
-  AbstractDecl* abstractDecl;  // the `abstract name(...): T` / `abstract` field form
+                    // field or a body-less overload
+  AbstractDecl*
+      abstractDecl;  // the `abstract name(...): T` / `abstract` field form
 };
 
 struct NewExpr : cursiv::Extends<Expr> {
@@ -351,7 +368,8 @@ struct NewExpr : cursiv::Extends<Expr> {
 
 struct CallExpr : cursiv::Extends<Expr> {
   Expr* callee;
-  vector<Type*> typeArgs;  // generic calls on any callee, including optional calls
+  vector<Type*>
+      typeArgs;  // generic calls on any callee, including optional calls
   vector<Expr*> args;
   boolean optional;
 };
@@ -361,7 +379,8 @@ struct MemberExpr : cursiv::Extends<Expr> {
   Expr* property;  // Ident* unless computed; its name keeps a leading '#'
   boolean computed;
   boolean optional;
-  vector<Type*> typeArgs;  // legacy field; generic arguments now belong to CallExpr/InstantiationExpr
+  vector<Type*> typeArgs;  // legacy field; generic arguments now belong to
+                           // CallExpr/InstantiationExpr
 };
 
 // `e!`, the non-null assertion operator.
@@ -457,7 +476,7 @@ struct ExprStmt : cursiv::Extends<Stmt> {
 };
 
 struct Declarator : cursiv::Extends<cursiv::AstNode> {
-  Expr* id;  // Ident, ArrayLit or ObjectLit
+  Expr* id;          // Ident, ArrayLit or ObjectLit
   boolean optional;  // `abstract x?: T`
   boolean definite;  // `let x!: T`
   Type* typeAnnotation;
@@ -465,8 +484,8 @@ struct Declarator : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct VarDecl : cursiv::Extends<Stmt> {
-  string_view kind;  // "var" | "let" | "const" | "using" | empty
-  boolean isAwaitUsing;  // independent of a surrounding `for await`
+  string_view kind;          // "var" | "let" | "const" | "using" | empty
+  boolean isAwaitUsing;      // independent of a surrounding `for await`
   boolean hasTrailingComma;  // resource list syntax, diagnosed after parsing
   boolean isDeclare;
   boolean isReadonly;
@@ -635,8 +654,8 @@ struct NamespaceExportDecl : cursiv::Extends<Stmt> {
 struct ImportEqualsDecl : cursiv::Extends<Stmt> {
   boolean isTypeOnly;
   string_view name;
-  string_view source;   // the `require("...")` string, quotes included
-  string_view entity;   // the dotted name of the other form
+  string_view source;  // the `require("...")` string, quotes included
+  string_view entity;  // the dotted name of the other form
 };
 
 // `abstract name(...): T;` (a method signature), `abstract get name(): T;` /
@@ -650,7 +669,8 @@ struct AbstractDecl : cursiv::Extends<Stmt> {
   vector<TypeParam*> typeParams;
   vector<Param*> params;
   Type* returnType;
-  VarDecl* declaration;  // the variable-declaration form; null for the method form
+  VarDecl*
+      declaration;  // the variable-declaration form; null for the method form
 };
 
 // The default specifier and a namespace specifier both leave `imported`
@@ -685,12 +705,13 @@ struct ExportSpecifier : cursiv::Extends<cursiv::AstNode> {
 
 struct ExportStmt : cursiv::Extends<Stmt> {
   vector<Expr*> decorators;  // those written before `export`
-  boolean isTypeOnly;  // export type { ... }, export type * from ...
+  boolean isTypeOnly;        // export type { ... }, export type * from ...
   boolean isDefault;
   boolean isEquals;     // export = <expr>
   boolean isNamespace;  // export * from "..."
   vector<ExportSpecifier*> specifiers;
-  Stmt* declaration;   // export <VarDecl|ClassDecl|FunctionDecl|InterfaceDecl|...>
+  Stmt*
+      declaration;  // export <VarDecl|ClassDecl|FunctionDecl|InterfaceDecl|...>
   Expr* defaultExpr;   // `export default <expr>` and `export = <expr>`
   string_view source;  // re-export "from" clause, empty otherwise
   vector<ImportAttribute*> attributes;

@@ -1,8 +1,8 @@
 #pragma once
 
+#include "cmake/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "cmake/ast.hpp"
 
 namespace cmake {
 

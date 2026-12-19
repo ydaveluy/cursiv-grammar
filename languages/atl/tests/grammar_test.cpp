@@ -8,13 +8,13 @@
 #include <string>
 #include <tuple>
 
+#include "assignment_regressions.hpp"
 #include "atl/CoreServices.hpp"
 #include "atl/ast.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "assignment_regressions.hpp"
 #include "drop_reverse.hpp"
 
 namespace {
@@ -35,80 +35,105 @@ std::string read_file(const char* path) {
 int main() {
   const auto language =
       cursiv::createLanguage<atl::AtlCoreServices, atl::AtlSharedCoreServices,
-                              atl::install_core_module>();
+                             atl::install_core_module>();
   if (!atl_assignment_regressions::run(*language.language.parser)) return 1;
   if (!atl_drop_reverse::run(language.language)) return 1;
   // An absent else and an explicit empty else have distinct source syntax.
-  for (const auto& test : {
-           std::tuple{"if (true) {}", false, 0u, 0u},
-           std::tuple{"if (true) {} else {}", true, 0u, 0u},
-           std::tuple{"if (true) {} else 1;", true, 0u, 1u},
-           std::tuple{"if (true) 1; else 2;", true, 1u, 1u},
-           std::tuple{"if (true) { if (false) {} else {} }", false, 1u, 0u}}) {
+  for (const auto& test :
+       {std::tuple{"if (true) {}", false, 0u, 0u},
+        std::tuple{"if (true) {} else {}", true, 0u, 0u},
+        std::tuple{"if (true) {} else 1;", true, 0u, 1u},
+        std::tuple{"if (true) 1; else 2;", true, 1u, 1u},
+        std::tuple{"if (true) { if (false) {} else {} }", false, 1u, 0u}}) {
     const auto& [body, hasElse, thenSize, elseSize] = test;
     const std::string source =
         std::string("module M; create OUT:M from IN:M; rule R { ") +
         "from s:IN!A to t:OUT!B do { " + body + " } }";
-    const auto parsed = language.language.parser->parse(source);
+    const auto parsed =
+        language.language.parser->parse(source, cursiv::kNoCancel);
     const auto* module = cursiv::ast_cast<atl::ast::Module>(parsed.value);
-    const auto* rule = module && module->elements.size() == 1
-        ? cursiv::ast_cast<atl::ast::MatchedRule>(module->elements[0]) : nullptr;
+    const auto* rule =
+        module && module->elements.size() == 1
+            ? cursiv::ast_cast<atl::ast::MatchedRule>(module->elements[0])
+            : nullptr;
     const auto* block = rule ? rule->action : nullptr;
-    const auto* branch = block && block->statements.size() == 1
-        ? cursiv::ast_cast<atl::ast::IfStmt>(block->statements[0]) : nullptr;
-    if (!parsed.accepted || parsed.cst().recovered() || !parsed.diagnostics.empty() ||
-        !branch || branch->hasElse != hasElse || branch->thenStmts.size() != thenSize ||
+    const auto* branch =
+        block && block->statements.size() == 1
+            ? cursiv::ast_cast<atl::ast::IfStmt>(block->statements[0])
+            : nullptr;
+    if (!parsed.accepted || parsed.cst().recovered() ||
+        !parsed.diagnostics.empty() || !branch || branch->hasElse != hasElse ||
+        branch->thenStmts.size() != thenSize ||
         branch->elseStmts.size() != elseSize || branch->parent != block ||
         !branch->cond || branch->cond->parent != branch)
       return fail("if statement lost its else presence, children or ownership");
     for (const auto* child : branch->thenStmts)
-      if (child->parent != branch) return fail("then statement ownership changed");
+      if (child->parent != branch)
+        return fail("then statement ownership changed");
     for (const auto* child : branch->elseStmts)
-      if (child->parent != branch) return fail("else statement ownership changed");
-    if (const auto* nested = thenSize == 1
-            ? cursiv::ast_cast<atl::ast::IfStmt>(branch->thenStmts[0]) : nullptr)
+      if (child->parent != branch)
+        return fail("else statement ownership changed");
+    if (const auto* nested = thenSize == 1 ? cursiv::ast_cast<atl::ast::IfStmt>(
+                                                 branch->thenStmts[0])
+                                           : nullptr)
       if (!nested->hasElse || !nested->elseStmts.empty())
         return fail("nested empty else presence was lost");
   }
-  for (const char* text : {"module M; create OUT:M from IN:M; uses Utils;",
-                           "library L; uses Utils; uses Other;",
-                           "query Q = 1; uses Utils;"}) {
-    const auto result = language.language.parser->parse(text);
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty())
+  for (const char* text :
+       {"module M; create OUT:M from IN:M; uses Utils;",
+        "library L; uses Utils; uses Other;", "query Q = 1; uses Utils;"}) {
+    const auto result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty())
       return fail("native unquoted library reference rejected");
   }
   {
-    const auto result = language.language.parser->parse("query Q = 00012;");
+    const auto result =
+        language.language.parser->parse("query Q = 00012;", cursiv::kNoCancel);
     const auto* q = result.valueAs<atl::ast::Query>();
     const auto* i = q ? cursiv::ast_cast<atl::ast::IntLit>(q->body) : nullptr;
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty() || !i || i->value != 12)
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty() || !i || i->value != 12)
       return fail("native decimal with leading zeroes lost its value");
   }
   for (const char* literal : {"1e999", "1e-999"}) {
     const std::string source = std::string("query Q = ") + literal + ";";
-    const auto result = language.language.parser->parse(source);
-    if (!result.accepted || result.cst().recovered() || result.diagnostics.empty())
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    if (!result.accepted || result.cst().recovered() ||
+        result.diagnostics.empty())
       return fail("out-of-range real literal was silently converted");
   }
   {
-    const auto result = language.language.parser->parse("query Q = 1.25d;");
+    const auto result =
+        language.language.parser->parse("query Q = 1.25d;", cursiv::kNoCancel);
     const auto* query = result.valueAs<atl::ast::Query>();
-    const auto* value = query ? cursiv::ast_cast<atl::ast::FloatLit>(query->body) : nullptr;
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty() ||
-        !value || value->value != 1.25)
+    const auto* value =
+        query ? cursiv::ast_cast<atl::ast::FloatLit>(query->body) : nullptr;
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty() || !value || value->value != 1.25)
       return fail("representable suffixed real literal lost its value");
   }
   {
-    const auto result = language.language.parser->parse("module M; create OUT: M from IN: M; lazy unique rule R { from x : IN!A to y : OUT!B }");
-    if (!result.accepted || result.cst().recovered() || !result.diagnostics.empty()) return 1;
+    const auto result = language.language.parser->parse(
+        "module M; create OUT: M from IN: M; lazy unique rule R { from x : "
+        "IN!A to y : OUT!B }",
+        cursiv::kNoCancel);
+    if (!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty())
+      return 1;
     const atl::ast::MatchedRule* declaration = nullptr;
     for (const auto* node : result.nodes())
-      if (const auto* value = cursiv::ast_cast<atl::ast::MatchedRule>(node)) declaration = value;
+      if (const auto* value = cursiv::ast_cast<atl::ast::MatchedRule>(node))
+        declaration = value;
     if (!declaration || declaration->modifiers.size() != 2) return 1;
-    const auto invalid = cursiv::test::validationHelper(language.language, "module M; create OUT: M from IN: M; lazy lazy rule R { from x : IN!A }");
+    const auto invalid =
+        cursiv::test::validationHelper(language.language,
+                                       "module M; create OUT: M from IN: M; "
+                                       "lazy lazy rule R { from x : IN!A }");
     if (invalid.diagnostics.size() != 1) return 1;
   }
-
 
   const char* const docs[] = {
       CURSIV_TEST_DIR "/module.atl",         //
@@ -127,7 +152,7 @@ int main() {
     if (texts[i].empty()) return fail("a document is not readable");
 
     const cursiv::ParseResult result =
-        language.language.parser->parse(texts[i]);
+        language.language.parser->parse(texts[i], cursiv::kNoCancel);
     if (result.cst().recovered())
       return fail("a document does not parse clean");
     if (!result.diagnostics.empty())
@@ -136,7 +161,7 @@ int main() {
 
   // module.atl: check the module header and a matched rule's shape.
   const cursiv::ParseResult moduleResult =
-      language.language.parser->parse(texts[0]);
+      language.language.parser->parse(texts[0], cursiv::kNoCancel);
   const cursiv::AstNode* const root = moduleResult.value;
   if (root == nullptr || root->type != &cursiv::kAstTypeTag<atl::ast::Module>)
     return fail("module.atl did not build a Module");
@@ -192,7 +217,8 @@ int main() {
   };
   for (const auto& probe : precedenceProbes) {
     const std::string text = probe.text;
-    const cursiv::ParseResult result = language.language.parser->parse(text);
+    const cursiv::ParseResult result =
+        language.language.parser->parse(text, cursiv::kNoCancel);
     if (result.cst().recovered() || !result.diagnostics.empty())
       return fail("a precedence probe does not parse clean");
     if (result.value == nullptr ||
@@ -203,14 +229,17 @@ int main() {
         query.body->type != &cursiv::kAstTypeTag<atl::ast::BinaryExpr>)
       return fail("a precedence probe's body is not a BinaryExpr");
     const auto& root = *static_cast<const atl::ast::BinaryExpr*>(query.body);
-    if (root.op != probe.rootOp || !cursiv::ast_cast<atl::ast::BinaryExpr>(root.left))
+    if (root.op != probe.rootOp ||
+        !cursiv::ast_cast<atl::ast::BinaryExpr>(root.left))
       return fail("native ATL precedence or left associativity is wrong");
   }
 
   std::puts("atl: every document parses, field values read back correctly");
   {
     const auto parsed = language.language.parser->parse(
-        "module M; create OUT:M from IN:M; abstract lazy rule R { from s:IN!A }");
+        "module M; create OUT:M from IN:M; abstract lazy rule R { from s:IN!A "
+        "}",
+        cursiv::kNoCancel);
     const atl::ast::MatchedRule* matched = nullptr;
     for (const auto* node : parsed.nodes())
       if (const auto* value = cursiv::ast_cast<atl::ast::MatchedRule>(node))

@@ -2,14 +2,14 @@
 // the editor services. To add an editor service, declare it here.
 #pragma once
 
+#include "alpaca/CoreServices.hpp"
 #include "cursiv/services/LspServicesFor.hpp"
 #include "cursiv/services/SharedLspServices.hpp"
-#include "alpaca/CoreServices.hpp"
 
 namespace alpaca {
 
 struct AlpacaSharedServices : AlpacaSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct AlpacaServices final
     : cursiv::LspServicesFor<AlpacaCoreServices, AlpacaSharedServices> {

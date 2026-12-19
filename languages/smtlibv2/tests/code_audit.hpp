@@ -12,8 +12,8 @@ namespace code_audit {
 namespace ast = smtlibv2::ast;
 inline bool run() {
   auto language = cursiv::createLanguage<smtlibv2::Smtlibv2CoreServices,
-                                          smtlibv2::Smtlibv2SharedCoreServices,
-                                          smtlibv2::install_core_module>();
+                                         smtlibv2::Smtlibv2SharedCoreServices,
+                                         smtlibv2::install_core_module>();
   auto reflection = smtlibv2::generated::Smtlibv2::createAstReflection();
   bool ok = true;
   auto check = [&](bool b, const char* s) {
@@ -37,7 +37,8 @@ inline bool run() {
   const auto validate = [&](std::string_view source) {
     cursiv::Document doc(cursiv::TextDocument::create(
         "memory:smtlibv2", "smtlibv2", 0, std::string(source)));
-    doc.parseResult = language.language.parser->parse(source);
+    doc.parseResult =
+        language.language.parser->parse(source, cursiv::kNoCancel);
     unsigned errors = 0;
     auto sink = [&](cursiv::Diagnostic&&) { ++errors; };
     cursiv::ValidationAcceptor accept(sink, doc, source);
@@ -66,7 +67,7 @@ inline bool run() {
     return errors;
   };
   const auto parse = [&](std::string_view source) {
-    auto r = language.language.parser->parse(source);
+    auto r = language.language.parser->parse(source, cursiv::kNoCancel);
     check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
           "clean parse");
     visit(r.value, [](const auto*) {});

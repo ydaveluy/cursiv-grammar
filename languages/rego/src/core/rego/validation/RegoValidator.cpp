@@ -17,35 +17,43 @@ bool variable(const ast::Expr* n) {
   return r && r->parts.empty();
 }
 bool reserved(std::string_view s) {
-  return s=="package"||s=="import"||s=="as"||s=="default"||s=="else"||
-      s=="not"||s=="some"||s=="with"||s=="true"||s=="false"||s=="null";
+  return s == "package" || s == "import" || s == "as" || s == "default" ||
+         s == "else" || s == "not" || s == "some" || s == "with" ||
+         s == "true" || s == "false" || s == "null";
 }
 bool stringPart(const ast::RefPart& p) {
   if (std::holds_alternative<std::string_view>(p)) return true;
-  const auto* x=cursiv::ast_cast<ast::ScalarTerm>(std::get<ast::Expr*>(p));
+  const auto* x = cursiv::ast_cast<ast::ScalarTerm>(std::get<ast::Expr*>(p));
   return x && x->sign.empty() && std::holds_alternative<std::string>(x->value);
 }
 bool staticPath(const ast::Ref* r) {
   if (!r) return false;
-  for (const auto& p:r->parts) if(!stringPart(p)) return false;
+  for (const auto& p : r->parts)
+    if (!stringPart(p)) return false;
   return true;
 }
 // Comprehensions introduce their own body and are valid default values;
 // variables/calls in ordinary containers are forbidden by OPA's parser.
 bool defaultValue(const ast::Expr* e) {
-  if(!e) return false;
-  if(cursiv::ast_cast<ast::ScalarTerm>(e) || cursiv::ast_cast<ast::ArrayCompr>(e) ||
-     cursiv::ast_cast<ast::SetCompr>(e) || cursiv::ast_cast<ast::ObjectCompr>(e)) return true;
-  if(const auto* a=cursiv::ast_cast<ast::ArrayLit>(e)) {
-    for(const auto* x:a->items) if(!defaultValue(x)) return false;
+  if (!e) return false;
+  if (cursiv::ast_cast<ast::ScalarTerm>(e) ||
+      cursiv::ast_cast<ast::ArrayCompr>(e) ||
+      cursiv::ast_cast<ast::SetCompr>(e) ||
+      cursiv::ast_cast<ast::ObjectCompr>(e))
+    return true;
+  if (const auto* a = cursiv::ast_cast<ast::ArrayLit>(e)) {
+    for (const auto* x : a->items)
+      if (!defaultValue(x)) return false;
     return true;
   }
-  if(const auto* a=cursiv::ast_cast<ast::SetLit>(e)) {
-    for(const auto* x:a->items) if(!defaultValue(x)) return false;
+  if (const auto* a = cursiv::ast_cast<ast::SetLit>(e)) {
+    for (const auto* x : a->items)
+      if (!defaultValue(x)) return false;
     return true;
   }
-  if(const auto* a=cursiv::ast_cast<ast::ObjectLit>(e)) {
-    for(const auto* x:a->items) if(!defaultValue(x->key)||!defaultValue(x->value)) return false;
+  if (const auto* a = cursiv::ast_cast<ast::ObjectLit>(e)) {
+    for (const auto* x : a->items)
+      if (!defaultValue(x->key) || !defaultValue(x->value)) return false;
     return true;
   }
   return false;
@@ -114,17 +122,22 @@ void RegoValidator::checkRule(const ast::Rule& n,
         }
   }
   if (cursiv::ast_cast<ast::DefaultRule>(&n)) {
-    if (!n.value) a.error(n, "a default rule requires a value");
-    else if (!defaultValue(n.value)) a.error(n, "a default value cannot contain variables or calls");
-    for (std::size_t i=0;i<n.params.size();++i) {
-      const auto* p=n.params[i];
-      if (!variable(p)) a.error(*p,"default function arguments must be variables");
+    if (!n.value)
+      a.error(n, "a default rule requires a value");
+    else if (!defaultValue(n.value))
+      a.error(n, "a default value cannot contain variables or calls");
+    for (std::size_t i = 0; i < n.params.size(); ++i) {
+      const auto* p = n.params[i];
+      if (!variable(p))
+        a.error(*p, "default function arguments must be variables");
       else {
-        const auto* r=cursiv::ast_cast<ast::Ref>(p);
-        if(r->name!="_") for(std::size_t j=0;j<i;++j) {
-          const auto* previous=cursiv::ast_cast<ast::Ref>(n.params[j]);
-          if(previous&&previous->name==r->name) a.error(*p,"default function arguments cannot repeat");
-        }
+        const auto* r = cursiv::ast_cast<ast::Ref>(p);
+        if (r->name != "_")
+          for (std::size_t j = 0; j < i; ++j) {
+            const auto* previous = cursiv::ast_cast<ast::Ref>(n.params[j]);
+            if (previous && previous->name == r->name)
+              a.error(*p, "default function arguments cannot repeat");
+          }
       }
     }
   }
@@ -132,7 +145,7 @@ void RegoValidator::checkRule(const ast::Rule& n,
   for (std::size_t i = 0; i < n.bodies.size(); ++i) {
     const auto* b = n.bodies[i];
     if (b->isElse) {
-      if(n.contains) a.error(*b, "a multi-value rule cannot use else");
+      if (n.contains) a.error(*b, "a multi-value rule cannot use else");
       if (i == 0) a.error(*b, "else requires a preceding rule body");
       if (!b->elseValue && !b->body)
         a.error(*b, "else requires a value or body");
@@ -149,8 +162,8 @@ void RegoValidator::checkQueryStmt(const ast::QueryStmt& n,
   const auto* document = cursiv::ast_cast<ast::Document>(n.parent);
   if (!document || !n.body || n.body->literals.size() != 1) return;
   const auto* literal = cursiv::ast_cast<ast::Literal>(n.body->literals[0]);
-  if (!literal || literal->negated || !literal->withs.empty() || !literal->expr ||
-      !literal->expr->rest.empty())
+  if (!literal || literal->negated || !literal->withs.empty() ||
+      !literal->expr || !literal->expr->rest.empty())
     return;
   for (const auto* statement : document->statements)
     if (cursiv::ast_cast<ast::PackageDecl>(statement)) {
@@ -158,42 +171,66 @@ void RegoValidator::checkQueryStmt(const ast::QueryStmt& n,
       break;
     }
 }
-void RegoValidator::checkPackage(const ast::PackageDecl& n, cursiv::ValidationAcceptor& a) const {
-  if(!staticPath(n.path)) a.error(n,"a package path must contain only names or string keys");
+void RegoValidator::checkPackage(const ast::PackageDecl& n,
+                                 cursiv::ValidationAcceptor& a) const {
+  if (!staticPath(n.path))
+    a.error(n, "a package path must contain only names or string keys");
 }
-void RegoValidator::checkImport(const ast::ImportDecl& n, cursiv::ValidationAcceptor& a) const {
-  if(!staticPath(n.path)) a.error(n,"an import path must contain only names or string keys");
-  if(n.alias && (!n.alias->parts.empty()||reserved(n.alias->name)))
-    a.error(n,"an import alias must be a non-keyword variable");
-  if(!n.alias&&n.path) {
-    std::string_view tail=n.path->name;
-    if(!n.path->parts.empty()) {
-      const auto& part=n.path->parts[n.path->parts.size()-1];
-      if(const auto* text=std::get_if<std::string_view>(&part)) tail=*text;
-      else if(const auto* value=cursiv::ast_cast<ast::ScalarTerm>(std::get<ast::Expr*>(part)))
-        if(const auto* text=std::get_if<std::string>(&value->value)) tail=*text;
+void RegoValidator::checkImport(const ast::ImportDecl& n,
+                                cursiv::ValidationAcceptor& a) const {
+  if (!staticPath(n.path))
+    a.error(n, "an import path must contain only names or string keys");
+  if (n.alias && (!n.alias->parts.empty() || reserved(n.alias->name)))
+    a.error(n, "an import alias must be a non-keyword variable");
+  if (!n.alias && n.path) {
+    std::string_view tail = n.path->name;
+    if (!n.path->parts.empty()) {
+      const auto& part = n.path->parts[n.path->parts.size() - 1];
+      if (const auto* text = std::get_if<std::string_view>(&part))
+        tail = *text;
+      else if (const auto* value = cursiv::ast_cast<ast::ScalarTerm>(
+                   std::get<ast::Expr*>(part)))
+        if (const auto* text = std::get_if<std::string>(&value->value))
+          tail = *text;
     }
-    if(reserved(tail)) a.error(n,"an import path ending in a keyword requires an alias");
+    if (reserved(tail))
+      a.error(n, "an import path ending in a keyword requires an alias");
   }
 }
-void RegoValidator::checkRef(const ast::Ref& n, cursiv::ValidationAcceptor& a) const {
-  if(!reserved(n.name)) return;
-  const ast::Expr* root=&n;
-  for(;;) {
-    if(const auto* p=cursiv::ast_cast<ast::AccessExpr>(root->parent);p&&p->target==root) root=p;
-    else if(const auto* p=cursiv::ast_cast<ast::Call>(root->parent);p&&p->target==root) root=p;
-    else if(const auto* p=cursiv::ast_cast<ast::BinaryExpr>(root->parent);p&&p->left==root) root=p;
-    else break;
+void RegoValidator::checkRef(const ast::Ref& n,
+                             cursiv::ValidationAcceptor& a) const {
+  if (!reserved(n.name)) return;
+  const ast::Expr* root = &n;
+  for (;;) {
+    if (const auto* p = cursiv::ast_cast<ast::AccessExpr>(root->parent);
+        p && p->target == root)
+      root = p;
+    else if (const auto* p = cursiv::ast_cast<ast::Call>(root->parent);
+             p && p->target == root)
+      root = p;
+    else if (const auto* p = cursiv::ast_cast<ast::BinaryExpr>(root->parent);
+             p && p->left == root)
+      root = p;
+    else
+      break;
   }
-  const auto* literal=cursiv::ast_cast<ast::LiteralExpr>(root->parent);
-  if(!literal||literal->first!=root) a.error(n,"a keyword reference is only allowed at the start of a query literal");
+  const auto* literal = cursiv::ast_cast<ast::LiteralExpr>(root->parent);
+  if (!literal || literal->first != root)
+    a.error(
+        n,
+        "a keyword reference is only allowed at the start of a query literal");
 }
-void RegoValidator::checkAccess(const ast::AccessExpr& n, cursiv::ValidationAcceptor& a) const {
-  if(cursiv::ast_cast<ast::ScalarTerm>(n.target)) a.error(n,"a scalar cannot head a reference");
+void RegoValidator::checkAccess(const ast::AccessExpr& n,
+                                cursiv::ValidationAcceptor& a) const {
+  if (cursiv::ast_cast<ast::ScalarTerm>(n.target))
+    a.error(n, "a scalar cannot head a reference");
 }
-void RegoValidator::checkCall(const ast::Call& n, cursiv::ValidationAcceptor& a) const {
-  if(cursiv::ast_cast<ast::ScalarTerm>(n.target)) a.error(n,"a scalar cannot head a call");
-  if(cursiv::ast_cast<ast::Call>(n.target)) a.error(n,"a call cannot head another call");
+void RegoValidator::checkCall(const ast::Call& n,
+                              cursiv::ValidationAcceptor& a) const {
+  if (cursiv::ast_cast<ast::ScalarTerm>(n.target))
+    a.error(n, "a scalar cannot head a call");
+  if (cursiv::ast_cast<ast::Call>(n.target))
+    a.error(n, "a call cannot head another call");
 }
 void RegoValidator::checkWith(const ast::WithMod& n,
                               cursiv::ValidationAcceptor& a) const {
@@ -204,21 +241,10 @@ void RegoValidator::checkWith(const ast::WithMod& n,
 void register_validation_checks(RegoCoreServices& services) {
   using V = RegoValidator;
   services.validator = std::make_unique<const V>(services);
-  const auto& v = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkNumber>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkScalar>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkQuery>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkLiteral>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkSome>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkEvery>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkRule>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkQueryStmt>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkPackage>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkImport>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkRef>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkAccess>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkCall>(v),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkWith>(v)});
+  services.validationRegistry->registerChecks<
+      &V::checkNumber, &V::checkScalar, &V::checkQuery, &V::checkLiteral,
+      &V::checkSome, &V::checkEvery, &V::checkRule, &V::checkQueryStmt,
+      &V::checkPackage, &V::checkImport, &V::checkRef, &V::checkAccess,
+      &V::checkCall, &V::checkWith>(*services.validator);
 }
 }  // namespace rego

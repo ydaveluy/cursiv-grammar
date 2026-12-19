@@ -9,7 +9,7 @@
 namespace nasm {
 
 struct NasmSharedServices : NasmSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct NasmServices final
     : cursiv::LspServicesFor<NasmCoreServices, NasmSharedServices> {

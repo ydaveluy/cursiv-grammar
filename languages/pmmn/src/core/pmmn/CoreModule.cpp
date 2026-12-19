@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "pmmn/CoreServices.hpp"
-#include "pmmn/validation/PmmnValidator.hpp"
 #include "pmmn/generated/Pmmn/Module.hpp"
+#include "pmmn/validation/PmmnValidator.hpp"
 
 namespace pmmn {
 

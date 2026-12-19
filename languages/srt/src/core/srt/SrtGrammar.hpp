@@ -10,16 +10,15 @@ struct Srt : cursiv::GrammarSpec {
   struct NEWLINE : terminal<eol> {};
   static constexpr auto space = many(cr<R"( \t\v\f)">);
   static constexpr auto integer = space + option(cr<"+-">) + some(d);
-  static constexpr auto clock = integer + lit<":"> + integer + lit<":"> +
-                                integer + cr<",."> + integer;
+  static constexpr auto clock =
+      integer + lit<":"> + integer + lit<":"> + integer + cr<",."> + integer;
   static constexpr auto arrow = space + lit<"-->">;
   struct TIME : terminal<clock> {};
   struct ARROW : terminal<arrow> {};
   static constexpr auto rest_of_line = many(cr<R"(^\r\n)">);
   static constexpr auto timing_line = clock + arrow + clock + rest_of_line;
   static constexpr auto number_prefix =
-      space + ((option(lit<"+">) + some(d)) |
-                (lit<"-"> + some(lit<"0">) + !d));
+      space + ((option(lit<"+">) + some(d)) | (lit<"-"> + some(lit<"0">) + !d));
   static constexpr auto number_line = number_prefix + rest_of_line;
   static constexpr auto timing_next = some(eol) + clock + arrow + clock;
   // A number line is read only where a timing line follows it.
@@ -37,7 +36,8 @@ struct Srt : cursiv::GrammarSpec {
   static constexpr auto start =
       timing_start | (ref<NUMBER_LINE> + some(ref<NEWLINE>) + timing_start);
   static constexpr auto first_caption_end =
-      timing_start | (ref<STANDALONE_NUMBER> + some(ref<NEWLINE>) + timing_start);
+      timing_start |
+      (ref<STANDALONE_NUMBER> + some(ref<NEWLINE>) + timing_start);
 
   // The rest of the timing line is the settings.
   struct Subtitle
@@ -45,7 +45,8 @@ struct Srt : cursiv::GrammarSpec {
                     some(ref<NEWLINE>)) +
              assign<&ast::Subtitle::start>(ref<TIME>) + ref<ARROW> +
              assign<&ast::Subtitle::end>(ref<TIME>) +
-             (assign<&ast::Subtitle::settings>(ref<SETTINGS>) | &ref<NEWLINE> | eof) +
+             (assign<&ast::Subtitle::settings>(ref<SETTINGS>) | &ref<NEWLINE> |
+              eof) +
              many(ref<NEWLINE>) +
              ((!first_caption_end + append<&ast::Subtitle::lines>(ref<TEXT>) +
                many(append<&ast::Subtitle::lines>(ref<MORE_TEXT>) |
@@ -54,15 +55,16 @@ struct Srt : cursiv::GrammarSpec {
 
   static constexpr auto preamble_line =
       !start + (append<&ast::Document::preamble>(ref<TEXT>) | ref<NEWLINE>);
-  static constexpr auto subtitles = append<&ast::Document::subtitles>(ref<Subtitle>);
+  static constexpr auto subtitles =
+      append<&ast::Document::subtitles>(ref<Subtitle>);
   template <class FirstText>
   static constexpr auto content =
-      ((!start + (append<&ast::Document::preamble>(ref<FirstText>) | ref<NEWLINE>)) +
-         many(preamble_line) + ((&start + some(subtitles)) | eof)) |
+      ((!start +
+        (append<&ast::Document::preamble>(ref<FirstText>) | ref<NEWLINE>)) +
+       many(preamble_line) + ((&start + some(subtitles)) | eof)) |
       some(subtitles) | eof;
-  struct Document
-      : rule<create<ast::Document> +
-             ((ref<BOM> + content<TEXT>) | content<FIRST_TEXT>)> {};
+  struct Document : rule<create<ast::Document> +
+                         ((ref<BOM> + content<TEXT>) | content<FIRST_TEXT>)> {};
 
   using entry = Document;
 };

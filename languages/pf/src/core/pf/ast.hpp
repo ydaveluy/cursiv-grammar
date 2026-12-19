@@ -65,11 +65,11 @@ struct Option : cursiv::Extends<cursiv::AstNode> {
   string_view kind;
   vector<Timeout*> timeouts;
   string word;  // none/basic/profile, default/normal/..., drop/return,
-                      // if-bound/floating, emerg/../urgent, yes/no
+                // if-bound/floating, emerg/../urgent, yes/no
   bool noDf = false;
   vector<LimitItem*> limits;
-  vector<StateOpt*> stateOpts;  // state-defaults
-  string file;             // fingerprints filename, unquoted
+  vector<StateOpt*> stateOpts;      // state-defaults
+  string file;                      // fingerprints filename, unquoted
   struct IfSpec* ifspec = nullptr;  // skip on
 };
 
@@ -102,7 +102,7 @@ struct RedirHost : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct PortItem : cursiv::Extends<cursiv::AstNode> {
-  string_view op;      // "", "=", "!=", "<", "<=", ">", ">=", "<>", "><", ":"
+  string_view op;  // "", "=", "!=", "<", "<=", ">", ">=", "<>", "><", ":"
   string value1;
   string_view value2;  // set only for a two-operand (range) comparison
 };
@@ -171,7 +171,7 @@ struct FilterOpt : cursiv::Extends<cursiv::AstNode> {
   vector<StateOpt*> stateOpts;  // .../state (...), scrub's own tcp state opts
   vector<ScrubOpt*> scrubOpts;
   string text1;  // label/tag/tagged text, af-to's af, route's verb,
-                       // pooltype, source-hash's key
+                 // pooltype, source-hash's key
   string text2;
   bool negated = false;  // tagged '!', received-on '!'
   optional<std::int64_t> num1;
@@ -191,12 +191,12 @@ struct Protospec : cursiv::Extends<cursiv::AstNode> {
 
 struct LogOpt : cursiv::Extends<cursiv::AstNode> {
   string_view kind;  // all, matches, user, to
-  string iface;  // kind == "to"
+  string iface;      // kind == "to"
 };
 
 struct Rule : cursiv::Extends<cursiv::AstNode> {
   vector<RuleModifier> modifiers;
-  string_view action;  // pass, match, block, scrub
+  string_view action;       // pass, match, block, scrub
   string_view blockReturn;  // drop/return/return-rst/return-icmp/return-icmp6
   optional<std::int64_t> returnTtl;
   string returnIcmpCode1;
@@ -223,7 +223,7 @@ struct AntispoofRule : cursiv::Extends<cursiv::AstNode> {
 
 struct TableAddr : cursiv::Extends<cursiv::AstNode> {
   bool negated = false;
-  string text;  // hostname, self, ipv4 or ipv6 spelling
+  string text;               // hostname, self, ipv4 or ipv6 spelling
   IfSpec* ifspec = nullptr;  // the `{ ... }` interface-list form
   optional<std::int64_t> maskBits;
 };
@@ -232,7 +232,7 @@ struct TableOpt : cursiv::Extends<cursiv::AstNode> {
   bool persist = false;
   bool constFlag = false;
   bool counters = false;
-  string file;          // the `file` clause, unquoted
+  string file;               // the `file` clause, unquoted
   vector<TableAddr*> addrs;  // the `{ ... }` clause
 };
 
@@ -250,7 +250,8 @@ struct Bandwidth : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct QueueOpt : cursiv::Extends<cursiv::AstNode> {
-  string_view kind;  // bandwidth, min, max, parent, default, flows, quantum, qlimit
+  string_view
+      kind;  // bandwidth, min, max, parent, default, flows, quantum, qlimit
   Bandwidth* bw = nullptr;
   string text;  // parent's name
   optional<std::int64_t> num;
@@ -274,9 +275,9 @@ struct AnchorRule : cursiv::Extends<cursiv::AstNode> {
   bool opensBlock = false;
 };
 
-using Line = std::variant<Option*, Rule*, AntispoofRule*, QueueRule*,
-                          AnchorRule*, AnchorClose*, LoadAnchor*, TableRule*,
-                          Include*, Var*>;
+using Line =
+    std::variant<Option*, Rule*, AntispoofRule*, QueueRule*, AnchorRule*,
+                 AnchorClose*, LoadAnchor*, TableRule*, Include*, Var*>;
 
 struct File : cursiv::Extends<cursiv::AstNode> {
   vector<Line> lines;

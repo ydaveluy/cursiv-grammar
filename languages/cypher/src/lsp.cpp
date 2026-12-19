@@ -5,7 +5,6 @@
 #include "cypher/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      cypher::CypherSharedServices>(
+  return cursiv::runLanguageServerMain<cypher::CypherSharedServices>(
       argc, argv, "cypher-lsp", &cypher::register_lsp_services);
 }

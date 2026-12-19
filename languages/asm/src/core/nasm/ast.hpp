@@ -14,7 +14,7 @@ struct Expr : cursiv::Extends<cursiv::AstNode> {};
 
 struct IntegerLit : cursiv::Extends<Expr> {
   string_view
-      text; // exact spelling, including radix and arbitrarily large digits
+      text;  // exact spelling, including radix and arbitrarily large digits
 };
 
 struct FloatLit : cursiv::Extends<Expr> {
@@ -74,7 +74,7 @@ struct ValueList;
 // A `db`/`dw`/.../`dz` initializer value: a plain expression (or `?`), a
 // nested `size` re-tag, or a list (`dup(...)`, `%(...)`, `size %(...)`).
 struct Value : cursiv::Extends<cursiv::AstNode> {
-  Expr* atom;      // set for the plain-value case
+  Expr* atom;        // set for the plain-value case
   string_view size;  // set for the "size value" case; `inner` then applies
   Value* inner;
   ValueList* list;  // set for the list case

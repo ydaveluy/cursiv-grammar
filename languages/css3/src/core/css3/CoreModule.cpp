@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "css3/CoreServices.hpp"
-#include "css3/validation/Css3Validator.hpp"
 #include "css3/generated/Css3/Module.hpp"
+#include "css3/validation/Css3Validator.hpp"
 
 namespace css3 {
 

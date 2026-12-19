@@ -10,12 +10,12 @@
 namespace json5 {
 
 class Json5Validator final : public cursiv::DefaultCoreService {
-public:
+ public:
   using cursiv::DefaultCoreService::DefaultCoreService;
-  void checkNumber(const ast::Number &, cursiv::ValidationAcceptor &) const;
+  void checkNumber(const ast::Number&, cursiv::ValidationAcceptor&) const;
 };
 
 struct Json5CoreServices;
-void register_validation_checks(Json5CoreServices &services);
+void register_validation_checks(Json5CoreServices& services);
 
-} // namespace json5
+}  // namespace json5

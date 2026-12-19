@@ -8,12 +8,9 @@
 namespace gff3 {
 
 inline int hex_value(char c) {
-  if (c >= '0' && c <= '9')
-    return c - '0';
-  if (c >= 'a' && c <= 'f')
-    return c - 'a' + 10;
-  if (c >= 'A' && c <= 'F')
-    return c - 'A' + 10;
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
   return -1;
 }
 
@@ -35,8 +32,7 @@ inline std::optional<std::string> attribute_value(std::string_view raw) {
 }
 
 inline std::optional<std::string_view> decimal(std::string_view raw) {
-  if (raw.starts_with('+'))
-    raw.remove_prefix(1);
+  if (raw.starts_with('+')) raw.remove_prefix(1);
   if (raw.empty() || raw.find_first_not_of("0123456789") != raw.npos)
     return std::nullopt;
   const auto first = raw.find_first_not_of('0');
@@ -61,15 +57,18 @@ inline std::vector<std::string_view> words(std::string_view raw) {
 
 inline bool encoded_field(std::string_view raw, bool seqid = false) {
   constexpr std::string_view id_chars =
-      "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:^*$@!+_?-|";
+      "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:^*$@!+_?"
+      "-|";
   for (std::size_t i = 0; i < raw.size(); ++i) {
     const auto c = static_cast<unsigned char>(raw[i]);
     if (c == '%') {
       if (i + 2 >= raw.size() || hex_value(raw[i + 1]) < 0 ||
-          hex_value(raw[i + 2]) < 0) return false;
+          hex_value(raw[i + 2]) < 0)
+        return false;
       i += 2;
     } else if (c < 0x20 || c == 0x7f ||
-               (seqid && id_chars.find(static_cast<char>(c)) == id_chars.npos)) {
+               (seqid &&
+                id_chars.find(static_cast<char>(c)) == id_chars.npos)) {
       return false;
     }
   }
@@ -82,4 +81,4 @@ inline bool ordered_coordinates(std::string_view begin, std::string_view end) {
          (a->size() < b->size() || (a->size() == b->size() && *a <= *b));
 }
 
-} // namespace gff3
+}  // namespace gff3

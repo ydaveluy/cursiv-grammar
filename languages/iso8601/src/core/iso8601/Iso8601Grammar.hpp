@@ -23,7 +23,9 @@ struct Iso8601 : cursiv::GrammarSpec {
   struct Int3 : rule<repeat<3>(ref<Digit>)> {};
   struct Int4 : rule<repeat<4>(ref<Digit>)> {};
   struct SInt2p : rule<cr<"+-"> + repeat<2, 3>(ref<Digit>)> {};
-  struct SInt4p : rule<cr<"+-"> + repeat<4, cursiv::GrammarSpec::kUnbounded>(ref<Digit>)> {};
+  struct SInt4p : rule<cr<"+-"> +
+                       repeat<4, cursiv::GrammarSpec::kUnbounded>(ref<Digit>)> {
+  };
   struct Dec2 : rule<repeat<2>(ref<Digit>) + option(ref<Fraction>)> {};
 
   static constexpr auto YearNum = ref<Int4> | ref<SInt4p>;
@@ -45,9 +47,8 @@ struct Iso8601 : cursiv::GrammarSpec {
   static constexpr auto ZonedTimeBody =
       LocalTimeBody + option(assign<&ast::TimeValue::zone>(
                           create<ast::TimeZoneValue>(TimeZoneBody)));
-  struct Time
-      : rule<create<ast::TimeValue>((ref<TMark> + ZonedTimeBody) |
-                                    ZonedTimeBody)> {};
+  struct Time : rule<create<ast::TimeValue>((ref<TMark> + ZonedTimeBody) |
+                                            ZonedTimeBody)> {};
 
   static constexpr auto CalendarBody =
       assign<&ast::DateValue::year>(YearNum) +
@@ -92,28 +93,33 @@ struct Iso8601 : cursiv::GrammarSpec {
       assign<&ast::DateTimeValue::date>(create<ast::DateValue>(EndDateBody)) +
       ref<TMark> +
       assign<&ast::DateTimeValue::time>(create<ast::TimeValue>(ZonedTimeBody));
-  struct StartPoint
-      : rule<create<ast::Point>(assign<&ast::Point::value>(
-            ref<DateTime> | ref<Date> | ref<Time>))> {};
-  struct EndPoint
-      : rule<create<ast::Point>(assign<&ast::Point::value>(
-            create<ast::DateTimeValue>(EndDateTimeBody) |
-            create<ast::DateValue>(EndDateBody) | ref<Time>))> {};
+  struct StartPoint : rule<create<ast::Point>(assign<&ast::Point::value>(
+                          ref<DateTime> | ref<Date> | ref<Time>))> {};
+  struct EndPoint : rule<create<ast::Point>(assign<&ast::Point::value>(
+                        create<ast::DateTimeValue>(EndDateTimeBody) |
+                        create<ast::DateValue>(EndDateBody) | ref<Time>))> {};
 
-  static constexpr auto Years = assign<&ast::DurationParts::years>(ref<Dec>) + ref<YMark>;
-  static constexpr auto Months = assign<&ast::DurationParts::months>(ref<Dec>) + ref<MMark>;
-  static constexpr auto Weeks = assign<&ast::DurationParts::weeks>(ref<Dec>) + ref<WMark>;
-  static constexpr auto Days = assign<&ast::DurationParts::days>(ref<Dec>) + ref<DMark>;
-  static constexpr auto Hours = assign<&ast::DurationParts::hours>(ref<Dec>) + ref<HMark>;
-  static constexpr auto Minutes = assign<&ast::DurationParts::minutes>(ref<Dec>) + ref<MMark>;
-  static constexpr auto Seconds = assign<&ast::DurationParts::seconds>(ref<Dec>) + ref<SMark>;
+  static constexpr auto Years =
+      assign<&ast::DurationParts::years>(ref<Dec>) + ref<YMark>;
+  static constexpr auto Months =
+      assign<&ast::DurationParts::months>(ref<Dec>) + ref<MMark>;
+  static constexpr auto Weeks =
+      assign<&ast::DurationParts::weeks>(ref<Dec>) + ref<WMark>;
+  static constexpr auto Days =
+      assign<&ast::DurationParts::days>(ref<Dec>) + ref<DMark>;
+  static constexpr auto Hours =
+      assign<&ast::DurationParts::hours>(ref<Dec>) + ref<HMark>;
+  static constexpr auto Minutes =
+      assign<&ast::DurationParts::minutes>(ref<Dec>) + ref<MMark>;
+  static constexpr auto Seconds =
+      assign<&ast::DurationParts::seconds>(ref<Dec>) + ref<SMark>;
   // Duration parts are optional and keep this order; each alternative starts
   // at the first part present.
   static constexpr auto DayParts = option((Weeks + option(Days)) | Days);
   static constexpr auto MonthParts =
       option((Months + DayParts) | (Weeks + option(Days)) | Days);
-  static constexpr auto DateParts =
-      (Years + MonthParts) | (Months + DayParts) | (Weeks + option(Days)) | Days;
+  static constexpr auto DateParts = (Years + MonthParts) | (Months + DayParts) |
+                                    (Weeks + option(Days)) | Days;
   static constexpr auto ClockParts =
       option((Hours + option((Minutes + option(Seconds)) | Seconds)) |
              (Minutes + option(Seconds)) | Seconds);
@@ -125,18 +131,22 @@ struct Iso8601 : cursiv::GrammarSpec {
       : rule<ref<PMark> + assign<&ast::Interval::value>(
                               create<ast::DurationParts>(DurationPartsBody) |
                               ref<StartPoint> | ref<EndPoint>)> {};
-  template<auto Body> static constexpr auto DatePoint =
-      create<ast::Point>(assign<&ast::Point::value>(create<ast::DateValue>(Body)));
+  template <auto Body>
+  static constexpr auto DatePoint = create<ast::Point>(
+      assign<&ast::Point::value>(create<ast::DateValue>(Body)));
   struct DurationRange
-      : rule<(assign<&ast::DurationRange::start>(DatePoint<assign<&ast::DateValue::year>(YearNum)>) +
+      : rule<(assign<&ast::DurationRange::start>(
+                  DatePoint<assign<&ast::DateValue::year>(YearNum)>) +
               lit<"/"> +
-              assign<&ast::DurationRange::stop>(DatePoint<assign<&ast::DateValue::year>(YearNum)>)) |
+              assign<&ast::DurationRange::stop>(
+                  DatePoint<assign<&ast::DateValue::year>(YearNum)>)) |
              (assign<&ast::DurationRange::start>(DatePoint<YearMonthBody>) +
               lit<"/"> +
-              assign<&ast::DurationRange::stop>(DatePoint<assign<&ast::DateValue::month>(ref<Int2>)>)) |
-             (assign<&ast::DurationRange::start>(ref<StartPoint>) +
-              lit<"/"> +
-              assign<&ast::DurationRange::stop>(ref<Interval> | ref<EndPoint>)) |
+              assign<&ast::DurationRange::stop>(
+                  DatePoint<assign<&ast::DateValue::month>(ref<Int2>)>)) |
+             (assign<&ast::DurationRange::start>(ref<StartPoint>) + lit<"/"> +
+              assign<&ast::DurationRange::stop>(ref<Interval> |
+                                                ref<EndPoint>)) |
              (assign<&ast::DurationRange::start>(ref<Interval>) + lit<"/"> +
               assign<&ast::DurationRange::stop>(ref<StartPoint>))> {};
   static constexpr auto DurationBody =
@@ -148,9 +158,9 @@ struct Iso8601 : cursiv::GrammarSpec {
              assign<&ast::Recurring::body>(
                  create<ast::Duration>(DurationBody))> {};
   struct Iso : rule<create<ast::Document>(assign<&ast::Document::value>(
-                            ref<DateTime> | ref<Date> | ref<Time> |
-                            ref<Duration> | ref<Recurring>)) +
-                        option(ref<Newline>) + eof> {};
+                        ref<DateTime> | ref<Date> | ref<Time> | ref<Duration> |
+                        ref<Recurring>)) +
+                    option(ref<Newline>) + eof> {};
   using entry = Iso;
 };
-} // namespace iso8601
+}  // namespace iso8601

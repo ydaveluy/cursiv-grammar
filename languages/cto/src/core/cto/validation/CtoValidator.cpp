@@ -6,8 +6,8 @@
 #include <unordered_map>
 #include <vector>
 
-#include "cursiv/validation/ValidationRegistry.hpp"
 #include "cto/CoreServices.hpp"
+#include "cursiv/validation/ValidationRegistry.hpp"
 
 namespace cto {
 
@@ -20,7 +20,8 @@ void CtoValidator::checkUniqueDeclarations(
 
   for (const auto& [name, decls] : names) {
     if (decls.size() <= 1) continue;
-    const std::string message = "Duplicate declaration name: " + std::string(name);
+    const std::string message =
+        "Duplicate declaration name: " + std::string(name);
     for (const ast::Declaration* const decl : decls)
       accept.error(*decl, message).property<&ast::Declaration::name>();
   }
@@ -29,10 +30,8 @@ void CtoValidator::checkUniqueDeclarations(
 void register_validation_checks(CtoCoreServices& services) {
   using V = CtoValidator;
   services.validator = std::make_unique<const V>(services);
-  const V& validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-          &V::checkUniqueDeclarations>(validator)});
+  services.validationRegistry->registerChecks<&V::checkUniqueDeclarations>(
+      *services.validator);
 }
 
 }  // namespace cto

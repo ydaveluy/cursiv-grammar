@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "oberon/CoreServices.hpp"
-#include "oberon/validation/OberonValidator.hpp"
 #include "oberon/generated/Oberon/Module.hpp"
+#include "oberon/validation/OberonValidator.hpp"
 
 namespace oberon {
 

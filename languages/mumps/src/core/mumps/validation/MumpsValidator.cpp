@@ -23,9 +23,8 @@ void MumpsValidator::checkOtherCommand(
 void register_validation_checks(MumpsCoreServices& services) {
   using V = MumpsValidator;
   services.validator = std::make_unique<const V>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkOtherCommand>(
-          *services.validator)});
+  services.validationRegistry->registerChecks<&V::checkOtherCommand>(
+      *services.validator);
 }
 
 }  // namespace mumps

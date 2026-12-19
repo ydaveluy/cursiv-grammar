@@ -13,9 +13,9 @@
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
+#include "native_cases.hpp"
 #include "wln/CoreServices.hpp"
 #include "wln/ast.hpp"
-#include "native_cases.hpp"
 
 namespace {
 
@@ -27,9 +27,9 @@ int fail(const std::string& what) {
 }  // namespace
 
 int main() {
-  const auto language = cursiv::createLanguage<
-      wln::WlnCoreServices, wln::WlnSharedCoreServices,
-      wln::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<wln::WlnCoreServices, wln::WlnSharedCoreServices,
+                             wln::install_core_module>();
 
   if (native_regressions::run(language)) return 1;
   int count = 0;
@@ -41,9 +41,10 @@ int main() {
       std::ifstream file(entry.path());
       if (!file) return fail(entry.path().string() + ": not readable");
       const std::string text((std::istreambuf_iterator<char>(file)),
-                              std::istreambuf_iterator<char>());
+                             std::istreambuf_iterator<char>());
 
-      const cursiv::ParseResult result = language.language.parser->parse(text);
+      const cursiv::ParseResult result =
+          language.language.parser->parse(text, cursiv::kNoCancel);
       if (result.cst().recovered())
         return fail(entry.path().string() + ": did not parse clean");
       if (!result.diagnostics.empty())

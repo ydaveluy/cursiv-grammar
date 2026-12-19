@@ -5,7 +5,6 @@
 #include "elixir/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      elixir::ElixirSharedServices>(
+  return cursiv::runLanguageServerMain<elixir::ElixirSharedServices>(
       argc, argv, "elixir-lsp", &elixir::register_lsp_services);
 }

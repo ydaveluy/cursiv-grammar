@@ -15,13 +15,13 @@ inline std::string hex(std::string_view s) {
   }
   return o;
 }
-inline J expr(const upnp::ast::SearchExpr *p) {
+inline J expr(const upnp::ast::SearchExpr* p) {
   namespace a = upnp::ast;
-  if (auto *n = cursiv::ast_cast<a::BinaryExpr>(p))
+  if (auto* n = cursiv::ast_cast<a::BinaryExpr>(p))
     return J::Object{{"op", n->op == a::LogOp::and_ ? "and" : "or"},
                      {"left", expr(n->left)},
                      {"right", expr(n->right)}};
-  if (auto *n = cursiv::ast_cast<a::Comparison>(p))
+  if (auto* n = cursiv::ast_cast<a::Comparison>(p))
     return J::Object{{"property", hex(n->property)},
                      {"op", static_cast<int>(n->op)},
                      {"value",
@@ -31,13 +31,13 @@ inline J expr(const upnp::ast::SearchExpr *p) {
                       hex(upnp::comparison_value(*n))
 #endif
                      }};
-  if (auto *n = cursiv::ast_cast<a::Exists>(p))
+  if (auto* n = cursiv::ast_cast<a::Exists>(p))
     return J::Object{{"property", hex(n->property)},
                      {"op", 9},
                      {"value", hex(n->value ? "true" : "false")}};
   return nullptr;
 }
-inline J view(const upnp::ast::SearchCrit &d) {
+inline J view(const upnp::ast::SearchCrit& d) {
   return d.wildcard ? J("wildcard") : expr(d.expr);
 }
-} // namespace audit
+}  // namespace audit

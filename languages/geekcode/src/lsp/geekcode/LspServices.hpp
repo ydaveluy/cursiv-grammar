@@ -9,7 +9,7 @@
 namespace geekcode {
 
 struct GeekcodeSharedServices : GeekcodeSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                cursiv::SharedLspServices {};
 
 struct GeekcodeServices final
     : cursiv::LspServicesFor<GeekcodeCoreServices, GeekcodeSharedServices> {

@@ -8,8 +8,7 @@
 
 namespace pl0 {
 
-struct Pl0SharedServices : Pl0SharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct Pl0SharedServices : Pl0SharedCoreServices, cursiv::SharedLspServices {};
 
 struct Pl0Services final
     : cursiv::LspServicesFor<Pl0CoreServices, Pl0SharedServices> {

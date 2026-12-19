@@ -5,7 +5,6 @@
 #include "tcpheader/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      tcpheader::TcpheaderSharedServices>(
+  return cursiv::runLanguageServerMain<tcpheader::TcpheaderSharedServices>(
       argc, argv, "tcpheader-lsp", &tcpheader::register_lsp_services);
 }

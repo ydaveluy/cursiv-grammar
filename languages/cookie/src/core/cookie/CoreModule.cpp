@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "cookie/CoreServices.hpp"
-#include "cookie/validation/CookieValidator.hpp"
 #include "cookie/generated/Cookie/Module.hpp"
+#include "cookie/validation/CookieValidator.hpp"
 
 namespace cookie {
 

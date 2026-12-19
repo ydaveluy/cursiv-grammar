@@ -9,7 +9,7 @@
 namespace sici {
 
 struct SiciSharedServices : SiciSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct SiciServices final
     : cursiv::LspServicesFor<SiciCoreServices, SiciSharedServices> {

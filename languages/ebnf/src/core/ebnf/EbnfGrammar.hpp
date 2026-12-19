@@ -20,11 +20,10 @@ struct Ebnf : cursiv::GrammarSpec {
     text.remove_prefix(text.find_first_not_of(" \t\r\n", 1));
     return text.substr(0, text.find_first_of("\t\r\n>"));
   };
-  static constexpr auto bracketedId =
-      lit<"<"> + many(cr<R"( \t\r\n)">) + cr<"A-Za-z"> +
-      many(cr<"A-Za-z0-9 -">) + many(cr<R"( \t\r\n)">) + lit<">">;
-  static constexpr auto beforeDefinition =
-      many(cr<R"( \t\r\n)">) + lit<"::=">;
+  static constexpr auto bracketedId = lit<"<"> + many(cr<R"( \t\r\n)">) +
+                                      cr<"A-Za-z"> + many(cr<"A-Za-z0-9 -">) +
+                                      many(cr<R"( \t\r\n)">) + lit<">">;
+  static constexpr auto beforeDefinition = many(cr<R"( \t\r\n)">) + lit<"::=">;
   struct RULE_ID : terminal<as<idName>(bracketedId + &beforeDefinition)> {};
   struct REF_ID : terminal<as<idName>(bracketedId + !beforeDefinition)> {};
 
@@ -35,8 +34,7 @@ struct Ebnf : cursiv::GrammarSpec {
   struct Id;
 
   static constexpr auto element =
-      ref<Optional> | ref<ZeroOrMore> | ref<OneOrMore> |
-      ref<Text> | ref<Id>;
+      ref<Optional> | ref<ZeroOrMore> | ref<OneOrMore> | ref<Text> | ref<Id>;
 
   struct Alternative
       : rule<many(append<&ast::Alternative::elements>(element))> {};
@@ -65,13 +63,11 @@ struct Ebnf : cursiv::GrammarSpec {
 
   struct RuleId : rule<assign<&ast::Id::name>(ref<RULE_ID>)> {};
 
-  struct Rule
-      : rule<assign<&ast::Rule::lhs>(ref<RuleId>) + lit<"::="> +
-             some(append<&ast::Rule::alternatives>(ref<Alternative>),
-                  lit<"|">)> {};
+  struct Rule : rule<assign<&ast::Rule::lhs>(ref<RuleId>) + lit<"::="> +
+                     some(append<&ast::Rule::alternatives>(ref<Alternative>),
+                          lit<"|">)> {};
 
-  struct Document
-      : rule<many(append<&ast::Document::rules>(ref<Rule>))> {};
+  struct Document : rule<many(append<&ast::Document::rules>(ref<Rule>))> {};
 
   using entry = Document;
   using ignored = WS;

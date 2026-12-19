@@ -18,19 +18,19 @@ struct Wln : cursiv::GrammarSpec {
       : rule<create<ast::Group>(assign<&ast::Group::separator>(ref<SPACE>) +
                                 group)> {};
 
-  struct Record
-      : rule<create<ast::Record>(
-            option(assign<&ast::Record::prefix>(ref<PREFIX>)) +
-            append<&ast::Record::groups>(ref<Group>) +
-            many(append<&ast::Record::groups>(ref<SpacedGroup>)) +
-            option(assign<&ast::Record::trailing>(ref<SPACE>)) +
-            option(assign<&ast::Record::title>(ref<TITLE>)))> {};
+  struct Record : rule<create<ast::Record>(
+                      option(assign<&ast::Record::prefix>(ref<PREFIX>)) +
+                      append<&ast::Record::groups>(ref<Group>) +
+                      many(append<&ast::Record::groups>(ref<SpacedGroup>)) +
+                      option(assign<&ast::Record::trailing>(ref<SPACE>)) +
+                      option(assign<&ast::Record::title>(ref<TITLE>)))> {};
 
-  struct Document : rule<create<ast::Document>(some(
-                            append<&ast::Document::records>(ref<Record>) +
-                            (ref<EOL> | eof)))> {};
+  struct Document
+      : rule<create<ast::Document>(some(
+            append<&ast::Document::records>(ref<Record>) + (ref<EOL> | eof)))> {
+  };
 
   using entry = Document;
 };
 
-} // namespace wln
+}  // namespace wln

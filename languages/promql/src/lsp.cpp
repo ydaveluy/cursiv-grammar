@@ -5,7 +5,6 @@
 #include "promql/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      promql::PromqlSharedServices>(
+  return cursiv::runLanguageServerMain<promql::PromqlSharedServices>(
       argc, argv, "promql-lsp", &promql::register_lsp_services);
 }

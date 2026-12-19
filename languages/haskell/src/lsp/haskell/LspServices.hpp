@@ -9,7 +9,7 @@
 namespace haskell {
 
 struct HaskellSharedServices : HaskellSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                               cursiv::SharedLspServices {};
 
 struct HaskellServices final
     : cursiv::LspServicesFor<HaskellCoreServices, HaskellSharedServices> {

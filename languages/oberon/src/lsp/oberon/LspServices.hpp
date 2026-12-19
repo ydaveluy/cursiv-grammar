@@ -9,7 +9,7 @@
 namespace oberon {
 
 struct OberonSharedServices : OberonSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct OberonServices final
     : cursiv::LspServicesFor<OberonCoreServices, OberonSharedServices> {

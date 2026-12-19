@@ -19,28 +19,27 @@ void LolcodeValidator::checkLoopLabelsMatch(
 }
 
 void LolcodeValidator::checkSwitchLiterals(
-    const ast::SwitchStmt& statement, cursiv::ValidationAcceptor& accept) const {
+    const ast::SwitchStmt& statement,
+    cursiv::ValidationAcceptor& accept) const {
   std::unordered_set<std::string_view> seen;
   for (const auto* clause : statement.cases) {
-    if (!clause)
-      continue;
+    if (!clause) continue;
     const auto literal = clause->literal;
-    if (literal.empty())
-      continue;
+    if (literal.empty()) continue;
     if (!seen.insert(literal).second)
-      accept.error(*clause, "Switch literals must be unique.",
-                   "lolcode.switch-duplicate")
+      accept
+          .error(*clause, "Switch literals must be unique.",
+                 "lolcode.switch-duplicate")
           .property<&ast::CaseClause::literal>();
-    if (literal.size() < 2 || literal.front() != '"')
-      continue;
+    if (literal.size() < 2 || literal.front() != '"') continue;
     // Colon quotes the following character. In particular, ::{name} is
     // constant text, while :{name} interpolates a variable.
     for (std::size_t i = 1; i + 1 < literal.size(); ++i) {
-      if (literal[i] != ':')
-        continue;
+      if (literal[i] != ':') continue;
       if (literal[i + 1] == '{') {
-        accept.error(*clause, "A switch literal cannot interpolate a variable.",
-                     "lolcode.switch-interpolation")
+        accept
+            .error(*clause, "A switch literal cannot interpolate a variable.",
+                   "lolcode.switch-interpolation")
             .property<&ast::CaseClause::literal>();
         break;
       }
@@ -52,12 +51,9 @@ void LolcodeValidator::checkSwitchLiterals(
 void register_validation_checks(LolcodeCoreServices& services) {
   using V = LolcodeValidator;
   services.validator = std::make_unique<const V>(services);
-  const V& validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-          &V::checkLoopLabelsMatch>(validator),
-       cursiv::ValidationRegistry::makeValidationCheck<
-          &V::checkSwitchLiterals>(validator)});
+  services.validationRegistry
+      ->registerChecks<&V::checkLoopLabelsMatch, &V::checkSwitchLiterals>(
+          *services.validator);
 }
 
 }  // namespace lolcode

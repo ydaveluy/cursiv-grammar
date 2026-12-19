@@ -110,7 +110,8 @@ struct AbbrevCond : cursiv::Extends<Condition> {
   boolean negated;
   string_view op;
   ArithExpr* value;
-  AbbrevCond* nested;  // the parenthesized abbreviation this one wraps, null when absent
+  AbbrevCond* nested;  // the parenthesized abbreviation this one wraps, null
+                       // when absent
 };
 
 // -- data division ----
@@ -118,8 +119,14 @@ struct AbbrevCond : cursiv::Extends<Condition> {
 struct DataEntry : cursiv::Extends<cursiv::AstNode> {};
 
 enum class DataAttribute {
-  external, global, signSeparate, synchronized, justified,
-  blankWhenZero, aligned, threadLocal
+  external,
+  global,
+  signSeparate,
+  synchronized,
+  justified,
+  blankWhenZero,
+  aligned,
+  threadLocal
 };
 
 struct DataItem : cursiv::Extends<DataEntry> {
@@ -127,11 +134,12 @@ struct DataItem : cursiv::Extends<DataEntry> {
   string_view name;   // empty for FILLER
   boolean filler;
   vector<reference<DataItem>> redefines;
-  vector<string_view> pictures;     // the PICTURE string as written
-  vector<string_view> usages;       // COMP-3, DISPLAY, POINTER... raw spelling
-  vector<string> values;       // VALUE items/ranges, original token spelling with canonical spaces
-  vector<string_view> occursMin;    // raw digits; empty when no OCCURS
-  vector<string_view> occursMax;    // OCCURS n TO m; empty otherwise
+  vector<string_view> pictures;  // the PICTURE string as written
+  vector<string_view> usages;    // COMP-3, DISPLAY, POINTER... raw spelling
+  vector<string> values;  // VALUE items/ranges, original token spelling with
+                          // canonical spaces
+  vector<string_view> occursMin;  // raw digits; empty when no OCCURS
+  vector<string_view> occursMax;  // OCCURS n TO m; empty otherwise
   vector<reference<DataItem>> occursDependingOn;
   vector<string_view> occursIndexes;  // INDEXED BY names
   vector<string_view> signs;  // LEADING/TRAILING; empty when unspecified
@@ -150,10 +158,11 @@ struct EmbeddedSql : cursiv::Extends<DataEntry> {
 struct FileControlEntry : cursiv::Extends<cursiv::AstNode> {
   string_view fileName;
   boolean optional_;
-  string assignTo;    // the device word or name/literal after ASSIGN TO
+  string assignTo;           // the device word or name/literal after ASSIGN TO
   string_view organization;  // SEQUENTIAL/RELATIVE/INDEXED, empty if unstated
   string_view accessMode;    // SEQUENTIAL/RANDOM/DYNAMIC/EXCLUSIVE
-  vector<string_view> recordKeys;  // RECORD KEY and each ALTERNATE RECORD KEY, as written
+  vector<string_view>
+      recordKeys;  // RECORD KEY and each ALTERNATE RECORD KEY, as written
 };
 
 struct FileDescription : cursiv::Extends<cursiv::AstNode> {
@@ -192,15 +201,29 @@ struct ReportDescription : cursiv::Extends<cursiv::AstNode> {
 };
 
 enum class CommunicationClauseKind : std::uint8_t {
-  unnamed, queue, subQueue1, subQueue2, subQueue3, messageDate, messageTime,
-  source, textLength, endKey, statusKey, messageCount, destinationCount,
-  destinationTable, errorKey, destination, terminal
+  unnamed,
+  queue,
+  subQueue1,
+  subQueue2,
+  subQueue3,
+  messageDate,
+  messageTime,
+  source,
+  textLength,
+  endKey,
+  statusKey,
+  messageCount,
+  destinationCount,
+  destinationTable,
+  errorKey,
+  destination,
+  terminal
 };
 
 struct CommunicationClause : cursiv::Extends<cursiv::AstNode> {
   CommunicationClauseKind kind = CommunicationClauseKind::unnamed;
-  vector<Identifier*> fields; // one named target, or the positional input list
-  string_view occurs;        // DESTINATION TABLE OCCURS count
+  vector<Identifier*> fields;  // one named target, or the positional input list
+  string_view occurs;          // DESTINATION TABLE OCCURS count
   vector<string_view> indexes;
 };
 
@@ -249,7 +272,8 @@ struct RoundedTarget : cursiv::Extends<cursiv::AstNode> {
 
 struct AcceptStatement : cursiv::Extends<Statement> {
   Identifier* target;
-  string_view source;  // DATE/DAY/.../a mnemonic name/"ESCAPE KEY"/"MESSAGE COUNT"
+  string_view
+      source;  // DATE/DAY/.../a mnemonic name/"ESCAPE KEY"/"MESSAGE COUNT"
   vector<Statement*> onException;
   vector<Statement*> notOnException;
 };
@@ -262,8 +286,8 @@ struct ArithStatement : cursiv::Extends<Statement> {
   string_view form;  // TO/GIVING/CORRESPONDING/INTO/BY, whichever the verb used
   vector<Operand*> operands;
   vector<RoundedTarget*> targets;
-  ArithExpr* computeExpr;   // COMPUTE's right-hand side; null otherwise
-  Identifier* remainder;    // DIVIDE ... REMAINDER; null otherwise
+  ArithExpr* computeExpr;  // COMPUTE's right-hand side; null otherwise
+  Identifier* remainder;   // DIVIDE ... REMAINDER; null otherwise
   vector<Statement*> onSizeError;
   vector<Statement*> notOnSizeError;
 };
@@ -307,7 +331,7 @@ struct DeleteStatement : cursiv::Extends<Statement> {
 };
 
 struct EnableDisableStatement : cursiv::Extends<Statement> {
-  boolean enable;  // false for DISABLE
+  boolean enable;         // false for DISABLE
   string_view direction;  // INPUT/I-O/OUTPUT
   string_view cdName;
   Operand* key;
@@ -377,7 +401,8 @@ struct GenerateStatement : cursiv::Extends<Statement> {
 struct GobackStatement : cursiv::Extends<Statement> {};
 
 struct GoToStatement : cursiv::Extends<Statement> {
-  vector<string_view> targets;  // one for a plain GO TO, several for DEPENDING ON
+  vector<string_view>
+      targets;  // one for a plain GO TO, several for DEPENDING ON
   Identifier* dependingOn;
   boolean moreLabels;
 };
@@ -551,7 +576,8 @@ struct SortStatement : cursiv::Extends<Statement> {
 
 struct StartStatement : cursiv::Extends<Statement> {
   string_view fileName;
-  string_view op;  // relational operator text, empty if the KEY clause is absent
+  string_view
+      op;  // relational operator text, empty if the KEY clause is absent
   string_view key;
   vector<Statement*> invalidKey;
   vector<Statement*> notInvalidKey;
@@ -630,7 +656,8 @@ struct ProcedureDivision : cursiv::Extends<cursiv::AstNode> {
   vector<Identifier*> using_;
   string_view giving;
   vector<Declarative*> declaratives;
-  vector<Statement*> statements;  // the leading, unnamed run before any paragraph
+  vector<Statement*>
+      statements;  // the leading, unnamed run before any paragraph
   vector<Paragraph*> paragraphs;
   vector<ProcedureSection*> sections;
 };

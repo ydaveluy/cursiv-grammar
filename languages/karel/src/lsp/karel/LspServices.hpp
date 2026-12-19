@@ -9,7 +9,7 @@
 namespace karel {
 
 struct KarelSharedServices : KarelSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct KarelServices final
     : cursiv::LspServicesFor<KarelCoreServices, KarelSharedServices> {

@@ -9,7 +9,7 @@
 namespace scala {
 
 struct ScalaSharedServices : ScalaSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct ScalaServices final
     : cursiv::LspServicesFor<ScalaCoreServices, ScalaSharedServices> {

@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "javascript/CoreServices.hpp"
-#include "javascript/validation/JavaScriptValidator.hpp"
 #include "javascript/generated/JavaScript/Module.hpp"
+#include "javascript/validation/JavaScriptValidator.hpp"
 
 namespace javascript {
 

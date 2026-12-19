@@ -9,7 +9,7 @@
 namespace microc {
 
 struct MicrocSharedServices : MicrocSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct MicrocServices final
     : cursiv::LspServicesFor<MicrocCoreServices, MicrocSharedServices> {

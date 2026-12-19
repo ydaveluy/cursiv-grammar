@@ -24,43 +24,45 @@ void fail(const std::filesystem::path& file, const char* what) {
 
 int main() {
   if (!audit_regressions::run()) return 1;
-  const auto language = cursiv::createLanguage<
-      tcpheader::TcpheaderCoreServices, tcpheader::TcpheaderSharedCoreServices,
-      tcpheader::install_core_module>();
+  const auto language =
+      cursiv::createLanguage<tcpheader::TcpheaderCoreServices,
+                             tcpheader::TcpheaderSharedCoreServices,
+                             tcpheader::install_core_module>();
 
   int total = 0;
   int failures = 0;
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
-  for (const auto& entry : std::filesystem::directory_iterator(dir)) {
-    if (!entry.is_regular_file() || entry.path().extension() != ".tcpheader")
-      continue;
-    ++total;
-    const std::filesystem::path path = entry.path();
-    std::ifstream file(path);
-    if (!file) {
-      fail(path, "not readable");
-      ++failures;
-      continue;
-    }
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+    for (const auto& entry : std::filesystem::directory_iterator(dir)) {
+      if (!entry.is_regular_file() || entry.path().extension() != ".tcpheader")
+        continue;
+      ++total;
+      const std::filesystem::path path = entry.path();
+      std::ifstream file(path);
+      if (!file) {
+        fail(path, "not readable");
+        ++failures;
+        continue;
+      }
+      const std::string text((std::istreambuf_iterator<char>(file)),
+                             std::istreambuf_iterator<char>());
 
-    // `recovered()` is set when the parser had to repair the input to keep
-    // going: a clean document leaves it false.
-    const cursiv::ParseResult result = language.language.parser->parse(text);
-    if (result.cst().recovered()) {
-      fail(path, "the parse was recovered");
-      ++failures;
-      continue;
-    }
+      // `recovered()` is set when the parser had to repair the input to keep
+      // going: a clean document leaves it false.
+      const cursiv::ParseResult result =
+          language.language.parser->parse(text, cursiv::kNoCancel);
+      if (result.cst().recovered()) {
+        fail(path, "the parse was recovered");
+        ++failures;
+        continue;
+      }
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<tcpheader::ast::SegmentHeader>) {
-      fail(path, "the parse built no SegmentHeader");
-      ++failures;
+      const cursiv::AstNode* const root = result.value;
+      if (root == nullptr ||
+          root->type != &cursiv::kAstTypeTag<tcpheader::ast::SegmentHeader>) {
+        fail(path, "the parse built no SegmentHeader");
+        ++failures;
+      }
     }
-  }
 
   if (total == 0) {
     std::fprintf(stderr, "tcpheader: no example files found\n");

@@ -8,8 +8,7 @@
 
 namespace fol {
 
-struct FolSharedServices : FolSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+struct FolSharedServices : FolSharedCoreServices, cursiv::SharedLspServices {};
 
 struct FolServices final
     : cursiv::LspServicesFor<FolCoreServices, FolSharedServices> {

@@ -9,7 +9,7 @@
 namespace lisp {
 
 struct LispSharedServices : LispSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct LispServices final
     : cursiv::LspServicesFor<LispCoreServices, LispSharedServices> {

@@ -18,10 +18,10 @@ struct Postalcode : cursiv::GrammarSpec {
   struct LocalDeliveryUnit : rule<ref<DIGIT> + ref<LETTER> + ref<DIGIT>> {};
 
   struct PostalCode : rule<assign<&ast::PostalCode::forwardSortationArea>(
-                                   ref<ForwardSortationArea>) +
-                               option(lit<"-">) +
-                               assign<&ast::PostalCode::localDeliveryUnit>(
-                                   ref<LocalDeliveryUnit>)> {};
+                               ref<ForwardSortationArea>) +
+                           option(lit<"-">) +
+                           assign<&ast::PostalCode::localDeliveryUnit>(
+                               ref<LocalDeliveryUnit>)> {};
 
   using entry = PostalCode;
   using ignored = WS;

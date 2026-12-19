@@ -2,15 +2,12 @@
 
 #include <memory>
 
-#include "cursiv/validation/ValidationRegistry.hpp"
 #include "parkingsign/CoreServices.hpp"
 
 namespace parkingsign {
 
 void register_validation_checks(ParkingsignCoreServices& services) {
-  using V = ParkingsignValidator;
-  services.validator = std::make_unique<const V>(services);
-  services.validationRegistry->registerChecks({});
+  services.validator = std::make_unique<const ParkingsignValidator>(services);
 }
 
 }  // namespace parkingsign

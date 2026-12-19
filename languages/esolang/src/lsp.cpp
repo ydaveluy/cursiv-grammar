@@ -5,7 +5,6 @@
 #include "lolcode/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      lolcode::LolcodeSharedServices>(
+  return cursiv::runLanguageServerMain<lolcode::LolcodeSharedServices>(
       argc, argv, "lolcode-lsp", &lolcode::register_lsp_services);
 }

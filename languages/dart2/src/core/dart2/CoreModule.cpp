@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "dart2/CoreServices.hpp"
-#include "dart2/validation/Dart2Validator.hpp"
 #include "dart2/generated/Dart2/Module.hpp"
+#include "dart2/validation/Dart2Validator.hpp"
 
 namespace dart2 {
 

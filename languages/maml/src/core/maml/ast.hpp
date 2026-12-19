@@ -3,9 +3,9 @@
 // document (Object, Array, Member, Doc) are real AstNode arena nodes.
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <string_view>
-#include <cstdint>
 #include <variant>
 
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -16,7 +16,8 @@ struct Value : cursiv::Extends<cursiv::AstNode> {};
 
 struct Member;
 
-using Val = std::variant<std::monostate, bool, std::int64_t, double, std::string, Value*>;
+using Val = std::variant<std::monostate, bool, std::int64_t, double,
+                         std::string, Value*>;
 
 struct Object : cursiv::Extends<Value> {
   vector<Member*> members;

@@ -5,7 +5,6 @@
 #include "swift/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      swift::SwiftSharedServices>(
+  return cursiv::runLanguageServerMain<swift::SwiftSharedServices>(
       argc, argv, "swift-lsp", &swift::register_lsp_services);
 }

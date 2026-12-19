@@ -9,7 +9,7 @@
 namespace protobuf {
 
 struct ProtobufSharedServices : ProtobufSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                                cursiv::SharedLspServices {};
 
 struct ProtobufServices final
     : cursiv::LspServicesFor<ProtobufCoreServices, ProtobufSharedServices> {

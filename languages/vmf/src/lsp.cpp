@@ -5,7 +5,6 @@
 #include "vmf/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      vmf::VmfSharedServices>(
+  return cursiv::runLanguageServerMain<vmf::VmfSharedServices>(
       argc, argv, "vmf-lsp", &vmf::register_lsp_services);
 }

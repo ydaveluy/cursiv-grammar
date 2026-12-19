@@ -12,9 +12,9 @@ namespace muparser {
 void MuparserValidator::checkArity(const ast::FunctionCall& call,
                                    cursiv::ValidationAcceptor& accept) const {
   static constexpr std::array<std::string_view, 21> unary = {
-      "sin",  "cos",   "tan",   "asin",  "acos", "atan",  "sinh", "cosh",
-      "tanh", "asinh", "acosh", "atanh", "log2", "log10", "log",  "ln",
-      "exp",  "sqrt",  "sign",  "rint",  "abs"};
+      "sin",  "cos",  "tan",   "asin",  "acos",  "atan", "sinh",
+      "cosh", "tanh", "asinh", "acosh", "atanh", "log2", "log10",
+      "log",  "ln",   "exp",   "sqrt",  "sign",  "rint", "abs"};
   bool valid = true;
   if (call.name == "rnd")
     valid = call.args.empty();
@@ -44,11 +44,8 @@ void MuparserValidator::checkTarget(const ast::AssignExpr& assignment,
 void register_validation_checks(MuparserCoreServices& services) {
   using V = MuparserValidator;
   services.validator = std::make_unique<const V>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkArity>(
-           *services.validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkTarget>(
-           *services.validator)});
+  services.validationRegistry->registerChecks<&V::checkArity, &V::checkTarget>(
+      *services.validator);
 }
 
 }  // namespace muparser

@@ -61,14 +61,9 @@ void SiciValidator::checkContribution(
 void register_validation_checks(SiciCoreServices& services) {
   using V = SiciValidator;
   services.validator = std::make_unique<const V>(services);
-  const V& validator = *services.validator;
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<&V::checkIssnChecksum>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkControl>(
-           validator),
-       cursiv::ValidationRegistry::makeValidationCheck<&V::checkContribution>(
-           validator)});
+  services.validationRegistry->registerChecks<
+      &V::checkIssnChecksum, &V::checkControl, &V::checkContribution>(
+      *services.validator);
 }
 
 }  // namespace sici

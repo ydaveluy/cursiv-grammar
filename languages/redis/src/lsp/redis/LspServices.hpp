@@ -9,7 +9,7 @@
 namespace redis {
 
 struct RedisSharedServices : RedisSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct RedisServices final
     : cursiv::LspServicesFor<RedisCoreServices, RedisSharedServices> {

@@ -9,7 +9,7 @@
 namespace golang {
 
 struct GolangSharedServices : GolangSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct GolangServices final
     : cursiv::LspServicesFor<GolangCoreServices, GolangSharedServices> {

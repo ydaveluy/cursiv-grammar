@@ -193,7 +193,7 @@ struct ArrayInit;
 struct NewArrayExpr : cursiv::Extends<Expr> {
   Type* elementType;
   vector<Expr*> dims;  // `[expr]` dimensions
-  uint32 extraDims;      // trailing `[]`
+  uint32 extraDims;    // trailing `[]`
   ArrayInit* init;
 };
 
@@ -372,7 +372,7 @@ struct ResourceDecl : cursiv::Extends<Decl> {
 
 struct CatchClause : cursiv::Extends<cursiv::AstNode> {
   Modifiers* mods;
-  string_view marker;  // "&", "*", "...", or empty
+  string_view marker;   // "&", "*", "...", or empty
   vector<Type*> types;  // multi-catch: more than one on `|`
   VariableDeclaratorId* id;
   Block* body;
@@ -637,9 +637,9 @@ struct CppCodeProduction : cursiv::Extends<Production> {
 };
 
 struct RegularExprProduction : cursiv::Extends<Production> {
-  boolean allStates;      // `< * >`
+  boolean allStates;  // `< * >`
   vector<string_view> states;
-  string_view kind;       // TOKEN, SPECIAL_TOKEN, SKIP, MORE
+  string_view kind;  // TOKEN, SPECIAL_TOKEN, SKIP, MORE
   boolean ignoreCase;
   vector<RegexprSpec*> specs;
 };

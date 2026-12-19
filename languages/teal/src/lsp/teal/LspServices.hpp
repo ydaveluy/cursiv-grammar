@@ -9,7 +9,7 @@
 namespace teal {
 
 struct TealSharedServices : TealSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                            cursiv::SharedLspServices {};
 
 struct TealServices final
     : cursiv::LspServicesFor<TealCoreServices, TealSharedServices> {

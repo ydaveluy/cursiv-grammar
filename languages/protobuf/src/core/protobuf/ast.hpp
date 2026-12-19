@@ -32,11 +32,11 @@ struct ExtendDef;
 struct Group;
 
 using ConstantValue =
-    std::variant<std::monostate, NumberLiteral *, bool, std::string,
-                 IdentRef *, MessageValue *, MessageListValue *>;
+    std::variant<std::monostate, NumberLiteral*, bool, std::string, IdentRef*,
+                 MessageValue*, MessageListValue*>;
 
 struct IdentRef : cursiv::Extends<cursiv::AstNode> {
-  string_view name; // unresolved: names a const, an enum value, or an option
+  string_view name;  // unresolved: names a const, an enum value, or an option
 };
 
 struct MessageFieldValue : cursiv::Extends<cursiv::AstNode> {
@@ -45,7 +45,7 @@ struct MessageFieldValue : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct MessageValue : cursiv::Extends<cursiv::AstNode> {
-  vector<MessageFieldValue *> fields;
+  vector<MessageFieldValue*> fields;
 };
 
 struct MessageListValue : cursiv::Extends<cursiv::AstNode> {
@@ -53,18 +53,18 @@ struct MessageListValue : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct OptionName : cursiv::Extends<cursiv::AstNode> {
-  string_view name; // fullIdent, or the '(' fullIdent ')' extension name
+  string_view name;  // fullIdent, or the '(' fullIdent ')' extension name
   boolean isExtension;
-  optional<string_view> suffix; // trailing .fullIdent after the ')'
+  optional<string_view> suffix;  // trailing .fullIdent after the ')'
 };
 
 struct OptionDecl : cursiv::Extends<cursiv::AstNode> {
-  OptionName *name;
+  OptionName* name;
   ConstantValue value;
 };
 
 struct FieldOption : cursiv::Extends<cursiv::AstNode> {
-  OptionName *name;
+  OptionName* name;
   ConstantValue value;
 };
 
@@ -72,25 +72,25 @@ enum class FieldLabel : std::uint8_t { optional_, repeated_, required_ };
 
 struct Field : cursiv::Extends<cursiv::AstNode> {
   optional<FieldLabel> label;
-  string_view type; // a scalar keyword, or a (possibly dotted, possibly
-                    // leading-dot) message/enum type name
+  string_view type;  // a scalar keyword, or a (possibly dotted, possibly
+                     // leading-dot) message/enum type name
   string_view name;
   string_view number;
-  vector<FieldOption *> options;
+  vector<FieldOption*> options;
 };
 
 struct OneofField : cursiv::Extends<cursiv::AstNode> {
   string_view type;
   string_view name;
   string_view number;
-  vector<FieldOption *> options;
+  vector<FieldOption*> options;
 };
 
 struct Oneof : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  vector<OneofField *> fields;
-  vector<Group *> groups;
-  vector<OptionDecl *> options;
+  vector<OneofField*> fields;
+  vector<Group*> groups;
+  vector<OptionDecl*> options;
 };
 
 struct MapField : cursiv::Extends<cursiv::AstNode> {
@@ -98,51 +98,51 @@ struct MapField : cursiv::Extends<cursiv::AstNode> {
   string_view valueType;
   string_view name;
   string_view number;
-  vector<FieldOption *> options;
+  vector<FieldOption*> options;
 };
 
 struct ReservedRange : cursiv::Extends<cursiv::AstNode> {
   string_view from;
-  optional<string_view> to; // set for "N to M"
-  boolean toMax;            // set for "N to max"
+  optional<string_view> to;  // set for "N to M"
+  boolean toMax;             // set for "N to max"
 };
 
 struct Reserved : cursiv::Extends<cursiv::AstNode> {
-  vector<ReservedRange *> ranges; // "reserved 2, 9 to 11;"
-  vector<string> fieldNames; // "reserved \"foo\", \"bar\";"
+  vector<ReservedRange*> ranges;  // "reserved 2, 9 to 11;"
+  vector<string> fieldNames;      // "reserved \"foo\", \"bar\";"
 };
 
 // Options apply to every range in this source declaration.
 struct Extensions : cursiv::Extends<cursiv::AstNode> {
-  vector<ReservedRange *> ranges;
-  vector<FieldOption *> options;
+  vector<ReservedRange*> ranges;
+  vector<FieldOption*> options;
 };
 
 struct EnumField : cursiv::Extends<cursiv::AstNode> {
   string_view name;
   string_view value;
-  vector<FieldOption *> options;
+  vector<FieldOption*> options;
 };
 
 struct EnumDef : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  vector<EnumField *> fields;
-  vector<OptionDecl *> options;
-  vector<Reserved *> reserved;
+  vector<EnumField*> fields;
+  vector<OptionDecl*> options;
+  vector<Reserved*> reserved;
 };
 
 struct MessageDef : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  vector<Field *> fields;
-  vector<EnumDef *> enums;
-  vector<MessageDef *> messages;
-  vector<ExtendDef *> extends_;
-  vector<OptionDecl *> options;
-  vector<Oneof *> oneofs;
-  vector<MapField *> mapFields;
-  vector<Reserved *> reserved;
-  vector<Group *> groups;
-  vector<Extensions *> extensions;
+  vector<Field*> fields;
+  vector<EnumDef*> enums;
+  vector<MessageDef*> messages;
+  vector<ExtendDef*> extends_;
+  vector<OptionDecl*> options;
+  vector<Oneof*> oneofs;
+  vector<MapField*> mapFields;
+  vector<Reserved*> reserved;
+  vector<Group*> groups;
+  vector<Extensions*> extensions;
 };
 
 // name is the original group/type name; protoc's field name is its ASCII
@@ -150,13 +150,13 @@ struct MessageDef : cursiv::Extends<cursiv::AstNode> {
 struct Group : cursiv::Extends<MessageDef> {
   optional<FieldLabel> label;
   string_view number;
-  vector<FieldOption *> fieldOptions;
+  vector<FieldOption*> fieldOptions;
 };
 
 struct ExtendDef : cursiv::Extends<cursiv::AstNode> {
-  string_view target; // messageType, dotted, optional leading dot
-  vector<Field *> fields;
-  vector<Group *> groups;
+  string_view target;  // messageType, dotted, optional leading dot
+  vector<Field*> fields;
+  vector<Group*> groups;
 };
 
 struct Rpc : cursiv::Extends<cursiv::AstNode> {
@@ -165,24 +165,24 @@ struct Rpc : cursiv::Extends<cursiv::AstNode> {
   string_view requestType;
   boolean responseStream;
   string_view responseType;
-  vector<OptionDecl *> options;
+  vector<OptionDecl*> options;
 };
 
 struct ServiceDef : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  vector<Rpc *> rpcs;
-  vector<OptionDecl *> options;
+  vector<Rpc*> rpcs;
+  vector<OptionDecl*> options;
 };
 
 struct Document : cursiv::Extends<cursiv::AstNode> {
-  string syntax = "proto2"; // protoc's default when no header is written
-  vector<Import *> imports;
-  vector<Package *> packages; // the grammar allows more than one
-  vector<OptionDecl *> options;
-  vector<MessageDef *> messages;
-  vector<EnumDef *> enums;
-  vector<ExtendDef *> extends_;
-  vector<ServiceDef *> services;
+  string syntax = "proto2";  // protoc's default when no header is written
+  vector<Import*> imports;
+  vector<Package*> packages;  // the grammar allows more than one
+  vector<OptionDecl*> options;
+  vector<MessageDef*> messages;
+  vector<EnumDef*> enums;
+  vector<ExtendDef*> extends_;
+  vector<ServiceDef*> services;
 };
 
-} // namespace protobuf::ast
+}  // namespace protobuf::ast

@@ -42,9 +42,8 @@ void Cql3Validator::checkColumnType(const ast::ColumnType& node,
 
 void register_validation_checks(Cql3CoreServices& services) {
   services.validator = std::make_unique<const Cql3Validator>(services);
-  services.validationRegistry->registerChecks(
-      {cursiv::ValidationRegistry::makeValidationCheck<
-          &Cql3Validator::checkColumnType>(*services.validator)});
+  services.validationRegistry->registerChecks<&Cql3Validator::checkColumnType>(
+      *services.validator);
 }
 
 }  // namespace cql3

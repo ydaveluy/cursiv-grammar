@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "yini/CoreServices.hpp"
-#include "yini/validation/YiniValidator.hpp"
 #include "yini/generated/Yini/Module.hpp"
+#include "yini/validation/YiniValidator.hpp"
 
 namespace yini {
 

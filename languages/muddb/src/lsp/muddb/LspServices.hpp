@@ -9,7 +9,7 @@
 namespace muddb {
 
 struct MuddbSharedServices : MuddbSharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                             cursiv::SharedLspServices {};
 
 struct MuddbServices final
     : cursiv::LspServicesFor<MuddbCoreServices, MuddbSharedServices> {

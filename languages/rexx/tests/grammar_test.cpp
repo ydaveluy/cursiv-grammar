@@ -1,5 +1,3 @@
-#include "native_regressions.hpp"
-#include "parse_options.hpp"
 #include <cstdio>
 #include <optional>
 
@@ -7,6 +5,8 @@
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/DocumentFactory.hpp"
+#include "native_regressions.hpp"
+#include "parse_options.hpp"
 #include "rexx/CoreServices.hpp"
 #include "rexx/ast.hpp"
 // The smoke test of the language: build the container the way a workspace
@@ -39,7 +39,8 @@ std::optional<cursiv::ParseResult> parse_clean(
     const cursiv::CoreLanguage<rexx::RexxCoreServices,
                                rexx::RexxSharedCoreServices>& language,
     const std::string& path, const std::string& text) {
-  cursiv::ParseResult result = language.language.parser->parse(text);
+  cursiv::ParseResult result =
+      language.language.parser->parse(text, cursiv::kNoCancel);
   if (result.cst().recovered()) {
     std::fprintf(stderr, "rexx: %s does not parse clean\n", path.c_str());
     ++g_failures;
@@ -60,7 +61,8 @@ std::optional<cursiv::ParseResult> parse_clean(
 
 std::string slurp(const char* path) {
   std::ifstream file(path);
-  return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+  return {std::istreambuf_iterator<char>(file),
+          std::istreambuf_iterator<char>()};
 }
 
 // test_concatenation.rex has three say_ pairs per concatenation kind, in
@@ -117,7 +119,8 @@ const rexx::ast::Assignment* find_assignment(const rexx::ast::Block& doc,
 // a string blank-concatenated with bare name `b`. Native-invalid bitstring
 // attempts remain separate negative regressions.
 void check_bitstring(const rexx::ast::Block& doc) {
-  const rexx::ast::Assignment* const good1 = find_assignment(doc, "binary_good1");
+  const rexx::ast::Assignment* const good1 =
+      find_assignment(doc, "binary_good1");
   if (good1 == nullptr || as<rexx::ast::BinaryLit>(good1->value) == nullptr) {
     fail("binary_good1 is not a binary string literal");
   } else if (as<rexx::ast::BinaryLit>(good1->value)->text != "'1'b") {
@@ -228,7 +231,8 @@ void check_argument_lists(const rexx::ast::Block& doc) {
   }
   const auto call_args = [&](std::size_t i) -> int {
     const auto* const a = as<rexx::ast::Assignment>(doc.body[i]);
-    const auto* const call = a != nullptr ? as<rexx::ast::Call>(a->value) : nullptr;
+    const auto* const call =
+        a != nullptr ? as<rexx::ast::Call>(a->value) : nullptr;
     return call != nullptr ? static_cast<int>(call->args.size()) : -1;
   };
   const auto stmt_args = [&](std::size_t i) -> int {
@@ -253,14 +257,17 @@ void check_long_lines(const rexx::ast::Block& doc, int terms) {
   const auto* const say = as<rexx::ast::SayStmt>(doc.body[0]);
   const auto* const sum = as<rexx::ast::Assignment>(doc.body[1]);
   int concats = 0;
-  for (const auto* c = say != nullptr ? as<rexx::ast::Concat>(say->value) : nullptr;
+  for (const auto* c = say != nullptr ? as<rexx::ast::Concat>(say->value)
+                                      : nullptr;
        c != nullptr && c->blank; c = as<rexx::ast::Concat>(c->left))
     ++concats;
   int adds = 0;
-  for (const auto* b = sum != nullptr ? as<rexx::ast::BinExpr>(sum->value) : nullptr;
+  for (const auto* b = sum != nullptr ? as<rexx::ast::BinExpr>(sum->value)
+                                      : nullptr;
        b != nullptr; b = as<rexx::ast::BinExpr>(b->left))
     ++adds;
-  if (concats != terms - 1) fail("a long say_ is not one chain of blank concatenations");
+  if (concats != terms - 1)
+    fail("a long say_ is not one chain of blank concatenations");
   if (adds != terms - 1) fail("a long sum is not one chain of additions");
   if (as<rexx::ast::SayStmt>(doc.body[2]) == nullptr ||
       as<rexx::ast::SayStmt>(doc.body[3]) == nullptr)
@@ -271,30 +278,32 @@ void check_long_lines(const rexx::ast::Block& doc, int terms) {
 
 static int audit_regression() {
   const auto language = cursiv::createLanguage<rexx::RexxCoreServices,
-                                                rexx::RexxSharedCoreServices,
-                                                rexx::install_core_module>();
+                                               rexx::RexxSharedCoreServices,
+                                               rexx::install_core_module>();
   {
     const auto r = language.language.parser->parse(
-        "do i = 1 for 2 by 1 to 3\nsay i\nend\n");
+        "do i = 1 for 2 by 1 to 3\nsay i\nend\n", cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
   }
   {
-    const auto r =
-        language.language.parser->parse("do i = 1 to 3 to 4\nsay i\nend\n");
+    const auto r = language.language.parser->parse(
+        "do i = 1 to 3 to 4\nsay i\nend\n", cursiv::kNoCancel);
     if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
         r.value == nullptr)
       return 1;
   }
   {
     auto doc = language.shared->documentFactory->fromString(
-        "do i = 1 to 3 to 4\nsay i\nend\n", "file:///audit.rex");
+        "do i = 1 to 3 to 4\nsay i\nend\n", "file:///audit.rex",
+        cursiv::kNoCancel);
     if (!doc->parseResult.accepted || doc->parseResult.cst().recovered() ||
         !doc->parseResult.diagnostics.empty())
       return 1;
     std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(*doc, diagnostics);
+    language.language.documentValidator->validateDocument(*doc, diagnostics,
+                                                          cursiv::kNoCancel);
     if (diagnostics.empty()) return 1;
   }
   return 0;
@@ -305,18 +314,20 @@ int main() {
     std::fputs("audit regression failed\n", stderr);
     return 1;
   }
-  const auto language = cursiv::createLanguage<
-      rexx::RexxCoreServices, rexx::RexxSharedCoreServices,
-      rexx::install_core_module>();
+  const auto language = cursiv::createLanguage<rexx::RexxCoreServices,
+                                               rexx::RexxSharedCoreServices,
+                                               rexx::install_core_module>();
 
   if (!rexx_native_regressions(language)) return 1;
   if (!rexx_parse_options::run(language.language)) return 1;
 
   const std::string example1 = CURSIV_EXAMPLE_DIR "/example1.rex";
   const std::string bitstring = CURSIV_EXAMPLE_DIR "/test_bitstring.rex";
-  const std::string concatenation = CURSIV_EXAMPLE_DIR "/test_concatenation.rex";
+  const std::string concatenation =
+      CURSIV_EXAMPLE_DIR "/test_concatenation.rex";
 
-  // Keep each ParseResult alive while reading its AST and borrowed source fields.
+  // Keep each ParseResult alive while reading its AST and borrowed source
+  // fields.
   {
     const std::string text = slurp(example1.c_str());
     const auto result = parse_clean(language, example1, text);
@@ -337,14 +348,16 @@ int main() {
     if (doc != nullptr) check_concatenation(*doc);
   }
   {
-    const std::string coverage = std::string(CURSIV_TEST_DIR) + "/docs/coverage.rex";
+    const std::string coverage =
+        std::string(CURSIV_TEST_DIR) + "/docs/coverage.rex";
     const std::string text = slurp(coverage.c_str());
     const auto result = parse_clean(language, coverage, text);
     const auto* doc = result ? result->valueAs<rexx::ast::Block>() : nullptr;
     if (doc != nullptr) check_coverage(*doc);
   }
   {
-    const std::string text = "x = f()\ny = f(,1)\ncall g\ncall g()\ncall g ,2\n";
+    const std::string text =
+        "x = f()\ny = f(,1)\ncall g\ncall g()\ncall g ,2\n";
     const auto result = parse_clean(language, "argument lists", text);
     const auto* doc = result ? result->valueAs<rexx::ast::Block>() : nullptr;
     if (doc != nullptr) check_argument_lists(*doc);

@@ -11,7 +11,8 @@ class TinymudValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
   void checkSet(const ast::SetCommand&, cursiv::ValidationAcceptor&) const;
-  void checkPlayer(const ast::PcreateCommand&, cursiv::ValidationAcceptor&) const;
+  void checkPlayer(const ast::PcreateCommand&,
+                   cursiv::ValidationAcceptor&) const;
 };
 
 struct TinymudCoreServices;

@@ -5,9 +5,9 @@
 #include <memory>
 
 #include "alef/CoreServices.hpp"
+#include "alef/generated/Alef/Module.hpp"
 #include "alef/references/AlefScopeComputation.hpp"
 #include "alef/validation/AlefValidator.hpp"
-#include "alef/generated/Alef/Module.hpp"
 
 namespace alef {
 

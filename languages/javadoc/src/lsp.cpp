@@ -5,7 +5,6 @@
 #include "javadoc/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      javadoc::JavadocSharedServices>(
+  return cursiv::runLanguageServerMain<javadoc::JavadocSharedServices>(
       argc, argv, "javadoc-lsp", &javadoc::register_lsp_services);
 }

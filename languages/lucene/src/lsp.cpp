@@ -5,7 +5,6 @@
 #include "lucene/LspModule.hpp"
 
 int main(int argc, char** argv) {
-  return cursiv::runLanguageServerMain<
-      lucene::LuceneSharedServices>(
+  return cursiv::runLanguageServerMain<lucene::LuceneSharedServices>(
       argc, argv, "lucene-lsp", &lucene::register_lsp_services);
 }

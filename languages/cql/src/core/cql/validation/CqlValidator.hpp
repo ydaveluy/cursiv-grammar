@@ -2,8 +2,8 @@
 // whole contract so far.
 #pragma once
 
-#include "cursiv/services/DefaultCoreService.hpp"
 #include "cql/ast.hpp"
+#include "cursiv/services/DefaultCoreService.hpp"
 
 namespace cql {
 

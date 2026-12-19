@@ -9,7 +9,7 @@
 namespace scotty {
 
 struct ScottySharedServices : ScottySharedCoreServices,
-                                           cursiv::SharedLspServices {};
+                              cursiv::SharedLspServices {};
 
 struct ScottyServices final
     : cursiv::LspServicesFor<ScottyCoreServices, ScottySharedServices> {

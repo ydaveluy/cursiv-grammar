@@ -3,8 +3,8 @@
 // validation checks.
 
 #include "squirrel/CoreServices.hpp"
-#include "squirrel/validation/SquirrelValidator.hpp"
 #include "squirrel/generated/Squirrel/Module.hpp"
+#include "squirrel/validation/SquirrelValidator.hpp"
 
 namespace squirrel {
 

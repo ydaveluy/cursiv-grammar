@@ -8,7 +8,7 @@ namespace clojure::ast {
 
 struct DiscardForm;
 struct Form : cursiv::Extends<cursiv::AstNode> {
-  vector<DiscardForm *> discards;
+  vector<DiscardForm*> discards;
 };
 
 struct StringLit : cursiv::Extends<Form> {
@@ -48,7 +48,7 @@ struct BoolLit : cursiv::Extends<Form> {
 };
 
 struct Keyword : cursiv::Extends<Form> {
-  boolean macro; // ::name vs :name
+  boolean macro;  // ::name vs :name
   string_view name;
 };
 
@@ -59,88 +59,88 @@ struct Symbol : cursiv::Extends<Form> {
 
 struct ParamName : cursiv::Extends<Form> {
   string_view text;
-}; // %, %1, %&
+};  // %, %1, %&
 
 struct ListForm : cursiv::Extends<Form> {
-  vector<Form *> items;
+  vector<Form*> items;
 };
 struct VectorForm : cursiv::Extends<Form> {
-  vector<Form *> items;
+  vector<Form*> items;
 };
 struct SetForm : cursiv::Extends<Form> {
-  vector<Form *> items;
+  vector<Form*> items;
 };
 
 struct MapEntry : cursiv::Extends<cursiv::AstNode> {
-  vector<DiscardForm *> discards;
-  Form *key;
-  Form *value;
+  vector<DiscardForm*> discards;
+  Form* key;
+  Form* value;
 };
 struct MapForm : cursiv::Extends<Form> {
   optional<string_view> namespace_;
   boolean autoNamespace;
-  vector<MapEntry *> entries;
+  vector<MapEntry*> entries;
 };
 
 struct QuoteForm : cursiv::Extends<Form> {
-  Form *form;
+  Form* form;
 };
 struct BacktickForm : cursiv::Extends<Form> {
-  Form *form;
+  Form* form;
 };
 struct UnquoteForm : cursiv::Extends<Form> {
-  Form *form;
+  Form* form;
 };
 struct UnquoteSplicingForm : cursiv::Extends<Form> {
-  Form *form;
+  Form* form;
 };
 
 struct TagForm : cursiv::Extends<Form> {
-  Form *tag;
-  Form *form;
+  Form* tag;
+  Form* form;
 };
 
 struct DerefForm : cursiv::Extends<Form> {
-  Form *form;
+  Form* form;
 };
 struct LambdaForm : cursiv::Extends<Form> {
-  vector<Form *> items;
+  vector<Form*> items;
 };
 
 struct MetaDataForm : cursiv::Extends<Form> {
-  Form *meta;
-  Form *form;
+  Form* meta;
+  Form* form;
 };
 
 struct VarQuoteForm : cursiv::Extends<Form> {
-  Form *target;
+  Form* target;
 };
 
 struct ConditionalForm : cursiv::Extends<Form> {
   boolean splicing;
-  Form *form;
+  Form* form;
 };
 
 // Reader evaluation is represented as syntax; the port never evaluates it.
 struct EvalForm : cursiv::Extends<Form> {
-  Form *form;
+  Form* form;
 };
 
 struct DiscardForm : cursiv::Extends<Form> {
-  Form *form;
+  Form* form;
 };
 
 struct DispatchForm : cursiv::Extends<Form> {
-  Symbol *tag;
-  Form *form;
+  Symbol* tag;
+  Form* form;
 };
 
 struct RegexForm : cursiv::Extends<Form> {
-  StringLit *pattern;
+  StringLit* pattern;
 };
 
 struct File : cursiv::Extends<cursiv::AstNode> {
-  vector<Form *> forms;
+  vector<Form*> forms;
 };
 
-} // namespace clojure::ast
+}  // namespace clojure::ast

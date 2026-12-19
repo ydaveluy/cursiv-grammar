@@ -2,9 +2,9 @@
 // does not.
 #pragma once
 
+#include "awk/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
-#include "awk/ast.hpp"
 
 namespace awk {
 
@@ -14,7 +14,7 @@ class AwkValidator final : public cursiv::DefaultCoreService {
   void checkRegex(const ast::RegexLit&, cursiv::ValidationAcceptor&) const;
 
   void checkNames(const ast::Program& program,
-                                cursiv::ValidationAcceptor& accept) const;
+                  cursiv::ValidationAcceptor& accept) const;
   void checkAssignment(const ast::AssignExpr& expression,
                        cursiv::ValidationAcceptor& accept) const;
   void checkRule(const ast::Rule& rule,

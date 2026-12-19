@@ -7,9 +7,9 @@
 #include <cstdint>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
-#include <string_view>
 
 #include "cursiv/grammar/GrammarSpec.hpp"
 #include "graphql/ast.hpp"
@@ -55,32 +55,48 @@ inline constexpr auto unquote1 =
         }
       }
       if (cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff))
-        return Result::err("A GraphQL Unicode escape must encode a scalar value");
-      if (cp < 0x80) out += static_cast<char>(cp);
+        return Result::err(
+            "A GraphQL Unicode escape must encode a scalar value");
+      if (cp < 0x80)
+        out += static_cast<char>(cp);
       else {
-        if (cp >= 0x10000) out += static_cast<char>(0xf0 | (cp >> 18));
-        else if (cp >= 0x800) out += static_cast<char>(0xe0 | (cp >> 12));
-        else out += static_cast<char>(0xc0 | (cp >> 6));
+        if (cp >= 0x10000)
+          out += static_cast<char>(0xf0 | (cp >> 18));
+        else if (cp >= 0x800)
+          out += static_cast<char>(0xe0 | (cp >> 12));
+        else
+          out += static_cast<char>(0xc0 | (cp >> 6));
         if (cp >= 0x10000) out += static_cast<char>(0x80 | ((cp >> 12) & 63));
         if (cp >= 0x800) out += static_cast<char>(0x80 | ((cp >> 6) & 63));
         out += static_cast<char>(0x80 | (cp & 63));
       }
     } else {
       switch (escaped) {
-        case 'b': out += '\b'; break;
-        case 'f': out += '\f'; break;
-        case 'n': out += '\n'; break;
-        case 'r': out += '\r'; break;
-        case 't': out += '\t'; break;
-        default: out += escaped; break;
+        case 'b':
+          out += '\b';
+          break;
+        case 'f':
+          out += '\f';
+          break;
+        case 'n':
+          out += '\n';
+          break;
+        case 'r':
+          out += '\r';
+          break;
+        case 't':
+          out += '\t';
+          break;
+        default:
+          out += escaped;
+          break;
       }
     }
   }
   return Result::ok(std::move(out));
 };
 
-inline constexpr auto unquote3 =
-    [](std::string_view t) -> std::string {
+inline constexpr auto unquote3 = [](std::string_view t) -> std::string {
   t = t.substr(3, t.size() - 6);
   std::string unescaped;
   unescaped.reserve(t.size());
@@ -91,7 +107,8 @@ inline constexpr auto unquote3 =
     } else if (t[i] == '\r') {
       unescaped += '\n';
       if (i + 1 < t.size() && t[i + 1] == '\n') ++i;
-    } else unescaped += t[i];
+    } else
+      unescaped += t[i];
   }
   const std::string_view normalized = unescaped;
   std::vector<std::string_view> lines;
@@ -110,9 +127,11 @@ inline constexpr auto unquote3 =
   for (std::size_t i = 1; i < lines.size(); ++i)
     lines[i].remove_prefix(std::min(indent, lines[i].size()));
   std::size_t first = 0, last = lines.size();
-  while (first < last && lines[first].find_first_not_of(" \t") == std::string_view::npos)
+  while (first < last &&
+         lines[first].find_first_not_of(" \t") == std::string_view::npos)
     ++first;
-  while (last > first && lines[last - 1].find_first_not_of(" \t") == std::string_view::npos)
+  while (last > first &&
+         lines[last - 1].find_first_not_of(" \t") == std::string_view::npos)
     --last;
   std::string out;
   out.reserve(normalized.size());
@@ -131,7 +150,8 @@ struct Graphql : cursiv::GrammarSpec {
   struct WS : terminal<some(cr<R"( \t\n\r)">)> {};
   struct COMMA : terminal<lit<",">> {};
   struct LineComment
-      : terminal<lit<"#"> + many(cr<R"(\x00-\x09\x0b-\x0c\x0e-\u{10ffff})">)> {};
+      : terminal<lit<"#"> + many(cr<R"(\x00-\x09\x0b-\x0c\x0e-\u{10ffff})">)> {
+  };
   struct Bom : terminal<lit<"\xEF\xBB\xBF">> {};
 
   static constexpr auto NameBody = cr<"_A-Za-z"> + many(cr<"_0-9A-Za-z">);
@@ -139,13 +159,17 @@ struct Graphql : cursiv::GrammarSpec {
 
   static constexpr auto StringEscape =
       lit<"\\"> +
-      (cr<R"("\\/bfnrt)"> | (lit<"u"> + (repeat<4>(cr<"0-9a-fA-F">) |
-                      (lit<"{"> + repeat<1, 8>(cr<"0-9a-fA-F">) + lit<"}">))));
-  static constexpr auto StringCharacter = cr<R"(\x00-\x09\x0b-\x0c\x0e-\x21\x23-\x5b\x5d-\u{10ffff})">;
+      (cr<R"("\\/bfnrt)"> |
+       (lit<"u"> + (repeat<4>(cr<"0-9a-fA-F">) |
+                    (lit<"{"> + repeat<1, 8>(cr<"0-9a-fA-F">) + lit<"}">))));
+  static constexpr auto StringCharacter =
+      cr<R"(\x00-\x09\x0b-\x0c\x0e-\x21\x23-\x5b\x5d-\u{10ffff})">;
   struct STRING
-      : terminal<as<unquote1>(lit<"\""> + many(StringEscape | StringCharacter) + lit<"\"">)> {};
+      : terminal<as<unquote1>(lit<"\""> + many(StringEscape | StringCharacter) +
+                              lit<"\"">)> {};
   static constexpr auto BlockUnit =
-      option(lit<"\"\""> | lit<"\"">) + (lit<R"(\""")"> | cr<R"(\x00-\x21\x23-\u{10ffff})">);
+      option(lit<"\"\""> | lit<"\"">) +
+      (lit<R"(\""")"> | cr<R"(\x00-\x21\x23-\u{10ffff})">);
   struct BLOCK_STRING : terminal<as<unquote3>(lit<"\"\"\""> + many(BlockUnit) +
                                               lit<"\"\"\"">)> {};
 
@@ -153,44 +177,59 @@ struct Graphql : cursiv::GrammarSpec {
       option(lit<"-">) + (lit<"0"> | (cr<"1-9"> + many(d)));
   static constexpr auto NumberEnd = !cr<".0-9_A-Za-z">;
   struct INT : terminal<IntBody + NumberEnd> {};
-  struct FLOAT
-      : terminal<IntBody + ((lit<"."> + some(d) +
-                             option(cr<"eE"> + option(cr<"+-">) + some(d))) |
-                            (cr<"eE"> + option(cr<"+-">) + some(d))) + NumberEnd> {};
+  struct FLOAT : terminal<IntBody +
+                          ((lit<"."> + some(d) +
+                            option(cr<"eE"> + option(cr<"+-">) + some(d))) |
+                           (cr<"eE"> + option(cr<"+-">) + some(d))) +
+                          NumberEnd> {};
 
   struct BOOL : terminal<as<bool>(kw<"true"> | kw<"false">)> {};
   struct NULLK : terminal<as<null_value>(kw<"null">)> {};
 
   static constexpr auto OperationTypeExpr =
-      as<ast::OperationKind::Query>(kw<"query">) | as<ast::OperationKind::Mutation>(kw<"mutation">) | as<ast::OperationKind::Subscription>(kw<"subscription">);
+      as<ast::OperationKind::Query>(kw<"query">) |
+      as<ast::OperationKind::Mutation>(kw<"mutation">) |
+      as<ast::OperationKind::Subscription>(kw<"subscription">);
 
   static constexpr auto DirectiveLocationExpr =
-      as<ast::DirectiveLocationKind::Query>(kw<"QUERY">) | as<ast::DirectiveLocationKind::Mutation>(kw<"MUTATION">) | as<ast::DirectiveLocationKind::Subscription>(kw<"SUBSCRIPTION">) | as<ast::DirectiveLocationKind::Field>(kw<"FIELD">) |
-      as<ast::DirectiveLocationKind::FragmentDefinition>(kw<"FRAGMENT_DEFINITION">) | as<ast::DirectiveLocationKind::FragmentSpread>(kw<"FRAGMENT_SPREAD">) |
-      as<ast::DirectiveLocationKind::InlineFragment>(kw<"INLINE_FRAGMENT">) | as<ast::DirectiveLocationKind::VariableDefinition>(kw<"VARIABLE_DEFINITION">) | as<ast::DirectiveLocationKind::Schema>(kw<"SCHEMA">) |
-      as<ast::DirectiveLocationKind::Scalar>(kw<"SCALAR">) | as<ast::DirectiveLocationKind::Object>(kw<"OBJECT">) | as<ast::DirectiveLocationKind::FieldDefinition>(kw<"FIELD_DEFINITION">) |
-      as<ast::DirectiveLocationKind::ArgumentDefinition>(kw<"ARGUMENT_DEFINITION">) | as<ast::DirectiveLocationKind::Interface>(kw<"INTERFACE">) | as<ast::DirectiveLocationKind::Union>(kw<"UNION">) |
-      as<ast::DirectiveLocationKind::Enum>(kw<"ENUM">) | as<ast::DirectiveLocationKind::EnumValue>(kw<"ENUM_VALUE">) | as<ast::DirectiveLocationKind::InputObject>(kw<"INPUT_OBJECT">) |
-      as<ast::DirectiveLocationKind::InputFieldDefinition>(kw<"INPUT_FIELD_DEFINITION">);
+      as<ast::DirectiveLocationKind::Query>(kw<"QUERY">) |
+      as<ast::DirectiveLocationKind::Mutation>(kw<"MUTATION">) |
+      as<ast::DirectiveLocationKind::Subscription>(kw<"SUBSCRIPTION">) |
+      as<ast::DirectiveLocationKind::Field>(kw<"FIELD">) |
+      as<ast::DirectiveLocationKind::FragmentDefinition>(
+          kw<"FRAGMENT_DEFINITION">) |
+      as<ast::DirectiveLocationKind::FragmentSpread>(kw<"FRAGMENT_SPREAD">) |
+      as<ast::DirectiveLocationKind::InlineFragment>(kw<"INLINE_FRAGMENT">) |
+      as<ast::DirectiveLocationKind::VariableDefinition>(
+          kw<"VARIABLE_DEFINITION">) |
+      as<ast::DirectiveLocationKind::Schema>(kw<"SCHEMA">) |
+      as<ast::DirectiveLocationKind::Scalar>(kw<"SCALAR">) |
+      as<ast::DirectiveLocationKind::Object>(kw<"OBJECT">) |
+      as<ast::DirectiveLocationKind::FieldDefinition>(kw<"FIELD_DEFINITION">) |
+      as<ast::DirectiveLocationKind::ArgumentDefinition>(
+          kw<"ARGUMENT_DEFINITION">) |
+      as<ast::DirectiveLocationKind::Interface>(kw<"INTERFACE">) |
+      as<ast::DirectiveLocationKind::Union>(kw<"UNION">) |
+      as<ast::DirectiveLocationKind::Enum>(kw<"ENUM">) |
+      as<ast::DirectiveLocationKind::EnumValue>(kw<"ENUM_VALUE">) |
+      as<ast::DirectiveLocationKind::InputObject>(kw<"INPUT_OBJECT">) |
+      as<ast::DirectiveLocationKind::InputFieldDefinition>(
+          kw<"INPUT_FIELD_DEFINITION">);
 
   static constexpr auto DescriptionExpr = ref<STRING> | ref<BLOCK_STRING>;
 
   struct Variable : rule<create<ast::Variable>(
-                            lit<"$"> + assign<&ast::Variable::name>(ref<NAME>))> {};
-  struct IntValue
-      : rule<assign<&ast::IntLit::value>(ref<INT>)> {};
-  struct FloatValue
-      : rule<assign<&ast::FloatLit::value>(ref<FLOAT>)> {};
-  struct EnumLit
-      : rule<assign<&ast::EnumLit::name>(ref<NAME>)> {};
+                        lit<"$"> + assign<&ast::Variable::name>(ref<NAME>))> {};
+  struct IntValue : rule<assign<&ast::IntLit::value>(ref<INT>)> {};
+  struct FloatValue : rule<assign<&ast::FloatLit::value>(ref<FLOAT>)> {};
+  struct EnumLit : rule<assign<&ast::EnumLit::name>(ref<NAME>)> {};
 
   struct ListValue;
   struct ObjectValue;
-  static constexpr auto ValueExpr = ref<Variable> | ref<FloatValue> |
-                                    ref<IntValue> |
-                                    ref<STRING> | ref<BLOCK_STRING> |
-                                    ref<BOOL> | ref<NULLK> | ref<EnumLit> |
-                                    ref<ListValue> | ref<ObjectValue>;
+  static constexpr auto ValueExpr =
+      ref<Variable> | ref<FloatValue> | ref<IntValue> | ref<STRING> |
+      ref<BLOCK_STRING> | ref<BOOL> | ref<NULLK> | ref<EnumLit> |
+      ref<ListValue> | ref<ObjectValue>;
 
   struct ListValue
       : rule<create<ast::ListValue>(
@@ -215,13 +254,12 @@ struct Graphql : cursiv::GrammarSpec {
   struct ListTypeRef
       : rule<create<ast::ListTypeRef>(
             lit<"["> + assign<&ast::ListTypeRef::itemType>(ref<TypeRef>) +
-            lit<"]"> +
-            option(flag<&ast::ListTypeRef::nonNull>(lit<"!">)))> {};
+            lit<"]"> + option(flag<&ast::ListTypeRef::nonNull>(lit<"!">)))> {};
   struct TypeRef : rule<ref<NamedTypeRef> | ref<ListTypeRef>> {};
 
   struct Argument : rule<create<ast::Argument>(
-                            assign<&ast::Argument::name>(ref<NAME>) + lit<":"> +
-                            assign<&ast::Argument::value>(ValueExpr))> {};
+                        assign<&ast::Argument::name>(ref<NAME>) + lit<":"> +
+                        assign<&ast::Argument::value>(ValueExpr))> {};
 
   struct Directive
       : rule<create<ast::Directive>(
@@ -251,8 +289,8 @@ struct Graphql : cursiv::GrammarSpec {
                        ref<InputValueDefinition>)) +
                    lit<")">) +
             lit<":"> + assign<&ast::FieldDefinition::type>(ref<TypeRef>) +
-            many(append<&ast::FieldDefinition::directives>(
-                ref<Directive>)))> {};
+            many(append<&ast::FieldDefinition::directives>(ref<Directive>)))> {
+  };
 
   struct SelectionSet;
   struct Field
@@ -263,23 +301,20 @@ struct Graphql : cursiv::GrammarSpec {
                    some(append<&ast::Field::arguments>(ref<Argument>)) +
                    lit<")">) +
             many(append<&ast::Field::directives>(ref<Directive>)) +
-            option(assign<&ast::Field::selectionSet>(ref<SelectionSet>)))> {
-  };
+            option(assign<&ast::Field::selectionSet>(ref<SelectionSet>)))> {};
   struct FragmentSpread
       : rule<create<ast::FragmentSpread>(
             lit<"..."> + assign<&ast::FragmentSpread::name>(ref<NAME>) +
-            many(append<&ast::FragmentSpread::directives>(
-                ref<Directive>)))> {};
+            many(append<&ast::FragmentSpread::directives>(ref<Directive>)))> {};
   struct InlineFragment
       : rule<create<ast::InlineFragment>(
             lit<"..."> +
             option(kw<"on"> +
                    assign<&ast::InlineFragment::typeCondition>(ref<NAME>)) +
             many(append<&ast::InlineFragment::directives>(ref<Directive>)) +
-            assign<&ast::InlineFragment::selectionSet>(
-                ref<SelectionSet>))> {};
-  struct Selection : rule<ref<Field> | ref<FragmentSpread> |
-                              ref<InlineFragment>> {};
+            assign<&ast::InlineFragment::selectionSet>(ref<SelectionSet>))> {};
+  struct Selection
+      : rule<ref<Field> | ref<FragmentSpread> | ref<InlineFragment>> {};
   struct SelectionSet
       : rule<create<ast::SelectionSet>(
             lit<"{"> +
@@ -289,8 +324,7 @@ struct Graphql : cursiv::GrammarSpec {
   struct VariableDefinition
       : rule<create<ast::VariableDefinition>(
             lit<"$"> + assign<&ast::VariableDefinition::name>(ref<NAME>) +
-            lit<":"> +
-            assign<&ast::VariableDefinition::type>(ref<TypeRef>) +
+            lit<":"> + assign<&ast::VariableDefinition::type>(ref<TypeRef>) +
             option(lit<"="> +
                    assign<&ast::VariableDefinition::defaultValue>(ValueExpr)) +
             many(append<&ast::VariableDefinition::directives>(
@@ -316,8 +350,7 @@ struct Graphql : cursiv::GrammarSpec {
             kw<"fragment"> + assign<&ast::FragmentDefinition::name>(ref<NAME>) +
             kw<"on"> +
             assign<&ast::FragmentDefinition::typeCondition>(ref<NAME>) +
-            many(append<&ast::FragmentDefinition::directives>(
-                ref<Directive>)) +
+            many(append<&ast::FragmentDefinition::directives>(ref<Directive>)) +
             assign<&ast::FragmentDefinition::selectionSet>(
                 ref<SelectionSet>))> {};
 
@@ -330,10 +363,10 @@ struct Graphql : cursiv::GrammarSpec {
 
   struct SchemaDefinition
       : rule<create<ast::SchemaDefinition>(
-            option(assign<&ast::SchemaDefinition::description>(DescriptionExpr)) +
+            option(
+                assign<&ast::SchemaDefinition::description>(DescriptionExpr)) +
             kw<"schema"> +
-            many(append<&ast::SchemaDefinition::directives>(
-                ref<Directive>)) +
+            many(append<&ast::SchemaDefinition::directives>(ref<Directive>)) +
             lit<"{"> +
             some(append<&ast::SchemaDefinition::operationTypes>(
                 ref<RootOperationTypeDefinition>)) +
@@ -343,8 +376,7 @@ struct Graphql : cursiv::GrammarSpec {
   struct SchemaExtension
       : rule<create<ast::SchemaExtension>(
             kw<"extend"> + kw<"schema"> +
-            many(
-                append<&ast::SchemaExtension::directives>(ref<Directive>)) +
+            many(append<&ast::SchemaExtension::directives>(ref<Directive>)) +
             option(lit<"{"> +
                    some(append<&ast::SchemaExtension::operationTypes>(
                        ref<RootOperationTypeDefinition>)) +
@@ -391,8 +423,8 @@ struct Graphql : cursiv::GrammarSpec {
                 append<&ast::ObjectTypeExtension::interfaces>(ref<NAME>) +
                 many(lit<"&"> + append<&ast::ObjectTypeExtension::interfaces>(
                                     ref<NAME>))) +
-            many(append<&ast::ObjectTypeExtension::directives>(
-                ref<Directive>)) +
+            many(
+                append<&ast::ObjectTypeExtension::directives>(ref<Directive>)) +
             option(lit<"{"> +
                    some(append<&ast::ObjectTypeExtension::fields>(
                        ref<FieldDefinition>)) +
@@ -438,8 +470,8 @@ struct Graphql : cursiv::GrammarSpec {
             option(assign<&ast::UnionTypeDefinition::description>(
                 DescriptionExpr)) +
             kw<"union"> + assign<&ast::UnionTypeDefinition::name>(ref<NAME>) +
-            many(append<&ast::UnionTypeDefinition::directives>(
-                ref<Directive>)) +
+            many(
+                append<&ast::UnionTypeDefinition::directives>(ref<Directive>)) +
             option(lit<"="> + option(lit<"|">) +
                    append<&ast::UnionTypeDefinition::members>(ref<NAME>) +
                    many(lit<"|"> + append<&ast::UnionTypeDefinition::members>(
@@ -449,8 +481,7 @@ struct Graphql : cursiv::GrammarSpec {
       : rule<create<ast::UnionTypeExtension>(
             kw<"extend"> + kw<"union"> +
             assign<&ast::UnionTypeExtension::name>(ref<NAME>) +
-            many(append<&ast::UnionTypeExtension::directives>(
-                ref<Directive>)) +
+            many(append<&ast::UnionTypeExtension::directives>(ref<Directive>)) +
             option(lit<"="> + option(lit<"|">) +
                    append<&ast::UnionTypeExtension::members>(ref<NAME>) +
                    many(lit<"|"> + append<&ast::UnionTypeExtension::members>(
@@ -469,8 +500,7 @@ struct Graphql : cursiv::GrammarSpec {
             option(assign<&ast::EnumTypeDefinition::description>(
                 DescriptionExpr)) +
             kw<"enum"> + assign<&ast::EnumTypeDefinition::name>(ref<NAME>) +
-            many(append<&ast::EnumTypeDefinition::directives>(
-                ref<Directive>)) +
+            many(append<&ast::EnumTypeDefinition::directives>(ref<Directive>)) +
             option(lit<"{"> +
                    some(append<&ast::EnumTypeDefinition::values>(
                        ref<EnumValueDefinition>)) +
@@ -480,8 +510,7 @@ struct Graphql : cursiv::GrammarSpec {
       : rule<create<ast::EnumTypeExtension>(
             kw<"extend"> + kw<"enum"> +
             assign<&ast::EnumTypeExtension::name>(ref<NAME>) +
-            many(append<&ast::EnumTypeExtension::directives>(
-                ref<Directive>)) +
+            many(append<&ast::EnumTypeExtension::directives>(ref<Directive>)) +
             option(lit<"{"> +
                    some(append<&ast::EnumTypeExtension::values>(
                        ref<EnumValueDefinition>)) +
@@ -521,11 +550,12 @@ struct Graphql : cursiv::GrammarSpec {
                    some(append<&ast::DirectiveDefinition::arguments>(
                        ref<InputValueDefinition>)) +
                    lit<")">) +
-            option(flag<&ast::DirectiveDefinition::repeatable>(
-                kw<"repeatable">)) +
+            option(
+                flag<&ast::DirectiveDefinition::repeatable>(kw<"repeatable">)) +
             kw<"on"> + option(lit<"|">) +
             some(append<&ast::DirectiveDefinition::locations>(
-                     DirectiveLocationExpr), lit<"|">))> {};
+                     DirectiveLocationExpr),
+                 lit<"|">))> {};
 
   // A document is a nonempty sequence of definitions, grouped or
   // interleaved, flattened to one `definition+`.
@@ -548,4 +578,4 @@ struct Graphql : cursiv::GrammarSpec {
   using ignored = list<WS, COMMA, LineComment, Bom>;
 };
 
-} // namespace graphql
+}  // namespace graphql
