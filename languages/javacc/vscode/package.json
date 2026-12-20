@@ -16,6 +16,7 @@
     "onLanguage:javacc"
   ],
   "main": "./out/extension.js",
+  "browser": "./out/extension.web.js",
   "contributes": {
     "languages": [
       {
@@ -49,7 +50,8 @@
     "mcpServerDefinitionProviders": [
       {
         "id": "cursiv.javacc.mcp",
-        "label": "cursiv Javacc"
+        "label": "cursiv Javacc",
+        "when": "!isWeb || remoteName"
       }
     ]
   },
@@ -69,6 +71,7 @@
     "syntaxes"
   ],
   "dependencies": {
+    "@vscode/wasm-wasi": "^1.0.2",
     "vscode-languageclient": "^12.0.0"
   },
   "devDependencies": {

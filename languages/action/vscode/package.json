@@ -16,6 +16,7 @@
     "onLanguage:action"
   ],
   "main": "./out/extension.js",
+  "browser": "./out/extension.web.js",
   "contributes": {
     "languages": [
       {
@@ -49,7 +50,8 @@
     "mcpServerDefinitionProviders": [
       {
         "id": "cursiv.action.mcp",
-        "label": "cursiv Action"
+        "label": "cursiv Action",
+        "when": "!isWeb || remoteName"
       }
     ]
   },
@@ -69,6 +71,7 @@
     "syntaxes"
   ],
   "dependencies": {
+    "@vscode/wasm-wasi": "^1.0.2",
     "vscode-languageclient": "^12.0.0"
   },
   "devDependencies": {

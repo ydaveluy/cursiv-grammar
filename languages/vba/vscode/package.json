@@ -16,6 +16,7 @@
     "onLanguage:vba"
   ],
   "main": "./out/extension.js",
+  "browser": "./out/extension.web.js",
   "contributes": {
     "languages": [
       {
@@ -51,7 +52,8 @@
     "mcpServerDefinitionProviders": [
       {
         "id": "cursiv.vba.mcp",
-        "label": "cursiv Vba"
+        "label": "cursiv Vba",
+        "when": "!isWeb || remoteName"
       }
     ]
   },
@@ -71,6 +73,7 @@
     "syntaxes"
   ],
   "dependencies": {
+    "@vscode/wasm-wasi": "^1.0.2",
     "vscode-languageclient": "^12.0.0"
   },
   "devDependencies": {

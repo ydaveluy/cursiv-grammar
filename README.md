@@ -66,6 +66,10 @@ and clangd extensions. **F5** builds the server for the active preset and
 starts the extension. Native servers need VS Code 1.91 or later, WebAssembly
 servers 1.101 or later.
 
+With a WebAssembly server, the extension also runs in VS Code for the Web, such
+as vscode.dev: see [Run in VS Code for the
+Web](https://ydaveluy.github.io/cursiv/learn/editor-integration/#run-in-vs-code-for-the-web).
+
 ## Benchmarks
 
 See [bench/README.md](bench/README.md) to measure the languages.
