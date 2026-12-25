@@ -36,7 +36,7 @@ inline J value_view(const sa::Value* v) {
 }
 inline J content_view(const sa::Content& c, std::string_view name) {
   J::Array items, frames;
-  for (const auto& e : c.elements)
+  for (const auto& e : c.elements) {
     std::visit(
         [&](auto* p) {
           if (!p) return;
@@ -51,11 +51,12 @@ inline J content_view(const sa::Content& c, std::string_view name) {
             frames.push_back(content_view(*p, p->name));
         },
         e);
+  }
   return J::Object{{"name", name}, {"items", items}, {"frames", frames}};
 }
 inline J doc_view(const sa::Doc& d) {
   J::Array blocks;
-  for (const auto& v : d.blocks)
+  for (const auto& v : d.blocks) {
     std::visit(
         [&](auto* b) {
           if (!b) return;
@@ -66,6 +67,7 @@ inline J doc_view(const sa::Doc& d) {
             blocks.push_back(content_view(*b, "GLOBAL"));
         },
         v);
+  }
   return J::Object{{"blocks", blocks}};
 }
 inline std::string prefix(std::string_view s) {
@@ -80,14 +82,14 @@ inline J nmr_view(const sa::Doc& d) {
   syntax = star::StringSyntax::nmr;
   J::Array frames;
   std::string id;
-  for (const auto& b : d.blocks)
+  for (const auto& b : d.blocks) {
     if (auto* p = std::get_if<sa::DataBlock*>(&b); p && *p) {
       id = (*p)->name;
-      for (const auto& e : (*p)->elements)
+      for (const auto& e : (*p)->elements) {
         if (auto* f = std::get_if<sa::SaveFrame*>(&e); f && *f) {
           J::Array tags, loops;
           J category = nullptr, tagPrefix = nullptr;
-          for (const auto& item : (*f)->elements)
+          for (const auto& item : (*f)->elements) {
             std::visit(
                 [&](auto* x) {
                   if (!x) return;
@@ -124,13 +126,16 @@ inline J nmr_view(const sa::Doc& d) {
                   }
                 },
                 item);
+          }
           frames.emplace_back(J::Object{{"name", (*f)->name},
                                         {"category", category},
                                         {"tag_prefix", tagPrefix},
                                         {"tags", tags},
                                         {"loops", loops}});
         }
+      }
     }
+  }
   syntax = saved;
   return J::Object{{"entry_id", id}, {"saveframes", frames}};
 }

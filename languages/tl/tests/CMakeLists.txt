@@ -1,8 +1,3 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 # The grammar itself: every document under tests/ parses clean and builds
 # the right root (the upstream corpus is empty).
 add_executable(tl_grammar_test grammar_test.cpp)

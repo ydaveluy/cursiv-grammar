@@ -566,11 +566,13 @@ struct Trapc : cursiv::GrammarSpec {
              option(lit<"="> +
                     assign<&ast::InitDeclarator::init>(ref<Initializer>))> {};
 
+  static constexpr auto DeclarationEnd =
+      many(append<&ast::Declaration::declarators>(ref<InitDeclarator>),
+           lit<",">) +
+      lit<";">;
   struct Declaration
       : rule<assign<&ast::Declaration::specifiers>(ref<DeclarationSpecifiers>) +
-             many(append<&ast::Declaration::declarators>(ref<InitDeclarator>),
-                  lit<",">) +
-             lit<";">> {};
+             DeclarationEnd> {};
 
   struct ExpressionStatement
       : rule<option(assign<&ast::ExprStmt::value>(ref<Expression>)) +
@@ -676,10 +678,14 @@ struct Trapc : cursiv::GrammarSpec {
   struct BlockItem : rule<ref<StaticAssertDecl> | ref<Declaration> |
                           ref<Statement> | ref<AttributeDeclaration>> {};
 
-  struct FunctionDefinition
-      : rule<assign<&ast::FunctionDef::specifiers>(ref<DeclarationSpecifiers>) +
-             assign<&ast::FunctionDef::declarator>(ref<Declarator>) +
-             assign<&ast::FunctionDef::body>(ref<CompoundStatement>)> {};
+  // At file scope a function or a declaration follows its specifiers.
+  struct FunctionOrDeclaration
+      : rule<ref<DeclarationSpecifiers> +
+             (nest<ast::FunctionDef, &ast::FunctionDef::specifiers>(
+                  assign<&ast::FunctionDef::declarator>(ref<Declarator>) +
+                  assign<&ast::FunctionDef::body>(ref<CompoundStatement>)) |
+              nest<ast::Declaration, &ast::Declaration::specifiers>(
+                  DeclarationEnd))> {};
 
   // One operand of a file-scope asm: `["name"] "constraint"(expr)`.
   struct AsmOperandSpec
@@ -711,9 +717,8 @@ struct Trapc : cursiv::GrammarSpec {
 
   struct ExternalDeclaration
       : rule<option(kw<"__extension__">) +
-             (ref<FunctionDefinition> | ref<Declaration> |
-              ref<StaticAssertDecl> | ref<AsmDeclaration> |
-              ref<AttributeDeclaration>)> {};
+             (ref<FunctionOrDeclaration> | ref<StaticAssertDecl> |
+              ref<AsmDeclaration> | ref<AttributeDeclaration>)> {};
 
   struct TranslationUnit : rule<many(append<&ast::TranslationUnit::items>(
                                ref<ExternalDeclaration>))> {};

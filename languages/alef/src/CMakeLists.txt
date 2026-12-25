@@ -4,8 +4,7 @@
 cursiv_generate_language(ID alef
     GRAMMAR    alef/AlefGrammar.hpp
     NAMESPACE  alef::Alef
-    EXTENSIONS .alef
-    OUT        alef/generated)
+    EXTENSIONS .alef)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

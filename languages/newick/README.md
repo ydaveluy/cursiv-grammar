@@ -4,16 +4,21 @@ A language library built with [cursiv](https://github.com/ydaveluy/cursiv).
 
 ## Build
 
-Requires CMake 3.30+, Git and a C++20 compiler with `std::format` and `musttail`
-support. Cursiv's CI uses GCC 16 and Clang 22.
+You need Git, Ninja, CMake 3.30 or later and a C++20 compiler with
+`std::format` and `musttail` support. Use GCC 16 or Clang 22 on Linux, Apple
+Clang from Xcode 26.4 or later on macOS, or Clang from MSYS2 CLANG64 on
+Windows.
 
 ```bash
-cmake -B build
-cmake --build build -j
+cmake --preset gcc-release
+cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-The build generates the parser automatically. Rebuild after changing the grammar.
+On Windows, run the build and tests from the MSYS2 CLANG64 shell with the
+`clang-release` preset. The CLI is `build-clang/src/newick_cli.exe`.
+
+CMake generates the parser automatically, including when the grammar changes.
 
 ## What to edit
 
@@ -31,7 +36,8 @@ Generated files live under `build/src/generated-src/`; do not edit them.
 
 ## The sample
 
-Newick trees with labels, branch lengths and nested comments. Labels retain their source spelling.
+Newick trees with labels, branch lengths and nested comments, one or several per
+file. Labels retain their source spelling.
 
 ```
 (A:0.1,B:0.2,(C:0.3,D:0.4)E:0.5)F;

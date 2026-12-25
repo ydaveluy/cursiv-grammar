@@ -4,8 +4,7 @@
 cursiv_generate_language(ID scss
     GRAMMAR    scss/ScssGrammar.hpp
     NAMESPACE  scss::Scss
-    EXTENSIONS .scss
-    OUT        scss/generated)
+    EXTENSIONS .scss)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

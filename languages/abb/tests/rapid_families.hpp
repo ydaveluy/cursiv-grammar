@@ -1,35 +1,22 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <string_view>
 
 #include "abb/ast.hpp"
+#include "cursiv/Check.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 
 namespace abb_tests {
 
 template <class Language>
-bool rapidFamilies(const Language& language) {
+void rapidFamilies(const Language& language) {
   namespace ast = abb::ast;
-  const auto fail = [](const char* message, std::string_view source) {
-    std::fprintf(stderr, "abb RAPID families: %s source=[%.*s]\n", message,
-                 int(source.size()), source.data());
-    return false;
-  };
-  const auto clean = [&](const cursiv::ParseResult& result,
-                         std::string_view source) {
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty() && parents(language, result))
-      return true;
-    std::fprintf(
-        stderr, "abb RAPID parse: accepted=%d recovered=%d diagnostics=%zu\n",
-        result.accepted, result.cst().recovered(), result.diagnostics.size());
-    for (const auto& d : result.diagnostics)
-      std::fprintf(stderr, "abb RAPID diagnostic: kind=%d begin=%u end=%u\n",
-                   int(d.kind), unsigned(d.begin), unsigned(d.end));
-    return fail("not clean or AST ownership lost", source);
+
+  const auto clean = [&](const cursiv::ParseResult& result) {
+    CHECK(result.accepted && !result.cst().recovered() &&
+          result.diagnostics.empty() && parents(language, result));
   };
   const auto binary = [](const ast::Expr* expr, std::string_view op) {
     const auto* node = cursiv::ast_cast<ast::Binary>(expr);
@@ -65,53 +52,56 @@ bool rapidFamilies(const Language& language) {
         (test.boolean ? "bool" : "num") + " result:=" + test.source +
         "; ENDMODULE";
     const auto result = language.parser->parse(source, cursiv::kNoCancel);
-    if (!clean(result, source)) return false;
+    clean(result);
     const auto* module = cursiv::ast_cast<ast::Module>(result.value);
-    if (!module || module->declarations.size() != 7)
-      return fail("operator declarations lost", source);
+    REQUIRE(module);
+    REQUIRE(module->declarations.size() == 7);
     for (std::size_t i = 0; i < 3; ++i) {
       const auto* literal = cursiv::ast_cast<ast::BoolLiteral>(
           module->declarations[3 + i]->value);
-      if (!literal || literal->value != (i != 1))
-        return fail("typed boolean literal changed its native value", source);
+      REQUIRE(literal);
+      CHECK(literal->value == (i != 1));
     }
     const auto* value = module->declarations[6]->value;
     const auto* root = binary(value, test.op);
     if (std::string_view(test.op) == "NOT") {
       const auto* unary = cursiv::ast_cast<ast::Unary>(value);
-      if (!unary || unary->op != "NOT" || !binary(unary->operand, "OR"))
-        return fail("parentheses do not restart a full expression", source);
-    } else if (!root || !root->left || !root->right)
-      return fail("binary operands/operator lost", source);
-    if (std::string_view(test.source) == "1+2*3" &&
-        (!integer(root->left, "1") || !binary(root->right, "*")))
-      return fail("multiplication must bind before addition", source);
+      REQUIRE(unary);
+      CHECK(unary->op == "NOT");
+      REQUIRE(binary(unary->operand, "OR"));
+    } else {
+      REQUIRE(root);
+      REQUIRE(root->left);
+      REQUIRE(root->right);
+    }
+    REQUIRE(std::string_view(test.source) != "1+2*3" ||
+            (integer(root->left, "1") && binary(root->right, "*")));
     if (std::string_view(test.source) == "-a*b+c") {
       const auto* sign = cursiv::ast_cast<ast::Unary>(root->left);
-      if (!sign || sign->op != "-" || !binary(sign->operand, "*"))
-        return fail("native leading sign covers the whole initial term",
-                    source);
+      REQUIRE(sign);
+      CHECK(sign->op == "-");
+      REQUIRE(binary(sign->operand, "*"));
     }
     if (std::string_view(test.source) == "NOT p AND q OR r XOR p") {
       const auto* disjunction = binary(root->left, "OR");
       const auto* negation =
           disjunction ? cursiv::ast_cast<ast::Unary>(disjunction->left)
                       : nullptr;
-      if (!negation || negation->op != "NOT" ||
-          !binary(negation->operand, "AND"))
-        return fail("NOT/AND/OR/XOR native precedence or left order lost",
-                    source);
+      REQUIRE(negation);
+      CHECK(negation->op == "NOT");
+      REQUIRE(binary(negation->operand, "AND"));
     }
     if (std::string_view(test.source) == "1 DIV 2 MOD 3 * 4 / 5") {
       const auto* mul = binary(root->left, "*");
       const auto* mod = mul ? binary(mul->left, "MOD") : nullptr;
-      if (!mod || !binary(mod->left, "DIV") || !integer(root->right, "5"))
-        return fail("same-priority operators must associate left", source);
+      REQUIRE(mod);
+      REQUIRE(binary(mod->left, "DIV"));
+      REQUIRE(integer(root->right, "5"));
     }
-    if (std::string_view(test.source) == "(1+2)*3" && !binary(root->left, "+"))
-      return fail("parentheses did not override priority", source);
-    if (std::string_view(test.source) == "a-(b-c)" && !binary(root->right, "-"))
-      return fail("right parenthesized operand lost", source);
+    REQUIRE(std::string_view(test.source) != "(1+2)*3" ||
+            binary(root->left, "+"));
+    CHECK(std::string_view(test.source) != "a-(b-c)" ||
+          binary(root->right, "-"));
   }
 
   const std::string source = R"RAPID(MODULE Coverage
@@ -156,29 +146,40 @@ UNDO
 ENDTRAP
 ENDMODULE)RAPID";
   const auto result = language.parser->parse(source, cursiv::kNoCancel);
-  if (!clean(result, source)) return false;
+  clean(result);
   const auto* module = cursiv::ast_cast<ast::Module>(result.value);
-  if (!module || module->procedures.size() != 1 ||
-      module->functions.size() != 1 || module->traps.size() != 1 ||
-      !module->procedures[0]->local || !module->functions[0]->local ||
-      !module->traps[0]->local)
-    return fail("three native routine families/local markers lost", source);
+  REQUIRE(module);
+  REQUIRE(module->procedures.size() == 1);
+  REQUIRE(module->functions.size() == 1);
+  REQUIRE(module->traps.size() == 1);
+  REQUIRE(module->procedures[0]->local);
+  REQUIRE(module->functions[0]->local);
+  REQUIRE(module->traps[0]->local);
   const auto* proc = module->procedures[0];
-  if (proc->statements.size() != 7 || !proc->backward ||
-      !proc->backward->statements.empty() || !proc->error || !proc->undo ||
-      proc->error->numbers.size() != 2 || proc->error->statements.size() != 2 ||
-      proc->undo->statements.size() != 1)
-    return fail("procedure body or empty/nonempty handlers lost", source);
+  REQUIRE(proc->statements.size() == 7);
+  REQUIRE(proc->backward);
+  CHECK(proc->backward->statements.empty());
+  REQUIRE(proc->error);
+  REQUIRE(proc->undo);
+  REQUIRE(proc->error->numbers.size() == 2);
+  REQUIRE(proc->error->statements.size() == 2);
+  REQUIRE(proc->undo->statements.size() == 1);
   const auto* connect = cursiv::ast_cast<ast::Connect>(proc->statements[0]);
   const auto* target =
       connect ? cursiv::ast_cast<ast::Reference>(connect->target) : nullptr;
   const auto* loop = cursiv::ast_cast<ast::For>(proc->statements[1]);
   const auto* step = loop ? cursiv::ast_cast<ast::Unary>(loop->step) : nullptr;
-  if (!target || target->name != "hp" || connect->trap != "handler" || !loop ||
-      loop->variable != "i" || !integer(loop->from, "3") ||
-      !integer(loop->to, "1") || !step || step->op != "-" ||
-      !integer(step->operand, "1") || loop->statements.size() != 2)
-    return fail("CONNECT or FOR range/step lost", source);
+  REQUIRE(target);
+  CHECK(target->name == "hp");
+  CHECK(connect->trap == "handler");
+  REQUIRE(loop);
+  CHECK(loop->variable == "i");
+  REQUIRE(integer(loop->from, "3"));
+  REQUIRE(integer(loop->to, "1"));
+  REQUIRE(step);
+  CHECK(step->op == "-");
+  REQUIRE(integer(step->operand, "1"));
+  REQUIRE(loop->statements.size() == 2);
   const auto* assignment =
       cursiv::ast_cast<ast::Assignment>(loop->statements[0]);
   const auto* element =
@@ -190,42 +191,52 @@ ENDMODULE)RAPID";
           ? cursiv::ast_cast<ast::Reference>(element->indexes[0])
           : nullptr;
   const auto* sum = assignment ? binary(assignment->value, "+") : nullptr;
-  if (!array || array->name != "a" || !index || index->name != "i" || !sum ||
-      !cursiv::ast_cast<ast::Index>(sum->left) || !integer(sum->right, "2"))
-    return fail("indexed assignment did not retain operands", source);
+  REQUIRE(array);
+  CHECK(array->name == "a");
+  REQUIRE(index);
+  REQUIRE(index->name == "i");
+  REQUIRE(sum);
+  REQUIRE(cursiv::ast_cast<ast::Index>(sum->left));
+  REQUIRE(integer(sum->right, "2"));
   const auto* test = cursiv::ast_cast<ast::Test>(loop->statements[1]);
-  if (!test || test->cases.size() != 2 || !test->hasDefault ||
-      test->cases[0]->values.size() != 2 ||
-      test->cases[1]->values.size() != 1 ||
-      test->cases[0]->statements.size() != 1 ||
-      test->cases[1]->statements.size() != 1 ||
-      test->defaultStatements.size() != 1 ||
-      !cursiv::ast_cast<ast::Continue>(test->cases[0]->statements[0]) ||
-      !cursiv::ast_cast<ast::Break>(test->cases[1]->statements[0]) ||
-      !cursiv::ast_cast<ast::Exit>(test->defaultStatements[0]))
-    return fail("TEST case labels/default/control-node categories lost",
-                source);
+  REQUIRE(test);
+  REQUIRE(test->cases.size() == 2);
+  REQUIRE(test->hasDefault);
+  REQUIRE(test->cases[0]->values.size() == 2);
+  REQUIRE(test->cases[1]->values.size() == 1);
+  REQUIRE(test->cases[0]->statements.size() == 1);
+  REQUIRE(test->cases[1]->statements.size() == 1);
+  REQUIRE(test->defaultStatements.size() == 1);
+  REQUIRE(cursiv::ast_cast<ast::Continue>(test->cases[0]->statements[0]));
+  REQUIRE(cursiv::ast_cast<ast::Break>(test->cases[1]->statements[0]));
+  REQUIRE(cursiv::ast_cast<ast::Exit>(test->defaultStatements[0]));
   const auto* defaultStep = cursiv::ast_cast<ast::For>(proc->statements[2]);
   const auto* emptyDefault = cursiv::ast_cast<ast::Test>(proc->statements[3]);
   const auto* noDefault = cursiv::ast_cast<ast::Test>(proc->statements[4]);
   const auto* label = cursiv::ast_cast<ast::Label>(proc->statements[5]);
   const auto* jump = cursiv::ast_cast<ast::Goto>(proc->statements[6]);
-  if (!defaultStep || defaultStep->variable != "j" || defaultStep->step ||
-      !defaultStep->statements.empty() || !emptyDefault ||
-      !emptyDefault->hasDefault || !emptyDefault->defaultStatements.empty() ||
-      !noDefault || noDefault->hasDefault || !label || label->name != "done" ||
-      !jump || jump->name != "done")
-    return fail("absent STEP/default vs empty default, labels or jump lost",
-                source);
+  REQUIRE(defaultStep);
+  CHECK(defaultStep->variable == "j");
+  REQUIRE(!defaultStep->step);
+  CHECK(defaultStep->statements.empty());
+  REQUIRE(emptyDefault);
+  REQUIRE(emptyDefault->hasDefault);
+  CHECK(emptyDefault->defaultStatements.empty());
+  REQUIRE(noDefault);
+  REQUIRE(!noDefault->hasDefault);
+  REQUIRE(label);
+  CHECK(label->name == "done");
+  REQUIRE(jump);
+  CHECK(jump->name == "done");
   const auto* errorIf = cursiv::ast_cast<ast::If>(proc->error->statements[0]);
-  if (!integer(proc->error->numbers[0], "56") || !errorIf ||
-      errorIf->branches.size() != 1 ||
-      errorIf->branches[0]->statements.size() != 1 ||
-      errorIf->elseStatements.size() != 1 ||
-      !cursiv::ast_cast<ast::Retry>(errorIf->branches[0]->statements[0]) ||
-      !cursiv::ast_cast<ast::TryNext>(errorIf->elseStatements[0]) ||
-      !cursiv::ast_cast<ast::Raise>(proc->error->statements[1]))
-    return fail("ERROR selector list and recovery instructions lost", source);
+  REQUIRE(integer(proc->error->numbers[0], "56"));
+  REQUIRE(errorIf);
+  REQUIRE(errorIf->branches.size() == 1);
+  REQUIRE(errorIf->branches[0]->statements.size() == 1);
+  REQUIRE(errorIf->elseStatements.size() == 1);
+  REQUIRE(cursiv::ast_cast<ast::Retry>(errorIf->branches[0]->statements[0]));
+  REQUIRE(cursiv::ast_cast<ast::TryNext>(errorIf->elseStatements[0]));
+  REQUIRE(cursiv::ast_cast<ast::Raise>(proc->error->statements[1]));
   const auto* fn = module->functions[0];
   const auto* ret = fn->statements.size() == 1
                         ? cursiv::ast_cast<ast::Return>(fn->statements[0])
@@ -235,26 +246,32 @@ ENDMODULE)RAPID";
       returned ? cursiv::ast_cast<ast::FunctionCall>(returned->left) : nullptr;
   const auto* component =
       returned ? cursiv::ast_cast<ast::Component>(returned->right) : nullptr;
-  if (!call || call->name != "sqrt" || call->arguments.size() != 1 ||
-      !component || component->name != "x" || fn->backward || !fn->error ||
-      !fn->error->numbers.empty() || !fn->undo || !fn->undo->statements.empty())
-    return fail("function call/component or function handler presence lost",
-                source);
+  REQUIRE(call);
+  CHECK(call->name == "sqrt");
+  REQUIRE(call->arguments.size() == 1);
+  REQUIRE(component);
+  CHECK(component->name == "x");
+  REQUIRE(!fn->backward);
+  REQUIRE(fn->error);
+  CHECK(fn->error->numbers.empty());
+  REQUIRE(fn->undo);
+  CHECK(fn->undo->statements.empty());
   const auto* trap = module->traps[0];
-  if (trap->name != "handler" || trap->parenthesized ||
-      !trap->parameters.empty() || trap->locals.size() != 1 ||
-      trap->statements.size() != 2 || trap->backward || !trap->error ||
-      trap->error->numbers.size() != 1 || !trap->undo ||
-      !trap->undo->statements.empty())
-    return fail("TRAP body or handler presence lost", source);
-  if (!cursiv::test::validationHelper(language, source).diagnostics.empty())
-    return fail("locally valid native control contexts diagnosed", source);
-  if (!cursiv::test::validationHelper(
-           language,
-           "MODULE M PROC p() RAISE 1; ERROR RETRY; ENDPROC ENDMODULE")
-           .diagnostics.empty())
-    return fail("explicit raise outside ERROR and retry inside ERROR are valid",
-                source);
+  CHECK(trap->name == "handler");
+  REQUIRE(!trap->parenthesized);
+  CHECK(trap->parameters.empty());
+  REQUIRE(trap->locals.size() == 1);
+  REQUIRE(trap->statements.size() == 2);
+  REQUIRE(!trap->backward);
+  REQUIRE(trap->error);
+  REQUIRE(trap->error->numbers.size() == 1);
+  REQUIRE(trap->undo);
+  CHECK(trap->undo->statements.empty());
+  CHECK(cursiv::test::validationHelper(language, source).diagnostics.empty());
+  CHECK(
+      cursiv::test::validationHelper(
+          language, "MODULE M PROC p() RAISE 1; ERROR RETRY; ENDPROC ENDMODULE")
+          .diagnostics.empty());
 
   {
     const std::string_view calls =
@@ -262,7 +279,7 @@ ENDMODULE)RAPID";
         "RETURN first; ENDFUNC PROC p(\\num supplied) "
         "a:=g(first:=1\\Opt?supplied); ENDPROC ENDMODULE";
     const auto parsed = language.parser->parse(calls, cursiv::kNoCancel);
-    if (!clean(parsed, calls)) return false;
+    clean(parsed);
     const auto* unit = cursiv::ast_cast<ast::Module>(parsed.value);
     const auto* p =
         unit && unit->procedures.size() == 1 ? unit->procedures[0] : nullptr;
@@ -283,12 +300,17 @@ ENDMODULE)RAPID";
     const auto* parameter =
         propagated ? cursiv::ast_cast<ast::Reference>(propagated->value)
                    : nullptr;
-    if (!named || named->name != "first" || named->isOptional ||
-        named->isConditional || !integer(named->value, "1") || !propagated ||
-        propagated->name != "Opt" || !propagated->isOptional ||
-        !propagated->isConditional || !parameter ||
-        parameter->name != "supplied")
-      return fail("named/conditional function arguments lost", calls);
+    REQUIRE(named);
+    CHECK(named->name == "first");
+    REQUIRE(!named->isOptional);
+    REQUIRE(!named->isConditional);
+    REQUIRE(integer(named->value, "1"));
+    REQUIRE(propagated);
+    CHECK(propagated->name == "Opt");
+    REQUIRE(propagated->isOptional);
+    REQUIRE(propagated->isConditional);
+    REQUIRE(parameter);
+    CHECK(parameter->name == "supplied");
   }
 
   for (const std::string_view body : {"FOR i 1 TO 2 DO ENDFOR",
@@ -324,9 +346,8 @@ ENDMODULE)RAPID";
     const std::string negative =
         "MODULE N PROC p() " + std::string(body) + " ENDPROC ENDMODULE";
     const auto parsed = language.parser->parse(negative, cursiv::kNoCancel);
-    if (parsed.accepted && !parsed.cst().recovered() &&
-        parsed.diagnostics.empty())
-      return fail("malformed native body parsed cleanly", negative);
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
   }
   for (const std::string_view negative :
        {"MODULE N TRAP h() ENDTRAP ENDMODULE",
@@ -334,9 +355,8 @@ ENDMODULE)RAPID";
         "MODULE N FUNC num f() BACKWARD ENDFUNC ENDMODULE",
         "MODULE N PROC p() TRAP h ENDTRAP ENDPROC ENDMODULE"}) {
     const auto parsed = language.parser->parse(negative, cursiv::kNoCancel);
-    if (parsed.accepted && !parsed.cst().recovered() &&
-        parsed.diagnostics.empty())
-      return fail("invalid routine family/body parsed cleanly", negative);
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
   }
   struct BadContext {
     const char* source;
@@ -356,17 +376,15 @@ ENDMODULE)RAPID";
         {"MODULE M FUNC num f() RETURN; ENDFUNC ENDMODULE",
          "abb.return-value"}}) {
     const auto parsed = language.parser->parse(test.source, cursiv::kNoCancel);
-    if (!clean(parsed, test.source)) return false;
+    clean(parsed);
     bool found = false;
     for (const auto& diagnostic :
          cursiv::test::validationHelper(language, std::string(test.source))
              .diagnostics)
       found |= diagnostic.code && diagnostic.code->isString() &&
                diagnostic.code->string() == test.code;
-    if (!found)
-      return fail("missing local control-context diagnostic", test.source);
+    CHECK(found);
   }
-  return true;
 }
 
 }  // namespace abb_tests

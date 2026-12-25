@@ -116,12 +116,13 @@ struct Rust : cursiv::GrammarSpec {
                  option(SUFFIX)> {};
   static constexpr auto FLOAT_EXPONENT =
       cr<"eE"> + option(cr<"+-">) + many(lit<"_">) + DEC_LITERAL;
-  // A trailing dot belongs to the float only before neither a name nor a dot.
+  // Digits with only a suffix are an INTEGER_LIT, `1f32` too. A trailing dot
+  // belongs to the float only before neither a name nor a dot.
   struct FLOAT_LIT
       : terminal<DEC_LITERAL + (lit<".", !(cr<"._"> | uc::XID_Start)> |
                                 (lit<"."> + DEC_LITERAL +
                                  option(FLOAT_EXPONENT) + option(SUFFIX)) |
-                                (FLOAT_EXPONENT + option(SUFFIX)) | SUFFIX)> {};
+                                (FLOAT_EXPONENT + option(SUFFIX)))> {};
 
   // Punctuation. Lt/Gt stay single-char, guarded against `=`: nested
   // generics close on two single `>`, so `<<`/`>>` are never their own
@@ -189,17 +190,16 @@ struct Rust : cursiv::GrammarSpec {
   };
   struct MacroTokenRule : rule<as<raw_macro_token>(MacroToken)> {};
   struct TokenTree;
-  struct DelimTokenTree
-      : rule<create<ast::TokenTree>(
-            (assign<&ast::TokenTree::open>(lit<"(">) +
-             many(append<&ast::TokenTree::children>(ref<TokenTree>)) +
-             lit<")">) |
-            (assign<&ast::TokenTree::open>(lit<"[">) +
-             many(append<&ast::TokenTree::children>(ref<TokenTree>)) +
-             lit<"]">) |
-            (assign<&ast::TokenTree::open>(lit<"{">) +
-             many(append<&ast::TokenTree::children>(ref<TokenTree>)) +
-             lit<"}">))> {};
+  static constexpr auto TokenTrees =
+      many(append<&ast::TokenTree::children>(ref<TokenTree>));
+  struct BraceTokenTree
+      : rule<assign<&ast::TokenTree::open>(lit<"{">) + TokenTrees + lit<"}">> {
+  };
+  struct GroupTokenTree
+      : rule<(assign<&ast::TokenTree::open>(lit<"(">) + TokenTrees + lit<")">) |
+             (assign<&ast::TokenTree::open>(lit<"[">) + TokenTrees +
+              lit<"]">)> {};
+  struct DelimTokenTree : rule<ref<BraceTokenTree> | ref<GroupTokenTree>> {};
   struct TokenTree : rule<create<ast::TokenTree>(assign<&ast::TokenTree::token>(
                               ref<MacroTokenRule>)) |
                           ref<DelimTokenTree>> {};
@@ -733,9 +733,9 @@ struct Rust : cursiv::GrammarSpec {
              | ref<ArrayExpr>                                       //
              | ref<TupleExpr>                                       //
              | ref<ExpressionWithBlock>                             //
-             | create<ast::MacroExpr>(
-                   assign<&ast::MacroExpr::path>(ref<SimplePath>) + lit<"!"> +
-                   assign<&ast::MacroExpr::tokens>(ref<DelimTokenTree>))  //
+             | (ref<SimplePath> + lit<"!"> +
+                nest<ast::MacroExpr, &ast::MacroExpr::path>(
+                    assign<&ast::MacroExpr::tokens>(ref<DelimTokenTree>)))  //
              | create<ast::ContinueExpr>(
                    kw<"continue"> + option(assign<&ast::ContinueExpr::label>(
                                         ref<LIFETIME_OR_LABEL>)))  //
@@ -749,42 +749,48 @@ struct Rust : cursiv::GrammarSpec {
                    option(assign<&ast::ReturnExpr::value>(ref<Expression>)))  //
              | ref<PathExpr>> {};
 
+  // A `(` right behind `.name` opens the arguments of a method call: only the
+  // other steps take a call behind them.
+  static constexpr auto CallSteps =
+      many(nest<ast::CallExpr, &ast::CallExpr::callee>(
+          lit<"("> +
+          option(
+              append<&ast::CallExpr::args>(ref<Expression>) +
+              many(lit<","> + append<&ast::CallExpr::args>(ref<Expression>)) +
+              option(lit<",">)) +
+          lit<")">));
   struct PostfixExpr
-      : rule<ref<PrimaryExpr> +
-             many(nest<ast::MethodCallExpr, &ast::MethodCallExpr::receiver>(
-                      ref<DOT> +
-                      assign<&ast::MethodCallExpr::method>(Identifier) +
-                      option(ref<PATHSEP> +
-                             assign<&ast::MethodCallExpr::genericArgs>(
-                                 ref<GenericArgs>)) +
-                      lit<"("> +
-                      option(
-                          append<&ast::MethodCallExpr::args>(ref<Expression>) +
-                          many(lit<","> + append<&ast::MethodCallExpr::args>(
-                                              ref<Expression>)) +
-                          option(lit<",">)) +
-                      lit<")">)  //
-                  | nest<ast::AwaitExpr, &ast::AwaitExpr::receiver>(
-                        ref<DOT> + kw<"await">)  //
-                  | nest<ast::TupleIndexExpr, &ast::TupleIndexExpr::receiver>(
-                        ref<DOT> + assign<&ast::TupleIndexExpr::index>(
-                                       ref<INTEGER_LIT>))  //
-                  |
-                  nest<ast::FieldExpr, &ast::FieldExpr::receiver>(
-                      ref<DOT> + assign<&ast::FieldExpr::field>(Identifier))  //
-                  | nest<ast::CallExpr, &ast::CallExpr::callee>(
-                        lit<"("> +
-                        option(append<&ast::CallExpr::args>(ref<Expression>) +
-                               many(lit<","> + append<&ast::CallExpr::args>(
-                                                   ref<Expression>)) +
-                               option(lit<",">)) +
-                        lit<")">)  //
-                  | nest<ast::IndexExpr, &ast::IndexExpr::receiver>(
-                        lit<"["> +
-                        assign<&ast::IndexExpr::index>(ref<Expression>) +
-                        lit<"]">)  //
-                  | nest<ast::TryExpr, &ast::TryExpr::receiver>(
-                        ref<QUESTIONMARK>))> {};
+      : rule<ref<PrimaryExpr> + CallSteps +
+             many(
+                 ((nest<ast::MethodCallExpr, &ast::MethodCallExpr::receiver>(
+                       ref<DOT> +
+                       assign<&ast::MethodCallExpr::method>(Identifier) +
+                       option(ref<PATHSEP> +
+                              assign<&ast::MethodCallExpr::genericArgs>(
+                                  ref<GenericArgs>)) +
+                       lit<"("> +
+                       option(
+                           append<&ast::MethodCallExpr::args>(ref<Expression>) +
+                           many(lit<","> + append<&ast::MethodCallExpr::args>(
+                                               ref<Expression>)) +
+                           option(lit<",">)) +
+                       lit<")">)  //
+                   | nest<ast::AwaitExpr, &ast::AwaitExpr::receiver>(
+                         ref<DOT> + kw<"await">)  //
+                   | nest<ast::TupleIndexExpr, &ast::TupleIndexExpr::receiver>(
+                         ref<DOT> + assign<&ast::TupleIndexExpr::index>(
+                                        ref<INTEGER_LIT>))  //
+                   | nest<ast::IndexExpr, &ast::IndexExpr::receiver>(
+                         lit<"["> +
+                         assign<&ast::IndexExpr::index>(ref<Expression>) +
+                         lit<"]">)  //
+                   | nest<ast::TryExpr, &ast::TryExpr::receiver>(
+                         ref<QUESTIONMARK>)) +
+                  CallSteps)  //
+                 |
+                 nest<ast::FieldExpr, &ast::FieldExpr::receiver>(
+                     ref<DOT> + assign<&ast::FieldExpr::field>(Identifier)))> {
+  };
 
   struct UnaryExpr
       : rule<create<ast::BorrowExpr>(
@@ -987,6 +993,8 @@ struct Rust : cursiv::GrammarSpec {
   static constexpr auto ItemAttrs =
       many(append<&ast::Item::attrs>(ref<OuterAttribute>));
 
+  // `self::A` is a path, not a receiver with a type.
+  static constexpr auto SelfColon = lit<":", !cr<":">>;
   struct SelfParam
       : rule<many(append<&ast::FnParam::attrs>(ref<OuterAttribute>)) +
              ((option(flag<&ast::FnParam::selfByRef>(ref<AND>) +
@@ -994,7 +1002,7 @@ struct Rust : cursiv::GrammarSpec {
                option(flag<&ast::FnParam::isMut>(kw<"mut">)) +
                flag<&ast::FnParam::isSelf>(kw<"self">))  //
               | (option(flag<&ast::FnParam::isMut>(kw<"mut">)) +
-                 flag<&ast::FnParam::isSelf>(kw<"self">) + lit<":"> +
+                 flag<&ast::FnParam::isSelf>(kw<"self">) + SelfColon +
                  assign<&ast::FnParam::selfType>(ref<Type>)))> {};
   struct FunctionParam
       : rule<many(append<&ast::FnParam::attrs>(ref<OuterAttribute>)) +
@@ -1003,6 +1011,16 @@ struct Rust : cursiv::GrammarSpec {
                 flag<&ast::FnParam::variadic>(ref<DOTDOTDOT>)))  //
               | flag<&ast::FnParam::variadic>(ref<DOTDOTDOT>)    //
               | assign<&ast::FnParam::type>(ref<Type>))> {};
+  // `self`, `&self`, `&'a mut self`, `self: T`, ... is the receiver, never a
+  // parameter with a type or a pattern.
+  static constexpr auto Receiver =
+      (option(ref<AND> + option(Lifetime)) + option(kw<"mut">) + kw<"self"> +
+       (lit<","> | lit<")">)) |
+      (kw<"self"> + SelfColon + !ref<DOTDOTDOT>);
+  static constexpr auto FunctionParams =
+      append<&ast::Function::params>(ref<FunctionParam>) +
+      many(lit<","> + append<&ast::Function::params>(ref<FunctionParam>)) +
+      option(lit<",">);
   struct Function
       : rule<create<ast::Function>(
             ItemAttrs + option(assign<&ast::Function::vis>(ref<Visibility>)) +
@@ -1015,13 +1033,8 @@ struct Rust : cursiv::GrammarSpec {
             option(assign<&ast::Function::generics>(ref<GenericParams>)) +
             lit<"("> +
             option((append<&ast::Function::params>(ref<SelfParam>) +
-                    option(lit<",">))  //
-                   | (option(append<&ast::Function::params>(ref<SelfParam>) +
-                             lit<",">) +
-                      append<&ast::Function::params>(ref<FunctionParam>) +
-                      many(lit<","> +
-                           append<&ast::Function::params>(ref<FunctionParam>)) +
-                      option(lit<",">))) +
+                    option(lit<","> + option(FunctionParams)))  //
+                   | (!(Receiver) + FunctionParams)) +
             lit<")"> +
             option(ref<RARROW> +
                    assign<&ast::Function::returnType>(ref<Type>)) +
@@ -1139,12 +1152,23 @@ struct Rust : cursiv::GrammarSpec {
 
   template <auto Member>
   static constexpr auto MacroItemTokens =
-      (&lit<"{"> + assign<Member>(ref<DelimTokenTree>) + option(lit<";">)) |
-      (!lit<"{"> + assign<Member>(ref<DelimTokenTree>) + lit<";">);
+      (assign<Member>(ref<BraceTokenTree>) + option(lit<";">)) |
+      (assign<Member>(ref<GroupTokenTree>) + lit<";">);
+  // Without attributes it starts as a MacroExpr does: what follows its tokens
+  // tells the two apart. A `m!{}` that ends a block is an item.
   struct MacroItem
-      : rule<create<ast::MacroStmt>(
-            ItemAttrs + assign<&ast::MacroStmt::path>(ref<SimplePath>) +
-            lit<"!"> + MacroItemTokens<&ast::MacroStmt::tokens>)> {};
+      : rule<(ref<SimplePath> + lit<"!"> +
+              nest<ast::MacroStmt, &ast::MacroStmt::path>(
+                  assign<&ast::MacroStmt::tokens>(ref<BraceTokenTree>) +
+                  option(lit<";">))) |
+             (ref<SimplePath> + lit<"!"> +
+              nest<ast::MacroStmt, &ast::MacroStmt::path>(
+                  assign<&ast::MacroStmt::tokens>(ref<GroupTokenTree>) +
+                  lit<";">)) |
+             create<ast::MacroStmt>(
+                 some(append<&ast::Item::attrs>(ref<OuterAttribute>)) +
+                 assign<&ast::MacroStmt::path>(ref<SimplePath>) + lit<"!"> +
+                 MacroItemTokens<&ast::MacroStmt::tokens>)> {};
 
   static constexpr auto AssociatedItem =
       ref<TypeAlias> | ref<ConstItem> | ref<Function> | ref<MacroItem>;

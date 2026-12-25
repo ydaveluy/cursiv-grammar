@@ -4,8 +4,7 @@
 cursiv_generate_language(ID codeql
     GRAMMAR    codeql/CodeqlGrammar.hpp
     NAMESPACE  codeql::Codeql
-    EXTENSIONS .ql .qll
-    OUT        codeql/generated)
+    EXTENSIONS .ql .qll)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

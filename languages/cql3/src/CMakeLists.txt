@@ -4,8 +4,7 @@
 cursiv_generate_language(ID cql3
     GRAMMAR    cql3/Cql3Grammar.hpp
     NAMESPACE  cql3::Cql3
-    EXTENSIONS .cql3
-    OUT        cql3/generated)
+    EXTENSIONS .cql3)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

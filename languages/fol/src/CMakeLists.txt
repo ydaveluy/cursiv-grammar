@@ -4,8 +4,7 @@
 cursiv_generate_language(ID fol
     GRAMMAR    fol/FolGrammar.hpp
     NAMESPACE  fol::Fol
-    EXTENSIONS .fol
-    OUT        fol/generated)
+    EXTENSIONS .fol)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

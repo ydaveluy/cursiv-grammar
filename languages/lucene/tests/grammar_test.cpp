@@ -1,11 +1,9 @@
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <memory>
 #include <string>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -14,39 +12,12 @@
 #include "lucene/Value.hpp"
 #include "lucene/generated/Lucene/Module.hpp"
 namespace a = lucene::ast;
+namespace {}
+
 namespace {
-void diagnose(const char* label, const cursiv::ParseResult& result) {
-  std::fprintf(
-      stderr,
-      "lucene probe [%s]: accepted=%d recovered=%d diagnostics=%zu nodes=%zu\n",
-      label, result.accepted, result.cst().recovered(),
-      result.diagnostics.size(), result.nodes().size());
-  for (const auto& diagnostic : result.diagnostics)
-    std::fprintf(stderr, "lucene diagnostic: kind=%u element=%u bytes=%u..%u\n",
-                 static_cast<unsigned>(diagnostic.kind),
-                 static_cast<unsigned>(diagnostic.element),
-                 static_cast<unsigned>(diagnostic.begin),
-                 static_cast<unsigned>(diagnostic.end));
-  for (const auto* node : result.nodes()) {
-    if (const auto* word = cursiv::ast_cast<a::WordTerm>(node))
-      std::fprintf(stderr, "lucene WordTerm raw=[%.*s]\n",
-                   static_cast<int>(word->raw.size()),
-                   word->raw.empty() ? "" : word->raw.data());
-    if (const auto* quoted = cursiv::ast_cast<a::QuotedTerm>(node))
-      std::fprintf(stderr, "lucene QuotedTerm raw=[%.*s]\n",
-                   static_cast<int>(quoted->raw.size()),
-                   quoted->raw.empty() ? "" : quoted->raw.data());
-    if (const auto* clause = cursiv::ast_cast<a::Clause>(node))
-      std::fprintf(stderr,
-                   "lucene Clause conjunction=%u modifier=%u field=[%.*s]\n",
-                   static_cast<unsigned>(clause->conjunction),
-                   static_cast<unsigned>(clause->modifier),
-                   static_cast<int>(clause->field.size()),
-                   clause->field.empty() ? "" : clause->field.data());
-  }
-}
-}  // namespace
-int main() {
+
+// namespace
+void the_examples_parse() {
   const auto language = cursiv::createLanguage<lucene::LuceneCoreServices,
                                                lucene::LuceneSharedCoreServices,
                                                lucene::install_core_module>();
@@ -63,14 +34,11 @@ int main() {
   for (const auto& file :
        std::filesystem::directory_iterator(CURSIV_EXAMPLE_DIR)) {
     if (file.path().extension() != ".lucene") continue;
-    std::ifstream input(file.path(), std::ios::binary);
-    const std::string text((std::istreambuf_iterator<char>(input)), {});
-    const auto parsed = parser->parse(text, cursiv::kNoCancel);
-    if (!parsed.accepted || parsed.cst().recovered() ||
-        !parsed.diagnostics.empty())
-      diagnose(file.path().string().c_str(), parsed);
-    CHECK(parsed.accepted && !parsed.cst().recovered() &&
-          parsed.diagnostics.empty());
+
+    const std::string text = cursiv::test::readFile(file.path().string());
+    const auto parsed = cursiv::test::expectCleanParse(
+        *parser, text, file.path().filename().string());
+
     CHECK(cursiv::ast_cast<a::Query>(parsed.value));
   }
   const auto implicit =
@@ -87,9 +55,6 @@ int main() {
   const auto* cq = cursiv::ast_cast<a::Query>(conjunction.value);
   CHECK(cq && cq->clauses.size() == 3);
   if (cq && cq->clauses.size() == 3) {
-    if (cq->clauses[1]->conjunction != a::Conjunction::logical_or ||
-        cq->clauses[2]->conjunction != a::Conjunction::logical_and)
-      diagnose("a OR b AND c", conjunction);
     CHECK(cq->clauses[0]->conjunction == a::Conjunction::none);
     CHECK(cq->clauses[1]->conjunction == a::Conjunction::logical_or);
     CHECK(cq->clauses[2]->conjunction == a::Conjunction::logical_and);
@@ -133,24 +98,22 @@ int main() {
                         ? cursiv::ast_cast<a::Term>(q->clauses[0]->value)
                         : nullptr;
     const auto* word = t ? cursiv::ast_cast<a::WordTerm>(t->primary) : nullptr;
-    if (!word || word->raw != text) diagnose(text, result);
+
     CHECK(word && word->raw == text);
   }
   for (const auto op : {"=", "<", "<=", ">", ">="}) {
     const std::string source = std::string("age") + op + "18";
-    const auto result = parser->parse(source, cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(*parser, source);
     const auto* q = cursiv::ast_cast<a::Query>(result.value);
-    CHECK(result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty());
+
     CHECK(q && q->clauses.size() == 1);
     if (q && q->clauses.size() == 1)
       CHECK(q->clauses[0]->field == "age" &&
             q->clauses[0]->fieldOperator == op && q->clauses[0]->value);
   }
   {
-    const auto result =
-        parser->parse("title:fn:maxwidth(5 fn:atLeast(2 quick brown fox))",
-                      cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *parser, "title:fn:maxwidth(5 fn:atLeast(2 quick brown fox))");
     const auto* q = cursiv::ast_cast<a::Query>(result.value);
     const auto* outer =
         q && q->clauses.size() == 1
@@ -164,37 +127,33 @@ int main() {
         outer && outer->arguments.size() == 2
             ? cursiv::ast_cast<a::IntervalExpr>(outer->arguments[1])
             : nullptr;
-    CHECK(result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty());
+
     CHECK(q && q->clauses[0]->field == "title" && outer &&
           outer->function == "maxwidth" && number && number->raw == "5" &&
           inner && inner->function == "atLeast" &&
           inner->arguments.size() == 4);
   }
   {
-    const auto result = parser->parse("(a b c)@2", cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(*parser, "(a b c)@2");
     const auto* q = cursiv::ast_cast<a::Query>(result.value);
     const auto* group =
         q && q->clauses.size() == 1
             ? cursiv::ast_cast<a::GroupingExpr>(q->clauses[0]->value)
             : nullptr;
-    CHECK(result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty());
+
     CHECK(group && group->minimumShouldMatch == "2");
   }
   {
-    const auto result = parser->parse("foo~bar", cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(*parser, "foo~bar");
     const auto* q = cursiv::ast_cast<a::Query>(result.value);
-    CHECK(result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty());
+
     CHECK(q && q->clauses.size() == 2);
-    const auto spaced = parser->parse("foo ~ 2 ^ 3", cursiv::kNoCancel);
+    const auto spaced = cursiv::test::expectCleanParse(*parser, "foo ~ 2 ^ 3");
     const auto* sq = cursiv::ast_cast<a::Query>(spaced.value);
     const auto* term = sq && sq->clauses.size() == 1
                            ? cursiv::ast_cast<a::Term>(sq->clauses[0]->value)
                            : nullptr;
-    CHECK(spaced.accepted && !spaced.cst().recovered() &&
-          spaced.diagnostics.empty());
+
     CHECK(term && term->suffixes.size() == 2 &&
           term->suffixes[0]->raw == "~2" && term->suffixes[1]->raw == "^3");
   }
@@ -242,5 +201,12 @@ int main() {
         cursiv::test::validationHelper(language.language, source);
     CHECK(!validated.diagnostics.empty());
   }
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
   return cursiv::test::report("lucene_grammar_test");
 }

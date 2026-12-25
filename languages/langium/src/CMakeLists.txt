@@ -4,8 +4,7 @@
 cursiv_generate_language(ID langium
     GRAMMAR    langium/LangiumGrammar.hpp
     NAMESPACE  langium::Langium
-    EXTENSIONS .langium
-    OUT        langium/generated)
+    EXTENSIONS .langium)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

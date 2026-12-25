@@ -1,10 +1,10 @@
 #pragma once
 #include <algorithm>
-#include <cstdio>
 #include <string_view>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "pddl/CoreServices.hpp"
@@ -96,87 +96,77 @@ inline const Case cases[] = {
      false,
      {}},
 };
-inline bool run(const pddl::PddlCoreServices& services) {
-  unsigned failures = 0;
-  auto check = [&](bool ok, const char* name, const char* what) {
-    if (!ok) {
-      std::fprintf(stderr, "pddl preferences %s: %s\n", name, what);
-      ++failures;
-    }
-  };
+inline void run(const pddl::PddlCoreServices& services) {
   for (const auto& test : cases) {
     const auto parsed = services.parser->parse(test.source, cursiv::kNoCancel);
     const bool clean = parsed.accepted && !parsed.cst().recovered() &&
                        parsed.diagnostics.empty() && parsed.value;
-    check(clean == test.valid, test.name, "author pre-GD context verdict");
+    CHECK(clean == test.valid);
     if (!clean || !test.valid) continue;
-    check(parsed.cst().text() == test.source, test.name,
-          "source retained exactly");
+    CHECK(parsed.cst().text() == test.source);
     std::vector<std::string_view> names;
-    for (const auto* node : parsed.nodes())
+    for (const auto* node : parsed.nodes()) {
       if (const auto* goal = cursiv::ast_cast<pddl::ast::GoalFormula>(node)) {
         if (goal->isPreference) {
           names.push_back(goal->preferenceName);
-          check(goal->preferenceBody && goal->preferenceBody->parent == goal &&
-                    !goal->atom && goal->operands.empty() && !goal->quantBody,
-                test.name, "preference keeps its own GD role and name");
-          if (std::string_view(test.name) == "empty-preference-body")
-            check(goal->preferenceBody && !goal->preferenceBody->atom &&
-                      goal->preferenceBody->operands.empty() &&
-                      !goal->preferenceBody->isOr &&
-                      !goal->preferenceBody->isPreference,
-                  test.name, "empty and is a real ordinary GD node");
+          CHECK(goal->preferenceBody && goal->preferenceBody->parent == goal &&
+                !goal->atom && goal->operands.empty() && !goal->quantBody);
+          if (std::string_view(test.name) == "empty-preference-body") {
+            CHECK(goal->preferenceBody && !goal->preferenceBody->atom &&
+                  goal->preferenceBody->operands.empty() &&
+                  !goal->preferenceBody->isOr &&
+                  !goal->preferenceBody->isPreference);
+          }
         } else {
-          check(goal->preferenceName.empty() && !goal->preferenceBody,
-                test.name, "ordinary goals do not acquire preference fields");
+          CHECK(goal->preferenceName.empty() && !goal->preferenceBody);
         }
       }
+    }
     auto expected = test.names;
     std::sort(names.begin(), names.end());
     std::sort(expected.begin(), expected.end());
-    check(names == expected, test.name,
-          "all named and unnamed preferences retained");
-    if (std::string_view(test.name) == "and-plain-preferences")
-      for (const auto* node : parsed.nodes())
-        if (const auto* action = cursiv::ast_cast<pddl::ast::ActionDef>(node))
-          check(action->hasPrecondition && action->precondition &&
-                    action->precondition->operands.size() == 3 &&
-                    action->precondition->operands[0]->atom &&
-                    action->precondition->operands[1]->isPreference &&
-                    action->precondition->operands[1]->preferenceName == "a" &&
-                    action->precondition->operands[2]->isPreference &&
-                    action->precondition->operands[2]->preferenceName.empty(),
-                test.name,
-                "plain and preference children preserve source order");
-    if (std::string_view(test.name) == "forall-preference")
-      for (const auto* node : parsed.nodes())
-        if (const auto* action = cursiv::ast_cast<pddl::ast::ActionDef>(node))
-          check(action->precondition && action->precondition->isForall &&
-                    action->precondition->parameters &&
-                    action->precondition->quantBody &&
-                    action->precondition->quantBody->isPreference,
-                test.name, "forall flag, binder and preference child retained");
+    CHECK(names == expected);
+    if (std::string_view(test.name) == "and-plain-preferences") {
+      for (const auto* node : parsed.nodes()) {
+        if (const auto* action = cursiv::ast_cast<pddl::ast::ActionDef>(node)) {
+          CHECK(action->hasPrecondition && action->precondition &&
+                action->precondition->operands.size() == 3 &&
+                action->precondition->operands[0]->atom &&
+                action->precondition->operands[1]->isPreference &&
+                action->precondition->operands[1]->preferenceName == "a" &&
+                action->precondition->operands[2]->isPreference &&
+                action->precondition->operands[2]->preferenceName.empty());
+        }
+      }
+    }
+    if (std::string_view(test.name) == "forall-preference") {
+      for (const auto* node : parsed.nodes()) {
+        if (const auto* action = cursiv::ast_cast<pddl::ast::ActionDef>(node)) {
+          CHECK(action->precondition && action->precondition->isForall &&
+                action->precondition->parameters &&
+                action->precondition->quantBody &&
+                action->precondition->quantBody->isPreference);
+        }
+      }
+    }
     std::unordered_set<const cursiv::AstNode*> seen;
     std::vector<const cursiv::AstNode*> work = {parsed.value};
     while (!work.empty()) {
       const auto* node = work.back();
       work.pop_back();
       if (!seen.insert(node).second) {
-        check(false, test.name, "unique owner");
+        CHECK(!"unique owner");
         continue;
       }
       services.astReflection->visitProperties(*node, [&](auto, auto,
                                                          const auto& child) {
-        check(child.parent == node && node->cstNodeId < parsed.cst().size() &&
-                  child.cstNodeId < parsed.cst().size() &&
-                  parsed.cst().contains(node->cstNodeId, child.cstNodeId),
-              test.name, "all immediate parents and CST spans");
+        CHECK(child.parent == node && node->cstNodeId < parsed.cst().size() &&
+              child.cstNodeId < parsed.cst().size() &&
+              parsed.cst().contains(node->cstNodeId, child.cstNodeId));
         work.push_back(&child);
       });
     }
-    check(seen.size() == parsed.nodes().size() && !parsed.value->parent,
-          test.name, "complete tree reachability");
+    CHECK(seen.size() == parsed.nodes().size() && !parsed.value->parent);
   }
-  return !failures;
 }
 }  // namespace pddl_preference_cases

@@ -1,7 +1,7 @@
-#include <cstdio>
 #include <unordered_set>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
@@ -10,7 +10,9 @@
 #include "wkt/CoreServices.hpp"
 #include "wkt/generated/Wkt/Module.hpp"
 
-int main() {
+namespace {
+
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<wkt::WktCoreServices, wkt::WktSharedCoreServices,
                              wkt::install_core_module>();
@@ -59,17 +61,16 @@ int main() {
     if (positive) {
       CHECK(markers == c.markers);
       CHECK(validation.diagnostics.empty() && dimensions.issues().empty());
-      const auto projected = wkt_test::geometry(*doc->geometries[0], dimensions)
-                                 .toJsonString({.pretty = false});
-      if (projected != c.expected)
-        std::fprintf(stderr, "WKT native AST mismatch: %s\n", c.name);
-      CHECK(projected == c.expected);
+      const auto expected = cursiv::JsonValue::parse(c.expected);
+      const auto projected =
+          wkt_test::geometry(*doc->geometries[0], dimensions);
+
+      CHECK(projected == expected);
       const auto* second = other.valueAs<wkt::ast::Document>();
       CHECK(second && second->geometries.size() == 1);
       if (second && second->geometries.size() == 1)
-        CHECK(
-            wkt_test::geometry(*second->geometries[0], wkt::Dimensions(*second))
-                .toJsonString({.pretty = false}) == c.expected);
+        CHECK(wkt_test::geometry(*second->geometries[0],
+                                 wkt::Dimensions(*second)) == expected);
     } else if (c.markerError) {
       CHECK(markers == c.markers);
       CHECK(validation.diagnostics.size() == 1 &&
@@ -86,11 +87,16 @@ int main() {
   }
   const std::string extension =
       "GEOMETRYCOLLECTION Z(TIN(((0 0 1,1 0 1,0 1 1,0 0 1))))";
-  const auto retained =
-      language.language.parser->parse(extension, cursiv::kNoCancel);
-  CHECK(retained.accepted && !retained.cst().recovered() &&
-        retained.diagnostics.empty());
+  cursiv::test::expectCleanParse(*language.language.parser, extension);
+
   CHECK(cursiv::test::validationHelper(language.language, extension)
             .diagnostics.empty());
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
   return cursiv::test::report("wkt_local_dimensions_test");
 }

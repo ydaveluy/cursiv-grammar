@@ -1,11 +1,12 @@
 #pragma once
 #include <cstdint>
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 #include <variant>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
@@ -13,15 +14,9 @@
 #include "tinymud/ast.hpp"
 namespace tinymud_native_followup {
 template <class Language>
-bool run(const Language& language) {
+void run(const Language& language) {
   namespace a = tinymud::ast;
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "tinymud native: %s\n", message);
-      ok = false;
-    }
-  };
+
   constexpr std::string_view source = R"mud(
 @DESC #42=9   lives! {a}; b=c?
 @desc me=
@@ -44,14 +39,9 @@ QUIT
       cursiv::test::validationHelper(language.language, std::string(source));
   const auto& r = v.document->parseResult;
   const auto* root = r.template valueAs<a::Session>();
-  check(r.accepted && !r.cst().recovered() && r.diagnostics.empty() &&
-            v.diagnostics.empty() && root && root->lines.size() == 16,
-        "native punctuation/refs/flags/defaults and blank lines parse and "
-        "validate clean");
-  if (!r.diagnostics.empty())
-    for (const auto& d : r.diagnostics)
-      std::fprintf(stderr, "tinymud kind=%u element=%u bytes=%u..%u\n",
-                   unsigned(d.kind), unsigned(d.element), d.begin, d.end);
+  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty() &&
+        v.diagnostics.empty() && root && root->lines.size() == 16);
+
   bool description = false, clearing = false, lock = false, force = false,
        reference = false, open = false;
   bool player = false, stats = false, look = false, kill = false, page = false,
@@ -67,9 +57,10 @@ QUIT
       lock |= p->key == "(me|#7)&!#8";
     if (const auto* p = cursiv::ast_cast<a::SetCommand>(node))
       flags += p->negate && (p->flagName == "dark" || p->flagName == "d");
-    if (const auto* p = cursiv::ast_cast<a::ForceCommand>(node))
+    if (const auto* p = cursiv::ast_cast<a::ForceCommand>(node)) {
       if (const auto* action = cursiv::ast_cast<a::SayAction>(p->command))
         force |= action->message == "Hi, #42! x=y;" && action->parent == p;
+    }
     if (const auto* p = cursiv::ast_cast<a::LinkCommand>(node))
       if (const auto* target = std::get_if<std::int64_t>(&p->target))
         reference |= *target == 123;
@@ -90,14 +81,12 @@ QUIT
     if (const auto* p = cursiv::ast_cast<a::NewPasswordCommand>(node))
       password |= p->password.empty();
   }
-  check(description && clearing && lock && flags == 2 && force && reference &&
-            open && player && stats && look && kill && page && password,
-        "native values, normalized text, variants and forced-action ownership "
-        "retained");
+  CHECK(description && clearing && lock && flags == 2 && force && reference &&
+        open && player && stats && look && kill && page && password);
   if (root && !r.cst().recovered()) {
     std::unordered_set<const cursiv::AstNode*> seen;
     bool owned = true;
-    auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         owned = false;
         return;
@@ -110,12 +99,11 @@ QUIT
           });
     };
     walk(walk, *root);
-    check(owned && seen.size() == r.nodes().size() && r.cst().text() == source,
-          "complete AST ownership and unchanged source CST");
+    CHECK(owned && seen.size() == r.nodes().size() && r.cst().text() == source);
   }
-  const auto renamed = language.language.parser->parse(
-      "@name me=Bob secret\n@open w;west=#44\n@toad Bob=Little frog\n",
-      cursiv::kNoCancel);
+  const auto renamed = cursiv::test::expectCleanParse(
+      *language.language.parser,
+      "@name me=Bob secret\n@open w;west=#44\n@toad Bob=Little frog\n");
   bool rhs = false, number = false, toad = false;
   for (const auto* n : renamed.nodes()) {
     if (const auto* p = cursiv::ast_cast<a::NameCommand>(n))
@@ -125,10 +113,7 @@ QUIT
     if (const auto* p = cursiv::ast_cast<a::ToadCommand>(n))
       toad |= p->name == "Little frog";
   }
-  check(renamed.accepted && !renamed.cst().recovered() &&
-            renamed.diagnostics.empty() && rhs && number && toad,
-        "runtime-dependent rename RHS, numeric exit destination and toad name "
-        "preserved");
+  CHECK(rhs && number && toad);
   struct Invalid {
     const char* source;
     const char* code;
@@ -143,17 +128,14 @@ QUIT
         cursiv::test::validationHelper(language.language, c.source);
     bool code = false;
     for (const auto& d : invalid.diagnostics) code |= d.code == c.code;
-    check(invalid.document->parseResult.accepted &&
-              !invalid.document->parseResult.cst().recovered() && code,
-          c.code);
+    CHECK(invalid.document->parseResult.accepted &&
+          !invalid.document->parseResult.cst().recovered() && code);
   }
   for (const auto bad : {"@desc#42=x\n", "look#42\n",
                          "@link n=#9223372036854775808\n", "say incomplete"}) {
     const auto result = language.language.parser->parse(bad, cursiv::kNoCancel);
-    check(!result.accepted || result.cst().recovered() ||
-              !result.diagnostics.empty(),
-          bad);
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
-  return ok;
 }
 }  // namespace tinymud_native_followup

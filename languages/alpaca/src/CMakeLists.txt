@@ -4,8 +4,7 @@
 cursiv_generate_language(ID alpaca
     GRAMMAR    alpaca/AlpacaGrammar.hpp
     NAMESPACE  alpaca::Alpaca
-    EXTENSIONS .alp
-    OUT        alpaca/generated)
+    EXTENSIONS .alp)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

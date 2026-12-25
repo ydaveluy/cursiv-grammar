@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cstdio>
 #include <initializer_list>
 #include <string>
 #include <string_view>
@@ -8,6 +7,8 @@
 #include <utility>
 
 #include "asn/ast.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
@@ -15,45 +16,23 @@
 namespace asn_tests {
 namespace ast = asn::ast;
 
-inline bool failed(std::string_view reason, std::string_view source) {
-  std::fprintf(stderr, "asn tags/REAL: %.*s\nsource: %.*s\n",
-               static_cast<int>(reason.size()), reason.data(),
-               static_cast<int>(source.size()), source.data());
-  return false;
-}
-
-inline bool clean(const cursiv::ParseResult& parsed, std::string_view source) {
-  if (parsed.accepted && !parsed.cst().recovered() &&
-      parsed.diagnostics.empty())
-    return true;
-  std::fprintf(stderr, "accepted=%d recovered=%d diagnostics=%zu\n",
-               parsed.accepted, parsed.cst().recovered(),
-               parsed.diagnostics.size());
-  for (const auto& diagnostic : parsed.diagnostics)
-    std::fprintf(stderr, "kind=%d begin=%u end=%u\n",
-                 static_cast<int>(diagnostic.kind), diagnostic.begin,
-                 diagnostic.end);
-  return failed("source did not parse clean", source);
-}
-
-inline bool parents(const auto& language, const cursiv::ParseResult& parsed) {
-  if (!parsed.value || parsed.value->parent) return false;
-  bool valid = true;
+inline void parents(const auto& language, const cursiv::ParseResult& parsed) {
+  REQUIRE(parsed.value);
+  REQUIRE(!parsed.value->parent);
   std::unordered_set<const cursiv::AstNode*> seen;
-  const auto visit = [&](auto&& self, const cursiv::AstNode& node) -> void {
-    if (!seen.insert(&node).second) {
-      valid = false;
-      return;
-    }
+  const auto visit = [&](auto&& self, const cursiv::AstNode& node) {
+    const bool unseen = seen.insert(&node).second;
+    CHECK(unseen);
+    if (!unseen) return;
     language.astReflection->visitProperties(
         node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-          valid &= child.parent == &node &&
-                   parsed.cst().contains(node.cstNodeId, child.cstNodeId);
+          CHECK(child.parent == &node);
+          CHECK(parsed.cst().contains(node.cstNodeId, child.cstNodeId));
           self(self, child);
         });
   };
   visit(visit, *parsed.value);
-  return valid && seen.size() == parsed.nodes().size();
+  CHECK(seen.size() == parsed.nodes().size());
 }
 
 inline const ast::Decl* find(const ast::Module& module, std::string_view name) {
@@ -80,7 +59,7 @@ inline bool integer(const ast::Value* value, std::string_view text) {
   return number && number->text == text;
 }
 
-inline bool tagsAndReal(const auto& language) {
+inline void tagsAndReal(const auto& language) {
   const std::string source = R"asn(
 Other DEFINITIONS ::= BEGIN
 tagNumber INTEGER ::= 7
@@ -112,17 +91,16 @@ ordinary SEQUENCE { mantissa INTEGER, base INTEGER, exponent INTEGER } ::=
   { mantissa 1, base 3, exponent 0 }
 END
 )asn";
-  const auto parsed = language.parser->parse(source, cursiv::kNoCancel);
-  if (!clean(parsed, source) || !parents(language, parsed))
-    return failed("complete ownership of typed values and tags", source);
+  const auto parsed =
+      cursiv::test::expectCleanParse(*language.parser, source, source);
+  parents(language, parsed);
   const auto* modules = cursiv::ast_cast<ast::Modules>(parsed.value);
-  if (!modules || modules->modules.size() != 2)
-    return failed("two modules", source);
+  REQUIRE(modules);
+  REQUIRE(modules->modules.size() == 2);
   const auto& module = *modules->modules[1];
-  if (module.tagDefault != ast::TagMode::automatic_ ||
-      module.assignments.size() != 16 ||
-      modules->modules[0]->assignments.size() != 4)
-    return failed("module default/assignments", source);
+  CHECK(module.tagDefault == ast::TagMode::automatic_);
+  REQUIRE(module.assignments.size() == 16);
+  REQUIRE(modules->modules[0]->assignments.size() == 4);
   const auto* a = cursiv::ast_cast<ast::TaggedType>(type(module, "A"));
   const auto* aInner =
       a ? cursiv::ast_cast<ast::IntegerType>(a->inner) : nullptr;
@@ -131,18 +109,28 @@ END
   const auto* cNumber =
       c ? cursiv::ast_cast<ast::NameValue>(c->number) : nullptr;
   const auto* inner = c ? cursiv::ast_cast<ast::TaggedType>(c->inner) : nullptr;
-  if (!a || a->tagClass != ast::TagClass::contextSpecific ||
-      a->mode != ast::TagMode::none_ || a->explicitEncodingReference ||
-      !integer(a->number, "0") || !aInner || aInner->constraints.size() != 1 ||
-      !b || b->tagClass != ast::TagClass::application ||
-      b->mode != ast::TagMode::implicit_ || !integer(b->number, "3") ||
-      !cursiv::ast_cast<ast::OctetStringType>(b->inner) || !c ||
-      c->tagClass != ast::TagClass::private_ ||
-      c->mode != ast::TagMode::explicit_ || !cNumber ||
-      cNumber->name != "tag" || !cNumber->moduleRef.empty() || !inner ||
-      !inner->explicitEncodingReference || !integer(inner->number, "8") ||
-      !cursiv::ast_cast<ast::BooleanType>(inner->inner))
-    return failed("tag class/number/written mode/nesting/constraints", source);
+  REQUIRE(a);
+  CHECK(a->tagClass == ast::TagClass::contextSpecific);
+  CHECK(a->mode == ast::TagMode::none_);
+  REQUIRE(!a->explicitEncodingReference);
+  REQUIRE(integer(a->number, "0"));
+  REQUIRE(aInner);
+  REQUIRE(aInner->constraints.size() == 1);
+  REQUIRE(b);
+  CHECK(b->tagClass == ast::TagClass::application);
+  CHECK(b->mode == ast::TagMode::implicit_);
+  REQUIRE(integer(b->number, "3"));
+  REQUIRE(cursiv::ast_cast<ast::OctetStringType>(b->inner));
+  REQUIRE(c);
+  CHECK(c->tagClass == ast::TagClass::private_);
+  CHECK(c->mode == ast::TagMode::explicit_);
+  REQUIRE(cNumber);
+  CHECK(cNumber->name == "tag");
+  CHECK(cNumber->moduleRef.empty());
+  REQUIRE(inner);
+  REQUIRE(inner->explicitEncodingReference);
+  REQUIRE(integer(inner->number, "8"));
+  REQUIRE(cursiv::ast_cast<ast::BooleanType>(inner->inner));
   const auto* r = cursiv::ast_cast<ast::CompositeRealValue>(value(module, "r"));
   const auto* binary =
       cursiv::ast_cast<ast::CompositeRealValue>(value(module, "binary"));
@@ -165,17 +153,25 @@ END
   const auto* externalExponent =
       externalValue ? cursiv::ast_cast<ast::NameValue>(externalValue->exponent)
                     : nullptr;
-  if (!r || !integer(r->mantissa, "-25") || !integer(r->base, "10") ||
-      !integer(r->exponent, "-1") || !binary || !integer(binary->base, "2") ||
-      !integer(binary->exponent, "-1074") || !externalTag ||
-      externalTag->moduleRef != "Other" || externalTag->name != "tagNumber" ||
-      !externalMantissa || externalMantissa->moduleRef != "Other" ||
-      externalMantissa->name != "m" || !externalBase ||
-      externalBase->moduleRef != "Other" || externalBase->name != "b" ||
-      !externalExponent || externalExponent->moduleRef != "Other" ||
-      externalExponent->name != "e")
-    return failed("exact REAL components and external defined-value names",
-                  source);
+  REQUIRE(r);
+  REQUIRE(integer(r->mantissa, "-25"));
+  REQUIRE(integer(r->base, "10"));
+  REQUIRE(integer(r->exponent, "-1"));
+  REQUIRE(binary);
+  REQUIRE(integer(binary->base, "2"));
+  REQUIRE(integer(binary->exponent, "-1074"));
+  REQUIRE(externalTag);
+  CHECK(externalTag->moduleRef == "Other");
+  CHECK(externalTag->name == "tagNumber");
+  REQUIRE(externalMantissa);
+  CHECK(externalMantissa->moduleRef == "Other");
+  CHECK(externalMantissa->name == "m");
+  REQUIRE(externalBase);
+  CHECK(externalBase->moduleRef == "Other");
+  CHECK(externalBase->name == "b");
+  REQUIRE(externalExponent);
+  CHECK(externalExponent->moduleRef == "Other");
+  CHECK(externalExponent->name == "e");
   const auto* sequence = cursiv::ast_cast<ast::SequenceType>(type(module, "D"));
   const auto* defaultValue = sequence && sequence->components.size() == 2
                                  ? cursiv::ast_cast<ast::CompositeRealValue>(
@@ -195,24 +191,26 @@ END
       cursiv::ast_cast<ast::ObjectIdentifierValue>(value(module, "oid"));
   const auto* ordinary =
       cursiv::ast_cast<ast::CompositeRealValue>(value(module, "ordinary"));
-  if (!defaultValue || !integer(defaultValue->mantissa, "-25") || !choiceTag ||
-      choiceTag->mode != ast::TagMode::none_ ||
-      !cursiv::ast_cast<ast::ChoiceType>(choiceTag->inner) || !plus ||
-      plus->kind != ast::SpecialReal::plusInfinity || !minus ||
-      minus->kind != ast::SpecialReal::minusInfinity || !nan ||
-      nan->kind != ast::SpecialReal::notANumber ||
-      !integer(value(module, "zero"), "0") ||
-      !integer(value(module, "minusZero"), "-0") || !ordinary ||
-      !integer(ordinary->base, "3") || !oid || oid->components.size() != 2 ||
-      oid->components[0]->name != "mantissa" ||
-      oid->components[1]->value != "1")
-    return failed(
-        "defaults, default CHOICE mode, specials/zero and contextual OID names",
-        source);
-  if (!cursiv::test::validationHelper(language, source).diagnostics.empty())
-    return failed(
-        "valid tags/REAL or ordinary base3 sequence received a diagnostic",
-        source);
+  REQUIRE(defaultValue);
+  REQUIRE(integer(defaultValue->mantissa, "-25"));
+  REQUIRE(choiceTag);
+  CHECK(choiceTag->mode == ast::TagMode::none_);
+  REQUIRE(cursiv::ast_cast<ast::ChoiceType>(choiceTag->inner));
+  REQUIRE(plus);
+  CHECK(plus->kind == ast::SpecialReal::plusInfinity);
+  REQUIRE(minus);
+  CHECK(minus->kind == ast::SpecialReal::minusInfinity);
+  REQUIRE(nan);
+  CHECK(nan->kind == ast::SpecialReal::notANumber);
+  REQUIRE(integer(value(module, "zero"), "0"));
+  REQUIRE(integer(value(module, "minusZero"), "-0"));
+  REQUIRE(ordinary);
+  REQUIRE(integer(ordinary->base, "3"));
+  REQUIRE(oid);
+  REQUIRE(oid->components.size() == 2);
+  CHECK(oid->components[0]->name == "mantissa");
+  CHECK(oid->components[1]->value == "1");
+  CHECK(cursiv::test::validationHelper(language, source).diagnostics.empty());
 
   for (const char* body :
        {"T ::= [TAG: APPLICATION 214748364812345678901234567890] INTEGER",
@@ -221,10 +219,10 @@ END
         "exponent -999999999999999999999999999 }"}) {
     const std::string text =
         std::string("M DEFINITIONS EXPLICIT TAGS ::= BEGIN ") + body + " END";
-    const auto result = language.parser->parse(text, cursiv::kNoCancel);
-    if (!clean(result, text) || !parents(language, result) ||
-        !cursiv::test::validationHelper(language, text).diagnostics.empty())
-      return failed("unbounded native integer text or tagged CHOICE", text);
+    const auto result =
+        cursiv::test::expectCleanParse(*language.parser, text, text);
+    parents(language, result);
+    CHECK(cursiv::test::validationHelper(language, text).diagnostics.empty());
   }
   for (const char* body :
        {"T ::= [] INTEGER", "T ::= [-1] INTEGER", "T ::= [APPLICATION] INTEGER",
@@ -238,9 +236,8 @@ END
     const std::string text =
         std::string("M DEFINITIONS ::= BEGIN ") + body + " END";
     const auto result = language.parser->parse(text, cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty())
-      return failed("malformed tag/composite accepted clean", text);
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
   const std::pair<const char*, const char*> invalidValues[] = {
       {"T ::= [UNIVERSAL 3] INTEGER", "asn.universal-tag"},
@@ -259,15 +256,15 @@ END
   for (const auto& [body, code] : invalidValues) {
     const std::string text =
         std::string("M DEFINITIONS ::= BEGIN ") + body + " END";
-    const auto result = language.parser->parse(text, cursiv::kNoCancel);
-    if (!clean(result, text) || !parents(language, result)) return false;
+    const auto result =
+        cursiv::test::expectCleanParse(*language.parser, text, text);
+    parents(language, result);
     bool found = false;
     for (const auto& diagnostic :
          cursiv::test::validationHelper(language, text).diagnostics)
       found |= diagnostic.code && diagnostic.code->isString() &&
                diagnostic.code->string() == code;
-    if (!found) return failed(std::string("missing diagnostic ") + code, text);
+    CHECK(found);
   }
-  return true;
 }
 }  // namespace asn_tests

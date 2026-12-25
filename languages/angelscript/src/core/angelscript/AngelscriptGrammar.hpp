@@ -14,6 +14,13 @@ struct Angelscript : cursiv::GrammarSpec {
 
   struct ID : terminal<cr<"a-zA-Z_"> + many(w)> {};
 
+  // The script builder's directives, other than `#include`. No condition is
+  // evaluated: the text between `#if` and `#endif` is read.
+  struct DIRECTIVE
+      : terminal<(lit<"#if", !w> + some(cr<" \t">) + ref<ID>) |
+                 lit<"#endif", !w> |
+                 ((lit<"#pragma", !w> | lit<"#!">)+many(cr<R"(^\r\n)">))> {};
+
   static constexpr auto hex_digit = cr<"0-9a-fA-F">;
   static constexpr auto escape =
       lit<"\\"> + (cr<R"(0\\'"nrt)"> | (lit<"x"> + repeat<1, 4>(hex_digit)) |
@@ -82,12 +89,15 @@ struct Angelscript : cursiv::GrammarSpec {
 
   struct ScopeSegment
       : rule<create<ast::ScopeSegment>(
-            assign<&ast::ScopeSegment::name>(ref<ID>) +
-            many(append<&ast::ScopeSegment::generics>(ref<GenericArgs>)) +
+            assign<&ast::GenericName::name>(ref<ID>) +
+            many(append<&ast::GenericName::generics>(ref<GenericArgs>)) +
             lit<"::">)> {};
 
-  static constexpr auto DatatypeText =
-      ref<ID> | ref<PRIMTYPE> | lit<"?"> | kw<"auto">;
+  // A name before `(` is the function of a call: only the declarations tell
+  // that it is a type's.
+  static constexpr auto Datatype =
+      assign<&ast::GenericName::name>(ref<PRIMTYPE> | lit<"?"> | kw<"auto">) |
+      (assign<&ast::GenericName::name>(ref<ID>) + !lit<"(">);
 
   struct ArraySuffix : rule<create<ast::ArraySuffix>(lit<"["> + lit<"]">)> {};
 
@@ -101,9 +111,8 @@ struct Angelscript : cursiv::GrammarSpec {
   struct TypeRef
       : rule<option(flag<&ast::TypeRef::isConst>(kw<"const">)) +
              option(flag<&ast::TypeRef::rooted>(lit<"::">)) +
-             many(append<&ast::TypeRef::scope>(ref<ScopeSegment>)) +
-             assign<&ast::TypeRef::name>(DatatypeText) +
-             many(append<&ast::TypeRef::generics>(ref<GenericArgs>)) +
+             many(append<&ast::TypeRef::scope>(ref<ScopeSegment>)) + Datatype +
+             many(append<&ast::GenericName::generics>(ref<GenericArgs>)) +
              many(append<&ast::TypeRef::suffixes>(ref<TypeSuffix>))> {};
 
   struct TypeMod : rule<create<ast::TypeMod>(
@@ -139,7 +148,7 @@ struct Angelscript : cursiv::GrammarSpec {
       : rule<create<ast::VarAccessExpr>(
             option(flag<&ast::VarAccessExpr::rooted>(lit<"::">)) +
             many(append<&ast::VarAccessExpr::scope>(ref<ScopeSegment>)) +
-            assign<&ast::VarAccessExpr::name>(ref<ID>))> {};
+            assign<&ast::VarAccessExpr::name>(ref<ID>) + !lit<"(">)> {};
 
   struct Cast : rule<create<ast::CastExpr>(
                     kw<"cast"> + Lt +
@@ -195,7 +204,8 @@ struct Angelscript : cursiv::GrammarSpec {
                       assign<&ast::MemberCallExpr::name>(ref<ID>) +
                       assign<&ast::MemberCallExpr::args>(ref<ArgList>))  //
                   | nest<ast::MemberExpr, &ast::MemberExpr::object>(
-                        lit<"."> + assign<&ast::MemberExpr::name>(ref<ID>))  //
+                        lit<"."> + assign<&ast::MemberExpr::name>(ref<ID>) +
+                        !lit<"(">)  //
                   | nest<ast::IndexExpr, &ast::IndexExpr::object>(
                         lit<"["> +
                         append<&ast::IndexExpr::items>(ref<IndexArgFirst>) +
@@ -263,7 +273,7 @@ struct Angelscript : cursiv::GrammarSpec {
   static constexpr auto AssignOp =
       lit<"+="> | lit<"-="> | lit<"*="> | lit<"/="> | lit<"|="> | lit<"&="> |
       lit<"^="> | lit<"%="> | lit<"**="> | lit<"<<="> | lit<">>="> |
-      lit<">>>="> | lit<"=", !cr<"=">>;
+      lit<">>>="> | lit<"=">;
 
   struct Assign : rule<create<ast::AssignExpr>(
                            assign<&ast::AssignExpr::target>(ref<Condition>) +
@@ -499,6 +509,10 @@ struct Angelscript : cursiv::GrammarSpec {
               many(append<&ast::InterfaceDecl::members>(ref<InterfaceMember>)) +
               lit<"}">)))> {};
 
+  struct IncludeDecl : rule<create<ast::IncludeDecl>(
+                           lit<"#include", !w> +
+                           assign<&ast::IncludeDecl::path>(ref<STRING>))> {};
+
   struct NamespaceName : rule<some(ref<ID>, lit<"::">)> {};
 
   struct NamespaceDecl
@@ -509,7 +523,8 @@ struct Angelscript : cursiv::GrammarSpec {
                  lit<";">) +
             lit<"}">)> {};
 
-  struct ScriptItem : rule<ref<ImportDecl>       //
+  struct ScriptItem : rule<ref<IncludeDecl>      //
+                           | ref<ImportDecl>     //
                            | ref<EnumDecl>       //
                            | ref<TypedefDecl>    //
                            | ref<ClassDecl>      //
@@ -526,7 +541,7 @@ struct Angelscript : cursiv::GrammarSpec {
             many(append<&ast::Script::items>(ref<ScriptItem>) | lit<";">))> {};
 
   using entry = Script;
-  using ignored = WS;
+  using ignored = list<WS, DIRECTIVE>;
   using hidden = list<SL_COMMENT, ML_COMMENT>;
 };
 

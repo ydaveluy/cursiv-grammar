@@ -3,14 +3,13 @@
 // one document's AST -- a converter that silently drops a value would still
 // leave the tree shape and `recovered()` right.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <string_view>
 
 #include "audit_regressions.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -21,19 +20,6 @@
 #include "port_audit_cases.hpp"
 
 namespace {
-
-int failures = 0;
-
-void fail(const std::string& what) {
-  std::fprintf(stderr, "golang: %s\n", what.c_str());
-  ++failures;
-}
-
-std::string read_file(const std::filesystem::path& path) {
-  std::ifstream file(path);
-  return {std::istreambuf_iterator<char>(file),
-          std::istreambuf_iterator<char>()};
-}
 
 // examples/4733.go has no `package` clause at all, which Go requires.
 bool expects_error(const std::filesystem::path& path) {
@@ -46,66 +32,46 @@ T* as(golang::ast::Item* item) {
   return static_cast<T*>(item);
 }
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   for (std::string_view text :
        {"", "\"", R"("\")", R"("\u")", R"("\u123")", R"('\U0001')", R"('\x0')"})
-    if (golang::checked_literal(text))
-      fail("incomplete rune/string conversion unexpectedly succeeded");
+    CHECK(!golang::checked_literal(text));
   {
     const auto audit_language =
         cursiv::createLanguage<golang::GolangCoreServices,
                                golang::GolangSharedCoreServices,
                                golang::install_core_module>();
-    const auto audit_result = audit_language.language.parser->parse(
-        "package p\nvar x = 0x_FF\n", cursiv::kNoCancel);
-    if (!audit_result.accepted || audit_result.cst().recovered() ||
-        !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
-      std::fprintf(stderr, "audit regression: clean parse expected\n");
-      return 1;
-    }
+    cursiv::test::expectCleanParse(*audit_language.language.parser,
+                                   "package p\nvar x = 0x_FF\n");
   }
 
   const auto language = cursiv::createLanguage<golang::GolangCoreServices,
                                                golang::GolangSharedCoreServices,
                                                golang::install_core_module>();
-  if (!audit_regressions::run(*language.language.parser) ||
-      !port_audit_cases::run(*language.language.parser))
-    return 1;
-  if (!go_header_regressions::run(*language.language.parser))
-    fail("header regressions failed");
+  audit_regressions::run(*language.language.parser);
+  port_audit_cases::run(*language.language.parser);
+  go_header_regressions::run(*language.language.parser);
 
   int total = 0;
   for (const auto& entry :
        std::filesystem::directory_iterator(CURSIV_EXAMPLE_DIR)) {
     if (!entry.is_regular_file() || entry.path().extension() != ".go") continue;
     ++total;
-    const std::string text = read_file(entry.path());
+    const std::string text = cursiv::test::readFile(entry.path().string());
     const cursiv::ParseResult result =
         language.language.parser->parse(text, cursiv::kNoCancel);
-    const std::string name = entry.path().filename().string();
 
     if (expects_error(entry.path())) {
-      if (result.diagnostics.empty() && !result.cst().recovered())
-        fail(name + ": expected a diagnostic, the document parsed clean");
+      CHECK((!result.diagnostics.empty() || result.cst().recovered()));
       continue;
     }
 
-    if (!result.diagnostics.empty()) {
-      go_header_regressions::diagnostics(name, text, result);
-      fail(name + ": unexpected diagnostics (" +
-           std::to_string(result.diagnostics.size()) + ")");
-    }
-    if (result.cst().recovered())
-      fail(name + ": the document did not parse clean");
-    if (result.value == nullptr ||
-        result.value->type != &cursiv::kAstTypeTag<golang::ast::SourceFile>)
-      fail(name + ": the parse built no source file");
+    CHECK(result.diagnostics.empty());
+    CHECK(!result.cst().recovered());
+    CHECK(result.value != nullptr &&
+          result.value->type == &cursiv::kAstTypeTag<golang::ast::SourceFile>);
   }
-  if (total == 0)
-    fail("no .go file found under " + std::string(CURSIV_EXAMPLE_DIR));
-  std::printf("golang: %d example files checked\n", total);
+  CHECK(total != 0);
 
   // Constructs the upstream corpus does not happen to exercise: generics and
   // their constraints, select, goto/labels, iota, method expressions and
@@ -116,40 +82,28 @@ int main() {
        std::filesystem::directory_iterator(CURSIV_TEST_DIR)) {
     if (!entry.is_regular_file() || entry.path().extension() != ".go") continue;
     ++test_total;
-    const std::string text = read_file(entry.path());
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    const std::string name = entry.path().filename().string();
-    if (!result.diagnostics.empty()) {
-      go_header_regressions::diagnostics(name, text, result);
-      fail(name + ": unexpected diagnostics (" +
-           std::to_string(result.diagnostics.size()) + ")");
-    }
-    if (result.cst().recovered())
-      fail(name + ": the document did not parse clean");
-    if (result.value == nullptr ||
-        result.value->type != &cursiv::kAstTypeTag<golang::ast::SourceFile>)
-      fail(name + ": the parse built no source file");
+    const std::string text = cursiv::test::readFile(entry.path().string());
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, entry.path().filename().string());
+
+    CHECK(result.value != nullptr &&
+          result.value->type == &cursiv::kAstTypeTag<golang::ast::SourceFile>);
   }
-  if (test_total == 0)
-    fail("no .go file found under " + std::string(CURSIV_TEST_DIR));
-  std::printf("golang: %d of my own test files checked\n", test_total);
+  CHECK(test_total != 0);
 
   // -- Field readback, on example.go: the classic prime-sieve program. ----
-  const std::string text =
-      read_file(std::filesystem::path(CURSIV_EXAMPLE_DIR) / "example.go");
+  const std::string text = cursiv::test::readFile(
+      (std::filesystem::path(CURSIV_EXAMPLE_DIR) / "example.go").string());
   const cursiv::ParseResult result =
       language.language.parser->parse(text, cursiv::kNoCancel);
-  if (result.value == nullptr ||
-      result.value->type != &cursiv::kAstTypeTag<golang::ast::SourceFile>) {
-    fail("example.go: the parse built no source file");
-  } else {
+  CHECK(result.value != nullptr &&
+        result.value->type == &cursiv::kAstTypeTag<golang::ast::SourceFile>);
+  if (result.value != nullptr &&
+      result.value->type == &cursiv::kAstTypeTag<golang::ast::SourceFile>) {
     const auto& file =
         *static_cast<const golang::ast::SourceFile*>(result.value);
-    if (file.packageName != "main")
-      fail("example.go: package name is not 'main'");
-    if (file.imports.size() != 1 || file.imports[0]->path != "\"fmt\"")
-      fail("example.go: the fmt import did not read back");
+    CHECK(file.packageName == "main");
+    CHECK(file.imports.size() == 1 && file.imports[0]->path == "\"fmt\"");
 
     const golang::ast::FuncDecl* sieve = nullptr;
     const golang::ast::FuncDecl* generate = nullptr;
@@ -159,31 +113,29 @@ int main() {
         if (f->name == "generate") generate = f;
       }
     }
-    if (generate == nullptr || generate->sig == nullptr ||
-        generate->sig->params.size() != 1)
-      fail("example.go: generate(ch chan<- int) did not read back");
-    else {
+    CHECK(generate != nullptr && generate->sig != nullptr &&
+          generate->sig->params.size() == 1);
+    if (generate != nullptr && generate->sig != nullptr &&
+        generate->sig->params.size() == 1) {
       const golang::ast::Param& p = *generate->sig->params[0];
-      if (p.names.size() != 1 || p.names[0] != "ch")
-        fail("example.go: generate's parameter name did not read back");
+      CHECK(p.names.size() == 1 && p.names[0] == "ch");
       const auto* ch =
           p.type != nullptr &&
                   p.type->type == &cursiv::kAstTypeTag<golang::ast::ChannelType>
               ? static_cast<const golang::ast::ChannelType*>(p.type)
               : nullptr;
-      if (ch == nullptr || !ch->sendOnly || ch->recvOnly)
-        fail("example.go: generate's `chan<- int` did not read back send-only");
+      CHECK(ch != nullptr && ch->sendOnly && !ch->recvOnly);
     }
 
-    if (sieve == nullptr || sieve->body == nullptr ||
-        sieve->body->stmts.empty())
-      fail("example.go: func sieve() did not read back");
-    else {
+    CHECK(sieve != nullptr && sieve->body != nullptr &&
+          !sieve->body->stmts.empty());
+    if (sieve != nullptr && sieve->body != nullptr &&
+        !sieve->body->stmts.empty()) {
       const auto* first = as<golang::ast::ShortVarDecl>(sieve->body->stmts[0]);
-      if (first == nullptr || first->names.size() != 1 ||
-          first->names[0] != "ch" || first->values.size() != 1)
-        fail("example.go: sieve's `ch := make(chan int)` did not read back");
-      else {
+      CHECK(first != nullptr && first->names.size() == 1 &&
+            first->names[0] == "ch" && first->values.size() == 1);
+      if (first != nullptr && first->names.size() == 1 &&
+          first->names[0] == "ch" && first->values.size() == 1) {
         const auto* call =
             cursiv::ast_cast<golang::ast::CallExpr>(first->values[0]);
         const auto* name =
@@ -192,17 +144,17 @@ int main() {
             call && call->args.size() == 1
                 ? cursiv::ast_cast<golang::ast::TypeExpr>(call->args[0])
                 : nullptr;
-        if (!name || name->name != "make" || !type ||
-            !cursiv::ast_cast<golang::ast::ChannelType>(type->type))
-          fail("example.go: make(chan int) lost its callee or type argument");
+        CHECK(name && name->name == "make" && type &&
+              cursiv::ast_cast<golang::ast::ChannelType>(type->type));
       }
     }
   }
+}
 
-  if (failures != 0) {
-    std::fprintf(stderr, "golang: %d failure(s)\n", failures);
-    return 1;
-  }
-  std::puts("golang: all examples parse as expected");
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("golang_grammar_test");
 }

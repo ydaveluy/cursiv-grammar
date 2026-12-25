@@ -28,6 +28,8 @@ Each project in [languages/](languages) builds on its own and provides:
 
 The grammars are mainly adapted from
 [ANTLR grammars-v4](https://github.com/antlr/grammars-v4).
+Example documents taken from other projects keep their own license, listed in
+[EXAMPLES.md](EXAMPLES.md).
 
 ## Build a language
 
@@ -52,12 +54,12 @@ Every language works the same way; its own README gives its examples.
 - To compile Cursiv once for every language,
   [install it](https://ydaveluy.github.io/cursiv/reference/cmake/#install-cursiv)
   and add `-DCMAKE_PREFIX_PATH=/path/to/cursiv-install`. To use a local
-  checkout, add `-DCURSIV_SOURCE_DIR=/path/to/cursiv`.
+  checkout, add
+  `-DFETCHCONTENT_SOURCE_DIR_CURSIV=/path/to/cursiv`.
 - Each language has the presets `gcc-release`, `gcc-debug`, `clang-release`,
-  `clang-debug`, `wasi-release` and `wasi-debug`, run from its directory;
-  `gcc-asan`, `gcc-tsan` and `clang-fuzz` build with sanitizers. The WASI
-  presets need wasi-sdk 35 or newer: `cmake -P tools/fetch-wasi-sdk.cmake`
-  installs it.
+  `clang-debug`, `wasi-release` and `wasi-debug`, run from its directory. The
+  WASI presets need the
+  [wasi-sdk](https://ydaveluy.github.io/cursiv/recipes/wasm/#install-the-tools).
 
 ## Use a language in VS Code
 

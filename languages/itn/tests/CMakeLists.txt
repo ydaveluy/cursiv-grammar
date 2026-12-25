@@ -1,8 +1,3 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 # The grammar itself: every example parses clean into an Itinerary.
 add_executable(itn_grammar_test grammar_test.cpp)
 target_link_libraries(itn_grammar_test PRIVATE itnCore cursiv::test)

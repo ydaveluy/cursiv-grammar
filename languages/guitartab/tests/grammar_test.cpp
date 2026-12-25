@@ -2,15 +2,14 @@
 // string line builds -- note, positions, marks -- and every corpus file in
 // example/, parsed clean.
 
-#include <cstdio>
 #include <filesystem>
 #include <memory>
 #include <string>
 #include <string_view>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
 #include "cursiv/syntax-tree/CstNode.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
@@ -53,22 +52,18 @@ void refused_texts() {
 }
 
 void ast_shape() {
-  const cursiv::ParseResult r = engine().parse("E-x-|--o-|", cursiv::kNoCancel);
-  CHECK(r.accepted && !r.cst().recovered());
-  CHECK(static_cast<bool>(r) && r.diagnostics.empty());
+  const cursiv::ParseResult r =
+      cursiv::test::expectCleanParse(engine(), "E-x-|--o-|");
 
   ast::Tab* const root = r.valueAs<ast::Tab>();
-  CHECK(root != nullptr);
-  if (root == nullptr) return;
+  REQUIRE(root != nullptr);
   CHECK(r.cst()[root->cstNodeId].begin == 0 &&
         r.cst()[root->cstNodeId].end == 10);
-  CHECK(root->strings.size() == 1);
-  if (root->strings.size() != 1) return;
+  REQUIRE(root->strings.size() == 1);
 
   const ast::StringLine* const line = root->strings[0];
   CHECK(line->note == "E");
-  CHECK(line->positions.size() == 2);
-  if (line->positions.size() != 2) return;
+  REQUIRE(line->positions.size() == 2);
 
   const ast::Position* const p0 = line->positions[0];
   CHECK(p0->marks.size() == 3);
@@ -88,15 +83,13 @@ void ast_shape() {
 // repetition, not one lexer run.
 void ast_shape_spaced_marks() {
   const cursiv::ParseResult r =
-      engine().parse("e x - o | --|", cursiv::kNoCancel);
-  CHECK(r.accepted && !r.cst().recovered());
+      cursiv::test::expectCleanParse(engine(), "e x - o | --|");
+
   ast::Tab* const root = r.valueAs<ast::Tab>();
-  CHECK(root != nullptr && root->strings.size() == 1);
-  if (root == nullptr || root->strings.size() != 1) return;
+  REQUIRE(root != nullptr && root->strings.size() == 1);
 
   const ast::StringLine* const line = root->strings[0];
-  CHECK(line->positions.size() == 2);
-  if (line->positions.size() != 2) return;
+  REQUIRE(line->positions.size() == 2);
   CHECK(line->positions[0]->marks.size() == 3);
   if (line->positions[0]->marks.size() == 3) {
     CHECK(line->positions[0]->marks[0] == "x" &&
@@ -109,30 +102,26 @@ void ast_shape_spaced_marks() {
 void corpus() {
   namespace fs = std::filesystem;
   int seen = 0;
-  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
+  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR}) {
     for (const auto& entry : fs::directory_iterator(dir)) {
       if (!entry.is_regular_file() || entry.path().extension() != ".guitartab")
         continue;
       ++seen;
       const std::string path = entry.path().string();
       const std::string text = cursiv::test::readFile(path);
-      const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
-      if (!r.accepted || r.cst().recovered()) {
-        std::printf("FAIL %s: did not parse clean\n", path.c_str());
-        ++failures;
-        continue;
-      }
-      if (r.valueAs<ast::Tab>() == nullptr) {
-        std::printf("FAIL %s: root is not a Tab\n", path.c_str());
-        ++failures;
-      }
+      const cursiv::ParseResult r =
+          cursiv::test::expectCleanParse(engine(), text, path);
+
+      CHECK(r.valueAs<ast::Tab>() != nullptr);
     }
-  CHECK(seen == 6);
+  }
+  CHECK(seen == 7);
 }
 
 }  // namespace
 
 int main() {
+  cursiv::test::countExpectations();
   accepted_texts();
   refused_texts();
   ast_shape();

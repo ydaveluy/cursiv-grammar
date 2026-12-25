@@ -1,53 +1,47 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 
 #include "cql3/ast.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 
 namespace cql3_json {
 namespace ast = cql3::ast;
-inline bool fail(std::string_view reason, std::string_view source) {
-  std::fprintf(stderr, "CQL JSON INSERT: %.*s\n%.*s\n",
-               static_cast<int>(reason.size()), reason.data(),
-               static_cast<int>(source.size()), source.data());
-  return false;
-}
-inline bool parents(const auto& language, const cursiv::ParseResult& parsed) {
-  if (!parsed.value || parsed.value->parent) return false;
-  bool valid = true;
+
+inline void parents(const auto& language, const cursiv::ParseResult& parsed) {
+  REQUIRE(parsed.value);
+  REQUIRE(!parsed.value->parent);
   std::unordered_set<const cursiv::AstNode*> seen;
   const auto visit = [&](auto&& self, const cursiv::AstNode& node) -> void {
-    if (!seen.insert(&node).second) {
-      valid = false;
-      return;
-    }
+    const bool first_visit = seen.insert(&node).second;
+    CHECK(first_visit);
+    if (!first_visit) return;
     language.astReflection->visitProperties(
         node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-          valid &= child.parent == &node &&
-                   parsed.cst().contains(node.cstNodeId, child.cstNodeId);
+          CHECK(child.parent == &node);
+          CHECK(parsed.cst().contains(node.cstNodeId, child.cstNodeId));
           self(self, child);
         });
   };
   visit(visit, *parsed.value);
-  return valid && seen.size() == parsed.nodes().size();
+  CHECK(seen.size() == parsed.nodes().size());
 }
-inline bool run(const auto& language) {
+inline void run(const auto& language) {
   const std::string source = R"CQL(INSERT INTO ks.t JSON '{"k":1}';
 INSERT INTO t JSON ? DEFAULT NULL IF NOT EXISTS USING TTL 90 AND TIMESTAMP :ts;
 INSERT INTO t JSON :payload DEFAULT UNSET;
 INSERT INTO t (k,v) VALUES (1,'x') IF NOT EXISTS USING TIMESTAMP 4;
 )CQL";
-  const auto parsed = language.parser->parse(source, cursiv::kNoCancel);
-  if (!parsed.accepted || parsed.cst().recovered() ||
-      !parsed.diagnostics.empty() || !parents(language, parsed))
-    return fail("native syntax or complete ownership", source);
+  const auto parsed = cursiv::test::expectCleanParse(*language.parser, source);
+
+  parents(language, parsed);
   const auto* root = cursiv::ast_cast<ast::Root>(parsed.value);
-  if (!root || root->statements.size() != 4)
-    return fail("four INSERTs", source);
+  REQUIRE(root);
+  REQUIRE(root->statements.size() == 4);
   const auto* first = cursiv::ast_cast<ast::Insert>(root->statements[0]);
   const auto* second = cursiv::ast_cast<ast::Insert>(root->statements[1]);
   const auto* third = cursiv::ast_cast<ast::Insert>(root->statements[2]);
@@ -65,27 +59,41 @@ INSERT INTO t (k,v) VALUES (1,'x') IF NOT EXISTS USING TIMESTAMP 4;
   const auto* ttl = second && second->using_
                         ? cursiv::ast_cast<ast::IntLit>(second->using_->ttl)
                         : nullptr;
-  if (!first || first->keyspace != "ks" || first->table != "t" || !json ||
-      json->value != "{\"k\":1}" ||
-      first->jsonDefault != ast::JsonDefault::none_ ||
-      !first->columns.empty() || !first->values.empty() || !second ||
-      !positional || !positional->name.empty() ||
-      second->jsonDefault != ast::JsonDefault::null_ || !second->ifNotExists ||
-      !timestamp || timestamp->name != "ts" || !ttl || ttl->value != "90" ||
-      !third || !named || named->name != "payload" ||
-      third->jsonDefault != ast::JsonDefault::unset_ || !ordinary ||
-      ordinary->jsonValue || ordinary->jsonDefault != ast::JsonDefault::none_ ||
-      ordinary->columns.size() != 2 || ordinary->values.size() != 2 ||
-      !ordinary->ifNotExists || !ordinary->using_)
-    return fail("JSON payload/default states or shared INSERT tails lost",
-                source);
+  REQUIRE(first);
+  CHECK(first->keyspace == "ks");
+  CHECK(first->table == "t");
+  REQUIRE(json);
+  CHECK(json->value == "{\"k\":1}");
+  CHECK(first->jsonDefault == ast::JsonDefault::none_);
+  CHECK(first->columns.empty());
+  CHECK(first->values.empty());
+  REQUIRE(second);
+  REQUIRE(positional);
+  CHECK(positional->name.empty());
+  CHECK(second->jsonDefault == ast::JsonDefault::null_);
+  REQUIRE(second->ifNotExists);
+  REQUIRE(timestamp);
+  CHECK(timestamp->name == "ts");
+  REQUIRE(ttl);
+  CHECK(ttl->value == "90");
+  REQUIRE(third);
+  REQUIRE(named);
+  CHECK(named->name == "payload");
+  CHECK(third->jsonDefault == ast::JsonDefault::unset_);
+  REQUIRE(ordinary);
+  REQUIRE(!ordinary->jsonValue);
+  CHECK(ordinary->jsonDefault == ast::JsonDefault::none_);
+  REQUIRE(ordinary->columns.size() == 2);
+  REQUIRE(ordinary->values.size() == 2);
+  REQUIRE(ordinary->ifNotExists);
+  REQUIRE(ordinary->using_);
 
   for (const char* text : {"insert into t json :p default null;",
                            "INSERT INTO t JSON ? DEFAULT UNSET;"}) {
-    const auto result = language.parser->parse(text, cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !parents(language, result))
-      return fail("case-insensitive native default/marker", text);
+    const auto result =
+        cursiv::test::expectCleanParse(*language.parser, text, text);
+
+    parents(language, result);
   }
   for (const char* text :
        {"INSERT INTO t VALUES (1);", "INSERT INTO t (k) JSON '{}';",
@@ -97,10 +105,8 @@ INSERT INTO t (k,v) VALUES (1,'x') IF NOT EXISTS USING TIMESTAMP 4;
         "INSERT INTO t JSON '{}' IF NOT EXISTS DEFAULT NULL;",
         "INSERT INTO t (k) VALUES (1) DEFAULT NULL;"}) {
     const auto result = language.parser->parse(text, cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty())
-      return fail("native-disallowed INSERT/JSON form accepted", text);
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
-  return true;
 }
 }  // namespace cql3_json

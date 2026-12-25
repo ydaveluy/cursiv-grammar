@@ -4,8 +4,7 @@
 cursiv_generate_language(ID pike
     GRAMMAR    pike/PikeGrammar.hpp
     NAMESPACE  pike::Pike
-    EXTENSIONS .pike
-    OUT        pike/generated)
+    EXTENSIONS .pike)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

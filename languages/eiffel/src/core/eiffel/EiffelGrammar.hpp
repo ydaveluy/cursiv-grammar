@@ -90,7 +90,8 @@ struct Eiffel : cursiv::GrammarSpec {
          "■-◿←-⇿⟰-⟿⤀-⥿⬀-⯿">;
   struct FREE_OP
       : terminal<
-            cr<R"(#%&\\@|--¡-¥§-«°-¶¹-¿×÷)"
+            !(lit<"?="> + !FREE_CH) +
+            (cr<R"(#%&\\@|--¡-¥§-«°-¶¹-¿×÷)"
                "∁-∂∄-⋿⨀-⫿⟀-⟯⦀-⧿⌀-⏿■-"
                "◿←-⇿⟰-⟱⟴-⟿⤀-⥿⬀-⯿"> |
             (cr<"!#$%&*+=?@^|~--¡-¬°-¶¹-¿×"
@@ -104,21 +105,21 @@ struct Eiffel : cursiv::GrammarSpec {
                            "¹-¿×÷∀-⋿⨀-⫿⟀-⟯⦀-⧿⌀-⏿"
                            "■-◿←-⇿⟰-⟿⤀-⥿⬀-⯿">) |
             (lit<"/"> + cr<R"(-!#$%&*+\\:.<>?@^|--¡-¬°-¶¹-)"
-                           "¿×÷∀-⋿⨀-⫿⟀-⟯⦀-⧿⌀-⏿■-"
-                           "◿←-⇿⟰-⟿⤀-⥿⬀-⯿">) |
-            (lit<":"> + cr<R"(-!#$%&*+\\/:.<>?@^|~--¡-¬°-¶)"
-                           "¹-¿×÷∀-⋿⨀-⫿⟀-⟯⦀-⧿⌀-⏿"
-                           "■-◿←-⇿⟰-⟿⤀-⥿⬀-⯿">) |
-            (lit<"<"> + cr<R"(-!#$%&*+\\/:.>?@^|~--¡-¬°-¶¹-)"
-                           "¿×÷∀-⋿⨀-⫿⟀-⟯⦀-⧿⌀-⏿■-"
-                           "◿←-⇿⟰-⟿⤀-⥿⬀-⯿">) |
-            (lit<">"> + cr<R"(-!#$%&*+\\/:.<?@^|~--¡-¬°-¶¹-)"
-                           "¿×÷∀-⋿⨀-⫿⟀-⟯⦀-⧿⌀-⏿■-"
-                           "◿←-⇿⟰-⟿⤀-⥿⬀-⯿">) |
-            (lit<"\\"> + cr<"-!#$%&*+/:.<=>?@^|~--¡-¬°-¶¹-"
                             "¿×÷∀-⋿⨀-⫿⟀-⟯⦀-⧿⌀-⏿■-"
                             "◿←-⇿⟰-⟿⤀-⥿⬀-⯿">) |
-            (FREE_CH + FREE_CH + some(FREE_CH))> {};
+             (lit<":"> + cr<R"(-!#$%&*+\\/:.<>?@^|~--¡-¬°-¶)"
+                            "¹-¿×÷∀-⋿⨀-⫿⟀-⟯⦀-⧿⌀-⏿"
+                            "■-◿←-⇿⟰-⟿⤀-⥿⬀-⯿">) |
+             (lit<"<"> + cr<R"(-!#$%&*+\\/:.>?@^|~--¡-¬°-¶¹-)"
+                            "¿×÷∀-⋿⨀-⫿⟀-⟯⦀-⧿⌀-⏿■-"
+                            "◿←-⇿⟰-⟿⤀-⥿⬀-⯿">) |
+             (lit<">"> + cr<R"(-!#$%&*+\\/:.<?@^|~--¡-¬°-¶¹-)"
+                            "¿×÷∀-⋿⨀-⫿⟀-⟯⦀-⧿⌀-⏿■-"
+                            "◿←-⇿⟰-⟿⤀-⥿⬀-⯿">) |
+             (lit<"\\"> + cr<"-!#$%&*+/:.<=>?@^|~--¡-¬°-¶¹-"
+                             "¿×÷∀-⋿⨀-⫿⟀-⟯⦀-⧿⌀-⏿■-"
+                             "◿←-⇿⟰-⟿⤀-⥿⬀-⯿">) |
+             (FREE_CH + FREE_CH + some(FREE_CH)))> {};
 
   // ---- Types ----
 
@@ -179,30 +180,32 @@ struct Eiffel : cursiv::GrammarSpec {
   // ---- Expressions ----
 
   struct Compound;
+  struct Variable;
   struct RoutineBody;
+  struct QualifiedCall;
+  struct Index;
+
+  // The arguments of a call: a `(` after a name always opens them, even on the
+  // next line.
+  template <auto Called, auto Args, class Actual = Expression>
+  static constexpr auto Arguments = option(
+      commit(flag<Called>(lit<"(">),
+             option(some(append<Args>(ref<Actual>), lit<",">)) + lit<")">));
 
   struct NonObjectCall
       : rule<create<ast::NonObjectCallExpr>(
             lit<"{"> + assign<&ast::NonObjectCallExpr::type>(ref<Type>) +
             lit<"}"> + lit<"."> +
             assign<&ast::NonObjectCallExpr::member>(ref<NAME>) +
-            option(
-                flag<&ast::NonObjectCallExpr::called>(lit<"(">) +
-                option(append<&ast::NonObjectCallExpr::args>(ref<Expression>) +
-                       many(lit<","> + append<&ast::NonObjectCallExpr::args>(
-                                           ref<Expression>))) +
-                lit<")">))> {};
+            Arguments<&ast::NonObjectCallExpr::called,
+                      &ast::NonObjectCallExpr::args>)> {};
 
   struct Precursor
       : rule<create<ast::Precursor>(
             ikw<"precursor"> +
             option(lit<"{"> + assign<&ast::Precursor::parentClass>(ref<NAME>) +
                    lit<"}">) +
-            option(flag<&ast::Precursor::called>(lit<"(">) +
-                   option(append<&ast::Precursor::args>(ref<Expression>) +
-                          many(lit<","> + append<&ast::Precursor::args>(
-                                              ref<Expression>))) +
-                   lit<")">))> {};
+            Arguments<&ast::Precursor::called, &ast::Precursor::args>)> {};
 
   struct AgentActual
       : rule<create<ast::AgentActual>(
@@ -214,24 +217,37 @@ struct Eiffel : cursiv::GrammarSpec {
                         lit<"}">) +
                  flag<&ast::AgentActual::placeholder>(lit<"?">))> {};
 
+  // An expression in parentheses.
+  struct Paren
+      : rule<create<ast::ParenExpr>(
+            lit<"("> + assign<&ast::ParenExpr::inner>(ref<Expression>) +
+            lit<")">)> {};
+
+  // What a `$` applies to, or the target of an agent: a name, `Current`,
+  // `Result` or an expression in parentheses.
+  struct Target : rule<ref<Variable> |
+                       create<ast::CurrentExpr>(ikw<"current">) | ref<Paren>> {
+  };
+
+  // A named agent, whose target can also be a type as in `agent {A}.f`, or an
+  // inline one.
   struct Agent
       : rule<create<ast::Agent>(
             ikw<"agent"> +
-            option(assign<&ast::Agent::target>(ref<Expression>) + lit<".">) +
-            option(assign<&ast::Agent::member>(ref<NAME>)) +
-            option(
-                lit<"("> +
-                option(append<&ast::Agent::inlineParams>(ref<EntityDeclGroup>) +
-                       many(many(lit<";">) + append<&ast::Agent::inlineParams>(
-                                                 ref<EntityDeclGroup>))) +
-                lit<")">) +
-            option(lit<":"> + assign<&ast::Agent::inlineType>(ref<Type>)) +
-            option(assign<&ast::Agent::inlineBody>(ref<RoutineBody>)) +
-            option(flag<&ast::Agent::called>(lit<"(">) +
-                   option(append<&ast::Agent::args>(ref<AgentActual>) +
-                          many(lit<","> +
-                               append<&ast::Agent::args>(ref<AgentActual>))) +
-                   lit<")">))> {};
+            ((option(assign<&ast::Agent::target>(ref<Target> |
+                                                 ref<ManifestTypeOnly>) +
+                     lit<".">) +
+              assign<&ast::Agent::member>(ref<NAME>)) |
+             (option(
+                  lit<"("> +
+                  option(
+                      append<&ast::Agent::inlineParams>(ref<EntityDeclGroup>) +
+                      many(many(lit<";">) + append<&ast::Agent::inlineParams>(
+                                                ref<EntityDeclGroup>))) +
+                  lit<")">) +
+              option(lit<":"> + assign<&ast::Agent::inlineType>(ref<Type>)) +
+              assign<&ast::Agent::inlineBody>(ref<RoutineBody>))) +
+            Arguments<&ast::Agent::called, &ast::Agent::args, AgentActual>)> {};
 
   struct ObjectTest
       : rule<create<ast::ObjectTest>(
@@ -244,37 +260,20 @@ struct Eiffel : cursiv::GrammarSpec {
             assign<&ast::CondBranch::cond>(ref<Expression>) + ikw<"then"> +
             assign<&ast::CondBranch::value>(ref<Expression>))> {};
 
+  struct Call : rule<create<ast::NameExpr>(
+                    assign<&ast::NameExpr::name>(ref<NAME>) +
+                    Arguments<&ast::NameExpr::called, &ast::NameExpr::args>)> {
+  };
+
   struct Atom
-      : rule<create<ast::ParenExpr>(
-                 lit<"("> + assign<&ast::ParenExpr::inner>(ref<Expression>) +
-                 lit<")">)  //
+      : rule<ref<Paren>  //
              | create<ast::ParenTargetExpr>(
                    lit<"(|"> +
                    assign<&ast::ParenTargetExpr::inner>(ref<Expression>) +
-                   lit<"|)">)  //
-             | create<ast::QuantifierExpr>(
-                   assign<&ast::QuantifierExpr::kind>(lit<"∀">) +
-                   assign<&ast::QuantifierExpr::name>(ref<NAME>) + lit<":"> +
-                   assign<&ast::QuantifierExpr::domain>(ref<Expression>) +
-                   lit<"¦"> +
-                   assign<&ast::QuantifierExpr::body>(ref<Expression>))  //
-             | create<ast::QuantifierExpr>(
-                   assign<&ast::QuantifierExpr::kind>(lit<"∃">) +
-                   assign<&ast::QuantifierExpr::name>(ref<NAME>) + lit<":"> +
-                   assign<&ast::QuantifierExpr::domain>(ref<Expression>) +
-                   lit<"¦"> +
-                   assign<&ast::QuantifierExpr::body>(ref<Expression>))  //
-             | create<ast::CurrentExpr>(ikw<"current">)                  //
-             | create<ast::ResultExpr>(ikw<"result">)                    //
-             | create<ast::VoidExpr>(ikw<"void">)                        //
-             |
-             create<ast::AttachedExpr>(
-                 ikw<"attached"> +
-                 option(lit<"{"> + assign<&ast::AttachedExpr::type>(ref<Type>) +
-                        lit<"}">) +
-                 assign<&ast::AttachedExpr::value>(ref<Expression>) +
-                 option(ikw<"as"> +
-                        assign<&ast::AttachedExpr::asName>(ref<NAME>)))  //
+                   lit<"|)">)                            //
+             | create<ast::CurrentExpr>(ikw<"current">)  //
+             | create<ast::ResultExpr>(ikw<"result">)    //
+             | create<ast::VoidExpr>(ikw<"void">)        //
              |
              create<ast::AcrossExpr>(
                  ikw<"across"> +
@@ -283,25 +282,15 @@ struct Eiffel : cursiv::GrammarSpec {
                  (flag<&ast::AcrossExpr::isAll>(ikw<"all">) |
                   ikw<"some">)+assign<&ast::AcrossExpr::body>(ref<Expression>) +
                  ikw<"end">)  //
-             | create<ast::OnceExpr>(
-                   ikw<"once"> +
-                   option(lit<"{"> + assign<&ast::OnceExpr::type>(ref<Type>) +
-                          lit<"}">) +
-                   assign<&ast::OnceExpr::value>(ref<Expression>))  //
              | create<ast::PrecursorExpr>(
                    assign<&ast::PrecursorExpr::value>(ref<Precursor>))  //
              | create<ast::CreationExpr>(
                    ikw<"create"> + lit<"{"> +
                    assign<&ast::CreationExpr::type>(ref<Type>) + lit<"}"> +
-                   option(lit<"."> +
-                          assign<&ast::CreationExpr::member>(ref<NAME>) +
-                          option(flag<&ast::CreationExpr::called>(lit<"(">) +
-                                 option(append<&ast::CreationExpr::args>(
-                                            ref<Expression>) +
-                                        many(lit<","> +
-                                             append<&ast::CreationExpr::args>(
-                                                 ref<Expression>))) +
-                                 lit<")">)))  //
+                   option(commit(lit<".">,
+                                 assign<&ast::CreationExpr::member>(ref<NAME>) +
+                                     Arguments<&ast::CreationExpr::called,
+                                               &ast::CreationExpr::args>)))  //
              | create<ast::ConditionalExpr>(
                    ikw<"if"> +
                    append<&ast::ConditionalExpr::branches>(ref<CondBranch>) +
@@ -326,42 +315,64 @@ struct Eiffel : cursiv::GrammarSpec {
                    option(append<&ast::ManifestTuple::items>(ref<Expression>) +
                           many(lit<","> + append<&ast::ManifestTuple::items>(
                                               ref<Expression>))) +
-                   lit<"]">)    //
-             | ref<Agent>       //
-             | ref<ObjectTest>  //
+                   lit<"]">)  //
              | create<ast::OnceStringExpr>(
                    ikw<"once"> +
                    assign<&ast::OnceStringExpr::text>(ref<ManifestString>))  //
-             | create<ast::AddressExpr>(
-                   lit<"$"> +
-                   assign<&ast::AddressExpr::operand>(ref<Postfix>))  //
-             | create<ast::NameExpr>(
-                   assign<&ast::NameExpr::name>(ref<NAME>) +
-                   option(flag<&ast::NameExpr::called>(lit<"(">) +
-                          option(append<&ast::NameExpr::args>(ref<Expression>) +
-                                 many(lit<","> + append<&ast::NameExpr::args>(
-                                                     ref<Expression>))) +
-                          lit<")">))> {};
+             | ref<Call>> {};
 
-  struct Postfix
-      : rule<ref<Atom> +
-             many(nest<ast::QualifiedCall, &ast::QualifiedCall::target>(
-                      lit<"."> +
-                      assign<&ast::QualifiedCall::member>(ref<NAME>) +
-                      option(flag<&ast::QualifiedCall::called>(lit<"(">) +
-                             option(append<&ast::QualifiedCall::args>(
-                                        ref<Expression>) +
-                                    many(lit<","> +
-                                         append<&ast::QualifiedCall::args>(
-                                             ref<Expression>))) +
-                             lit<")">))  //
-                  |
-                  nest<ast::IndexExpr, &ast::IndexExpr::target>(
-                      lit<"["> +
-                      option(append<&ast::IndexExpr::indices>(ref<Expression>) +
-                             many(lit<","> + append<&ast::IndexExpr::indices>(
-                                                 ref<Expression>))) +
-                      lit<"]">))> {};
+  struct Postfix : rule<ref<Atom> | ref<QualifiedCall> | ref<Index>> {};
+  struct QualifiedCall
+      : rule<create<ast::QualifiedCall>(
+            assign<&ast::QualifiedCall::target>(ref<Postfix>) + lit<"."> +
+            assign<&ast::QualifiedCall::member>(ref<NAME>) +
+            Arguments<&ast::QualifiedCall::called,
+                      &ast::QualifiedCall::args>)> {};
+  struct Index
+      : rule<create<ast::IndexExpr>(
+            assign<&ast::IndexExpr::target>(ref<Postfix>) + lit<"["> +
+            option(some(append<&ast::IndexExpr::indices>(ref<Expression>),
+                        lit<",">)) +
+            lit<"]">)> {};
+
+  struct Address
+      : rule<create<ast::AddressExpr>(
+            lit<"$"> + assign<&ast::AddressExpr::operand>(ref<Target>))> {};
+
+  // These end with an expression, which takes any `.` or `[` that follows.
+  struct Enclosing
+      : rule<ref<ObjectTest>  //
+             | create<ast::QuantifierExpr>(
+                   assign<&ast::QuantifierExpr::kind>(lit<"∀">) +
+                   assign<&ast::QuantifierExpr::name>(ref<NAME>) + lit<":"> +
+                   assign<&ast::QuantifierExpr::domain>(ref<Expression>) +
+                   lit<"¦"> +
+                   assign<&ast::QuantifierExpr::body>(ref<Expression>))  //
+             | create<ast::QuantifierExpr>(
+                   assign<&ast::QuantifierExpr::kind>(lit<"∃">) +
+                   assign<&ast::QuantifierExpr::name>(ref<NAME>) + lit<":"> +
+                   assign<&ast::QuantifierExpr::domain>(ref<Expression>) +
+                   lit<"¦"> +
+                   assign<&ast::QuantifierExpr::body>(ref<Expression>))  //
+             |
+             create<ast::AttachedExpr>(
+                 ikw<"attached"> +
+                 option(lit<"{"> + assign<&ast::AttachedExpr::type>(ref<Type>) +
+                        lit<"}">) +
+                 assign<&ast::AttachedExpr::value>(ref<Expression>) +
+                 option(ikw<"as"> +
+                        assign<&ast::AttachedExpr::asName>(ref<NAME>)))  //
+             | create<ast::OnceExpr>(
+                   ikw<"once"> +
+                   option(lit<"{"> + assign<&ast::OnceExpr::type>(ref<Type>) +
+                          lit<"}">) +
+                   assign<&ast::OnceExpr::value>(ref<Expression>))> {};
+
+  // A `.` or a `[` after a postfix expression always goes on with it, even on
+  // the next line.
+  struct Operand
+      : rule<ref<Enclosing> | (ref<Postfix> + !(lit<"."> | lit<"[">)) |
+             ref<Address> | ref<Agent>> {};
 
   struct AndThenOp : rule<ikw<"and"> + ikw<"then">> {};
   struct OrElseOp : rule<ikw<"or"> + ikw<"else">> {};
@@ -369,7 +380,7 @@ struct Eiffel : cursiv::GrammarSpec {
   // Prefix operators, free operators, `^`, multiplicative and additive, the
   // tightest first.
   struct AddSubLevel
-      : infix<Postfix, ast::BinaryExpr,
+      : infix<Operand, ast::BinaryExpr,
               levels(prefix<ast::UnaryExpr>(ikw<"old"> | ikw<"not"> | lit<"¬"> |
                                             lit<"+"> | lit<"-"> |
                                             ref<FREE_OP>),                 //
@@ -378,12 +389,13 @@ struct Eiffel : cursiv::GrammarSpec {
                      left(lit<"*"> | lit<"/"> | lit<"//"> | lit<"\\\\">),  //
                      left(lit<"+"> | lit<"-">))> {};
 
+  // A `+`, a `-` or a free operator after an operand always is binary.
   struct IntervalLevel
-      : rule<create<ast::IntervalExpr>(
-                 assign<&ast::IntervalExpr::first>(ref<AddSubLevel>) +
-                 lit<".."> +
-                 assign<&ast::IntervalExpr::last>(ref<AddSubLevel>))  //
-             | ref<AddSubLevel>> {};
+      : rule<(create<ast::IntervalExpr>(
+                  assign<&ast::IntervalExpr::first>(ref<AddSubLevel>) +
+                  lit<".."> +
+                  assign<&ast::IntervalExpr::last>(ref<AddSubLevel>))  //
+              | ref<AddSubLevel>)+!(lit<"+"> | lit<"-"> | ref<FREE_OP>)> {};
 
   // Comparisons, then `and`, `or` and `implies`, the tightest first.
   struct Expression
@@ -400,27 +412,51 @@ struct Eiffel : cursiv::GrammarSpec {
                          many(append<&ast::Compound::items>(ref<Instruction>) +
                               many(lit<";">))> {};
 
+  static constexpr auto AssertionBody =
+      assign<&ast::AssertionClause::condition>(ref<Expression>) |
+      flag<&ast::AssertionClause::isClassMark>(ikw<"class">);
+  // The first tokens of a condition: a tag before one is not alone. `once` can
+  // also open the body that follows the assertion.
+  static constexpr auto ConditionStart =
+      ref<ID> | ikw<"tuple"> | ikw<"across"> | ikw<"agent"> | ikw<"attached"> |
+      ikw<"create"> | ikw<"current"> | ikw<"false"> | ikw<"if"> | ikw<"not"> |
+      ikw<"old"> | ikw<"precursor"> | ikw<"result"> | ikw<"true"> |
+      ikw<"void"> | ref<INTEGER> | ref<REAL> | ref<CHAR_CONST> |
+      ref<BASIC_STRING> | ref<VERBATIM_STRING> | ref<FREE_OP> | lit<"+"> |
+      lit<"-"> | lit<"¬"> | lit<"$"> | lit<"("> | lit<"(|"> | lit<"["> |
+      lit<"{"> | lit<"<<"> | lit<"∀"> | lit<"∃">;
   struct AssertionClause
-      : rule<(option(assign<&ast::AssertionClause::tag>(ref<NAME>) + lit<":">) +
-              (assign<&ast::AssertionClause::condition>(ref<Expression>) |
-               flag<&ast::AssertionClause::isClassMark>(ikw<"class">)))  //
-             | (assign<&ast::AssertionClause::tag>(ref<NAME>) + lit<":">)> {};
+      : rule<AssertionBody | (assign<&ast::AssertionClause::tag>(ref<NAME>) +
+                              lit<":"> + (AssertionBody | !ConditionStart))> {};
 
   struct Assertion
       : rule<create<ast::Assertion> + many(lit<";">) +
              many(append<&ast::Assertion::clauses>(ref<AssertionClause>) +
                   many(lit<";">))> {};
 
-  struct Assignment
-      : rule<create<ast::Assignment>(
-            assign<&ast::Assignment::target>(ref<Expression>) + lit<":="> +
-            assign<&ast::Assignment::value>(ref<Expression>))> {};
-
-  // ECMA-367 8.20.11: the target is a Variable; the following creation
-  // procedure is captured by CreationInstruction itself.
-  struct CreationTarget
+  struct Variable
       : rule<create<ast::ResultExpr>(ikw<"result">) |
              create<ast::NameExpr>(assign<&ast::NameExpr::name>(ref<NAME>))> {};
+
+  // An instruction can also call a feature of the cursor of an iteration, as
+  // in `@item.forth`.
+  struct CursorMark : rule<&lit<"@"> + ref<FREE_OP> + &ref<ID>> {};
+  template <auto Target>
+  static constexpr auto OrCursor =
+      Target |
+      create<ast::UnaryExpr>(assign<&ast::UnaryExpr::op>(ref<CursorMark>) +
+                             assign<&ast::UnaryExpr::operand>(Target));
+
+  // Only a variable can take the `?=` of an assignment attempt.
+  struct Assignment
+      : rule<create<ast::Assignment>(
+            ((assign<&ast::Assignment::target>(ref<Variable>) +
+              (lit<":="> | flag<&ast::Assignment::attempt>(lit<"?=">))) |
+             (assign<&ast::Assignment::target>(
+                  ref<NonObjectCall> |
+                  OrCursor<ref<QualifiedCall> | ref<Index>>) +
+              lit<":=">)) +
+            assign<&ast::Assignment::value>(ref<Expression>))> {};
 
   struct CreationInstruction
       : rule<create<ast::CreationInstruction>(
@@ -432,16 +468,11 @@ struct Eiffel : cursiv::GrammarSpec {
             option(lit<"{"> +
                    assign<&ast::CreationInstruction::type>(ref<Type>) +
                    lit<"}">) +
-            assign<&ast::CreationInstruction::target>(ref<CreationTarget>) +
+            assign<&ast::CreationInstruction::target>(ref<Variable>) +
             option(lit<"."> +
                    assign<&ast::CreationInstruction::member>(ref<NAME>) +
-                   option(flag<&ast::CreationInstruction::called>(lit<"(">) +
-                          option(append<&ast::CreationInstruction::args>(
-                                     ref<Expression>) +
-                                 many(lit<","> +
-                                      append<&ast::CreationInstruction::args>(
-                                          ref<Expression>))) +
-                          lit<")">)))> {};
+                   Arguments<&ast::CreationInstruction::called,
+                             &ast::CreationInstruction::args>))> {};
 
   struct IfBranch
       : rule<create<ast::IfBranch>(
@@ -483,8 +514,9 @@ struct Eiffel : cursiv::GrammarSpec {
                    assign<&ast::InspectInstruction::elseBody>(ref<Compound>)) +
             ikw<"end">)> {};
 
+  // A loop opens with `from` or `across`.
   struct Loop
-      : rule<create<ast::LoopInstruction>(
+      : rule<&(ikw<"across"> | ikw<"from">)+create<ast::LoopInstruction>(
             option(
                 ikw<"across"> +
                 assign<&ast::LoopInstruction::acrossSource>(ref<Expression>) +
@@ -571,21 +603,28 @@ struct Eiffel : cursiv::GrammarSpec {
             lit<"¦"> + assign<&ast::IteratorInstruction::body>(ref<Compound>) +
             lit<"⟲">)> {};
 
+  // An instruction is a call or an assignment, not any expression. It starts
+  // with no sign, `[` or `once`; an `if` or an `across` opens an instruction of
+  // its own.
   struct Instruction
-      : rule<ref<CreationInstruction>  //
-             | ref<Conditional>        //
-             | ref<MultiBranch>        //
-             | ref<Loop>               //
-             | ref<Debug>              //
-             | ref<Precursor>          //
-             | ref<ConditionalCheck>   //
-             | ref<Check>              //
-             | ref<Retry>              //
-             | ref<InlineSeparate>     //
-             | ref<Iterator>           //
-             | ref<Assignment>         //
-             | create<ast::ExprInstruction>(
-                   assign<&ast::ExprInstruction::value>(ref<Expression>))> {};
+      : rule<ref<CreationInstruction>        //
+             | ref<Conditional>              //
+             | ref<MultiBranch>              //
+             | ref<Loop>                     //
+             | ref<Debug>                    //
+             | (ref<Precursor> + !lit<"[">)  //
+             | ref<ConditionalCheck>         //
+             | ref<Check>                    //
+             | ref<Retry>                    //
+             | ref<InlineSeparate>           //
+             | ref<Iterator>                 //
+             | (!(lit<"+"> | lit<"-"> | lit<"["> | ikw<"if"> | ikw<"across"> |
+                  ikw<"once">)+(ref<Assignment> |
+                                (create<ast::ExprInstruction>(
+                                     assign<&ast::ExprInstruction::value>(
+                                         ref<NonObjectCall> | ref<Call> |
+                                         OrCursor<ref<QualifiedCall>>)) +
+                                 !lit<"[">)))> {};
 
   // ---- Notes ----
 

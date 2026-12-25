@@ -2,12 +2,11 @@
 // The desktopentry grammar end to end: every document under example/ parses
 // clean -- no repair, no diagnostic -- and builds a Document.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -18,58 +17,28 @@
 
 namespace {
 
-int failures = 0;
-
-int fail(const char* message) {
-  std::fprintf(stderr, "desktopentry: %s\n", message);
-  return 1;
-}
-
 void check_file(const cursiv::Parser& parser,
                 const std::filesystem::path& path) {
-  std::ifstream file(path);
-  const std::string text((std::istreambuf_iterator<char>(file)),
-                         std::istreambuf_iterator<char>());
+  const std::string text = cursiv::test::readFile(path.string());
 
-  const cursiv::ParseResult result = parser.parse(text, cursiv::kNoCancel);
-  if (result.cst().recovered()) {
-    std::fprintf(stderr, "desktopentry: %s did not parse clean\n",
-                 path.filename().string().c_str());
-    ++failures;
-    return;
-  }
-  if (!result.diagnostics.empty()) {
-    std::fprintf(stderr, "desktopentry: %s left %zu diagnostic(s)\n",
-                 path.filename().string().c_str(), result.diagnostics.size());
-    ++failures;
-    return;
-  }
-  const cursiv::AstNode* const root = result.value;
-  if (root == nullptr ||
-      root->type != &cursiv::kAstTypeTag<desktopentry::ast::Document>) {
-    std::fprintf(stderr, "desktopentry: %s built no Document\n",
-                 path.filename().string().c_str());
-    ++failures;
-  }
+  const cursiv::ParseResult result =
+      cursiv::test::expectCleanParse(parser, text, path.filename().string());
+
+  const auto* const root = result.valueAs<desktopentry::ast::Document>();
+  CHECK(root != nullptr);
 }
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   {
     const auto audit_language =
         cursiv::createLanguage<desktopentry::DesktopEntryCoreServices,
                                desktopentry::DesktopEntrySharedCoreServices,
                                desktopentry::install_core_module>();
-    const auto audit_result = audit_language.language.parser->parse(
+    const auto audit_result = cursiv::test::expectCleanParse(
+        *audit_language.language.parser,
         "# heading\n[Desktop Entry]\nName=001\n# between "
-        "entries\nComment=#literal;with\\;semi;\n",
-        cursiv::kNoCancel);
-    if (!audit_result.accepted || audit_result.cst().recovered() ||
-        !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
-      std::fprintf(stderr, "audit regression: clean parse expected\n");
-      return 1;
-    }
+        "entries\nComment=#literal;with\\;semi;\n");
+
     bool found = false, raw = false;
     for (const auto* node : audit_result.nodes())
       if (const auto* e = cursiv::ast_cast<desktopentry::ast::Entry>(node)) {
@@ -77,7 +46,8 @@ int main() {
         raw = raw ||
               (e->key == "Comment" && e->rawValue == "#literal;with\\;semi;");
       }
-    if (!found || !raw) return 1;
+    REQUIRE(found);
+    CHECK(raw);
   }
 
   const auto language =
@@ -85,7 +55,7 @@ int main() {
                              desktopentry::DesktopEntrySharedCoreServices,
                              desktopentry::install_core_module>();
 
-  if (!audit_regressions::run(language.language)) return 1;
+  audit_regressions::run(language.language);
 
   for (const char* source :
        {"[Other]\nName=App\n",
@@ -94,16 +64,15 @@ int main() {
         "[Desktop Entry]\nName[fr]=App\nName[fr]=Other\n",
         "[Desktop Entry]\nBad_Key=value\n",
         "[Desktop Entry]\nName=App\n[Équipe]\nName=Other\n"}) {
-    if (cursiv::test::validationHelper(language.language, std::string(source))
-            .diagnostics.empty())
-      return fail("Desktop Entry 1.5 structural violation was not diagnosed");
+    CHECK(
+        !cursiv::test::validationHelper(language.language, std::string(source))
+             .diagnostics.empty());
   }
-  if (!cursiv::test::validationHelper(
-           language.language,
-           "[Desktop Entry]\nName=App\nName[fr]=Appli\n"
-           "[Desktop Action Open]\nName=Open\n")
-           .diagnostics.empty())
-    return fail("localized and independent group keys are distinct");
+  CHECK(cursiv::test::validationHelper(
+            language.language,
+            "[Desktop Entry]\nName=App\nName[fr]=Appli\n"
+            "[Desktop Action Open]\nName=Open\n")
+            .diagnostics.empty());
 
   int count = 0;
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
@@ -113,16 +82,13 @@ int main() {
       check_file(*language.language.parser, entry.path());
       ++count;
     }
-  if (count == 0) {
-    std::fprintf(stderr, "desktopentry: no example found\n");
-    return 1;
-  }
+  CHECK(count != 0);
+}
 
-  if (failures != 0) {
-    std::printf("desktopentry: %d failure(s) over %d example(s)\n", failures,
-                count);
-    return 1;
-  }
-  std::printf("desktopentry: %d example(s) parse clean\n", count);
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("desktopentry_grammar_test");
 }

@@ -1,8 +1,3 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 # The grammar itself: every corpus document parses, plus the constructs the
 # corpus never exercises, and one document is read back field by field.
 add_executable(pf_grammar_test grammar_test.cpp)

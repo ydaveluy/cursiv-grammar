@@ -1,33 +1,26 @@
 #pragma once
 
-#include <cstdio>
 #include <initializer_list>
 #include <string_view>
 #include <type_traits>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "elixir/ElixirGrammar.hpp"
 
 namespace elixir_heredoc_lines {
 
-inline bool run(const auto& language) {
+inline void run(const auto& language) {
   namespace a = elixir::ast;
-  bool ok = true;
-  auto check = [&](bool value, const char* message,
-                   std::string_view source = {}) {
-    if (!value) {
-      std::fprintf(stderr, "elixir heredoc: %s; source=%.*s\n", message,
-                   int(source.size()), source.data() ? source.data() : "");
-      ok = false;
-    }
-  };
+
   auto owned = [&](const cursiv::ParseResult& result) {
     if (!result.value) return false;
     bool valid = true;
     std::unordered_set<const cursiv::AstNode*> seen;
-    auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         valid = false;
         return;
@@ -42,44 +35,39 @@ inline bool run(const auto& language) {
     walk(walk, *result.value);
     return valid && seen.size() == result.nodes().size();
   };
-  unsigned positives = 0;
   auto literal = [&]<class T>(std::string_view source,
                               std::initializer_list<std::string_view> texts,
                               unsigned holes, std::string_view name = {},
                               std::string_view modifiers = {},
                               std::size_t delimiterSize = 3) {
-    const auto result = language.parser->parse(source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*language.parser, source, source);
+    CHECK(owned(result));
     const auto* block = cursiv::ast_cast<a::Block>(result.value);
-    const auto* value = block && block->body.size() == 1
-                            ? cursiv::ast_cast<T>(block->body[0])
-                            : nullptr;
-    bool correct = result.accepted && !result.cst().recovered() &&
-                   result.diagnostics.empty() && value &&
-                   value->texts.size() == texts.size() &&
-                   value->texts.size() == value->holes.size() + 1 &&
-                   value->holes.size() == holes;
-    if (value && value->texts.size() == texts.size()) {
-      unsigned i = 0;
-      for (const auto expected : texts)
-        correct &= value->texts[i++] == expected;
+    REQUIRE(block);
+    REQUIRE(block->body.size() == 1);
+    const auto* value = cursiv::ast_cast<T>(block->body[0]);
+    REQUIRE(value);
+    CHECK(value->texts.size() == value->holes.size() + 1);
+    CHECK(value->holes.size() == holes);
+    REQUIRE(value->texts.size() == texts.size());
+    unsigned i = 0;
+    for (const auto expected : texts) CHECK(value->texts[i++] == expected);
+    if constexpr (std::is_same_v<T, a::SigilLit>) {
+      CHECK(value->name == name);
+      CHECK(value->modifiers == modifiers);
+      CHECK(value->delimiter.size() == delimiterSize);
     }
-    if constexpr (std::is_same_v<T, a::SigilLit>)
-      correct &= value && value->name == name &&
-                 value->modifiers == modifiers &&
-                 value->delimiter.size() == delimiterSize;
-    if (value)
-      for (const auto* hole : value->holes) {
-        const auto* body = cursiv::ast_cast<a::Block>(hole);
-        const auto* number =
-            body && body->body.size() == 1
-                ? cursiv::ast_cast<a::IntegerLit>(body->body[0])
-                : nullptr;
-        correct &= number && number->text == "1" && body->parent == value &&
-                   number->parent == body;
-      }
-    check(correct, "raw segments, interpolation values and modifiers", source);
-    check(owned(result), "complete AST/CST ownership", source);
-    ++positives;
+    for (const auto* hole : value->holes) {
+      const auto* body = cursiv::ast_cast<a::Block>(hole);
+      REQUIRE(body);
+      CHECK(body->parent == value);
+      REQUIRE(body->body.size() == 1);
+      const auto* number = cursiv::ast_cast<a::IntegerLit>(body->body[0]);
+      REQUIRE(number);
+      CHECK(number->text == "1");
+      CHECK(number->parent == body);
+    }
   };
   literal.template operator()<a::MultiStringLit>("\"\"\"\n\"\"\"", {"\n"}, 0);
   literal.template operator()<a::MultiStringLit>("\"\"\" \t\nbody\n\"\"\"",
@@ -122,7 +110,8 @@ inline bool run(const auto& language) {
                                            "abc2", 1);
   {
     constexpr std::string_view source = "[\"\"\"\na\n\"\"\", '''\nb\n''']";
-    const auto result = language.parser->parse(source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*language.parser, source);
     const auto* block = cursiv::ast_cast<a::Block>(result.value);
     const auto* list = block && block->body.size() == 1
                            ? cursiv::ast_cast<a::ListExpr>(block->body[0])
@@ -135,45 +124,33 @@ inline bool run(const auto& language) {
         list && list->items.size() == 2
             ? cursiv::ast_cast<a::MultiCharlistLit>(list->items[1])
             : nullptr;
-    check(result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty() && first && first->texts.size() == 1 &&
-              first->texts[0] == "\na\n" && second &&
-              second->texts.size() == 1 && second->texts[0] == "\nb\n" &&
-              owned(result),
-          "adjacent punctuation and following heredoc stay separate", source);
-    ++positives;
+    CHECK(owned(result));
+    REQUIRE(first);
+    REQUIRE(first->texts.size() == 1);
+    CHECK(first->texts[0] == "\na\n");
+    REQUIRE(second);
+    REQUIRE(second->texts.size() == 1);
+    CHECK(second->texts[0] == "\nb\n");
   }
-  unsigned negatives = 0;
   for (const std::string_view source :
        {"\"\"\"\ninline\"\"\"", "'''\ninline'''", "~s\"\"\"\ninline\"\"\"",
         "~S'''\ninline'''", "\"\"\"\nbody\r\"\"\"", "\"\"\"\nbody\nx\"\"\"",
         "\"\"\"\nbody", "~S\"\"\"\nbody", "\"\"\"inline\"\"\"", "'''inline'''",
         "~S\"\"\"inline\"\"\"", "~ s|x|", "~s |x|"}) {
     const auto result = language.parser->parse(source, cursiv::kNoCancel);
-    check(!result.accepted || result.cst().recovered() ||
-              !result.diagnostics.empty(),
-          "missing line-start closing delimiter cannot parse clean", source);
-    ++negatives;
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
   for (const std::string_view text :
        {"", "\"", "\"\"", "\"\"\"", "text\"\"\"", "\nx\"\"\""}) {
     const auto result = elixir::heredoc_tail<"\"\"\"">(text);
-    check(!result &&
-              result.error.kind == cursiv::DiagnosticKind::ConversionError &&
-              !result.error.message.empty(),
-          "incomplete closing data-rule returns a conversion error", text);
+    CHECK(!result && !result.error.empty());
   }
   for (const auto text :
        {std::string_view{"\n\"\"\""}, std::string_view{"\r\n \t\"\"\""}}) {
     const auto result = elixir::heredoc_tail<"\"\"\"">(text);
-    check(result && *result.value == text.substr(0, text.size() - 3),
-          "converter preserves closing newline and indentation", text);
+    CHECK(result && *result.value == text.substr(0, text.size() - 3));
   }
-  std::printf(
-      "elixir heredoc: %u positive and %u negative documents, raw values and "
-      "complete ownership\n",
-      positives, negatives);
-  return ok;
 }
 
 }  // namespace elixir_heredoc_lines

@@ -4,8 +4,7 @@
 cursiv_generate_language(ID sici
     GRAMMAR    sici/SiciGrammar.hpp
     NAMESPACE  sici::Sici
-    EXTENSIONS .sici
-    OUT        sici/generated)
+    EXTENSIONS .sici)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

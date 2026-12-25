@@ -1,0 +1,187 @@
+# Preferences form of a small reading application, written as an FDO91 stream.
+; Both comment styles are used.
+uni_start_stream
+	man_start_object <ind_group, "Reading Preferences">
+		mat_orientation <vcf>
+		mat_position <center_center>
+		mat_bool_resize_vertical <no>
+		mat_precise_width <420>
+		mat_precise_height <360>
+		mat_bool_precise <yes>
+		mat_art_id <1-0-21184>
+		mat_bool_background_pic <yes>
+		mat_color_face <212, 208, 200>
+		man_start_object <org_group, "Header">
+			mat_orientation <hcf>
+			man_start_object <ornament, "Choose how articles are shown">
+				mat_font_sis <arial, 12, bold>
+				mat_color_text <0, 0, 128>
+			man_end_object
+		man_end_object
+		# -- Text --
+		man_start_object <ind_group, "Text">
+			mat_orientation <vlf>
+			mat_frame_style <engraved>
+			mat_title_pos <above_left>
+			man_start_object <edit_view, "Font name">
+				mat_relative_tag <41>
+				mat_font_sis <arial, 8, normal>
+				mat_capacity <64>
+				mat_bool_edit_view_border <yes>
+				mat_vertical_scroll <no>
+			man_end_object
+			man_start_object <edit_view, "Font size">
+				mat_relative_tag <42>
+				mat_font_sis <arial, 8, normal>
+				mat_capacity <4>
+				mat_bool_edit_view_border <yes>
+				mat_vertical_scroll <no>
+			man_end_object
+			man_start_object <edit_view, "Line spacing">
+				mat_relative_tag <43>
+				mat_font_sis <arial, 8, normal>
+				mat_capacity <4>
+				mat_bool_edit_view_border <yes>
+				mat_vertical_scroll <no>
+			man_end_object
+		man_end_object
+		# -- Colors --
+		man_start_object <ind_group, "Colors">
+			mat_orientation <vlf>
+			mat_frame_style <engraved>
+			mat_title_pos <above_left>
+			man_start_object <selectable_boolean, "Paper">
+				mat_relative_tag <44>
+				mat_font_sis <arial, 8, normal>
+				mat_bool_default_state <no>
+				mat_group_state <1-0-44>
+			man_end_object
+			man_start_object <selectable_boolean, "Sepia">
+				mat_relative_tag <45>
+				mat_font_sis <arial, 8, normal>
+				mat_bool_default_state <no>
+				mat_group_state <1-0-45>
+			man_end_object
+			man_start_object <selectable_boolean, "Night">
+				mat_relative_tag <46>
+				mat_font_sis <arial, 8, normal>
+				mat_bool_default_state <no>
+				mat_group_state <1-0-46>
+			man_end_object
+		man_end_object
+		# -- Updates --
+		man_start_object <ind_group, "Updates">
+			mat_orientation <vlf>
+			mat_frame_style <engraved>
+			mat_title_pos <above_left>
+			man_start_object <edit_view, "Refresh every minutes">
+				mat_relative_tag <47>
+				mat_font_sis <arial, 8, normal>
+				mat_capacity <6>
+				mat_bool_edit_view_border <yes>
+				mat_vertical_scroll <no>
+			man_end_object
+			man_start_object <selectable_boolean, "Only over fast links">
+				mat_relative_tag <48>
+				mat_font_sis <arial, 8, normal>
+				mat_bool_default_state <no>
+				mat_group_state <1-0-48>
+			man_end_object
+			man_start_object <selectable_boolean, "Keep a history">
+				mat_relative_tag <49>
+				mat_font_sis <arial, 8, normal>
+				mat_bool_default_state <no>
+				mat_group_state <1-0-49>
+			man_end_object
+		man_end_object
+		man_start_object <org_group, "Buttons">
+			mat_orientation <hcf>
+			man_start_object <trigger, "Save">
+				mat_context_help <"Save the preferences">
+				mat_trigger_style <rectangle>
+				mat_bool_precise <yes>
+				mat_precise_width <80>
+				mat_precise_height <24>
+				mat_precise_x <60>
+				mat_precise_y <310>
+				mat_font_sis <arial, 8, normal>
+				mat_color_face <0, 109, 170>
+				mat_color_text <255, 255, 255>
+				mat_color_top_edge <145, 182, 255>
+				mat_color_bottom_edge <1, 1, 1>
+				act_replace_select_action
+				<
+					uni_start_stream
+					sm_send_token_arg <"SV", 28>
+					uni_end_stream
+				>
+			man_end_object
+			man_start_object <trigger, "Restore">
+				mat_context_help <"Restore the preferences">
+				mat_trigger_style <rectangle>
+				mat_bool_precise <yes>
+				mat_precise_width <80>
+				mat_precise_height <24>
+				mat_precise_x <170>
+				mat_precise_y <310>
+				mat_font_sis <arial, 8, normal>
+				mat_color_face <0, 109, 170>
+				mat_color_text <255, 255, 255>
+				mat_color_top_edge <145, 182, 255>
+				mat_color_bottom_edge <1, 1, 1>
+				act_replace_select_action
+				<
+					uni_start_stream
+					sm_send_token_arg <"RS", 28>
+					uni_end_stream
+				>
+			man_end_object
+			man_start_object <trigger, "Cancel">
+				mat_context_help <"Cancel the preferences">
+				mat_trigger_style <rectangle>
+				mat_bool_precise <yes>
+				mat_precise_width <80>
+				mat_precise_height <24>
+				mat_precise_x <280>
+				mat_precise_y <310>
+				mat_font_sis <arial, 8, normal>
+				mat_color_face <0, 109, 170>
+				mat_color_text <255, 255, 255>
+				mat_color_top_edge <145, 182, 255>
+				mat_color_bottom_edge <1, 1, 1>
+				act_replace_select_action
+				<
+					uni_start_stream
+					sm_send_token_arg <"CX", 28>
+					uni_end_stream
+				>
+			man_end_object
+		man_end_object
+		; default values pushed into the form
+		man_set_context_relative <41>
+		man_replace_data <"Georgia">
+		man_end_context
+		man_set_context_relative <42>
+		man_replace_data <"12">
+		man_end_context
+		man_set_context_relative <43>
+		man_replace_data <"1.4">
+		man_end_context
+		man_set_context_relative <44>
+		man_replace_data <"15">
+		man_end_context
+		atom$de_start_extraction
+		atom$buf_set_data_atom 1 9
+		atom$de_set_data_type datatype_global_id
+		atom$de_get_data_value 1
+		atom$uni_use_last_atom_value 4 2
+		atom$de_end_extraction
+		buf_start_buffer <159>
+		buf_set_token <"rp">
+		buf_add_atom_pointer_ascii <"101,1;105,2">
+		async_set_record <32-105, 0, 0x, 1dx>
+		idb_set_mode <append | silent | 2>
+		buf_close_buffer <>
+	man_end_object
+	man_update_display
+uni_end_stream

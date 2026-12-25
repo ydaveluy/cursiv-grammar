@@ -73,8 +73,7 @@ inline J view(const aterm::ast::Term* t, const cursiv::Cst& cst) {
     for (auto& v : ann)
       if (v.isObject() && v.object().at("kind").string() == "list") {
         auto& xs = v.object().at("items").array();
-        if (!xs.empty() && xs[0].toJsonString({.pretty = false}) ==
-                               label.toJsonString({.pretty = false})) {
+        if (!xs.empty() && xs[0] == label) {
           v = pair;
           return;
         }
@@ -83,6 +82,6 @@ inline J view(const aterm::ast::Term* t, const cursiv::Cst& cst) {
   };
   if (t->typeAnnotation) put("type", view(t->typeAnnotation, cst));
   if (t->resultAnnotation) put("result", plain("true"));
-  out.emplace("annotations", ann);
+  out.append("annotations", ann);
   return out;
 }

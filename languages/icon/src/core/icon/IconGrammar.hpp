@@ -76,20 +76,19 @@ struct Icon : cursiv::GrammarSpec {
   static constexpr auto SameLine = !gap::has(eol);
 
   // Operator sets, tightest level first -- one token opens on one step.
-  static constexpr auto OpBackslashAtBang =
-      SameLine + (lit<"\\"> | lit<"@"> | lit<"!">);
-  static constexpr auto OpCaret = SameLine + lit<"^">;
-  static constexpr auto OpMulDivModPow =
-      (SameLine + (lit<"**"> | lit<"*"> | lit<"/">)) | lit<"%">;
+  static constexpr auto OpBackslashAtBang = lit<"\\"> | lit<"@"> | lit<"!">;
+  static constexpr auto OpCaret = lit<"^">;
+  static constexpr auto OpMulDivPow = lit<"**"> | lit<"*"> | lit<"/">;
+  static constexpr auto OpMod = lit<"%">;
   static constexpr auto OpAddSub =
-      SameLine + (lit<"++"> | lit<"--"> | lit<"+"> | lit<"-">);
-  static constexpr auto OpConcat = SameLine + (lit<"|||"> | lit<"||">);
-  static constexpr auto OpCompare =
+      lit<"++"> | lit<"--"> | lit<"+"> | lit<"-">;
+  static constexpr auto OpConcat = lit<"|||"> | lit<"||">;
+  static constexpr auto OpOrder =
       lit<"<<="> | lit<"<<"> | lit<"<="> | lit<"<"> | lit<">>="> | lit<">>"> |
-      lit<">="> | lit<">"> |
-      (SameLine + (lit<"~==="> | lit<"==="> | lit<"~=="> | lit<"=="> |
-                   lit<"~="> | lit<"=">));
-  static constexpr auto OpPipe = SameLine + lit<"|">;
+      lit<">="> | lit<">">;
+  static constexpr auto OpEqual = lit<"~==="> | lit<"==="> | lit<"~=="> |
+                                  lit<"=="> | lit<"~="> | lit<"=">;
+  static constexpr auto OpPipe = lit<"|">;
   static constexpr auto OpAssign =
       lit<":=:"> | lit<":="> | lit<"<->"> | lit<"<-"> | lit<"%:="> |
       lit<"&:="> | lit<"*:="> | lit<"**:="> | lit<"+:="> | lit<"++:="> |
@@ -98,8 +97,8 @@ struct Icon : cursiv::GrammarSpec {
       lit<">:="> | lit<">=:="> | lit<">>:="> | lit<">>=:="> | lit<"?:="> |
       lit<"@:="> | lit<"^:="> | lit<"||:="> | lit<"|||:="> | lit<"~=:="> |
       lit<"~==:="> | lit<"~===:=">;
-  static constexpr auto OpQuestion = SameLine + lit<"?">;
-  static constexpr auto OpAmp = SameLine + lit<"&">;
+  static constexpr auto OpQuestion = lit<"?">;
+  static constexpr auto OpAmp = lit<"&">;
 
   static constexpr auto OpPrefix =
       kw<"not"> | lit<"|||"> | lit<"||"> | lit<"++"> | lit<"--"> | lit<"**"> |
@@ -130,10 +129,12 @@ struct Icon : cursiv::GrammarSpec {
                  many(lit<","> + append<Member>(ref<Nullable>)) |
              (&lit<","> + append<Member>(create<ast::NullExpr>) +
               some(lit<","> + append<Member>(ref<Nullable>))));
+  // Each expression ends with semicolons, at a line end or before the closer.
   template <auto Member>
   static constexpr auto ExpressionSequence =
-      many(lit<";">) + many(append<Member>(ref<Expression>) + StatementBreak) +
-      option(append<Member>(ref<Expression>)) + many(lit<";">);
+      many(lit<";">) +
+      many(append<Member>(ref<Expression>) +
+           (some(lit<";">) | &(gap::line | RBrace | kw<"end">)));
 
   struct ExprList
       : rule<create<ast::ExprList>(
@@ -190,7 +191,9 @@ struct Icon : cursiv::GrammarSpec {
        some(lit<","> +
             append<&ast::SubscriptExpr::subscripts>(ref<MaybeSubscript>))));
 
-  // expr13: a primary, then any number of postfixes -- each wraps what came
+  static constexpr auto PostfixStart = lit<"."> | lit<"("> | LBrace | LBracket;
+
+  // expr13: a primary, then every postfix on its line -- each wraps what came
   // before it, so the chain folds left.
   struct Postfix
       : rule<ref<Primary> +
@@ -207,18 +210,20 @@ struct Icon : cursiv::GrammarSpec {
                                         MaybeExpression> +
                         RBrace)  //
                   | nest<ast::SubscriptExpr, &ast::SubscriptExpr::object>(
-                        SameLine + LBracket + SubscriptItems + RBracket))> {};
+                        SameLine + LBracket + SubscriptItems + RBracket)) +
+             &(gap::line | !PostfixStart)> {};
 
   // expr5..expr12: the prefix chain and the binary levels over it, one table.
-  struct InnerLadder : infix<Postfix, ast::BinaryExpr,
-                             levels(prefix<ast::PrefixExpr>(OpPrefix),  //
-                                    left(OpBackslashAtBang),            //
-                                    right(OpCaret),                     //
-                                    left(OpMulDivModPow),               //
-                                    left(OpAddSub),                     //
-                                    left(OpConcat),                     //
-                                    left(OpCompare),                    //
-                                    right(OpPipe))> {};
+  struct InnerLadder
+      : infix<Postfix, ast::BinaryExpr,
+              levels(prefix<ast::PrefixExpr>(OpPrefix),              //
+                     left(SameLine + OpBackslashAtBang),             //
+                     right(SameLine + OpCaret),                      //
+                     left((SameLine + OpMulDivPow) | OpMod),         //
+                     left(SameLine + OpAddSub),                      //
+                     left(SameLine + OpConcat),                      //
+                     left(OpOrder | (SameLine + OpEqual)),           //
+                     right(SameLine + OpPipe))> {};
 
   // expr4: `a to b`, `a to b by c` -- ternary, so not a level of a ladder;
   // left-associative chaining folds the same way a postfix does.
@@ -230,10 +235,17 @@ struct Icon : cursiv::GrammarSpec {
                         assign<&ast::ToRangeExpr::by>(ref<InnerLadder>))))> {};
 
   // expr1..expr3 folded into one table over the to-range level.
-  struct Expression : infix<ToExpr, ast::BinaryExpr,
-                            levels(right(OpAssign),   //
-                                   left(OpQuestion),  //
-                                   left(OpAmp))> {};
+  struct OuterOperators : infix<ToExpr, ast::BinaryExpr,
+                                levels(right(OpAssign),              //
+                                       left(SameLine + OpQuestion),  //
+                                       left(SameLine + OpAmp))> {};
+  // A whole expression takes every operator that can go on with it. After a line
+  // end, only `to`, `%`, the order operators and the assignments can.
+  struct Expression
+      : rule<ref<OuterOperators> + !(kw<"to"> | OpMod | OpOrder | OpAssign) +
+             &(gap::line | !(OpBackslashAtBang | OpCaret | OpMulDivPow |
+                             OpAddSub | OpConcat | OpEqual | OpPipe |
+                             OpQuestion | OpAmp))> {};
 
   struct CaseClause
       : rule<create<ast::CaseClause>(
@@ -243,22 +255,27 @@ struct Icon : cursiv::GrammarSpec {
                    flag<&ast::CaseClause::isDefault>(kw<"default">) + lit<":"> +
                    assign<&ast::CaseClause::value>(ref<Expression>))> {};
 
+  // A name on the line of `return`, `suspend` or `break` starts its value.
+  static constexpr auto NoValue = &(gap::line | !ref<ID>);
+
   struct ControlExpr
       : rule<
             create<ast::BreakExpr>(
-                kw<"break"> + option(SameLine + assign<&ast::BreakExpr::value>(
-                                                    ref<Expression>)))  //
+                kw<"break"> +
+                ((SameLine + assign<&ast::BreakExpr::value>(ref<Expression>)) |
+                 NoValue))  //
             | create<ast::CreateExpr>(
                   kw<"create"> +
                   assign<&ast::CreateExpr::value>(ref<Expression>))  //
             | create<ast::ReturnExpr>(
-                  kw<"return"> +
-                  option(SameLine +
-                         assign<&ast::ReturnExpr::value>(ref<Expression>)))  //
+                  kw<"return"> + ((SameLine + assign<&ast::ReturnExpr::value>(
+                                                  ref<Expression>)) |
+                                  NoValue))  //
             | create<ast::SuspendExpr>(
                   kw<"suspend"> +
-                  option(SameLine +
-                         assign<&ast::SuspendExpr::value>(ref<Expression>)) +
+                  ((SameLine +
+                    assign<&ast::SuspendExpr::value>(ref<Expression>)) |
+                   NoValue) +
                   option(kw<"do"> + assign<&ast::SuspendExpr::doClause>(
                                         ref<Expression>)))  //
             | create<ast::FailExpr>(kw<"fail">)             //

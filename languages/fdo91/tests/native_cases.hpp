@@ -1,10 +1,10 @@
 #pragma once
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/grammar/Conversion.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
@@ -55,7 +55,7 @@ inline void atoms(const cursiv::AstNode::vector<fdo91::ast::Atom*>& values,
     for (const auto& arg : atom->args) argument(arg, fields);
   }
 }
-inline bool run(const fdo91::Fdo91CoreServices& services,
+inline void run(const fdo91::Fdo91CoreServices& services,
                 const fdo91::Fdo91SharedCoreServices& shared) {
   struct Case {
     const char* file;
@@ -235,46 +235,45 @@ inline bool run(const fdo91::Fdo91CoreServices& services,
        {}},
   };
   for (const auto& test : cases) {
-    std::ifstream input(std::string(CURSIV_TEST_DIR) + "/native/" + test.file);
-    const std::string source((std::istreambuf_iterator<char>(input)), {});
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
+    const std::string source = cursiv::test::readFile(
+        std::string(CURSIV_TEST_DIR) + "/native/" + test.file);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, source, test.file);
     const auto* root = cursiv::ast_cast<fdo91::ast::Doc>(result.value);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !root || root->parent)
-      return false;
+
+    REQUIRE(root);
+    REQUIRE(!root->parent);
     Fields actual;
     atoms(root->atoms, actual);
     if (test.unresolvedSource.empty()) {
-      if (actual != test.native) return false;
-    } else if (actual == test.native || actual != test.unresolvedSource)
-      return false;
-    bool parents = true;
+      CHECK(actual == test.native);
+    } else {
+      CHECK(actual != test.native);
+      CHECK(actual == test.unresolvedSource);
+    }
     std::vector<std::string> numbers;
     std::unordered_set<const cursiv::AstNode*> seen;
-    const auto visit = [&](auto&& self, const cursiv::AstNode& node) -> void {
-      if (!seen.insert(&node).second) {
-        parents = false;
-        return;
-      }
+    const auto visit = [&](auto&& self, const cursiv::AstNode& node) {
+      const bool unseen = seen.insert(&node).second;
+      CHECK(unseen);
+      if (!unseen) return;
       if (const auto* number = cursiv::ast_cast<fdo91::ast::Number>(&node))
         numbers.emplace_back(number->text);
       services.astReflection->visitProperties(
           node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-            parents &= child.parent == &node &&
-                       result.cst().contains(node.cstNodeId, child.cstNodeId);
+            CHECK(child.parent == &node);
+            CHECK(result.cst().contains(node.cstNodeId, child.cstNodeId));
             self(self, child);
           });
     };
     visit(visit, *root);
-    if (!parents || seen.size() != result.nodes().size() ||
-        numbers != test.numbers)
-      return false;
+    REQUIRE(seen.size() == result.nodes().size());
+    CHECK(numbers == test.numbers);
     auto document = shared.documentFactory->fromString(
         source, "file:///audit.fdo91", cursiv::kNoCancel);
-    std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(*document, diagnostics,
-                                                 cursiv::kNoCancel);
-    if (!diagnostics.empty()) return false;
+    const auto diagnostics = services.documentValidator->validateDocument(
+        *document, cursiv::kNoCancel);
+    CHECK(diagnostics.empty());
   }
   struct Invalid {
     const char* source;
@@ -287,24 +286,23 @@ inline bool run(const fdo91::Fdo91CoreServices& services,
     const std::string source(test.source);
     auto document = shared.documentFactory->fromString(
         source, "file:///audit.fdo91", cursiv::kNoCancel);
-    if (!document->parseResult.accepted ||
-        document->parseResult.cst().recovered())
-      return false;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(*document, diagnostics,
-                                                 cursiv::kNoCancel);
+    REQUIRE(document->parseResult.accepted);
+    REQUIRE(!document->parseResult.cst().recovered());
+    const auto diagnostics = services.documentValidator->validateDocument(
+        *document, cursiv::kNoCancel);
     bool found = false;
     for (const auto& d : diagnostics)
       found |= d.code && d.code->isString() && d.code->string() == test.code;
-    if (!found) return false;
+    CHECK(found);
   }
   const std::string legacy = "atom$mat_title \"legacy\"";
-  const auto result = services.parser->parse(legacy, cursiv::kNoCancel);
+  const auto result = cursiv::test::expectCleanParse(*services.parser, legacy);
   const auto* root = cursiv::ast_cast<fdo91::ast::Doc>(result.value);
-  if (!result.accepted || result.cst().recovered() || !root ||
-      root->atoms.size() != 1 || !root->atoms[0]->atomPrefix ||
-      root->atoms[0]->bracketed || root->atoms[0]->command != "mat_title")
-    return false;
-  return true;
+
+  REQUIRE(root);
+  REQUIRE(root->atoms.size() == 1);
+  REQUIRE(root->atoms[0]->atomPrefix);
+  REQUIRE(!root->atoms[0]->bracketed);
+  CHECK(root->atoms[0]->command == "mat_title");
 }
 }  // namespace native_regressions

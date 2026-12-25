@@ -123,7 +123,6 @@ struct Java : cursiv::GrammarSpec {
   struct AnnotationArgument;
   struct TypeArgument;
   struct TypeParameter;
-  struct PrimitiveType;
   struct ClassType;
   struct TypeType;
   struct TypeTypeOrVoid;
@@ -196,27 +195,26 @@ struct Java : cursiv::GrammarSpec {
 
   // -- names ----
 
-  struct Identifier
-      : rule<ref<ID> | kw<"module"> | kw<"open"> | kw<"requires"> |
-             kw<"exports"> | kw<"opens"> | kw<"to"> | kw<"uses"> |
-             kw<"provides"> | kw<"when"> | kw<"with"> | kw<"transitive"> |
-             kw<"yield"> | kw<"sealed"> | kw<"permits"> | kw<"record"> |
-             kw<"var">> {};
+  // The words that name anything but a type.
+  static constexpr auto NonTypeWord =
+      kw<"permits"> | kw<"record"> | kw<"sealed"> | kw<"var"> | kw<"yield">;
 
   struct TypeIdentifier
-      : rule<!(kw<"permits"> | kw<"record"> | kw<"sealed"> | kw<"var"> |
-               kw<"yield">)+(ref<ID> | kw<"module"> | kw<"open"> |
+      : rule<!NonTypeWord + (ref<ID> | kw<"module"> | kw<"open"> |
                              kw<"requires"> | kw<"exports"> | kw<"opens"> |
                              kw<"to"> | kw<"uses"> | kw<"provides"> |
                              kw<"when"> | kw<"with"> | kw<"transitive">)> {};
 
+  struct Identifier : rule<ref<TypeIdentifier> | NonTypeWord> {};
+
   struct QualifiedName : rule<some(ref<Identifier>, lit<".">)> {};
   // Package-name segments may use a contextual type-restricted word.
   struct ClassTypeIdentifier
-      : rule<ref<TypeIdentifier> | (ref<Identifier> + &lit<".">)> {};
+      : rule<ref<TypeIdentifier> | (NonTypeWord + &lit<".">)> {};
 
   // -- annotations ----
 
+  // An assignment is a value only in parentheses: `=` names an argument.
   struct AnnotationValue
       : rule<create<ast::AnnotationArrayValue>(
                  lit<"{"> +
@@ -226,7 +224,8 @@ struct Java : cursiv::GrammarSpec {
                  option(lit<",">) + lit<"}">) |
              ref<AnnotationUse> |
              create<ast::AnnotationExprValue>(
-                 assign<&ast::AnnotationExprValue::value>(ref<Expression>))> {};
+                 assign<&ast::AnnotationExprValue::value>(
+                     ref<LambdaExpr> | ref<TernaryExpr>))> {};
 
   struct AnnotationArgument
       : rule<create<ast::AnnotationArg>(
@@ -254,41 +253,54 @@ struct Java : cursiv::GrammarSpec {
                                       kw<"short"> | kw<"int"> | kw<"long"> |
                                       kw<"float"> | kw<"double">;
 
-  struct PrimitiveType
-      : rule<create<ast::PrimitiveTypeRef>(
-            many(append<&ast::PrimitiveTypeRef::annotations>(
-                ref<AnnotationUse>)) +
-            assign<&ast::PrimitiveTypeRef::keyword>(PrimitiveKw))> {};
+  static constexpr auto ClassTypeSegment =
+      assign<&ast::ClassTypeRef::name>(ref<ClassTypeIdentifier>) +
+      option(lit<"<"> +
+             many(append<&ast::ClassTypeRef::typeArguments>(ref<TypeArgument>),
+                  lit<",">) +
+             lit<">">);
+  static constexpr auto InnerTypes =
+      many(nest<ast::ClassTypeRef, &ast::ClassTypeRef::qualifier>(
+          lit<"."> +
+          many(append<&ast::ClassTypeRef::annotations>(ref<AnnotationUse>)) +
+          ClassTypeSegment));
+  static constexpr auto ArrayDimensions =
+      many(nest<ast::ArrayTypeRef, &ast::ArrayTypeRef::element>(
+          many(append<&ast::ArrayTypeRef::annotations>(ref<AnnotationUse>)) +
+          lit<"["> + lit<"]">));
 
-  static constexpr auto ClassTypeArgsBody =
-      lit<"<"> +
-      many(append<&ast::ClassTypeRef::typeArguments>(ref<TypeArgument>),
-           lit<",">) +
-      lit<">">;
+  // A type that opens with no annotation, as after the modifiers of a
+  // declaration: they hold every annotation before it (JLS `UnannType`).
+  struct UnannClassType
+      : rule<create<ast::ClassTypeRef>(ClassTypeSegment) + InnerTypes> {};
+  struct UnannPrimitiveType
+      : rule<assign<&ast::PrimitiveTypeRef::keyword>(PrimitiveKw)> {};
+  struct UnannType
+      : rule<(ref<UnannClassType> | ref<UnannPrimitiveType>)+ArrayDimensions> {
+  };
 
-  struct ClassType
+  struct AnnotatedClassType
       : rule<create<ast::ClassTypeRef>(
-                 many(append<&ast::ClassTypeRef::annotations>(
+                 some(append<&ast::ClassTypeRef::annotations>(
                      ref<AnnotationUse>)) +
-                 assign<&ast::ClassTypeRef::name>(ref<ClassTypeIdentifier>) +
-                 option(ClassTypeArgsBody)) +
-             many(nest<ast::ClassTypeRef, &ast::ClassTypeRef::qualifier>(
-                 lit<"."> +
-                 many(append<&ast::ClassTypeRef::annotations>(
-                     ref<AnnotationUse>)) +
-                 assign<&ast::ClassTypeRef::name>(ref<ClassTypeIdentifier>) +
-                 option(ClassTypeArgsBody)))> {};
+                 ClassTypeSegment) +
+             InnerTypes> {};
+  struct AnnotatedPrimitiveType
+      : rule<some(append<&ast::PrimitiveTypeRef::annotations>(
+                 ref<AnnotationUse>)) +
+             assign<&ast::PrimitiveTypeRef::keyword>(PrimitiveKw)> {};
 
-  struct TypeType : rule<(ref<ClassType> | ref<PrimitiveType>)+many(
-                        nest<ast::ArrayTypeRef, &ast::ArrayTypeRef::element>(
-                            many(append<&ast::ArrayTypeRef::annotations>(
-                                ref<AnnotationUse>)) +
-                            lit<"["> + lit<"]">))> {};
+  struct AnnotatedType : rule<(ref<AnnotatedClassType> |
+                               ref<AnnotatedPrimitiveType>)+ArrayDimensions> {};
+
+  struct ClassType : rule<ref<UnannClassType> | ref<AnnotatedClassType>> {};
+  struct TypeType : rule<ref<UnannType> | ref<AnnotatedType>> {};
 
   struct TypeTypeOrVoid
       : rule<ref<TypeType> | create<ast::VoidTypeRef>(kw<"void">)> {};
 
-  struct CreatedName : rule<ref<ClassType> | ref<PrimitiveType>> {};
+  struct CreatedName : rule<ref<ClassType> | ref<UnannPrimitiveType> |
+                            ref<AnnotatedPrimitiveType>> {};
 
   struct TypeArgument
       : rule<create<ast::TypeArgType>(
@@ -325,7 +337,7 @@ struct Java : cursiv::GrammarSpec {
                       append<&ast::TypePattern::annotations>(
                           ref<AnnotationUse>)) +
                  (flag<&ast::TypePattern::isVar>(kw<"var">) |
-                  assign<&ast::TypePattern::type>(ref<TypeType>)) +
+                  assign<&ast::TypePattern::type>(ref<UnannType>)) +
                  many(append<&ast::TypePattern::annotations>(
                      ref<AnnotationUse>)) +
                  append<&ast::TypePattern::declarators>(ref<PatternBinding>))> {
@@ -392,15 +404,6 @@ struct Java : cursiv::GrammarSpec {
                  assign<&ast::ClassLit::type>(ref<TypeTypeOrVoid>) + lit<"."> +
                  kw<"class">) |
              ref<ExplicitGenericInvocation> |
-             create<ast::CallExpr>(
-                 assign<&ast::CallExpr::callee>(
-                     create<ast::ThisExpr>(kw<"this">) |
-                     create<ast::SuperExpr>(kw<"super">) |
-                     create<ast::Ident>(
-                         assign<&ast::Ident::name>(ref<Identifier>))) +
-                 lit<"("> +
-                 many(append<&ast::CallExpr::args>(ref<Expression>), lit<",">) +
-                 lit<")">) |
              create<ast::ThisExpr>(kw<"this">) |
              create<ast::SuperExpr>(kw<"super">) |
              create<ast::Ident>(assign<&ast::Ident::name>(ref<Identifier>)) |
@@ -550,7 +553,7 @@ struct Java : cursiv::GrammarSpec {
                  append<&ast::LambdaParam::annotations>(ref<AnnotationUse>)) +
             ((flag<&ast::LambdaParam::isVar>(kw<"var">) +
               assign<&ast::LambdaParam::name>(ref<Identifier>)) |
-             (assign<&ast::LambdaParam::type>(ref<TypeType>) +
+             (assign<&ast::LambdaParam::type>(ref<UnannType>) +
               option(many(append<&ast::LambdaParam::varargsAnnotations>(
                          ref<AnnotationUse>)) +
                      flag<&ast::LambdaParam::varargs>(lit<"...">)) +
@@ -636,7 +639,7 @@ struct Java : cursiv::GrammarSpec {
             ((flag<&ast::LocalVarDecl::isVar>(kw<"var">) +
               append<&ast::LocalVarDecl::declarators>(
                   ref<VariableDeclaratorInit>)) |
-             (assign<&ast::LocalVarDecl::type>(ref<TypeType>) +
+             (assign<&ast::LocalVarDecl::type>(ref<UnannType>) +
               some(append<&ast::LocalVarDecl::declarators>(
                        ref<VariableDeclarator>),
                    lit<",">))))> {};
@@ -664,7 +667,7 @@ struct Java : cursiv::GrammarSpec {
             ((flag<&ast::Resource::isVar>(kw<"var">) +
               assign<&ast::Resource::name>(ref<Identifier>) + lit<"="> +
               assign<&ast::Resource::init>(ref<Expression>)) |
-             (assign<&ast::Resource::type>(ref<ClassType>) +
+             (assign<&ast::Resource::type>(ref<UnannClassType>) +
               assign<&ast::Resource::name>(ref<Identifier>) +
               many(
                   append<&ast::Resource::extraDims>(ref<EmptyArrayDimension>)) +
@@ -694,7 +697,7 @@ struct Java : cursiv::GrammarSpec {
             many(append<&ast::ForEachStmt::modifiers>(kw<"final">) |
                  append<&ast::ForEachStmt::annotations>(ref<AnnotationUse>)) +
             (flag<&ast::ForEachStmt::isVar>(kw<"var">) |
-             assign<&ast::ForEachStmt::type>(ref<TypeType>)) +
+             assign<&ast::ForEachStmt::type>(ref<UnannType>)) +
             assign<&ast::ForEachStmt::name>(ref<Identifier>) +
             many(append<&ast::ForEachStmt::extraDims>(
                 ref<EmptyArrayDimension>)) +
@@ -835,25 +838,27 @@ struct Java : cursiv::GrammarSpec {
 
   // -- members ----
 
+  static constexpr auto Modifiers =
+      many(append<&ast::Declaration::annotations>(ref<AnnotationUse>) |
+           append<&ast::Declaration::modifiers>(ModifierKw));
+
   struct FieldDeclaration
       : rule<create<ast::FieldDecl>(
-            many(append<&ast::FieldDecl::annotations>(ref<AnnotationUse>) |
-                 append<&ast::FieldDecl::modifiers>(ModifierKw)) +
-            assign<&ast::FieldDecl::type>(ref<TypeType>) +
+            Modifiers + assign<&ast::FieldDecl::type>(ref<UnannType>) +
             some(append<&ast::FieldDecl::declarators>(ref<VariableDeclarator>),
                  lit<",">) +
             lit<";">)> {};
 
   struct MethodDeclaration
       : rule<create<ast::MethodDecl>(
-            many(append<&ast::MethodDecl::annotations>(ref<AnnotationUse>) |
-                 append<&ast::MethodDecl::modifiers>(ModifierKw)) +
-            option(
-                lit<"<"> +
-                some(append<&ast::MethodDecl::typeParams>(ref<TypeParameter>),
-                     lit<",">) +
-                lit<">">) +
-            assign<&ast::MethodDecl::returnType>(ref<TypeTypeOrVoid>) +
+            Modifiers +
+            (assign<&ast::MethodDecl::returnType>(
+                 ref<UnannType> | create<ast::VoidTypeRef>(kw<"void">)) |
+             (lit<"<"> +
+              some(append<&ast::MethodDecl::typeParams>(ref<TypeParameter>),
+                   lit<",">) +
+              lit<">"> +
+              assign<&ast::MethodDecl::returnType>(ref<TypeTypeOrVoid>))) +
             assign<&ast::MethodDecl::name>(ref<Identifier>) + lit<"("> +
             option((append<&ast::MethodDecl::params>(ref<ReceiverParameter>) |
                     append<&ast::MethodDecl::params>(ref<FormalParameter>)) +
@@ -869,9 +874,7 @@ struct Java : cursiv::GrammarSpec {
 
   struct ConstructorDeclaration
       : rule<create<ast::ConstructorDecl>(
-            many(
-                append<&ast::ConstructorDecl::annotations>(ref<AnnotationUse>) |
-                append<&ast::ConstructorDecl::modifiers>(ModifierKw)) +
+            Modifiers +
             option(lit<"<"> +
                    some(append<&ast::ConstructorDecl::typeParams>(
                             ref<TypeParameter>),
@@ -892,9 +895,7 @@ struct Java : cursiv::GrammarSpec {
 
   struct CompactConstructorDeclaration
       : rule<create<ast::CompactConstructorDecl>(
-            many(append<&ast::CompactConstructorDecl::modifiers>(ModifierKw) |
-                 append<&ast::CompactConstructorDecl::annotations>(
-                     ref<AnnotationUse>)) +
+            Modifiers +
             assign<&ast::CompactConstructorDecl::name>(ref<Identifier>) +
             assign<&ast::CompactConstructorDecl::body>(ref<Block>))> {};
 
@@ -915,9 +916,8 @@ struct Java : cursiv::GrammarSpec {
 
   struct ClassDeclaration
       : rule<create<ast::ClassDecl>(
-            many(append<&ast::ClassDecl::annotations>(ref<AnnotationUse>) |
-                 append<&ast::ClassDecl::modifiers>(ModifierKw)) +
-            kw<"class"> + assign<&ast::ClassDecl::name>(ref<TypeIdentifier>) +
+            Modifiers + kw<"class"> +
+            assign<&ast::ClassDecl::name>(ref<TypeIdentifier>) +
             option(lit<"<"> +
                    some(append<&ast::ClassDecl::typeParams>(ref<TypeParameter>),
                         lit<",">) +
@@ -937,9 +937,7 @@ struct Java : cursiv::GrammarSpec {
 
   struct InterfaceDeclaration
       : rule<create<ast::InterfaceDecl>(
-            many(append<&ast::InterfaceDecl::annotations>(ref<AnnotationUse>) |
-                 append<&ast::InterfaceDecl::modifiers>(ModifierKw)) +
-            kw<"interface"> +
+            Modifiers + kw<"interface"> +
             assign<&ast::InterfaceDecl::name>(ref<TypeIdentifier>) +
             option(lit<"<"> +
                    some(append<&ast::InterfaceDecl::typeParams>(
@@ -975,9 +973,8 @@ struct Java : cursiv::GrammarSpec {
 
   struct EnumDeclaration
       : rule<create<ast::EnumDecl>(
-            many(append<&ast::EnumDecl::annotations>(ref<AnnotationUse>) |
-                 append<&ast::EnumDecl::modifiers>(ModifierKw)) +
-            kw<"enum"> + assign<&ast::EnumDecl::name>(ref<TypeIdentifier>) +
+            Modifiers + kw<"enum"> +
+            assign<&ast::EnumDecl::name>(ref<TypeIdentifier>) +
             option(kw<"implements"> +
                    some(append<&ast::EnumDecl::interfaces>(ref<ClassType>),
                         lit<",">)) +
@@ -994,7 +991,7 @@ struct Java : cursiv::GrammarSpec {
       : rule<create<ast::RecordComponent>(
             many(append<&ast::RecordComponent::annotations>(
                 ref<AnnotationUse>)) +
-            assign<&ast::RecordComponent::type>(ref<TypeType>) +
+            assign<&ast::RecordComponent::type>(ref<UnannType>) +
             option(many(append<&ast::RecordComponent::varargsAnnotations>(
                        ref<AnnotationUse>)) +
                    flag<&ast::RecordComponent::varargs>(lit<"...">)) +
@@ -1002,9 +999,8 @@ struct Java : cursiv::GrammarSpec {
 
   struct RecordDeclaration
       : rule<create<ast::RecordDecl>(
-            many(append<&ast::RecordDecl::annotations>(ref<AnnotationUse>) |
-                 append<&ast::RecordDecl::modifiers>(ModifierKw)) +
-            kw<"record"> + assign<&ast::RecordDecl::name>(ref<TypeIdentifier>) +
+            Modifiers + kw<"record"> +
+            assign<&ast::RecordDecl::name>(ref<TypeIdentifier>) +
             option(
                 lit<"<"> +
                 some(append<&ast::RecordDecl::typeParams>(ref<TypeParameter>),
@@ -1025,11 +1021,8 @@ struct Java : cursiv::GrammarSpec {
 
   struct AnnotationTypeElementDeclaration
       : rule<create<ast::AnnotationTypeElement>(
-                 many(append<&ast::AnnotationTypeElement::annotations>(
-                          ref<AnnotationUse>) |
-                      append<&ast::AnnotationTypeElement::modifiers>(
-                          ModifierKw)) +
-                 assign<&ast::AnnotationTypeElement::type>(ref<TypeType>) +
+                 Modifiers +
+                 assign<&ast::AnnotationTypeElement::type>(ref<UnannType>) +
                  assign<&ast::AnnotationTypeElement::name>(ref<Identifier>) +
                  lit<"("> + lit<")"> +
                  option(kw<"default"> +
@@ -1037,9 +1030,7 @@ struct Java : cursiv::GrammarSpec {
                             ref<AnnotationValue>)) +
                  lit<";">) |
              create<ast::FieldDecl>(
-                 many(append<&ast::FieldDecl::annotations>(ref<AnnotationUse>) |
-                      append<&ast::FieldDecl::modifiers>(ModifierKw)) +
-                 assign<&ast::FieldDecl::type>(ref<TypeType>) +
+                 Modifiers + assign<&ast::FieldDecl::type>(ref<UnannType>) +
                  some(append<&ast::FieldDecl::declarators>(
                           ref<VariableDeclarator>),
                       lit<",">) +
@@ -1048,10 +1039,7 @@ struct Java : cursiv::GrammarSpec {
 
   struct AnnotationTypeDeclaration
       : rule<create<ast::AnnotationTypeDecl>(
-            many(append<&ast::AnnotationTypeDecl::annotations>(
-                     ref<AnnotationUse>) |
-                 append<&ast::AnnotationTypeDecl::modifiers>(ModifierKw)) +
-            lit<"@"> + kw<"interface"> +
+            Modifiers + lit<"@"> + kw<"interface"> +
             assign<&ast::AnnotationTypeDecl::name>(ref<TypeIdentifier>) +
             lit<"{"> +
             many(append<&ast::AnnotationTypeDecl::members>(

@@ -1,0 +1,161 @@
+// Sales dashboard of an online shop.
+// One query returns every panel of the page, so that all figures are read
+// from the same snapshot.
+//
+// Bind parameters:
+//   @from, @to     ISO 8601 dates of the period
+//   @countries     list of country codes, empty for all
+//   @limit         number of rows of the rankings
+
+/* Orders of the period that were not cancelled. */
+LET orders = (
+  FOR o IN orders
+    FILTER o.createdAt >= @from AND o.createdAt < @to
+    FILTER o.status NOT IN ["cancelled", "draft"]
+    FILTER LENGTH(@countries) == 0 OR o.shipping.country IN @countries
+    RETURN o
+)
+
+LET lines = (
+  FOR o IN orders
+    FOR line IN o.lines
+      LET gross = line.quantity * line.unitPrice
+      LET discount = line.discount != null ? gross * line.discount / 100 : 0
+      RETURN {
+        order: o._key,
+        customer: o.customerKey,
+        product: line.productKey,
+        quantity: line.quantity,
+        net: ROUND((gross - discount) * 100) / 100
+      }
+)
+
+// Headline figures.
+LET totals = {
+  orders: LENGTH(orders),
+  revenue: SUM(lines[*].net),
+  units: SUM(lines[*].quantity),
+  customers: LENGTH(UNIQUE(orders[*].customerKey)),
+  averageBasket: LENGTH(orders) > 0 ? SUM(lines[*].net) / LENGTH(orders) : 0,
+  largestOrder: MAX(orders[*].total)
+}
+
+// Revenue and orders per day, for the line chart.
+LET perDay = (
+  FOR o IN orders
+    COLLECT day = DATE_FORMAT(o.createdAt, "%yyyy-%mm-%dd")
+      AGGREGATE revenue = SUM(o.total), count = COUNT(1)
+    SORT day ASC
+    RETURN { day, revenue, count }
+)
+
+LET topProducts = (
+  FOR line IN lines
+    COLLECT product = line.product
+      AGGREGATE revenue = SUM(line.net), units = SUM(line.quantity)
+    SORT revenue DESC, units DESC
+    LIMIT @limit
+    LET p = DOCUMENT("products", product)
+    RETURN {
+      key: product,
+      name: p.name,
+      category: p.category,
+      revenue,
+      units,
+      stock: p.stock,
+      lowStock: p.stock < p.reorderLevel
+    }
+)
+
+LET perCategory = (
+  FOR line IN lines
+    FOR p IN products
+      FILTER p._key == line.product
+      COLLECT category = p.category INTO grouped = line.net
+      LET revenue = SUM(grouped)
+      SORT revenue DESC
+      RETURN { category, revenue, share: revenue / totals.revenue }
+)
+
+// Best customers, with the date of their first order ever.
+LET topCustomers = (
+  FOR o IN orders
+    COLLECT customerKey = o.customerKey INTO mine = o
+    LET spent = SUM(mine[*].total)
+    SORT spent DESC
+    LIMIT @limit
+    LET customer = FIRST((FOR c IN customers FILTER c._key == customerKey RETURN c))
+    LET firstOrder = FIRST((
+      FOR old IN orders
+        FILTER old.customerKey == customerKey
+        SORT old.createdAt
+        LIMIT 1
+        RETURN old.createdAt
+    ))
+    RETURN {
+      name: CONCAT_SEPARATOR(" ", customer.firstName, customer.lastName),
+      country: customer.address.country,
+      spent,
+      orderCount: LENGTH(mine),
+      isNew: firstOrder >= @from,
+      segment: spent > 5000 ? "gold" : spent > 1000 ? "silver" : "regular"
+    }
+)
+
+/* Products often bought together with the best seller. */
+LET best = FIRST(topProducts).key
+LET boughtTogether = best == null ? [] : (
+  FOR o IN orders
+    FILTER best IN o.lines[*].productKey
+    FOR line IN o.lines
+      FILTER line.productKey != best
+      COLLECT other = line.productKey WITH COUNT INTO times
+      FILTER times >= 2
+      SORT times DESC
+      LIMIT 0, 5
+      RETURN { product: DOCUMENT(CONCAT("products/", other)).name, times }
+)
+
+// Referral chain of one customer, up to three levels.
+LET referrals = (
+  FOR friend, edge, path IN 1..3 OUTBOUND "customers/1001" referred
+    PRUNE edge.revoked == true
+    OPTIONS { bfs: true, uniqueVertices: "global" }
+    FILTER edge.revoked != true
+    RETURN DISTINCT {
+      to: friend.firstName,
+      depth: LENGTH(path.edges)
+    }
+)
+
+LET delays = (
+  FOR o IN orders
+    FILTER o.shippedAt != null
+    LET hours = DATE_DIFF(o.createdAt, o.shippedAt, "hour")
+    COLLECT bucket = hours <= 24 ? "one day" : hours <= 72 ? "three days" : "late"
+      WITH COUNT INTO n
+    RETURN { bucket, n }
+)
+
+LET stockAlerts = (
+  FOR p IN products
+    FILTER p.stock < p.reorderLevel AND p.discontinued != true
+    FILTER p.supplier =~ "^[A-Z]{2}-[0-9]+$" OR p.name LIKE "%refill%"
+    SORT p.stock, p.name
+    LIMIT 20
+    RETURN KEEP(p, "_key", "name", "stock", "reorderLevel")
+)
+
+RETURN {
+  period: { from: @from, to: @to, days: DATE_DIFF(@from, @to, "day") },
+  totals,
+  perDay,
+  topProducts,
+  perCategory,
+  topCustomers,
+  boughtTogether,
+  referrals,
+  delays,
+  stockAlerts,
+  generatedAt: DATE_ISO8601(DATE_NOW())
+}

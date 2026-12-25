@@ -1,28 +1,20 @@
-// The smoke test of the language: parse every sample in tests/, and check
-// each tree.
+// The smoke test of the language: parse every sample in tests/ and example/,
+// and check each tree.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 
 #include "apt/CoreServices.hpp"
 #include "apt/Word.hpp"
 #include "apt/ast.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstNode.hpp"
 
 namespace {
 
-void fail(const std::filesystem::path& file, const char* what) {
-  std::fprintf(stderr, "apt: %s: %s\n", file.string().c_str(), what);
-}
-
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<apt::AptCoreServices, apt::AptSharedCoreServices,
                              apt::install_core_module>();
@@ -41,76 +33,57 @@ int main() {
       {"deb [label=\"a\rb\"] https://example.org suite main\n", "label",
        "a\rb"}};
   for (const auto& c : nativeCases) {
-    const auto result =
-        language.language.parser->parse(c.source, cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, c.source, c.source);
     const auto* doc = result.valueAs<apt::ast::Document>();
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !doc || doc->records.size() != 1)
-      return (fail("native whitespace/quoting", "not one clean record"), 1);
+
+    REQUIRE(doc);
+    REQUIRE(doc->records.size() == 1);
     const auto* record = doc->records[0];
-    if (record->uri != "https://example.org" ||
-        record->distribution != "suite" || record->components.size() != 1 ||
-        record->components[0] != "main")
-      return (fail("native whitespace/quoting", "incorrect record fields"), 1);
+    CHECK(record->uri == "https://example.org");
+    CHECK(record->distribution == "suite");
+    REQUIRE(record->components.size() == 1);
+    CHECK(record->components[0] == "main");
     if (!c.optionName.empty()) {
-      if (record->options.size() != 1 ||
-          apt::word_value(record->options[0]->name) != c.optionName ||
-          apt::word_value(record->options[0]->value) != c.optionValue)
-        return (fail("native quoting", "incorrect option fields"), 1);
+      REQUIRE(record->options.size() == 1);
+      CHECK(apt::word_value(record->options[0]->name) == c.optionName);
+      CHECK(apt::word_value(record->options[0]->value) == c.optionValue);
     }
   }
   {
     const auto result = language.language.parser->parse(
         "deb\rhttps://example.org suite main\n", cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty())
-      return (fail("native type", "CR alone cannot terminate a record type"),
-              1);
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
 
   int total = 0;
-  int failures = 0;
-  for (const auto& entry :
-       std::filesystem::directory_iterator(CURSIV_TEST_DIR)) {
-    if (!entry.is_regular_file() || entry.path().extension() != ".list")
-      continue;
-    ++total;
-    const std::filesystem::path path = entry.path();
-    std::ifstream file(path);
-    if (!file) {
-      fail(path, "not readable");
-      ++failures;
-      continue;
-    }
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered()) {
-      fail(path, "the parse was recovered");
-      ++failures;
-      continue;
-    }
-    if (!result.diagnostics.empty()) {
-      fail(path, "the parse left diagnostics");
-      ++failures;
-      continue;
-    }
+  for (const char* dir : {CURSIV_TEST_DIR, CURSIV_EXAMPLE_DIR}) {
+    for (const auto& entry : std::filesystem::directory_iterator(dir)) {
+      if (!entry.is_regular_file() || entry.path().extension() != ".list")
+        continue;
+      ++total;
+      const std::filesystem::path path = entry.path();
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<apt::ast::Document>) {
-      fail(path, "the parse built no Document");
-      ++failures;
+      const std::string text = cursiv::test::readFile(path.string());
+      CHECK(!text.empty());
+
+      const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+          *language.language.parser, text, path.filename().string());
+
+      const auto* const root = result.valueAs<apt::ast::Document>();
+      CHECK(root != nullptr);
     }
   }
 
-  if (total == 0) {
-    std::fprintf(stderr, "apt: no example files found\n");
-    return 1;
-  }
-  if (failures > 0) return 1;
-  std::printf("apt: %d example(s) parse\n", total);
-  return 0;
+  CHECK(total != 0);
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("apt_grammar_test");
 }

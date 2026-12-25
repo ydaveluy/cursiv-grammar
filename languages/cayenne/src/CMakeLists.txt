@@ -4,8 +4,7 @@
 cursiv_generate_language(ID cayenne
     GRAMMAR    cayenne/CayenneGrammar.hpp
     NAMESPACE  cayenne::Cayenne
-    EXTENSIONS .cayenne
-    OUT        cayenne/generated)
+    EXTENSIONS .cayenne)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

@@ -1,7 +1,7 @@
 #pragma once
-#include <cstdio>
 #include <string>
 
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "xpath/ast.hpp"
 #include "xpath/generated/Xpath/Module.hpp"
@@ -10,20 +10,10 @@ template <class T>
 T* as(cursiv::AstNode* p) {
   return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T*>(p) : nullptr;
 }
-inline bool run() {
+inline void run() {
   auto parser = xpath::generated::Xpath::createParser();
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "audit regression: %s\n", message);
-      ok = false;
-    }
-  };
-  namespace ast = xpath::ast;
-  auto r = parser->parse("é", cursiv::kNoCancel);
-  check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
-        "xpath valid syntax regression");
 
-  return ok;
+  namespace ast = xpath::ast;
+  cursiv::test::expectCleanParse(*parser, "é");
 }
 }  // namespace audit_regressions

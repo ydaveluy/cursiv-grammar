@@ -104,9 +104,13 @@ struct Logo : cursiv::GrammarSpec {
                   kw<"make"> + assign<&ast::MakeCmd::name>(ref<STRINGLITERAL>) +
                   assign<&ast::MakeCmd::value>(value))  //
             | create<ast::ProcedureInvocation>(
+                  // A sign after an argument goes on with that argument.
                   assign<&ast::ProcedureInvocation::name>(ref<STRING>) +
-                  many(append<&ast::ProcedureInvocation::args>(
-                      ref<Expression>)))  //
+                  option(
+                      append<&ast::ProcedureInvocation::args>(ref<Expression>) +
+                      many(!(lit<"+"> | lit<"-">)+append<
+                           &ast::ProcedureInvocation::args>(
+                          ref<Expression>))))  //
             |
             create<ast::IfCmd>(
                 kw<"if"> + assign<&ast::IfCmd::left>(ref<Expression>) +
@@ -134,7 +138,7 @@ struct Logo : cursiv::GrammarSpec {
 
   struct ProcedureDeclaration
       : rule<kw<"to"> + assign<&ast::ProcedureDeclaration::name>(ref<STRING>) +
-             many(param_group) + option(ref<EOL>) +
+             many(param_group) +
              some(option(append<&ast::ProcedureDeclaration::body>(ref<Line>)) +
                   ref<EOL>) +
              kw<"end">> {};

@@ -1,10 +1,11 @@
 #include <algorithm>
 #include <array>
-#include <fstream>
 #include <iterator>
 #include <unordered_set>
 
 #include "DataView.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
@@ -13,7 +14,10 @@
 #include "ply/CoreServices.hpp"
 #include "ply/generated/Ply/Module.hpp"
 #include "resume_cases.hpp"
-int main() {
+
+namespace {
+
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<ply::PlyCoreServices, ply::PlySharedCoreServices,
                              ply::install_core_module>();
@@ -24,20 +28,16 @@ int main() {
   std::copy_n(resumeCases, std::size(resumeCases),
               allCases.begin() + std::size(cases));
   for (const auto& c : allCases) {
-    std::ifstream file(std::string(CURSIV_TEST_DIR) + "/native/" + c.file,
-                       std::ios::binary);
-    const std::string source((std::istreambuf_iterator<char>(file)), {});
-    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
+    const std::string source = cursiv::test::readFile(
+        std::string(CURSIV_TEST_DIR) + "/native/" + c.file);
+    const auto r =
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* d = r.valueAs<ply::ast::Document>();
-    const auto fail = [&](const char* what) {
-      std::fprintf(stderr, "%s: %s\n", c.file, what);
-      return 1;
-    };
-    if (!d || !r.accepted || r.cst().recovered() || !r.diagnostics.empty())
-      return fail("parse");
-    if (r.cst().text() != source ||
-        d->body != std::string_view(source).substr(c.body))
-      return fail("source");
+
+    REQUIRE(d);
+
+    CHECK(r.cst().text() == source);
+    CHECK(d->body == std::string_view(source).substr(c.body));
     const auto captured = [&](std::string_view s) {
       return s.empty() ||
              (s.data() >= source.data() &&
@@ -45,11 +45,12 @@ int main() {
               std::string_view(source.data() + (s.data() - source.data()),
                                s.size()) == s);
     };
-    if (!captured(d->magic) || !captured(d->endHeader) || !captured(d->body))
-      return fail("document captures");
+    REQUIRE(captured(d->magic));
+    REQUIRE(captured(d->endHeader));
+    REQUIRE(captured(d->body));
     bool owned = true;
     std::unordered_set<const cursiv::AstNode*> seen;
-    const auto walk = [&](auto&& self, const cursiv::AstNode& n) -> void {
+    const auto walk = [&](auto&& self, const cursiv::AstNode& n) {
       if (n.cstNodeId >= r.cst().size()) {
         owned = false;
         return;
@@ -68,79 +69,87 @@ int main() {
           });
     };
     walk(walk, *d);
-    if (!owned || d->parent != nullptr || seen.size() != r.nodes().size())
-      return fail("ownership");
+    REQUIRE(owned);
+    REQUIRE(d->parent == nullptr);
+    REQUIRE(seen.size() == r.nodes().size());
     for (auto* h : d->header) {
       if (auto* p = cursiv::ast_cast<ply::ast::Element>(h)) {
-        if (!captured(p->name) || !captured(p->count) || !captured(p->extra))
-          return fail("element captures");
+        REQUIRE(captured(p->name));
+        REQUIRE(captured(p->count));
+        REQUIRE(captured(p->extra));
       } else if (auto* p = cursiv::ast_cast<ply::ast::Property>(h)) {
-        if (!captured(p->name) || !captured(p->type) ||
-            !captured(p->countType) || !captured(p->extra))
-          return fail("property captures");
+        REQUIRE(captured(p->name));
+        REQUIRE(captured(p->type));
+        REQUIRE(captured(p->countType));
+        REQUIRE(captured(p->extra));
       } else if (auto* p = cursiv::ast_cast<ply::ast::Format>(h)) {
-        if (!captured(p->encoding) || !captured(p->version) ||
-            !captured(p->extra))
-          return fail("format captures");
+        REQUIRE(captured(p->encoding));
+        REQUIRE(captured(p->version));
+        REQUIRE(captured(p->extra));
       } else if (auto* p = cursiv::ast_cast<ply::ast::Unknown>(h)) {
-        if (!captured(p->keyword) || !captured(p->text))
-          return fail("unknown captures");
+        REQUIRE(captured(p->keyword));
+        REQUIRE(captured(p->text));
       } else if (auto* p = cursiv::ast_cast<ply::ast::Note>(h)) {
-        if (!captured(p->kind) || !captured(p->text))
-          return fail("note captures");
+        REQUIRE(captured(p->kind));
+        REQUIRE(captured(p->text));
       }
     }
     const auto data = ply::read_data(*d);
     if (!c.data.empty()) {
       ++natives;
-      if (common(project(data)).toJsonString({.pretty = false}) != c.data)
-        return fail("native data");
+      CHECK(project(data) == J::parse(c.data));
     }
-    if (!c.metadata.empty() &&
-        metadata(data).toJsonString({.pretty = false}) != c.metadata)
-      return fail("native comments");
-    if (bool(data) != c.code.empty()) return fail("runtime validity");
-    for (const auto& e : data.elements)
-      for (const auto& row : e.records)
+    REQUIRE(c.metadata.empty() || metadata(data) == J::parse(c.metadata));
+    CHECK(bool(data) == c.code.empty());
+    for (const auto& e : data.elements) {
+      for (const auto& row : e.records) {
         for (const auto& field : row.fields) {
-          if (!captured(field.count)) return fail("list count capture");
-          for (const auto& v : field.values)
-            if (!captured(v.raw)) return fail("scalar capture");
+          REQUIRE(captured(field.count));
+          for (const auto& v : field.values) CHECK(captured(v.raw));
         }
+      }
+    }
     const auto validation =
         cursiv::test::validationHelper(language.language, source);
     bool found = c.code.empty() && validation.diagnostics.empty();
     for (const auto& issue : data.issues) {
-      if (!captured(issue.raw)) return fail("issue capture");
+      REQUIRE(captured(issue.raw));
       if (issue.raw.empty()) continue;
       bool located = false;
-      for (const auto& diag : validation.diagnostics)
+      for (const auto& diag : validation.diagnostics) {
         if (diag.code && diag.code->isString() &&
             diag.code->string() == issue.code &&
             diag.range.begin == std::size_t(issue.raw.data() - source.data()) &&
             diag.range.end == std::size_t(issue.raw.data() - source.data()) +
                                   issue.raw.size())
           located = true;
-      if (!located) return fail("issue range");
+      }
+      CHECK(located);
     }
     for (const auto& diag : validation.diagnostics)
       if (diag.code && diag.code->isString() && diag.code->string() == c.code) {
         found = true;
         ++diagnostics;
       }
-    if (!found) return fail("runtime diagnostic");
-    const auto second = factory->parse(source, cursiv::kNoCancel);
+    REQUIRE(found);
+    const auto second = cursiv::test::expectCleanParse(*factory, source);
     const auto* other = second.valueAs<ply::ast::Document>();
-    if (!other || !second.accepted || second.cst().recovered() ||
-        !second.diagnostics.empty() || other->body != d->body ||
-        project(ply::read_data(*other)).toJsonString() !=
-            project(data).toJsonString())
-      return fail("generated factory");
+    REQUIRE(other);
+
+    CHECK(other->body == d->body);
+    const auto again = ply::read_data(*other);
+    CHECK(project(again) == project(data));
+    CHECK(metadata(again) == metadata(data));
   }
-  std::printf("PLY: %zu cases, %u native tables, %u runtime controls\n",
-              std::size(allCases), natives, diagnostics);
-  return natives == 65 + kResumeNativePositive &&
-                 diagnostics >= 28 + kResumeRuntimeControls
-             ? 0
-             : 1;
+
+  CHECK(natives == 65 + kResumeNativePositive &&
+        diagnostics >= 28 + kResumeRuntimeControls);
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("ply_native_test");
 }

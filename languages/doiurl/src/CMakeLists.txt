@@ -4,8 +4,7 @@
 cursiv_generate_language(ID doiurl
     GRAMMAR    doiurl/DoiurlGrammar.hpp
     NAMESPACE  doiurl::Doiurl
-    EXTENSIONS .doiurl
-    OUT        doiurl/generated)
+    EXTENSIONS .doiurl)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

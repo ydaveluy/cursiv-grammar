@@ -14,6 +14,9 @@ class TealValidator final : public cursiv::DefaultCoreService {
   void checkNewType(const ast::NewType&, cursiv::ValidationAcceptor&) const;
   void checkRecord(const ast::RecordNewType&,
                    cursiv::ValidationAcceptor&) const;
+  void checkParameters(const ast::FuncBody&, cursiv::ValidationAcceptor&) const;
+  void checkFunctionType(const ast::FunctionSigType&,
+                         cursiv::ValidationAcceptor&) const;
 };
 
 struct TealCoreServices;

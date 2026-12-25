@@ -1,12 +1,9 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 # The grammar itself: every example parses clean.
 add_executable(blueprint_grammar_test grammar_test.cpp)
-target_link_libraries(blueprint_grammar_test PRIVATE blueprintCore)
+target_link_libraries(blueprint_grammar_test PRIVATE blueprintCore cursiv::test)
 add_test(NAME blueprint_grammar_test COMMAND blueprint_grammar_test
+         "${PROJECT_SOURCE_DIR}/example/Android.bp"
+         "${PROJECT_SOURCE_DIR}/example/blueprint.bp"
          "${PROJECT_SOURCE_DIR}/example/example1.bp"
          "${CMAKE_CURRENT_SOURCE_DIR}/features.bp")
 

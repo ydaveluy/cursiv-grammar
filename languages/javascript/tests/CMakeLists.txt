@@ -1,8 +1,3 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 # The grammar itself: every example parses, and the tree holds a Program.
 add_executable(javascript_grammar_test grammar_test.cpp)
 target_link_libraries(javascript_grammar_test PRIVATE javascriptCore cursiv::test)
@@ -18,5 +13,6 @@ endif()
 
 # What the grammar accepts and the language refuses: strict mode.
 add_executable(javascript_strict_test strict_test.cpp)
-target_link_libraries(javascript_strict_test PRIVATE javascriptCore)
+target_link_libraries(javascript_strict_test
+    PRIVATE javascriptCore cursiv::test)
 add_test(NAME javascript_strict_test COMMAND javascript_strict_test)

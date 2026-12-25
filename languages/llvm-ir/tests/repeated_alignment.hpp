@@ -1,6 +1,5 @@
 #pragma once
-inline void repeated_alignment(const auto& parse, const auto& validate,
-                               const auto& check) {
+inline void repeated_alignment(const auto& parse, const auto& validate) {
   struct Case {
     std::string_view source, code, badToken;
     bool alloca;
@@ -34,13 +33,12 @@ inline void repeated_alignment(const auto& parse, const auto& validate,
     const auto result = parse(c.source);
     const auto diagnostics = validate(c.source);
     if (!c.code.empty()) {
-      check(diagnostics.size() == 1, "invalid annotation before valid one");
+      CHECK(diagnostics.size() == 1);
       if (diagnostics.size() == 1) {
         const auto& d = diagnostics[0];
-        check(d.code && *d.code == c.code &&
-                  c.source.substr(d.range.begin, d.range.end - d.range.begin) ==
-                      c.badToken,
-              "invalid annotation code and exact range");
+        CHECK(d.code && *d.code == c.code &&
+              c.source.substr(d.range.begin, d.range.end - d.range.begin) ==
+                  c.badToken);
       }
       continue;
     }
@@ -55,15 +53,13 @@ inline void repeated_alignment(const auto& parse, const auto& validate,
             ? cursiv::ast_cast<ast::GenericInst>(
                   function->body->blocks[0]->instructions[0])
             : nullptr;
-    check(instruction && instruction->align.size() == (c.alloca ? 1 : 2) &&
-              instruction->align[0] == "4" &&
-              instruction->align.back() == (c.alloca ? "4" : "8"),
-          "all written alignments are preserved in order");
+    CHECK(instruction && instruction->align.size() == (c.alloca ? 1 : 2) &&
+          instruction->align[0] == "4" &&
+          instruction->align.back() == (c.alloca ? "4" : "8"));
     if (c.alloca)
-      check(instruction && instruction->addrSpace.size() == 2 &&
-                instruction->addrSpace[0] == "1" &&
-                instruction->addrSpace[1] == "2",
-            "all address spaces are preserved in order");
-    check(diagnostics.empty(), "valid repeated annotations");
+      CHECK(instruction && instruction->addrSpace.size() == 2 &&
+            instruction->addrSpace[0] == "1" &&
+            instruction->addrSpace[1] == "2");
+    CHECK(diagnostics.empty());
   }
 }

@@ -4,8 +4,7 @@
 cursiv_generate_language(ID mps
     GRAMMAR    mps/MpsGrammar.hpp
     NAMESPACE  mps::Mps
-    EXTENSIONS .mps
-    OUT        mps/generated)
+    EXTENSIONS .mps)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

@@ -1,45 +1,40 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <unordered_set>
 
 #include "bcpl/SectionTagTranslator.hpp"
 #include "bcpl/ast.hpp"
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 
 namespace bcpl_sections {
 namespace ast = bcpl::ast;
-inline bool fail(const char* message, std::string_view source) {
-  std::fprintf(stderr, "bcpl section tags: %s\n%.*s\n", message,
-               static_cast<int>(source.size()), source.data());
-  return false;
-}
-inline bool ownership(const auto& services, const cursiv::ParseResult& parsed,
+
+inline void ownership(const auto& services, const cursiv::ParseResult& parsed,
                       std::string_view source) {
-  if (!parsed.value || parsed.value->parent || parsed.cst().text() != source)
-    return false;
-  bool valid = true;
+  REQUIRE(parsed.value);
+  REQUIRE(!parsed.value->parent);
+  CHECK(parsed.cst().text() == source);
   std::unordered_set<const cursiv::AstNode*> seen;
-  const auto visit = [&](auto&& self, const cursiv::AstNode& node) -> void {
-    if (!seen.insert(&node).second || node.cstNodeId >= parsed.cst().size()) {
-      valid = false;
-      return;
-    }
+  const auto visit = [&](auto&& self, const cursiv::AstNode& node) {
+    REQUIRE(seen.insert(&node).second);
+    REQUIRE(node.cstNodeId < parsed.cst().size());
     const auto& span = parsed.cst()[node.cstNodeId];
-    valid &= span.begin <= span.end && span.end <= source.size();
+    CHECK(span.begin <= span.end);
+    CHECK(span.end <= source.size());
     services.astReflection->visitProperties(
         node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-          valid &= child.parent == &node &&
-                   parsed.cst().contains(node.cstNodeId, child.cstNodeId);
+          CHECK(child.parent == &node);
+          CHECK(parsed.cst().contains(node.cstNodeId, child.cstNodeId));
           self(self, child);
         });
   };
   visit(visit, *parsed.value);
-  return valid && seen.size() == parsed.nodes().size();
+  CHECK(seen.size() == parsed.nodes().size());
 }
-inline bool run(const auto& services) {
+inline void run(const auto& services) {
   constexpr std::string_view kUri = "file:///sections.bcpl";
   const auto read = [&](std::string_view text) {
     return cursiv::parseDocumentText(services, kUri, text, cursiv::kNoCancel);
@@ -55,16 +50,17 @@ inline bool run(const auto& services) {
   const auto mapped =
       translation.original({static_cast<cursiv::TextOffset>(close),
                             static_cast<cursiv::TextOffset>(close + 4)});
-  if (!translation.errors().empty() || translation.text() != expanded ||
-      mapped.begin != close || mapped.end != close)
-    return fail("two implicit closers and zero-width original source mapping",
-                ancestor);
+  CHECK(translation.errors().empty());
+  CHECK(translation.text() == expanded);
+  CHECK(mapped.begin == close);
+  CHECK(mapped.end == close);
   const auto parsed = read(ancestor);
-  if (!parsed.accepted || parsed.cst().recovered() ||
-      !parsed.diagnostics.empty() || !ownership(services, parsed, ancestor) ||
-      !parsed.cst().translation() ||
-      parsed.cst().translation()->text() != expanded)
-    return fail("ancestor close, original CST text or ownership", ancestor);
+  REQUIRE(parsed.accepted);
+  REQUIRE(!parsed.cst().recovered());
+  CHECK(parsed.diagnostics.empty());
+  ownership(services, parsed, ancestor);
+  REQUIRE(parsed.cst().translation());
+  CHECK(parsed.cst().translation()->text() == expanded);
   unsigned outer = 0, implicit = 0;
   for (const auto* node : parsed.nodes()) {
     if (const auto* block = cursiv::ast_cast<ast::CompoundStmt>(node)) {
@@ -72,15 +68,13 @@ inline bool run(const auto& services) {
         ++outer;
       else if ((block->openTag == "B" || block->openTag == "C") &&
                block->closeTag.empty()) {
-        if (parsed.cst()[block->cstNodeId].end != close)
-          return fail("implicit block ends at written ancestor close",
-                      ancestor);
+        CHECK(parsed.cst()[block->cstNodeId].end == close);
         ++implicit;
       }
     }
   }
-  if (outer != 1 || implicit != 2)
-    return fail("explicit and implicit close tags retained", ancestor);
+  CHECK(outer == 1);
+  CHECK(implicit == 2);
 
   const std::string families =
       "MANIFEST $(M x=1 $)M\nSTATIC $(S y=2 $)S\nGLOBAL $(G z:3 $)G\n"
@@ -101,10 +95,11 @@ inline bool run(const auto& services) {
       found +=
           n->openTag == "C" && n->closeTag == "C" && n->commands.size() == 1;
   }
-  if (!family.accepted || family.cst().recovered() ||
-      !family.diagnostics.empty() || found != 5 ||
-      !ownership(services, family, families))
-    return fail("all five section-container AST fields", families);
+  REQUIRE(family.accepted);
+  REQUIRE(!family.cst().recovered());
+  CHECK(family.diagnostics.empty());
+  CHECK(found == 5);
+  ownership(services, family, families);
 
   const std::string declarations = "LET start() BE $(B MANIFEST $(M x=1 $)B";
   const auto declarationResult = read(declarations);
@@ -117,13 +112,12 @@ inline bool run(const auto& services) {
       declarationInner +=
           n->openTag == "M" && n->closeTag.empty() && n->items.size() == 1;
   }
-  if (!declarationResult.accepted || declarationResult.cst().recovered() ||
-      !declarationResult.diagnostics.empty() || declarationOuter != 1 ||
-      declarationInner != 1 ||
-      !ownership(services, declarationResult, declarations))
-    return fail(
-        "implicit declaration close needs no invented command separator",
-        declarations);
+  REQUIRE(declarationResult.accepted);
+  REQUIRE(!declarationResult.cst().recovered());
+  CHECK(declarationResult.diagnostics.empty());
+  CHECK(declarationOuter == 1);
+  CHECK(declarationInner == 1);
+  ownership(services, declarationResult, declarations);
 
   const std::string empty = "MANIFEST $(M $)M\nSTATIC $(S $)S\nGLOBAL $(G $)G";
   const auto emptyResult = read(empty);
@@ -136,10 +130,11 @@ inline bool run(const auto& services) {
     if (const auto* n = cursiv::ast_cast<ast::GlobalDecl>(node))
       empties += n->openTag == "G" && n->closeTag == "G" && n->items.empty();
   }
-  if (!emptyResult.accepted || emptyResult.cst().recovered() ||
-      !emptyResult.diagnostics.empty() || empties != 3 ||
-      !ownership(services, emptyResult, empty))
-    return fail("native empty declaration sections keep tags and AST", empty);
+  REQUIRE(emptyResult.accepted);
+  REQUIRE(!emptyResult.cst().recovered());
+  CHECK(emptyResult.diagnostics.empty());
+  CHECK(empties == 3);
+  ownership(services, emptyResult, empty);
 
   for (const char* text :
        {"LET start() BE $(outer RETURN $)outer",
@@ -155,9 +150,10 @@ inline bool run(const auto& services) {
         "MANIFEST $(M x=1; $)M\nSTATIC $(S y=2; $)S\nGLOBAL $(G z:3; $)G",
         "SECTION \"$(fake $)fake\"\nLET start() BE { RETURN }"}) {
     const auto result = read(text);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !ownership(services, result, text))
-      return fail("native section/noninterference input", text);
+    REQUIRE(result.accepted);
+    REQUIRE(!result.cst().recovered());
+    CHECK(result.diagnostics.empty());
+    ownership(services, result, text);
   }
 
   // Unknown/mismatched tags receive a local diagnostic. The old native
@@ -174,16 +170,14 @@ inline bool run(const auto& services) {
       located |= diagnostic.kind == cursiv::DiagnosticKind::ConversionError &&
                  diagnostic.begin == closer &&
                  diagnostic.end == source.size() && !diagnostic.message.empty();
-    if (!located)
-      return fail("local unmatched-tag diagnostic in original source", source);
+    CHECK(located);
   }
   // An unclosed source is not silently completed at EOF by the translator.
   const std::string range = "$(tag..";
   cursiv::SourceTranslation untouched(range);
   translator.translate(kUri, range, untouched, cursiv::kNoCancel);
   untouched.finish();
-  if (untouched.text() != range || !untouched.errors().empty())
-    return fail("no invented EOF closure", range);
-  return true;
+  CHECK(untouched.text() == range);
+  CHECK(untouched.errors().empty());
 }
 }  // namespace bcpl_sections

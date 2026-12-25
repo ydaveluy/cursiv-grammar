@@ -1,13 +1,12 @@
 #include <array>
 #include <cstdint>
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <unordered_set>
 
 #include "NativeCases.hpp"
 #include "NativeView.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -15,50 +14,44 @@
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "iso8601/CoreServices.hpp"
 #include "native_followup_cases.hpp"
-int main() {
+
+namespace {
+
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<iso8601::Iso8601CoreServices,
                              iso8601::Iso8601SharedCoreServices,
                              iso8601::install_core_module>();
-  if (!iso8601_native_followup::run(language)) return 1;
+  iso8601_native_followup::run(language);
   unsigned equal = 0, policies = 0;
   for (const auto& c : nativeCases) {
-    auto fail = [&](const char* message) {
-      std::fprintf(stderr, "%s: %s\n", std::string(c.name).c_str(), message);
-      return 1;
-    };
-    std::ifstream in(
-        std::string(CURSIV_TEST_DIR) + "/native-cases/" + std::string(c.file),
-        std::ios::binary);
-    std::string source((std::istreambuf_iterator<char>(in)), {});
+    std::string source = cursiv::test::readFile(
+        std::string(CURSIV_TEST_DIR) + "/native-cases/" + std::string(c.file));
     const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* doc = cursiv::ast_cast<ia::Document>(result.value);
-    if (!doc || !result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || result.cst().text() != source)
-      return fail("parse/source");
-    const auto view =
-        normalize_separator(iso_view(*doc)).toJsonString({.pretty = false});
+    REQUIRE(doc);
+
+    CHECK(result.cst().text() == source);
+    const auto view = normalize_separator(iso_view(*doc));
     if (!c.native.empty()) {
       if (!c.policy.empty()) {
         ++policies;
-        if (view == c.native || view != c.policy)
-          return fail("explicit date/time ambiguity policy");
+        REQUIRE(view != cursiv::JsonValue::parse(c.native));
+        CHECK(view == cursiv::JsonValue::parse(c.policy));
       } else {
         ++equal;
-        if (view != c.native) return fail("native raw components");
+        CHECK(view == cursiv::JsonValue::parse(c.native));
       }
     }
     const auto validation =
         cursiv::test::validationHelper(language.language, source);
-    if (validation.diagnostics.size() != (c.error.empty() ? 0u : 1u))
-      return fail("runtime count");
-    if (!c.error.empty() &&
-        (validation.diagnostics[0].code != c.error ||
-         validation.diagnostics[0].range.begin >=
-             validation.diagnostics[0].range.end ||
-         validation.diagnostics[0].range.end > source.size()))
-      return fail("runtime code/range");
+    REQUIRE(validation.diagnostics.size() == (c.error.empty() ? 0u : 1u));
+    REQUIRE(c.error.empty() ||
+            (validation.diagnostics[0].code == c.error &&
+             validation.diagnostics[0].range.begin <
+                 validation.diagnostics[0].range.end &&
+             validation.diagnostics[0].range.end <= source.size()));
     bool owned = doc->parent == nullptr, raw = true;
     std::unordered_set<const cursiv::AstNode*> seen;
     const auto inside = [&](std::string_view v) {
@@ -71,7 +64,7 @@ int main() {
       for (const auto& v : values)
         if (v) raw &= inside(*v);
     };
-    auto walk = [&](auto&& self, const cursiv::AstNode& n) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode& n) {
       if (!seen.insert(&n).second) {
         owned = false;
         return;
@@ -98,16 +91,24 @@ int main() {
           });
     };
     walk(walk, *doc);
-    if (!owned || seen.size() != result.nodes().size() || !raw)
-      return fail("ownership/raw source-backed components");
+    REQUIRE(owned);
+    REQUIRE(seen.size() == result.nodes().size());
+    REQUIRE(raw);
     if (c.name == "expanded-year") {
       const auto* d = std::get_if<ia::DateValue*>(&doc->value);
-      if (!d || !*d || (*d)->year != "+123456789012345678901234")
-        return fail("expanded year exact raw value");
+      REQUIRE(d);
+      REQUIRE(*d);
+      CHECK((*d)->year == "+123456789012345678901234");
     }
   }
-  std::printf(
-      "ISO8601: %zu files, %u native trees, %u explicit ambiguity policies\n",
-      std::size(nativeCases), equal, policies);
-  return equal == 53 && policies == 2 ? 0 : 1;
+
+  CHECK(equal == 53 && policies == 2);
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("iso8601_native_test");
 }

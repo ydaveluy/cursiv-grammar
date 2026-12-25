@@ -4,8 +4,7 @@
 cursiv_generate_language(ID apt
     GRAMMAR    apt/AptGrammar.hpp
     NAMESPACE  apt::Apt
-    EXTENSIONS .list
-    OUT        apt/generated)
+    EXTENSIONS .list)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

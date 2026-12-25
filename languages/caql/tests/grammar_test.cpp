@@ -2,16 +2,15 @@
 // clean (recovered() false, no diagnostics, the right root type), and a few
 // real field values come back out of one document's AST.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "caql/ast.hpp"
 #include "caql/generated/Caql/Module.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
@@ -20,26 +19,13 @@ namespace {
 
 namespace fs = std::filesystem;
 
-int fail(const std::string& what) {
-  std::fprintf(stderr, "caql: %s\n", what.c_str());
-  return 1;
-}
-
 const cursiv::Parser& engine() {
   static const std::unique_ptr<cursiv::Parser> p =
       caql::generated::Caql::createParser();
   return *p;
 }
 
-std::string read_file(const fs::path& path) {
-  std::ifstream file(path);
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
-}
-
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   // Native CAQL call shapes from the Circonus reference manual. Preserve
   // argument names and source inputs, not just successful tokenization.
   for (const char* source :
@@ -51,14 +37,13 @@ int main() {
         "delay(-1.5h)", "!1 + 2", "not 1 or 0",
         "find('foo') | stats:sum{pass()}",
         "#preview\n#min_period=10\nfind('foo')"}) {
-    const auto r = engine().parse(source, cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        cursiv::ast_cast<caql::ast::Query>(r.value) == nullptr)
-      return fail(std::string(source) + ": native call shape refused");
+    const auto r = cursiv::test::expectCleanParse(engine(), source, source);
+
+    CHECK(cursiv::ast_cast<caql::ast::Query>(r.value) != nullptr);
   }
   {
-    const auto r = engine().parse("find('foo') | top(5, method=p'ma%78')",
-                                  cursiv::kNoCancel);
+    const auto r = cursiv::test::expectCleanParse(
+        engine(), "find('foo') | top(5, method=p'ma%78')");
     const auto* query = cursiv::ast_cast<caql::ast::Query>(r.value);
     const auto* pipe =
         query != nullptr
@@ -68,11 +53,13 @@ int main() {
         pipe != nullptr && pipe->args.size() == 2
             ? cursiv::ast_cast<caql::ast::StringLit>(pipe->args[1]->value)
             : nullptr;
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        pipe == nullptr || pipe->args.size() != 2 ||
-        !pipe->args[0]->name.empty() || pipe->args[1]->name != "method" ||
-        value == nullptr || value->value != "max")
-      return fail("named pipe argument or percent-decoded value lost");
+
+    REQUIRE(pipe != nullptr);
+    REQUIRE(pipe->args.size() == 2);
+    CHECK(pipe->args[0]->name.empty());
+    CHECK(pipe->args[1]->name == "method");
+    REQUIRE(value != nullptr);
+    CHECK(value->value == "max");
   }
   {
     const auto r =
@@ -82,10 +69,11 @@ int main() {
         query != nullptr
             ? cursiv::ast_cast<caql::ast::CallExpr>(query->expression)
             : nullptr;
-    if (call == nullptr || !call->args.empty() || call->sources.size() != 2 ||
-        cursiv::ast_cast<caql::ast::CallExpr>(call->sources[0]) == nullptr ||
-        cursiv::ast_cast<caql::ast::CallExpr>(call->sources[1]) == nullptr)
-      return fail("explicit call sources lost");
+    REQUIRE(call != nullptr);
+    CHECK(call->args.empty());
+    REQUIRE(call->sources.size() == 2);
+    REQUIRE(cursiv::ast_cast<caql::ast::CallExpr>(call->sources[0]) != nullptr);
+    CHECK(cursiv::ast_cast<caql::ast::CallExpr>(call->sources[1]) != nullptr);
   }
   {
     const auto r = engine().parse(
@@ -99,15 +87,15 @@ int main() {
         call != nullptr && call->args.size() == 3
             ? cursiv::ast_cast<caql::ast::DurationLit>(call->args[1]->value)
             : nullptr;
-    if (duration == nullptr || duration->text != "1d 6h" ||
-        call->args[1]->name != "start_time_offset" ||
-        call->args[2]->name != "limit" || !call->args[2]->limit)
-      return fail("duration argument or keyword argument metadata lost");
+    REQUIRE(duration != nullptr);
+    CHECK(duration->text == "1d 6h");
+    CHECK(call->args[1]->name == "start_time_offset");
+    CHECK(call->args[2]->name == "limit");
+    CHECK(call->args[2]->limit);
   }
   {
     const auto r = engine().parse("find(p'broken%GG')", cursiv::kNoCancel);
-    if (r.diagnostics.empty())
-      return fail("malformed percent escape silently accepted");
+    CHECK(!r.diagnostics.empty());
   }
 
   std::vector<fs::path> docs;
@@ -119,78 +107,73 @@ int main() {
          fs::recursive_directory_iterator(dir))
       if (entry.is_regular_file() && entry.path().extension() == ".caql")
         docs.push_back(entry.path());
-  if (docs.empty()) return fail("no example documents found");
+  REQUIRE(!docs.empty());
 
   fs::path readback_doc;
   for (const fs::path& doc : docs) {
-    const std::string text = read_file(doc);
-    const cursiv::ParseResult result = engine().parse(text, cursiv::kNoCancel);
-    if (!result.accepted) return fail(doc.string() + ": the parse was refused");
-    if (result.cst().recovered())
-      return fail(doc.string() + ": the parse needed repair");
-    if (!result.diagnostics.empty())
-      return fail(doc.string() + ": the parse left diagnostics");
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr || root->type != &cursiv::kAstTypeTag<caql::ast::Query>)
-      return fail(doc.string() + ": the parse built no query");
+    const std::string text = cursiv::test::readFile(doc.string());
+    const cursiv::ParseResult result =
+        cursiv::test::expectCleanParse(engine(), text, doc.filename().string());
+
+    const auto* const root = result.valueAs<caql::ast::Query>();
+    REQUIRE(root != nullptr);
     if (doc.filename() == "s1.caql") readback_doc = doc;
   }
 
-  if (readback_doc.empty())
-    return fail("s1.caql was not found among the examples");
+  REQUIRE(!readback_doc.empty());
 
   // Read real field values out of s1.caql's AST: a converter that silently
   // yields the wrong value, or a grouping that misfires, would still leave
   // recovered() false and the root type right.
   //
   //   (find("dur2") | stats:sum()) * (find("dur2") | stats:sum()) + 2
-  const std::string text = read_file(readback_doc);
+  const std::string text = cursiv::test::readFile(readback_doc.string());
   const cursiv::ParseResult result = engine().parse(text, cursiv::kNoCancel);
   const auto& query = *static_cast<const caql::ast::Query*>(result.value);
 
-  if (query.expression == nullptr ||
-      query.expression->type != &cursiv::kAstTypeTag<caql::ast::BinaryExpr>)
-    return fail("s1: expected a binary expression at the top");
+  REQUIRE(query.expression != nullptr);
+  REQUIRE(query.expression->type ==
+          &cursiv::kAstTypeTag<caql::ast::BinaryExpr>);
   const auto& top =
       *static_cast<const caql::ast::BinaryExpr*>(query.expression);
-  if (top.op != caql::ast::Operator::add)
-    return fail("s1: expected + at the top");
-  if (top.right == nullptr ||
-      top.right->type != &cursiv::kAstTypeTag<caql::ast::NumberLit>)
-    return fail("s1: expected a number on the right");
+  CHECK(top.op == caql::ast::Operator::add);
+  REQUIRE(top.right != nullptr);
+  REQUIRE(top.right->type == &cursiv::kAstTypeTag<caql::ast::NumberLit>);
   const auto& two = *static_cast<const caql::ast::NumberLit*>(top.right);
-  if (two.value != 2.0) return fail("s1: wrong number on the right");
+  CHECK(two.value == 2.0);
 
-  if (top.left == nullptr ||
-      top.left->type != &cursiv::kAstTypeTag<caql::ast::BinaryExpr>)
-    return fail("s1: expected a binary expression on the left");
+  REQUIRE(top.left != nullptr);
+  REQUIRE(top.left->type == &cursiv::kAstTypeTag<caql::ast::BinaryExpr>);
   const auto& product = *static_cast<const caql::ast::BinaryExpr*>(top.left);
-  if (product.op != caql::ast::Operator::multiply)
-    return fail("s1: expected * on the left");
+  CHECK(product.op == caql::ast::Operator::multiply);
 
   for (const caql::ast::Expression* const side :
        {product.left, product.right}) {
-    if (side == nullptr ||
-        side->type != &cursiv::kAstTypeTag<caql::ast::PipeExpr>)
-      return fail("s1: expected a pipe expression on each side of *");
+    REQUIRE(side != nullptr);
+    REQUIRE(side->type == &cursiv::kAstTypeTag<caql::ast::PipeExpr>);
     const auto& pipe = *static_cast<const caql::ast::PipeExpr*>(side);
-    if (pipe.name != "stats:sum" || !pipe.args.empty())
-      return fail("s1: wrong pipe call");
-    if (pipe.operand == nullptr ||
-        pipe.operand->type != &cursiv::kAstTypeTag<caql::ast::CallExpr>)
-      return fail("s1: expected a call as the pipe operand");
+    CHECK(pipe.name == "stats:sum");
+    CHECK(pipe.args.empty());
+    REQUIRE(pipe.operand != nullptr);
+    REQUIRE(pipe.operand->type == &cursiv::kAstTypeTag<caql::ast::CallExpr>);
     const auto& call = *static_cast<const caql::ast::CallExpr*>(pipe.operand);
-    if (call.name != "find" || call.args.size() != 1)
-      return fail("s1: wrong find() call");
-    if (call.args[0] == nullptr || call.args[0]->limit ||
-        call.args[0]->value == nullptr ||
-        call.args[0]->value->type != &cursiv::kAstTypeTag<caql::ast::StringLit>)
-      return fail("s1: wrong find() argument");
+    CHECK(call.name == "find");
+    REQUIRE(call.args.size() == 1);
+    REQUIRE(call.args[0] != nullptr);
+    REQUIRE(!call.args[0]->limit);
+    REQUIRE(call.args[0]->value != nullptr);
+    REQUIRE(call.args[0]->value->type ==
+            &cursiv::kAstTypeTag<caql::ast::StringLit>);
     const auto& arg =
         *static_cast<const caql::ast::StringLit*>(call.args[0]->value);
-    if (arg.value != "dur2") return fail("s1: wrong find() argument value");
+    CHECK(arg.value == "dur2");
   }
+}
 
-  std::printf("caql: %zu documents parse clean\n", docs.size());
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("caql_grammar_test");
 }

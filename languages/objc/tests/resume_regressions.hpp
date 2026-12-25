@@ -1,48 +1,41 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
+
 // These cases distinguish token spelling from decoded character/code-unit
 // limits.
 namespace objc_resume {
-inline bool run(const objc::ObjcCoreServices& services) {
-  bool ok = true;
-  const auto check = [&](bool value, std::string_view literal) {
-    if (!value) {
-      std::fprintf(stderr, "objc literal regression: %.*s\n",
-                   static_cast<int>(literal.size()), literal.data());
-      ok = false;
-    }
-  };
+inline void run(const objc::ObjcCoreServices& services) {
   const auto tree = [&](const cursiv::ParseResult& result,
                         std::string_view source) {
-    bool valid = result.accepted && !result.cst().recovered() &&
-                 result.diagnostics.empty() && result.value &&
-                 result.cst().text() == source;
+    CHECK(result.value);
+    CHECK(result.cst().text() == source);
     std::unordered_set<const cursiv::AstNode*> seen;
-    const auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
-      if (!seen.insert(&node).second) {
-        valid = false;
-        return;
-      }
-      if (node.cstNodeId == cursiv::kNoNode ||
-          node.cstNodeId >= result.cst().size()) {
-        valid = false;
-      } else {
+    const auto walk = [&](auto&& self, const cursiv::AstNode& node) {
+      const bool unseen = seen.insert(&node).second;
+      CHECK(unseen);
+      if (!unseen) return;
+      CHECK(node.cstNodeId != cursiv::kNoNode);
+      CHECK(node.cstNodeId < result.cst().size());
+      if (node.cstNodeId != cursiv::kNoNode &&
+          node.cstNodeId < result.cst().size()) {
         const auto& span = result.cst()[node.cstNodeId];
-        valid &= span.begin <= span.end && span.end <= source.size();
+        CHECK(span.begin <= span.end);
+        CHECK(span.end <= source.size());
       }
       services.astReflection->visitProperties(
           node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-            valid &= child.parent == &node;
+            CHECK(child.parent == &node);
             self(self, child);
           });
     };
     if (result.value) walk(walk, *result.value);
-    return valid && seen.size() == result.nodes().size();
+    CHECK(seen.size() == result.nodes().size());
   };
   const auto hasCode = [](const auto& validation, std::string_view code) {
     for (const auto& diagnostic : validation.diagnostics)
@@ -72,14 +65,14 @@ inline bool run(const objc::ObjcCoreServices& services) {
   for (const auto& literal : numbers) {
     const std::string source =
         "_Complex double value=" + std::string(literal.text) + ";";
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, source, source);
     const auto nodes = objc_native::nodes<objc::ast::NumberLit>(result);
-    check(tree(result, source) && nodes.size() == 1 &&
-              nodes[0]->text == literal.text,
-          literal.text);
+    tree(result, source);
+    CHECK(nodes.size() == 1);
+    if (nodes.size() == 1) CHECK(nodes[0]->text == literal.text);
     const auto validation = cursiv::test::validationHelper(services, source);
-    check(hasCode(validation, "objc.number") == !literal.nativeValid,
-          literal.text);
+    CHECK(hasCode(validation, "objc.number") == !literal.nativeValid);
   }
   const Literal characters[] = {
       {"'ab'", true},         {"L'ab'", false},       {"u'ab'", false},
@@ -95,14 +88,14 @@ inline bool run(const objc::ObjcCoreServices& services) {
   for (const auto& literal : characters) {
     const std::string source =
         "unsigned long value=" + std::string(literal.text) + ";";
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, source, source);
     const auto nodes = objc_native::nodes<objc::ast::CharLit>(result);
-    check(tree(result, source) && nodes.size() == 1 &&
-              nodes[0]->text == literal.text,
-          literal.text);
+    tree(result, source);
+    CHECK(nodes.size() == 1);
+    if (nodes.size() == 1) CHECK(nodes[0]->text == literal.text);
     const auto validation = cursiv::test::validationHelper(services, source);
-    check(hasCode(validation, "objc.character") == !literal.nativeValid,
-          literal.text);
+    CHECK(hasCode(validation, "objc.character") == !literal.nativeValid);
   }
   const std::string_view strings[] = {
       "@/*gap*/\"a\"",       "@//gap\n\"a\"",
@@ -112,14 +105,17 @@ inline bool run(const objc::ObjcCoreServices& services) {
   for (const auto literal : strings) {
     const std::string source =
         "id f(void){return " + std::string(literal) + ";}";
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, source, source);
     const auto nodes = objc_native::nodes<objc::ast::StringLit>(result);
-    check(tree(result, source) && nodes.size() == 1 &&
-              nodes[0]->pieces.size() == 1 && nodes[0]->pieces[0] == literal &&
-              result.cst().text(nodes[0]->cstNodeId) == literal,
-          literal);
-    check(cursiv::test::validationHelper(services, source).diagnostics.empty(),
-          literal);
+    tree(result, source);
+    CHECK(nodes.size() == 1);
+    if (nodes.size() == 1) {
+      CHECK(nodes[0]->pieces.size() == 1);
+      if (nodes[0]->pieces.size() == 1) CHECK(nodes[0]->pieces[0] == literal);
+      CHECK(result.cst().text(nodes[0]->cstNodeId) == literal);
+    }
+    CHECK(cursiv::test::validationHelper(services, source).diagnostics.empty());
   }
   const std::string byte(1, static_cast<char>(0xFF));
   const std::string byteControls[] = {
@@ -132,12 +128,11 @@ inline bool run(const objc::ObjcCoreServices& services) {
   };
   for (std::size_t i = 0; i < std::size(byteControls); ++i) {
     const auto& source = byteControls[i];
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
-    check(tree(result, source), "raw source byte ownership");
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, source, source);
+    tree(result, source);
     const auto validation = cursiv::test::validationHelper(services, source);
-    check(validation.diagnostics.empty() == (i < 3),
-          "ordinary bytes versus Unicode literal encoding");
+    CHECK(validation.diagnostics.empty() == (i < 3));
   }
-  return ok;
 }
 }  // namespace objc_resume

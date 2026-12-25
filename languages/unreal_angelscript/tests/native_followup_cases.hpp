@@ -1,13 +1,14 @@
 #pragma once
-#include <cstdio>
 #include <string_view>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "unrealangelscript/ast.hpp"
 namespace unreal_followup {
 template <class Language>
-bool run(const Language& language) {
+void run(const Language& language) {
   struct Case {
     const char* name;
     std::string_view source;
@@ -77,6 +78,28 @@ b"; })UAS",
       {"bare-local-type", "void Test(){int;}", false},
       {"bare-global-type", "int;", false},
       {"bare-property-type", "class AThing {int;}", false},
+      {"bare-property-name", "class AThing {Value;}", false},
+      {"member-expression", "class AThing {Value = 1;}", false},
+      {"default-declaration", "class AThing {default int Value = 1;}", false},
+      {"default-list", "class AThing {default Value = 1, Other = 2;}", false},
+      {"function-initializer", "class AThing {int Count() = 1;}", false},
+      {"scoped-enum-declaration", "enum AThing::EColor;", false},
+      {"scoped-constructor", "class AThing {AThing::Make(AOther);}", false},
+      {"scoped-function", "void AThing::Run(){}", false},
+      {"imported-scoped-function", "import void A::Run() from \"A\";", true},
+      {"function-value", "class AThing {int Count(){1};}", false},
+      {"function-empty", "class AThing {void Run(){};}", true},
+      {"default-braces", "class AThing {default Value{};}", false},
+      {"check-name", "class AThing {bool check; bool ensure=true;}", true},
+      {"check-type", "class AThing {check Value;}", true},
+      {"cast-name", "class AThing {int Cast;}", false},
+      {"cast-type", "class AThing {Cast<AThing> Value;}", false},
+      {"this-name", "class AThing {int this;}", false},
+      {"this-type", "class AThing {this Value;}", false},
+      {"global-cast-name", "int Cast;", false},
+      {"cast-module", "import Tools.Cast;", true},
+      {"double-reference", "class AThing {AThing&& Value;}", false},
+      {"reference-return", "class AThing {AThing& Get();}", true},
       {"bare-global-assignment", "Value=1;", false},
       {"elaborated-parameter", "void Test(class AThing Value){}", false},
       {"empty-class", "class AThing {}", true},
@@ -85,30 +108,23 @@ b"; })UAS",
       {"empty-switch-cases", "void Test(){switch(x){case 1:default:}}", true},
       {"qualified-namespace", "namespace Game::Inner {int Value=1;}", true},
   };
-  bool ok = true;
+
   for (const auto& test : cases) {
     const auto result =
         language.language.parser->parse(test.source, cursiv::kNoCancel);
     const bool clean = result.accepted && !result.cst().recovered() &&
                        result.diagnostics.empty() && result.value;
-    if (clean != test.accepted) {
-      std::fprintf(stderr,
-                   "UnrealAS reference: %s expected=%d accepted=%d "
-                   "recovered=%d diagnostics=%zu\n",
-                   test.name, test.accepted, result.accepted,
-                   result.cst().recovered(), result.diagnostics.size());
-      ok = false;
-    }
+    CHECK(clean == test.accepted);
   }
   namespace ast = unrealangelscript::ast;
-  const auto result = language.language.parser->parse(R"UAS(
+  const auto result =
+      cursiv::test::expectCleanParse(*language.language.parser, R"UAS(
 UCLASS(Abstract)
 class ACount : AActor {
  UPROPERTY() float32 Value = 1.0f;
  UFUNCTION() void Tick(float32 Delta, const FName &in Name) { int Count = 0o17; }
 }
-)UAS",
-                                                      cursiv::kNoCancel);
+)UAS");
   const auto* file = cursiv::ast_cast<ast::Script>(result.value);
   const auto* decl = file && file->items.size() == 1
                          ? cursiv::ast_cast<ast::VarDecl>(file->items[0])
@@ -141,7 +157,7 @@ class ACount : AActor {
       params->params[1]->specifiers->parts.size() == 4;
   std::unordered_set<const cursiv::AstNode*> seen;
   bool owned = true;
-  auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+  auto walk = [&](auto&& self, const cursiv::AstNode& node) {
     if (!seen.insert(&node).second) {
       owned = false;
       return;
@@ -154,18 +170,11 @@ class ACount : AActor {
         });
   };
   if (result.value) walk(walk, *result.value);
-  if (!result.accepted || result.cst().recovered() ||
-      !result.diagnostics.empty() || !values || !owned ||
-      seen.size() != result.nodes().size()) {
-    std::fprintf(stderr,
-                 "UnrealAS typed AST values=%d owned=%d nodes=%zu/%zu\n",
-                 values, owned, seen.size(), result.nodes().size());
-    ok = false;
-  }
-  const auto definitions = language.language.parser->parse(
+  CHECK(values && owned && seen.size() == result.nodes().size());
+  const auto definitions = cursiv::test::expectCleanParse(
+      *language.language.parser,
       "delegate void FOnValue(float32 Value); event void FOnEvent(float32 "
-      "Delta); UENUM() enum EColor {Red}",
-      cursiv::kNoCancel);
+      "Delta); UENUM() enum EColor {Red}");
   const auto* defs = cursiv::ast_cast<ast::Script>(definitions.value);
   const auto* callback =
       defs && defs->items.size() == 3
@@ -182,24 +191,16 @@ class ACount : AActor {
               enumDecl->specifiers->parts.size() == 1
           ? cursiv::ast_cast<ast::EnumDef>(enumDecl->specifiers->parts[0])
           : nullptr;
-  const bool captures =
-      callback && !callback->isEvent && callback->result &&
-      callback->result->parent == callback && callback->declarator &&
-      callback->declarator->parent == callback &&
-      callback->declarator->name == "FOnValue" &&
-      callback->declarator->params->params.size() == 1 &&
-      callback->declarator->params->params[0]->name == "Value" && event &&
-      event->isEvent && event->declarator &&
-      event->declarator->name == "FOnEvent" && enumeration &&
-      enumeration->name == "EColor" && enumeration->utype &&
-      enumeration->utype->keyword == "UENUM" &&
-      enumeration->utype->parent == enumeration;
-  if (!definitions.accepted || definitions.cst().recovered() ||
-      !definitions.diagnostics.empty() || !captures) {
-    std::fprintf(stderr, "UnrealAS delegate/event/enum captures=%d\n",
-                 captures);
-    ok = false;
-  }
-  return ok;
+  CHECK(callback && !callback->isEvent && callback->result &&
+        callback->result->parent == callback && callback->declarator &&
+        callback->declarator->parent == callback &&
+        callback->declarator->name == "FOnValue" &&
+        callback->declarator->params->params.size() == 1 &&
+        callback->declarator->params->params[0]->name == "Value" && event &&
+        event->isEvent && event->declarator &&
+        event->declarator->name == "FOnEvent" && enumeration &&
+        enumeration->name == "EColor" && enumeration->utype &&
+        enumeration->utype->keyword == "UENUM" &&
+        enumeration->utype->parent == enumeration);
 }
 }  // namespace unreal_followup

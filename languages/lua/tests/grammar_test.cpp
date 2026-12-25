@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -70,9 +71,9 @@ void every_example_parses_clean() {
     const std::string text =
         cursiv::test::readFile(std::string(CURSIV_EXAMPLE_DIR) + "/" + name);
     CHECK(!text.empty());
-    const cursiv::ParseResult r = parse(kept(text));
-    CHECK(r.accepted);
-    CHECK(!r.cst().recovered());
+    const cursiv::ParseResult r =
+        cursiv::test::expectCleanParse(engine(), kept(text));
+
     ast::Block* const root = as<ast::Block>(r.value);
     CHECK(root != nullptr);
   }
@@ -106,17 +107,15 @@ void long_brackets_every_level() {
 // `^` binds tighter than a unary operator, but a unary operand may itself
 // hold a `^` chain: `-2^2` is `-(2^2)`, not `(-2)^2`.
 void pow_against_unary() {
-  const cursiv::ParseResult r = parse("x = -2^2\n");
-  CHECK(r.accepted && !r.cst().recovered());
+  const cursiv::ParseResult r =
+      cursiv::test::expectCleanParse(engine(), "x = -2^2\n");
+
   ast::Block* const block = as<ast::Block>(r.value);
-  CHECK(block != nullptr && block->statements.size() == 1);
-  if (block == nullptr || block->statements.empty()) return;
+  REQUIRE(block != nullptr && block->statements.size() == 1);
   ast::AssignStat* const assign = as<ast::AssignStat>(block->statements[0]);
-  CHECK(assign != nullptr && assign->values.size() == 1);
-  if (assign == nullptr || assign->values.empty()) return;
+  REQUIRE(assign != nullptr && assign->values.size() == 1);
   ast::UnaryExpr* const neg = as<ast::UnaryExpr>(assign->values[0]);
-  CHECK(neg != nullptr && neg->op == ast::UnOp::neg);
-  if (neg == nullptr) return;
+  REQUIRE(neg != nullptr && neg->op == ast::UnOp::neg);
   ast::BinaryExpr* const pow = as<ast::BinaryExpr>(neg->operand);
   CHECK(pow != nullptr && pow->op == ast::BinOp::pow);
 }
@@ -125,38 +124,32 @@ void pow_against_unary() {
 // on from what came before, chaining a call onto it rather than starting a
 // new statement -- the trap `stats.lua` itself exercises.
 void no_newline_significance() {
-  const cursiv::ParseResult r =
-      parse("a = b + c\n(print or io.write)('done')\n");
-  CHECK(r.accepted && !r.cst().recovered());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+      engine(), "a = b + c\n(print or io.write)('done')\n");
+
   ast::Block* const block = as<ast::Block>(r.value);
-  CHECK(block != nullptr && block->statements.size() == 1);
-  if (block == nullptr || block->statements.empty()) return;
+  REQUIRE(block != nullptr && block->statements.size() == 1);
   ast::AssignStat* const assign = as<ast::AssignStat>(block->statements[0]);
-  CHECK(assign != nullptr && assign->values.size() == 1);
-  if (assign == nullptr || assign->values.empty()) return;
+  REQUIRE(assign != nullptr && assign->values.size() == 1);
   ast::BinaryExpr* const sum = as<ast::BinaryExpr>(assign->values[0]);
-  CHECK(sum != nullptr && sum->op == ast::BinOp::add);
-  if (sum == nullptr) return;
+  REQUIRE(sum != nullptr && sum->op == ast::BinOp::add);
   CHECK(as<ast::CallExpr>(sum->right) != nullptr);
 }
 
 // Lua 5.2 and later read a `(` after a call on the next line as one more
 // call: `f()\n(g)()` is a single statement.
 void paren_on_next_line_calls() {
-  const cursiv::ParseResult r = parse("f()\n(g)()\n");
-  CHECK(r.accepted && !r.cst().recovered());
+  const cursiv::ParseResult r =
+      cursiv::test::expectCleanParse(engine(), "f()\n(g)()\n");
+
   ast::Block* const block = as<ast::Block>(r.value);
-  CHECK(block != nullptr && block->statements.size() == 1);
-  if (block == nullptr || block->statements.empty()) return;
+  REQUIRE(block != nullptr && block->statements.size() == 1);
   ast::CallStat* const stat = as<ast::CallStat>(block->statements[0]);
-  CHECK(stat != nullptr);
-  if (stat == nullptr) return;
+  REQUIRE(stat != nullptr);
   ast::CallExpr* const outer = as<ast::CallExpr>(stat->call);
-  CHECK(outer != nullptr && outer->args.empty());
-  if (outer == nullptr) return;
+  REQUIRE(outer != nullptr && outer->args.empty());
   ast::CallExpr* const middle = as<ast::CallExpr>(outer->callee);
-  CHECK(middle != nullptr && middle->args.size() == 1);
-  if (middle == nullptr) return;
+  REQUIRE(middle != nullptr && middle->args.size() == 1);
   ast::CallExpr* const inner = as<ast::CallExpr>(middle->callee);
   CHECK(inner != nullptr && inner->args.empty() &&
         as<ast::NameExpr>(inner->callee) != nullptr);
@@ -165,23 +158,19 @@ void paren_on_next_line_calls() {
 // `a.b[c]:d(e)` is a method call wrapping an index wrapping a field wrapping
 // a name.
 void suffix_chain_nests_left() {
-  const cursiv::ParseResult r = parse("a.b[c]:d(e)\n");
-  CHECK(r.accepted && !r.cst().recovered());
+  const cursiv::ParseResult r =
+      cursiv::test::expectCleanParse(engine(), "a.b[c]:d(e)\n");
+
   ast::Block* const block = as<ast::Block>(r.value);
-  CHECK(block != nullptr && block->statements.size() == 1);
-  if (block == nullptr || block->statements.empty()) return;
+  REQUIRE(block != nullptr && block->statements.size() == 1);
   ast::CallStat* const stat = as<ast::CallStat>(block->statements[0]);
-  CHECK(stat != nullptr);
-  if (stat == nullptr) return;
+  REQUIRE(stat != nullptr);
   ast::MethodCallExpr* const call = as<ast::MethodCallExpr>(stat->call);
-  CHECK(call != nullptr && call->method == "d" && call->args.size() == 1);
-  if (call == nullptr) return;
+  REQUIRE(call != nullptr && call->method == "d" && call->args.size() == 1);
   ast::IndexExpr* const index = as<ast::IndexExpr>(call->object);
-  CHECK(index != nullptr);
-  if (index == nullptr) return;
+  REQUIRE(index != nullptr);
   ast::FieldExpr* const field = as<ast::FieldExpr>(index->object);
-  CHECK(field != nullptr && field->field == "b");
-  if (field == nullptr) return;
+  REQUIRE(field != nullptr && field->field == "b");
   CHECK(as<ast::NameExpr>(field->object) != nullptr);
 }
 
@@ -202,8 +191,8 @@ void whitespace_and_line_endings() {
     CHECK(clean(zapped));
     const std::string_view longString =
         kept("x = [[" + std::string(newline) + "hello]]");
-    const auto result = parse(longString);
-    CHECK(result.accepted && !result.cst().recovered());
+    const auto result = cursiv::test::expectCleanParse(engine(), longString);
+
     const auto* root = as<ast::Block>(result.value);
     const auto* assignment = root && root->statements.size() == 1
                                  ? as<ast::AssignStat>(root->statements[0])
@@ -220,8 +209,8 @@ void numeral_forms() {
        {"1", "1.", ".5", "1.25", "1e2", "1.e-2", ".5E+3", "0x1", "0X1.", "0x.8",
         "0x1.fp+2", "0x1p-2", "0X.8P2"}) {
     const std::string_view text = kept("x = " + std::string(numeral));
-    const auto result = parse(text);
-    CHECK(result.accepted && !result.cst().recovered());
+    const auto result = cursiv::test::expectCleanParse(engine(), text);
+
     const auto* root = as<ast::Block>(result.value);
     const auto* assignment = root && root->statements.size() == 1
                                  ? as<ast::AssignStat>(root->statements[0])
@@ -243,9 +232,8 @@ void native_reader_constraints() {
         "local a<close>,b<close> = nil,nil", "break",
         "while true do local f=function() break end end",
         "function f() return ... end"}) {
-    const auto result = parse(source);
-    CHECK(result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty());
+    cursiv::test::expectCleanParse(engine(), source, source);
+
     CHECK(!cursiv::test::validationHelper(services(), source)
                .diagnostics.empty());
   }
@@ -303,8 +291,8 @@ void native_reader_constraints() {
 // root, alone, and its record is the whole document.
 void shebang_keeps_the_root() {
   const std::string_view text = kept("#!/usr/bin/lua\nx = 1\n");
-  const cursiv::ParseResult r = parse(text);
-  CHECK(r.accepted && !r.cst().recovered());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), text);
+
   ast::Block* const root = as<ast::Block>(r.value);
   CHECK(root != nullptr && root->statements.size() == 1);
   if (root != nullptr) {
@@ -315,6 +303,7 @@ void shebang_keeps_the_root() {
 }
 
 int main() {
+  cursiv::test::countExpectations();
   every_example_parses_clean();
   shebang_keeps_the_root();
   long_brackets_every_level();

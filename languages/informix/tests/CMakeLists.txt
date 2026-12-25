@@ -1,8 +1,3 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 add_executable(informix_grammar_test grammar_test.cpp)
 target_link_libraries(informix_grammar_test PRIVATE informixCore cursiv::test)
 target_compile_definitions(informix_grammar_test PRIVATE

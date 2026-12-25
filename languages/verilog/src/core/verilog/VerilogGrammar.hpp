@@ -134,9 +134,13 @@ struct Verilog : cursiv::GrammarSpec {
   struct GenerateBlock;
   struct GenerateBlockOrNull;
 
+  // An index that neither a `.` nor another index follows.
+  struct LAST_INDEX
+      : terminal<lit<"["> + many(cr<R"(^[\]"\\`/)">) + lit<"]"> + many(s) +
+                 !(cr<"[./"> | s)> {};
   struct HierSeg
       : rule<assign<&ast::HierSegment::name>(ID) +
-             many(lit<"["> +
+             many(!ref<LAST_INDEX> + lit<"["> +
                   append<&ast::HierSegment::indices>(ref<Expression>) +
                   lit<"]">) +
              lit<".">> {};

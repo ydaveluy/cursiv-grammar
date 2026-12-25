@@ -417,7 +417,7 @@ struct Cluster : cursiv::Extends<RoutineDecl> {
 
 struct Module : cursiv::Extends<cursiv::AstNode> {
   vector<Equate*> equates;
-  RoutineDecl* routine = nullptr;
+  vector<RoutineDecl*> routines;
 };
 
 }  // namespace clu::ast

@@ -25,14 +25,26 @@ inline constexpr auto heredoc_tail = [](std::string_view text) {
 
 struct Elixir : cursiv::GrammarSpec {
   struct COMMENT : terminal<lit<"#"> + many(cr<R"(^\r\n)">)> {};
-  struct NL : terminal<lit<"\r\n"> | lit<"\n"> | lit<"\r">> {};
   struct INTERP_OPEN : terminal<lit<"#{"> + many(s | ref<COMMENT>)> {};
-  struct SPACES
-      : terminal<some(cr<R"( \t)"> | (lit<"\\"> + (lit<"\r\n"> | lit<"\n">)))> {
-  };
-
   static constexpr auto word_boundary =
       cr<"a-zA-Z0-9_?!"> | uc::L | uc::Nl | uc::Mn | uc::Mc | uc::Nd | uc::Pc;
+
+  // A line that starts with one of these goes on with the line before. `+`,
+  // `-`, `&`, `^`, `!`, `<<` and `...` start an expression.
+  static constexpr auto LineContinuation =
+      lit<"|"> | lit<"="> | lit<">"> | lit<"*"> | lit<"/"> | lit<"<<<"> |
+      lit<"<<~"> | (lit<"<"> + !lit<"<">) | lit<"++"> | lit<"--"> | lit<"->"> |
+      lit<"&&"> | lit<"^^^"> | lit<"!="> | lit<"~>"> | lit<"::"> | lit<"\\\\"> |
+      (lit<"."> + !lit<"..">) |
+      ((lit<"when"> | lit<"and"> | lit<"or"> | lit<"in"> | lit<"do"> |
+        lit<"not in">)+!(word_boundary | lit<":">));
+  static constexpr auto LineBreaks =
+      some((lit<"\r\n"> | lit<"\n"> | lit<"\r">)+many(cr<" \t">));
+  // The line breaks before a comment are blanks: the ones after it decide.
+  struct NL : terminal<LineBreaks + !(cr<R"( \t\r\n#)"> | LineContinuation)> {};
+  struct SPACES
+      : terminal<some(cr<R"( \t)"> | (lit<"\\"> + (lit<"\r\n"> | lit<"\n">))) |
+                 (LineBreaks + &(lit<"#"> | LineContinuation))> {};
 
   struct TRUE : terminal<kw<"true">> {};
   struct FALSE : terminal<kw<"false">> {};
@@ -69,13 +81,6 @@ struct Elixir : cursiv::GrammarSpec {
                       option(cr<"!?">)) |
                      AtomOperatorTok))> {};
 
-  // The native tokenizer recognizes an operator keyword only together with
-  // its colon. A standalone `%{}`/`{}` literal here would steal empty maps
-  // and tuples from the ordinary expression lexer.
-  struct OPERATOR_KEYWORD : terminal<as<[](std::string_view text) {
-    return text.substr(0, text.size() - 1);
-  }>(AtomOperatorTok + lit<":", &cr<" \t\r\n">>)> {};
-
   struct CODEPOINT : terminal<as<dropFirst>(
                          lit<"?"> + ((lit<"\\"> + any) | (!lit<"\\"> + any)))> {
   };
@@ -100,19 +105,37 @@ struct Elixir : cursiv::GrammarSpec {
                                             uc::Nd | uc::Pc | cr<"_0-9">) +
                              option(cr<"!?">)> {};
 
+  // The key of an option and its colon are one token, as in `do: x`.
+  struct KEY
+      : terminal<as<[](std::string_view text) {
+        return text.substr(0, text.size() - 1);
+      }>((AtomOperatorTok |
+          ((uc::L | uc::Nl | cr<"_">)+many(uc::L | uc::Nl | uc::Mn | uc::Mc |
+                                           uc::Nd | uc::Pc | cr<"_0-9@">) +
+           option(cr<"!?">))) +
+         lit<":", &cr<" \t\r\n">>)> {};
+
   static constexpr auto NLs = many(ref<NL>);
   static constexpr auto Comma = lit<","> + NLs;
   static constexpr auto Eoe = some(lit<";"> | ref<NL>);
 
-  struct Expression;
-  struct NoDoExpression;
+  // `WithBlock` is false in the arguments of a call without parentheses: a
+  // `do` that follows them belongs to that call.
+  template <bool WithBlock>
+  struct Expr;
+  using Expression = Expr<true>;
+  using NoDoExpression = Expr<false>;
   struct Block;
   struct ClauseBlock;
-  struct InfixHigh;
   struct Section;
   struct ClauseBody;
+  template <bool WithBlock>
   struct AmpWrapExpr;
-  struct InfixLow1;
+  template <bool WithBlock>
+  struct TypeExpr;
+  template <bool WithBlock>
+  struct WhenExpr;
+  template <bool WithBlock>
   struct UnaryOpExpr;
   struct PostfixExpr;
   struct NamedPrimary;
@@ -132,7 +155,9 @@ struct Elixir : cursiv::GrammarSpec {
       lit<"<"> | lit<">"> | lit<"<="> | lit<">="> | lit<"=="> | lit<"!="> |
       lit<"=~"> | lit<"==="> | lit<"!=="> | lit<"&&"> | lit<"&&&"> | ref<AND> |
       lit<"||"> | lit<"|||"> | ref<OR> | lit<"<<<"> | lit<">>>"> | lit<"<<~"> |
-      lit<"~>>"> | lit<"<~"> | lit<"~>"> | lit<"<~>"> | lit<"<|>">;
+      lit<"~>>"> | lit<"<~"> | lit<"~>"> | lit<"<~>"> | lit<"<|>"> | lit<"|>"> |
+      lit<"@"> | lit<"="> | lit<"|"> | lit<"::"> | lit<"<-"> | lit<"\\\\"> |
+      lit<"&"> | ref<WHEN>;
   struct OperatorLit : rule<assign<&ast::OperatorLit::text>(AnyOperatorTok)> {};
 
   struct Bool : rule<create<ast::BoolLit> +
@@ -314,45 +339,42 @@ struct Elixir : cursiv::GrammarSpec {
   template <class Value>
   struct KeywordOption
       : rule<create<ast::OptionEntry>(
-            (((assign<&ast::OptionEntry::key>(KeywordNameTok) |
-               assign<&ast::OptionEntry::quotedKey>(ref<QuotedKey>)) +
-              gap::none + lit<":">) |
-             assign<&ast::OptionEntry::key>(ref<OPERATOR_KEYWORD>)) +
+            (assign<&ast::OptionEntry::key>(ref<KEY>) |
+             (assign<&ast::OptionEntry::quotedKey>(ref<QuotedKey>) + gap::none +
+              lit<":">)) +
             NLs + assign<&ast::OptionEntry::value>(ref<Value>))> {};
   using KeywordOptionRule = KeywordOption<Expression>;
   using NoDoKeywordOptionRule = KeywordOption<NoDoExpression>;
   static constexpr auto ListItem =
       append<&ast::ListExpr::keywords>(ref<KeywordOptionRule>) |
-      append<&ast::ListExpr::items>(ref<AmpWrapExpr>);
+      append<&ast::ListExpr::items>(ref<Expression>);
   struct List
       : rule<create<ast::ListExpr>(
             lit<"["> + NLs +
-            option(some(ListItem, Comma) +
-                   option(lit<"|"> + NLs +
-                          assign<&ast::ListExpr::tail>(ref<AmpWrapExpr>)) +
-                   option(Comma) + NLs) +
-            lit<"]">)> {};
+            option(some(ListItem, Comma) + option(Comma) + NLs) + lit<"]">)> {};
+  static constexpr auto TupleItem =
+      append<&ast::TupleExpr::keywords>(ref<KeywordOptionRule>) |
+      append<&ast::TupleExpr::items>(ref<Expression>);
   struct Tuple
       : rule<create<ast::TupleExpr>(
             lit<"{"> + NLs +
-            option(
-                some(append<&ast::TupleExpr::items>(ref<Expression>), Comma) +
-                option(Comma) + NLs) +
-            lit<"}">)> {};
+            option(some(TupleItem, Comma) + option(Comma) + NLs) + lit<"}">)> {
+  };
   struct MapEntry
       : rule<assign<&ast::MapEntry::key>(ref<Expression>) + lit<"=>"> + NLs +
              assign<&ast::MapEntry::value>(ref<Expression>)> {};
   static constexpr auto MapItem =
       append<&ast::MapExpr::keywords>(ref<KeywordOptionRule>) |
-      append<&ast::MapExpr::entries>(ref<MapEntry>);
+      append<&ast::MapExpr::entries>(ref<MapEntry>) |
+      append<&ast::MapExpr::items>(ref<UnaryOpExpr<true>>);
   struct Map
       : rule<create<ast::MapExpr>(
             lit<"%"> +
             option(!lit<"{"> +
-                   assign<&ast::MapExpr::structType>(ref<UnaryOpExpr>)) +
+                   assign<&ast::MapExpr::structType>(ref<UnaryOpExpr<false>>)) +
             lit<"{"> + NLs +
-            option(assign<&ast::MapExpr::base>(ref<AmpWrapExpr>) + lit<"|"> +
-                   NLs) +
+            option(assign<&ast::MapExpr::base>(ref<AmpWrapExpr<true>>) +
+                   lit<"|"> + NLs) +
             option(some(MapItem, Comma) + option(lit<",">) + NLs) + lit<"}">)> {
   };
   struct Bitstring
@@ -381,14 +403,15 @@ struct Elixir : cursiv::GrammarSpec {
                        assign<&ast::BlockSection::body>(ref<ClauseBlock>))> {};
   template <class T>
   static constexpr auto Params =
-      some(append<&T::params>(ref<AmpWrapExpr>), Comma);
+      some(append<&T::params>(ref<TypeExpr<true>>), Comma);
+  // `->` takes all the line ends after it: the next line is its body.
   template <class T>
   struct Clause
       : rule<create<T>(
             ((lit<"("> + NLs + option(Params<T> + NLs) + lit<")">) |
              option(Params<T>)) +
-            option(ref<WHEN> + NLs + assign<&T::guard>(ref<InfixLow1>)) +
-            lit<"->"> + NLs + assign<&T::body>(ref<ClauseBody>))> {};
+            option(ref<WHEN> + NLs + assign<&T::guard>(ref<WhenExpr<true>>)) +
+            lit<"->"> + NLs + !ref<NL> + assign<&T::body>(ref<ClauseBody>))> {};
   struct ClauseBody : rule<create<ast::Block>(option(
                           some(append<&ast::Block::body>(ref<Expression>) +
                                    !(lit<"->"> | lit<",">),
@@ -440,10 +463,12 @@ struct Elixir : cursiv::GrammarSpec {
                            nest<ast::CallExpr, &ast::CallExpr::callee>(
                                gap::none + lit<"("> + ParenArgs + lit<")">)) |
                           ref<Primary>))> {};
+  // The last argument takes every operator, suffix and comma that follows.
   static constexpr auto NoParenArgs =
-      !gap::none + !lit<"("> + !lit<".."> +
+      !gap::none + !lit<".."> +
       ((!(lit<"+"> | lit<"-">)) | &(lit<"+", !s> | lit<"-", !s>)) +
-      flag<&ast::CallExpr::noParens>(some(NoDoArgItem, Comma));
+      flag<&ast::CallExpr::noParens>(some(NoDoArgItem, Comma)) +
+      !(AnyOperatorTok | lit<"("> | lit<"["> | lit<"."> | lit<",">);
   struct NamedPrimary
       : rule<ref<VarRef> +
              option(nest<ast::CallExpr, &ast::CallExpr::callee>(NoParenArgs))> {
@@ -463,12 +488,24 @@ struct Elixir : cursiv::GrammarSpec {
                        assign<&ast::DotExpr::member>(ref<DotMember>)) +
                    option(nest<ast::CallExpr, &ast::CallExpr::callee>(
                        NoParenArgs))))> {};
+  template <bool WithBlock>
+  static constexpr auto Operand = [] {
+    if constexpr (WithBlock)
+      return ref<PostfixExpr> +
+             option(nest<ast::BlockCallExpr, &ast::BlockCallExpr::callee>(
+                 assign<&ast::BlockCallExpr::block>(ref<DoBlock>)));
+    else
+      return ref<PostfixExpr>;
+  }();
+  template <bool WithBlock>
   struct UnaryOpExpr
       : rule<create<ast::UnaryExpr>(
                  assign<&ast::UnaryExpr::op>(lit<"+"> | lit<"-"> | lit<"!"> |
                                              lit<"^"> | ref<NOT> | lit<"~~~">) +
-                 NLs + assign<&ast::UnaryExpr::operand>(ref<UnaryOpExpr>)) |
-             ref<PostfixExpr>> {};
+                 NLs +
+                 assign<&ast::UnaryExpr::operand>(
+                     ref<UnaryOpExpr<WithBlock>>)) |
+             Operand<WithBlock>> {};
   struct PIPEOP_OP : rule<as<ast::Operator::pipe_op>(lit<"|>"> + NLs)> {};
   struct TILDEGTGT_OP : rule<as<ast::Operator::tilde_gtgt>(lit<"~>>"> + NLs)> {
   };
@@ -477,8 +514,9 @@ struct Elixir : cursiv::GrammarSpec {
   struct GREATEREQ_OP : rule<as<ast::Operator::greater_eq>(lit<">="> + NLs)> {};
   struct GREATER_OP : rule<as<ast::Operator::greater>(lit<">"> + NLs)> {};
 
+  template <bool WithBlock>
   struct InfixHigh
-      : infix<UnaryOpExpr, ast::BinaryExpr,
+      : infix<UnaryOpExpr<WithBlock>, ast::BinaryExpr,
               levels(left(as<ast::Operator::power>(lit<"**"> + NLs)),
                      left(as<ast::Operator::multiply>(lit<"*"> + NLs) |
                           as<ast::Operator::divide>(lit<"/"> + NLs)),
@@ -492,20 +530,26 @@ struct Elixir : cursiv::GrammarSpec {
                            as<ast::Operator::diamond>(lit<"<>"> + NLs)),
                      right(as<ast::Operator::range_step>(lit<"//"> + NLs)),
                      left(as<ast::Operator::xor_>(lit<"^^^"> + NLs)))> {};
+  template <bool WithBlock>
   struct MembershipTail
-      : rule<ref<UnaryOpExpr> +
+      : rule<ref<UnaryOpExpr<WithBlock>> +
              some(nest<ast::BinaryExpr, &ast::BinaryExpr::left>(
                  assign<&ast::BinaryExpr::op>(
                      as<ast::Operator::in_>(ref<IN> + NLs)) +
-                 assign<&ast::BinaryExpr::right>(ref<InfixHigh>))) +
+                 assign<&ast::BinaryExpr::right>(ref<InfixHigh<WithBlock>>))) +
              !ref<IN>> {};
+  template <bool WithBlock>
   struct NegatedMembership
       : rule<create<ast::UnaryExpr>(
             assign<&ast::UnaryExpr::op>(ref<NOT> | lit<"!">) + NLs +
-            assign<&ast::UnaryExpr::operand>(ref<MembershipTail>))> {};
-  struct MembershipBase : rule<ref<NegatedMembership> | ref<InfixHigh>> {};
+            assign<&ast::UnaryExpr::operand>(ref<MembershipTail<WithBlock>>))> {
+  };
+  template <bool WithBlock>
+  struct MembershipBase
+      : rule<ref<NegatedMembership<WithBlock>> | ref<InfixHigh<WithBlock>>> {};
+  template <bool WithBlock>
   struct InfixMid
-      : infix<MembershipBase, ast::BinaryExpr,
+      : infix<MembershipBase<WithBlock>, ast::BinaryExpr,
               levels(
                   left(as<ast::Operator::not_in>(ref<NOT> + ref<IN> + NLs) |
                        as<ast::Operator::in_>(ref<IN> + NLs)),
@@ -540,31 +584,42 @@ struct Elixir : cursiv::GrammarSpec {
                 as<ast::Operator::divide>(lit<"/"> + NLs)) +
             assign<&ast::BinaryExpr::right>(ref<IntegerLit>))> {};
 
+  template <bool WithBlock>
   struct MatchOperand
       : rule<create<ast::AmpExpr>(
                  ref<CAPTURE_OP> +
                  assign<&ast::AmpExpr::operand>(ref<CapturedOperatorArity> |
-                                                ref<AmpWrapExpr>)) |
-             ref<InfixMid>> {};
+                                                ref<AmpWrapExpr<WithBlock>>)) |
+             ref<InfixMid<WithBlock>>> {};
+  template <bool WithBlock>
   struct AmpWrapExpr
-      : infix<MatchOperand, ast::BinaryExpr,
+      : infix<MatchOperand<WithBlock>, ast::BinaryExpr,
               right(as<ast::Operator::pattern_match>(lit<"="> + NLs))> {};
 
-  struct InfixLow1
-      : infix<AmpWrapExpr, ast::BinaryExpr,
+  template <bool WithBlock>
+  struct TypeExpr
+      : infix<AmpWrapExpr<WithBlock>, ast::BinaryExpr,
               levels(right(as<ast::Operator::prepend>(lit<"|"> + NLs)),
-                     right(as<ast::Operator::type_op>(lit<"::"> + NLs)),
-                     right(as<ast::Operator::when_op>(ref<WHEN> + NLs)))> {};
+                     right(as<ast::Operator::type_op>(lit<"::"> + NLs)))> {};
+  // The type variables of a specification: `when a: term, b: var`.
+  struct WhenKeywords
+      : rule<create<ast::ListExpr>(
+            some(append<&ast::ListExpr::keywords>(ref<NoDoKeywordOptionRule>),
+                 Comma))> {};
+  template <bool WithBlock>
+  struct WhenExpr
+      : rule<ref<TypeExpr<WithBlock>> +
+             option(nest<ast::BinaryExpr, &ast::BinaryExpr::left>(
+                 assign<&ast::BinaryExpr::op>(
+                     as<ast::Operator::when_op>(ref<WHEN> + NLs)) +
+                 assign<&ast::BinaryExpr::right>(
+                     ref<WhenKeywords> | ref<WhenExpr<WithBlock>>)))> {};
 
-  struct NoDoExpression
-      : infix<InfixLow1, ast::BinaryExpr,
+  template <bool WithBlock>
+  struct Expr
+      : infix<WhenExpr<WithBlock>, ast::BinaryExpr,
               left(as<ast::Operator::larrow>(lit<"<-"> + NLs) |
                    as<ast::Operator::default_value>(lit<"\\\\"> + NLs))> {};
-
-  struct Expression
-      : rule<ref<NoDoExpression> +
-             option(nest<ast::BlockCallExpr, &ast::BlockCallExpr::callee>(
-                 assign<&ast::BlockCallExpr::block>(ref<DoBlock>)))> {};
   using entry = Block;
   using ignored = SPACES;
   using hidden = COMMENT;

@@ -14,12 +14,15 @@ inline constexpr auto unquote_string = [](std::string_view t) {
 };
 
 struct Squirrel : cursiv::GrammarSpec {
-  struct WS : terminal<some(cr<R"( \t\r)">)> {};
+  struct WS : terminal<some(cr<R"( \t\r\n)">)> {};
   struct SL_COMMENT : terminal<(lit<"//"> | lit<"#">)+many(cr<R"(^\n)">)> {};
   struct ML_COMMENT : terminal<through(lit<"/*">, lit<"*/">)> {};
-  // Significant: statements end at a NL the way they end at `;` (see
-  // `StatementSep`), so it is never dropped as trivia.
-  struct NL : terminal<some(lit<"\n">)> {};
+  // No line ends between the two tokens. A line break inside a block comment
+  // does not end the line.
+  static constexpr auto SameLine =
+      gap::is(many(cr<R"( \t\r)"> |
+                   (lit<"/*"> + many(cr<"^*"> | (some(lit<"*">) + cr<"^*/">)) +
+                    some(lit<"*">) + lit<"/">)));
 
   // Expect(TK_IDENTIFIER) explicitly accepts constructor in the native
   // compiler. Every other keyword remains reserved in all name contexts.
@@ -66,7 +69,7 @@ struct Squirrel : cursiv::GrammarSpec {
   struct BOOLK : terminal<as<bool>(kw<"true"> | kw<"false">)> {};
 
   static constexpr auto MulOp = lit<"*"> | lit<"/"> | lit<"%">;
-  static constexpr auto AddOp = lit<"+"> | lit<"-">;
+  static constexpr auto AddOp = lit<"+", !lit<"+">> | lit<"-", !lit<"-">>;
   static constexpr auto ShiftOp = lit<"<<"> | lit<">>>"> | lit<">>">;
   static constexpr auto RelOp =
       lit<"<="> | lit<">="> | lit<"<"> | lit<">"> | kw<"instanceof"> | kw<"in">;
@@ -78,17 +81,25 @@ struct Squirrel : cursiv::GrammarSpec {
   static constexpr auto UnaryAction =
       kw<"typeof"> | kw<"clone"> | kw<"delete"> | kw<"resume">;
 
+  // Where a statement may end without a `;`.
+  static constexpr auto LineEnd = (!SameLine) | &lit<"}"> | eof;
+  // The statement ends here, with or without a `;`.
+  static constexpr auto StatementEnd = LineEnd | &lit<";">;
+  // A line only ends a statement that the next line cannot continue.
   static constexpr auto StatementSep =
-      some(lit<";"> | ref<NL>) | &lit<"}"> | eof;
-  static constexpr auto LeadingSeps = many(lit<";"> | ref<NL>);
+      implied(lit<";">, LineEnd) + many(lit<";">);
+  static constexpr auto LeadingSeps = many(lit<";">);
 
   // Forward declarations: the expression and statement grammars are
   // mutually recursive.
   struct Expression;
   struct AssignExpr;
-  struct Statement;
+  struct ClosedStatement;
+  struct ClosedBody;
+  struct OpenStatement;
   struct StatementOrEmpty;
   struct ClassMember;
+  template <class Last>
   struct FunctionDecl;
   struct ConstructorDecl;
   struct BlockStmt;
@@ -135,96 +146,86 @@ struct Squirrel : cursiv::GrammarSpec {
   struct ArrayExpr : rule<lit<"["> +
                           many(append<&ast::ArrayExpr::items>(ref<AssignExpr>) +
                                option(lit<",">)) +
-                          many(ref<NL>) + lit<"]">> {};
+                          lit<"]">> {};
 
-  struct BracketKey
-      : rule<lit<"["> + ref<Expression> + many(ref<NL>) + lit<"]">> {};
+  struct BracketKey : rule<lit<"["> + ref<Expression> + lit<"]">> {};
 
   struct KeyValue
       : rule<assign<&ast::KeyValue::key>(ref<IDENT> | ref<BracketKey>) +
-             many(ref<NL>) + lit<"="> +
-             assign<&ast::KeyValue::value>(ref<AssignExpr>)> {};
+             lit<"="> + assign<&ast::KeyValue::value>(ref<AssignExpr>)> {};
 
   struct JsonKeyValue
       : rule<create<ast::KeyValue>(
-            assign<&ast::KeyValue::key>(ref<StringExpr>) + many(ref<NL>) +
-            lit<":"> + assign<&ast::KeyValue::value>(ref<AssignExpr>))> {};
+            assign<&ast::KeyValue::key>(ref<StringExpr>) + lit<":"> +
+            assign<&ast::KeyValue::value>(ref<AssignExpr>))> {};
 
-  struct TableExpr : rule<lit<"{"> + many(ref<NL>) +
+  struct TableExpr : rule<lit<"{"> +
                           many(append<&ast::TableExpr::items>(
                                    ref<KeyValue> | ref<JsonKeyValue> |
-                                   ref<FunctionDecl> | ref<ConstructorDecl>) +
-                               option(lit<",">) + many(ref<NL>)) +
+                                   ref<FunctionDecl<StatementOrEmpty>> |
+                                   ref<ConstructorDecl>) +
+                               option(lit<",">)) +
                           lit<"}">> {};
 
   // Preserve default expressions; the validator checks their ordering and
   // their incompatibility with varargs, as the native compiler does.
-  struct Param : rule<many(ref<NL>) + assign<&ast::Param::name>(ref<IDENT>) +
-                      many(ref<NL>) +
+  struct Param : rule<assign<&ast::Param::name>(ref<IDENT>) +
                       option(lit<"="> + assign<&ast::Param::defaultValue>(
-                                            ref<AssignExpr>)) +
-                      many(ref<NL>)> {};
+                                            ref<AssignExpr>))> {};
 
   struct FunctionExpr
-      : rule<kw<"function"> + many(ref<NL>) +
+      : rule<kw<"function"> +
              option(lit<"["> +
                     assign<&ast::FunctionExpr::environment>(ref<AssignExpr>) +
-                    many(ref<NL>) + lit<"]">) +
-             many(ref<NL>) + lit<"("> +
+                    lit<"]">) +
+             lit<"("> +
              option(
                  (some(append<&ast::FunctionExpr::params>(ref<Param>),
                        lit<",">) +
                   option(lit<","> + option(flag<&ast::FunctionExpr::variadic>(
                                         lit<"...">))))  //
                  | flag<&ast::FunctionExpr::variadic>(lit<"...">)) +
-             many(ref<NL>) + lit<")"> + many(ref<NL>) +
+             lit<")"> +
              assign<&ast::FunctionExpr::body>(ref<StatementOrEmpty>)> {};
 
   struct LambdaExpr
-      : rule<lit<"@"> + many(ref<NL>) +
+      : rule<lit<"@"> +
              option(lit<"["> +
                     assign<&ast::LambdaExpr::environment>(ref<AssignExpr>) +
-                    many(ref<NL>) + lit<"]">) +
-             many(ref<NL>) + lit<"("> +
+                    lit<"]">) +
+             lit<"("> +
              option((some(append<&ast::LambdaExpr::params>(ref<Param>),
                           lit<",">) +
                      option(lit<","> + option(flag<&ast::LambdaExpr::variadic>(
                                            lit<"...">))))  //
                     | flag<&ast::LambdaExpr::variadic>(lit<"...">)) +
-             many(ref<NL>) + lit<")"> +
-             assign<&ast::LambdaExpr::body>(ref<AssignExpr>)> {};
+             lit<")"> + assign<&ast::LambdaExpr::body>(ref<AssignExpr>)> {};
 
   template <auto Args, auto Initializers>
   static constexpr auto call_tail =
       lit<"("> +
       option(append<Args>(ref<AssignExpr>) +
-             many(many(ref<NL>) + option(lit<",">) +
-                  append<Args>(ref<AssignExpr>))) +
-      many(ref<NL>) + lit<")"> +
-      option(commit(many(ref<NL>) + lit<"{">,
-                    many(ref<NL>) +
-                        many(append<Initializers>(ref<KeyValue>) +
-                             option(lit<",">) + many(ref<NL>)) +
-                        lit<"}">));
+             many(option(lit<",">) + append<Args>(ref<AssignExpr>))) +
+      lit<")"> +
+      option(commit(lit<"{">, many(append<Initializers>(ref<KeyValue>) +
+                                   option(lit<",">)) +
+                                  lit<"}">));
 
-  struct RawCallExpr : rule<kw<"rawcall"> + many(ref<NL>) +
-                            call_tail<&ast::RawCallExpr::args,
-                                      &ast::RawCallExpr::initializers>> {};
+  struct RawCallExpr
+      : rule<kw<"rawcall"> + call_tail<&ast::RawCallExpr::args,
+                                       &ast::RawCallExpr::initializers>> {};
   struct SourceConstant : rule<assign<&ast::SourceConstant::name>(
                               kw<"__LINE__"> | kw<"__FILE__">)> {};
   struct ParenExpr
       : rule<lit<"("> + assign<&ast::ParenExpr::inner>(ref<Expression>) +
-             many(ref<NL>) + lit<")">> {};
+             lit<")">> {};
 
   template <auto Base, auto Members>
   static constexpr auto class_body =
-      option(kw<"extends"> + assign<Base>(ref<AssignExpr>)) + many(ref<NL>) +
-      lit<"{"> + many(ref<NL>) +
-      many(append<Members>(ref<ClassMember>) + option(lit<";">) +
-           many(ref<NL>)) +
-      lit<"}">;
+      option(kw<"extends"> + assign<Base>(ref<AssignExpr>)) + lit<"{"> +
+      many(append<Members>(ref<ClassMember>) + option(lit<";">)) + lit<"}">;
   struct ClassExpr
-      : rule<kw<"class"> + many(ref<NL>) +
+      : rule<kw<"class"> +
              class_body<&ast::ClassExpr::base, &ast::ClassExpr::members>> {};
 
   struct PrimaryExpr : rule<ref<LiteralExpr>                     //
@@ -240,37 +241,38 @@ struct Squirrel : cursiv::GrammarSpec {
                             | ref<RawCallExpr>                   //
                             | ref<IdentExpr>> {};
 
-  struct PostfixExpr
-      : rule<ref<PrimaryExpr> +
-             many(nest<ast::MemberExpr, &ast::MemberExpr::object>(
-                      many(ref<NL>) + lit<"."> + many(ref<NL>) +
-                      assign<&ast::MemberExpr::field>(ref<IDENT> |
-                                                      kw<"constructor">))  //
-                  | nest<ast::CallExpr, &ast::CallExpr::callee>(
-                        many(ref<NL>) +
-                        call_tail<&ast::CallExpr::args,
-                                  &ast::CallExpr::initializers>)  //
-                  | nest<ast::IndexExpr, &ast::IndexExpr::object>(
-                        lit<"["> +
-                        assign<&ast::IndexExpr::index>(ref<AssignExpr>) +
-                        many(ref<NL>) + lit<"]">)  //
-                  |
-                  nest<ast::PostfixOpExpr, &ast::PostfixOpExpr::operand>(
-                      assign<&ast::PostfixOpExpr::op>(lit<"++"> | lit<"--">))) +
-             // Native '[' dereference never starts on a new physical line;
-             // it is an error, rather than a second array expression.
-             !(some(ref<NL>) + lit<"[">)> {};
+  static constexpr auto Access =
+      nest<ast::MemberExpr, &ast::MemberExpr::object>(
+          lit<"."> +
+          assign<&ast::MemberExpr::field>(ref<IDENT> | kw<"constructor">)) |
+      nest<ast::CallExpr, &ast::CallExpr::callee>(
+          call_tail<&ast::CallExpr::args, &ast::CallExpr::initializers>) |
+      nest<ast::IndexExpr, &ast::IndexExpr::object>(
+          SameLine + lit<"["> +
+          assign<&ast::IndexExpr::index>(ref<AssignExpr>) + lit<"]">);
+  static constexpr auto IncDec = lit<"++"> | lit<"--">;
+  // The expression ends here: no `(`, `[` or `.` follows, even on the next
+  // line, and no `++` or `--` on the same line.
+  static constexpr auto NoAccess =
+      (!(cr<"([."> | IncDec)) | (&IncDec + !SameLine);
+  // Nothing follows `++` or `--`.
+  static constexpr auto AccessEnd =
+      nest<ast::PostfixOpExpr, &ast::PostfixOpExpr::operand>(
+          SameLine + assign<&ast::PostfixOpExpr::op>(IncDec)) |
+      NoAccess;
+  struct PostfixExpr : rule<ref<PrimaryExpr> + many(Access) + AccessEnd> {};
 
   struct UnaryExpr;
+  // In `-a++.b`, the `.b` applies to `-a++`.
   struct UnaryExpr
-      : rule<many(ref<NL>) +
-             (create<ast::PrefixExpr>(
-                  assign<&ast::PrefixExpr::op>(UnaryOp | UnaryAction) +
-                  assign<&ast::PrefixExpr::operand>(ref<UnaryExpr>))  //
-              | create<ast::PrefixExpr>(
-                    assign<&ast::PrefixExpr::op>(lit<"++"> | lit<"--">) +
-                    assign<&ast::PrefixExpr::operand>(ref<PostfixExpr>))  //
-              | ref<PostfixExpr>)> {};
+      : rule<((create<ast::PrefixExpr>(
+                   assign<&ast::PrefixExpr::op>(UnaryOp | UnaryAction) +
+                   assign<&ast::PrefixExpr::operand>(ref<UnaryExpr>))  //
+               | create<ast::PrefixExpr>(
+                     assign<&ast::PrefixExpr::op>(IncDec) +
+                     assign<&ast::PrefixExpr::operand>(ref<PostfixExpr>))) +
+              ((some(Access) + AccessEnd) | NoAccess)) |
+             ref<PostfixExpr>> {};
 
   struct Ladder : infix<UnaryExpr, ast::BinaryExpr,
                         levels(left(MulOp),       //
@@ -301,16 +303,17 @@ struct Squirrel : cursiv::GrammarSpec {
 
   // ---- statements ----
 
-  struct StatementOrEmpty
-      : rule<ref<Statement> | create<ast::EmptyStmt>(lit<";">)> {};
+  // A closed statement needs no separator: a block, a declaration or a control
+  // statement that ends with a `}` or a `;`. `Last` is the statement that
+  // another one ends with.
+  struct ClosedBody
+      : rule<ref<ClosedStatement> | create<ast::EmptyStmt>(lit<";">)> {};
+  struct StatementOrEmpty : rule<ref<ClosedBody> | ref<OpenStatement>> {};
 
-  // A closing block/class/enum brace terminates these statements natively.
-  // Other statement endings retain the required semicolon/newline.
   template <auto Body>
   static constexpr auto statement_item =
-      (append<Body>(ref<BlockStmt> | ref<ClassDecl> | ref<EnumDecl>) +
-       LeadingSeps) |
-      (append<Body>(ref<Statement>) + StatementSep);
+      (append<Body>(ref<ClosedStatement>) + LeadingSeps) |
+      (append<Body>(ref<OpenStatement>) + StatementSep);
 
   struct BlockStmt
       : rule<lit<"{"> + LeadingSeps +
@@ -320,20 +323,18 @@ struct Squirrel : cursiv::GrammarSpec {
 
   struct ConstDecl
       : rule<kw<"const"> + assign<&ast::ConstDecl::name>(ref<IDENT>) +
-             lit<"="> + assign<&ast::ConstDecl::value>(ref<ConstLiteral>)> {};
+             lit<"="> + assign<&ast::ConstDecl::value>(ref<ConstLiteral>) +
+             StatementEnd> {};
 
-  struct EnumItem
-      : rule<assign<&ast::EnumItem::name>(ref<IDENT>) + many(ref<NL>) +
-             option(lit<"="> + many(ref<NL>) +
-                    assign<&ast::EnumItem::value>(ref<ConstLiteral>) +
-                    many(ref<NL>))> {};
+  struct EnumItem : rule<assign<&ast::EnumItem::name>(ref<IDENT>) +
+                         option(lit<"="> + assign<&ast::EnumItem::value>(
+                                               ref<ConstLiteral>))> {};
 
-  struct EnumDecl : rule<kw<"enum"> + many(ref<NL>) +
-                         assign<&ast::EnumDecl::name>(ref<IDENT>) +
-                         many(ref<NL>) + lit<"{"> + many(ref<NL>) +
-                         many(append<&ast::EnumDecl::items>(ref<EnumItem>) +
-                              option(lit<",">) + many(ref<NL>)) +
-                         lit<"}">> {};
+  struct EnumDecl
+      : rule<kw<"enum"> + assign<&ast::EnumDecl::name>(ref<IDENT>) + lit<"{"> +
+             many(append<&ast::EnumDecl::items>(ref<EnumItem>) +
+                  option(lit<",">)) +
+             lit<"}">> {};
 
   struct VarItem
       : rule<assign<&ast::VarItem::name>(ref<IDENT>) +
@@ -344,102 +345,111 @@ struct Squirrel : cursiv::GrammarSpec {
       : rule<create<ast::LocalVarDecl> +
              some(append<&ast::LocalVarDecl::vars>(ref<VarItem>), lit<",">)> {};
 
-  struct LocalDeclaration
-      : rule<kw<"local"> + (ref<VarDeclarationList>  //
-                            | create<ast::LocalFunctionDecl>(
-                                  assign<&ast::LocalFunctionDecl::func>(
-                                      ref<FunctionDecl>)))> {};
+  template <class Last>
+  struct LocalFunction
+      : rule<kw<"local"> +
+             assign<&ast::LocalFunctionDecl::func>(ref<FunctionDecl<Last>>)> {};
+  struct LocalDeclaration : rule<kw<"local"> + ref<VarDeclarationList>> {};
 
+  template <class Last>
   struct FunctionDecl
-      : rule<kw<"function"> + many(ref<NL>) +
-             append<&ast::FunctionDecl::path>(ref<IDENT>) +
-             many(many(ref<NL>) + lit<"::"> + many(ref<NL>) +
-                  append<&ast::FunctionDecl::path>(ref<IDENT> |
-                                                   kw<"constructor">)) +
-             many(ref<NL>) +
+      : rule<kw<"function"> + append<&ast::FunctionDecl::path>(ref<IDENT>) +
+             many(lit<"::"> + append<&ast::FunctionDecl::path>(
+                                  ref<IDENT> | kw<"constructor">)) +
              option(lit<"["> +
                     assign<&ast::FunctionDecl::environment>(ref<AssignExpr>) +
-                    many(ref<NL>) + lit<"]">) +
-             many(ref<NL>) + lit<"("> +
+                    lit<"]">) +
+             lit<"("> +
              option(
                  (some(append<&ast::FunctionDecl::params>(ref<Param>),
                        lit<",">) +
                   option(lit<","> + option(flag<&ast::FunctionDecl::variadic>(
                                         lit<"...">))))  //
                  | flag<&ast::FunctionDecl::variadic>(lit<"...">)) +
-             many(ref<NL>) + lit<")"> + many(ref<NL>) +
-             assign<&ast::FunctionDecl::body>(ref<StatementOrEmpty>)> {};
+             lit<")"> + assign<&ast::FunctionDecl::body>(ref<Last>)> {};
 
   struct ConstructorDecl
-      : rule<kw<"constructor"> + many(ref<NL>) +
+      : rule<kw<"constructor"> +
              option(
                  lit<"["> +
                  assign<&ast::ConstructorDecl::environment>(ref<AssignExpr>) +
-                 many(ref<NL>) + lit<"]">) +
-             many(ref<NL>) + lit<"("> +
+                 lit<"]">) +
+             lit<"("> +
              option((some(append<&ast::ConstructorDecl::params>(ref<Param>),
                           lit<",">) +
                      option(lit<","> +
                             option(flag<&ast::ConstructorDecl::variadic>(
                                 lit<"...">))))  //
                     | flag<&ast::ConstructorDecl::variadic>(lit<"...">)) +
-             many(ref<NL>) + lit<")"> + many(ref<NL>) +
+             lit<")"> +
              assign<&ast::ConstructorDecl::body>(ref<StatementOrEmpty>)> {};
 
   struct ClassMember
-      : rule<option(lit<"</"> + many(ref<NL>) +
+      : rule<option(lit<"</"> +
                     many(!kw<"constructor"> +
                          append<&ast::ClassMember::attrs>(ref<KeyValue>) +
-                         option(lit<",">) + many(ref<NL>)) +
-                    lit<"/>"> + many(ref<NL>)) +
-             option(flag<&ast::ClassMember::isStatic>(kw<"static"> +
-                                                      many(ref<NL>))) +
-             assign<&ast::ClassMember::member>(ref<ConstructorDecl>  //
-                                               | ref<KeyValue>       //
-                                               | ref<FunctionDecl>)> {};
+                         option(lit<",">)) +
+                    lit<"/>">) +
+             option(flag<&ast::ClassMember::isStatic>(kw<"static">)) +
+             assign<&ast::ClassMember::member>(
+                 ref<ConstructorDecl>  //
+                 | ref<KeyValue>       //
+                 | ref<FunctionDecl<StatementOrEmpty>>)> {};
 
   struct ClassDecl
-      : rule<kw<"class"> + many(ref<NL>) +
-             assign<&ast::ClassDecl::target>(ref<PostfixExpr>) + many(ref<NL>) +
+      : rule<kw<"class"> + assign<&ast::ClassDecl::target>(ref<PostfixExpr>) +
              class_body<&ast::ClassDecl::base, &ast::ClassDecl::members>> {};
 
+  template <class Last>
   struct ForStmt
       : rule<kw<"for"> + lit<"("> +
-             option(assign<&ast::ForStmt::init>(ref<LocalDeclaration> |
-                                                ref<ExprStmt>)) +
+             option(assign<&ast::ForStmt::init>(
+                 ref<LocalDeclaration> | ref<LocalFunction<StatementOrEmpty>> |
+                 ref<ExprStmt>)) +
              lit<";"> + option(assign<&ast::ForStmt::cond>(ref<Expression>)) +
              lit<";"> + option(assign<&ast::ForStmt::step>(ref<Expression>)) +
-             lit<")"> + many(ref<NL>) +
-             assign<&ast::ForStmt::body>(ref<StatementOrEmpty>)> {};
+             lit<")"> + assign<&ast::ForStmt::body>(ref<Last>)> {};
 
+  template <class Last>
   struct ForeachStmt
       : rule<kw<"foreach"> + lit<"("> +
              option(assign<&ast::ForeachStmt::indexName>(ref<IDENT>) +
                     lit<",">) +
              assign<&ast::ForeachStmt::valueName>(ref<IDENT>) + kw<"in"> +
              assign<&ast::ForeachStmt::collection>(ref<Expression>) + lit<")"> +
-             many(ref<NL>) +
-             assign<&ast::ForeachStmt::body>(ref<StatementOrEmpty>)> {};
+             assign<&ast::ForeachStmt::body>(ref<Last>)> {};
 
-  struct WhileStmt
-      : rule<kw<"while"> + lit<"("> +
-             assign<&ast::WhileStmt::cond>(ref<Expression>) + lit<")"> +
-             many(ref<NL>) +
-             assign<&ast::WhileStmt::body>(ref<StatementOrEmpty>)> {};
+  template <class Last>
+  struct WhileStmt : rule<kw<"while"> + lit<"("> +
+                          assign<&ast::WhileStmt::cond>(ref<Expression>) +
+                          lit<")"> + assign<&ast::WhileStmt::body>(ref<Last>)> {
+  };
 
   struct DoWhileStmt
-      : rule<kw<"do"> + many(ref<NL>) +
-             assign<&ast::DoWhileStmt::body>(ref<StatementOrEmpty>) +
-             many(ref<NL>) + kw<"while"> + lit<"("> +
+      : rule<kw<"do"> + assign<&ast::DoWhileStmt::body>(ref<StatementOrEmpty>) +
+             kw<"while"> + lit<"("> +
              assign<&ast::DoWhileStmt::cond>(ref<Expression>) + lit<")">> {};
 
+  static constexpr auto IfHead = kw<"if"> + lit<"("> +
+                                 assign<&ast::IfStmt::cond>(ref<Expression>) +
+                                 lit<")">;
+  // An open statement before `else` ends with a `;` or a line end.
+  template <class Last>
   struct IfStmt
-      : rule<kw<"if"> + lit<"("> + assign<&ast::IfStmt::cond>(ref<Expression>) +
-             lit<")"> + many(ref<NL>) +
-             assign<&ast::IfStmt::thenBranch>(ref<StatementOrEmpty>) +
-             option(commit(option(lit<";">) + many(ref<NL>) + kw<"else">,
-                           many(ref<NL>) + assign<&ast::IfStmt::elseBranch>(
-                                               ref<StatementOrEmpty>)))> {};
+      : rule<IfHead +
+             (((assign<&ast::IfStmt::thenBranch>(ref<ClosedBody>) |
+                (assign<&ast::IfStmt::thenBranch>(ref<OpenStatement>) +
+                 (!SameLine | lit<";">))) +
+               kw<"else"> + assign<&ast::IfStmt::elseBranch>(ref<Last>)) |
+              (assign<&ast::IfStmt::thenBranch>(ref<Last>) +
+               !(option(lit<";">) + kw<"else">)))> {};
+  // `if (a) b = {} else c`: nothing separates `b = {}` from `else`. Such an
+  // `if` is an open statement, whatever it ends with.
+  struct OneLineIf
+      : rule<create<ast::IfStmt>(
+            IfHead + assign<&ast::IfStmt::thenBranch>(ref<OpenStatement>) +
+            SameLine + kw<"else"> +
+            assign<&ast::IfStmt::elseBranch>(ref<StatementOrEmpty>))> {};
 
   struct SwitchCase
       : rule<kw<"case"> + assign<&ast::SwitchCase::value>(ref<Expression>) +
@@ -452,53 +462,59 @@ struct Squirrel : cursiv::GrammarSpec {
   struct SwitchStmt
       : rule<kw<"switch"> + lit<"("> +
              assign<&ast::SwitchStmt::value>(ref<Expression>) + lit<")"> +
-             many(ref<NL>) + lit<"{"> + many(ref<NL>) +
-             many(append<&ast::SwitchStmt::cases>(ref<SwitchCase>)) +
+             lit<"{"> + many(append<&ast::SwitchStmt::cases>(ref<SwitchCase>)) +
              option(assign<&ast::SwitchStmt::defaultCase>(ref<DefaultCase>)) +
              lit<"}">> {};
 
+  template <class Last>
   struct TryStmt
-      : rule<kw<"try"> + many(ref<NL>) +
-             assign<&ast::TryStmt::body>(ref<StatementOrEmpty>) +
-             many(ref<NL>) + kw<"catch"> + lit<"("> + many(ref<NL>) +
-             assign<&ast::TryStmt::catchName>(ref<IDENT>) + many(ref<NL>) +
-             lit<")"> + many(ref<NL>) +
-             assign<&ast::TryStmt::catchBody>(ref<StatementOrEmpty>)> {};
+      : rule<kw<"try"> + assign<&ast::TryStmt::body>(ref<StatementOrEmpty>) +
+             kw<"catch"> + lit<"("> +
+             assign<&ast::TryStmt::catchName>(ref<IDENT>) + lit<")"> +
+             assign<&ast::TryStmt::catchBody>(ref<Last>)> {};
 
   struct ReturnStmt
-      : rule<kw<"return"> + option(!ref<NL> + assign<&ast::ReturnStmt::value>(
-                                                  ref<Expression>))> {};
+      : rule<kw<"return"> +
+             (StatementEnd |
+              (SameLine + assign<&ast::ReturnStmt::value>(ref<Expression>)))> {
+  };
 
   struct BreakStmt : rule<create<ast::BreakStmt>(kw<"break">)> {};
   struct ContinueStmt : rule<create<ast::ContinueStmt>(kw<"continue">)> {};
 
   struct YieldStmt
-      : rule<kw<"yield"> + option(!ref<NL> + assign<&ast::YieldStmt::value>(
-                                                 ref<Expression>))> {};
+      : rule<kw<"yield"> +
+             (StatementEnd |
+              (SameLine + assign<&ast::YieldStmt::value>(ref<Expression>)))> {};
 
   struct ThrowStmt
       : rule<kw<"throw"> + assign<&ast::ThrowStmt::value>(ref<Expression>)> {};
 
-  struct Statement : rule<ref<BlockStmt>           //
-                          | ref<ConstDecl>         //
-                          | ref<EnumDecl>          //
-                          | ref<LocalDeclaration>  //
-                          | ref<FunctionDecl>      //
-                          | ref<ClassDecl>         //
-                          | ref<ForStmt>           //
-                          | ref<ForeachStmt>       //
-                          | ref<WhileStmt>         //
-                          | ref<DoWhileStmt>       //
-                          | ref<IfStmt>            //
-                          | ref<SwitchStmt>        //
-                          | ref<TryStmt>           //
-                          | ref<ReturnStmt>        //
-                          | ref<BreakStmt>         //
-                          | ref<ContinueStmt>      //
-                          | ref<YieldStmt>         //
-                          | ref<ThrowStmt>         //
-                          | (!kw<"class"> + !kw<"function"> + ref<ExprStmt>)> {
-  };
+  template <class Last>
+  struct EndingWith : rule<ref<FunctionDecl<Last>>     //
+                           | ref<LocalFunction<Last>>  //
+                           | ref<ForStmt<Last>>        //
+                           | ref<ForeachStmt<Last>>    //
+                           | ref<WhileStmt<Last>>      //
+                           | ref<IfStmt<Last>>         //
+                           | ref<TryStmt<Last>>> {};
+  struct ClosedStatement : rule<ref<BlockStmt>     //
+                                | ref<ClassDecl>   //
+                                | ref<EnumDecl>    //
+                                | ref<SwitchStmt>  //
+                                | ref<EndingWith<ClosedBody>>> {};
+  struct OpenStatement
+      : rule<ref<EndingWith<OpenStatement>>  //
+             | ref<OneLineIf>                //
+             | ref<ConstDecl>                //
+             | ref<LocalDeclaration>         //
+             | ref<DoWhileStmt>              //
+             | ref<ReturnStmt>               //
+             | ref<BreakStmt>                //
+             | ref<ContinueStmt>             //
+             | ref<YieldStmt>                //
+             | ref<ThrowStmt>                //
+             | (!(kw<"class"> | kw<"function"> | lit<"{">)+ref<ExprStmt>)> {};
 
   struct Chunk : rule<create<ast::Chunk> + LeadingSeps +
                       many(statement_item<&ast::Chunk::body>)> {};

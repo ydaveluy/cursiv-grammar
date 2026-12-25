@@ -1,7 +1,7 @@
 #pragma once
-#include <cstdio>
 #include <string>
 
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "terraform/ast.hpp"
 #include "terraform/generated/Terraform/Module.hpp"
@@ -10,21 +10,13 @@ template <class T>
 T* as(cursiv::AstNode* p) {
   return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T*>(p) : nullptr;
 }
-inline bool run() {
+inline void run() {
   auto parser = terraform::generated::Terraform::createParser();
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "audit regression: %s\n", message);
-      ok = false;
-    }
-  };
+
   namespace ast = terraform::ast;
-  auto r = parser->parse(
+  cursiv::test::expectCleanParse(
+      *parser,
       "locals { a = [for k, v in xs : v if v > 0] b = {for "
-      "k, v in xs : k => v... if v > 0} }",
-      cursiv::kNoCancel);
-  check(r.accepted && !r.cst().recovered(), "tuple and object comprehensions");
-  return ok;
+      "k, v in xs : k => v... if v > 0} }");
 }
 }  // namespace audit_regressions

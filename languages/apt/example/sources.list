@@ -1,0 +1,106 @@
+# /etc/apt/sources.list
+#
+# Package sources of a small build and web server running Debian 12
+# (bookworm). Managed by hand; keep one repository per line and explain
+# anything that is not a stock Debian archive.
+#
+# Line format:
+#   deb|deb-src [ option=value ... ] uri suite [component ...]
+#
+# After editing this file run:
+#   apt-get update
+#   apt-get --simulate dist-upgrade
+#
+# Release notes: https://www.debian.org/releases/bookworm/releasenotes
+
+# ---------------------------------------------------------------------------
+# Main archive
+# ---------------------------------------------------------------------------
+# non-free-firmware is new in bookworm: firmware moved out of non-free, so
+# machines that need a network or storage blob must list it explicitly.
+deb http://deb.debian.org/debian/ bookworm main non-free-firmware contrib
+deb-src http://deb.debian.org/debian/ bookworm main non-free-firmware contrib
+
+# ---------------------------------------------------------------------------
+# Security updates
+# ---------------------------------------------------------------------------
+# The security archive is separate from the mirrors. Do not point this at a
+# local mirror unless it is refreshed at least every few hours.
+deb http://security.debian.org/debian-security bookworm-security main non-free-firmware contrib
+deb-src http://security.debian.org/debian-security bookworm-security main non-free-firmware contrib
+
+# ---------------------------------------------------------------------------
+# Stable updates (point-release candidates, time zone data, virus signatures)
+# ---------------------------------------------------------------------------
+deb http://deb.debian.org/debian/ bookworm-updates main non-free-firmware contrib
+deb-src http://deb.debian.org/debian/ bookworm-updates main non-free-firmware contrib
+
+# Proposed updates: only for testing a fix before the next point release.
+# deb http://deb.debian.org/debian/ bookworm-proposed-updates main contrib
+
+# ---------------------------------------------------------------------------
+# Backports
+# ---------------------------------------------------------------------------
+# Packages from here are not installed unless asked for:
+#   apt-get install -t bookworm-backports <package>
+# Used on this host for a newer kernel, git and cmake.
+deb http://deb.debian.org/debian/ bookworm-backports main contrib non-free non-free-firmware
+# deb-src http://deb.debian.org/debian/ bookworm-backports main contrib
+
+# ---------------------------------------------------------------------------
+# Site mirror, reached over TLS. Tried after the public archive for the large
+# rebuilds done at night.
+# ---------------------------------------------------------------------------
+deb [ arch=amd64,arm64 ] https://mirror.example.org/debian/ bookworm main contrib
+deb [ arch=amd64 check-valid-until=no ] https://snapshot.debian.org/archive/debian/20240101T000000Z/ bookworm main
+
+# An on-disk repository holding the packages built on this machine. It is
+# unsigned, hence trusted=yes; never copy that option to a network source.
+deb [ trusted=yes ] file:///srv/repo/local ./
+# deb-src [ trusted=yes ] file:///srv/repo/local ./
+
+# ---------------------------------------------------------------------------
+# Third-party repositories
+# ---------------------------------------------------------------------------
+# Every entry names its own key with signed-by so that one vendor's key cannot
+# vouch for packages of another. Keys live in /etc/apt/keyrings.
+
+# Container engine
+deb [ arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg ] https://download.docker.com/linux/debian bookworm stable
+
+# PostgreSQL, for the version the application was validated against
+deb [ signed-by=/usr/share/keyrings/postgresql.asc ] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main
+deb-src [ signed-by=/usr/share/keyrings/postgresql.asc ] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main
+
+# Web server, mainline branch
+deb [ arch=amd64,arm64 signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg ] http://nginx.org/packages/mainline/debian bookworm nginx
+
+# Compiler toolchain
+deb [ signed-by=/etc/apt/keyrings/llvm.asc ] http://apt.llvm.org/bookworm/ llvm-toolchain-bookworm-18 main
+deb-src [ signed-by=/etc/apt/keyrings/llvm.asc ] http://apt.llvm.org/bookworm/ llvm-toolchain-bookworm-18 main
+
+# JavaScript runtime, long term support line
+deb [ signed-by=/etc/apt/keyrings/nodesource.gpg ] https://deb.nodesource.com/node_20.x nodistro main
+
+# Monitoring
+deb [ signed-by=/etc/apt/keyrings/grafana.gpg ] https://apt.grafana.com stable main	# agent only
+
+# ---------------------------------------------------------------------------
+# Disabled or historical entries
+# ---------------------------------------------------------------------------
+# The installation medium, kept for offline reinstalls.
+# deb cdrom:[Debian GNU/Linux 12.0.0 _Bookworm_ - Official amd64 NETINST]/ bookworm main non-free-firmware
+deb cdrom:["Debian GNU/Linux 12.4.0 amd64 DVD-1"]/ bookworm main contrib
+
+# Old release, left here while the last legacy service is migrated. Remove
+# once /srv/legacy is gone.
+# deb http://archive.debian.org/debian buster main
+# deb http://archive.debian.org/debian-security buster/updates main
+
+# Testing, pinned to priority 100 in /etc/apt/preferences.d/testing
+deb [ arch=amd64 ] http://deb.debian.org/debian/ testing main
+deb-src http://deb.debian.org/debian/ testing main
+
+# Debug symbols, needed to read the core files of the build workers
+deb http://deb.debian.org/debian-debug/ bookworm-debug main contrib
+deb http://deb.debian.org/debian-debug/ bookworm-proposed-updates-debug main

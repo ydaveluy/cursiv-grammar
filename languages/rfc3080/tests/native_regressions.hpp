@@ -1,4 +1,7 @@
-static int native_regressions() {
+
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
+static void native_regressions() {
   const auto language =
       cursiv::createLanguage<rfc3080::Rfc3080CoreServices,
                              rfc3080::Rfc3080SharedCoreServices,
@@ -8,9 +11,8 @@ static int native_regressions() {
   source.append("x\0y", 3);
   source += "END\r\n";
   const auto parsed =
-      language.language.parser->parse(source, cursiv::kNoCancel);
-  CHECK(parsed.accepted && !parsed.cst().recovered() &&
-        parsed.diagnostics.empty());
+      cursiv::test::expectCleanParse(*language.language.parser, source);
+
   const auto* frame = parsed.valueAs<rfc3080::ast::Frame>();
   CHECK(frame && frame->channel == "0002147483647" &&
         frame->seqno == "0004294967295");
@@ -34,10 +36,8 @@ static int native_regressions() {
         Invalid{"ANS 0 0 . 0 0\r\nEND\r\n", "beep.ansno.missing"},
         Invalid{"MSG 0 0 . 0 0 7\r\nEND\r\n", "beep.ansno.unexpected"},
         Invalid{"MSG 0 0 . 0 2\r\nxEND\r\n", "beep.payload.size"}}) {
-    const auto result =
-        language.language.parser->parse(invalid.source, cursiv::kNoCancel);
-    CHECK(result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty());
+    cursiv::test::expectCleanParse(*language.language.parser, invalid.source,
+                                   invalid.source);
     const auto validation =
         cursiv::test::validationHelper(language.language, invalid.source);
     bool found = false;
@@ -46,5 +46,4 @@ static int native_regressions() {
                diagnostic.code->string() == invalid.code;
     CHECK(found);
   }
-  return cursiv::test::report("rfc3080_native_regressions");
 }

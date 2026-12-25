@@ -1,16 +1,16 @@
 #pragma once
 
-#include <cstdio>
 #include <string_view>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/workspace/Document.hpp"
 #include "mdx/ast.hpp"
 
 namespace mdx_query_axes {
-inline bool run(const auto& services) {
+inline void run(const auto& services) {
   struct Case {
     const char* id;
     const char* source;
@@ -45,76 +45,47 @@ inline bool run(const auto& services) {
       {"gap-known", "SELECT {} ON ROWS FROM Sales", false},
       {"range-known", "SELECT {} ON AXIS(128) FROM Sales", false},
       {"invalid-alias", "SELECT {} ON UNKNOWN FROM Sales", false},
+      {"word-alias", "SELECT {} ON DIMENSION FROM Sales", false},
+      {"names-and-expressions",
+       "SELECT {} ON 0 /* first */, {} ON Pages.Next, {} ON AXIS(2), "
+       "{} ON AXIS(Last) FROM Sales",
+       true},
   };
   for (const auto& test : cases) {
     const auto v = cursiv::test::validationHelper(services, test.source);
     const auto& r = v.document->parseResult;
     const bool clean =
         r.accepted && !r.cst().recovered() && v.diagnostics.empty();
-    if (clean != test.valid) {
-      std::fprintf(stderr,
-                   "mdx query axes: %s expected=%d accepted=%d recovered=%d "
-                   "diagnostics=%zu source=%s\n",
-                   test.id, test.valid, r.accepted, r.cst().recovered(),
-                   v.diagnostics.size(), test.source);
-      for (const auto& d : v.diagnostics)
-        std::fprintf(stderr, "  %s\n", d.message.c_str());
-      return false;
-    }
+    CHECK(clean == test.valid);
     if (!clean) continue;
     const auto* root = r.template valueAs<mdx::ast::SelectStatement>();
-    if (!root || root->parent != v.document.get() || root->axes.empty()) {
-      std::fprintf(stderr, "mdx query axes: %s root/Document/axes lost\n",
-                   test.id);
-      return false;
-    }
+    REQUIRE(root);
+    CHECK(root->parent == v.document.get());
+    REQUIRE(!root->axes.empty());
     bool owned = true;
     std::unordered_set<const cursiv::AstNode*> seen;
-    const auto describe = [&](const char* role, const cursiv::AstNode& node) {
-      const auto type = services.astReflection->getTypeMetaData(node.type).name;
-      std::fprintf(stderr, "mdx query axes: %s %s type=%.*s cst=%u", test.id,
-                   role, int(type.size()), type.data(),
-                   unsigned(node.cstNodeId));
-      if (node.cstNodeId < r.cst().size()) {
-        const auto& cst = r.cst()[node.cstNodeId];
-        std::fprintf(stderr, " bytes=%u..%u", cst.begin, cst.end);
-      }
-      std::fputc('\n', stderr);
-    };
-    const auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+
+    const auto walk = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         owned = false;
-        describe("duplicate", node);
+
         return;
       }
       services.astReflection->visitProperties(
-          node, [&](std::string_view member, std::uint32_t index,
-                    cursiv::AstNode& child) {
+          node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
             const bool parent = child.parent == &node;
             const bool contained =
                 node.cstNodeId < r.cst().size() &&
                 child.cstNodeId < r.cst().size() &&
                 r.cst().contains(node.cstNodeId, child.cstNodeId);
-            if (!parent || !contained) {
-              std::fprintf(stderr,
-                           "mdx query axes: %s member=%.*s index=%u parent=%d "
-                           "contained=%d\n",
-                           test.id, int(member.size()), member.data(), index,
-                           parent, contained);
-              describe("owner", node);
-              describe("child", child);
-            }
+
             owned &= parent && contained;
             self(self, child);
           });
     };
     walk(walk, *root);
-    if (!owned || seen.size() != r.nodes().size()) {
-      std::fprintf(stderr,
-                   "mdx query axes: %s ownership=%d seen=%zu arena=%zu\n",
-                   test.id, owned, seen.size(), r.nodes().size());
-      return false;
-    }
+    REQUIRE(owned);
+    REQUIRE(seen.size() == r.nodes().size());
     const auto* axis = root->axes[0];
     if (std::string_view(test.id) == "properties-having") {
       const auto* ordinal =
@@ -126,33 +97,40 @@ inline bool run(const auto& services) {
       const auto* right =
           ordinal ? cursiv::ast_cast<mdx::ast::NumberLiteral>(ordinal->right)
                   : nullptr;
-      if (!axis->nonEmpty || !axis->axisFunction || !axis->axisName.empty() ||
-          axis->dimProps.size() != 1 || axis->dimProps[0]->parts.size() != 1 ||
-          axis->dimProps[0]->parts[0] != "Name" || !ordinal ||
-          ordinal->op != mdx::ast::BinaryOp::subtract || !left ||
-          left->value != 1 || !right || right->value != 1 || !having ||
-          having->op != mdx::ast::BinaryOp::gt) {
-        std::fprintf(stderr,
-                     "mdx query axes: %s HAVING/properties/ordinal-expression "
-                     "AST lost\n",
-                     test.id);
-        return false;
-      }
+      REQUIRE(axis->nonEmpty);
+      REQUIRE(axis->axisFunction);
+      CHECK(axis->axisName.empty());
+      REQUIRE(axis->dimProps.size() == 1);
+      REQUIRE(axis->dimProps[0]->parts.size() == 1);
+      CHECK(axis->dimProps[0]->parts[0] == "Name");
+      REQUIRE(ordinal);
+      CHECK(ordinal->op == mdx::ast::BinaryOp::subtract);
+      REQUIRE(left);
+      CHECK(left->value == 1);
+      REQUIRE(right);
+      CHECK(right->value == 1);
+      REQUIRE(having);
+      CHECK(having->op == mdx::ast::BinaryOp::gt);
+    }
+    if (std::string_view(test.id) == "names-and-expressions") {
+      REQUIRE(root->axes.size() == 4);
+      CHECK(root->axes[0]->axisName == "0" && !root->axes[0]->axisExpression);
+      CHECK(root->axes[1]->axisName.empty() &&
+            cursiv::ast_cast<mdx::ast::MemberAccess>(
+                root->axes[1]->axisExpression));
+      CHECK(root->axes[2]->axisName == "2" && !root->axes[2]->axisExpression);
+      CHECK(root->axes[3]->axisName.empty() &&
+            cursiv::ast_cast<mdx::ast::Identifier>(
+                root->axes[3]->axisExpression));
     }
     if (std::string_view(test.id) == "literal-api" ||
         std::string_view(test.id) == "alias-api") {
       const bool wrapper = std::string_view(test.id) == "literal-api";
-      if (axis->axisExpression || axis->having ||
-          axis->axisFunction != wrapper ||
-          axis->axisName != (wrapper ? "0" : "COLUMNS")) {
-        std::fprintf(
-            stderr,
-            "mdx query axes: %s legacy axisName/axisFunction API lost\n",
-            test.id);
-        return false;
-      }
+      REQUIRE(!axis->axisExpression);
+      REQUIRE(!axis->having);
+      CHECK(axis->axisFunction == wrapper);
+      CHECK(axis->axisName == (wrapper ? "0" : "COLUMNS"));
     }
   }
-  return true;
 }
 }  // namespace mdx_query_axes

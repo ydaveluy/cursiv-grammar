@@ -4,8 +4,7 @@
 cursiv_generate_language(ID graphstreamdgs
     GRAMMAR    graphstreamdgs/GraphstreamDgsGrammar.hpp
     NAMESPACE  graphstreamdgs::GraphstreamDgs
-    EXTENSIONS .dgs
-    OUT        graphstreamdgs/generated)
+    EXTENSIONS .dgs)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

@@ -4,8 +4,7 @@
 cursiv_generate_language(ID amazonstateslanguageintrinsicfunctions
     GRAMMAR    amazonstateslanguageintrinsicfunctions/AmazonStatesLanguageIntrinsicFunctionsGrammar.hpp
     NAMESPACE  amazonstateslanguageintrinsicfunctions::AmazonStatesLanguageIntrinsicFunctions
-    EXTENSIONS .asl-intrinsic
-    OUT        amazonstateslanguageintrinsicfunctions/generated)
+    EXTENSIONS .asl-intrinsic)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

@@ -1,0 +1,109 @@
+-- City atlas: one country table, one city table, the views and the queries
+-- behind a small map application.
+
+ALTER TABLE OldCities RENAME TO Cities;
+ALTER TABLE OldCountries RENAME TO Countries;
+
+DESCRIBE Cities;
+DESCRIBE Countries;
+SHOW TABLES;
+
+/* Reference data.
+   Populations are rounded to the nearest thousand. */
+INSERT INTO Countries (Id, Name, Continent, Currency) VALUES (1, 'France', 'Europe', 'EUR');
+INSERT INTO Countries (Id, Name, Continent, Currency) VALUES (2, 'Japan', 'Asia', 'JPY');
+INSERT INTO Countries (Id, Name, Continent, Currency) VALUES (3, 'Brazil', 'South America', 'BRL');
+INSERT INTO Countries (Id, Name, Continent, Currency) VALUES (4, 'Kenya', 'Africa', 'KES');
+INSERT INTO Countries (Id, Name, Continent, Currency) VALUES (5, 'Canada', 'North America', 'CAD');
+INSERT INTO Countries (Id, Name, Continent, Currency) VALUES (6, 'Australia', 'Oceania', 'AUD');
+
+INSERT INTO Cities (Name, CountryId, Population, Region, Elevation) VALUES ('Paris', 1, 2103000, 'north', 35);
+INSERT INTO Cities (Name, CountryId, Population, Region, Elevation) VALUES ('Lyon', 1, 522000, 'east', 173);
+INSERT INTO Cities (Name, CountryId, Population, Region, Elevation) VALUES ('Marseille', 1, 873000, 'south', 12);
+INSERT INTO Cities (Name, CountryId, Population, Region, Elevation) VALUES ('Tokyo', 2, 14094000, 'east', 40);
+INSERT INTO Cities (Name, CountryId, Population, Region, Elevation) VALUES ('Sapporo', 2, 1973000, 'north', 26);
+INSERT INTO Cities (Name, CountryId, Population, Region, Elevation) VALUES ('Sao Paulo', 3, 11451000, 'south', 760);
+INSERT INTO Cities (Name, CountryId, Population, Region, Elevation) VALUES ('Manaus', 3, 2063000, 'north', 92);
+INSERT INTO Cities (Name, CountryId, Population, Region, Elevation) VALUES ('Nairobi', 4, 4397000, 'central', 1795);
+INSERT INTO Cities (Name, CountryId, Population, Region, Elevation) VALUES ('Mombasa', 4, 1208000, 'coast', 50);
+INSERT INTO Cities (Name, CountryId, Population, Region, Elevation) VALUES ('Toronto', 5, 2794000, 'east', 76);
+INSERT INTO Cities (Name, CountryId, Population, Region, Elevation) VALUES ('Vancouver', 5, 662000, 'west', 2);
+INSERT INTO Cities (Name, CountryId, Population, Region, Elevation) VALUES ('Sydney', 6, 5297000, 'east', 19);
+INSERT INTO Cities (Name, CountryId, Population, Region, Elevation) VALUES ('Perth', 6, 2142000, 'west', 31);
+INSERT INTO Cities (Name, CountryId, Population, Region, Elevation) VALUES ('L''Aquila', 7, 70000, 'central', 714);
+
+-- Weather stations, with a dashed table name kept from the import.
+INSERT INTO weather-stations (station-id, City, AnnualRain, MeanTemperature) VALUES ('fr-001', 'Paris', 637.4, 12.4);
+INSERT INTO weather-stations (station-id, City, AnnualRain, MeanTemperature) VALUES ('jp-001', 'Sapporo', 1146.1, +9.2);
+INSERT INTO weather-stations (station-id, City, AnnualRain, MeanTemperature) VALUES ('ca-001', 'Winnipeg', 521.1, -3.0);
+
+-- Corrections after the last census.
+UPDATE Cities SET Population = 2113000 WHERE Name = 'Paris';
+UPDATE Cities SET Population = 524000, Region = 'centre-east' WHERE Name = 'Lyon';
+UPDATE Countries SET Currency = 'EUR', Continent = 'Europe' WHERE Name = 'France';
+
+DELETE FROM Cities WHERE Name = 'L''Aquila';
+DELETE FROM Cities WHERE Population = 0;
+DELETE FROM Staging;
+
+CREATE VIEW LargeCities AS (
+    SELECT Name, Population, CountryId
+    FROM Cities
+    WHERE Population >= 1000000
+);
+
+CREATE VIEW HighCities AS (
+    SELECT Cities.Name, Cities.Elevation, Countries.Name
+    FROM Cities
+    WHERE Cities.Elevation > 500
+    LEFT OUTER JOIN Countries ON Cities.CountryId = Countries.Id
+);
+
+CREATE VIEW NorthernStations AS (
+    SELECT s.station-id, s.City, s.AnnualRain
+    FROM weather-stations AS s
+    WHERE s.MeanTemperature < 10
+);
+
+CREATE TABLE CitiesBackup AS SELECT * FROM Cities;
+
+-- Lists and totals.
+SELECT * FROM Cities;
+SELECT Cities.*, Countries.Name
+FROM Cities
+LEFT OUTER JOIN Countries ON Cities.CountryId = Countries.Id
+ORDER BY Countries.Name ASC, Cities.Population DESC;
+
+SELECT Countries.Continent, COUNT(Cities.Name), SUM(Cities.Population)
+FROM Cities
+LEFT OUTER JOIN Countries ON Cities.CountryId = Countries.Id
+GROUP BY Countries.Continent
+ORDER BY Countries.Continent;
+
+SELECT Region, AVERAGE(Elevation), MAXIMUM(Population), MINIMUM(Population)
+FROM Cities
+GROUP BY Region;
+
+SELECT Name, Population
+FROM Cities
+WHERE Population > 500000 AND Population < 3000000 AND Elevation <= 100
+ORDER BY Population DESC
+OFFSET 0 LIMIT 5;
+
+SELECT Name FROM Cities WHERE Population BETWEEN 100000 AND 1000000;
+SELECT Name FROM Cities WHERE Region IN ('north', 'south', 'coast');
+SELECT Name FROM Cities WHERE Name STARTS WITH 'S';
+SELECT Name FROM Cities WHERE Name ENDS WITH 'o';
+SELECT Name FROM Cities WHERE Name CONTAINS 'an';
+SELECT Name FROM Cities WHERE Name CONTAINS IGNORING CASE 'PAULO';
+SELECT Name FROM Cities WHERE Name DOES NOT CONTAIN 'y';
+SELECT Name FROM Cities WHERE Region NOT EQUAL TO 'central';
+SELECT Name FROM Cities WHERE Name MATCHES 'M.*';
+SELECT Name FROM Cities WHERE Name LIKE '%ar%' OR Name LIKE 'To%';
+
+-- Map queries: the circles are in metres.
+SELECT Name, Population
+FROM Cities
+WHERE ST_INTERSECTS(Location, CIRCLE(LATLNG(48.8566, 2.3522), 500000))
+ORDER BY ST_DISTANCE(Location, LATLNG(48.8566, 2.3522)) ASC
+OFFSET 0 LIMIT 10;

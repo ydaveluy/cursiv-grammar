@@ -224,6 +224,7 @@ struct ExprInstruction : cursiv::Extends<Instruction> {
 
 struct Assignment : cursiv::Extends<Instruction> {
   Expr* target;
+  boolean attempt;  // `?=`, the obsolete assignment attempt
   Expr* value;
 };
 

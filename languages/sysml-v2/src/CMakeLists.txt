@@ -4,8 +4,7 @@
 cursiv_generate_language(ID sysmlv2
     GRAMMAR    sysmlv2/SysmlV2Grammar.hpp
     NAMESPACE  sysmlv2::SysmlV2
-    EXTENSIONS .sysml
-    OUT        sysmlv2/generated)
+    EXTENSIONS .sysml)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

@@ -1,0 +1,162 @@
+/* Regional sales report.
+   Rows: the product categories of every country, columns: the measures of the
+   selected year, compared with the year before. */
+WITH
+  -- Named sets
+  SET [Current Months] AS
+    Descendants([Date].[Calendar].[2023], [Date].[Calendar].[Month])
+
+  SET [Main Countries] AS
+    {[Customer].[Geography].[Country].&[France],
+     [Customer].[Geography].[Country].&[Germany],
+     [Customer].[Geography].[Country].&[United Kingdom],
+     [Customer].[Geography].[Country].&[Canada],
+     [Customer].[Geography].[Country].&[Australia]}
+
+  SET [Top Categories] AS
+    TopCount([Product].[Category].[Category].Members,
+             5,
+             [Measures].[Internet Sales Amount])
+
+  SET [Selling Cities] AS
+    Filter([Customer].[Geography].[City].Members,
+           [Measures].[Internet Sales Amount] > 25000
+             AND NOT IsEmpty([Measures].[Internet Order Quantity]))
+
+  // Base figures
+  MEMBER [Measures].[Sales] AS
+    [Measures].[Internet Sales Amount],
+    FORMAT_STRING = "#,##0.00"
+
+  MEMBER [Measures].[Sales Last Year] AS
+    ([Measures].[Internet Sales Amount],
+     ParallelPeriod([Date].[Calendar].[Calendar Year], 1,
+                    [Date].[Calendar].CurrentMember)),
+    FORMAT_STRING = "#,##0.00"
+
+  MEMBER [Measures].[Growth] AS
+    CASE
+      WHEN IsEmpty([Measures].[Sales Last Year]) THEN NULL
+      WHEN [Measures].[Sales Last Year] = 0 THEN NULL
+      ELSE ([Measures].[Sales] - [Measures].[Sales Last Year])
+             / [Measures].[Sales Last Year]
+    END,
+    FORMAT_STRING = "Percent",
+    BACK_COLOR = IIF([Measures].[Growth] < 0, 255, 65280)
+
+  MEMBER [Measures].[Margin] AS
+    [Measures].[Internet Sales Amount]
+      - [Measures].[Internet Total Product Cost]
+      - [Measures].[Internet Freight Cost] * 1.05,
+    FORMAT_STRING = "Currency"
+
+  MEMBER [Measures].[Margin Rate] AS
+    IIF([Measures].[Sales] = 0, NULL,
+        [Measures].[Margin] / [Measures].[Sales]),
+    FORMAT_STRING = "0.0%"
+
+  MEMBER [Measures].[Average Order] AS
+    [Measures].[Sales] / [Measures].[Internet Order Count],
+    FORMAT_STRING = "#,##0.00"
+
+  MEMBER [Measures].[Share Of Country] AS
+    [Measures].[Sales]
+      / ([Measures].[Sales],
+         [Product].[Category].[All Products]),
+    FORMAT_STRING = "Percent"
+
+  MEMBER [Measures].[Rank In Year] AS
+    Rank([Product].[Category].CurrentMember, [Top Categories],
+         [Measures].[Sales])
+
+  MEMBER [Measures].[Year To Date] AS
+    Sum(YTD([Date].[Calendar].CurrentMember),
+        [Measures].[Internet Sales Amount]),
+    FORMAT_STRING = "#,##0"
+
+  MEMBER [Measures].[Rolling Quarter] AS
+    Avg(LastPeriods(3, [Date].[Calendar].CurrentMember),
+        [Measures].[Internet Sales Amount]),
+    FORMAT_STRING = "#,##0.00"
+
+  MEMBER [Measures].[Best Month] AS
+    TopCount([Current Months], 1, [Measures].[Sales])
+      .Item(0).Item(0).Member_Caption
+
+  MEMBER [Measures].[Months With Sales] AS
+    Count(Filter([Current Months], [Measures].[Sales] > 0))
+
+  MEMBER [Measures].[Performance] AS
+    CASE [Measures].[Rank In Year]
+      WHEN 1 THEN 'leader'
+      WHEN 2 THEN 'strong'
+      WHEN 3 THEN 'strong'
+      ELSE 'follow up'
+    END
+
+  MEMBER [Measures].[Label] AS
+    [Customer].[Geography].CurrentMember.Name
+      || " / " || [Product].[Category].CurrentMember.Name
+
+  // Calculated members of other hierarchies
+  MEMBER [Customer].[Geography].[Europe] AS
+    Aggregate({[Customer].[Geography].[Country].&[France],
+               [Customer].[Geography].[Country].&[Germany],
+               [Customer].[Geography].[Country].&[United Kingdom]}),
+    SOLVE_ORDER = 1
+
+  MEMBER [Customer].[Geography].[Outside Europe] AS
+    Aggregate(Except([Main Countries],
+                     {[Customer].[Geography].[Country].&[France],
+                      [Customer].[Geography].[Country].&[Germany],
+                      [Customer].[Geography].[Country].&[United Kingdom]})),
+    SOLVE_ORDER = 1
+
+  MEMBER [Product].[Category].[Gear] AS
+    [Product].[Category].&[3] + [Product].[Category].&[4],
+    SOLVE_ORDER = 2
+
+SELECT
+  NON EMPTY {
+    [Measures].[Sales],
+    [Measures].[Sales Last Year],
+    [Measures].[Growth],
+    [Measures].[Margin],
+    [Measures].[Margin Rate],
+    [Measures].[Average Order],
+    [Measures].[Share Of Country],
+    [Measures].[Year To Date],
+    [Measures].[Rolling Quarter],
+    [Measures].[Best Month],
+    [Measures].[Months With Sales],
+    [Measures].[Performance]
+  } ON COLUMNS,
+
+  NON EMPTY
+    Order(
+      CrossJoin(
+        Union([Main Countries],
+              {[Customer].[Geography].[Europe],
+               [Customer].[Geography].[Outside Europe]}),
+        Union([Top Categories], {[Product].[Category].[Gear]})
+      ),
+      [Measures].[Sales],
+      BDESC
+    )
+    DIMENSION PROPERTIES
+      [Customer].[Geography].[Country].[Population],
+      [Product].[Category].[Description]
+    ON ROWS
+FROM (
+  SELECT
+    {[Date].[Calendar].[Calendar Year].&[2022],
+     [Date].[Calendar].[Calendar Year].&[2023]} ON COLUMNS,
+    {[Sales Channel].[Sales Channel].&[Internet]} ON ROWS
+  FROM [Adventure Works]
+)
+WHERE (
+  [Date].[Calendar].[Calendar Year].&[2023],
+  [Sales Territory].[Sales Territory].[All Sales Territories],
+  [Promotion].[Promotion].[No Discount]
+)
+CELL PROPERTIES VALUE, FORMATTED_VALUE, FORMAT_STRING, BACK_COLOR, CELL_ORDINAL;

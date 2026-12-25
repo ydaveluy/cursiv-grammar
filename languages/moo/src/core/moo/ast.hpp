@@ -12,16 +12,29 @@ namespace moo::ast {
 
 struct Expr : cursiv::Extends<cursiv::AstNode> {};
 
-// A property reference: `base` then a chain of `.name` or `[index]` steps.
+// A property reference: `base` or `object`, then a chain of `.name` or
+// `[index]` steps.
 // Namespace scope, so the AstNode vocabulary (`vector`, `reference`) is out
 // of reach for the variant and `std::string_view`/`std::variant` are spelled.
 using PropAccess = std::variant<std::string_view, Expr*>;
 
 struct Property : cursiv::Extends<Expr> {
+  Expr* object;  // the value the steps apply to, when no name or literal starts
   string base;
   boolean stringBase;
   boolean objectBase;
   vector<PropAccess> path;
+};
+
+// The step `[from..to]`.
+struct RangeIndex : cursiv::Extends<Expr> {
+  Expr* from;
+  Expr* to;
+};
+
+// The step `.(name)`: the property named by a value.
+struct DynamicName : cursiv::Extends<Expr> {
+  Expr* name;
 };
 
 struct StringLit : cursiv::Extends<Expr> {
@@ -95,9 +108,16 @@ struct FuncCall : cursiv::Extends<Expr> {
 };
 
 struct VerbCall : cursiv::Extends<Expr> {
-  Property* target = nullptr;
+  Expr* target = nullptr;
   string_view verb;
+  Expr* verbExpr = nullptr;  // `:(expression)`, with `verb` empty
   vector<Expr*> args;
+};
+
+// `target = value` used for its value.
+struct AssignExpr : cursiv::Extends<Expr> {
+  Property* target = nullptr;
+  Expr* value = nullptr;
 };
 
 struct Statement : cursiv::Extends<cursiv::AstNode> {};
@@ -158,8 +178,19 @@ struct TryStmt : cursiv::Extends<Statement> {
   vector<Statement*> cleanup;
 };
 
+struct ScatterItem : cursiv::Extends<cursiv::AstNode> {
+  boolean optional;  // `?name`
+  boolean rest;      // `@name`
+  string_view name;
+  Expr* fallback = nullptr;
+};
+
+struct Scatter : cursiv::Extends<Expr> {
+  vector<ScatterItem*> items;
+};
+
 struct AssignStmt : cursiv::Extends<Statement> {
-  Property* target = nullptr;
+  Expr* target = nullptr;
   Expr* value = nullptr;
 };
 
@@ -167,7 +198,8 @@ struct ReturnCommand : cursiv::Extends<cursiv::AstNode> {
   Expr* value = nullptr;
 };
 
-using Command = std::variant<VerbCall*, ReturnCommand*, FuncCall*>;
+// A statement is `return` or an expression evaluated for its effect.
+using Command = std::variant<ReturnCommand*, Expr*>;
 
 struct CommandStmt : cursiv::Extends<Statement> {
   Command command;

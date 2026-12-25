@@ -4,64 +4,42 @@
 // value.
 
 #include <cstdint>
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <variant>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include "plain_clauses.hpp"
 #include "spass/CoreServices.hpp"
 #include "spass/ast.hpp"
 
 namespace {
 
-int fail(const char* what) {
-  std::fprintf(stderr, "spass: %s\n", what);
-  return 1;
-}
-
-std::string read_file(const std::string& path) {
-  std::ifstream file(path);
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
-}
-
 const char* const kExamples[] = {
+    "lattice_orders.spass",
     "pelleter_57.spass",
     "res_proof.spass",
     "sort_decls.spass",
 };
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language = cursiv::createLanguage<spass::SpassCoreServices,
                                                spass::SpassSharedCoreServices,
                                                spass::install_core_module>();
-  if (check_plain_clauses(language))
-    return fail("native plain-clause structure");
+  check_plain_clauses(language);
 
   for (const char* const name : kExamples) {
     const std::string path = std::string(CURSIV_EXAMPLE_DIR) + "/" + name;
-    const std::string text = read_file(path);
-    if (text.empty())
-      return fail((std::string(name) + ": empty or unreadable").c_str());
+    const std::string text = cursiv::test::readFile(path);
+    REQUIRE(!text.empty());
 
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail((std::string(name) + ": does not parse clean").c_str());
-    if (!result.diagnostics.empty())
-      return fail((std::string(name) + ": has diagnostics").c_str());
+        cursiv::test::expectCleanParse(*language.language.parser, text, path);
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<spass::ast::Problem>)
-      return fail((std::string(name) + ": built no Problem").c_str());
+    const auto* const root = result.valueAs<spass::ast::Problem>();
+    CHECK(root != nullptr);
   }
 
   // Fresh SPASS 3.9 controls: underscores, digit-leading/numeric symbols,
@@ -81,116 +59,160 @@ int main() {
   for (const auto name : {"_a", "a_b", "1_a", "123"}) {
     const auto text = source(name, "p(" + std::string(name) + ")");
     const auto parsed =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (!parsed.accepted || parsed.cst().recovered() ||
-        !parsed.diagnostics.empty())
-      return fail("native symbol/comment control failed");
+        cursiv::test::expectCleanParse(*language.language.parser, text, text);
+
     const auto* root = static_cast<const spass::ast::Problem*>(parsed.value);
-    if (!root || (**root->logicalPart->symbols).functions[0]->name != name)
-      return fail("native symbol spelling lost");
+    REQUIRE(root);
+    CHECK((**root->logicalPart->symbols).functions[0]->name == name);
   }
   for (const auto term :
        {"nor(p(a),p(a))", "nand(p(a),p(a))", "xor(p(a),p(a))", "true",
         "not(p(a))", "implies(p(a),p(a))", "equal(a,a)"}) {
     const auto text = source("a", term);
-    const auto parsed =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (!parsed.accepted || parsed.cst().recovered() ||
-        !parsed.diagnostics.empty())
-      return fail("native connective failed");
+    cursiv::test::expectCleanParse(*language.language.parser, text, text);
   }
   for (const auto& text :
        {source("a-b", "p(a-b)"), source("a", "somequant([X],p(X))"),
-        source("a", ""), source("forall", "p(forall)"), source("a", "not"),
+        source("set_DomPred", "p(a)"), source("MIN", "p(a)"), source("a", ""),
+        source("forall", "p(forall)"), source("a", "not"),
         source("a", "not(p(a),p(a))"), source("a", "implies(p(a))"),
         source("a", "implies(p(a),p(a),p(a))"), source("a", "equal(a,a,a)")}) {
     const auto parsed =
         language.language.parser->parse(text, cursiv::kNoCancel);
-    if (parsed.accepted && !parsed.cst().recovered() &&
-        parsed.diagnostics.empty())
-      return fail("invalid native construct accepted cleanly");
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
+  }
+
+  // Digits alone are a number in a proof and a name in a label or an argument.
+  {
+    auto text = source("a", "p(a),7");
+    text.insert(text.find("end_problem."),
+                "list_of_proof(SPASS).\n"
+                "step(-1,p(a),Rew,[1a,2,p(3)],[x:4,y:4a]).\nend_of_list.\n");
+    const auto parsed =
+        cursiv::test::expectCleanParse(*language.language.parser, text, text);
+    const auto* root = parsed.valueAs<spass::ast::Problem>();
+    REQUIRE(root != nullptr);
+    const auto& part = *root->logicalPart;
+    CHECK(part.formulaLists[0]->formulas[0]->label ==
+          spass::ast::Label(std::string_view("7")));
+    const auto& step = *part.proofLists[0]->steps[0];
+    CHECK(step.reference == spass::ast::RefVal(std::int64_t{-1}));
+    const auto& parents = step.parents->items;
+    REQUIRE(parents.size() == 3);
+    const auto* name = std::get_if<spass::ast::Term*>(&parents[0]);
+    REQUIRE(name != nullptr);
+    CHECK(cursiv::ast_cast<spass::ast::AppTerm>(*name)->symbol == "1a");
+    CHECK(parents[1] == spass::ast::RefVal(std::int64_t{2}));
+    const auto* call = std::get_if<spass::ast::Term*>(&parents[2]);
+    REQUIRE(call != nullptr);
+    const auto& args = cursiv::ast_cast<spass::ast::AppTerm>(*call)->args;
+    REQUIRE(args.size() == 1);
+    CHECK(cursiv::ast_cast<spass::ast::AppTerm>(args[0])->symbol == "3");
+    const auto& entries = step.assoc->entries;
+    REQUIRE(entries.size() == 2);
+    CHECK(entries[0]->value == spass::ast::ValueVal(std::int64_t{4}));
+    CHECK(std::holds_alternative<spass::ast::Term*>(entries[1]->value));
+  }
+
+  for (const std::string_view rule :
+       {"App", "Res", "CRW", "AED", "MRR", "Def"}) {
+    auto text = source("a", "p(a)");
+    text.insert(text.find("end_problem."),
+                "list_of_proof(SPASS).\nstep(1,p(a)," + std::string(rule) +
+                    ",[1]).\nend_of_list.\n");
+    const auto parsed =
+        cursiv::test::expectCleanParse(*language.language.parser, text, text);
+    const auto* root = parsed.valueAs<spass::ast::Problem>();
+    REQUIRE(root != nullptr);
+    const auto& step = *root->logicalPart->proofLists[0]->steps[0];
+    const auto* name = std::get_if<std::string_view>(&step.ruleAppl);
+    CHECK(name != nullptr && *name == rule);
   }
 
   // features.spass covers pred_decl, gen_decl, settings, dnf clauses, the
   // arity sentinel and assoc lists -- none of which the corpus exercises.
   {
-    const std::string text = read_file(CURSIV_FEATURES_SAMPLE);
-    if (text.empty()) return fail("features.spass: empty or unreadable");
+    const std::string text = cursiv::test::readFile(CURSIV_FEATURES_SAMPLE);
+    REQUIRE(!text.empty());
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail("features.spass: does not parse clean");
-    if (!result.diagnostics.empty())
-      return fail("features.spass: has diagnostics");
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<spass::ast::Problem>)
-      return fail("features.spass: built no Problem");
+        cursiv::test::expectCleanParse(*language.language.parser, text);
 
-    const auto& problem = *static_cast<const spass::ast::Problem*>(root);
+    const auto* const root = result.valueAs<spass::ast::Problem>();
+    REQUIRE(root != nullptr);
+
+    const auto& problem = *root;
     const spass::ast::LogicalPart& lp = *problem.logicalPart;
-    if (!lp.declarations.has_value() ||
-        (*lp.declarations)->declarations.size() != 4)
-      return fail("features.spass: expected 4 declarations");
-    if (lp.clauseLists.size() != 2 || !lp.clauseLists[0]->isDnf ||
-        lp.clauseLists[1]->isDnf || lp.clauseLists[0]->clauses.size() != 2 ||
-        lp.clauseLists[1]->clauses.size() != 1)
-      return fail("features.spass: expected 2 DNF and 1 CNF clauses");
-    for (const auto* list : lp.clauseLists)
-      for (const auto* entry : list->clauses)
-        if (!entry->clause || (**entry->clause).isDnf != list->isDnf)
-          return fail("features.spass: clause category differs from its list");
-    if (problem.settings.size() != 2)
-      return fail("features.spass: expected 2 settings sections");
+    REQUIRE(lp.declarations.has_value());
+    REQUIRE((*lp.declarations)->declarations.size() == 4);
+    REQUIRE(lp.clauseLists.size() == 2);
+    REQUIRE(lp.clauseLists[0]->isDnf);
+    REQUIRE(!lp.clauseLists[1]->isDnf);
+    REQUIRE(lp.clauseLists[0]->clauses.size() == 2);
+    REQUIRE(lp.clauseLists[1]->clauses.size() == 1);
+    for (const auto* list : lp.clauseLists) {
+      for (const auto* entry : list->clauses) {
+        REQUIRE(entry->clause);
+        CHECK((**entry->clause).isDnf == list->isDnf);
+      }
+    }
+    CHECK(problem.settings.size() == 2);
   }
 
   // res_proof.spass, read back field by field.
-  const std::string text =
-      read_file(std::string(CURSIV_EXAMPLE_DIR) + "/res_proof.spass");
+  const std::string text = cursiv::test::readFile(
+      std::string(CURSIV_EXAMPLE_DIR) + "/res_proof.spass");
   const cursiv::ParseResult result =
       language.language.parser->parse(text, cursiv::kNoCancel);
   const auto& problem = *static_cast<const spass::ast::Problem*>(result.value);
 
-  if (problem.name != "ProofDemo") return fail("res_proof: wrong name");
+  CHECK(problem.name == "ProofDemo");
 
   const spass::ast::Description& desc = *problem.description;
-  if (desc.status != spass::ast::LogState::unsatisfiable)
-    return fail("res_proof: wrong status");
-  if (!desc.name.has_value() || *desc.name != "test.dfg")
-    return fail("res_proof: wrong description name (FREE_TEXT mismapped)");
-  if (!desc.author.has_value() || *desc.author != "SPASS")
-    return fail("res_proof: wrong author");
+  CHECK(desc.status == spass::ast::LogState::unsatisfiable);
+  REQUIRE(desc.name.has_value());
+  CHECK(*desc.name == "test.dfg");
+  REQUIRE(desc.author.has_value());
+  CHECK(*desc.author == "SPASS");
 
   const spass::ast::LogicalPart& lp = *problem.logicalPart;
-  if (!lp.symbols.has_value()) return fail("res_proof: no symbol list");
+  REQUIRE(lp.symbols.has_value());
   const spass::ast::SymbolList& symbols = **lp.symbols;
-  if (symbols.functions.size() != 1 || symbols.functions[0]->name != "skf1" ||
-      !symbols.functions[0]->arity.has_value() ||
-      *symbols.functions[0]->arity != 1)
-    return fail("res_proof: wrong function symbol");
-  if (symbols.predicates.size() != 1 || symbols.predicates[0]->name != "P" ||
-      *symbols.predicates[0]->arity != 2)
-    return fail("res_proof: wrong predicate symbol");
+  REQUIRE(symbols.functions.size() == 1);
+  CHECK(symbols.functions[0]->name == "skf1");
+  REQUIRE(symbols.functions[0]->arity.has_value());
+  CHECK(*symbols.functions[0]->arity == 1);
+  REQUIRE(symbols.predicates.size() == 1);
+  CHECK(symbols.predicates[0]->name == "P");
+  CHECK(*symbols.predicates[0]->arity == 2);
 
-  if (lp.proofLists.size() != 1) return fail("res_proof: no proof list");
+  REQUIRE(lp.proofLists.size() == 1);
   const spass::ast::ProofList& proof = *lp.proofLists[0];
-  if (!proof.proofType.has_value() || *proof.proofType != "SPASS")
-    return fail("res_proof: wrong proof type");
-  if (proof.steps.size() != 10) return fail("res_proof: wrong step count");
+  REQUIRE(proof.proofType.has_value());
+  CHECK(*proof.proofType == "SPASS");
+  REQUIRE(proof.steps.size() == 10);
 
   const spass::ast::Step& step0 = *proof.steps[0];
   const auto* const ref = std::get_if<std::int64_t>(&step0.reference);
-  if (ref == nullptr || *ref != 10) return fail("res_proof: wrong reference");
+  REQUIRE(ref != nullptr);
+  CHECK(*ref == 10);
   const auto* const rule = std::get_if<std::string_view>(&step0.ruleAppl);
-  if (rule == nullptr || *rule != "SpR")
-    return fail("res_proof: wrong rule application");
-  if (step0.parents == nullptr || step0.parents->items.size() != 2)
-    return fail("res_proof: wrong parent count");
+  REQUIRE(rule != nullptr);
+  CHECK(*rule == "SpR");
+  REQUIRE(step0.parents != nullptr);
+  REQUIRE(step0.parents->items.size() == 2);
   const auto* const p0 = std::get_if<std::int64_t>(&step0.parents->items[0]);
   const auto* const p1 = std::get_if<std::int64_t>(&step0.parents->items[1]);
-  if (p0 == nullptr || *p0 != 3 || p1 == nullptr || *p1 != 1)
-    return fail("res_proof: wrong parent values");
+  REQUIRE(p0 != nullptr);
+  CHECK(*p0 == 3);
+  REQUIRE(p1 != nullptr);
+  CHECK(*p1 == 1);
+}
 
-  std::puts("spass: the corpus parses");
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("spass_grammar_test");
 }

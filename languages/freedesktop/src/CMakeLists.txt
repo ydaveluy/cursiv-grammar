@@ -4,8 +4,7 @@
 cursiv_generate_language(ID desktopentry
     GRAMMAR    desktopentry/DesktopEntryGrammar.hpp
     NAMESPACE  desktopentry::DesktopEntry
-    EXTENSIONS .desktop
-    OUT        desktopentry/generated)
+    EXTENSIONS .desktop)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

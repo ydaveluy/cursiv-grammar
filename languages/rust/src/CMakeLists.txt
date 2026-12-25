@@ -4,8 +4,7 @@
 cursiv_generate_language(ID rust
     GRAMMAR    rust/RustGrammar.hpp
     NAMESPACE  rust::Rust
-    EXTENSIONS .rs
-    OUT        rust/generated)
+    EXTENSIONS .rs)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

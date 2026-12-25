@@ -1,7 +1,8 @@
 #pragma once
-#include <cstdio>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "zig/ast.hpp"
 #include "zig/generated/Zig/Module.hpp"
@@ -10,22 +11,13 @@ template <class T>
 T* as(cursiv::AstNode* p) {
   return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T*>(p) : nullptr;
 }
-inline bool run() {
+inline void run() {
   auto parser = zig::generated::Zig::createParser();
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "audit regression: %s\n", message);
-      ok = false;
-    }
-  };
-  namespace ast = zig::ast;
-  auto r = parser->parse("//\nconst x = 1;\n", cursiv::kNoCancel);
-  check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
-        "zig valid syntax regression");
-  auto* d = as<ast::ContainerMembers>(r.value);
-  check(d && d->members.size() == 1, "empty comment preserves declaration");
 
-  return ok;
+  namespace ast = zig::ast;
+  auto r = cursiv::test::expectCleanParse(*parser, "//\nconst x = 1;\n");
+
+  auto* d = as<ast::ContainerMembers>(r.value);
+  CHECK(d && d->members.size() == 1);
 }
 }  // namespace audit_regressions

@@ -1,8 +1,3 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 # The grammar itself: every corpus example parses clean, plus a document of
 # this port's own for fields the corpus never reaches.
 add_executable(amazonstateslanguage_grammar_test grammar_test.cpp)

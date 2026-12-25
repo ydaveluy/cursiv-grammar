@@ -69,8 +69,10 @@ array(int) make_array(int n, int ...extra) {
 
     base->init();
 
-    int count2 += 5;
-    int shifted <<= 2;
+    int count2 = 0;
+    count2 += 5;
+    int shifted = 1;
+    shifted <<= 2;
 
     int last = a[1..2][0];
 

@@ -4,8 +4,7 @@
 cursiv_generate_language(ID tinybasic
     GRAMMAR    tinybasic/TinybasicGrammar.hpp
     NAMESPACE  tinybasic::Tinybasic
-    EXTENSIONS .tinybasic
-    OUT        tinybasic/generated)
+    EXTENSIONS .tinybasic)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

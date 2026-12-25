@@ -4,8 +4,7 @@
 cursiv_generate_language(ID fen
     GRAMMAR    fen/FenGrammar.hpp
     NAMESPACE  fen::Fen
-    EXTENSIONS .fen
-    OUT        fen/generated)
+    EXTENSIONS .fen)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

@@ -1,15 +1,15 @@
 #pragma once
-#include <fstream>
 #include <sstream>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "native_projection.hpp"
 namespace native_regressions {
-inline int run(const auto& language) {
-  int errors = 0;
+inline void run(const auto& language) {
   struct Case {
     const char* file;
     const char* tree;
@@ -121,16 +121,16 @@ inline int run(const auto& language) {
            false},
   };
   for (const auto& c : cases) {
-    std::ifstream file(std::string(CURSIV_TEST_DIR) + "/native/" + c.file);
-    const std::string source((std::istreambuf_iterator<char>(file)), {});
+    const std::string source = cursiv::test::readFile(
+        std::string(CURSIV_TEST_DIR) + "/native/" + c.file);
     const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* root = cursiv::ast_cast<ns::ast::Arg>(result.value);
     std::ostringstream text;
     Projection(text).arg(root);
     bool parents = root && root->parent == nullptr;
     std::unordered_set<const cursiv::AstNode*> seen;
-    const auto visit = [&](auto&& self, const cursiv::AstNode& n) -> void {
+    const auto visit = [&](auto&& self, const cursiv::AstNode& n) {
       if (!seen.insert(&n).second) {
         parents = false;
         return;
@@ -150,13 +150,7 @@ inline int run(const auto& language) {
     for (const auto& d : validation.diagnostics)
       arity |= d.code && d.code->isString() &&
                d.code->string() == "asl-intrinsic.arity";
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || text.str() != c.tree || !parents ||
-        arity != c.arity) {
-      std::fprintf(stderr, "intrinsic: incorrect source fields: %s\n", c.file);
-      ++errors;
-    }
+    CHECK(text.str() == c.tree && parents && arity == c.arity);
   }
-  return errors;
 }
 }  // namespace native_regressions

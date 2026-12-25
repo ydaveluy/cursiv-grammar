@@ -1,16 +1,17 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/utils/Cancellation.hpp"
 #include "vaxscan/ast.hpp"
 
 namespace vaxscan_followup {
 template <class Language>
-bool run(const Language& language) {
+void run(const Language& language) {
   const auto& parser = *language.language.parser;
   const std::string procedure =
       " PROCEDURE p(); RETURN; END PROCEDURE; END MODULE;";
@@ -23,13 +24,7 @@ bool run(const Language& language) {
       "MODULE m;" + procedure + " /* comment ends at EOF",
   };
   for (const auto& source : valid) {
-    const auto result = parser.parse(source, cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !result.value) {
-      std::fprintf(stderr, "vaxscan: native-valid name/comment rejected: %s\n",
-                   source.c_str());
-      return false;
-    }
+    cursiv::test::expectCleanParse(parser, source, source);
   }
   const std::string invalid[] = {
       "MODULE IF;" + procedure,
@@ -44,19 +39,14 @@ bool run(const Language& language) {
   };
   for (const auto& source : invalid) {
     const auto result = parser.parse(source, cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty()) {
-      std::fprintf(stderr,
-                   "vaxscan: native-invalid lexical input accepted: %s\n",
-                   source.c_str());
-      return false;
-    }
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
   constexpr std::string_view source =
       "MODULE m; CONSTANT n=2147483647; CONSTANT s='a''b'; "
       "SET letters ('a' OR 'b' AND NOT 'c'); "
       "PROCEDURE p(); RETURN; END PROCEDURE; END MODULE;";
-  const auto result = parser.parse(source, cursiv::kNoCancel);
+  const auto result = cursiv::test::expectCleanParse(parser, source, source);
   namespace ast = vaxscan::ast;
   bool number = false, string = false, algebra = false;
   for (const auto* node : result.nodes()) {
@@ -74,7 +64,7 @@ bool run(const Language& language) {
   }
   std::unordered_set<const cursiv::AstNode*> seen;
   bool owned = true;
-  auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+  auto walk = [&](auto&& self, const cursiv::AstNode& node) {
     if (!seen.insert(&node).second) {
       owned = false;
       return;
@@ -87,13 +77,11 @@ bool run(const Language& language) {
         });
   };
   if (result.value) walk(walk, *result.value);
-  if (!result.accepted || result.cst().recovered() ||
-      !result.diagnostics.empty() || !number || !string || !algebra || !owned ||
-      seen.size() != result.nodes().size()) {
-    std::fprintf(stderr,
-                 "vaxscan: native literal/algebra values or ownership\n");
-    return false;
-  }
-  return true;
+
+  REQUIRE(number);
+  REQUIRE(string);
+  REQUIRE(algebra);
+  REQUIRE(owned);
+  CHECK(seen.size() == result.nodes().size());
 }
 }  // namespace vaxscan_followup

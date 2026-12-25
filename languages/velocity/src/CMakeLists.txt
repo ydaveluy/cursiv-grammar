@@ -4,8 +4,7 @@
 cursiv_generate_language(ID velocity
     GRAMMAR    velocity/VelocityGrammar.hpp
     NAMESPACE  velocity::Velocity
-    EXTENSIONS .vm
-    OUT        velocity/generated)
+    EXTENSIONS .vm)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

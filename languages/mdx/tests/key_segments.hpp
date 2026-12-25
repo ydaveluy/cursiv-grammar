@@ -1,35 +1,40 @@
 #pragma once
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "mdx/ast.hpp"
 
 template <class Language>
-bool check_key_segments(const Language& language) {
+void check_key_segments(const Language& language) {
   namespace ast = mdx::ast;
   const std::string source = "SELECT {[D].&[a]]b]&[2]} ON 0 FROM [Cube]";
-  const auto parsed = language.parser->parse(source, cursiv::kNoCancel);
-  if (!parsed.accepted || parsed.cst().recovered() ||
-      !parsed.diagnostics.empty())
-    return false;
+  const auto parsed = cursiv::test::expectCleanParse(*language.parser, source);
+
   const auto* select = parsed.template valueAs<ast::SelectStatement>();
-  if (!select || select->axes.size() != 1) return false;
+  REQUIRE(select);
+  REQUIRE(select->axes.size() == 1);
   const auto* set = cursiv::ast_cast<ast::SetExpr>(select->axes[0]->expr);
-  if (!set || set->items.size() != 1) return false;
+  REQUIRE(set);
+  REQUIRE(set->items.size() == 1);
   const auto* key = cursiv::ast_cast<ast::KeyAccess>(set->items[0]);
-  if (!key || key->parts.size() != 2 || key->parts[0]->name != "a]b" ||
-      key->parts[1]->name != "2" || !key->parts[0]->quoted ||
-      !key->parts[1]->quoted || key->parent != set ||
-      key->parts[0]->parent != key)
-    return false;
+  REQUIRE(key);
+  REQUIRE(key->parts.size() == 2);
+  CHECK(key->parts[0]->name == "a]b");
+  CHECK(key->parts[1]->name == "2");
+  REQUIRE(key->parts[0]->quoted);
+  REQUIRE(key->parts[1]->quoted);
+  CHECK(key->parent == set);
+  CHECK(key->parts[0]->parent == key);
   const auto* object = cursiv::ast_cast<ast::Identifier>(key->object);
-  if (!object || object->name != "D" || !object->quoted ||
-      object->parent != key)
-    return false;
+  REQUIRE(object);
+  CHECK(object->name == "D");
+  REQUIRE(object->quoted);
+  CHECK(object->parent == key);
   const auto& span = parsed.cst()[key->parts[0]->cstNodeId];
-  if (std::string_view(source).substr(span.begin, span.end - span.begin) !=
-      "&[a]]b]")
-    return false;
-  const auto ordinary = language.parser->parse(
-      "SELECT {[D].[a]]b]} ON 0 FROM [Cube]", cursiv::kNoCancel);
+  CHECK(std::string_view(source).substr(span.begin, span.end - span.begin) ==
+        "&[a]]b]");
+  const auto ordinary = cursiv::test::expectCleanParse(
+      *language.parser, "SELECT {[D].[a]]b]} ON 0 FROM [Cube]");
   const auto* ordinarySelect =
       ordinary.template valueAs<ast::SelectStatement>();
   const auto* ordinarySet =
@@ -39,11 +44,12 @@ bool check_key_segments(const Language& language) {
   const auto* member =
       ordinarySet ? cursiv::ast_cast<ast::MemberAccess>(ordinarySet->items[0])
                   : nullptr;
-  if (ordinary.cst().recovered() || !ordinary.diagnostics.empty() || !member ||
-      member->name != "a]b" || !member->quoted)
-    return false;
-  const auto rootKey = language.parser->parse(
-      "SELECT {&one&[two]} ON 0 FROM [Cube]", cursiv::kNoCancel);
+
+  REQUIRE(member);
+  CHECK(member->name == "a]b");
+  REQUIRE(member->quoted);
+  const auto rootKey = cursiv::test::expectCleanParse(
+      *language.parser, "SELECT {&one&[two]} ON 0 FROM [Cube]");
   const auto* rootSelect = rootKey.template valueAs<ast::SelectStatement>();
   const auto* rootSet =
       rootSelect ? cursiv::ast_cast<ast::SetExpr>(rootSelect->axes[0]->expr)
@@ -51,8 +57,7 @@ bool check_key_segments(const Language& language) {
   const auto* identifier =
       rootSet ? cursiv::ast_cast<ast::KeyIdentifier>(rootSet->items[0])
               : nullptr;
-  return !rootKey.cst().recovered() && rootKey.diagnostics.empty() &&
-         identifier && identifier->parts.size() == 2 &&
-         identifier->parts[0]->name == "one" && !identifier->parts[0]->quoted &&
-         identifier->parts[1]->name == "two" && identifier->parts[1]->quoted;
+  CHECK(identifier && identifier->parts.size() == 2 &&
+        identifier->parts[0]->name == "one" && !identifier->parts[0]->quoted &&
+        identifier->parts[1]->name == "two" && identifier->parts[1]->quoted);
 }

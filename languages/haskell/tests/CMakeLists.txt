@@ -1,8 +1,3 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 file(GLOB _samples CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/example/*.hs)
 list(JOIN _samples "," _samples_joined)
 
@@ -20,6 +15,6 @@ if(TARGET haskell_cli)
 endif()
 
 add_executable(haskell_as_pattern_test as_pattern_test.cpp)
-target_link_libraries(haskell_as_pattern_test PRIVATE haskellCore)
+target_link_libraries(haskell_as_pattern_test PRIVATE haskellCore cursiv::test)
 target_compile_definitions(haskell_as_pattern_test PRIVATE CURSIV_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 add_test(NAME haskell_as_pattern_test COMMAND haskell_as_pattern_test)

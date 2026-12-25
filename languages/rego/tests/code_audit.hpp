@@ -1,9 +1,10 @@
 #pragma once
-#include <cstdio>
 #include <functional>
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/workspace/Document.hpp"
@@ -18,25 +19,19 @@ inline unsigned validate(const rego::RegoCoreServices& services,
       cursiv::test::validationHelper(services, std::string(source))
           .diagnostics.size());
 }
-inline bool run() {
+inline void run() {
   auto language = cursiv::createLanguage<rego::RegoCoreServices,
                                          rego::RegoSharedCoreServices,
                                          rego::install_core_module>();
   auto reflection = rego::generated::Rego::createAstReflection();
-  bool ok = true;
-  auto check = [&](bool b, const char* s) {
-    if (!b) {
-      std::fprintf(stderr, "rego code audit: %s\n", s);
-      ok = false;
-    }
-  };
+
   const auto visit = [&](const cursiv::AstNode* root, auto&& callback) {
     std::function<void(const cursiv::AstNode*)> walk = [&](const auto* n) {
       if (!n) return;
       callback(n);
       reflection->visitProperties(
           *n, [&](std::string_view, std::uint32_t, cursiv::AstNode& c) {
-            check(c.parent == n, "parent ownership");
+            CHECK(c.parent == n);
             walk(&c);
           });
     };
@@ -139,10 +134,10 @@ p if {
   };
   unsigned numberCase = 0;
   for (const char* text : cases) {
-    const auto r = language.language.parser->parse(text, cursiv::kNoCancel);
-    check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
-          "native input parses clean");
-    check(validate(language.language, text) == 0, "native input validates");
+    const auto r =
+        cursiv::test::expectCleanParse(*language.language.parser, text, text);
+
+    CHECK(validate(language.language, text) == 0);
     visit(r.value, [](const auto*) {});
     if (std::string_view(text).find("9007199254740993") !=
         std::string_view::npos) {
@@ -150,8 +145,7 @@ p if {
                                            ".5e+2", "2.5e-8"};
       visit(r.value, [&](const auto* n) {
         if (const auto* v = cursiv::ast_cast<ast::NumberLiteral>(n)) {
-          check(numberCase < 4 && v->text == expected[numberCase],
-                "exact number lexeme");
+          CHECK(numberCase < 4 && v->text == expected[numberCase]);
           ++numberCase;
         }
       });
@@ -163,17 +157,15 @@ p if {
           if (const auto* s = std::get_if<std::string>(&v->value))
             values.push_back(*s);
       });
-      check(values.size() == 2 && values[0] == "\xf0\x9f\x98\x80" &&
-                values[1] == "\xef\xbf\xbd!\xef\xbf\xbd",
-            "JSON surrogate decoding");
+      CHECK(values.size() == 2 && values[0] == "\xf0\x9f\x98\x80" &&
+            values[1] == "\xef\xbf\xbd!\xef\xbf\xbd");
     }
     if (std::string_view(text).find("ignored\r") != std::string_view::npos) {
       const auto* d = r.valueAs<ast::Document>();
-      check(d && d->statements.size() == 2,
-            "carriage return remains in comment");
+      CHECK(d && d->statements.size() == 2);
     }
   }
-  check(numberCase == 4, "four exact numeric literals");
+  CHECK(numberCase == 4);
   {
     const auto r = language.language.parser->parse(
         "p := 1 + 2 * 3 < 8 in [true]\n", cursiv::kNoCancel);
@@ -189,9 +181,27 @@ p if {
         rel ? cursiv::ast_cast<ast::BinaryExpr>(rel->left) : nullptr;
     const auto* mul =
         add ? cursiv::ast_cast<ast::BinaryExpr>(add->right) : nullptr;
-    check(in && in->op == "in" && rel && rel->op == "<" && add &&
-              add->op == "+" && mul && mul->op == "*",
-          "native operator precedence");
+    CHECK(in && in->op == "in" && rel && rel->op == "<" && add &&
+          add->op == "+" && mul && mul->op == "*");
+  }
+  // The `{` after an `else` is its body, on the same line or the next one.
+  {
+    const auto r = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "p { a } else := 1 { b } else := {2}\n{ c; d } else := 3\n"
+        "q { e } else if f\nr { g } else { h }\n");
+    const auto* d = r.valueAs<ast::Document>();
+    REQUIRE(d);
+    std::string shape;
+    for (auto* statement : d->statements)
+      if (const auto* rule = cursiv::ast_cast<ast::Rule>(statement)) {
+        shape += rule->name;
+        for (const auto* body : rule->bodies)
+          shape += " " +
+                   std::to_string(body->body ? body->body->literals.size() : 0);
+        shape += "; ";
+      }
+    CHECK(shape == "p 1 1 2 0; q 1 1; r 1 1; ");
   }
   // Native-invalid forms may be refused syntactically or diagnosed by the
   // runtime. In particular p {} is no longer an empty, silently built Query.
@@ -200,12 +210,7 @@ p if {
         "r { some 1 }\n", "s { every 1,2,3 in xs { true } }\n",
         "t { a = b = c }\n", "u(x) contains 1 { true }\n", "default f(1) = 2\n",
         "v { x with 1 as 2 }\n", "w { not every x in xs { true } }\n"}) {
-    if (validate(language.language, invalid) == 0) {
-      std::fprintf(stderr, "rego native-invalid form undiagnosed: %s\n",
-                   invalid);
-      ok = false;
-    }
+    CHECK(validate(language.language, invalid) != 0);
   }
-  return ok;
 }
 }  // namespace code_audit

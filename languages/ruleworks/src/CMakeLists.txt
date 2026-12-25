@@ -4,21 +4,7 @@
 cursiv_generate_language(ID ruleworks
     GRAMMAR    ruleworks/RuleworksGrammar.hpp
     NAMESPACE  ruleworks::Ruleworks
-    EXTENSIONS .rul
-    OUT        ruleworks/generated)
-
-# The grammar's write-action table is large enough (~150 terminals, ~150
-# rules) to need more than the compiler's default template recursion depth.
-if(CMAKE_CROSSCOMPILING)
-  cursiv_host_manifest("target_compile_options(ruleworks_gen PRIVATE -ftemplate-depth=4000)")
-else()
-  target_compile_options(ruleworks_gen PRIVATE -ftemplate-depth=4000)
-endif()
-target_compile_options(ruleworksGenerated PRIVATE -ftemplate-depth=4000)
-# The generated reflection and grammar metadata also exceed GCC's default
-# constexpr budget; match the budget used by Cursiv's grammar generators.
-target_compile_options(ruleworksGenerated PRIVATE
-    $<$<CXX_COMPILER_ID:GNU>:-fconstexpr-ops-limit=2147483647>)
+    EXTENSIONS .rul)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

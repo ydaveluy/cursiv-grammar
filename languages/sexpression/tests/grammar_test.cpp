@@ -3,6 +3,7 @@
 #include <string>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
@@ -28,8 +29,9 @@ void examples() {
         continue;
       ++seen;
       const std::string source = cursiv::test::readFile(file.path().string());
-      const auto result = engine().parse(source, cursiv::kNoCancel);
-      CHECK(result.accepted && !result.cst().recovered());
+      const auto result = cursiv::test::expectCleanParse(
+          engine(), source, file.path().filename().string());
+
       CHECK(result.valueAs<ast::Sexpr>() != nullptr);
     }
   }
@@ -39,10 +41,9 @@ void datums() {
   for (const char* newline :
        {"\n", "\r", "\r\n", "\u0085", "\u2028", "\u2029"}) {
     const std::string source = std::string("a;comment") + newline + "b";
-    const auto result = engine().parse(source, cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(engine(), source);
     const auto* root = result.valueAs<ast::Sexpr>();
-    CHECK(result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty());
+
     const bool endsComment = std::string_view(newline).ends_with('\n');
     CHECK(root && root->items.size() == (endsComment ? 2 : 1));
     if (endsComment && root && root->items.size() == 2) {
@@ -53,11 +54,10 @@ void datums() {
   {
     const std::string source =
         "#lang htdp/bsl\n[define café 1] {+ café .5} '[] '( )";
-    const auto result = engine().parse(source, cursiv::kNoCancel);
-    CHECK(result.accepted && !result.cst().recovered());
+    const auto result = cursiv::test::expectCleanParse(engine(), source);
+
     const auto* root = result.valueAs<ast::Sexpr>();
-    CHECK(root && root->items.size() == 5);
-    if (!root || root->items.size() != 5) return;
+    REQUIRE(root && root->items.size() == 5);
     CHECK(cursiv::ast_cast<ast::Directive>(root->items[0]) != nullptr);
     const auto* define = cursiv::ast_cast<ast::List>(root->items[1]);
     CHECK(define && define->opener == "[" && define->closer == "]" &&
@@ -76,8 +76,8 @@ void datums() {
     const std::string source =
         "#e1.25 #xFF .5 +inf.0 +nan.0 1+2i 9007199254740993 +i 1@2 #e#x10 "
         "#x#e10 5/9 1e-2 1+ 2x";
-    const auto result = engine().parse(source, cursiv::kNoCancel);
-    CHECK(result.accepted && !result.cst().recovered());
+    const auto result = cursiv::test::expectCleanParse(engine(), source);
+
     const auto* root = result.valueAs<ast::Sexpr>();
     CHECK(root && root->items.size() == 15);
     if (root && root->items.size() == 15) {
@@ -105,8 +105,8 @@ void datums() {
   {
     const std::string source =
         R"SRC(|a b| a\ b foo#bar "A\n\u0042\U0001F600\101Z" #\newline #\λ #\u03bb #\space #\) #t #false #:|a b| #"bytes" #rx"\\d+" #px#"a")SRC";
-    const auto result = engine().parse(source, cursiv::kNoCancel);
-    CHECK(result.accepted && !result.cst().recovered());
+    const auto result = cursiv::test::expectCleanParse(engine(), source);
+
     const auto* root = result.valueAs<ast::Sexpr>();
     CHECK(root && root->items.size() == 15);
     if (root && root->items.size() == 15) {
@@ -127,8 +127,8 @@ void datums() {
     const std::string source =
         "#| outer #| nested |# tail |# '#;#;1 2 (a b . c) #;[ignored] #3(1 2) "
         "#hash((a . 1)) #0=(a . #0#)";
-    const auto result = engine().parse(source, cursiv::kNoCancel);
-    CHECK(result.accepted && !result.cst().recovered());
+    const auto result = cursiv::test::expectCleanParse(engine(), source);
+
     const auto* root = result.valueAs<ast::Sexpr>();
     CHECK(root && root->items.size() == 5);
     if (root && root->items.size() == 5) {
@@ -147,15 +147,16 @@ void datums() {
   }
   for (const std::string source : {"", "#lang htdp/bsl\n", "(and #true)",
                                    "(arbitrary-native-form [x] {y})"}) {
-    const auto result = engine().parse(source, cursiv::kNoCancel);
-    CHECK(result.accepted && !result.cst().recovered());
+    const auto result =
+        cursiv::test::expectCleanParse(engine(), source, source);
+
     CHECK(result.valueAs<ast::Sexpr>() != nullptr);
   }
 }
 void here_string() {
   const std::string source = "#<<END\nbody END\nλ\nEND\n42";
-  const auto result = engine().parse(source, cursiv::kNoCancel);
-  CHECK(result.accepted && !result.cst().recovered());
+  const auto result = cursiv::test::expectCleanParse(engine(), source);
+
   const auto* root = result.valueAs<ast::Sexpr>();
   CHECK(root && root->items.size() == 2);
   const auto* string = root && !root->items.empty()
@@ -165,11 +166,10 @@ void here_string() {
 }
 void numeric_kinds() {
   const std::string source = "inf.0 nan.0 #i+inf.0 #i-nan.0 #CI(AND #T #F)";
-  const auto result = engine().parse(source, cursiv::kNoCancel);
-  CHECK(result.accepted && !result.cst().recovered());
+  const auto result = cursiv::test::expectCleanParse(engine(), source);
+
   const auto* root = result.valueAs<ast::Sexpr>();
-  CHECK(root && root->items.size() == 5);
-  if (!root || root->items.size() != 5) return;
+  REQUIRE(root && root->items.size() == 5);
   const auto* symbol = cursiv::ast_cast<ast::Atom>(root->items[0]);
   CHECK(symbol && symbol->text == "inf.0");
   CHECK(cursiv::ast_cast<ast::Atom>(root->items[1]) != nullptr);
@@ -183,11 +183,10 @@ void numeric_kinds() {
 void additional_atoms() {
   const std::string source =
       "+INF.0 -NaN.0 1# #xA# 1.2t3 #%app #HASHEQ((a . 1)) #Fx3(1) 1+inf.0i";
-  const auto result = engine().parse(source, cursiv::kNoCancel);
-  CHECK(result.accepted && !result.cst().recovered());
+  const auto result = cursiv::test::expectCleanParse(engine(), source);
+
   const auto* root = result.valueAs<ast::Sexpr>();
-  CHECK(root && root->items.size() == 9);
-  if (!root || root->items.size() != 9) return;
+  REQUIRE(root && root->items.size() == 9);
   for (std::size_t i = 0; i < 5; ++i)
     CHECK(cursiv::ast_cast<ast::Atom>(root->items[i]) != nullptr);
   CHECK(cursiv::ast_cast<ast::Atom>(root->items[5]) != nullptr);
@@ -200,8 +199,8 @@ void additional_atoms() {
 }
 void infix_list() {
   const std::string source = "(1 . + . 2 3)";
-  const auto result = engine().parse(source, cursiv::kNoCancel);
-  CHECK(result.accepted && !result.cst().recovered());
+  const auto result = cursiv::test::expectCleanParse(engine(), source);
+
   const auto* root = result.valueAs<ast::Sexpr>();
   const auto* list = root && root->items.size() == 1
                          ? cursiv::ast_cast<ast::List>(root->items[0])
@@ -219,10 +218,8 @@ void reader_constraints() {
   for (const auto* source :
        {"(a]", "[a)", "{a]", "(. a)", "(#;ignored . a)", "(a . + .)",
         "#(a . b)", "#s(a . b)", "#0(1)", "#01(1 2)"}) {
-    const auto parsed =
-        language.language.parser->parse(source, cursiv::kNoCancel);
-    CHECK(parsed.accepted && !parsed.cst().recovered() &&
-          parsed.diagnostics.empty());
+    cursiv::test::expectCleanParse(*language.language.parser, source, source);
+
     const auto validation =
         cursiv::test::validationHelper(language.language, source);
     CHECK(validation.diagnostics.size() == 1);
@@ -244,7 +241,11 @@ void reader_constraints() {
   }
 }
 }  // namespace
-int main() {
+
+namespace {
+
+// namespace
+void the_sample_parses() {
   {
     auto language =
         cursiv::createLanguage<sexpression::SexpressionCoreServices,
@@ -252,7 +253,13 @@ int main() {
                                sexpression::install_core_module>();
     sexpression_reader_boundaries::run(language.language);
   }
+}
 
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_sample_parses();
   examples();
   datums();
   numeric_kinds();

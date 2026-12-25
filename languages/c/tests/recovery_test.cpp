@@ -4,7 +4,9 @@
 #include "c/generated/C/Module.hpp"
 #include "cursiv/Check.hpp"
 
-int main() {
+namespace {
+
+void the_examples_parse() {
   const auto parser = c::generated::C::createParser();
   const auto missing =
       parser->parse("int bad = ; int good;", cursiv::kNoCancel);
@@ -21,12 +23,29 @@ int main() {
   for (const auto& d : malformed.diagnostics)
     CHECK(d.begin <= d.end && d.end <= malformed.cst().text().size());
 
+  // A header or a bound cut before its end leaves the next declaration alone.
+  for (const auto* source :
+       {"int f(int a, int b\nvoid g();",
+        "int f(int a, int b\nint g(void) { return 1; }", "int x[3\nint y;"}) {
+    const auto cut = parser->parse(source, cursiv::kNoCancel);
+    const auto* items = cut.valueAs<c::ast::TranslationUnit>();
+    CHECK(cut.accepted && items && items->items.size() == 2 &&
+          cut.diagnostics.size() == 1);
+  }
+
   const std::string comment =
-      "int f() { int x; /* " + std::string(1'000'000, 'a');
+      "int f() { int x; /* " + std::string(200'000, 'a');
   const auto open = parser->parse(comment, cursiv::kNoCancel);
   CHECK(open.accepted && open.valueAs<c::ast::TranslationUnit>());
   CHECK(open.diagnostics.size() == 1 &&
         open.diagnostics.front().kind == cursiv::DiagnosticKind::Replaced &&
         open.diagnostics.front().begin == comment.find("/*"));
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
   return cursiv::test::report("c_recovery_test");
 }

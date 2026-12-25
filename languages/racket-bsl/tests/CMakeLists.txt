@@ -1,8 +1,3 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 # The grammar itself: every file of example/ parses clean, and the tree
 # holds what each sample declares.
 add_executable(racketbsl_grammar_test grammar_test.cpp)

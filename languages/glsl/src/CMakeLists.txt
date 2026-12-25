@@ -5,8 +5,7 @@ cursiv_generate_language(ID glsl
     GRAMMAR    glsl/GlslGrammar.hpp
     NAMESPACE  glsl::Glsl
     EXTENSIONS .glsl .vert .frag .geom .tesc .tese .comp
-               .rgen .rint .rahit .rchit .rmiss .rcall .mesh .task
-    OUT        glsl/generated)
+               .rgen .rint .rahit .rchit .rmiss .rcall .mesh .task)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

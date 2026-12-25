@@ -1,11 +1,11 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 #include <utility>
 #include <vector>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "moo/CoreServices.hpp"
@@ -99,7 +99,7 @@ return 1?2|3?4|5;
     {"conditional-chain-middle", R"moo(@program obj:run
 return 1?2?3|4|5;
 .)moo",
-     false, 0, 0},
+     true, 2, 0},
     {"conditional-missing-consequent", R"moo(@program obj:run
 return 1?|3;
 .)moo",
@@ -133,23 +133,16 @@ fork if (1) endfork
 .)moo",
      false, 0, 0},
 };
-inline bool run(const moo::MooCoreServices& services) {
+inline void run(const moo::MooCoreServices& services) {
   namespace a = moo::ast;
-  unsigned failures = 0;
-  auto check = [&](bool ok, const char* name, const char* what) {
-    if (!ok) {
-      std::fprintf(stderr, "moo %s: %s\n", name, what);
-      ++failures;
-    }
-  };
+
   for (const auto& test : cases) {
     const auto parsed = services.parser->parse(test.source, cursiv::kNoCancel);
     const bool clean = parsed.accepted && !parsed.cst().recovered() &&
                        parsed.diagnostics.empty() && parsed.value;
-    check(clean == test.valid, test.name, "native syntax verdict");
+    CHECK(clean == test.valid);
     if (!clean || !test.valid) continue;
-    check(parsed.cst().text() == test.source, test.name,
-          "full source retained");
+    CHECK(parsed.cst().text() == test.source);
     unsigned conditionals = 0, forks = 0;
     const a::ConditionalExpr* conditional = nullptr;
     const a::ForkStmt* fork = nullptr;
@@ -157,36 +150,31 @@ inline bool run(const moo::MooCoreServices& services) {
       if (const auto* value = cursiv::ast_cast<a::ConditionalExpr>(node)) {
         ++conditionals;
         conditional = value;
-        check(value->condition && value->consequent && value->alternate &&
-                  value->condition->parent == value &&
-                  value->consequent->parent == value &&
-                  value->alternate->parent == value,
-              test.name, "all three conditional roles owned");
+        CHECK(value->condition && value->consequent && value->alternate &&
+              value->condition->parent == value &&
+              value->consequent->parent == value &&
+              value->alternate->parent == value);
       }
       if (const auto* value = cursiv::ast_cast<a::ForkStmt>(node)) {
         ++forks;
         fork = value;
-        check(value->delay && value->delay->parent == value, test.name,
-              "fork owns its delay");
+        CHECK(value->delay && value->delay->parent == value);
       }
     }
-    check(conditionals == test.conditionals && forks == test.forks, test.name,
-          "typed node counts");
+    CHECK(conditionals == test.conditionals && forks == test.forks);
     const std::string_view name = test.name;
     if (name == "conditional-basic" && conditional) {
       const auto* c = cursiv::ast_cast<a::IntLit>(conditional->condition);
       const auto* t = cursiv::ast_cast<a::IntLit>(conditional->consequent);
       const auto* f = cursiv::ast_cast<a::IntLit>(conditional->alternate);
-      check(c && t && f && c->value == 1 && t->value == 2 && f->value == 3,
-            test.name, "condition/consequent/alternate values do not swap");
+      CHECK(c && t && f && c->value == 1 && t->value == 2 && f->value == 3);
     }
     if (name == "conditional-precedence" && conditional) {
       const auto* c = cursiv::ast_cast<a::BinaryExpr>(conditional->condition);
       const auto* t = cursiv::ast_cast<a::BinaryExpr>(conditional->consequent);
       const auto* f = cursiv::ast_cast<a::BinaryExpr>(conditional->alternate);
-      check(c && t && f && c->op == a::Operator::logical_or &&
-                t->op == a::Operator::add && f->op == a::Operator::multiply,
-            test.name, "binary operators bind inside all conditional roles");
+      CHECK(c && t && f && c->op == a::Operator::logical_or &&
+            t->op == a::Operator::add && f->op == a::Operator::multiply);
     }
     const auto* root = parsed.valueAs<a::Prog>();
     const auto* program =
@@ -194,13 +182,10 @@ inline bool run(const moo::MooCoreServices& services) {
             ? cursiv::ast_cast<a::ProgramDecl>(root->declarations[0])
             : nullptr;
     if (name == "fork-empty" && fork)
-      check(fork->name.empty() && fork->body.empty(), test.name,
-            "unnamed empty task distinct");
+      CHECK(fork->name.empty() && fork->body.empty());
     if (name == "fork-named" && fork)
-      check(fork->name == "task" && fork->body.size() == 1, test.name,
-            "task identifier and body retained");
-    if (name == "fork-case" && fork)
-      check(fork->name == "Task", test.name, "identifier source case retained");
+      CHECK(fork->name == "task" && fork->body.size() == 1);
+    if (name == "fork-case" && fork) CHECK(fork->name == "Task");
     if (name == "fork-nested") {
       const auto* outer = program && program->body.size() == 1
                               ? cursiv::ast_cast<a::ForkStmt>(program->body[0])
@@ -208,10 +193,9 @@ inline bool run(const moo::MooCoreServices& services) {
       const auto* inner = outer && outer->body.size() == 2
                               ? cursiv::ast_cast<a::ForkStmt>(outer->body[0])
                               : nullptr;
-      check(outer && inner && outer->name == "outer" &&
-                inner->name == "inner" && inner->parent == outer &&
-                inner->body.size() == 1,
-            test.name, "nested task order and owners retained");
+      CHECK(outer && inner && outer->name == "outer" &&
+            inner->name == "inner" && inner->parent == outer &&
+            inner->body.size() == 1);
     }
     std::unordered_set<const cursiv::AstNode*> seen;
     std::vector<const cursiv::AstNode*> work = {parsed.value};
@@ -219,36 +203,31 @@ inline bool run(const moo::MooCoreServices& services) {
       const auto* node = work.back();
       work.pop_back();
       if (!seen.insert(node).second) {
-        check(false, test.name, "unique AST owner");
+        CHECK(!"unique AST owner");
         continue;
       }
       services.astReflection->visitProperties(*node, [&](auto, auto,
                                                          const auto& child) {
-        check(child.parent == node && node->cstNodeId < parsed.cst().size() &&
-                  child.cstNodeId < parsed.cst().size() &&
-                  parsed.cst().contains(node->cstNodeId, child.cstNodeId),
-              test.name, "member parent and CST containment");
+        CHECK(child.parent == node && node->cstNodeId < parsed.cst().size() &&
+              child.cstNodeId < parsed.cst().size() &&
+              parsed.cst().contains(node->cstNodeId, child.cstNodeId));
         work.push_back(&child);
       });
     }
-    check(seen.size() == parsed.nodes().size() && !parsed.value->parent,
-          test.name, "complete tree reachability");
+    CHECK(seen.size() == parsed.nodes().size() && !parsed.value->parent);
   }
   // Total conversion is a direct contract, without claiming that recovery
   // ever supplies one of these malformed fragments to the converter.
   for (std::string_view malformed : {"", "a", "\"", "\"a", "a\"", "'a'"}) {
     const auto converted = moo::strip_quotes(malformed);
-    check(!converted && !converted.error.message.empty(), "quote-totality",
-          "malformed fragment returns an error");
+    CHECK(!converted && !converted.error.empty());
   }
   for (const auto& pair :
        {std::pair<std::string_view, std::string_view>{R"moo("")moo", ""},
         {R"moo("x\ny")moo", "xny"},
         {R"moo("a\"b")moo", "a\"b"}}) {
     const auto converted = moo::strip_quotes(pair.first);
-    check(converted && *converted.value == pair.second, "quote-totality",
-          "native backslash erasure retained");
+    CHECK(converted && *converted.value == pair.second);
   }
-  return !failures;
 }
 }  // namespace moo_conditional_fork_cases

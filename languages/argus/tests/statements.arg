@@ -4,7 +4,7 @@ Demo = proc(a, b: int) returns(int) signals(oops)
   z, w: int := f(a, b)
   y := 2
   y, x := 1, 2
-  v i := 9
+  v[i] := 9
   call_something()
   call_something() @ collector
   fork call_something()

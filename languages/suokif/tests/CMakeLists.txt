@@ -1,8 +1,3 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 # The grammar itself: every example parses clean into a Document.
 add_executable(suokif_grammar_test grammar_test.cpp)
 target_link_libraries(suokif_grammar_test PRIVATE suokifCore cursiv::test)

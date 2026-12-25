@@ -4,31 +4,27 @@
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/workspace/Document.hpp"
 #include "smtlibv2/CoreServices.hpp"
 #include "smtlibv2/generated/Smtlibv2/Module.hpp"
 namespace code_audit {
 namespace ast = smtlibv2::ast;
-inline bool run() {
+inline void run() {
   auto language = cursiv::createLanguage<smtlibv2::Smtlibv2CoreServices,
                                          smtlibv2::Smtlibv2SharedCoreServices,
                                          smtlibv2::install_core_module>();
   auto reflection = smtlibv2::generated::Smtlibv2::createAstReflection();
-  bool ok = true;
-  auto check = [&](bool b, const char* s) {
-    if (!b) {
-      std::fprintf(stderr, "smtlibv2 code audit: %s\n", s);
-      ok = false;
-    }
-  };
+
   const auto visit = [&](const cursiv::AstNode* root, auto&& callback) {
     std::function<void(const cursiv::AstNode*)> walk = [&](const auto* n) {
       if (!n) return;
       callback(n);
       reflection->visitProperties(
           *n, [&](std::string_view, std::uint32_t, cursiv::AstNode& c) {
-            check(c.parent == n, "parent ownership");
+            CHECK(c.parent == n);
             walk(&c);
           });
     };
@@ -67,9 +63,8 @@ inline bool run() {
     return errors;
   };
   const auto parse = [&](std::string_view source) {
-    auto r = language.language.parser->parse(source, cursiv::kNoCancel);
-    check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
-          "clean parse");
+    auto r = cursiv::test::expectCleanParse(*language.language.parser, source);
+
     visit(r.value, [](const auto*) {});
     return r;
   };
@@ -129,8 +124,8 @@ line| 123456789012345678901234567890))
   };
   for (const char* source : cases) {
     const auto r = parse(source);
-    check(r.valueAs<ast::Script>(), "script root");
-    check(validate(source) == 0, "native valid script validates");
+    CHECK(r.valueAs<ast::Script>());
+    CHECK(validate(source) == 0);
   }
   {
     const auto r = parse("(assert (= \"123\" \"123\")) (assert (= 123 123))");
@@ -139,19 +134,19 @@ line| 123456789012345678901234567890))
       if (const auto* x = cursiv::ast_cast<ast::SpecConstant>(n))
         values.push_back(x);
     });
-    check(values.size() == 4, "four constants");
-    if (values.size() == 4)
-      check(values[0]->isString && values[1]->isString &&
-                !values[2]->isString && !values[3]->isString &&
-                values[0]->text == values[2]->text,
-            "string and numeral remain distinct");
+    CHECK(values.size() == 4);
+    if (values.size() == 4) {
+      CHECK(values[0]->isString && values[1]->isString &&
+            !values[2]->isString && !values[3]->isString &&
+            values[0]->text == values[2]->text);
+    }
   }
   {
     const auto r = parse(
         "(set-option :produce-models true) (set-option :verbosity 123) "
         "(set-option :regular-output-channel \"stdout\")");
     const auto* d = r.valueAs<ast::Script>();
-    check(d && d->commands.size() == 3, "three options");
+    CHECK(d && d->commands.size() == 3);
     if (d && d->commands.size() == 3) {
       const auto* a = cursiv::ast_cast<ast::SetOptionCommand>(d->commands[0]);
       const auto* b = cursiv::ast_cast<ast::SetOptionCommand>(d->commands[1]);
@@ -165,10 +160,9 @@ line| 123456789012345678901234567890))
       const auto* text =
           c && c->option ? std::get_if<ast::SpecConstant*>(&c->option->value)
                          : nullptr;
-      check(flag && *flag == "true" && number && *number &&
-                !(*number)->isString && (*number)->text == "123" && text &&
-                *text && (*text)->isString && (*text)->text == "stdout",
-            "uniform attribute values");
+      CHECK(flag && *flag == "true" && number && *number &&
+            !(*number)->isString && (*number)->text == "123" && text && *text &&
+            (*text)->isString && (*text)->text == "stdout");
     }
   }
   {
@@ -176,7 +170,7 @@ line| 123456789012345678901234567890))
         "(declare-const a Int)\n; ignored\r(assert (= a 2))\n(assert (= a "
         "1))\n");
     const auto* d = r.valueAs<ast::Script>();
-    check(d && d->commands.size() == 2, "carriage return remains in comment");
+    CHECK(d && d->commands.size() == 2);
   }
   {
     const auto r = parse(R"smt(sat
@@ -189,7 +183,7 @@ line| 123456789012345678901234567890))
 true
 )smt");
     const auto* d = r.valueAs<ast::ResponseDoc>();
-    check(d && d->responses.size() == 5, "five native solver responses");
+    CHECK(d && d->responses.size() == 5);
     if (d && d->responses.size() == 5) {
       const auto* sat =
           cursiv::ast_cast<ast::CheckSatResponse>(d->responses[0]);
@@ -198,64 +192,58 @@ true
       const auto* info = cursiv::ast_cast<ast::SExprResponse>(d->responses[3]);
       const auto* option =
           cursiv::ast_cast<ast::SExprResponse>(d->responses[4]);
-      check(sat && sat->result == "sat" && value && model && info && option,
-            "native response forms");
+      CHECK(sat && sat->result == "sat" && value && model && info && option);
       const auto* outer =
           value ? std::get_if<ast::SExprList*>(&value->value) : nullptr;
       const auto* pair = outer && *outer && (*outer)->items.size() == 1
                              ? std::get_if<ast::SExprList*>(&(*outer)->items[0])
                              : nullptr;
-      check(pair && *pair && (*pair)->items.size() == 2,
-            "native get-value pair");
+      CHECK(pair && *pair && (*pair)->items.size() == 2);
       if (pair && *pair && (*pair)->items.size() == 2) {
         const auto* name = std::get_if<std::string_view>(&(*pair)->items[0]);
         const auto* v = std::get_if<ast::SpecConstant*>(&(*pair)->items[1]);
-        check(name && *name == "x" && v && *v && !(*v)->isString &&
-                  (*v)->text == "5",
-              "native get-value fields");
+        CHECK(name && *name == "x" && v && *v && !(*v)->isString &&
+              (*v)->text == "5");
       }
       const auto* values =
           info ? std::get_if<ast::SExprList*>(&info->value) : nullptr;
       if (values && *values && (*values)->items.size() == 2) {
         const auto* name = std::get_if<std::string_view>(&(*values)->items[0]);
         const auto* v = std::get_if<ast::SpecConstant*>(&(*values)->items[1]);
-        check(name && *name == ":name" && v && *v && (*v)->isString &&
-                  (*v)->text == "Z3",
-              "native info values");
+        CHECK(name && *name == ":name" && v && *v && (*v)->isString &&
+              (*v)->text == "Z3");
       } else
-        check(false, "native info pair");
+        CHECK(!"native info pair");
       const auto* flag =
           option ? std::get_if<std::string_view>(&option->value) : nullptr;
-      check(flag && *flag == "true", "native boolean option response");
+      CHECK(flag && *flag == "true");
     }
   }
   {
     const auto r = parse(
         "success\nunsupported\n(error \"bad \"\"thing\"\"\")\n\"hello\"\n()\n");
     const auto* d = r.valueAs<ast::ResponseDoc>();
-    check(d && d->responses.size() == 5, "general response stream");
+    CHECK(d && d->responses.size() == 5);
     if (d && d->responses.size() == 5) {
-      check(cursiv::ast_cast<ast::SuccessResponse>(d->responses[0]) &&
-                cursiv::ast_cast<ast::UnsupportedResponse>(d->responses[1]),
-            "general response tags");
+      CHECK(cursiv::ast_cast<ast::SuccessResponse>(d->responses[0]) &&
+            cursiv::ast_cast<ast::UnsupportedResponse>(d->responses[1]));
       const auto* e = cursiv::ast_cast<ast::ErrorResponse>(d->responses[2]);
       const auto* text = cursiv::ast_cast<ast::EchoResponse>(d->responses[3]);
-      check(e && e->message == "bad \"thing\"" && text && text->text == "hello",
-            "general response strings");
+      CHECK(e && e->message == "bad \"thing\"" && text &&
+            text->text == "hello");
     }
   }
   {
     const auto r = parse("(push) (pop) (push 2) (pop 2)");
     const auto* d = r.valueAs<ast::Script>();
-    check(d && d->commands.size() == 4, "default stack commands");
+    CHECK(d && d->commands.size() == 4);
     if (d && d->commands.size() == 4) {
       const auto* a = cursiv::ast_cast<ast::PushCommand>(d->commands[0]);
       const auto* b = cursiv::ast_cast<ast::PopCommand>(d->commands[1]);
       const auto* c = cursiv::ast_cast<ast::PushCommand>(d->commands[2]);
       const auto* e = cursiv::ast_cast<ast::PopCommand>(d->commands[3]);
-      check(a && b && c && e && a->count == "1" && b->count == "1" &&
-                c->count == "2" && e->count == "2",
-            "default and explicit stack counts");
+      CHECK(a && b && c && e && a->count == "1" && b->count == "1" &&
+            c->count == "2" && e->count == "2");
     }
   }
   const char* invalid = R"smt(
@@ -275,9 +263,7 @@ true
 )smt";
   const auto r = parse(invalid);
   const auto errors = validate(invalid);
-  if (errors != 13)
-    std::fprintf(stderr, "smtlibv2 validation errors: %u\n", errors);
-  check(errors == 13, "precise runtime errors after permissive parse");
-  return ok;
+
+  CHECK(errors == 13);
 }
 }  // namespace code_audit

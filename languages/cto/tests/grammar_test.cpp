@@ -12,6 +12,7 @@
 #include "cto/ast.hpp"
 #include "cto/generated/Cto/Module.hpp"
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
@@ -78,8 +79,7 @@ void car() {
     CHECK(m->imports[0]->path == "org.sample.owner.Owner");
     CHECK(!m->imports[0]->wildcard);
   }
-  CHECK(m->declarations.size() == 3);
-  if (m->declarations.size() != 3) return;
+  REQUIRE(m->declarations.size() == 3);
 
   const auto* carType =
       cursiv::ast_cast<ast::EnumDeclaration>(m->declarations[0]);
@@ -129,8 +129,7 @@ void owner() {
   if (m == nullptr) return;
 
   CHECK(m->imports.empty());
-  CHECK(m->declarations.size() == 6);
-  if (m->declarations.size() != 6) return;
+  REQUIRE(m->declarations.size() == 6);
 
   const auto* address = as_class(m->declarations[0]);
   CHECK(address != nullptr && address->name == "Address" &&
@@ -167,7 +166,6 @@ void owner() {
     }
     CHECK(owner->properties.size() == 3);
     if (owner->properties.size() == 3)
-      // Leading-zero SignedInteger literals remain decimal in Composer.
       CHECK(integer(owner->properties[2]->defaultValue) == 57);
   }
 }
@@ -182,8 +180,7 @@ void transaction() {
 
   CHECK(m->imports.size() == 1 && m->imports[0]->wildcard &&
         m->imports[0]->path == "org.sample.car");
-  CHECK(m->declarations.size() == 2);
-  if (m->declarations.size() != 2) return;
+  REQUIRE(m->declarations.size() == 2);
 
   const auto* buy =
       cursiv::ast_cast<ast::TransactionDeclaration>(m->declarations[0]);
@@ -216,10 +213,8 @@ void coverage() {
   if (m == nullptr || m->declarations.size() != 3) return;
 
   const auto* boite = as_class(m->declarations[1]);
-  CHECK(boite != nullptr && boite->name == "Boîte");
-  if (boite == nullptr) return;
-  CHECK(boite->properties.size() == 10);
-  if (boite->properties.size() != 10) return;
+  REQUIRE(boite != nullptr && boite->name == "Boîte");
+  REQUIRE(boite->properties.size() == 10);
 
   // The `identifier` soft keyword: ASSET and PARTICIPANT stand as field
   // names.
@@ -292,10 +287,9 @@ void numeric_boundaries() {
     const auto source = with_default(value);
     const auto result = engine().parse(source, cursiv::kNoCancel);
     CHECK(!result.cst().recovered());
-    CHECK(result.diagnostics.size() == 1);
-    if (result.diagnostics.size() == 1)
-      CHECK(result.diagnostics[0].kind ==
-            cursiv::DiagnosticKind::ConversionError);
+    REQUIRE(result.diagnostics.size() == 1);
+    CHECK(result.diagnostics[0].kind ==
+          cursiv::DiagnosticKind::ConversionError);
   }
   // The exponent used to fall beyond the converter's fixed 64-byte buffer.
   const auto source = with_default("1." + std::string(80, '0') + "e3D");
@@ -359,8 +353,8 @@ abstract participant P {}
                                      cursiv::kNoCancel);
   check_clean(result);
   const auto* model = result.valueAs<ast::Model>();
-  CHECK(model && model->imports.size() == 1 && model->declarations.size() == 5);
-  if (!model || model->declarations.size() != 5) return;
+  REQUIRE(model && model->imports.size() == 1 &&
+          model->declarations.size() == 5);
   if (model->imports.size() == 1)
     CHECK(model->imports[0]->uri == "https://example.org/a.cto");
   const auto* asset = as_class(model->declarations[0]);
@@ -411,19 +405,12 @@ abstract participant P {}
   }
 }
 
-}  // namespace
-
-int main() {
-  car();
-  owner();
-  transaction();
-  valid_datetime();
-  invalid_namespace();
-  invalid_reference();
-  coverage();
-  numeric_boundaries();
-  native_defaults();
-  composer_primary_forms();
+void the_examples_parse() {
+  for (const char* name : {"dom.cto", "geo.cto"}) {
+    const std::string src = example(name);
+    CHECK(!src.empty());
+    check_clean(engine().parse(src, cursiv::kNoCancel));
+  }
   for (const std::string_view modifiers : {"@A abstract @B", "@A @B"}) {
     const std::string source =
         "namespace x " + std::string(modifiers) + " concept C {}";
@@ -437,5 +424,90 @@ int main() {
           declaration->isAbstract ==
               (modifiers.find("abstract") != std::string_view::npos));
   }
+}
+
+void concerto_three() {
+  const cursiv::ParseResult r = engine().parse(
+      "concerto version \"^3.0.0\"\n"
+      "namespace org.x@1.0.0\n"
+      "import org.y@2.0.0.Person\n"
+      "import org.y@2.0.0.{A, B as C}\n"
+      "scalar Code extends String default=\"a\" regex=/^[A-Z]$/ "
+      "length=[1,3]\n"
+      "scalar N extends Integer range=[0,]\n"
+      "map Dict { o String --> Person }\n"
+      "asset A identified { o String[] x size=[,2] }\n",
+      cursiv::kNoCancel);
+  check_clean(r);
+  const ast::Model* m = r.valueAs<ast::Model>();
+  REQUIRE(m != nullptr && m->imports.size() == 2 &&
+          m->declarations.size() == 4);
+  CHECK(m->concertoVersion == "^3.0.0");
+  CHECK(m->namespaceName == "org.x@1.0.0");
+  CHECK(m->imports[0]->path == "org.y@2.0.0.Person");
+  const auto& types = m->imports[1]->types;
+  CHECK(types.size() == 2 && types[1]->name == "B" && types[1]->alias == "C");
+  const auto* code =
+      cursiv::ast_cast<ast::ScalarDeclaration>(m->declarations[0]);
+  CHECK(code != nullptr && code->typeName == "String" &&
+        str(code->defaultValue) == "a" && code->regex == "^[A-Z]$" &&
+        code->lengthMin == 1 && code->lengthMax == 3);
+  const auto* n = cursiv::ast_cast<ast::ScalarDeclaration>(m->declarations[1]);
+  CHECK(n != nullptr && n->rangeMin == 0.0 && !n->rangeMax);
+  const auto* dict = cursiv::ast_cast<ast::MapDeclaration>(m->declarations[2]);
+  CHECK(dict != nullptr && dict->key->typeName == "String" &&
+        dict->value->isReference && dict->value->typeName == "Person");
+  const ast::ClassDeclaration* a = as_class(m->declarations[3]);
+  CHECK(a != nullptr && a->isIdentified && a->identifiedBy.empty() &&
+        a->properties.size() == 1 && !a->properties[0]->sizeMin &&
+        a->properties[0]->sizeMax == 2);
+  // Flags are glued to the regex, even when they spell a keyword.
+  const cursiv::ParseResult other = engine().parse(
+      "concerto version '3' namespace a@1.0.0-alpha.beta+b.c "
+      "import b@1.0.0-rc.x.C import c.* "
+      "scalar S extends String regex=/a/optional "
+      "scalar D extends Double default=1.5 range=[-1.0,]",
+      cursiv::kNoCancel);
+  check_clean(other);
+  const ast::Model* o = other.valueAs<ast::Model>();
+  REQUIRE(o != nullptr && o->imports.size() == 2 &&
+          o->declarations.size() == 2);
+  CHECK(o->concertoVersion == "3" &&
+        o->namespaceName == "a@1.0.0-alpha.beta+b.c");
+  CHECK(o->imports[0]->path == "b@1.0.0-rc.x.C" && o->imports[1]->path == "c" &&
+        o->imports[1]->wildcard);
+  const auto* flagged =
+      cursiv::ast_cast<ast::ScalarDeclaration>(o->declarations[0]);
+  CHECK(flagged != nullptr && flagged->regexFlags == "optional");
+  for (const char* invalid :
+       {"namespace a@01.0.0", "namespace a@1.0.0-rc.01",
+        "namespace a import b@1.0.0", "namespace a import b@1.0.0.C.{D}",
+        "namespace a import b@1.0.0 .{C}", "namespace a import b.{C,\nD}",
+        "namespace a import b.{C as String}",
+        "namespace a scalar S extends Integer default=1.5",
+        "namespace a scalar S extends Double range=[0,1]",
+        "namespace a scalar S extends String regex=/a/length=[1,2]",
+        "namespace a concept C { o String[][] x }",
+        "namespace a.b map D { o Boolean o String }",
+        "namespace a.b map D { o String --> String }"})
+    check_invalid(engine().parse(invalid, cursiv::kNoCancel));
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  car();
+  owner();
+  transaction();
+  valid_datetime();
+  invalid_namespace();
+  invalid_reference();
+  coverage();
+  numeric_boundaries();
+  native_defaults();
+  composer_primary_forms();
+  concerto_three();
+  the_examples_parse();
   return cursiv::test::report("cto_grammar_test");
 }

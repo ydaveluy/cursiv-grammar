@@ -4,8 +4,7 @@
 cursiv_generate_language(ID muparser
     GRAMMAR    muparser/MuparserGrammar.hpp
     NAMESPACE  muparser::Muparser
-    EXTENSIONS .muparser
-    OUT        muparser/generated)
+    EXTENSIONS .muparser)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

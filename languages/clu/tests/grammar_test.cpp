@@ -3,14 +3,13 @@
 // The smoke test of the language: parse every file in example/, check each
 // tree, and read a few real field values back out of one of them.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 
 #include "clu/CoreServices.hpp"
 #include "clu/ast.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -19,82 +18,68 @@
 
 namespace {
 
-int fail(const std::filesystem::path& file, const char* what) {
-  std::fprintf(stderr, "clu: %s: %s\n", file.string().c_str(), what);
-  return 1;
-}
-
-int check_fields(const std::filesystem::path& dir) {
+void check_fields(const std::filesystem::path& dir) {
   const auto language =
       cursiv::createLanguage<clu::CluCoreServices, clu::CluSharedCoreServices,
                              clu::install_core_module>();
 
   const std::filesystem::path file = dir / "bottles-133.clu";
-  std::ifstream in(file);
-  if (!in) return fail(file, "the document is not readable");
-  const std::string text((std::istreambuf_iterator<char>(in)),
-                         std::istreambuf_iterator<char>());
 
-  const cursiv::ParseResult result =
-      language.language.parser->parse(text, cursiv::kNoCancel);
-  if (result.cst().recovered() || !result.diagnostics.empty())
-    return fail(file, "the document does not parse clean");
+  const std::string text = cursiv::test::readFile(file.string());
+  CHECK(!text.empty());
+
+  const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+      *language.language.parser, text, file.filename().string());
 
   const auto* const module = result.valueAs<clu::ast::Module>();
-  if (module == nullptr) return fail(file, "the parse built no Module");
-  if (module->routine == nullptr ||
-      module->routine->type != &cursiv::kAstTypeTag<clu::ast::Routine>)
-    return fail(file, "the module's routine is not a Routine");
+  REQUIRE(module != nullptr);
+  REQUIRE(module->routines.size() == 1);
+  REQUIRE(module->routines[0]->type == &cursiv::kAstTypeTag<clu::ast::Routine>);
 
-  const auto& routine = *static_cast<const clu::ast::Routine*>(module->routine);
-  if (routine.name != "start_up" || routine.endName != "start_up")
-    return fail(file, "the routine's name does not read back");
-  if (routine.ownVars.size() != 1 || routine.ownVars[0]->decls.empty() ||
-      routine.ownVars[0]->decls[0]->names.empty() ||
-      routine.ownVars[0]->decls[0]->names[0] != "po")
-    return fail(file, "the own variable's name does not read back");
-  if (routine.statements.empty() ||
-      routine.statements[0]->type != &cursiv::kAstTypeTag<clu::ast::ForStmt>)
-    return fail(file, "the first statement is not the for loop");
+  const auto& routine =
+      *static_cast<const clu::ast::Routine*>(module->routines[0]);
+  CHECK(routine.name == "start_up");
+  CHECK(routine.endName == "start_up");
+  REQUIRE(routine.ownVars.size() == 1);
+  REQUIRE(!routine.ownVars[0]->decls.empty());
+  REQUIRE(!routine.ownVars[0]->decls[0]->names.empty());
+  CHECK(routine.ownVars[0]->decls[0]->names[0] == "po");
+  REQUIRE(!routine.statements.empty());
+  REQUIRE(routine.statements[0]->type ==
+          &cursiv::kAstTypeTag<clu::ast::ForStmt>);
 
   const auto& loop =
       *static_cast<const clu::ast::ForStmt*>(routine.statements[0]);
-  if (loop.decls.size() != 1 || loop.decls[0]->names.empty() ||
-      loop.decls[0]->names[0] != "i")
-    return fail(file, "the loop variable's name does not read back");
-
-  return 0;
+  REQUIRE(loop.decls.size() == 1);
+  REQUIRE(!loop.decls[0]->names.empty());
+  CHECK(loop.decls[0]->names[0] == "i");
 }
 
 // `**` is right-associative (CLU Reference Manual, A.6.11, p.356): the only
 // operator so marked, and the port's own infix table had it left.
-int check_power_right_assoc() {
+void check_power_right_assoc() {
   const auto language =
       cursiv::createLanguage<clu::CluCoreServices, clu::CluSharedCoreServices,
                              clu::install_core_module>();
-  const cursiv::ParseResult r = language.language.parser->parse(
-      "p = proc ()\n    x: int := a + b ** c ** d\nend p\n", cursiv::kNoCancel);
-  if (r.cst().recovered() || !r.diagnostics.empty())
-    return fail("probe", "a + b ** c ** d does not parse clean");
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+      *language.language.parser,
+      "p = proc ()\n    x: int := a + b ** c ** d\nend p\n");
 
   const auto* const module = r.valueAs<clu::ast::Module>();
-  const auto& routine = *static_cast<const clu::ast::Routine*>(module->routine);
+  const auto& routine =
+      *static_cast<const clu::ast::Routine*>(module->routines[0]);
   const auto& outer =
       *static_cast<const clu::ast::VarInitStmt*>(routine.statements[0]);
   const auto* const add = static_cast<const clu::ast::BinaryExpr*>(outer.value);
-  if (add->type != &cursiv::kAstTypeTag<clu::ast::BinaryExpr> ||
-      add->op != clu::ast::BinOp::add)
-    return fail("probe", "a + (...) is not the outermost node");
+  REQUIRE(add->type == &cursiv::kAstTypeTag<clu::ast::BinaryExpr>);
+  CHECK(add->op == clu::ast::BinOp::add);
   const auto* const rhs = static_cast<const clu::ast::BinaryExpr*>(add->right);
-  if (rhs->type != &cursiv::kAstTypeTag<clu::ast::BinaryExpr> ||
-      rhs->op != clu::ast::BinOp::power)
-    return fail("probe", "b ** c ** d did not group under +");
+  REQUIRE(rhs->type == &cursiv::kAstTypeTag<clu::ast::BinaryExpr>);
+  CHECK(rhs->op == clu::ast::BinOp::power);
   const auto* const rhsRight =
       static_cast<const clu::ast::BinaryExpr*>(rhs->right);
-  if (rhsRight->type != &cursiv::kAstTypeTag<clu::ast::BinaryExpr> ||
-      rhsRight->op != clu::ast::BinOp::power)
-    return fail("probe", "b ** c ** d read left-associative: (b ** c) ** d");
-  return 0;
+  REQUIRE(rhsRight->type == &cursiv::kAstTypeTag<clu::ast::BinaryExpr>);
+  CHECK(rhsRight->op == clu::ast::BinOp::power);
 }
 
 // An equate's bare name (`Q = foo`) is an expression: `constant: expression |
@@ -102,35 +87,31 @@ int check_power_right_assoc() {
 // but a type set with `p_expr` (PCLU, cmpclu/pdefn1.clu, `p_equate`). Whether
 // `foo` names a constant or a type is left to name resolution; a type keyword
 // still opens a type_spec (`R = int`).
-int check_equate_bare_name_reading() {
+void check_equate_bare_name_reading() {
   const auto language =
       cursiv::createLanguage<clu::CluCoreServices, clu::CluSharedCoreServices,
                              clu::install_core_module>();
-  const cursiv::ParseResult r = language.language.parser->parse(
-      "p = proc ()\n    Q = foo\n    R = int\nend p\n", cursiv::kNoCancel);
-  if (r.cst().recovered() || !r.diagnostics.empty())
-    return fail("probe", "Q = foo does not parse clean");
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+      *language.language.parser,
+      "p = proc ()\n    Q = foo\n    R = int\nend p\n");
+
   const auto* const module = r.valueAs<clu::ast::Module>();
-  const auto& routine = *static_cast<const clu::ast::Routine*>(module->routine);
-  if (routine.bodyEquates.size() != 2)
-    return fail("probe", "Q = foo, R = int did not read as two equates");
+  const auto& routine =
+      *static_cast<const clu::ast::Routine*>(module->routines[0]);
+  REQUIRE(routine.bodyEquates.size() == 2);
 
   const auto& bare = *routine.bodyEquates[0];
-  if (!std::holds_alternative<clu::ast::Expression*>(bare.value))
-    return fail("probe", "Q = foo no longer reads as an Expression");
+  REQUIRE(std::holds_alternative<clu::ast::Expression*>(bare.value));
   const auto* const name = static_cast<const clu::ast::NameRef*>(
       std::get<clu::ast::Expression*>(bare.value));
-  if (name->type != &cursiv::kAstTypeTag<clu::ast::NameRef> ||
-      name->name != "foo")
-    return fail("probe", "Q = foo is not the name foo");
+  REQUIRE(name->type == &cursiv::kAstTypeTag<clu::ast::NameRef>);
+  CHECK(name->name == "foo");
 
-  if (!std::holds_alternative<clu::ast::TypeSpec*>(
-          routine.bodyEquates[1]->value))
-    return fail("probe", "R = int no longer reads as a TypeSpec");
-  return 0;
+  CHECK(std::holds_alternative<clu::ast::TypeSpec*>(
+      routine.bodyEquates[1]->value));
 }
 
-int check_native_shapes() {
+void check_native_shapes() {
   namespace ast = clu::ast;
   const auto language =
       cursiv::createLanguage<clu::CluCoreServices, clu::CluSharedCoreServices,
@@ -148,22 +129,24 @@ _P = PROC [T: TYPE] (a: ARRAY[T], s: SEQUENCE[INT]);
 END _p;
 )clu";
   const auto result =
-      language.language.parser->parse(source, cursiv::kNoCancel);
+      cursiv::test::expectCleanParse(*language.language.parser, source);
   const auto* module = result.valueAs<ast::Module>();
   const auto* routine =
-      module ? cursiv::ast_cast<ast::Routine>(module->routine) : nullptr;
-  if (!result.accepted || result.cst().recovered() ||
-      !result.diagnostics.empty() || !routine || routine->parms.size() != 1 ||
-      !routine->parms[0]->isTypeParam || routine->args.size() != 2 ||
-      routine->statements.size() != 8)
-    return fail("native-shapes",
-                "native syntax did not build its complete routine");
+      module ? cursiv::ast_cast<ast::Routine>(module->routines[0]) : nullptr;
+
+  REQUIRE(routine);
+  REQUIRE(routine->parms.size() == 1);
+  REQUIRE(routine->parms[0]->isTypeParam);
+  REQUIRE(routine->args.size() == 2);
+  REQUIRE(routine->statements.size() == 8);
   const auto* array =
       cursiv::ast_cast<ast::ArrayTypeSpec>(routine->args[0]->type);
   const auto* seq =
       cursiv::ast_cast<ast::SequenceTypeSpec>(routine->args[1]->type);
-  if (!array || !array->element || !seq || !seq->element)
-    return fail("native-shapes", "array or sequence element type was lost");
+  REQUIRE(array);
+  REQUIRE(array->element);
+  REQUIRE(seq);
+  REQUIRE(seq->element);
   bool ch = false, str = false, real = false, force = false, zero_call = false,
        continued = false, handler = false;
   for (const auto* node : result.nodes()) {
@@ -182,33 +165,39 @@ END _p;
       handler |= v->decls.size() == 1 && v->decls[0]->names.size() == 1 &&
                  v->decls[0]->names[0] == "why";
   }
-  if (!ch || !str || !real || !force || !zero_call || !continued || !handler)
-    return fail("native-shapes",
-                "native literal, call or handler capture was lost");
+  REQUIRE(ch);
+  REQUIRE(str);
+  REQUIRE(real);
+  REQUIRE(force);
+  REQUIRE(zero_call);
+  REQUIRE(continued);
+  REQUIRE(handler);
   const auto validation =
       cursiv::test::validationHelper(language.language, source);
-  if (!validation.diagnostics.empty())
-    return fail("native-shapes", "case-insensitive END name was rejected");
+  CHECK(validation.diagnostics.empty());
   const std::string set_source =
       "S = {t | t has equal: proctype(t, t) returns(bool)}; "
       "p = proc [u: type]() where u in S; end p;";
   const auto set_result =
-      language.language.parser->parse(set_source, cursiv::kNoCancel);
+      cursiv::test::expectCleanParse(*language.language.parser, set_source);
   const auto* set_module = set_result.valueAs<ast::Module>();
   const auto* set_routine =
-      set_module ? cursiv::ast_cast<ast::Routine>(set_module->routine)
+      set_module ? cursiv::ast_cast<ast::Routine>(set_module->routines[0])
                  : nullptr;
   const auto* set =
       set_module && set_module->equates.size() == 1
           ? std::get_if<ast::TypeSet*>(&set_module->equates[0]->value)
           : nullptr;
-  if (!set_result.accepted || set_result.cst().recovered() ||
-      !set_result.diagnostics.empty() || !set || !*set || (*set)->name != "t" ||
-      (*set)->items.size() != 1 || (*set)->items[0]->name != "t" ||
-      (*set)->items[0]->ops.size() != 1 || !set_routine ||
-      set_routine->where.size() != 1 || set_routine->where[0]->inName != "S")
-    return fail("native-shapes",
-                "type-set binder, operation or named restriction was lost");
+
+  REQUIRE(set);
+  REQUIRE(*set);
+  CHECK((*set)->name == "t");
+  REQUIRE((*set)->items.size() == 1);
+  CHECK((*set)->items[0]->name == "t");
+  REQUIRE((*set)->items[0]->ops.size() == 1);
+  REQUIRE(set_routine);
+  REQUIRE(set_routine->where.size() == 1);
+  CHECK(set_routine->where[0]->inName == "S");
   for (const char* invalid :
        {"p = proc t: type() end p", "p = proc(a: array) end p",
         "p = proc(a: sequence int) end p",
@@ -218,26 +207,103 @@ END _p;
         "p = proc() int: int end p"}) {
     const auto bad =
         language.language.parser->parse(invalid, cursiv::kNoCancel);
-    if (bad.accepted && !bad.cst().recovered() && bad.diagnostics.empty())
-      return fail("native-shapes",
-                  "old non-native spelling was still accepted");
+    CHECK(!bad.accepted || bad.cst().recovered() || !bad.diagnostics.empty());
   }
-  return 0;
 }
 
-}  // namespace
+// A file holds several modules with equates between them, and a lone `;` is
+// an empty body.
+void check_modules() {
+  namespace ast = clu::ast;
+  const auto language =
+      cursiv::createLanguage<clu::CluCoreServices, clu::CluSharedCoreServices,
+                             clu::install_core_module>();
+  const auto result = cursiv::test::expectCleanParse(
+      *language.language.parser,
+      "n = 1\np = proc () end p;\nm = n;\nc = cluster is q\n"
+      "  q = proc () tagcase x others: ; end end q\nend c\n"
+      "r = iter () ; end r\n");
+  const auto* module = result.valueAs<ast::Module>();
+  REQUIRE(module && module->routines.size() == 3);
+  REQUIRE(module->equates.size() == 2);
+  CHECK(module->equates[1]->name == "m");
+  const auto* cluster = cursiv::ast_cast<ast::Cluster>(module->routines[1]);
+  REQUIRE(cluster && cluster->routines.size() == 1);
+  REQUIRE(cluster->routines[0]->statements.size() == 1);
+  const auto* tagcase =
+      cursiv::ast_cast<ast::TagcaseStmt>(cluster->routines[0]->statements[0]);
+  REQUIRE(tagcase && tagcase->hasOthers && tagcase->othersBody);
+  CHECK(tagcase->othersBody->statements.empty());
+  const auto* last = cursiv::ast_cast<ast::Routine>(module->routines[2]);
+  CHECK(last && last->isIterator && last->name == "r");
+}
 
-int main() {
+// A `(` after a primary, `return` or the name of a signal always opens their
+// list, on the next line too. No statement starts with a `(`.
+void check_calls() {
+  namespace ast = clu::ast;
+  const auto language =
+      cursiv::createLanguage<clu::CluCoreServices, clu::CluSharedCoreServices,
+                             clu::install_core_module>();
+  const std::string source =
+      "p = proc ()\n x := f(1)(2).b(3)[4]\n y := x\n (5)\n g.h()(6)\n"
+      " signal e(7)\n exit o\n (8)\n return\n (9, 10)\nend p\n";
+  const auto result =
+      cursiv::test::expectCleanParse(*language.language.parser, source);
+  const auto* module = result.valueAs<ast::Module>();
+  const auto* routine =
+      module ? cursiv::ast_cast<ast::Routine>(module->routines[0]) : nullptr;
+  REQUIRE(routine && routine->statements.size() == 6);
+  const auto& all = routine->statements;
+  const auto* x = cursiv::ast_cast<ast::AssignStmt>(all[0]);
+  REQUIRE(x && x->values.size() == 1);
+  const auto* index = cursiv::ast_cast<ast::Index>(x->values[0]);
+  REQUIRE(index);
+  const auto* outer = cursiv::ast_cast<ast::Call>(index->object);
+  REQUIRE(outer && outer->args.size() == 1);
+  const auto* select = cursiv::ast_cast<ast::Select>(outer->callee);
+  REQUIRE(select && select->name == "b");
+  const auto* second = cursiv::ast_cast<ast::Call>(select->object);
+  REQUIRE(second && cursiv::ast_cast<ast::Call>(second->callee));
+  const auto* y = cursiv::ast_cast<ast::AssignStmt>(all[1]);
+  REQUIRE(y && y->values.size() == 1);
+  const auto* called = cursiv::ast_cast<ast::Call>(y->values[0]);
+  CHECK(called && cursiv::ast_cast<ast::NameRef>(called->callee));
+  const auto* statement = cursiv::ast_cast<ast::ExprStmt>(all[2]);
+  REQUIRE(statement);
+  const auto* invocation = cursiv::ast_cast<ast::Call>(statement->call);
+  REQUIRE(invocation && invocation->args.size() == 1);
+  const auto* inner = cursiv::ast_cast<ast::Call>(invocation->callee);
+  CHECK(inner && inner->args.empty());
+  const auto* signal = cursiv::ast_cast<ast::SignalStmt>(all[3]);
+  const auto* exit = cursiv::ast_cast<ast::ExitStmt>(all[4]);
+  const auto* back = cursiv::ast_cast<ast::ReturnStmt>(all[5]);
+  CHECK(signal && signal->values.size() == 1);
+  CHECK(exit && exit->values.size() == 1);
+  CHECK(back && back->values.size() == 2);
+  for (const char* invalid : {"p = proc () x := f (a).b := 2 end p",
+                              "p = proc () x: int := f(1) (a).b := 2 end p",
+                              "p = proc () return (a).b := 2 end p",
+                              "p = proc () a = f (x).b := 2 end p",
+                              "p = proc () a = f[1] (x).b := 2 end p",
+                              "p = proc () signal e (a)(b) end p"}) {
+    const auto bad =
+        language.language.parser->parse(invalid, cursiv::kNoCancel);
+    CHECK(!bad.accepted || bad.cst().recovered() || !bad.diagnostics.empty());
+  }
+}
+
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<clu::CluCoreServices, clu::CluSharedCoreServices,
                              clu::install_core_module>();
 
-  if (!clu_converter_cases::run(*language.language.parser)) return 1;
-  if (!clu_representation_cases::run(*language.language.parser)) return 1;
+  clu_converter_cases::run(*language.language.parser);
+  clu_representation_cases::run(*language.language.parser);
 
   int total = 0;
-  int failures = 0;
-  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
+
+  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR}) {
     for (const std::filesystem::directory_entry& entry :
          std::filesystem::directory_iterator(dir)) {
       if (!entry.is_regular_file() || entry.path().extension() != ".clu")
@@ -245,43 +311,31 @@ int main() {
       const std::filesystem::path& file = entry.path();
       ++total;
 
-      std::ifstream in(file);
-      if (!in) {
-        failures += fail(file, "the document is not readable");
-        continue;
-      }
-      const std::string text((std::istreambuf_iterator<char>(in)),
-                             std::istreambuf_iterator<char>());
+      const std::string text = cursiv::test::readFile(file.string());
+      CHECK(!text.empty());
 
-      const cursiv::ParseResult result =
-          language.language.parser->parse(text, cursiv::kNoCancel);
-      // `recovered()` is set when the parser had to repair the input to keep
-      // going: a clean document leaves it false. Every file here is meant to
-      // parse cleanly, so a diagnostic is also a failure.
-      if (result.cst().recovered()) {
-        failures += fail(file, "the document does not parse clean");
-        continue;
-      }
-      if (!result.diagnostics.empty()) {
-        failures += fail(file, "the document carries a diagnostic");
-        continue;
-      }
+      const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+          *language.language.parser, text, file.filename().string());
 
-      const cursiv::AstNode* const root = result.value;
-      if (root == nullptr ||
-          root->type != &cursiv::kAstTypeTag<clu::ast::Module>)
-        failures += fail(file, "the parse built no Module");
+      const auto* const root = result.valueAs<clu::ast::Module>();
+      CHECK(root != nullptr);
     }
+  }
 
-  if (total == 0) return fail(CURSIV_EXAMPLE_DIR, "no example documents");
-  if (failures > 0) return 1;
+  REQUIRE(total != 0);
 
-  failures += check_fields(CURSIV_EXAMPLE_DIR);
-  failures += check_power_right_assoc();
-  failures += check_equate_bare_name_reading();
-  failures += check_native_shapes();
-  if (failures > 0) return 1;
+  check_fields(CURSIV_EXAMPLE_DIR);
+}
 
-  std::printf("clu: %d example(s) parse\n", total);
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  check_power_right_assoc();
+  check_equate_bare_name_reading();
+  check_native_shapes();
+  check_calls();
+  check_modules();
+  return cursiv::test::report("clu_grammar_test");
 }

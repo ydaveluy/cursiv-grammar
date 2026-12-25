@@ -40,9 +40,9 @@ inline J node(const a::MapValue& p) {
 }
 #ifndef AUDIT_BEFORE
 inline J node(const a::IntegerLit& p) {
-  auto v = blueprint::integer_value(p);
-  return v ? J(J::Object{{"integer", std::to_string(*v)}})
-           : J(J::Object{{"integer_raw", p.raw}});
+  if (const auto v = blueprint::integer_value(p))
+    return J::Object{{"integer", std::to_string(*v)}};
+  return J::Object{{"integer_raw", p.raw}};
 }
 inline J node(const a::StringLit& p) {
   return J::Object{{"string", hex(blueprint::string_value(p).text)}};
@@ -93,7 +93,7 @@ inline J node(const a::Select& p) {
 }
 inline J view(const a::Document& d) {
   J::Array o;
-  for (auto& v : d.definitions)
+  for (auto& v : d.definitions) {
     std::visit(
         [&](auto* p) {
           using T = std::remove_cvref_t<decltype(*p)>;
@@ -107,6 +107,7 @@ inline J view(const a::Document& d) {
                           {"properties", properties(p->properties)}});
         },
         v);
+  }
   return o;
 }
 }  // namespace audit

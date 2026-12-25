@@ -4,8 +4,7 @@
 cursiv_generate_language(ID clu
     GRAMMAR    clu/CluGrammar.hpp
     NAMESPACE  clu::Clu
-    EXTENSIONS .clu
-    OUT        clu/generated)
+    EXTENSIONS .clu)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

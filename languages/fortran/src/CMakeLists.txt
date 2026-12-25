@@ -4,8 +4,7 @@
 cursiv_generate_language(ID fortran
     GRAMMAR    fortran/FortranGrammar.hpp
     NAMESPACE  fortran::Fortran
-    EXTENSIONS .f90
-    OUT        fortran/generated)
+    EXTENSIONS .f90)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

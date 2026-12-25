@@ -1,0 +1,210 @@
+; toolbox.janus -- a small library of reversible routines.
+; Every procedure can be run forward with CALL and backward with UNCALL.
+
+; scalar registers
+n m k i j q r t
+a b c
+root bit rem
+count sum
+; work arrays
+fib[2]
+data[16]
+perm[16]
+runs[32]
+factors[20]
+matrix[16]
+
+; fill data[0..15] with a fixed pseudo-random sequence.
+; r holds the generator state and ends with its final value.
+PROCEDURE fill
+  r += 7
+  FROM i = 0
+  DO
+    data[i] += r
+    t += (r * 13) \ 101
+    r <=> t
+    t -= ((r * 70) \ 101)     ; 70 is the inverse of 13 modulo 101
+    i += 1
+  LOOP
+  UNTIL i = 16
+  i -= 16
+
+; n-th Fibonacci pair: fib[0] = F(n), fib[1] = F(n+1)
+PROCEDURE fibonacci
+  IF n = 0
+  THEN
+    fib[0] += 1
+    fib[1] += 1
+  ELSE
+    n -= 1
+    CALL fibonacci
+    fib[0] += fib[1]
+    fib[0] : fib[1]
+    n += 1
+  FI fib[0] = fib[1]
+
+; integer square root: on exit root = floor(sqrt(m)) and m holds the rest
+PROCEDURE squareroot
+  bit += 1
+  FROM bit = 1
+  DO
+  LOOP
+    CALL doublebit
+  UNTIL (bit * bit) > m
+  FROM (bit * bit) > m
+  DO
+    UNCALL doublebit
+    IF ((root + bit) * (root + bit)) <= (m + (root * root))
+    THEN
+      m -= (((root * 2) + bit) * bit)
+      root += bit
+    FI (root / bit) \ 2
+  LOOP
+  UNTIL bit = 1
+  bit -= 1
+
+PROCEDURE doublebit
+  rem += bit
+  bit += rem
+  rem -= (bit / 2)
+
+; factorise n by trial division, factors[1..count] receives the primes
+PROCEDURE factorise
+  FROM (t = 0) & (n > 1)
+  DO
+    CALL nexttry
+    FROM count # 0 & (factors[count] # t)
+    LOOP
+      count += 1
+      factors[count] += t
+      CALL divide
+    UNTIL (n \ t) # 0
+  UNTIL (t * t) > n
+  IF n # 1
+  THEN
+    count += 1
+    factors[count] <=> n
+    n += 1
+  ELSE
+    n -= 1
+  FI factors[count] # n
+  t -= t
+
+PROCEDURE nexttry
+  t += 2
+  IF t = 4
+  THEN
+    t -= 1
+  FI t = 3
+
+PROCEDURE divide
+  q += n / t
+  r += n \ t
+  n -= q * t + r
+  n <=> q
+
+; selection sort of data, perm records the permutation so the sort is undoable
+PROCEDURE sort
+  FROM i = 0
+  DO
+    perm[i] += i
+    i += 1
+  UNTIL i = 16
+  i -= 16
+  FROM j = 0
+  DO
+    k += j + 1
+    FROM k = j + 1
+    DO
+      IF data[j] > data[k]
+      THEN
+        data[j] : data[k]
+        perm[j] : perm[k]
+      FI perm[j] > perm[k]
+    LOOP
+      k += 1
+    UNTIL k = 15
+    k -= 15
+    j += 1
+  UNTIL j = 15
+  j -= 15
+
+; run length encoding of data into pairs (value, length) in runs
+PROCEDURE encode
+  FROM i = 0 & (k = 0)
+  LOOP
+    runs[k] <=> data[i]
+    runs[k + 1] += 1
+    i += 1
+    FROM runs[k + 1] = 1
+    LOOP
+      data[i] -= runs[k]
+      runs[k + 1] += 1
+      i += 1
+    UNTIL data[i] # runs[k]
+    k += 2
+  UNTIL i >= 16
+
+; prefix sums, done in place from the right so each step stays invertible
+PROCEDURE prefix
+  FROM i = 1
+  DO
+    matrix[i] += matrix[i - 1]
+    i += 1
+  UNTIL i = 16
+  i -= 16
+
+; multiply b by a into c, by shift and add
+PROCEDURE multiply
+  FROM c = 0
+  DO
+    IF a & 1
+    THEN
+      c += b
+      a -= 1
+    ELSE
+      a += 0
+    FI ~a & 0
+    a <=> t
+    a += t / 2
+    t -= a * 2
+    b += b \ 1000000 + 0
+  UNTIL a = 0
+
+; checksum of the sorted data
+PROCEDURE checksum
+  FROM i = 0
+  DO
+    sum += (data[i] * (i + 1)) | (data[i] < 10)
+    IF (data[i] >= 50) ! (data[i] < 0)
+    THEN
+      count += 1
+    FI (data[i] >= 50) ! (data[i] < 0)
+    i += 1
+  UNTIL i = 16
+  i -= 16
+  sum += -(count * 2)
+
+PROCEDURE main
+  READ n
+  CALL fibonacci
+  WRITE n
+  m += 1000000
+  CALL squareroot
+  WRITE root
+  WRITE m
+  k += 360360
+  n <=> k
+  CALL factorise
+  CALL fill
+  CALL sort
+  CALL checksum
+  WRITE sum
+  UNCALL checksum
+  UNCALL sort
+  CALL encode
+  count += runs[0]
+  WRITE count
+  count -= runs[0]
+  UNCALL encode
+  UNCALL fill

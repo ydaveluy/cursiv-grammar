@@ -1,9 +1,10 @@
 #pragma once
-#include <cstdio>
 #include <initializer_list>
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
@@ -17,24 +18,16 @@ template <class T>
 T* as(cursiv::AstNode* p) {
   return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T*>(p) : nullptr;
 }
-inline bool run() {
+inline void run() {
   auto parser = xml::generated::Xml::createParser();
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "audit regression: %s\n", message);
-      ok = false;
-    }
-  };
+
   namespace ast = xml::ast;
-  auto r = parser->parse("<!DOCTYPE é [<!ENTITY a \"x>y\">]><é>&a;</é>",
-                         cursiv::kNoCancel);
-  check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
-        "xml valid syntax regression");
+  auto r = cursiv::test::expectCleanParse(
+      *parser, "<!DOCTYPE é [<!ENTITY a \"x>y\">]><é>&a;</é>");
+
   const auto* dtd_doc = r.valueAs<ast::Document>();
-  check(dtd_doc && dtd_doc->doctypes.size() == 1 &&
-            dtd_doc->doctypes[0] == "<!DOCTYPE é [<!ENTITY a \"x>y\">]>",
-        "xml preserves the doctype for runtime entity validation");
+  CHECK(dtd_doc && dtd_doc->doctypes.size() == 1 &&
+        dtd_doc->doctypes[0] == "<!DOCTYPE é [<!ENTITY a \"x>y\">]>");
 
   // Processing instructions in the internal subset are opaque, including
   // brackets, quotes and '>' that do not end their surrounding DOCTYPE.
@@ -43,12 +36,10 @@ inline bool run() {
         "<!DOCTYPE a [<?p [ ] > '\" ?> <!ELEMENT a ANY>]><a/>",
         "<!DOCTYPE a [<!-- ] > --><?p ] >?><!ELEMENT a ANY>]><a/>",
         "\xEF\xBB\xBF<a/>", "\xEF\xBB\xBF<?xml version=\"1.0\"?><a/>"}) {
-    auto doc_result = parser->parse(source, cursiv::kNoCancel);
+    auto doc_result = cursiv::test::expectCleanParse(*parser, source, source);
     const auto* doc = doc_result.valueAs<ast::Document>();
-    check(doc_result.accepted && !doc_result.cst().recovered() &&
-              doc_result.diagnostics.empty() && doc && doc->root &&
-              doc->root->name == "a" && doc->root->children.empty(),
-          "xml opaque DTD instruction or leading UTF-8 BOM");
+    CHECK(doc && doc->root && doc->root->name == "a" &&
+          doc->root->children.empty());
   }
 
   // Text inside elements remains source text, including whitespace-only
@@ -67,7 +58,7 @@ inline bool run() {
     mixed_ok = left && *left == " \t" && element && *element &&
                (*element)->name == "b" && right && *right == "\xEF\xBB\xBF ";
   }
-  check(mixed_ok, "xml mixed content preserves whitespace and embedded BOM");
+  CHECK(mixed_ok);
 
   for (const char* source :
        {"<a x='&amp;&#65;&#x41;' y=\"a&amp;b\"/>",
@@ -76,10 +67,7 @@ inline bool run() {
         "<!DOCTYPE a PUBLIC '-//Example//DTD Test//EN' 'test.dtd'><a/>",
         "<?p?><a><!--a-b--><?xml-stylesheet href='x'?><![CDATA[]]>x]]</a>",
         "<?xml version='1.0' encoding='UTF-8' standalone='no'?><a />"}) {
-    const auto valid = parser->parse(source, cursiv::kNoCancel);
-    check(
-        valid.accepted && !valid.cst().recovered() && valid.diagnostics.empty(),
-        "XML references, comments, targets and tag spacing remain valid");
+    cursiv::test::expectCleanParse(*parser, source, source);
   }
   for (const char* source :
        {"< a/>", "<a></ a>", "<a x='1'y='2'/>", "<a x='&broken'/>",
@@ -88,9 +76,8 @@ inline bool run() {
         " <?xml version='1.0'?><a/>",
         "<?xml version='1.0'encoding='UTF-8'?><a/>"}) {
     const auto invalid = parser->parse(source, cursiv::kNoCancel);
-    check(!invalid.accepted || invalid.cst().recovered() ||
-              !invalid.diagnostics.empty(),
-          "malformed XML must not parse without a diagnostic");
+    CHECK(!invalid.accepted || invalid.cst().recovered() ||
+          !invalid.diagnostics.empty());
   }
   for (const std::string_view source : std::initializer_list<std::string_view>{
            std::string_view{"<a>&#0;</a>"}, "<a>&#xD800;</a>",
@@ -101,9 +88,8 @@ inline bool run() {
            std::string_view{"<!--\0--><a/>", 12},
            std::string_view{"<a><![CDATA[\0]]></a>", 20}}) {
     const auto invalid = parser->parse(source, cursiv::kNoCancel);
-    check(!invalid.accepted || invalid.cst().recovered() ||
-              !invalid.diagnostics.empty(),
-          "XML character and document-type constraints");
+    CHECK(!invalid.accepted || invalid.cst().recovered() ||
+          !invalid.diagnostics.empty());
   }
 
   const auto language =
@@ -125,15 +111,14 @@ inline bool run() {
          "xml.undeclared-entity"}}) {
     const auto document = language.shared->documentFactory->fromString(
         source, "file:///audit.xml", cursiv::kNoCancel);
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(
-        *document, diagnostics, cursiv::kNoCancel);
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            *document, cursiv::kNoCancel);
     bool found = false;
     for (const auto& diagnostic : diagnostics)
       found |= diagnostic.code && diagnostic.code->isString() &&
                diagnostic.code->string() == code;
-    check(found,
-          "XML well-formedness constraints are diagnosed during validation");
+    CHECK(found);
   }
   for (const char* source :
        {"<a x='&amp;'>&lt;<![CDATA[&unknown;]]></a>",
@@ -143,15 +128,12 @@ inline bool run() {
         "'local.dtd'>%defs;]><a>&possiblyExternal;</a>"}) {
     const auto document = language.shared->documentFactory->fromString(
         source, "file:///audit.xml", cursiv::kNoCancel);
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(
-        *document, diagnostics, cursiv::kNoCancel);
-    check(document->parseResult.accepted &&
-              !document->parseResult.cst().recovered() &&
-              document->parseResult.diagnostics.empty() && diagnostics.empty(),
-          "XML accepts known entities and leaves external subsets unexpanded");
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            *document, cursiv::kNoCancel);
+    CHECK(document->parseResult.accepted &&
+          !document->parseResult.cst().recovered() &&
+          document->parseResult.diagnostics.empty() && diagnostics.empty());
   }
-
-  return ok;
 }
 }  // namespace audit_regressions

@@ -1,8 +1,3 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 # The lane of this language: one binary, the example directory is where its
 # corpus is read from.
 add_executable(wktcrsv1_grammar_test grammar_test.cpp)

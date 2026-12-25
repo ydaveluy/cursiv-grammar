@@ -4,8 +4,7 @@
 cursiv_generate_language(ID postalcode
     GRAMMAR    postalcode/PostalcodeGrammar.hpp
     NAMESPACE  postalcode::Postalcode
-    EXTENSIONS .postalcode
-    OUT        postalcode/generated)
+    EXTENSIONS .postalcode)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

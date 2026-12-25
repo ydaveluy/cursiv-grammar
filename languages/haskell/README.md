@@ -4,16 +4,21 @@ A language library built with [cursiv](https://github.com/ydaveluy/cursiv).
 
 ## Build
 
-Requires CMake 3.30+, Git and a C++20 compiler with `std::format` and `musttail`
-support. Cursiv's CI uses GCC 16 and Clang 22.
+You need Git, Ninja, CMake 3.30 or later and a C++20 compiler with
+`std::format` and `musttail` support. Use GCC 16 or Clang 22 on Linux, Apple
+Clang from Xcode 26.4 or later on macOS, or Clang from MSYS2 CLANG64 on
+Windows.
 
 ```bash
-cmake -B build
-cmake --build build -j
+cmake --preset gcc-release
+cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-The build generates the parser automatically. Rebuild after changing the grammar.
+On Windows, run the build and tests from the MSYS2 CLANG64 shell with the
+`clang-release` preset. The CLI is `build-clang/src/haskell_cli.exe`.
+
+CMake generates the parser automatically, including when the grammar changes.
 
 ## What to edit
 
@@ -41,10 +46,12 @@ depth (Branch l r) = 1 + max (depth l) (depth r)
 
 An indented line opens a `where`, `let`, `do` or `of` block. A local
 `where` can have an empty declaration list when the next declaration starts
-at the enclosing indentation. A `let` expression can put `in` on a
-continuation line. An outdent must return to an open indentation level.
-Other unbracketed continuations of a declaration's right-hand side have
-limited support. Block comments can nest.
+at the enclosing indentation. A right-hand side, its guards and its `where`
+can start on indented lines, and a `let` expression can put `in` on a
+continuation line. An outdent must return to an open indentation level, and
+only an outdent closes a block: a `where` cannot stand left of the guards above
+it, nor in the column of the statements or alternatives above it. Other
+unbracketed continuations have limited support. Block comments can nest.
 
 ## The command line
 

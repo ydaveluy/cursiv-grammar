@@ -4,8 +4,7 @@
 cursiv_generate_language(ID arithmetic
     GRAMMAR    arithmetic/ArithmeticGrammar.hpp
     NAMESPACE  arithmetic::Arithmetic
-    EXTENSIONS .arithmetic
-    OUT        arithmetic/generated)
+    EXTENSIONS .arithmetic)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

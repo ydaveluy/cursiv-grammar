@@ -1,28 +1,20 @@
 #pragma once
-#include <cstdio>
-#include <iterator>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/Document.hpp"
 #include "verilog/ast.hpp"
 namespace verilog_audit {
 template <class Language>
-bool modern_cases(const Language& language) {
+void modern_cases(const Language& language) {
   namespace ast = verilog::ast;
   const auto& parser = *language.language.parser;
-  bool ok = true;
-  unsigned checks = 0;
-  auto check = [&](bool condition, const char* message) {
-    ++checks;
-    if (!condition) {
-      std::fprintf(stderr, "verilog audit: %s\n", message);
-      ok = false;
-    }
-  };
+
   struct Case {
     std::string_view name, source;
   };
@@ -188,13 +180,7 @@ b"); endmodule
 )VERILOG"},
   };
   for (const auto& entry : valid) {
-    auto r = parser.parse(entry.source, cursiv::kNoCancel);
-    const bool clean =
-        r.accepted && !r.cst().recovered() && r.diagnostics.empty();
-    if (!clean)
-      std::fprintf(stderr, "verilog native form: %.*s\n",
-                   int(entry.name.size()), entry.name.data());
-    check(clean, "native-positive form parses without repair");
+    cursiv::test::expectCleanParse(parser, entry.source, entry.source);
   }
   auto root = [&](const cursiv::ParseResult& r) {
     return cursiv::ast_cast<ast::SourceText>(r.value);
@@ -219,10 +205,8 @@ b"); endmodule
                  : nullptr;
     auto a = i ? cursiv::ast_cast<ast::AssignStmt>(i->body) : nullptr;
     auto v = a ? cursiv::ast_cast<ast::RealLit>(a->value) : nullptr;
-    check(v && v->text == "1_000.25_0e+1_0",
-          "whole real spelling with separators");
-    check(v && v->parent == a && a->parent == i && i->parent == m,
-          "real assignment parents");
+    CHECK(v && v->text == "1_000.25_0e+1_0");
+    CHECK(v && v->parent == a && a->parent == i && i->parent == m);
   }
   {
     auto r = parser.parse(
@@ -233,11 +217,9 @@ b"); endmodule
     auto p = m && m->ports.size() == 2
                  ? cursiv::ast_cast<ast::PortDecl>(m->ports[0])
                  : nullptr;
-    check(m && m->name == "m.name" && p && p->items.size() == 1 &&
-              p->items[0]->name == "a.b",
-          "escaped names omit lexical slash and terminator");
-    check(p && p->parent == m && p->items[0]->parent == p,
-          "escaped port parents");
+    CHECK(m && m->name == "m.name" && p && p->items.size() == 1 &&
+          p->items[0]->name == "a.b");
+    CHECK(p && p->parent == m && p->items[0]->parent == p);
   }
   {
     auto r = parser.parse(
@@ -251,12 +233,10 @@ b"); endmodule
                  ? cursiv::ast_cast<ast::BinaryExpr>(n->items[0]->init)
                  : nullptr;
     auto b = a ? cursiv::ast_cast<ast::BinaryExpr>(a->right) : nullptr;
-    check(a && a->op == "+" && integer(a->left, "1") && b && b->op == "*" &&
-              integer(b->left, "2") && integer(b->right, "3"),
-          "operator attributes do not enter operator value");
-    check(a && a->parent == n->items[0] && b && b->parent == a &&
-              b->left->parent == b,
-          "attributed expression parents");
+    CHECK(a && a->op == "+" && integer(a->left, "1") && b && b->op == "*" &&
+          integer(b->left, "2") && integer(b->right, "3"));
+    CHECK(a && a->parent == n->items[0] && b && b->parent == a &&
+          b->left->parent == b);
   }
   {
     auto r = parser.parse("module m; initial begin ; ; end endmodule",
@@ -266,13 +246,11 @@ b"); endmodule
                  ? cursiv::ast_cast<ast::InitialConstruct>(m->items[0])
                  : nullptr;
     auto b = i ? cursiv::ast_cast<ast::BlockStmt>(i->body) : nullptr;
-    check(b && b->stmts.size() == 2 &&
-              cursiv::ast_cast<ast::NullStmt>(b->stmts[0]) &&
-              cursiv::ast_cast<ast::NullStmt>(b->stmts[1]),
-          "both empty statements retained");
-    check(b && b->parent == i && b->stmts[0]->parent == b &&
-              b->stmts[1]->parent == b,
-          "empty statement parents");
+    CHECK(b && b->stmts.size() == 2 &&
+          cursiv::ast_cast<ast::NullStmt>(b->stmts[0]) &&
+          cursiv::ast_cast<ast::NullStmt>(b->stmts[1]));
+    CHECK(b && b->parent == i && b->stmts[0]->parent == b &&
+          b->stmts[1]->parent == b);
   }
   {
     auto r = parser.parse(
@@ -284,17 +262,14 @@ b"); endmodule
                  ? cursiv::ast_cast<ast::UdpDecl>(d->descriptions[0])
                  : nullptr;
     auto n = u ? cursiv::ast_cast<ast::NumberLit>(u->initVal) : nullptr;
-    check(u && u->portNames.size() == 3 && u->portNames[0] == "q" &&
-              u->portNames[1] == "c" && u->portNames[2] == "d" &&
-              u->initName == "q",
-          "UDP header order and initial target retained");
-    check(n && n->size == "1" && n->base == "'b" && n->value == "0" &&
-              n->parent == u,
-          "UDP initial value and parent");
-    check(u && u->rows.size() == 3 && u->rows[0]->inputs.size() == 2 &&
-              u->rows[0]->inputs[0] == "(01)" && u->rows[0]->current == "?" &&
-              u->rows[0]->next == "0" && u->rows[0]->parent == u,
-          "UDP table columns and parents");
+    CHECK(u && u->portNames.size() == 3 && u->portNames[0] == "q" &&
+          u->portNames[1] == "c" && u->portNames[2] == "d" &&
+          u->initName == "q");
+    CHECK(n && n->size == "1" && n->base == "'b" && n->value == "0" &&
+          n->parent == u);
+    CHECK(u && u->rows.size() == 3 && u->rows[0]->inputs.size() == 2 &&
+          u->rows[0]->inputs[0] == "(01)" && u->rows[0]->current == "?" &&
+          u->rows[0]->next == "0" && u->rows[0]->parent == u);
   }
   {
     auto r = parser.parse(
@@ -314,13 +289,11 @@ b"); endmodule
     auto c = t && t->args.size() == 3
                  ? cursiv::ast_cast<ast::HierIdent>(t->args[0]->condition)
                  : nullptr;
-    check(t && t->kind == "$setup" && d && d->name == "d" && c &&
-              c->name == "c" && t->args[1]->control == "posedge" &&
-              integer(t->args[2]->value, "1"),
-          "timing condition is distinct from logical-and and reduction");
-    check(t && t->parent == s && d && d->parent == t->args[0] && c &&
-              c->parent == t->args[0] && t->args[0]->parent == t,
-          "timing argument parents");
+    CHECK(t && t->kind == "$setup" && d && d->name == "d" && c &&
+          c->name == "c" && t->args[1]->control == "posedge" &&
+          integer(t->args[2]->value, "1"));
+    CHECK(t && t->parent == s && d && d->parent == t->args[0] && c &&
+          c->parent == t->args[0] && t->args[0]->parent == t);
   }
   {
     auto r = parser.parse(
@@ -334,9 +307,8 @@ b"); endmodule
     auto t = s && s->items.size() == 1
                  ? cursiv::ast_cast<ast::SystemTimingCheck>(s->items[0])
                  : nullptr;
-    check(t && t->args.size() == 7 && !t->args[4]->value &&
-              !t->args[5]->value && t->args[6]->value,
-          "timing optional argument positions retained");
+    CHECK(t && t->args.size() == 7 && !t->args[4]->value &&
+          !t->args[5]->value && t->args[6]->value);
   }
   {
     auto r = parser.parse(
@@ -353,10 +325,9 @@ b"); endmodule
     auto d = path && path->delays.size() == 2
                  ? cursiv::ast_cast<ast::MinTypMaxExpr>(path->delays[0])
                  : nullptr;
-    check(d && integer(d->min, "1") && integer(d->typ, "2") &&
-              integer(d->max, "3"),
-          "path delay minimum typical maximum retained");
-    check(d && d->parent == path && d->typ->parent == d, "path delay parents");
+    CHECK(d && integer(d->min, "1") && integer(d->typ, "2") &&
+          integer(d->max, "3"));
+    CHECK(d && d->parent == path && d->typ->parent == d);
   }
   {
     auto r = parser.parse(
@@ -372,12 +343,48 @@ b"); endmodule
     auto v = p && p->items.size() == 1
                  ? cursiv::ast_cast<ast::TimingLimits>(p->items[0]->init)
                  : nullptr;
-    check(p && p->kind == "specparam" && p->items[0]->name == "PATHPULSE$a$y" &&
-              v && v->values.size() == 2 && integer(v->values[0], "1") &&
-              integer(v->values[1], "2"),
-          "pulse limit spelling and both values retained");
-    check(v && v->parent == p->items[0] && v->values[0]->parent == v,
-          "pulse limit parents");
+    CHECK(p && p->kind == "specparam" && p->items[0]->name == "PATHPULSE$a$y" &&
+          v && v->values.size() == 2 && integer(v->values[0], "1") &&
+          integer(v->values[1], "2"));
+    CHECK(v && v->parent == p->items[0] && v->values[0]->parent == v);
+  }
+  // An index before a `.` belongs to the name it follows, a last one is read
+  // off the whole name.
+  {
+    struct Indexed {
+      std::string_view value;
+      std::size_t inside, after;
+    };
+    for (const auto& [value, inside, after] :
+         {Indexed{"a[1]", 0, 1}, Indexed{"a[1][2]+c.d", 0, 2},
+          Indexed{"a[1].b", 1, 0}, Indexed{"a[1] [c[2]] /* [ */ .b[3]", 2, 1},
+          Indexed{"a[1] /* . */", 0, 1}, Indexed{"a[c/2] // ]\n[1]\n.b", 2, 0},
+          Indexed{"a[\\c] ] .b[2] [3]", 1, 2},
+          Indexed{"a[\"]\"]\u00a0.b", 1, 0}, Indexed{"a[1]/b[2].c", 0, 1}}) {
+      const auto r = cursiv::test::expectCleanParse(
+          parser, "module m; assign x=" + std::string(value) + "; endmodule",
+          value);
+      const auto* m = module(r);
+      const auto* assign =
+          m && m->items.size() == 1
+              ? cursiv::ast_cast<ast::ContinuousAssign>(m->items[0])
+              : nullptr;
+      const ast::Expr* read = assign && assign->items.size() == 1
+                                  ? assign->items[0]->value
+                                  : nullptr;
+      if (const auto* binary = cursiv::ast_cast<ast::BinaryExpr>(read))
+        read = binary->left;
+      std::size_t last = 0;
+      while (const auto* index = cursiv::ast_cast<ast::IndexExpr>(read)) {
+        read = index->base;
+        ++last;
+      }
+      const auto* name = cursiv::ast_cast<ast::HierIdent>(read);
+      CHECK(last == after);
+      REQUIRE(name);
+      CHECK(name->prefix.size() == (inside ? 1 : 0));
+      CHECK(!inside || name->prefix[0]->indices.size() == inside);
+    }
   }
   {
     constexpr std::string_view source =
@@ -394,13 +401,11 @@ b"); endmodule
         m && m->items.size() == 1
             ? cursiv::ast_cast<ast::PreprocessorItem>(m->items[0])
             : nullptr;
-    check(directive && directive->text == "`define YES" && conditional &&
-              conditional->text ==
-                  "`ifdef YES\n wire active;\n`else\n invalid tokens;\n`endif",
-          "conditional source retains active and inactive branches verbatim");
-    check(directive && directive->parent == d && conditional &&
-              conditional->parent == m,
-          "source directive parents");
+    CHECK(directive && directive->text == "`define YES" && conditional &&
+          conditional->text ==
+              "`ifdef YES\n wire active;\n`else\n invalid tokens;\n`endif");
+    CHECK(directive && directive->parent == d && conditional &&
+          conditional->parent == m);
   }
   {
     auto r = parser.parse(
@@ -420,10 +425,9 @@ b"); endmodule
         n && n->items.size() == 1
             ? cursiv::ast_cast<ast::PreprocessorExpr>(n->items[0]->init)
             : nullptr;
-    check(directive && directive->text == "`define ADD(a,b) ((a)+ \\\n(b))" &&
-              macro && macro->text == "`ADD(1,2)",
-          "multiline definition and expression invocation retained");
-    check(macro && macro->parent == n->items[0], "macro expression parent");
+    CHECK(directive && directive->text == "`define ADD(a,b) ((a)+ \\\n(b))" &&
+          macro && macro->text == "`ADD(1,2)");
+    CHECK(macro && macro->parent == n->items[0]);
   }
   {
     auto r = parser.parse(
@@ -434,10 +438,9 @@ b"); endmodule
     auto c = d && d->descriptions.size() == 1
                  ? cursiv::ast_cast<ast::ConfigDecl>(d->descriptions[0])
                  : nullptr;
-    check(c && c->designCells.size() == 1 && c->designCells[0] == "work.top" &&
-              c->rules.size() == 1 && c->rules[0]->target == "top.u" &&
-              c->rules[0]->useCell == "work.cell1",
-          "config library and full hierarchy retained");
+    CHECK(c && c->designCells.size() == 1 && c->designCells[0] == "work.top" &&
+          c->rules.size() == 1 && c->rules[0]->target == "top.u" &&
+          c->rules[0]->useCell == "work.cell1");
   }
   {
     auto r = parser.parse(
@@ -448,8 +451,7 @@ b"); endmodule
     auto f = m && m->items.size() == 1
                  ? cursiv::ast_cast<ast::FunctionDecl>(m->items[0])
                  : nullptr;
-    check(f && f->isSigned && f->range && f->ansiPorts.size() == 1,
-          "function signed return retained");
+    CHECK(f && f->isSigned && f->range && f->ansiPorts.size() == 1);
   }
   {
     auto r = parser.parse("module m; initial $display(,1,,); endmodule",
@@ -460,15 +462,13 @@ b"); endmodule
                  : nullptr;
     auto t = i ? cursiv::ast_cast<ast::TaskEnableStmt>(i->body) : nullptr;
     auto c = t ? cursiv::ast_cast<ast::CallExpr>(t->call) : nullptr;
-    check(c && c->args.size() == 4 &&
-              cursiv::ast_cast<ast::OmittedArg>(c->args[0]) &&
-              integer(c->args[1], "1") &&
-              cursiv::ast_cast<ast::OmittedArg>(c->args[2]) &&
-              cursiv::ast_cast<ast::OmittedArg>(c->args[3]),
-          "system call omitted argument positions retained");
-    check(c && c->parent == t && c->args[0]->parent == c &&
-              c->args[1]->parent == c,
-          "omitted argument parents");
+    CHECK(c && c->args.size() == 4 &&
+          cursiv::ast_cast<ast::OmittedArg>(c->args[0]) &&
+          integer(c->args[1], "1") &&
+          cursiv::ast_cast<ast::OmittedArg>(c->args[2]) &&
+          cursiv::ast_cast<ast::OmittedArg>(c->args[3]));
+    CHECK(c && c->parent == t && c->args[0]->parent == c &&
+          c->args[1]->parent == c);
   }
   {
     auto r = parser.parse("module m; initial $display(); endmodule",
@@ -479,7 +479,7 @@ b"); endmodule
                  : nullptr;
     auto t = i ? cursiv::ast_cast<ast::TaskEnableStmt>(i->body) : nullptr;
     auto c = t ? cursiv::ast_cast<ast::CallExpr>(t->call) : nullptr;
-    check(c && c->args.empty(), "empty call has zero arguments");
+    CHECK(c && c->args.empty());
   }
   {
     auto r = parser.parse(
@@ -493,13 +493,11 @@ b"); endmodule
     auto last = m && m->params.size() == 3
                     ? cursiv::ast_cast<ast::ParamDecl>(m->params[2])
                     : nullptr;
-    check(d && d->text.find("parameter B=2,") != std::string_view::npos &&
-              d->text.find("parameter B=3,") != std::string_view::npos &&
-              last && last->items.size() == 1 && last->items[0]->name == "C" &&
-              integer(last->items[0]->init, "4"),
-          "conditional parameter island owns internal commas");
-    check(d && d->parent == m && last && last->parent == m,
-          "conditional parameter parents");
+    CHECK(d && d->text.find("parameter B=2,") != std::string_view::npos &&
+          d->text.find("parameter B=3,") != std::string_view::npos && last &&
+          last->items.size() == 1 && last->items[0]->name == "C" &&
+          integer(last->items[0]->init, "4"));
+    CHECK(d && d->parent == m && last && last->parent == m);
   }
   {
     auto r = parser.parse(
@@ -513,17 +511,14 @@ b"); endmodule
     auto last = m && m->ports.size() == 3
                     ? cursiv::ast_cast<ast::PortDecl>(m->ports[2])
                     : nullptr;
-    check(d && last && last->items.size() == 1 && last->items[0]->name == "d",
-          "conditional port island owns internal commas");
-    check(d && d->parent == m && last && last->parent == m,
-          "conditional port parents");
+    CHECK(d && last && last->items.size() == 1 && last->items[0]->name == "d");
+    CHECK(d && d->parent == m && last && last->parent == m);
   }
   {
     auto r = parser.parse("`define MOD m\nmodule `MOD; endmodule",
                           cursiv::kNoCancel);
     auto m = module(r, 1);
-    check(m && m->name == "`MOD",
-          "unexpanded macro in identifier retains source spelling");
+    CHECK(m && m->name == "`MOD");
   }
   {
     auto r =
@@ -538,12 +533,10 @@ b"); endmodule
     auto last = m && m->ports.size() == 3
                     ? cursiv::ast_cast<ast::PortItem>(m->ports[2])
                     : nullptr;
-    check(first && first->refs.size() == 1 && second && second->refs.empty() &&
-              last && last->refs.empty(),
-          "module header keeps middle and trailing empty ports");
-    check(first && first->parent == m && second && second->parent == m &&
-              last && last->parent == m,
-          "empty module port parents");
+    CHECK(first && first->refs.size() == 1 && second && second->refs.empty() &&
+          last && last->refs.empty());
+    CHECK(first && first->parent == m && second && second->parent == m &&
+          last && last->parent == m);
   }
   auto validate = [&](std::string source, std::string_view code,
                       unsigned count) {
@@ -552,17 +545,17 @@ b"); endmodule
     d.language = &language.language;
     d.parseResult = parser.parse(d.textDocument().getText(), cursiv::kNoCancel);
     if (d.parseResult.value) d.parseResult.value->parent = &d;
-    check(d.parseResult.accepted && !d.parseResult.cst().recovered(),
-          "invalid semantic fixture parses without repair");
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(d, diagnostics,
-                                                          cursiv::kNoCancel);
+    CHECK(d.parseResult.accepted && !d.parseResult.cst().recovered());
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            d, cursiv::kNoCancel);
     unsigned found = 0;
-    for (const auto& diagnostic : diagnostics)
+    for (const auto& diagnostic : diagnostics) {
       if (diagnostic.code && diagnostic.code->isString() &&
           diagnostic.code->string() == code)
         ++found;
-    check(found == count, "runtime validator code and count");
+    }
+    CHECK(found == count);
   };
   validate("module m; initial f()=1; endmodule", "verilog.assignment-target",
            1);
@@ -589,8 +582,5 @@ b"); endmodule
   validate(
       "module m; task t(input a,b,c); ; endtask initial t(1,,3); endmodule",
       "verilog.call-argument", 0);
-  std::printf("verilog audit: %zu native forms, %u checks\n", std::size(valid),
-              checks);
-  return ok;
 }
 }  // namespace verilog_audit

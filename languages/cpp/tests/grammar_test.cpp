@@ -2,15 +2,14 @@
 // The smoke test of the language: every file in example/ parses without
 // recovery and builds a TranslationUnit.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
 #include "cpp/CoreServices.hpp"
 #include "cpp/ast.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
@@ -19,81 +18,72 @@
 
 namespace {
 
-int fail(const std::string& what) {
-  std::fprintf(stderr, "cpp: %s\n", what.c_str());
-  return 1;
-}
-
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<cpp::CppCoreServices, cpp::CppSharedCoreServices,
                              cpp::install_core_module>();
-  if (!cpp_attribute_cases::run(*language.language.parser)) return 1;
+  cpp_attribute_cases::run(*language.language.parser);
   {
-    const auto result = language.language.parser->parse(
-        "auto x = [v(42), w{43}, u = 44]{ return v + w + u; };",
-        cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "auto x = [v(42), w{43}, u = 44]{ return v + w + u; };");
     const cpp::ast::LambdaExpr* lambda = nullptr;
     for (const auto* node : result.nodes())
       if (const auto* expr = cursiv::ast_cast<cpp::ast::LambdaExpr>(node))
         lambda = expr;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !lambda || lambda->captures.size() != 3)
-      return fail("lambda capture initializers did not parse");
+
+    REQUIRE(lambda);
+    REQUIRE(lambda->captures.size() == 3);
     const auto* capture = lambda->captures[0];
     const auto* value = cursiv::ast_cast<cpp::ast::IntLit>(capture->init);
-    if (capture->name != "v" || !value || value->text != "42" ||
-        !lambda->captures[1]->init || !lambda->captures[2]->init)
-      return fail("lambda capture initializer AST");
+    CHECK(capture->name == "v");
+    REQUIRE(value);
+    CHECK(value->text == "42");
+    REQUIRE(lambda->captures[1]->init);
+    CHECK(lambda->captures[2]->init);
   }
   {
     auto checked = cursiv::test::validationHelper(
         language.language, "[[v::tokens(const, class, return, if)]] int n;");
-    const bool ok = checked.diagnostics.empty();
+    CHECK(checked.diagnostics.empty());
     checked.dispose();
-    if (!ok) return fail("attribute argument tokens were validated as names");
   }
 
   {
-    const auto result = language.language.parser->parse(
-        "int value = 8 >> 1 >> 1 < 5;", cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, "int value = 8 >> 1 >> 1 < 5;");
     const cpp::ast::BinaryExpr* comparison = nullptr;
-    for (const auto* node : result.nodes())
+    for (const auto* node : result.nodes()) {
       if (const auto* binary = cursiv::ast_cast<cpp::ast::BinaryExpr>(node);
           binary && binary->op == "<")
         comparison = binary;
+    }
     const auto* shift =
         comparison ? cursiv::ast_cast<cpp::ast::BinaryExpr>(comparison->left)
                    : nullptr;
     const auto* left =
         shift ? cursiv::ast_cast<cpp::ast::BinaryExpr>(shift->left) : nullptr;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !shift || shift->op != ">>" || !left ||
-        left->op != ">>")
-      return fail("shift associativity or precedence changed");
+
+    REQUIRE(shift);
+    CHECK(shift->op == ">>");
+    REQUIRE(left);
+    CHECK(left->op == ">>");
   }
   for (const char* op : {">>", "<<"}) {
     const std::string source = std::string("int value = 8 ") + op + " 1;";
-    const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty())
-      return fail("adjacent shift operator was rejected");
+    cursiv::test::expectCleanParse(*language.language.parser, source);
   }
   for (const char* op : {"> >", ">/* gap */>", "< <"}) {
     const std::string source = std::string("int value = 8 ") + op + " 1;";
     const auto result =
         language.language.parser->parse(source, cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty())
-      return fail("separated angle brackets were accepted as a shift");
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
   {
-    const auto result = language.language.parser->parse(
-        "int f(){ MyClass *test= new MyClass; test->foo(); }",
-        cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "int f(){ MyClass *test= new MyClass; test->foo(); }");
     const auto* unit =
         cursiv::ast_cast<cpp::ast::TranslationUnit>(result.value);
     const auto* function =
@@ -110,17 +100,17 @@ int main() {
     const auto* name = declarator
                            ? cursiv::ast_cast<cpp::ast::Ident>(declarator->name)
                            : nullptr;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !name || name->name != "test" ||
-        declarator->pointers.size() != 1 ||
-        declarator->pointers[0]->kind != "*" ||
-        declarator->pointers[0]->memberOf)
-      return fail("pointer declaration or deferred lookahead context");
+
+    REQUIRE(name);
+    CHECK(name->name == "test");
+    REQUIRE(declarator->pointers.size() == 1);
+    CHECK(declarator->pointers[0]->kind == "*");
+    CHECK(!declarator->pointers[0]->memberOf);
   }
   {
-    const auto result = language.language.parser->parse(
-        "double totalArea(const Shape& a, const Shape& b) { return 0; }",
-        cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "double totalArea(const Shape& a, const Shape& b) { return 0; }");
     const auto* unit =
         cursiv::ast_cast<cpp::ast::TranslationUnit>(result.value);
     const auto* function =
@@ -132,36 +122,35 @@ int main() {
                              ? cursiv::ast_cast<cpp::ast::FunctionSuffix>(
                                    function->declarator->suffixes[0])
                              : nullptr;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !suffix || suffix->params.size() != 2)
-      return fail("reference parameters or deferred lookahead context");
+
+    REQUIRE(suffix);
+    REQUIRE(suffix->params.size() == 2);
     for (std::size_t i = 0; i < suffix->params.size(); ++i) {
       const auto* parameter = suffix->params[i];
       const auto* declarator = parameter->declarator;
       const auto* name =
           declarator ? cursiv::ast_cast<cpp::ast::Ident>(declarator->name)
                      : nullptr;
-      if (!name || name->name != (i == 0 ? "a" : "b") ||
-          declarator->pointers.size() != 1 ||
-          declarator->pointers[0]->kind != "&" ||
-          declarator->pointers[0]->memberOf || !parameter->specifiers ||
-          parameter->specifiers->qualifiers.size() != 1 ||
-          parameter->specifiers->qualifiers[0] != "const")
-        return fail("reference parameter AST");
+      REQUIRE(name);
+      CHECK(name->name == (i == 0 ? "a" : "b"));
+      REQUIRE(declarator->pointers.size() == 1);
+      CHECK(declarator->pointers[0]->kind == "&");
+      REQUIRE(!declarator->pointers[0]->memberOf);
+      REQUIRE(parameter->specifiers);
+      REQUIRE(parameter->specifiers->qualifiers.size() == 1);
+      CHECK(parameter->specifiers->qualifiers[0] == "const");
     }
   }
   for (const auto source : {"int while;", "struct if { int value; };",
                             "enum E { for };", "int xor;"}) {
     const auto invalid =
         cursiv::test::validationHelper(language.language, source);
-    if (invalid.diagnostics.size() != 1)
-      return fail("reserved word accepted as a name");
+    CHECK(invalid.diagnostics.size() == 1);
   }
   const auto validNames = cursiv::test::validationHelper(
       language.language,
       "int final; int override; [[gnu::const]] int function();");
-  if (!validNames.diagnostics.empty())
-    return fail("contextual keyword or attribute token refused as a name");
+  CHECK(validNames.diagnostics.empty());
   struct KeywordCase {
     const char* source;
     const cursiv::AstTypeTag* expected;
@@ -175,8 +164,8 @@ int main() {
        &cursiv::kAstTypeTag<cpp::ast::TypeidExpr>}};
   for (const auto& test : keywordCases) {
     const auto source = test.source;
-    const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, source, source);
     const auto* unit =
         cursiv::ast_cast<cpp::ast::TranslationUnit>(result.value);
     const auto* declaration =
@@ -192,14 +181,14 @@ int main() {
         (!typeidExpr || (typeidExpr->type && !typeidExpr->expr));
     const auto valid =
         cursiv::test::validationHelper(language.language, source);
-    if (!result.accepted || result.cst().recovered() || !correctType ||
-        !valid.diagnostics.empty())
-      return fail("keyword expression parsed as an identifier");
+
+    REQUIRE(correctType);
+    CHECK(valid.diagnostics.empty());
   }
   for (const auto source : {"int value;", "unsigned const long int value;",
                             "Widget value;", "const Widget value;"}) {
-    const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, source, source);
     const auto* unit =
         cursiv::ast_cast<cpp::ast::TranslationUnit>(result.value);
     const auto* declaration =
@@ -212,14 +201,14 @@ int main() {
     const auto* name = declarator
                            ? cursiv::ast_cast<cpp::ast::Ident>(declarator->name)
                            : nullptr;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !name || name->name != "value")
-      return fail("declaration name consumed as a type specifier");
+
+    REQUIRE(name);
+    CHECK(name->name == "value");
   }
   for (const auto text : {"0x1p2", "0x.8p+1", "0x1.p-2", "0xA'B.C'Dp1'0f"}) {
     const auto source = std::string("double value = ") + text + ';';
-    const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, source, source);
     const auto* unit =
         cursiv::ast_cast<cpp::ast::TranslationUnit>(result.value);
     const auto* declaration =
@@ -230,13 +219,13 @@ int main() {
                               ? cursiv::ast_cast<cpp::ast::FloatLit>(
                                     declaration->declarators[0]->init)
                               : nullptr;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !literal || literal->text != text)
-      return fail("hexadecimal floating literal spelling or AST type");
+
+    REQUIRE(literal);
+    CHECK(literal->text == text);
   }
   {
-    const auto result = language.language.parser->parse(
-        "union U : Base { int x; };", cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, "union U : Base { int x; };");
     const auto* unit =
         cursiv::ast_cast<cpp::ast::TranslationUnit>(result.value);
     const auto* declaration =
@@ -253,10 +242,12 @@ int main() {
     const auto valid = cursiv::test::validationHelper(
         language.language,
         "struct Base {}; struct Derived : Base {}; union U { int x; };");
-    if (!result.accepted || result.cst().recovered() || !type ||
-        type->keyword != "union" || type->bases.size() != 1 ||
-        invalid.diagnostics.size() != 1 || !valid.diagnostics.empty())
-      return fail("union base retained for runtime validation");
+
+    REQUIRE(type);
+    CHECK(type->keyword == "union");
+    REQUIRE(type->bases.size() == 1);
+    REQUIRE(invalid.diagnostics.size() == 1);
+    CHECK(valid.diagnostics.empty());
   }
   {
     constexpr auto source = R"CPP(auto f = [x = 1] { return x; };
@@ -265,26 +256,21 @@ int main() {
                                     virtual void f() = 1;
                                   };
     )CPP";
-    const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty())
-      return fail("lambda or raw string regression");
+    cursiv::test::expectCleanParse(*language.language.parser, source, source);
+
     const auto invalid = cursiv::test::validationHelper(
         language.language, "struct A { virtual void f() = 1; };");
     const auto valid = cursiv::test::validationHelper(
         language.language, "struct A { virtual void f() = 0; };");
-    if (invalid.diagnostics.size() != 1 || !valid.diagnostics.empty())
-      return fail("pure specifier runtime check");
+    REQUIRE(invalid.diagnostics.size() == 1);
+    CHECK(valid.diagnostics.empty());
     const auto longRaw = cursiv::test::validationHelper(
         language.language,
         R"CPP(const char* s = R"abcdefghijklmnopq(x)abcdefghijklmnopq";)CPP");
-    if (longRaw.diagnostics.size() != 1)
-      return fail("raw delimiter runtime length");
+    CHECK(longRaw.diagnostics.size() == 1);
   }
 
   {
-    int rawCases = 0;
     const auto rawStrings = [&](const std::vector<std::string>& pieces,
                                 std::string_view separator = {}) {
       std::string source = "auto value = ";
@@ -293,11 +279,9 @@ int main() {
         source += pieces[i];
       }
       source += ';';
-      const auto result =
-          language.language.parser->parse(source, cursiv::kNoCancel);
-      if (!result.accepted || result.cst().recovered() ||
-          !result.diagnostics.empty())
-        return false;
+      const auto result = cursiv::test::expectCleanParse(
+          *language.language.parser, source, source);
+
       const auto* unit =
           cursiv::ast_cast<cpp::ast::TranslationUnit>(result.value);
       const auto* declaration =
@@ -308,11 +292,10 @@ int main() {
                                 ? cursiv::ast_cast<cpp::ast::StringLit>(
                                       declaration->declarators[0]->init)
                                 : nullptr;
-      if (!literal || literal->pieces.size() != pieces.size()) return false;
+      REQUIRE(literal);
+      REQUIRE(literal->pieces.size() == pieces.size());
       for (std::size_t i = 0; i < pieces.size(); ++i)
-        if (literal->pieces[i] != pieces[i]) return false;
-      ++rawCases;
-      return true;
+        CHECK(literal->pieces[i] == pieces[i]);
     };
     for (const auto* text :
          {R"CPP(R""(abc)"")CPP",
@@ -321,21 +304,17 @@ int main() {
           R"CPP(R"(plain)")CPP", R"CPP(R""(##body)"")CPP", R"CPP(R"(###)")CPP",
           R"CPP(R""()"")CPP", R"CPP(R"() extension)")CPP",
           R"CPP(u8R""(abc)"")CPP"})
-      if (!rawStrings({text}))
-        return fail("raw string spelling or AST attachment");
-    if (!rawStrings({R"CPP(R""(first)"")CPP", R"CPP(R""(second)"")CPP"}, " ") ||
-        !rawStrings({R"CPP(R"a(##first)a")CPP", R"CPP(R"b(##second)b")CPP"},
-                    " "))
-      return fail("adjacent raw string boundaries or AST pieces");
+      rawStrings({text});
+    rawStrings({R"CPP(R""(first)"")CPP", R"CPP(R""(second)"")CPP"}, " ");
+    rawStrings({R"CPP(R"a(##first)a")CPP", R"CPP(R"b(##second)b")CPP"}, " ");
     for (const auto& body : {std::string(100000, 'x'), std::string(8192, '#'),
                              std::string(100000, '#')})
-      if (!rawStrings({std::string("R\"\"(") + body + ")\"\""}))
-        return fail("long raw body or hash prefix");
+      rawStrings({std::string("R\"\"(") + body + ")\"\""});
     for (const auto* text :
          {R"CPP(R"(plain)"_unit)CPP", R"CPP(R""(with quote)""_unit)CPP"}) {
       const std::string source = std::string("auto value = ") + text + ';';
-      const auto result =
-          language.language.parser->parse(source, cursiv::kNoCancel);
+      const auto result = cursiv::test::expectCleanParse(
+          *language.language.parser, source, source);
       const auto* unit =
           cursiv::ast_cast<cpp::ast::TranslationUnit>(result.value);
       const auto* declaration =
@@ -346,16 +325,14 @@ int main() {
                                 ? cursiv::ast_cast<cpp::ast::UserDefinedLit>(
                                       declaration->declarators[0]->init)
                                 : nullptr;
-      if (!result.accepted || result.cst().recovered() ||
-          !result.diagnostics.empty() || !literal || literal->text != text)
-        return fail("user-defined raw string suffix or AST spelling");
-      ++rawCases;
+
+      REQUIRE(literal);
+      CHECK(literal->text == text);
     }
-    std::printf("cpp: %d raw string AST regressions pass\n", rawCases);
   }
 
   int seen = 0;
-  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
+  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR}) {
     for (const std::filesystem::directory_entry& entry :
          std::filesystem::directory_iterator(dir)) {
       // tests/ also holds this file itself and CMakeLists.txt: the language's
@@ -365,31 +342,27 @@ int main() {
           entry.path().filename() == "grammar_test.cpp")
         continue;
       ++seen;
-      std::ifstream file(entry.path());
-      if (!file) return fail(entry.path().string() + ": not readable");
-      const std::string text((std::istreambuf_iterator<char>(file)),
-                             std::istreambuf_iterator<char>());
 
-      const cursiv::ParseResult result =
-          language.language.parser->parse(text, cursiv::kNoCancel);
-      if (result.cst().recovered())
-        return fail(entry.path().string() + ": does not parse clean");
+      const std::string text = cursiv::test::readFile(entry.path().string());
+      CHECK(!text.empty());
 
-      const cursiv::AstNode* const root = result.value;
-      if (root == nullptr ||
-          root->type != &cursiv::kAstTypeTag<cpp::ast::TranslationUnit>)
-        return fail(entry.path().string() + ": built no translation unit");
+      const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+          *language.language.parser, text, entry.path().filename().string());
+
+      const auto* const root = result.valueAs<cpp::ast::TranslationUnit>();
+      CHECK(root != nullptr);
     }
-  if (seen == 0) return fail("no examples found");
+  }
+  REQUIRE(seen != 0);
 
   {
-    const auto result = language.language.parser->parse(
-        "auto a = new int; auto b = new int(); auto c = new int{};",
-        cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "auto a = new int; auto b = new int(); auto c = new int{};");
     const auto* unit = result.valueAs<cpp::ast::TranslationUnit>();
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !unit || unit->items.size() != 3)
-      return fail("native new-initializer syntax");
+
+    REQUIRE(unit);
+    REQUIRE(unit->items.size() == 3);
     for (std::size_t i = 0; i < 3; ++i) {
       const auto* declaration =
           cursiv::ast_cast<cpp::ast::Declaration>(unit->items[i]);
@@ -397,14 +370,16 @@ int main() {
                               ? cursiv::ast_cast<cpp::ast::NewExpr>(
                                     declaration->declarators[0]->init)
                               : nullptr;
-      if (!value || value->hasInit != (i != 0) || value->braced != (i == 2) ||
-          !value->type || value->type->declarator)
-        return fail(
-            "new int and new int() must preserve different initialization");
+      REQUIRE(value);
+      CHECK(value->hasInit == (i != 0));
+      CHECK(value->braced == (i == 2));
+      REQUIRE(value->type);
+      CHECK(!value->type->declarator);
     }
   }
   {
-    const auto result = language.language.parser->parse(
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
         "struct List { List(int,int); }; void consume(List); void "
         "consume(...); "
         "template<class... Ts> struct A {}; "
@@ -417,11 +392,8 @@ int main() {
         "template<class... Bs> struct D : Bs... { D() : Bs()... {} }; "
         "int increment(int x) { return ++(int&)x; } "
         "void generic() { auto g = [](auto v) { return v; }; "
-        "g.operator()<int>(1); }",
-        cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !result.value)
-      return fail("native C++14 pack and initializer-list forms");
+        "g.operator()<int>(1); }");
+
     unsigned expressions = 0, types = 0, captures = 0, initializers = 0,
              variadic = 0;
     bool cast_operand = false, brace_argument = false,
@@ -452,9 +424,14 @@ int main() {
           });
     };
     walk(walk, *result.value);
-    if (!expressions || types < 2 || !captures || !initializers || !variadic ||
-        !cast_operand || !brace_argument || !operator_template)
-      return fail("native pack/initializer metadata was lost");
+    REQUIRE(expressions);
+    REQUIRE(types >= 2);
+    REQUIRE(captures);
+    REQUIRE(initializers);
+    REQUIRE(variadic);
+    REQUIRE(cast_operand);
+    REQUIRE(brace_argument);
+    CHECK(operator_template);
   }
   for (const auto source :
        {"int a<:2:>; void f()<% a<:0:> = 1; %>",
@@ -463,18 +440,41 @@ int main() {
         "void f() { [[vendor::tokens(int[2]{1,2}/2)]] return; }",
         "int \u203F; int int\u20AC;",
         "struct Bits { unsigned value [[vendor::meta]] : 3; };"}) {
-    const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty())
-      return fail("native digraph, attribute or C++14 identifier syntax");
+    cursiv::test::expectCleanParse(*language.language.parser, source, source);
+  }
+  // A name before `(` is called; a keyword type, or a type before `{`, casts.
+  {
+    struct Case {
+      std::string_view expression;
+      int calls, casts, bracedCasts;
+    };
+    static constexpr Case cases[] = {{"f()", 1, 0, 0},
+                                     {"a::f(b, c)(d)", 2, 0, 0},
+                                     {"T{a, b}", 0, 0, 1},
+                                     {"T{a}(b)", 1, 0, 1},
+                                     {"int(a)", 0, 1, 0},
+                                     {"int{a}", 0, 0, 1},
+                                     {"decltype(a)(b)(c)", 1, 1, 0},
+                                     {"typename A::B(a)", 0, 1, 0}};
+    for (const auto& c : cases) {
+      const auto result = cursiv::test::expectCleanParse(
+          *language.language.parser,
+          "auto x = " + std::string(c.expression) + ";", c.expression);
+      int calls = 0, casts = 0, bracedCasts = 0;
+      for (const auto* node : result.nodes()) {
+        calls += cursiv::ast_cast<cpp::ast::CallExpr>(node) != nullptr;
+        if (const auto* cast =
+                cursiv::ast_cast<cpp::ast::FunctionalCastExpr>(node))
+          ++(cast->braced ? bracedCasts : casts);
+      }
+      CHECK(calls == c.calls);
+      CHECK(casts == c.casts);
+      CHECK(bracedCasts == c.bracedCasts);
+    }
   }
   const auto templates = [&](std::string_view source) {
-    const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty())
-      return -1;
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, source, source);
     int count = 0;
     for (const auto* node : result.nodes())
       count += cursiv::ast_cast<cpp::ast::TemplateId>(node) != nullptr;
@@ -491,25 +491,26 @@ int main() {
         "auto v = std::integral_constant<bool, a == b>{};",
         "template<class T, std::enable_if_t<A<T>::v && B<T>::v>* = nullptr> "
         "void f();"})
-    if (templates(source) <= 0)
-      return fail(std::string("template argument: ") + source);
+    CHECK(templates(source) > 0);
   // A '>' followed by an operand stays a comparison.
   for (const auto source :
        {"bool v = x < 0 || x > (w - 1);", "bool v = x < 0 || x > -1;",
         "bool v = i < n && j > *p;", "bool v = i < n && j > &k;",
         "bool v = i < n || j > ++k;", "bool v = x < lo || x > hi;",
         "void f() { if (x < 0 || x > (w - 1)) {} }"})
-    if (templates(source) != 0)
-      return fail(std::string("comparison: ") + source);
+    CHECK(templates(source) == 0);
   // No bare '>' belongs to a template argument or a parameter default.
-  if (templates("void f(vector<A> a, vector <B> b);") != 2)
-    return fail("two parameters with template types");
+  CHECK(templates("void f(vector<A> a, vector <B> b);") == 2);
   for (const auto source : {"template<bool B = a && b> struct S {};",
                             "template<int N = a == b> struct S {};",
                             "template<bool = a || b> struct S;"})
-    if (templates(source) != 0)
-      return fail(std::string("parameter default: ") + source);
+    CHECK(templates(source) == 0);
+}
 
-  std::printf("cpp: %d examples parse\n", seen);
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("cpp_grammar_test");
 }

@@ -1,10 +1,11 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "csv/ast.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/utils/Cancellation.hpp"
 namespace value_regressions {
@@ -13,8 +14,7 @@ struct Case {
   std::string_view source;
   std::vector<std::vector<std::string>> rows;
 };
-inline int run(const auto& language) {
-  int failures = 0;
+inline void run(const auto& language) {
   const Case cases[] = {
       {"quoted_leading_space", "\" a\"\"b\",c\n", {{" a\"b", "c"}}},
       {"embedded_nul",
@@ -59,42 +59,34 @@ inline int run(const auto& language) {
       {"mixed_eol", "a,b\n\rc,d\r\n", {{"a", "b"}, {""}, {"c", "d"}}},
   };
   for (const auto& c : cases) {
-    const auto r = language.language.parser->parse(c.source, cursiv::kNoCancel);
+    const auto r = cursiv::test::expectCleanParse(*language.language.parser,
+                                                  c.source, c.name);
     const auto* doc = r.template valueAs<csv::ast::Doc>();
-    bool good =
-        r.accepted && !r.cst().recovered() && r.diagnostics.empty() && doc;
-    if (good) good = doc->rows.size() == c.rows.size();
-    if (good)
-      for (std::size_t i = 0; i < c.rows.size(); ++i) {
-        const auto* row = doc->rows[i];
-        good = good && row && row->parent == doc &&
-               row->fields.size() == c.rows[i].size();
-        if (good)
-          for (std::size_t k = 0; k < c.rows[i].size(); ++k)
-            good = good && row->fields[k] && row->fields[k]->parent == row &&
-                   row->fields[k]->text == c.rows[i][k];
+    REQUIRE(doc);
+    REQUIRE(doc->rows.size() == c.rows.size());
+    for (std::size_t i = 0; i < c.rows.size(); ++i) {
+      const auto* row = doc->rows[i];
+      REQUIRE(row);
+      CHECK(row->parent == doc);
+      REQUIRE(row->fields.size() == c.rows[i].size());
+      for (std::size_t k = 0; k < c.rows[i].size(); ++k) {
+        REQUIRE(row->fields[k]);
+        CHECK(row->fields[k]->parent == row);
+        CHECK(row->fields[k]->text == c.rows[i][k]);
       }
+    }
     std::size_t warnings = 0;
     for (std::size_t i = 1; i < c.rows.size(); ++i)
       warnings += c.rows[i].size() != c.rows[0].size();
     const auto validation = cursiv::test::validationHelper(
         language.language, std::string(c.source));
-    good = good && validation.diagnostics.size() == warnings;
+    CHECK(validation.diagnostics.size() == warnings);
     for (const auto& diagnostic : validation.diagnostics)
-      good = good && diagnostic.severity == cursiv::DiagnosticSeverity::Warning;
-    if (!good) {
-      std::fprintf(stderr, "csv exact rows/values/parents/validation: %s\n",
-                   c.name);
-      ++failures;
-    }
+      CHECK(diagnostic.severity == cursiv::DiagnosticSeverity::Warning);
   }
   for (const std::string_view text : {"a\"b,c\n", " a\"b,\"c\"\n"}) {
     const auto r = language.language.parser->parse(text, cursiv::kNoCancel);
-    if (r.accepted && !r.cst().recovered() && r.diagnostics.empty()) {
-      std::fputs("csv: quotes need a quoted field\n", stderr);
-      ++failures;
-    }
+    CHECK((!r.accepted || r.cst().recovered() || !r.diagnostics.empty()));
   }
-  return failures;
 }
 }  // namespace value_regressions

@@ -2,11 +2,10 @@
 #include "native_regressions.hpp"
 // The examples retain the cluster boundaries produced by ICU.
 
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -14,20 +13,6 @@
 #include "graphemes/ast.hpp"
 
 namespace {
-
-int failures = 0;
-
-void check(bool ok, const char* what) {
-  if (ok) return;
-  std::fprintf(stderr, "graphemes: FAILED: %s\n", what);
-  ++failures;
-}
-
-std::string read_file(const std::string& path) {
-  std::ifstream file(path);
-  return {std::istreambuf_iterator<char>(file),
-          std::istreambuf_iterator<char>()};
-}
 
 graphemes::GraphemesCoreServices& language() {
   static const auto lang =
@@ -41,10 +26,7 @@ graphemes::GraphemesCoreServices& language() {
 // refuses leaves the root type right but the diagnostics list non-empty, so
 // both are checked, not only `recovered()`.
 cursiv::ParseResult parse_clean(const std::string& text, const char* label) {
-  cursiv::ParseResult r = language().parser->parse(text, cursiv::kNoCancel);
-  check(!r.cst().recovered(), label);
-  check(r.diagnostics.empty(), label);
-  return r;
+  return cursiv::test::expectCleanParse(*language().parser, text, label);
 }
 
 graphemes::ast::Document* document(cursiv::ParseResult& r) {
@@ -57,28 +39,24 @@ graphemes::ast::Document* document(cursiv::ParseResult& r) {
 }
 
 void ascii_example() {
-  const std::string src =
-      read_file(std::string(CURSIV_EXAMPLE_DIR) + "/ascii.graphemes");
+  const std::string src = cursiv::test::readFile(
+      std::string(CURSIV_EXAMPLE_DIR) + "/ascii.graphemes");
   cursiv::ParseResult r = parse_clean(src, "example/ascii.graphemes");
   graphemes::ast::Document* d = document(r);
-  check(d != nullptr, "ascii: no document");
-  if (d == nullptr) return;
-  check(d->clusters.size() == 6, "ascii: cluster count");
-  if (d->clusters.size() != 6) return;
+  REQUIRE(d != nullptr);
+  REQUIRE(d->clusters.size() == 6);
   const char* want[] = {"A", "B", "C", "D", "E", "\n"};
   for (int i = 0; i < 6; ++i)
-    check(d->clusters[i] != nullptr && d->clusters[i]->text == want[i],
-          "ascii: cluster text");
+    CHECK(d->clusters[i] != nullptr && d->clusters[i]->text == want[i]);
 }
 
 void emoji_example() {
-  const std::string src =
-      read_file(std::string(CURSIV_EXAMPLE_DIR) + "/emoji.graphemes");
+  const std::string src = cursiv::test::readFile(
+      std::string(CURSIV_EXAMPLE_DIR) + "/emoji.graphemes");
   cursiv::ParseResult r = parse_clean(src, "example/emoji.graphemes");
   graphemes::ast::Document* d = document(r);
-  check(d != nullptr, "emoji: no document");
-  if (d == nullptr) return;
-  check(d->clusters.size() == 50, "emoji: cluster count");
+  REQUIRE(d != nullptr);
+  CHECK(d->clusters.size() == 50);
 
   int zwj_gender = 0, regional_flag = 0, tag_flag = 0;
   for (const graphemes::ast::GraphemeCluster* c : d->clusters) {
@@ -88,28 +66,36 @@ void emoji_example() {
     if (c->text.size() == 28 && c->text.substr(0, 4) == "🏴")
       ++tag_flag;  // an `EmojiTagSequence`: base, six tag chars, terminator
   }
-  check(zwj_gender == 1, "emoji: ZWJ gender sequence");
-  check(regional_flag == 1, "emoji: regional indicator flag");
-  check(tag_flag == 2, "emoji: tag sequence flags");
+  CHECK(zwj_gender == 1);
+  CHECK(regional_flag == 1);
+  CHECK(tag_flag == 2);
 }
 
 void udhr_example() {
-  const std::string src =
-      read_file(std::string(CURSIV_EXAMPLE_DIR) + "/udhr.graphemes");
+  const std::string src = cursiv::test::readFile(
+      std::string(CURSIV_EXAMPLE_DIR) + "/udhr.graphemes");
   cursiv::ParseResult r = parse_clean(src, "example/udhr.graphemes");
   graphemes::ast::Document* d = document(r);
-  check(d != nullptr, "udhr: no document");
-  if (d == nullptr) return;
-  check(d->clusters.size() == 561, "udhr: cluster count");
+  REQUIRE(d != nullptr);
+  CHECK(d->clusters.size() == 561);
+}
+
+void react_example() {
+  const std::string src = cursiv::test::readFile(
+      std::string(CURSIV_EXAMPLE_DIR) + "/thinking-in-react.graphemes");
+  CHECK(!src.empty());
+  parse_clean(src, "example/thinking-in-react.graphemes");
 }
 
 }  // namespace
 
 int main() {
-  if (!audit_regressions::run() || !native_regressions::run()) return 1;
+  cursiv::test::countExpectations();
+  audit_regressions::run();
+  native_regressions::run();
   ascii_example();
   emoji_example();
   udhr_example();
-  if (failures == 0) std::puts("graphemes: the examples parse");
-  return failures == 0 ? 0 : 1;
+  react_example();
+  return cursiv::test::report("graphemes_grammar_test");
 }

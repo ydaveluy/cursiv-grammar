@@ -1,13 +1,12 @@
 // The smoke test of the language: every document under example/ parses
 // clean -- no repair, no diagnostic -- and builds a Molecule root.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -18,93 +17,74 @@
 
 namespace {
 
-int fail(const std::string& path, const char* what) {
-  std::fprintf(stderr, "molecule: %s: %s\n", path.c_str(), what);
-  return 1;
-}
-
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<molecule::MoleculeCoreServices,
                              molecule::MoleculeSharedCoreServices,
                              molecule::install_core_module>();
 
   {
-    const auto parse =
-        language.language.parser->parse("CuSO4 · 5H2O", cursiv::kNoCancel);
+    const auto parse = cursiv::test::expectCleanParse(*language.language.parser,
+                                                      "CuSO4 · 5H2O");
     const auto* formula = parse.valueAs<molecule::ast::Molecule>();
-    if (!parse.accepted || parse.cst().recovered() ||
-        !parse.diagnostics.empty() || !formula || formula->parts.size() != 2)
-      return fail("hydrate", "no complete hydrate AST");
+
+    REQUIRE(formula);
+    REQUIRE(formula->parts.size() == 2);
     const auto* water = formula->parts[1];
-    if (!water || water->parent != formula || water->multiplier != 5 ||
-        water->structures.size() != 2 || water->structures[0]->count != 2 ||
-        water->structures[1]->count || water->structures[0]->parent != water)
-      return fail("hydrate", "coefficient does not multiply all of H2O");
+    REQUIRE(water);
+    CHECK(water->parent == formula);
+    CHECK(water->multiplier == 5);
+    REQUIRE(water->structures.size() == 2);
+    REQUIRE(water->structures[0]->count == 2);
+    REQUIRE(!water->structures[1]->count);
+    CHECK(water->structures[0]->parent == water);
     const auto* hydrogen =
         cursiv::ast_cast<molecule::ast::Element>(water->structures[0]->symbol);
     const auto* oxygen =
         cursiv::ast_cast<molecule::ast::Element>(water->structures[1]->symbol);
-    if (!hydrogen || hydrogen->name != "H" || !oxygen || oxygen->name != "O")
-      return fail("hydrate", "wrong element projections");
+    REQUIRE(hydrogen);
+    CHECK(hydrogen->name == "H");
+    REQUIRE(oxygen);
+    CHECK(oxygen->name == "O");
   }
   for (const auto* source : {"K4[Fe(CN)6]", "8H2S·46H2O", "Og", "C60"}) {
-    const auto parse =
-        language.language.parser->parse(source, cursiv::kNoCancel);
-    if (!parse.accepted || parse.cst().recovered() ||
-        !parse.diagnostics.empty())
-      return fail(source, "native formula did not parse cleanly");
+    cursiv::test::expectCleanParse(*language.language.parser, source, source);
   }
   for (const auto* source : {"H0", "0H2O", "CuSO4·0H2O", "(OH)0"}) {
     auto document = language.shared->documentFactory->fromString(
         source, "file:///native.mol", cursiv::kNoCancel);
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(
-        *document, diagnostics, cursiv::kNoCancel);
-    if (!document->parseResult.accepted ||
-        document->parseResult.cst().recovered() ||
-        !document->parseResult.diagnostics.empty() || diagnostics.size() != 1)
-      return fail(source, "missing positive-count diagnostic");
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            *document, cursiv::kNoCancel);
+    REQUIRE(document->parseResult.accepted);
+    REQUIRE(!document->parseResult.cst().recovered());
+    CHECK(document->parseResult.diagnostics.empty());
+    CHECK(diagnostics.size() == 1);
   }
 
-  int failures = 0;
   int count = 0;
   for (const auto& entry :
        std::filesystem::directory_iterator(CURSIV_EXAMPLE_DIR)) {
     if (entry.path().extension() != ".mol") continue;
     ++count;
 
-    std::ifstream file(entry.path());
-    if (!file) {
-      failures += fail(entry.path().string(), "not readable");
-      continue;
-    }
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+    const std::string text = cursiv::test::readFile(entry.path().string());
+    CHECK(!text.empty());
 
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered()) {
-      failures += fail(entry.path().string(), "did not parse clean");
-      continue;
-    }
-    if (!result.diagnostics.empty()) {
-      failures += fail(entry.path().string(), "left a diagnostic");
-      continue;
-    }
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, entry.path().filename().string());
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<molecule::ast::Molecule>) {
-      failures += fail(entry.path().string(), "built no Molecule");
-    }
+    const auto* const root = result.valueAs<molecule::ast::Molecule>();
+    CHECK(root != nullptr);
   }
 
-  if (count == 0) return fail(CURSIV_EXAMPLE_DIR, "no example found");
-  if (failures > 0) return 1;
+  CHECK(count != 0);
+}
 
-  std::printf("molecule: %d examples parse\n", count);
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("molecule_grammar_test");
 }

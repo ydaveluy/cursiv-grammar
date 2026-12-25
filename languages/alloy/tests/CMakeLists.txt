@@ -1,8 +1,3 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 # The grammar itself: every document in example/ parses, clean.
 add_executable(alloy_grammar_test grammar_test.cpp)
 target_link_libraries(alloy_grammar_test PRIVATE alloyCore cursiv::test)

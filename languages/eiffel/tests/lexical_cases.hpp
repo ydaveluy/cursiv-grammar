@@ -1,25 +1,23 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "eiffel/ast.hpp"
 
 namespace eiffel_lexical {
-inline bool fail(const char* message, std::string_view source) {
-  std::fprintf(stderr, "eiffel lexical: %s\n%.*s\n", message,
-               static_cast<int>(source.size()), source.data());
-  return false;
-}
-inline bool parents(const cursiv::AstReflection& reflection,
+
+inline void parents(const cursiv::AstReflection& reflection,
                     const cursiv::ParseResult& parsed) {
-  if (!parsed.value || parsed.value->parent) return false;
+  REQUIRE(parsed.value);
+  REQUIRE(!parsed.value->parent);
   bool okay = true;
   std::unordered_set<const cursiv::AstNode*> seen;
-  const auto visit = [&](auto&& self, const cursiv::AstNode& node) -> void {
+  const auto visit = [&](auto&& self, const cursiv::AstNode& node) {
     if (!seen.insert(&node).second) {
       okay = false;
       return;
@@ -32,23 +30,19 @@ inline bool parents(const cursiv::AstReflection& reflection,
         });
   };
   visit(visit, *parsed.value);
-  return okay && seen.size() == parsed.nodes().size();
+  CHECK(okay && seen.size() == parsed.nodes().size());
 }
-inline bool run(const cursiv::Parser& parser,
+inline void run(const cursiv::Parser& parser,
                 const cursiv::AstReflection& reflection) {
   for (const char* source : {"class EnD end", "class CURRENT end",
                              "class C feature ReSuLt: STRING end"}) {
     const auto parsed = parser.parse(source, cursiv::kNoCancel);
-    if (parsed.accepted && !parsed.cst().recovered() &&
-        parsed.diagnostics.empty())
-      return fail("reserved name accepted as an identifier", source);
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
   }
   {
     constexpr auto source = "class ENDING feature result_value: STRING end";
-    const auto parsed = parser.parse(source, cursiv::kNoCancel);
-    if (!parsed.accepted || parsed.cst().recovered() ||
-        !parsed.diagnostics.empty())
-      return fail("identifier starts with a reserved word", source);
+    cursiv::test::expectCleanParse(parser, source, source);
   }
   struct Positive {
     const char* literal;
@@ -87,17 +81,17 @@ body
   for (const auto& test : valid) {
     const std::string source = std::string("class C feature value: ") +
                                test.type + " = " + test.literal + " end";
-    const auto parsed = parser.parse(source, cursiv::kNoCancel);
+    const auto parsed = cursiv::test::expectCleanParse(parser, source, source);
     const auto* type = cursiv::ast_cast<eiffel::ast::ClassDecl>(parsed.value);
     const auto* declaration = type && type->features.size() == 1 &&
                                       type->features[0]->features.size() == 1
                                   ? type->features[0]->features[0]
                                   : nullptr;
-    if (!parsed.accepted || parsed.cst().recovered() ||
-        !parsed.diagnostics.empty() || !declaration || !declaration->value ||
-        declaration->value->explicitValue != test.literal ||
-        !parents(reflection, parsed))
-      return fail("native literal spelling/ownership", source);
+
+    REQUIRE(declaration);
+    REQUIRE(declaration->value);
+    CHECK(declaration->value->explicitValue == test.literal);
+    parents(reflection, parsed);
   }
   for (const char* literal : {"0b2",
                               "0c8",
@@ -124,10 +118,8 @@ body
     const std::string source =
         std::string("class C feature value: STRING = ") + literal + " end";
     const auto parsed = parser.parse(source, cursiv::kNoCancel);
-    if (parsed.accepted && !parsed.cst().recovered() &&
-        parsed.diagnostics.empty())
-      return fail("invalid lexical form accepted clean", source);
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
   }
-  return true;
 }
 }  // namespace eiffel_lexical

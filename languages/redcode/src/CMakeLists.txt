@@ -4,8 +4,7 @@
 cursiv_generate_language(ID redcode
     GRAMMAR    redcode/RedcodeGrammar.hpp
     NAMESPACE  redcode::Redcode
-    EXTENSIONS .redcode
-    OUT        redcode/generated)
+    EXTENSIONS .redcode)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

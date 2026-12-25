@@ -7,6 +7,7 @@
 #include "alloy/CoreServices.hpp"
 #include "alloy/ast.hpp"
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
@@ -90,17 +91,15 @@ inline void run() {
           scope->exactly_ && scope->type == "A");
   } else
     CHECK(false);
-  std::vector<cursiv::Diagnostic> diagnostics;
-  language.language.documentValidator->validateDocument(document, diagnostics,
-                                                        cursiv::kNoCancel);
+  auto diagnostics = language.language.documentValidator->validateDocument(
+      document, cursiv::kNoCancel);
   CHECK(diagnostics.empty());
 
   {
     const std::string text = "run p for 4 Person expect 1";
     const auto parsed =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    CHECK(parsed.accepted && !parsed.cst().recovered() &&
-          parsed.diagnostics.empty());
+        cursiv::test::expectCleanParse(*language.language.parser, text);
+
     const auto* module = cursiv::ast_cast<ast::Module>(parsed.value);
     CHECK(module && module->paragraphs.size() == 1);
     const auto* cmd =
@@ -116,9 +115,8 @@ inline void run() {
   {
     const std::string text = R"(assert "a\n" {})";
     const auto parsed =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    CHECK(parsed.accepted && !parsed.cst().recovered() &&
-          parsed.diagnostics.empty());
+        cursiv::test::expectCleanParse(*language.language.parser, text);
+
     const auto* module = cursiv::ast_cast<ast::Module>(parsed.value);
     const auto* assertion =
         module && module->paragraphs.size() == 1
@@ -137,9 +135,8 @@ inline void run() {
   }
   for (std::string_view empty : {"", "module empty", "open util/ordering[A]"}) {
     const auto parsed =
-        language.language.parser->parse(empty, cursiv::kNoCancel);
-    CHECK(parsed.accepted && !parsed.cst().recovered() &&
-          parsed.diagnostics.empty());
+        cursiv::test::expectCleanParse(*language.language.parser, empty, empty);
+
     CHECK(cursiv::ast_cast<ast::Module>(parsed.value));
   }
   struct Negative {
@@ -168,24 +165,18 @@ inline void run() {
     CHECK(invalid.parseResult.accepted &&
           !invalid.parseResult.cst().recovered() &&
           invalid.parseResult.diagnostics.empty());
-    diagnostics.clear();
-    language.language.documentValidator->validateDocument(invalid, diagnostics,
-                                                          cursiv::kNoCancel);
+    diagnostics = language.language.documentValidator->validateDocument(
+        invalid, cursiv::kNoCancel);
     bool found = false;
-    for (const auto& d : diagnostics)
+    for (const auto& d : diagnostics) {
       if (d.code && d.code->string() == item.code) {
         found = true;
         CHECK(d.range.begin < d.range.end && d.range.end <= text.size());
-        if (text.substr(d.range.begin, d.range.end - d.range.begin) !=
-            item.anchor)
-          std::fprintf(stderr, "%s: [%zu,%zu) '%.*s' expected '%s'\n",
-                       item.code, std::size_t(d.range.begin),
-                       std::size_t(d.range.end),
-                       int(d.range.end - d.range.begin),
-                       text.data() + d.range.begin, item.anchor);
+
         CHECK(text.substr(d.range.begin, d.range.end - d.range.begin) ==
               item.anchor);
       }
+    }
     CHECK(found);
   }
 }

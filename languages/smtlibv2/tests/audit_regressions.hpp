@@ -1,7 +1,7 @@
 #pragma once
-#include <cstdio>
 #include <string>
 
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "smtlibv2/ast.hpp"
 #include "smtlibv2/generated/Smtlibv2/Module.hpp"
@@ -10,20 +10,10 @@ template <class T>
 T* as(cursiv::AstNode* p) {
   return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T*>(p) : nullptr;
 }
-inline bool run() {
+inline void run() {
   auto parser = smtlibv2::generated::Smtlibv2::createParser();
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "audit regression: %s\n", message);
-      ok = false;
-    }
-  };
-  namespace ast = smtlibv2::ast;
-  auto r = parser->parse("(assert (= #b1 #x1)) (echo \"\")", cursiv::kNoCancel);
-  check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
-        "smtlibv2 valid syntax regression");
 
-  return ok;
+  namespace ast = smtlibv2::ast;
+  cursiv::test::expectCleanParse(*parser, "(assert (= #b1 #x1)) (echo \"\")");
 }
 }  // namespace audit_regressions

@@ -1,13 +1,14 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <variant>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "moo/ast.hpp"
 
 namespace moo_native {
-inline bool run(const cursiv::Parser& parser) {
+inline void run(const cursiv::Parser& parser) {
   using namespace moo::ast;
   const std::string source = R"MOO(@program #123:run
 _var = #-1;
@@ -43,13 +44,8 @@ endtry
 #123:bar();
 do = 1;
 .)MOO";
-  const auto result = parser.parse(source, cursiv::kNoCancel);
-  if (!result.accepted || result.cst().recovered() ||
-      !result.diagnostics.empty()) {
-    std::fputs("moo: native syntax and command wrapper regression rejected\n",
-               stderr);
-    return false;
-  }
+  const auto result = cursiv::test::expectCleanParse(parser, source);
+
   bool object = false, multiply = false, unequal = false, membership = false;
   bool literalBase = false, functionStatement = false, branches = false;
   bool range = false, named = false, handlers = false, cleanup = false,
@@ -68,8 +64,9 @@ do = 1;
       softDo = softDo || n->base == "do";
     }
     if (const auto* n = cursiv::ast_cast<CommandStmt>(node))
-      functionStatement =
-          functionStatement || std::holds_alternative<FuncCall*>(n->command);
+      if (const auto* const* value = std::get_if<Expr*>(&n->command))
+        functionStatement =
+            functionStatement || cursiv::ast_cast<FuncCall>(*value);
     if (const auto* n = cursiv::ast_cast<IfStmt>(node))
       branches = branches ||
                  (n->elseIfs.size() == 2 && n->hasElse && n->elseBody.empty() &&
@@ -86,27 +83,26 @@ do = 1;
       cleanup = cleanup || (n->hasFinally && n->cleanup.size() == 1);
     }
   }
-  if (!object || !multiply || !unequal || !membership || !literalBase ||
-      !functionStatement || !branches || !range || !named || !handlers ||
-      !cleanup || !softDo) {
-    std::fputs("moo: native AST distinctions lost\n", stderr);
-    return false;
-  }
-  const auto client = parser.parse(
-      "@verb foo:wild* any any any\n@display foo.prop*\n", cursiv::kNoCancel);
-  if (!client.accepted || client.cst().recovered() ||
-      !client.diagnostics.empty()) {
-    std::fputs("moo: imported client wildcard spellings were narrowed\n",
-               stderr);
-    return false;
-  }
+  REQUIRE(object);
+  REQUIRE(multiply);
+  REQUIRE(unequal);
+  REQUIRE(membership);
+  REQUIRE(literalBase);
+  REQUIRE(functionStatement);
+  REQUIRE(branches);
+  REQUIRE(range);
+  REQUIRE(named);
+  REQUIRE(handlers);
+  REQUIRE(cleanup);
+  REQUIRE(softDo);
+  cursiv::test::expectCleanParse(
+      parser, "@verb foo:wild* any any any\n@display foo.prop*\n");
+
   for (const auto* text :
        {"@program foo:run\nif = 1;\n.", "@program foo:run\nE_TYPE = 1;\n."}) {
     const auto parsed = parser.parse(text, cursiv::kNoCancel);
-    if (parsed.accepted && !parsed.cst().recovered() &&
-        parsed.diagnostics.empty())
-      return false;
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
   }
-  return true;
 }
 }  // namespace moo_native

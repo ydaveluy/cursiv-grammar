@@ -49,7 +49,7 @@ Twice the target starts the next band. The relative path breaks ties.
 Missing bands stay empty. A new parse failure stops the run.
 
 Each run uses the fastest build's stage timings. Each row gives the median
-`parse+index` time, cycles per byte and instructions per byte across runs,
+`parse` time, cycles per byte and instructions per byte across runs,
 without LSP or worker threads. The comparison checks
 input hashes, iteration counts, diagnostics and references. It takes the
 geometric mean of after/before ratios within each language, then across

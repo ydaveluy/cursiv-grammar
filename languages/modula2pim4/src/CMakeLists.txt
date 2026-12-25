@@ -4,8 +4,7 @@
 cursiv_generate_language(ID modula2pim4
     GRAMMAR    modula2pim4/Modula2pim4Grammar.hpp
     NAMESPACE  modula2pim4::Modula2pim4
-    EXTENSIONS .mod
-    OUT        modula2pim4/generated)
+    EXTENSIONS .mod)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

@@ -11,6 +11,7 @@
 #include "clf/ast.hpp"
 #include "clf/generated/Clf/Module.hpp"
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
@@ -48,8 +49,9 @@ void every_example_parses_clean() {
   };
   for (const char* name : files) {
     const std::string text = read_example(name);
-    const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
-    CHECK(r.accepted && !r.cst().recovered());
+    const cursiv::ParseResult r =
+        cursiv::test::expectCleanParse(engine(), text);
+
     CHECK(r.valueAs<ast::Log>() != nullptr);
   }
 }
@@ -58,8 +60,7 @@ void common_format_has_no_referer() {
   const std::string text = read_example("common1.clf");
   cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   ast::Log* log = r.valueAs<ast::Log>();
-  CHECK(log != nullptr && log->lines.size() == 1);
-  if (log == nullptr || log->lines.size() != 1) return;
+  REQUIRE(log != nullptr && log->lines.size() == 1);
   const ast::Line& line = *log->lines[0];
   CHECK(line.host == "130.130.255.25");
   CHECK(line.logname == "-" && line.username == "-");
@@ -76,8 +77,7 @@ void combined_format_carries_referer_and_useragent() {
   const std::string text = read_example("combined1.clf");
   cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   ast::Log* log = r.valueAs<ast::Log>();
-  CHECK(log != nullptr && log->lines.size() == 1);
-  if (log == nullptr || log->lines.size() != 1) return;
+  REQUIRE(log != nullptr && log->lines.size() == 1);
   const ast::Line& line = *log->lines[0];
   CHECK(line.host == "127.0.0.1");
   CHECK(line.username == "frank");
@@ -91,8 +91,7 @@ void zero_bytes_reads_as_a_dash() {
   const std::string text = read_example("problem1.clf");
   cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   ast::Log* log = r.valueAs<ast::Log>();
-  CHECK(log != nullptr && log->lines.size() == 1);
-  if (log == nullptr || log->lines.size() != 1) return;
+  REQUIRE(log != nullptr && log->lines.size() == 1);
   CHECK(log->lines[0]->bytes == "-");
   CHECK(log->lines[0]->request == "OPTIONS * HTTP/1.0");
 }
@@ -101,8 +100,8 @@ void zero_bytes_reads_as_a_dash() {
 // exercised nowhere in the corpus.
 void crlf_and_a_final_line_without_a_newline() {
   const std::string text = read_test_doc("edge_cases.clf");
-  const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
-  CHECK(r.accepted && !r.cst().recovered());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), text);
+
   ast::Log* log = r.valueAs<ast::Log>();
   CHECK(log != nullptr && log->lines.size() == 3);
 }
@@ -116,6 +115,7 @@ void broken_documents_are_refused() {
 }  // namespace
 
 int main() {
+  cursiv::test::countExpectations();
   clf_regressions();
   every_example_parses_clean();
   common_format_has_no_referer();

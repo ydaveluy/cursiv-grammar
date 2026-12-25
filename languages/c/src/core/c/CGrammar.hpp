@@ -119,18 +119,23 @@ struct C : cursiv::GrammarSpec {
                                      kw<"__thiscall"> | kw<"__vectorcall">;
   static constexpr auto AttributeWord = kw<"__attribute__"> | kw<"__attribute">;
 
+  // The words that begin a declaration, and those that begin a statement.
+  static constexpr auto DeclarationWord =
+      Qualifier | BuiltinTypeWord | kw<"_BitInt"> | kw<"struct"> | kw<"union"> |
+      kw<"enum"> | TypeofWord | kw<"typeof_unqual"> | kw<"__typeof_unqual__"> |
+      AttributeWord | kw<"alignas"> | kw<"_Alignas"> | kw<"__declspec">;
+  static constexpr auto StatementWord =
+      kw<"break"> | kw<"case"> | kw<"continue"> | kw<"default"> | kw<"do"> |
+      kw<"for"> | kw<"goto"> | kw<"if"> | kw<"return"> | kw<"switch"> |
+      kw<"while">;
+
   static constexpr auto ReservedWord =
-      Qualifier | BuiltinTypeWord | kw<"break"> | kw<"case"> | kw<"continue"> |
-      kw<"default"> | kw<"do"> | kw<"else"> | kw<"enum"> | kw<"for"> |
-      kw<"goto"> | kw<"if"> | kw<"return"> | kw<"sizeof"> | kw<"struct"> |
-      kw<"switch"> | kw<"union"> | kw<"while"> | kw<"true"> | kw<"false"> |
-      kw<"nullptr"> | AlignofWord | kw<"_Generic"> | AsmKw | kw<"alignas"> |
-      kw<"_Alignas"> | kw<"__extension__"> | kw<"__func__"> |
-      kw<"__FUNCTION__"> | kw<"__PRETTY_FUNCTION__"> | kw<"_Static_assert"> |
-      kw<"static_assert"> | TypeofWord | kw<"typeof_unqual"> |
-      kw<"__typeof_unqual__"> | CountofWord | kw<"_Maxof"> | kw<"_Minof"> |
-      kw<"__real__"> | kw<"__imag__"> | VcCallConv | kw<"__declspec"> |
-      AttributeWord | kw<"__label__"> | kw<"_BitInt"> | kw<"__builtin_va_arg"> |
+      DeclarationWord | StatementWord | kw<"else"> | kw<"sizeof"> | kw<"true"> |
+      kw<"false"> | kw<"nullptr"> | AlignofWord | kw<"_Generic"> | AsmKw |
+      kw<"__extension__"> | kw<"__func__"> | kw<"__FUNCTION__"> |
+      kw<"__PRETTY_FUNCTION__"> | kw<"_Static_assert"> | kw<"static_assert"> |
+      CountofWord | kw<"_Maxof"> | kw<"_Minof"> | kw<"__real__"> |
+      kw<"__imag__"> | VcCallConv | kw<"__label__"> | kw<"__builtin_va_arg"> |
       kw<"__builtin_offsetof"> | kw<"__builtin_choose_expr"> |
       kw<"__builtin_types_compatible_p"> | kw<"__builtin_tgmath"> |
       kw<"__builtin_complex">;
@@ -174,6 +179,7 @@ struct C : cursiv::GrammarSpec {
   struct PrimaryExpression;
   struct Statement;
   struct CompoundStatement;
+  struct BlockStatement;
   struct BlockItem;
   struct AmbiguousStmt;
   struct Initializer;
@@ -241,17 +247,21 @@ struct C : cursiv::GrammarSpec {
 
   template <auto Member>
   static constexpr auto Attrs = many(append<Member>(ref<AttributeSpec>));
+  // An attribute after a declarator's suffix is always the suffix's own.
+  template <auto Member>
+  static constexpr auto SuffixAttrs = Attrs<Member> + !AttributeWord;
   static constexpr auto StatementAttrs =
       many(append<&ast::Item::attributes>(ref<StdAttributeSpec>));
 
   static constexpr auto BuiltinKeyword =
       append<&ast::BuiltinType::keywords>(BuiltinTypeWord);
+  static constexpr auto BitIntSpecifier =
+      append<&ast::BuiltinType::keywords>(kw<"_BitInt">) + lit<"("> +
+      assign<&ast::BuiltinType::bitWidth>(ref<ConditionalExpression>) +
+      lit<")"> + many(BuiltinKeyword);
   struct BuiltinTypeSpecifier
-      : rule<(many(BuiltinKeyword) +
-              append<&ast::BuiltinType::keywords>(kw<"_BitInt">) + lit<"("> +
-              assign<&ast::BuiltinType::bitWidth>(ref<ConditionalExpression>) +
-              lit<")"> + many(BuiltinKeyword)) |
-             some(BuiltinKeyword)> {};
+      : rule<(some(BuiltinKeyword) + option(BitIntSpecifier)) |
+             BitIntSpecifier> {};
 
   // A bare identifier in type position: with no symbol table any name may be
   // one. `AmbiguousShape` keeps the two shapes it cannot settle out of here.
@@ -352,7 +362,7 @@ struct C : cursiv::GrammarSpec {
                  many(append<&ast::ArraySuffix::qualifiers>(TypeQualifier))) +
              option(assign<&ast::ArraySuffix::size>(ref<AssignmentExpression>) |
                     flag<&ast::ArraySuffix::isStar>(lit<"*">)) +
-             RBracket + Attrs<&ast::ArraySuffix::attributes>> {};
+             RBracket + SuffixAttrs<&ast::ArraySuffix::attributes>> {};
 
   struct FunctionSuffix
       : rule<lit<"("> +
@@ -362,7 +372,7 @@ struct C : cursiv::GrammarSpec {
                      option(lit<","> + flag<&ast::FunctionSuffix::variadic>(
                                            lit<"...">)))  //
                     | flag<&ast::FunctionSuffix::variadic>(lit<"...">)) +
-             lit<")"> + Attrs<&ast::FunctionSuffix::attributes>> {};
+             lit<")"> + SuffixAttrs<&ast::FunctionSuffix::attributes>> {};
 
   struct DeclaratorSuffix : rule<ref<ArraySuffix> | ref<FunctionSuffix>> {};
 
@@ -370,11 +380,15 @@ struct C : cursiv::GrammarSpec {
       : rule<many(append<&ast::Declarator::pointers>(ref<PointerPart>)) +
              option(assign<&ast::Declarator::callingConvention>(VcCallConv)) +
              ((assign<&ast::Declarator::name>(ref<ID>) +
-               Attrs<&ast::Declarator::attributes>)  //
+               Attrs<&ast::Declarator::attributes> +
+               many(append<&ast::Declarator::suffixes>(
+                   ref<DeclaratorSuffix>)))  //
               | (lit<"("> + assign<&ast::Declarator::nested>(ref<Declarator>) +
-                 lit<")">)) +
-             many(append<&ast::Declarator::suffixes>(ref<DeclaratorSuffix>)) +
-             many(append<&ast::Declarator::attributes>(ref<GnuAttribute>))> {};
+                 lit<")"> +
+                 (some(append<&ast::Declarator::suffixes>(
+                      ref<DeclaratorSuffix>)) |
+                  many(append<&ast::Declarator::attributes>(
+                      ref<GnuAttribute>)))))> {};
 
   static constexpr auto AbstractTail =
       (lit<"("> + assign<&ast::Declarator::nested>(ref<AbstractDeclarator>) +
@@ -675,9 +689,10 @@ struct C : cursiv::GrammarSpec {
              lit<";">> {};
 
   // A K&R declaration declares a parameter: `T;` is none, so a run of
-  // declarations is never read as the list of an implicit-int `T`.
+  // declarations is never read as the list of an implicit-int `T`. It names a
+  // type first: an attribute there is the declarator's.
   struct ParamTypeDeclaration
-      : rule<Attrs<&ast::Item::attributes> +
+      : rule<!AttributeWord + Attrs<&ast::Item::attributes> +
              assign<&ast::Declaration::specifiers>(ref<DeclarationSpecifiers>) +
              some(append<&ast::Declaration::declarators>(ref<InitDeclarator>),
                   lit<",">) +
@@ -734,33 +749,54 @@ struct C : cursiv::GrammarSpec {
               option(assign<&ast::ForStmt::step>(ref<Expression>)) + lit<")"> +
               assign<&ast::ForStmt::body>(ref<Statement>))> {};
 
-  // C23 permits any label before a declaration or at a compound block's
-  // end. A following statement is kept as its body when one can be read.
-  static constexpr auto standalone_label_end = &(
-      RBrace | LBracket | BuiltinTypeWord | Qualifier | ref<ID> | kw<"struct"> |
-      kw<"union"> | kw<"enum"> | TypeofWord | kw<"typeof_unqual"> |
-      kw<"__typeof_unqual__"> | AttributeWord | kw<"alignas"> | kw<"_Alignas"> |
-      kw<"__declspec"> | kw<"_Static_assert"> | kw<"static_assert">);
+  // What follows the name in `T(x);` and `T * x;`, which a label takes as its
+  // statement.
+  static constexpr auto CallOrProductEnd =
+      ((lit<"("> + !ReservedWord + ref<ID> + lit<")">) |
+       (lit<"*"> + !ReservedWord + ref<ID>)) +
+      lit<";">;
+  // C23 permits any label before a declaration or at a compound block's end.
+  // A name begins a declaration when a specifier or a declarator follows it.
+  static constexpr auto LabelAloneInBlock =
+      &(RBrace | LBracket | DeclarationWord | kw<"_Static_assert"> |
+        kw<"static_assert"> |
+        (!StatementWord + ref<ID> +
+         (DeclarationWord | (LBracket + LBracket) |
+          (!CallOrProductEnd + ref<Declarator>))));
+  // The label of a branch or a loop's body also stands alone before any word.
+  static constexpr auto LabelAloneInBody = &(RBrace | LBracket | ref<ID>);
+
+  static constexpr auto CaseHead =
+      StatementAttrs + kw<"case"> +
+      assign<&ast::CaseLabel::value>(ref<ConditionalExpression>) +
+      option(lit<"..."> +
+             assign<&ast::CaseLabel::rangeEnd>(ref<ConditionalExpression>)) +
+      lit<":">;
+  static constexpr auto DefaultHead = StatementAttrs + kw<"default"> + lit<":">;
+  static constexpr auto LabelHead =
+      StatementAttrs + assign<&ast::Label::name>(ref<ID>) + lit<":">;
+
+  // A following statement is kept as the label's body when one can be read.
   struct CaseStatement
-      : rule<StatementAttrs +
-             (kw<"case"> +
-              assign<&ast::CaseLabel::value>(ref<ConditionalExpression>) +
-              option(lit<"..."> + assign<&ast::CaseLabel::rangeEnd>(
-                                      ref<ConditionalExpression>)) +
-              lit<":"> +
-              (assign<&ast::CaseLabel::body>(ref<Statement>) |
-               standalone_label_end))> {};
-
+      : rule<CaseHead + (assign<&ast::CaseLabel::body>(ref<Statement>) |
+                         LabelAloneInBody)> {};
   struct DefaultStatement
-      : rule<StatementAttrs +
-             (kw<"default"> + lit<":"> +
-              (assign<&ast::DefaultLabel::body>(ref<Statement>) |
-               standalone_label_end))> {};
-
+      : rule<DefaultHead + (assign<&ast::DefaultLabel::body>(ref<Statement>) |
+                            LabelAloneInBody)> {};
   struct LabeledStatement
-      : rule<StatementAttrs + (assign<&ast::Label::name>(ref<ID>) + lit<":"> +
-                               (assign<&ast::Label::body>(ref<Statement>) |
-                                standalone_label_end))> {};
+      : rule<LabelHead +
+             (assign<&ast::Label::body>(ref<Statement>) | LabelAloneInBody)> {};
+
+  struct CaseInBlock
+      : rule<CaseHead + (assign<&ast::CaseLabel::body>(ref<BlockStatement>) |
+                         LabelAloneInBlock)> {};
+  struct DefaultInBlock
+      : rule<DefaultHead +
+             (assign<&ast::DefaultLabel::body>(ref<BlockStatement>) |
+              LabelAloneInBlock)> {};
+  struct LabelInBlock
+      : rule<LabelHead + (assign<&ast::Label::body>(ref<BlockStatement>) |
+                          LabelAloneInBlock)> {};
 
   // GNU `__label__ name;`: declares a block-scoped label name.
   struct LocalLabelDeclaration
@@ -817,19 +853,22 @@ struct C : cursiv::GrammarSpec {
                                 lit<",">))))) +
             lit<")"> + lit<";">)> {};
 
-  struct Statement : rule<ref<AttributedCompoundStatement>  //
-                          | ref<IfStatement>                //
-                          | ref<SwitchStatement>            //
-                          | ref<WhileStatement>             //
-                          | ref<DoStatement>                //
-                          | ref<ForStatement>               //
-                          | ref<CaseStatement>              //
-                          | ref<DefaultStatement>           //
-                          | ref<JumpStatement>              //
-                          | ref<AsmStatement>               //
-                          | ref<LocalLabelDeclaration>      //
-                          | ref<LabeledStatement>           //
-                          | ref<AttributedExpressionStatement>> {};
+  struct UnlabeledStatement : rule<ref<AttributedCompoundStatement>  //
+                                   | ref<IfStatement>                //
+                                   | ref<SwitchStatement>            //
+                                   | ref<WhileStatement>             //
+                                   | ref<DoStatement>                //
+                                   | ref<ForStatement>               //
+                                   | ref<JumpStatement>              //
+                                   | ref<AsmStatement>               //
+                                   | ref<LocalLabelDeclaration>      //
+                                   | ref<AttributedExpressionStatement>> {};
+
+  // The statement of a branch or a loop's body, and one of a block.
+  struct Statement : rule<ref<UnlabeledStatement> | ref<CaseStatement> |
+                          ref<DefaultStatement> | ref<LabeledStatement>> {};
+  struct BlockStatement : rule<ref<UnlabeledStatement> | ref<CaseInBlock> |
+                               ref<DefaultInBlock> | ref<LabelInBlock>> {};
 
   // A standalone `[[...]];` or `__attribute__((...));`.
   struct AttributeDeclaration
@@ -850,21 +889,23 @@ struct C : cursiv::GrammarSpec {
 
   struct BlockItem
       : rule<ref<AmbiguousStmt> | ref<Declaration> | ref<AttributeDeclaration> |
-             ref<Statement> | ref<StaticAssertDecl>> {};
+             ref<BlockStatement> | ref<StaticAssertDecl>> {};
 
   // Old-style: `main() { ... }` has no return type and means `int`; a
   // trailing `declaration*` between the declarator and the body is the
   // separate K&R parameter-type list (`f(a, b) int a; char *b; { ... }`).
-  // A K&R declaration names a type first: an attribute there is the
-  // declarator's, never the list's opening.
-  struct FunctionDefinition
-      : rule<Attrs<&ast::Item::attributes> +
-             option(assign<&ast::FunctionDef::specifiers>(
-                 ref<DeclarationSpecifiers>)) +
-             assign<&ast::FunctionDef::declarator>(ref<Declarator>) +
-             many(!AttributeWord + append<&ast::FunctionDef::paramDeclarations>(
-                                       ref<ParamTypeDeclaration>)) +
-             assign<&ast::FunctionDef::body>(ref<CompoundStatement>)> {};
+  static constexpr auto FunctionDeclaratorAndBody =
+      (assign<&ast::FunctionDef::declarator>(ref<Declarator>) |
+       (assign<&ast::FunctionDef::declarator>(
+            ref<Declarator> + &(some(ref<ParamTypeDeclaration>) + LBrace)) +
+        some(append<&ast::FunctionDef::paramDeclarations>(
+            ref<ParamTypeDeclaration>)))) +
+      assign<&ast::FunctionDef::body>(ref<CompoundStatement>);
+  struct FunctionDefinition : rule<Attrs<&ast::Item::attributes> +
+                                   ((assign<&ast::FunctionDef::specifiers>(
+                                         ref<DeclarationSpecifiers>) +
+                                     FunctionDeclaratorAndBody) |
+                                    FunctionDeclaratorAndBody)> {};
 
   // File-scope `asm("..." : outputs : inputs);`.
   struct AsmDeclaration

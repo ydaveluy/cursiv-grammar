@@ -4,18 +4,7 @@
 cursiv_generate_language(ID amazonstateslanguage
     GRAMMAR    amazonstateslanguage/AmazonStatesLanguageGrammar.hpp
     NAMESPACE  amazonstateslanguage::AmazonStatesLanguage
-    EXTENSIONS .asl
-    OUT        amazonstateslanguage/generated)
-
-# The field-name vocabulary (~120 keyword terminals sharing a handful of
-# large alternations) needs more than the compiler's default template
-# recursion depth.
-if(CMAKE_CROSSCOMPILING)
-  cursiv_host_manifest("target_compile_options(amazonstateslanguage_gen PRIVATE -ftemplate-depth=4000)")
-else()
-  target_compile_options(amazonstateslanguage_gen PRIVATE -ftemplate-depth=4000)
-endif()
-target_compile_options(amazonstateslanguageGenerated PRIVATE -ftemplate-depth=4000)
+    EXTENSIONS .asl)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

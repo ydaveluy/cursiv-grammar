@@ -1,11 +1,12 @@
 #pragma once
-#include <cstdio>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 
-inline bool uri_component_cases(const auto& language) {
+inline void uri_component_cases(const auto& language) {
   struct Case {
     const char* source;
     const char* code;
@@ -45,28 +46,23 @@ inline bool uri_component_cases(const auto& language) {
   };
   for (const auto& c : cases) {
     const std::string source(c.source);
-    const auto parsed =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto parsed = cursiv::test::expectCleanParse(
+        *language.language.parser, source, source);
+    CHECK(parsed.cst().text() == source);
     auto checked = cursiv::test::validationHelper(language.language, source);
-    bool ok = parsed.accepted && !parsed.cst().recovered() &&
-              parsed.diagnostics.empty() && parsed.cst().text() == source;
-    if (*c.code == 0)
-      ok &= checked.diagnostics.empty();
-    else
-      ok &= checked.diagnostics.size() == 1 && checked.diagnostics[0].code &&
-            checked.diagnostics[0].code->isString() &&
-            checked.diagnostics[0].code->string() == c.code &&
-            checked.diagnostics[0].severity ==
-                cursiv::DiagnosticSeverity::Error &&
-            checked.diagnostics[0].range.begin <
-                checked.diagnostics[0].range.end &&
-            checked.diagnostics[0].range.end <= source.size();
-    checked.dispose();
-    if (!ok) {
-      std::fprintf(stderr, "URL URI component check: %s (%s)\n", c.source,
-                   c.code);
-      return false;
+    if (*c.code == 0) {
+      CHECK(checked.diagnostics.empty());
+    } else {
+      CHECK(checked.diagnostics.size() == 1);
+      if (checked.diagnostics.size() == 1) {
+        const auto& diagnostic = checked.diagnostics[0];
+        CHECK(diagnostic.code && diagnostic.code->isString() &&
+              diagnostic.code->string() == c.code);
+        CHECK(diagnostic.severity == cursiv::DiagnosticSeverity::Error);
+        CHECK(diagnostic.range.begin < diagnostic.range.end);
+        CHECK(diagnostic.range.end <= source.size());
+      }
     }
+    checked.dispose();
   }
-  return true;
 }

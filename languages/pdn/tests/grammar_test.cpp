@@ -1,6 +1,7 @@
 
-#include <cstdio>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "pdn/CoreServices.hpp"
@@ -8,8 +9,6 @@
 // The smoke test of the language: every file in example/ parses clean and
 // builds a Game.
 
-#include <fstream>
-#include <iterator>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -18,11 +17,6 @@
 #include "cursiv/syntax-tree/AstNode.hpp"
 
 namespace {
-
-int fail(const std::string& path, const char* what) {
-  std::fprintf(stderr, "pdn: %s: %s\n", path.c_str(), what);
-  return 1;
-}
 
 std::vector<std::string> split(const std::string& s, char sep) {
   std::vector<std::string> parts;
@@ -35,31 +29,27 @@ std::vector<std::string> split(const std::string& s, char sep) {
 
 }  // namespace
 
-static int audit_regression() {
+static void audit_regression() {
   const auto language =
       cursiv::createLanguage<pdn::PdnCoreServices, pdn::PdnSharedCoreServices,
                              pdn::install_core_module>();
   {
-    const auto r =
-        language.language.parser->parse("1. 32x23x14 1-0", cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        r.value == nullptr)
-      return 1;
+    const auto r = cursiv::test::expectCleanParse(*language.language.parser,
+                                                  "1. 32x23x14 1-0");
+
     const auto* doc = cursiv::ast_cast<pdn::ast::Document>(r.value);
     const auto* g = doc && !doc->games.empty() ? doc->games[0] : nullptr;
     const auto* ply = g && !g->items.empty()
                           ? cursiv::ast_cast<pdn::ast::Ply>(g->items[0])
                           : nullptr;
-    if (!ply || ply->notation != "32x23x14") return 1;
+    REQUIRE(ply);
+    CHECK(ply->notation == "32x23x14");
   }
-  return 0;
 }
 
-int main() {
-  if (audit_regression()) {
-    std::fputs("audit regression failed\n", stderr);
-    return 1;
-  }
+namespace {
+
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<pdn::PdnCoreServices, pdn::PdnSharedCoreServices,
                              pdn::install_core_module>();
@@ -71,38 +61,37 @@ int main() {
   paths.insert(paths.end(), testPaths.begin(), testPaths.end());
 
   for (const std::string& path : paths) {
-    std::ifstream file(path);
-    if (!file) return fail(path, "the sample document is not readable");
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+    const std::string text = cursiv::test::readFile(path);
+    CHECK(!text.empty());
 
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail(path, "the sample does not parse");
+        cursiv::test::expectCleanParse(*language.language.parser, text, path);
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<pdn::ast::Document>)
-      return fail(path, "the parse built no Document");
+    const auto* const root = result.valueAs<pdn::ast::Document>();
+    REQUIRE(root != nullptr);
 
     cursiv::Document document(
         cursiv::TextDocument::create("memory:pdn-example", "pdn", 0, text));
     document.language = &language.language;
     document.parseResult =
         language.language.parser->parse(text, cursiv::kNoCancel);
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document, diagnostics,
-                                                          cursiv::kNoCancel);
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            document, cursiv::kNoCancel);
     if (path.ends_with("/example1.pdn")) {
       CHECK(diagnostics.size() == 1 && diagnostics[0].code &&
             *diagnostics[0].code == "pdn.results");
     } else {
       CHECK(diagnostics.empty());
     }
-
-    std::printf("pdn: %s parses\n", path.c_str());
   }
+}
 
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  audit_regression();
+  the_examples_parse();
   return cursiv::test::report("pdn_grammar_test");
 }

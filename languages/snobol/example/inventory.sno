@@ -1,0 +1,127 @@
+* inventory.sno
+* Keeps the stock of a small shop: reads orders, updates the
+* quantities, and prints a report with a few string tricks.
+*
+* ---------------------------------------------------------------
+* initialisation
+* ---------------------------------------------------------------
+          &TRIM = 1
+          &ANCHOR = 0
+          STOCK = TABLE()
+          PRICE = TABLE()
+          NAMES = ARRAY(12)
+          RULE = DUPL("-", 48)
+          BANNER = DUPL("=", 48)
+          WIDTH = 12
+
+          K = 1
+          NAMES[K] = "apples"
+          K = K + 1
+          NAMES[K] = "pears"
+          K = K + 1
+          NAMES[K] = "plums"
+          K = K + 1
+          NAMES[K] = "cherries"
+          K = K + 1
+          NAMES[K] = "quinces"
+          K = K + 1
+          NAMES[K] = "melons"
+          K = K + 1
+          NAMES[K] = "lemons"
+          K = K + 1
+          NAMES[K] = "grapes"
+          K = K + 1
+          NAMES[K] = "figs"
+          K = K + 1
+          NAMES[K] = "peaches"
+          COUNT = 10
+
+          OUTPUT = BANNER
+          OUTPUT = "STOCK REPORT  " DATE()
+          OUTPUT = BANNER
+
+* ---------------------------------------------------------------
+* fill the tables with a repeatable pattern
+* ---------------------------------------------------------------
+          I = 1
+          SEED = 17
+FILL      ITEM = NAMES[I]                                  :F(FILLED)
+          SEED = REMDR(SEED * 31 + 7, 101)
+          STOCK[ITEM] = REMDR(SEED, 23)
+          PRICE[ITEM] = SEED + 5
+          I = LE(I, COUNT) I + 1                           :S(FILL)
+FILLED
+
+* ---------------------------------------------------------------
+* print one line for each item
+* ---------------------------------------------------------------
+          I = 1
+          TOTAL = 0
+          LOW = 0
+LIST      ITEM = NAMES[I]                                  :F(LISTED)
+          QTY = STOCK[ITEM]
+          COST = PRICE[ITEM]
+          VALUE = QTY * COST
+          TOTAL = TOTAL + VALUE
+          PAD = DUPL(" ", WIDTH - SIZE(ITEM))
+          MARK = ""
+          MARK = LT(QTY, 5) "  reorder"                    :F(SHOW)
+          LOW = LOW + 1
+SHOW      OUTPUT = ITEM PAD QTY " x " COST " = " VALUE MARK
+          I = LT(I, COUNT) I + 1                           :S(LIST)
+LISTED    OUTPUT = RULE
+          OUTPUT = "total value: " TOTAL
+          OUTPUT = "items to reorder: " LOW
+
+* ---------------------------------------------------------------
+* read orders, one item name followed by a quantity on two lines
+* ---------------------------------------------------------------
+          OUTPUT = "enter orders, an empty line to stop"
+          SERVED = 0
+          REFUSED = 0
+ORDER     WANTED = INPUT                                   :F(CLOSE)
+          WANTED = DIFFER(WANTED, "") TRIM(WANTED)         :F(CLOSE)
+          AMOUNT = INPUT                                   :F(CLOSE)
+          AMOUNT = INTEGER(AMOUNT) AMOUNT                  :F(BADNUM)
+          HAVE = STOCK[WANTED]
+          HAVE = DIFFER(HAVE, "") HAVE                     :F(UNKNOWN)
+          HAVE = GE(HAVE, AMOUNT) HAVE - AMOUNT            :F(SHORT)
+          STOCK[WANTED] = HAVE
+          SERVED = SERVED + 1
+          OUTPUT = "sold " AMOUNT " " WANTED ", left " HAVE     :(ORDER)
+BADNUM    OUTPUT = "not a number: " AMOUNT
+          REFUSED = REFUSED + 1                            :(ORDER)
+UNKNOWN   OUTPUT = "we do not sell " WANTED
+          REFUSED = REFUSED + 1                            :(ORDER)
+SHORT     OUTPUT = "not enough " WANTED " in stock"
+          REFUSED = REFUSED + 1                            :(ORDER)
+
+* ---------------------------------------------------------------
+* close the day
+* ---------------------------------------------------------------
+CLOSE     OUTPUT = RULE
+          OUTPUT = "orders served: " SERVED
+          OUTPUT = "orders refused: " REFUSED
+
+* a title written backwards and with the vowels changed
+          TITLE = "end of the report"
+          OUTPUT = REVERSE(TITLE)
+          OUTPUT = REPLACE(TITLE, "aeiou", "AEIOU")
+          OUTPUT = "length of the title: " SIZE(TITLE)
+
+* powers, remainders and a little trigonometry
+          N = 1
+POWERS    SQUARE = N ^ 2
+          CUBE = N ** 3
+          HALF = CUBE / 2
+          OUTPUT = N " " SQUARE " " CUBE " " HALF " " REMDR(CUBE, 7)
+          N = LT(N, 12) N + 1                              :S(POWERS)
+          ANGLE = ATAN(1) * 4
+          OUTPUT = "sin " SIN(ANGLE / 2) " cos " COS(ANGLE)
+          OUTPUT = "tan " TAN(ANGLE / 4) " exp " EXP(1) " ln " LN(10)
+          SHELF = CHOP(TOTAL / 3)
+          OUTPUT = "a third of the value is about " SHELF
+          SAME = IDENT(TITLE, "end of the report") "yes"   :F(FINISH)
+          OUTPUT = "title unchanged: " SAME
+FINISH    OUTPUT = BANNER                                  :(END)
+END

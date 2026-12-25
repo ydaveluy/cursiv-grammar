@@ -66,7 +66,7 @@ struct CallAccess : cursiv::Extends<Expr> {
   vector<Expr*> args;
 };
 
-// The name at the beginning of a macro definition.
+// A bare word in a macro definition: its name or a default value.
 struct IdExpr : cursiv::Extends<Expr> {
   string_view name;
 };

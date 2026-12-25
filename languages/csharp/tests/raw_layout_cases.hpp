@@ -1,11 +1,11 @@
 #pragma once
-#include <cstdio>
 #include <initializer_list>
 #include <string>
 #include <unordered_set>
 
 #include "csharp/ast.hpp"
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 namespace csharp_raw_layout {
@@ -76,12 +76,11 @@ inline void run(const auto& language) {
             "\"\"\"\u001a\n\u001aa\n\u001a\"\"\"", true},
        }) {
     const std::string source = test.source;
-    const auto parsed = language.parser->parse(source, cursiv::kNoCancel);
-    CHECK(parsed.accepted && !parsed.cst().recovered() &&
-          parsed.diagnostics.empty());
+    const auto parsed =
+        cursiv::test::expectCleanParse(*language.parser, source);
+
     const auto validation = cursiv::test::validationHelper(language, source);
-    if (validation.diagnostics.empty() != test.valid)
-      std::fprintf(stderr, "raw layout: %s\n", test.source);
+
     CHECK(validation.diagnostics.empty() == test.valid);
     if (!test.valid) {
       CHECK(validation.diagnostics.size() == 1);
@@ -112,7 +111,7 @@ inline void run(const auto& language) {
             if (!visited.contains(&child)) self(self, child);
           });
     };
-    CHECK(parsed.value && !parsed.value->parent);
+    CHECK(!parsed.value->parent);
     if (parsed.value) visit(visit, *parsed.value);
     CHECK(visited.size() == parsed.nodes().size());
   }

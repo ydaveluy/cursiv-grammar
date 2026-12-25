@@ -4,8 +4,7 @@
 cursiv_generate_language(ID flatbuffers
     GRAMMAR    flatbuffers/FlatbuffersGrammar.hpp
     NAMESPACE  flatbuffers::Flatbuffers
-    EXTENSIONS .fbs
-    OUT        flatbuffers/generated)
+    EXTENSIONS .fbs)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

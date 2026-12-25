@@ -1,10 +1,11 @@
 #pragma once
 #include <algorithm>
-#include <cstdio>
 #include <string_view>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
@@ -23,7 +24,7 @@ Expected owned(std::string_view name, bool value = false,
                std::string_view op = {}) {
   return {name, &cursiv::kAstTypeTag<T>, value, op};
 }
-inline bool run(const verilog::VerilogCoreServices& services,
+inline void run(const verilog::VerilogCoreServices& services,
                 const verilog::VerilogSharedCoreServices& shared) {
   namespace ast = verilog::ast;
   struct Case {
@@ -175,25 +176,15 @@ inline bool run(const verilog::VerilogCoreServices& services,
        3},
   };
   for (const auto& test : cases) {
-    const auto result = services.parser->parse(test.source, cursiv::kNoCancel);
-    const auto fail = [&](const char* reason) {
-      std::fprintf(stderr, "verilog attributes: %s: %s\n%s\n", test.id, reason,
-                   test.source);
-      for (const auto& d : result.diagnostics)
-        std::fprintf(stderr, "  kind=%d bytes=%zu..%zu element=%u\n",
-                     int(d.kind), std::size_t(d.begin), std::size_t(d.end),
-                     unsigned(d.element));
-      return false;
-    };
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() ||
-        !cursiv::ast_cast<ast::SourceText>(result.value))
-      return fail("parse");
+    const auto result = cursiv::test::expectCleanParse(
+        *services.parser, test.source, test.source);
+
+    REQUIRE(cursiv::ast_cast<ast::SourceText>(result.value));
     std::vector<const ast::AttributeSpec*> specs;
     std::unordered_set<const cursiv::AstNode*> seen;
     std::size_t instances = 0;
     bool parents = result.value->parent == nullptr;
-    const auto visit = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    const auto visit = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         parents = false;
         return;
@@ -220,10 +211,10 @@ inline bool run(const verilog::VerilogCoreServices& services,
           });
     };
     visit(visit, *result.value);
-    if (!parents || seen.size() != result.nodes().size())
-      return fail("ownership/CST");
-    if (instances != test.instances || specs.size() != test.expected.size())
-      return fail("attribute count");
+    REQUIRE(parents);
+    REQUIRE(seen.size() == result.nodes().size());
+    CHECK(instances == test.instances);
+    REQUIRE(specs.size() == test.expected.size());
     std::vector<bool> used(specs.size());
     for (const auto& expected : test.expected) {
       bool found = false;
@@ -245,7 +236,7 @@ inline bool run(const verilog::VerilogCoreServices& services,
         found = true;
         break;
       }
-      if (!found) return fail("attribute spec/owner/value/operator");
+      CHECK(found);
     }
     if (std::string_view(test.id) == "left-power") {
       const ast::BinaryExpr* outer = nullptr;
@@ -254,24 +245,27 @@ inline bool run(const verilog::VerilogCoreServices& services,
           outer = cursiv::ast_cast<ast::BinaryExpr>(spec->parent->parent);
       const auto* left =
           outer ? cursiv::ast_cast<ast::BinaryExpr>(outer->left) : nullptr;
-      if (!left || left->op != "**" || left->attributes.size() != 1 ||
-          left->attributes[0]->specs.size() != 1 ||
-          left->attributes[0]->specs[0]->name != "first")
-        return fail("native left-associative power");
+      REQUIRE(left);
+      CHECK(left->op == "**");
+      REQUIRE(left->attributes.size() == 1);
+      REQUIRE(left->attributes[0]->specs.size() == 1);
+      CHECK(left->attributes[0]->specs[0]->name == "first");
     }
     if (std::string_view(test.id) == "module-string-delimiter") {
       const auto* text = cursiv::ast_cast<ast::StringLit>(specs[0]->value);
-      if (!text || text->text != "\"*)\"")
-        return fail("string delimiter/value");
+      REQUIRE(text);
+      CHECK(text->text == "\"*)\"");
     }
     if (std::string_view(test.id) == "duplicate-specs") {
-      if (specs[0]->name != "same" || specs[1]->name != "same" ||
-          specs[2]->name != "last")
-        return fail("source order");
+      CHECK(specs[0]->name == "same");
+      CHECK(specs[1]->name == "same");
+      CHECK(specs[2]->name == "last");
       const auto* first = cursiv::ast_cast<ast::IntLit>(specs[0]->value);
       const auto* second = cursiv::ast_cast<ast::IntLit>(specs[1]->value);
-      if (!first || !second || first->text != "1" || second->text != "2")
-        return fail("duplicate values retained");
+      REQUIRE(first);
+      REQUIRE(second);
+      CHECK(first->text == "1");
+      CHECK(second->text == "2");
     }
   }
   for (const char* source : {
@@ -288,13 +282,8 @@ inline bool run(const verilog::VerilogCoreServices& services,
            "*)(1); endmodule",
        }) {
     const auto result = services.parser->parse(source, cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty()) {
-      std::fprintf(stderr,
-                   "verilog attributes: native malformed spec accepted: %s\n",
-                   source);
-      return false;
-    }
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
   for (const char* source : {
            "(* outer = 1 + (* inner *) 2 *) module m; endmodule",
@@ -303,41 +292,27 @@ inline bool run(const verilog::VerilogCoreServices& services,
        }) {
     auto document = shared.documentFactory->fromString(
         source, "file:///nested-attribute.v", cursiv::kNoCancel);
-    if (!document->parseResult.accepted ||
-        document->parseResult.cst().recovered() ||
-        !document->parseResult.diagnostics.empty()) {
-      std::fprintf(stderr,
-                   "verilog attributes: nested spec must retain AST for "
-                   "validation: %s\n",
-                   source);
-      return false;
-    }
-    std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(*document, diagnostics,
-                                                 cursiv::kNoCancel);
+    REQUIRE(document->parseResult.accepted);
+    REQUIRE(!document->parseResult.cst().recovered());
+    CHECK(document->parseResult.diagnostics.empty());
+    const auto diagnostics = services.documentValidator->validateDocument(
+        *document, cursiv::kNoCancel);
     std::size_t nested = 0;
     for (const auto& d : diagnostics)
       nested += d.code && d.code->isString() &&
                 d.code->string() == "verilog.nested-attribute";
-    if (nested != 1 || diagnostics.size() != 1) {
-      std::fprintf(stderr,
-                   "verilog attributes: missing precise nested-attribute "
-                   "diagnostic: %s\n",
-                   source);
-      return false;
-    }
+    CHECK(nested == 1);
+    CHECK(diagnostics.size() == 1);
   }
   {
     auto document = shared.documentFactory->fromString(
         "(* outer = (1+2)*3 *) module m; endmodule",
         "file:///constant-attribute.v", cursiv::kNoCancel);
-    std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(*document, diagnostics,
-                                                 cursiv::kNoCancel);
-    if (!document->parseResult.accepted ||
-        document->parseResult.cst().recovered() || !diagnostics.empty())
-      return false;
+    const auto diagnostics = services.documentValidator->validateDocument(
+        *document, cursiv::kNoCancel);
+    REQUIRE(document->parseResult.accepted);
+    REQUIRE(!document->parseResult.cst().recovered());
+    CHECK(diagnostics.empty());
   }
-  return true;
 }
 }  // namespace verilog_attributes

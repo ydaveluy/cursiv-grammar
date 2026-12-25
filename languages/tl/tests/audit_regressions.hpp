@@ -1,8 +1,9 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -27,7 +28,7 @@ inline std::string shape(const tl::ast::Proposition* node) {
     return "(" + shape(n->left) + "∨" + shape(n->right) + ")";
   return "null";
 }
-inline bool run() {
+inline void run() {
   const auto language =
       cursiv::createLanguage<tl::TlCoreServices, tl::TlSharedCoreServices,
                              tl::install_core_module>();
@@ -53,22 +54,20 @@ inline bool run() {
                        {"(Gp)∨q", "(G(p)∨q)", 0},
                        {"⌐(p∨q)", "!((p∨q))", 0}}) {
     const auto parsed =
-        language.language.parser->parse(c.text, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, c.text);
     const auto* root = cursiv::ast_cast<tl::ast::Formula>(parsed.value);
-    if (!parsed.accepted || parsed.cst().recovered() || !root ||
-        shape(root->value) != c.expected) {
-      std::fprintf(stderr, "tl regression: %s: got %s want %s\n", c.text,
-                   root ? shape(root->value).c_str() : "no root", c.expected);
-      return false;
-    }
+
+    REQUIRE(root);
+    CHECK(shape(root->value) == c.expected);
     const auto validation =
         cursiv::test::validationHelper(language.language, c.text);
-    if (validation.diagnostics.size() != c.missing) return false;
-    for (const auto& d : validation.diagnostics)
-      if (!d.code || !d.code->isString() || d.code->string() != "tl.operand" ||
-          d.range.begin != d.range.end)
-        return false;
+    REQUIRE(validation.diagnostics.size() == c.missing);
+    for (const auto& d : validation.diagnostics) {
+      REQUIRE(d.code);
+      REQUIRE(d.code->isString());
+      CHECK(d.code->string() == "tl.operand");
+      CHECK(d.range.begin == d.range.end);
+    }
   }
-  return true;
 }
 }  // namespace audit_regressions

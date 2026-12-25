@@ -39,8 +39,12 @@ struct Less : cursiv::GrammarSpec {
   struct ID : terminal<(identHead + many(identCont)) |
                        (lit<"-"> + identHead + many(identCont))> {};
 
-  struct NUMBER : terminal<as<double>(option(cr<"+-">) +
-                                      option(many(d) + lit<".">) + some(d))> {};
+  // A number that a unit follows is its own token: no word can start there.
+  static constexpr auto NumberText =
+      option(cr<"+-">) + option(many(d) + lit<".">) + some(d);
+  static constexpr auto UnitHead = cr<"A-Za-z_%">;
+  struct NUMBER : terminal<as<double>(NumberText + !UnitHead)> {};
+  struct UNIT_NUMBER : terminal<as<double>(NumberText + &UnitHead)> {};
 
   // Native entities.color rejects a following word/dot/#/[ so a namespace
   // lookup such as #abc[@x] reaches the mixin path instead of a color prefix.
@@ -112,15 +116,24 @@ struct Less : cursiv::GrammarSpec {
   // Dot-prefixed values are native mixin calls/lookups, not bare keywords.
   // Keep fractional dimensions out too; selectors retain their own ID.
   struct VALUE_ID : terminal<!(lit<"."> | (lit<"-."> + d)) + ref<ID>> {};
-  template <class Token>
-  struct NameParts
-      : rule<create<ast::Name> +
-             append<&ast::Name::parts>(ref<Token> | ref<Interp>) +
-             many(gap::none +
-                  append<&ast::Name::parts>(ref<Token> | ref<Interp>)) +
-             !(gap::none + (ref<Token> | lit<"@{">))> {};
-  struct Name : NameParts<ID> {};
-  struct ValueName : NameParts<VALUE_ID> {};
+  // The digits and dashes after an interpolation, as in `@{a}-1`.
+  struct NAME_TAIL : terminal<some(cr<"0-9-">)> {};
+  template <class Token, auto Part>
+  struct NameParts : rule<create<ast::Name> +
+                          append<&ast::Name::parts>(ref<Token> | ref<Interp>) +
+                          many(gap::none + append<&ast::Name::parts>(Part)) +
+                          !(gap::none + (Part | lit<"@{">))> {};
+  struct Name : NameParts<ID, ref<ID> | ref<Interp> | ref<NAME_TAIL>> {};
+  struct ValueName : NameParts<VALUE_ID, ref<VALUE_ID> | ref<Interp>> {};
+
+  static constexpr auto NameChar = cr<"A-Za-z0-9_-">;
+  static constexpr auto NameEscape =
+      lit<"\\"> +
+      ((repeat<1, 6>(cr<"0-9A-Fa-f">) + option(lit<" ">)) | ~cr<"0-9A-Fa-f">);
+  // A word with an escape, such as `\9` or `a\9`. It never names a function.
+  struct ESCAPED_WORD : terminal<!(option(lit<"-">) + d) + many(NameChar) +
+                                 some(NameEscape + many(NameChar))> {};
+  struct EscapedName : rule<append<&ast::Name::parts>(ref<ESCAPED_WORD>)> {};
 
   struct DirectVariableName
       : rule<lit<"@"> + gap::none +
@@ -135,11 +148,18 @@ struct Less : cursiv::GrammarSpec {
   struct ArgumentValue;
   struct ArgumentValueList;
   struct NamespaceValue;
+  struct VariableLookup;
   struct ValueMixinCall;
 
+  // True when the character just before the next token is a space: a comment
+  // alone does not separate two items.
+  static constexpr auto SpaceBefore = gap::is(many(any) + cr<R"( \t\r\n)">);
+
   struct Measurement
-      : rule<assign<&ast::Measurement::value>(ref<NUMBER>) +
-             option(gap::none + assign<&ast::Measurement::unit>(ref<UNIT>))> {};
+      : rule<(assign<&ast::Measurement::value>(ref<NUMBER>) |
+              (assign<&ast::Measurement::value>(ref<UNIT_NUMBER>) +
+               assign<&ast::Measurement::unit>(ref<UNIT>))) +
+             option(flag<&ast::Measurement::important>(ref<IMPORTANT>))> {};
 
   struct ColorLit : rule<assign<&ast::ColorLit::value>(ref<COLOR>)> {};
   struct StringLit : rule<option(flag<&ast::StringLit::escaped>(lit<"~">)) +
@@ -160,7 +180,7 @@ struct Less : cursiv::GrammarSpec {
              lit<")">> {};
 
   struct IdentValue
-      : rule<assign<&ast::IdentValue::name>(ref<ValueName>) +
+      : rule<assign<&ast::IdentValue::name>(ref<ValueName> | ref<EscapedName>) +
              option(flag<&ast::IdentValue::important>(ref<IMPORTANT>))> {};
 
   struct VarValue
@@ -171,22 +191,34 @@ struct Less : cursiv::GrammarSpec {
       : rule<lit<"("> + assign<&ast::ParenExpr::value>(ref<CommandStatement>) +
              lit<")">> {};
 
+  struct Negative
+      : rule<lit<"-"> + gap::none +
+             assign<&ast::Negative::value>(ref<VariableLookup> | ref<VarValue> |
+                                           ref<ParenExpr>)> {};
+
   static constexpr auto ExpressionAlt =
       ref<Measurement> | ref<FuncCall> | ref<IdentValue> | ref<ColorLit> |
       ref<StringLit> | ref<UrlLit> | ref<NamespaceValue> | ref<ValueMixinCall> |
       ref<VarValue> | ref<ParenExpr>;
 
-  struct MulTerm : rule<some(append<&ast::MulTerm::items>(ExpressionAlt))> {};
-  struct MulTail : rule<assign<&ast::MulTerm::op>(MulOp) +
-                        some(append<&ast::MulTerm::items>(ExpressionAlt))> {};
+  // Behind another item, a `-` negates only after a space: `3 -@x`.
+  static constexpr auto MulItems =
+      append<&ast::MulTerm::items>(ExpressionAlt | ref<Negative>) +
+      many(append<&ast::MulTerm::items>(ExpressionAlt) |
+           (SpaceBefore + append<&ast::MulTerm::items>(ref<Negative>)));
+  struct MulTerm : rule<MulItems> {};
+  struct MulTail : rule<assign<&ast::MulTerm::op>(MulOp) + MulItems> {};
 
   struct MulExpr
       : rule<create<ast::MulExpr> + append<&ast::MulExpr::terms>(ref<MulTerm>) +
              many(append<&ast::MulExpr::terms>(ref<MulTail>))> {};
 
   struct AddTerm : rule<assign<&ast::AddTerm::operand>(ref<MulExpr>)> {};
-  struct AddTail : rule<assign<&ast::AddTerm::op>(AddOp) +
-                        assign<&ast::AddTerm::operand>(ref<MulExpr>)> {};
+  // `3 --@x` does not subtract: after a space, the sign needs one behind it.
+  struct AddTail
+      : rule<!(SpaceBefore + AddOp + !gap::is(cr<R"( \t\r\n)"> + many(any)) +
+               lit<"-", &cr<"@(">>)+assign<&ast::AddTerm::op>(AddOp) +
+             assign<&ast::AddTerm::operand>(ref<MulExpr>)> {};
 
   struct CommandStatement
       : rule<create<ast::CommandStatement> +
@@ -248,11 +280,9 @@ struct Less : cursiv::GrammarSpec {
   struct Selector;
   struct SelectorsRule;
 
-  // Native combinator() tests the physical character immediately before
-  // the next element. A comment-only gap is not a descendant combinator.
-  static constexpr auto ElementPrefix = option(
-      assign<&ast::Element::prefix>(SelectorPrefixOp) |
-      flag<&ast::Element::descendant>(gap::is(many(any) + cr<R"( \t\r\n)">)));
+  static constexpr auto ElementPrefix =
+      option(assign<&ast::Element::prefix>(SelectorPrefixOp) |
+             flag<&ast::Element::descendant>(SpaceBefore));
 
   struct Attrib
       : rule<create<ast::Attrib> + ElementPrefix + lit<"["> +
@@ -370,12 +400,14 @@ struct Less : cursiv::GrammarSpec {
 
   // Native mixin paths are only . / # names and optional >, not arbitrary
   // CSS selectors. In particular a lookup bracket is not a selector attribute.
-  static constexpr auto MixinNameEscape =
-      lit<"\\"> +
-      ((repeat<1, 6>(cr<"0-9A-Fa-f">) + option(lit<" ">)) | ~cr<"0-9A-Fa-f">);
-  static constexpr auto MixinNameChar = cr<"A-Za-z0-9_-"> | MixinNameEscape;
+  static constexpr auto MixinNameChar = NameChar | NameEscape;
+  // A dot and a digit start a number, except inside a path: `#a.2b[c]`.
+  struct MIXIN_FIRST_CLASS_NAME
+      : terminal<lit<"."> + !d + some(MixinNameChar)> {};
   struct MIXIN_CLASS_NAME : terminal<lit<"."> + some(MixinNameChar)> {};
   struct MIXIN_BARE_NAME : terminal<some(MixinNameChar)> {};
+  struct MixinFirstClassName
+      : rule<append<&ast::Name::parts>(ref<MIXIN_FIRST_CLASS_NAME>)> {};
   struct MixinClassName
       : rule<append<&ast::Name::parts>(ref<MIXIN_CLASS_NAME>)> {};
   struct MixinIdName : rule<append<&ast::Name::parts>(ref<MIXIN_BARE_NAME>)> {};
@@ -383,7 +415,7 @@ struct Less : cursiv::GrammarSpec {
       assign<&ast::Element::prefix>(as<ast::SelectorPrefix::child>(lit<">">)));
   struct MixinFirstElement
       : rule<create<ast::NamedElement>(
-                 assign<&ast::NamedElement::name>(ref<MixinClassName>)) |
+                 assign<&ast::NamedElement::name>(ref<MixinFirstClassName>)) |
              create<ast::IdElement>(
                  lit<"#"> + gap::none +
                  assign<&ast::IdElement::name>(ref<MixinIdName>))> {};
@@ -417,9 +449,10 @@ struct Less : cursiv::GrammarSpec {
                  assign<&ast::NamespaceValue::call>(ref<ValueMixinCall> |
                                                     ref<BareLookupMixinCall>) +
                  RuleLookups) |
-             create<ast::NamespaceValue>(
-                 assign<&ast::NamespaceValue::variable>(ref<VariableName>) +
-                 gap::none + RuleLookups)> {};
+             ref<VariableLookup>> {};
+  struct VariableLookup
+      : rule<assign<&ast::NamespaceValue::variable>(ref<VariableName>) +
+             gap::none + RuleLookups> {};
 
   struct Block
       : rule<create<ast::Block> + lit<"{"> +
@@ -508,10 +541,18 @@ struct Less : cursiv::GrammarSpec {
   // out of the first prelude unit, even when whitespace precedes it.
   struct AtPrelude : terminal<(PreludeQuote | PreludeEscape |
                                cr<R"(^{};:'"\\ \t\r\n)">)+many(PreludeUnit)> {};
+  // The name of an at-rule, without and with a dot. Only the first can name the
+  // detached ruleset that `@name();` calls.
+  static constexpr auto PlainName =
+      option(lit<"-">) + cr<"_a-zA-Z"> + many(cr<"_a-zA-Z0-9-">);
+  struct AT_NAME : terminal<PlainName> {};
+  struct DOTTED_AT_NAME : terminal<(PlainName | option(lit<"-">)) +
+                                   (cr<"."> | cr<"Ā-￾">)+many(identCont)> {};
   struct AtRule
-      : rule<!(lit<"@"> + gap::none + ref<VARIABLE_ID> + gap::none + lit<"()"> +
-               (lit<";"> | &lit<"}"> | eof)) +
-             lit<"@"> + gap::none + assign<&ast::AtRule::name>(ref<ID>) +
+      : rule<lit<"@"> + gap::none +
+             ((assign<&ast::AtRule::name>(ref<AT_NAME>) +
+               !(gap::none + lit<"()"> + (lit<";"> | &lit<"}"> | eof))) |
+              assign<&ast::AtRule::name>(ref<DOTTED_AT_NAME>)) +
              option(assign<&ast::AtRule::prelude>(ref<AtPrelude>)) +
              (assign<&ast::AtRule::body>(ref<Block>) | lit<";">)> {};
 

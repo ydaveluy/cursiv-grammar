@@ -22,6 +22,7 @@ struct CSharp : cursiv::GrammarSpec {
   struct FunctionPointerParam_;
   struct Pattern_;
   struct Expression_;
+  struct DeclarationExpr_;
   struct NonAssignmentExpr_;
   struct ConditionalExpr_;
   struct NullCoalesceExpr_;
@@ -243,7 +244,6 @@ struct CSharp : cursiv::GrammarSpec {
 
   struct TypeSegment_
       : rule<assign<&ast::TypeSegment::name>(ref<Ident> | PredefinedTypeKw |
-                                             kw<"dynamic"> | kw<"var"> |
                                              kw<"void">) +
              option(Lt +
                     many(append<&ast::TypeSegment::arguments>(ref<TypeArg_>),
@@ -289,7 +289,8 @@ struct CSharp : cursiv::GrammarSpec {
       : rule<create<ast::Argument>(
             option(assign<&ast::Argument::name>(ref<Ident>) + lit<":">) +
             ((assign<&ast::Argument::mode>(kw<"in"> | kw<"ref"> | kw<"out">) +
-              assign<&ast::Argument::value>(ref<Expression_>)) |
+              assign<&ast::Argument::value>(ref<DeclarationExpr_> |
+                                            ref<Expression_>)) |
              assign<&ast::Argument::value>(ref<Expression_>)))> {};
 
   static constexpr auto AttributeBody =
@@ -522,8 +523,7 @@ struct CSharp : cursiv::GrammarSpec {
   struct SimpleNameExpr_
       : rule<create<ast::NameExpr>(
             option(assign<&ast::NameExpr::alias>(ref<Ident>) + lit<"::">) +
-            assign<&ast::NameExpr::name>(ref<Ident> | PredefinedTypeKw |
-                                         kw<"dynamic">) +
+            assign<&ast::NameExpr::name>(ref<Ident> | PredefinedTypeKw) +
             option(Lt +
                    some(append<&ast::NameExpr::typeArguments>(ref<TypeNode>),
                         lit<",">) +
@@ -533,7 +533,8 @@ struct CSharp : cursiv::GrammarSpec {
       : rule<create<ast::TupleExprElement>(
             option(assign<&ast::TupleExprElement::name>(ref<Ident>) +
                    lit<":">) +
-            assign<&ast::TupleExprElement::value>(ref<Expression_>))> {};
+            assign<&ast::TupleExprElement::value>(ref<DeclarationExpr_> |
+                                                  ref<Expression_>))> {};
 
   struct TupleExpr_
       : rule<create<ast::TupleExpr>(
@@ -590,19 +591,22 @@ struct CSharp : cursiv::GrammarSpec {
                    option(lit<",">)) +
             lit<"}">)> {};
 
+  // `new T(...)` and `new T {...}` create an object, also when `T` ends with
+  // `[]`.
   struct ArrayCreationExpr_
       : rule<create<ast::ArrayCreationExpr>(
                  kw<"new"> +
                  assign<&ast::ArrayCreationExpr::elementType>(ref<TypeNode>) +
-                 option(lit<"["> +
-                        some(append<&ast::ArrayCreationExpr::sizes>(
-                                 ref<Expression_>),
-                             lit<",">) +
-                        lit<"]"> +
-                        many(append<&ast::ArrayCreationExpr::extraRanks>(
-                            ref<RankSpecifier_>))) +
-                 option(assign<&ast::ArrayCreationExpr::init>(
-                     ref<ArrayInitializerExpr_>))) |
+                 ((lit<"["> +
+                   some(
+                       append<&ast::ArrayCreationExpr::sizes>(ref<Expression_>),
+                       lit<",">) +
+                   lit<"]"> +
+                   many(append<&ast::ArrayCreationExpr::extraRanks>(
+                       ref<RankSpecifier_>)) +
+                   option(assign<&ast::ArrayCreationExpr::init>(
+                       ref<ArrayInitializerExpr_>))) |
+                  !(lit<"("> | lit<"{">))) |
              create<ast::ArrayCreationExpr>(
                  kw<"new"> +
                  append<&ast::ArrayCreationExpr::extraRanks>(
@@ -979,14 +983,15 @@ struct CSharp : cursiv::GrammarSpec {
                        ref<Expression_>)))) |
              ref<NullCoalesceExpr_>> {};
 
+  // `T x` as an argument after `out` or as an element of a tuple.
   struct DeclarationExpr_
       : rule<create<ast::DeclarationExpr>(
             option(flag<&ast::DeclarationExpr::scoped>(kw<"scoped">)) +
             assign<&ast::DeclarationExpr::typeRef>(ref<TypeNode>) +
             assign<&ast::DeclarationExpr::name>(ref<Ident>))> {};
 
-  struct NonAssignmentExpr_ : rule<ref<DeclarationExpr_> | ref<QueryExpr_> |
-                                   ref<LambdaExpr_> | ref<ConditionalExpr_>> {};
+  struct NonAssignmentExpr_
+      : rule<ref<QueryExpr_> | ref<LambdaExpr_> | ref<ConditionalExpr_>> {};
 
   static constexpr auto CompoundAssignOp = lit<"+="> | lit<"-="> | lit<"*="> |
                                            lit<"/="> | lit<"%="> | lit<"&="> |

@@ -1,8 +1,8 @@
 #pragma once
-#include <cstdio>
 #include <functional>
 #include <vector>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/workspace/Document.hpp"
 #include "terraform/CoreServices.hpp"
@@ -10,20 +10,13 @@
 #include "terraform/generated/Terraform/Module.hpp"
 namespace code_audit {
 namespace ast = terraform::ast;
-inline bool run() {
+inline void run() {
   const auto parser = terraform::generated::Terraform::createParser();
   const auto reflection =
       terraform::generated::Terraform::createAstReflection();
-  bool ok = true;
-  const auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "terraform code audit: %s\n", message);
-      ok = false;
-    }
-  };
+
   const auto clean = [&](const cursiv::ParseResult& r) {
-    check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
-          "clean parse");
+    CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
   };
   const auto visit = [&](const cursiv::AstNode* root, auto&& callback) {
     std::function<void(const cursiv::AstNode*)> walk =
@@ -32,7 +25,7 @@ inline bool run() {
           callback(n);
           reflection->visitProperties(
               *n, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-                check(child.parent == n, "parent ownership");
+                CHECK(child.parent == n);
                 walk(&child);
               });
         };
@@ -122,7 +115,7 @@ OTHER
   for (const auto* source : cases) {
     const auto r = parser->parse(source, cursiv::kNoCancel);
     clean(r);
-    check(r.valueAs<ast::File>() != nullptr, "generic body root");
+    CHECK(r.valueAs<ast::File>() != nullptr);
     visit(r.value, [](const auto*) {});
   }
   for (const auto* source :
@@ -133,7 +126,7 @@ OTHER
     const auto* a = f && f->items.size() == 1
                         ? cursiv::ast_cast<ast::Argument>(f->items[0])
                         : nullptr;
-    check(a && a->name == "a", "carriage return stays inside line comments");
+    CHECK(a && a->name == "a");
   }
   {
     const auto r = parser->parse(
@@ -152,12 +145,10 @@ OTHER
         label && label->parts.size() == 1
             ? cursiv::ast_cast<ast::TemplateText>(label->parts[0])
             : nullptr;
-    check(b && b->blockType == "custom" &&
-              cursiv::ast_cast<ast::Identifier>(b->labels[0]) && text &&
-              terraform::decode_fragment(text->raw) == "line\nlabel",
-          "generic block labels decode");
-    check(f && cursiv::ast_cast<ast::Argument>(f->items[2]),
-          "top-level attribute");
+    CHECK(b && b->blockType == "custom" &&
+          cursiv::ast_cast<ast::Identifier>(b->labels[0]) && text &&
+          terraform::decode_fragment(text->raw) == "line\nlabel");
+    CHECK(f && cursiv::ast_cast<ast::Argument>(f->items[2]));
   }
   {
     const auto r = parser->parse(
@@ -169,10 +160,8 @@ OTHER
       if (const auto* x = cursiv::ast_cast<ast::NumberLit>(n))
         texts.push_back(x->text);
     });
-    check(
-        texts == std::vector<std::string_view>{"123456789012345678901234567890",
-                                               "1.25E+100"},
-        "exact numbers");
+    CHECK(texts == std::vector<std::string_view>{
+                       "123456789012345678901234567890", "1.25E+100"});
   }
   {
     const auto r = parser->parse(
@@ -184,16 +173,15 @@ OTHER
     visit(r.value, [&](const auto* n) {
       if (const auto* x = cursiv::ast_cast<ast::ForLoop>(n)) forms.push_back(x);
     });
-    check(forms.size() == 2, "two comprehension nodes");
+    CHECK(forms.size() == 2);
     if (forms.size() == 2) {
-      for (const auto* n : forms)
-        check(n->variables.size() == 2 && n->variables[0] == "k" &&
-                  n->variables[1] == "v" && n->collection && n->result &&
-                  n->condition,
-              "comprehension fields");
-      check(!forms[0]->object && !forms[0]->key && forms[1]->object &&
-                forms[1]->key && forms[1]->grouping,
-            "tuple and object comprehensions");
+      for (const auto* n : forms) {
+        CHECK(n->variables.size() == 2 && n->variables[0] == "k" &&
+              n->variables[1] == "v" && n->collection && n->result &&
+              n->condition);
+      }
+      CHECK(!forms[0]->object && !forms[0]->key && forms[1]->object &&
+            forms[1]->key && forms[1]->grouping);
     }
   }
   {
@@ -219,10 +207,9 @@ OTHER
         name ? cursiv::ast_cast<ast::IndexExpr>(name->object) : nullptr;
     const auto* legacy =
         index ? cursiv::ast_cast<ast::SplatExpr>(index->object) : nullptr;
-    check(full && !full->legacy &&
-              cursiv::ast_cast<ast::MemberExpr>(full->each) && legacy &&
-              legacy->legacy && cursiv::ast_cast<ast::MemberExpr>(legacy->each),
-          "full and attribute-only splat grouping");
+    CHECK(full && !full->legacy &&
+          cursiv::ast_cast<ast::MemberExpr>(full->each) && legacy &&
+          legacy->legacy && cursiv::ast_cast<ast::MemberExpr>(legacy->each));
   }
   {
     const auto r = parser->parse(
@@ -235,11 +222,10 @@ OTHER
       if (const auto* x = cursiv::ast_cast<ast::FuncCall>(n))
         calls.push_back(x);
     });
-    check(calls.size() == 2 && calls[0]->args.size() == 2 &&
-              calls[0]->name.size() == 1 && calls[0]->name[0] == "format" &&
-              calls[1]->name.size() == 3 && calls[1]->name[1] == "aws" &&
-              calls[1]->expandFinal,
-          "nested template quotes, namespaced call and expansion");
+    CHECK(calls.size() == 2 && calls[0]->args.size() == 2 &&
+          calls[0]->name.size() == 1 && calls[0]->name[0] == "format" &&
+          calls[1]->name.size() == 3 && calls[1]->name[1] == "aws" &&
+          calls[1]->expandFinal);
   }
   {
     const auto r =
@@ -256,11 +242,10 @@ OTHER
         add ? cursiv::ast_cast<ast::BinaryExpr>(add->left) : nullptr;
     const auto* neg =
         mul ? cursiv::ast_cast<ast::UnaryExpr>(mul->left) : nullptr;
-    check(add && add->op == ast::Operator::add && mul &&
-              mul->op == ast::Operator::multiply && neg &&
-              cursiv::ast_cast<ast::IndexExpr>(neg->operand) &&
-              cursiv::ast_cast<ast::TernaryExpr>(ternary->elseValue),
-          "traversal, unary, infix and conditional precedence");
+    CHECK(add && add->op == ast::Operator::add && mul &&
+          mul->op == ast::Operator::multiply && neg &&
+          cursiv::ast_cast<ast::IndexExpr>(neg->operand) &&
+          cursiv::ast_cast<ast::TernaryExpr>(ternary->elseValue));
   }
   {
     auto language =
@@ -291,8 +276,7 @@ OTHER
       if (const auto* x = cursiv::ast_cast<ast::TemplateText>(n))
         language.language.validator->checkText(*x, accept);
     });
-    check(errors == 7, "precise runtime validation after permissive parse");
+    CHECK(errors == 7);
   }
-  return ok;
 }
 }  // namespace code_audit

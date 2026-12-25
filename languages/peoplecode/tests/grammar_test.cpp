@@ -3,13 +3,13 @@
 // that silently mis-reads a value passes every structural check alone.
 
 #include <algorithm>
-#include <cstdio>
 #include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
@@ -46,16 +46,9 @@ void corpus() {
 
   for (const fs::path& file : files) {
     const std::string src = read_file(file);
-    const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
-    const bool clean =
-        r.accepted && !r.cst().recovered() && r.diagnostics.empty();
-    if (!clean)
-      std::printf("FAIL %s: accepted=%d recovered=%d diagnostics=%zu\n",
-                  file.filename().string().c_str(), r.accepted,
-                  r.cst().recovered(), r.diagnostics.size());
-    CHECK(clean);
-    CHECK(r.value != nullptr &&
-          r.value->type == &cursiv::kAstTypeTag<ast::Program>);
+    const cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), src);
+
+    CHECK(r.value->type == &cursiv::kAstTypeTag<ast::Program>);
   }
 }
 
@@ -67,11 +60,10 @@ void field_values() {
   const std::string src = read_file(
       fs::path(CURSIV_EXAMPLE_DIR) /
       "example/AppClassPC.SSF_SS_PMT.SSF_Student.Student.OnExecute.pc");
-  const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), src);
+
   ast::Program* const prog = r.valueAs<ast::Program>();
-  CHECK(prog != nullptr);
-  if (prog == nullptr) return;
+  REQUIRE(prog != nullptr);
 
   // The five leading imports, the first one a plain package wildcard.
   int imports = 0;
@@ -94,8 +86,7 @@ void field_values() {
     if (classDecl != nullptr) break;
   }
   CHECK(classDecl != nullptr && classDecl->name == "Student");
-  CHECK(classDecl != nullptr && classDecl->blocks.size() == 2);
-  if (classDecl == nullptr || classDecl->blocks.size() != 2) return;
+  REQUIRE(classDecl != nullptr && classDecl->blocks.size() == 2);
   CHECK(!classDecl->blocks[0]->isPrivate);
   CHECK(classDecl->blocks[1]->isPrivate);
 
@@ -128,8 +119,7 @@ void field_values() {
       break;
     }
   }
-  CHECK(method != nullptr);
-  if (method == nullptr) return;
+  REQUIRE(method != nullptr);
   bool sawThrow = false;
   for (ast::Stmt* const s : method->body) {
     const ast::IfStmt* const iff = cursiv::ast_cast<ast::IfStmt>(s);
@@ -149,19 +139,17 @@ void field_values() {
 // ">" branch of Evaluate together with When-Other.
 void coverage_document() {
   const std::string src = read_file(fs::path(CURSIV_TEST_DIR) / "coverage.pc");
-  const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), src);
+
   ast::Program* const prog = r.valueAs<ast::Program>();
-  CHECK(prog != nullptr);
-  if (prog == nullptr) return;
+  REQUIRE(prog != nullptr);
 
   const ast::ClassDecl* classDecl = nullptr;
   for (ast::Stmt* const s : prog->statements) {
     classDecl = cursiv::ast_cast<ast::ClassDecl>(s);
     if (classDecl != nullptr) break;
   }
-  CHECK(classDecl != nullptr && classDecl->blocks.size() == 1);
-  if (classDecl == nullptr || classDecl->blocks.empty()) return;
+  REQUIRE(classDecl != nullptr && classDecl->blocks.size() == 1);
   const ast::PropertyDecl* rate = nullptr;
   for (ast::ClassMember* const m : classDecl->blocks[0]->members) {
     const ast::PropertyDecl* const p = cursiv::ast_cast<ast::PropertyDecl>(m);
@@ -175,8 +163,7 @@ void coverage_document() {
         cursiv::ast_cast<ast::MethodImplStmt>(s);
     if (m != nullptr && m->name == "Compute") compute = m;
   }
-  CHECK(compute != nullptr);
-  if (compute == nullptr) return;
+  REQUIRE(compute != nullptr);
   const ast::ForStmt* forStmt = nullptr;
   const ast::EvaluateStmt* evalStmt = nullptr;
   for (ast::Stmt* const s : compute->body) {
@@ -195,10 +182,11 @@ void coverage_document() {
   for (ast::Stmt* const s : compute->body) {
     const ast::VarDeclStmt* const decl = cursiv::ast_cast<ast::VarDeclStmt>(s);
     if (decl == nullptr) continue;
-    for (ast::VarDeclarator* const v : decl->declarators)
+    for (ast::VarDeclarator* const v : decl->declarators) {
       if (const ast::DecimalLit* const d =
               cursiv::ast_cast<ast::DecimalLit>(v->init))
         pi = d;
+    }
   }
   CHECK(pi != nullptr && pi->value == 3.14);
 }
@@ -211,30 +199,70 @@ void precedence() {
       "If &a Or &b And &c Then\n"
       "   &x = 1;\n"
       "End-If;\n";
-  const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), src);
+
   ast::Program* const prog = r.valueAs<ast::Program>();
-  CHECK(prog != nullptr && !prog->statements.empty());
-  if (prog == nullptr || prog->statements.empty()) return;
+  REQUIRE(prog != nullptr && !prog->statements.empty());
 
   const ast::IfStmt* const ifStmt =
       cursiv::ast_cast<ast::IfStmt>(prog->statements[0]);
-  CHECK(ifStmt != nullptr);
-  if (ifStmt == nullptr) return;
+  REQUIRE(ifStmt != nullptr);
   const auto* const root = cursiv::ast_cast<ast::BinaryExpr>(ifStmt->cond);
-  CHECK(root != nullptr && root->op == ast::BinOp::logical_or);
-  if (root == nullptr) return;
+  REQUIRE(root != nullptr && root->op == ast::BinOp::logical_or);
   const auto* const right = cursiv::ast_cast<ast::BinaryExpr>(root->right);
   CHECK(right != nullptr && right->op == ast::BinOp::logical_and);
 }
 
+// "A statement can be a declaration, an assignment, a program construct [...],
+// or a subroutine call" (Oracle PeopleCode Developer's Guide, "Statements"):
+// never an operation, so its first `=` assigns and any other compares.
+void assignment_or_call() {
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+      engine(),
+      "&a.B[1] = &c = &d;\n(&a) = - 2;\nFoo(1).Bar(&x = 1);\n&a.b;\n");
+  const auto* const prog = r.valueAs<ast::Program>();
+  REQUIRE(prog != nullptr && prog->statements.size() == 4);
+  const auto* const indexed =
+      cursiv::ast_cast<ast::AssignStmt>(prog->statements[0]);
+  REQUIRE(indexed != nullptr);
+  CHECK(cursiv::ast_cast<ast::IndexExpr>(indexed->target) != nullptr);
+  const auto* const compared =
+      cursiv::ast_cast<ast::BinaryExpr>(indexed->value);
+  CHECK(compared != nullptr && compared->op == ast::BinOp::equal);
+  const auto* const grouped =
+      cursiv::ast_cast<ast::AssignStmt>(prog->statements[1]);
+  CHECK(grouped != nullptr &&
+        cursiv::ast_cast<ast::IdExpr>(grouped->target) != nullptr &&
+        cursiv::ast_cast<ast::NegateExpr>(grouped->value) != nullptr);
+  const auto* const statement =
+      cursiv::ast_cast<ast::ExprStmt>(prog->statements[2]);
+  const auto* const call =
+      statement ? cursiv::ast_cast<ast::CallExpr>(statement->value) : nullptr;
+  CHECK(call != nullptr && call->args.size() == 1 &&
+        cursiv::ast_cast<ast::BinaryExpr>(call->args[0]) != nullptr);
+  const auto* const access =
+      cursiv::ast_cast<ast::ExprStmt>(prog->statements[3]);
+  CHECK(access != nullptr &&
+        cursiv::ast_cast<ast::DotExpr>(access->value) != nullptr);
+
+  for (const auto* const source :
+       {"&a + 1;", "&a + &b = 1;", "&a <> 1;", "-&a = 1;", "a And &b;"}) {
+    const auto bad = engine().parse(source, cursiv::kNoCancel);
+    CHECK(!bad.accepted || bad.cst().recovered() || !bad.diagnostics.empty());
+  }
+}
+
+void the_sample_parses() { peoplecode_followup::run(engine()); }
+
 }  // namespace
 
 int main() {
-  peoplecode_followup::run(engine());
+  cursiv::test::countExpectations();
+  the_sample_parses();
   corpus();
   field_values();
   coverage_document();
   precedence();
+  assignment_or_call();
   return cursiv::test::report("peoplecode_grammar_test");
 }

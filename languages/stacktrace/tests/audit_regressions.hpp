@@ -1,49 +1,51 @@
 #pragma once
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <variant>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "stacktrace/ast.hpp"
 #include "stacktrace/generated/Stacktrace/Module.hpp"
 
 namespace audit_regressions {
-inline bool run() {
+inline void run() {
   auto parser = stacktrace::generated::Stacktrace::createParser();
   {
-    const auto result = parser->parse(
+    const auto result = cursiv::test::expectCleanParse(
+        *parser,
         "java.lang.IllegalArgumentException: first line\ncontinuation line\n"
         "\nat startup\n... no further details\nCaused by: network is "
         "unavailable\n"
         "\tat Demo.main(Demo.java:1)\n"
-        "Caused by: java.io.IOException: inner failure\nmore details\n",
-        cursiv::kNoCancel);
+        "Caused by: java.io.IOException: inner failure\nmore details\n");
     const auto* root = result.valueAs<stacktrace::ast::StackTrace>();
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !root || root->messages.size() != 1 ||
-        root->frames.size() != 1 || root->sections.size() != 1 ||
-        !root->sections[0]->message ||
-        root->messages[0]->message !=
-            "first line\ncontinuation line\n\nat startup\n"
-            "... no further details\nCaused by: network is unavailable" ||
-        root->sections[0]->message->message != "inner failure\nmore details")
-      return false;
+
+    REQUIRE(root);
+    REQUIRE(root->messages.size() == 1);
+    REQUIRE(root->frames.size() == 1);
+    REQUIRE(root->sections.size() == 1);
+    REQUIRE(root->sections[0]->message);
+    CHECK(root->messages[0]->message ==
+          "first line\ncontinuation line\n\nat startup\n"
+          "... no further details\nCaused by: network is unavailable");
+    CHECK(root->sections[0]->message->message == "inner failure\nmore details");
   }
   for (const auto* origin : {"space loader//", "space loader/mod.name@1.0/"}) {
     const std::string source =
         std::string("java.lang.RuntimeException: message\n\tat ") + origin +
         "demo.Main.run(Main.java:9)\n";
-    const auto result = parser->parse(source, cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(*parser, source);
     const auto* root = result.valueAs<stacktrace::ast::StackTrace>();
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !root || root->frames.size() != 1)
-      return false;
+
+    REQUIRE(root);
+    REQUIRE(root->frames.size() == 1);
     const auto* frame = std::get_if<stacktrace::ast::AtLine*>(&root->frames[0]);
-    if (!frame || (*frame)->origin != origin ||
-        (*frame)->className != "demo.Main" || (*frame)->method != "run" ||
-        (*frame)->line != 9)
-      return false;
+    REQUIRE(frame);
+    CHECK((*frame)->origin == origin);
+    CHECK((*frame)->className == "demo.Main");
+    CHECK((*frame)->method == "run");
+    CHECK((*frame)->line == 9);
   }
   struct Case {
     const char* file;
@@ -106,63 +108,69 @@ inline bool run() {
     return expected ? value && *value == expected : !value;
   };
   for (const auto& test : cases) {
-    std::ifstream input(std::string(CURSIV_TEST_DIR) + "/native/" + test.file);
-    const std::string source((std::istreambuf_iterator<char>(input)), {});
-    const auto result = parser->parse(source, cursiv::kNoCancel);
+    const std::string source = cursiv::test::readFile(
+        std::string(CURSIV_TEST_DIR) + "/native/" + test.file);
+    const auto result = cursiv::test::expectCleanParse(*parser, source);
     const auto* root =
         cursiv::ast_cast<stacktrace::ast::StackTrace>(result.value);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !root || root->parent ||
-        root->messages.size() != 1 || root->frames.size() != 1 ||
-        root->sections.size() != test.sections)
-      return false;
+
+    REQUIRE(root);
+    REQUIRE(!root->parent);
+    REQUIRE(root->messages.size() == 1);
+    REQUIRE(root->frames.size() == 1);
+    REQUIRE(root->sections.size() == test.sections);
     const auto* message = root->messages[0];
     const auto* frame = std::get_if<stacktrace::ast::AtLine*>(&root->frames[0]);
-    if (message->parent != root || message->className != test.exception ||
-        !equal(message->thread, test.thread) ||
-        !equal(message->message, test.message) || !frame ||
-        (*frame)->parent != root || !equal((*frame)->indentation, "\t") ||
-        !equal((*frame)->origin, test.origin) ||
-        (*frame)->className != test.className ||
-        !equal((*frame)->method, test.method) ||
-        (*frame)->file != test.sourceFile ||
-        (test.line < 0 ? (*frame)->line.has_value()
-                       : !(*frame)->line || *(*frame)->line != test.line))
-      return false;
+    CHECK(message->parent == root);
+    CHECK(message->className == test.exception);
+    REQUIRE(equal(message->thread, test.thread));
+    REQUIRE(equal(message->message, test.message));
+    REQUIRE(frame);
+    CHECK((*frame)->parent == root);
+    REQUIRE(equal((*frame)->indentation, "\t"));
+    REQUIRE(equal((*frame)->origin, test.origin));
+    CHECK((*frame)->className == test.className);
+    REQUIRE(equal((*frame)->method, test.method));
+    CHECK((*frame)->file == test.sourceFile);
+    REQUIRE(!(test.line < 0 ? (*frame)->line.has_value()
+                            : !(*frame)->line || *(*frame)->line != test.line));
     if (test.sections == 3) {
       const auto* suppressed = root->sections[0];
       const auto* nestedCause = root->sections[1];
       const auto* outerCause = root->sections[2];
-      if (suppressed->parent != root || suppressed->caption != "Suppressed:" ||
-          !equal(suppressed->indentation, "\t") || !suppressed->message ||
-          suppressed->message->parent != suppressed ||
-          !equal(suppressed->message->message, "close failed") ||
-          suppressed->frames.size() != 2 ||
-          nestedCause->caption != "Caused by:" ||
-          !equal(nestedCause->indentation, "\t") ||
-          nestedCause->frames.size() != 1 ||
-          outerCause->caption != "Caused by:" || outerCause->indentation ||
-          outerCause->frames.size() != 2)
-        return false;
+      CHECK(suppressed->parent == root);
+      CHECK(suppressed->caption == "Suppressed:");
+      REQUIRE(equal(suppressed->indentation, "\t"));
+      REQUIRE(suppressed->message);
+      CHECK(suppressed->message->parent == suppressed);
+      REQUIRE(equal(suppressed->message->message, "close failed"));
+      REQUIRE(suppressed->frames.size() == 2);
+      CHECK(nestedCause->caption == "Caused by:");
+      REQUIRE(equal(nestedCause->indentation, "\t"));
+      REQUIRE(nestedCause->frames.size() == 1);
+      CHECK(outerCause->caption == "Caused by:");
+      REQUIRE(!outerCause->indentation);
+      REQUIRE(outerCause->frames.size() == 2);
       const auto* shared =
           std::get_if<stacktrace::ast::EllipsisLine*>(&suppressed->frames[1]);
       const auto* allShared =
           std::get_if<stacktrace::ast::EllipsisLine*>(&nestedCause->frames[0]);
-      if (!shared || (*shared)->more != 1 ||
-          !equal((*shared)->indentation, "\t\t") || !allShared ||
-          (*allShared)->more != 2 || (*allShared)->parent != nestedCause)
-        return false;
+      REQUIRE(shared);
+      CHECK((*shared)->more == 1);
+      REQUIRE(equal((*shared)->indentation, "\t\t"));
+      REQUIRE(allShared);
+      CHECK((*allShared)->more == 2);
+      CHECK((*allShared)->parent == nestedCause);
     }
     if (test.sections == 2) {
       const auto* cycle = root->sections[1];
-      if (cycle->parent != root || cycle->caption != "Caused by:" ||
-          cycle->message ||
-          !equal(cycle->circularReference,
-                 "java.lang.RuntimeException: échec: bad value!") ||
-          !cycle->frames.empty())
-        return false;
+      CHECK(cycle->parent == root);
+      CHECK(cycle->caption == "Caused by:");
+      REQUIRE(!cycle->message);
+      REQUIRE(equal(cycle->circularReference,
+                    "java.lang.RuntimeException: échec: bad value!"));
+      CHECK(cycle->frames.empty());
     }
   }
-  return true;
 }
 }  // namespace audit_regressions

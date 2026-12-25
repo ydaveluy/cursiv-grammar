@@ -1,6 +1,7 @@
 
-#include <cstdio>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "inheritance_breaks.hpp"
@@ -13,8 +14,6 @@
 // come back out of one document's AST.
 
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
@@ -24,32 +23,21 @@ namespace {
 
 namespace fs = std::filesystem;
 
-int fail(const fs::path& file, const char* what) {
-  std::fprintf(stderr, "modelica: %s: %s\n", file.string().c_str(), what);
-  return 1;
-}
-
-std::string read_file(const fs::path& path) {
-  std::ifstream file(path);
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
-}
-
 }  // namespace
 
-static int audit_regression() {
+static void audit_regression() {
   const auto language =
       cursiv::createLanguage<modelica::ModelicaCoreServices,
                              modelica::ModelicaSharedCoreServices,
                              modelica::install_core_module>();
   {
-    const auto r = language.language.parser->parse(
-        "function f algorithm (a,,c) := g(); end f;", cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        r.value == nullptr)
-      return 1;
+    const auto r = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "function f algorithm (a,,c) := g(); end f;");
+
     const auto* doc = r.valueAs<modelica::ast::StoredDefinition>();
-    if (!doc || doc->classes.empty()) return 1;
+    REQUIRE(doc);
+    REQUIRE(!doc->classes.empty());
     const auto* spec = cursiv::ast_cast<modelica::ast::LongClassSpec>(
         doc->classes[0]->def->specifier);
     bool found = false;
@@ -63,23 +51,20 @@ static int audit_regression() {
                         m->targets[1]) != nullptr;
           }
         }
-    if (!found) return 1;
+    CHECK(found);
   }
-  return 0;
 }
 
-int main() {
-  if (audit_regression()) {
-    std::fputs("audit regression failed\n", stderr);
-    return 1;
-  }
+namespace {
+
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<modelica::ModelicaCoreServices,
                              modelica::ModelicaSharedCoreServices,
                              modelica::install_core_module>();
 
-  if (!modelica_native::run(*language.language.parser)) return 1;
-  if (!modelica_inheritance::run(language.language)) return 1;
+  modelica_native::run(*language.language.parser);
+  modelica_inheritance::run(language.language);
 
   std::vector<fs::path> docs;
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
@@ -87,47 +72,40 @@ int main() {
          fs::recursive_directory_iterator(dir))
       if (entry.is_regular_file() && entry.path().extension() == ".mo")
         docs.push_back(entry.path());
-  if (docs.empty())
-    return fail(CURSIV_EXAMPLE_DIR, "no example documents found");
+  REQUIRE(!docs.empty());
 
   fs::path readbackDoc;
   for (const fs::path& doc : docs) {
-    const std::string text = read_file(doc);
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered()) return fail(doc, "the parse needed repair");
-    if (!result.diagnostics.empty())
-      return fail(doc, "the parse left diagnostics");
+    const std::string text = cursiv::test::readFile(doc.string());
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, doc.filename().string());
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<modelica::ast::StoredDefinition>)
-      return fail(doc, "the parse built no StoredDefinition");
+    const auto* const root = result.valueAs<modelica::ast::StoredDefinition>();
+    REQUIRE(root != nullptr);
 
     if (doc.filename() == "example1.mo") readbackDoc = doc;
   }
-  if (readbackDoc.empty())
-    return fail("example1.mo", "not found among the examples");
+  REQUIRE(!readbackDoc.empty());
 
   // Read a few real field values out of one document's AST: a converter or a
   // link that silently misfires would still leave `recovered()` false and
   // the root type right, so only reading the fields back catches it.
-  const std::string text = read_file(readbackDoc);
+  const std::string text = cursiv::test::readFile(readbackDoc.string());
   const cursiv::ParseResult result =
       language.language.parser->parse(text, cursiv::kNoCancel);
   const auto& stored =
       *static_cast<const modelica::ast::StoredDefinition*>(result.value);
-  if (stored.classes.size() != 1) return fail(readbackDoc, "wrong class count");
+  REQUIRE(stored.classes.size() == 1);
 
   const modelica::ast::ClassDef& def = *stored.classes[0]->def;
-  if (def.kind != "model") return fail(readbackDoc, "wrong class kind");
-  if (def.specifier == nullptr ||
-      def.specifier->type != &cursiv::kAstTypeTag<modelica::ast::LongClassSpec>)
-    return fail(readbackDoc, "wrong class specifier");
+  CHECK(def.kind == "model");
+  REQUIRE(def.specifier != nullptr);
+  REQUIRE(def.specifier->type ==
+          &cursiv::kAstTypeTag<modelica::ast::LongClassSpec>);
   const auto& spec =
       *static_cast<const modelica::ast::LongClassSpec*>(def.specifier);
-  if (spec.name != "FirstOrder" || spec.endName != "FirstOrder")
-    return fail(readbackDoc, "wrong class name");
+  CHECK(spec.name == "FirstOrder");
+  CHECK(spec.endName == "FirstOrder");
 
   bool foundParam = false;
   bool foundEquation = false;
@@ -141,26 +119,32 @@ int main() {
       if (decl.component == nullptr) continue;
       if (decl.component->variability != "parameter") continue;
       for (const modelica::ast::ComponentDecl* const comp :
-           decl.component->components)
+           decl.component->components) {
         if (comp->name == "c") {
           foundParam = true;
-          if (comp->mod == nullptr || comp->mod->value == nullptr ||
-              comp->mod->value->type !=
-                  &cursiv::kAstTypeTag<modelica::ast::NumberLit>)
-            return fail(readbackDoc, "wrong default value for c");
+          REQUIRE(comp->mod != nullptr);
+          REQUIRE(comp->mod->value != nullptr);
+          REQUIRE(comp->mod->value->type ==
+                  &cursiv::kAstTypeTag<modelica::ast::NumberLit>);
           const auto& num =
               *static_cast<const modelica::ast::NumberLit*>(comp->mod->value);
-          if (num.value != 1.0)
-            return fail(readbackDoc, "wrong number readback");
+          CHECK(num.value == 1.0);
         }
+      }
     }
     for (const modelica::ast::Equation* const eq : section->equations)
       if (eq->type == &cursiv::kAstTypeTag<modelica::ast::EqEquality>)
         foundEquation = true;
   }
-  if (!foundParam) return fail(readbackDoc, "parameter c not found");
-  if (!foundEquation) return fail(readbackDoc, "no equality equation found");
+  REQUIRE(foundParam);
+  CHECK(foundEquation);
+}
 
-  std::printf("modelica: %zu documents parse clean\n", docs.size());
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  audit_regression();
+  the_examples_parse();
+  return cursiv::test::report("modelica_grammar_test");
 }

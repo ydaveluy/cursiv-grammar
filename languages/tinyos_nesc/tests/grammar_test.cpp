@@ -3,11 +3,10 @@
 // without repair or diagnostics, the fixtures exercise constructs the corpus
 // never uses, and one document is read back field by field.
 
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -16,17 +15,6 @@
 #include "tinyosnesc/ast.hpp"
 
 namespace {
-
-int fail(const std::string& what) {
-  std::fprintf(stderr, "tinyosnesc: %s\n", what.c_str());
-  return 1;
-}
-
-std::string read_file(const std::string& path) {
-  std::ifstream file(path);
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
-}
 
 // The upstream example corpus, minus the two known to time out: a
 // residual grammar ambiguity tied to the number of statements a module body
@@ -44,79 +32,58 @@ const char* const kFixtures[] = {
     "fixtures/two_components.nc",
 };
 
-}  // namespace
-
-int main() {
-  if (!audit_regressions::run()) return 1;
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<tinyosnesc::TinyosNescCoreServices,
                              tinyosnesc::TinyosNescSharedCoreServices,
                              tinyosnesc::install_core_module>();
-  if (!tinyosnesc_native_followup::run(language))
-    return fail("native followup syntax/AST/validation failed");
+  tinyosnesc_native_followup::run(language);
 
   for (const char* const name : kCleanExamples) {
     const std::string path = std::string(CURSIV_EXAMPLE_DIR) + "/" + name;
-    const std::string text = read_file(path);
-    if (text.empty()) return fail(std::string(name) + ": empty or unreadable");
+    const std::string text = cursiv::test::readFile(path);
+    REQUIRE(!text.empty());
 
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail(std::string(name) + ": does not parse clean");
-    if (!result.diagnostics.empty())
-      return fail(std::string(name) + ": has diagnostics");
+        cursiv::test::expectCleanParse(*language.language.parser, text, path);
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<tinyosnesc::ast::Document>)
-      return fail(std::string(name) + ": built no Document");
-    const auto& doc = *static_cast<const tinyosnesc::ast::Document*>(root);
-    if (doc.components.empty())
-      return fail(std::string(name) + ": Document holds no component");
+    const auto* const root = result.valueAs<tinyosnesc::ast::Document>();
+    REQUIRE(root != nullptr);
+    const auto& doc = *root;
+    CHECK(!doc.components.empty());
   }
 
   for (const char* const name : kFixtures) {
     const std::string path = std::string(CURSIV_TEST_DIR) + "/" + name;
-    const std::string text = read_file(path);
-    if (text.empty()) return fail(std::string(name) + ": empty or unreadable");
+    const std::string text = cursiv::test::readFile(path);
+    REQUIRE(!text.empty());
 
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail(std::string(name) + ": does not parse clean");
-    if (!result.diagnostics.empty())
-      return fail(std::string(name) + ": has diagnostics");
+    cursiv::test::expectCleanParse(*language.language.parser, text, path);
   }
 
   // BlinkC.nc, read back field by field: the module's `uses` signature, and
   // one event body's `call` statement.
-  const std::string blinkText =
-      read_file(std::string(CURSIV_EXAMPLE_DIR) + "/Blink/BlinkC.nc");
+  const std::string blinkText = cursiv::test::readFile(
+      std::string(CURSIV_EXAMPLE_DIR) + "/Blink/BlinkC.nc");
   const cursiv::ParseResult result =
       language.language.parser->parse(blinkText, cursiv::kNoCancel);
   const auto& doc =
       *static_cast<const tinyosnesc::ast::Document*>(result.value);
-  if (doc.components.size() != 1)
-    return fail("BlinkC.nc: expected one component");
+  REQUIRE(doc.components.size() == 1);
 
   const tinyosnesc::ast::Component* const component = doc.components[0];
-  if (component == nullptr ||
-      component->type != &cursiv::kAstTypeTag<tinyosnesc::ast::Module>)
-    return fail("BlinkC.nc: component is not a Module");
+  REQUIRE(component != nullptr);
+  REQUIRE(component->type == &cursiv::kAstTypeTag<tinyosnesc::ast::Module>);
   const auto& module = *static_cast<const tinyosnesc::ast::Module*>(component);
-  if (module.name != "BlinkC") return fail("BlinkC.nc: wrong module name");
-  if (module.attribute != "@safe()")
-    return fail("BlinkC.nc: wrong module attribute");
+  CHECK(module.name == "BlinkC");
+  CHECK(module.attribute == "@safe()");
   // uses interface Timer<TMilli> as Timer0/Timer1/Timer2, Leds, Boot.
-  if (module.signature.size() != 5)
-    return fail("BlinkC.nc: expected five uses/provides entries");
+  REQUIRE(module.signature.size() == 5);
   const auto& firstUses = *module.signature[0];
-  if (firstUses.isProvides) return fail("BlinkC.nc: first entry is not `uses`");
-  if (firstUses.interfaces.size() != 1 ||
-      firstUses.interfaces[0]->text != "Timer<TMilli>" ||
-      firstUses.interfaces[0]->alias != "Timer0")
-    return fail("BlinkC.nc: wrong first interface");
+  REQUIRE(!firstUses.isProvides);
+  REQUIRE(firstUses.interfaces.size() == 1);
+  CHECK(firstUses.interfaces[0]->text == "Timer<TMilli>");
+  CHECK(firstUses.interfaces[0]->alias == "Timer0");
 
   bool foundCall = false;
   for (const tinyosnesc::ast::Stat* const stat : module.body) {
@@ -130,7 +97,7 @@ int main() {
         foundCall = true;
     }
   }
-  if (!foundCall) return fail("BlinkC.nc: expected call to Leds.led0Toggle");
+  REQUIRE(foundCall);
 
   // The catch-all FuncStat (no leading keyword) is disjoint from every
   // keyword-led statement it sits beside in Stat: each of
@@ -138,95 +105,79 @@ int main() {
   // own class, not as a Soup-based FuncStat/CallStat mismatch.
   {
     namespace ast = tinyosnesc::ast;
-    const std::string text =
-        read_file(std::string(CURSIV_TEST_DIR) + "/fixtures/features.nc");
+    const std::string text = cursiv::test::readFile(
+        std::string(CURSIV_TEST_DIR) + "/fixtures/features.nc");
     const cursiv::ParseResult r =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (r.cst().recovered() || !r.diagnostics.empty())
-      return fail("features.nc: does not parse clean");
+        cursiv::test::expectCleanParse(*language.language.parser, text);
+
     const auto& doc = *static_cast<const ast::Document*>(r.value);
-    if (doc.components.size() != 1)
-      return fail("features.nc: expected one component");
+    REQUIRE(doc.components.size() == 1);
     const auto& mod = *static_cast<const ast::Module*>(doc.components[0]);
-    if (mod.body.size() != 5)
-      return fail("features.nc: expected five top-level members");
+    REQUIRE(mod.body.size() == 5);
 
-    if (mod.body[0]->type != &cursiv::kAstTypeTag<ast::PacketDefine>)
-      return fail("features.nc: 'typedef ...' is not a PacketDefine");
+    REQUIRE(mod.body[0]->type == &cursiv::kAstTypeTag<ast::PacketDefine>);
 
-    if (mod.body[1]->type != &cursiv::kAstTypeTag<ast::FuncStat>)
-      return fail("features.nc: 'task void loops()' is not a FuncStat");
+    REQUIRE(mod.body[1]->type == &cursiv::kAstTypeTag<ast::FuncStat>);
     const auto& loops = *static_cast<const ast::FuncStat*>(mod.body[1]);
-    if (loops.kind != "task") return fail("features.nc: loops kind != task");
-    if (loops.body.size() != 4)
-      return fail("features.nc: loops expected four statements");
-    if (loops.body[0]->type != &cursiv::kAstTypeTag<ast::IfStat>)
-      return fail("features.nc: loops[0] is not an IfStat");
-    if (loops.body[1]->type != &cursiv::kAstTypeTag<ast::ForStat>)
-      return fail("features.nc: loops[1] is not a ForStat");
-    if (loops.body[2]->type != &cursiv::kAstTypeTag<ast::WhileStat>)
-      return fail("features.nc: loops[2] is not a WhileStat");
-    if (loops.body[3]->type != &cursiv::kAstTypeTag<ast::AtomicStat>)
-      return fail("features.nc: loops[3] is not an AtomicStat");
+    CHECK(loops.kind == "task");
+    REQUIRE(loops.body.size() == 4);
+    REQUIRE(loops.body[0]->type == &cursiv::kAstTypeTag<ast::IfStat>);
+    REQUIRE(loops.body[1]->type == &cursiv::kAstTypeTag<ast::ForStat>);
+    REQUIRE(loops.body[2]->type == &cursiv::kAstTypeTag<ast::WhileStat>);
+    REQUIRE(loops.body[3]->type == &cursiv::kAstTypeTag<ast::AtomicStat>);
     const auto& ifStat = *static_cast<const ast::IfStat*>(loops.body[0]);
-    if (ifStat.branches.size() != 1 || ifStat.branches[0]->body.empty() ||
-        ifStat.branches[0]->body[0]->type !=
-            &cursiv::kAstTypeTag<ast::CallStat>)
-      return fail("features.nc: if-branch body is not a CallStat (signal)");
+    REQUIRE(ifStat.branches.size() == 1);
+    REQUIRE(!ifStat.branches[0]->body.empty());
+    REQUIRE(ifStat.branches[0]->body[0]->type ==
+            &cursiv::kAstTypeTag<ast::CallStat>);
     const auto& signalStat =
         *static_cast<const ast::CallStat*>(ifStat.branches[0]->body[0]);
-    if (!signalStat.isSignal)
-      return fail("features.nc: 'signal Done.fired()' not read as signal");
+    REQUIRE(signalStat.isSignal);
 
-    if (mod.body[2]->type != &cursiv::kAstTypeTag<ast::EnumStat>)
-      return fail("features.nc: 'enum {...}' is not an EnumStat");
+    REQUIRE(mod.body[2]->type == &cursiv::kAstTypeTag<ast::EnumStat>);
 
-    if (mod.body[3]->type != &cursiv::kAstTypeTag<ast::FuncStat>)
-      return fail("features.nc: 'command ...' is not a FuncStat");
+    REQUIRE(mod.body[3]->type == &cursiv::kAstTypeTag<ast::FuncStat>);
     const auto& cmd = *static_cast<const ast::FuncStat*>(mod.body[3]);
-    if (cmd.kind != "command") return fail("features.nc: cmd kind != command");
-    if (cmd.body.empty() ||
-        cmd.body[0]->type != &cursiv::kAstTypeTag<ast::SwitchStat>)
-      return fail("features.nc: cmd[0] is not a SwitchStat");
+    CHECK(cmd.kind == "command");
+    REQUIRE(!cmd.body.empty());
+    REQUIRE(cmd.body[0]->type == &cursiv::kAstTypeTag<ast::SwitchStat>);
 
     // The catch-all itself: no leading keyword, `kind` empty.
-    if (mod.body[4]->type != &cursiv::kAstTypeTag<ast::FuncStat>)
-      return fail("features.nc: 'void helper()' is not a FuncStat");
+    REQUIRE(mod.body[4]->type == &cursiv::kAstTypeTag<ast::FuncStat>);
     const auto& helper = *static_cast<const ast::FuncStat*>(mod.body[4]);
-    if (!helper.kind.empty())
-      return fail("features.nc: helper (catch-all) kind should be empty");
+    CHECK(helper.kind.empty());
   }
 
   // Braces close the block they belong to; a byte that starts a statement is
   // that statement, never an unknown character.
   {
     namespace ast = tinyosnesc::ast;
-    const std::string text =
-        read_file(std::string(CURSIV_TEST_DIR) + "/fixtures/braces.nc");
+    const std::string text = cursiv::test::readFile(
+        std::string(CURSIV_TEST_DIR) + "/fixtures/braces.nc");
     const cursiv::ParseResult r =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (r.cst().recovered() || !r.diagnostics.empty())
-      return fail("braces.nc: does not parse clean");
+        cursiv::test::expectCleanParse(*language.language.parser, text);
+
     const auto& doc = *static_cast<const ast::Document*>(r.value);
     const auto& mod = *static_cast<const ast::Module*>(doc.components[0]);
-    if (mod.body.size() != 4)
-      return fail("braces.nc: expected four top-level members");
-    if (mod.body[0]->type != &cursiv::kAstTypeTag<ast::PacketDefine>)
-      return fail("braces.nc: 'typedef ...' is not a PacketDefine");
+    REQUIRE(mod.body.size() == 4);
+    REQUIRE(mod.body[0]->type == &cursiv::kAstTypeTag<ast::PacketDefine>);
     const auto& loops = *static_cast<const ast::FuncStat*>(mod.body[1]);
-    if (loops.body.size() != 1 ||
-        loops.body[0]->type != &cursiv::kAstTypeTag<ast::AtomicStat>)
-      return fail("braces.nc: loops is not one AtomicStat");
+    REQUIRE(loops.body.size() == 1);
+    REQUIRE(loops.body[0]->type == &cursiv::kAstTypeTag<ast::AtomicStat>);
     const auto& atomic = *static_cast<const ast::AtomicStat*>(loops.body[0]);
-    if (atomic.body.size() != 1) return fail("braces.nc: atomic lost its body");
-    if (mod.body[2]->type != &cursiv::kAstTypeTag<ast::FuncStat>)
-      return fail("braces.nc: helper is not a FuncStat");
+    REQUIRE(atomic.body.size() == 1);
+    REQUIRE(mod.body[2]->type == &cursiv::kAstTypeTag<ast::FuncStat>);
     const auto& deref = *static_cast<const ast::FuncStat*>(mod.body[3]);
-    if (deref.body.size() != 1 ||
-        deref.body[0]->type != &cursiv::kAstTypeTag<ast::FuncStat>)
-      return fail("braces.nc: '*p = 1;' is not one FuncStat");
+    REQUIRE(deref.body.size() == 1);
+    CHECK(deref.body[0]->type == &cursiv::kAstTypeTag<ast::FuncStat>);
   }
+}
 
-  std::puts("tinyosnesc: the corpus parses");
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  audit_regressions::run();
+  the_examples_parse();
+  return cursiv::test::report("tinyosnesc_grammar_test");
 }

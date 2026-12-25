@@ -4,8 +4,7 @@
 cursiv_generate_language(ID calculator
     GRAMMAR    calculator/CalculatorGrammar.hpp
     NAMESPACE  calculator::Calculator
-    EXTENSIONS .calc
-    OUT        calculator/generated)
+    EXTENSIONS .calc)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

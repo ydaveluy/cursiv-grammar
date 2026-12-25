@@ -1,48 +1,42 @@
 #include <algorithm>
 #include <cstdint>
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <unordered_set>
 
 #include "NativeCases.hpp"
 #include "NativeView.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "star/CoreServices.hpp"
-int main() {
+
+namespace {
+
+void the_examples_parse() {
   const auto language = cursiv::createLanguage<star::StarCoreServices,
                                                star::StarSharedCoreServices,
                                                star::install_core_module>();
   unsigned cif = 0, nmr = 0;
   for (const auto& c : nativeCases) {
-    auto fail = [&](const char* what) {
-      std::fprintf(stderr, "%s: %s\n", std::string(c.name).c_str(), what);
-      return 1;
-    };
-    std::ifstream in(
-        std::string(CURSIV_TEST_DIR) + "/native-cases/" + std::string(c.file),
-        std::ios::binary);
-    const std::string source((std::istreambuf_iterator<char>(in)), {});
+    const std::string source = cursiv::test::readFile(
+        std::string(CURSIV_TEST_DIR) + "/native-cases/" + std::string(c.file));
     const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* doc = cursiv::ast_cast<sa::Doc>(result.value);
-    if (!doc || !result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || result.cst().text() != source)
-      return fail("parse/source");
+    REQUIRE(doc);
+
+    CHECK(result.cst().text() == source);
     syntax = c.star2 ? star::StringSyntax::star2 : star::StringSyntax::cif1;
     if (!c.cif.empty()) {
       ++cif;
-      if (doc_view(*doc).toJsonString({.pretty = false}) != c.cif)
-        return fail("native CIF graph");
+      CHECK(doc_view(*doc) == cursiv::JsonValue::parse(c.cif));
     }
     if (!c.nmr.empty()) {
       ++nmr;
-      if (nmr_view(*doc).toJsonString({.pretty = false}) != c.nmr)
-        return fail("native NMR graph");
+      CHECK(nmr_view(*doc) == cursiv::JsonValue::parse(c.nmr));
     }
     bool owned = !doc->parent, raw = true;
     std::unordered_set<const cursiv::AstNode*> seen;
@@ -52,7 +46,7 @@ int main() {
       return p >= lo && p - lo <= source.size() &&
              v.size() <= source.size() - (p - lo);
     };
-    auto walk = [&](auto&& self, const cursiv::AstNode& n) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode& n) {
       if (!seen.insert(&n).second) {
         owned = false;
         return;
@@ -73,15 +67,17 @@ int main() {
           });
     };
     walk(walk, *doc);
-    if (!owned || !raw || seen.size() != result.nodes().size())
-      return fail("ownership/source-backed fields");
+    REQUIRE(owned);
+    REQUIRE(raw);
+    REQUIRE(seen.size() == result.nodes().size());
     const auto validation =
         cursiv::test::validationHelper(language.language, source);
     std::vector<std::string> codes;
     for (auto& d : validation.diagnostics) {
-      if (!d.code || !d.code->isString() || d.range.begin >= d.range.end ||
-          d.range.end > source.size())
-        return fail("diagnostic range/code");
+      REQUIRE(d.code);
+      REQUIRE(d.code->isString());
+      REQUIRE(d.range.begin < d.range.end);
+      REQUIRE(d.range.end <= source.size());
       codes.push_back(d.code->string());
     }
     std::sort(codes.begin(), codes.end());
@@ -90,27 +86,25 @@ int main() {
       if (!errors.empty()) errors += '|';
       errors += s;
     }
-    if (errors != c.errors) return fail("runtime diagnostics");
+    CHECK(errors == c.errors);
     if (c.name == "header-explicit-stop") {
       auto* b = std::get<sa::DataBlock*>(doc->blocks[0]);
       auto* l = std::get<sa::Loop*>(b->elements[0]);
-      if (l->header->items.size() != 3 ||
-          std::get<std::string_view>(l->header->items[0]) != "_outer" ||
-          std::get<std::string_view>(l->header->items[2]) != "_after" ||
-          l->values.size() != 4 ||
-          !cursiv::ast_cast<sa::Stop>(l->values.back()))
-        return fail("ordered nested header/body");
+      REQUIRE(l->header->items.size() == 3);
+      CHECK(std::get<std::string_view>(l->header->items[0]) == "_outer");
+      CHECK(std::get<std::string_view>(l->header->items[2]) == "_after");
+      REQUIRE(l->values.size() == 4);
+      REQUIRE(cursiv::ast_cast<sa::Stop>(l->values.back()));
       auto* h = std::get<sa::LoopHeader*>(l->header->items[1]);
-      if (!h->closed || h->items.size() != 1 ||
-          std::get<std::string_view>(h->items[0]) != "_inner")
-        return fail("explicit nested header close");
+      REQUIRE(h->closed);
+      REQUIRE(h->items.size() == 1);
+      CHECK(std::get<std::string_view>(h->items[0]) == "_inner");
     }
     if (c.name == "global") {
-      if (doc->blocks.size() != 3) return fail("global block order");
+      REQUIRE(doc->blocks.size() == 3);
       auto* g = std::get<sa::Global*>(doc->blocks[1]);
-      if (g->elements.size() != 1 ||
-          std::get<sa::KeyVal*>(g->elements[0])->name != "_b")
-        return fail("global owns content");
+      REQUIRE(g->elements.size() == 1);
+      CHECK(std::get<sa::KeyVal*>(g->elements[0])->name == "_b");
     }
     if (c.name == "original-example4") {
       auto* b = std::get<sa::DataBlock*>(doc->blocks[0]);
@@ -118,12 +112,19 @@ int main() {
       unsigned stops = 0;
       for (auto* v : l->values)
         stops += cursiv::ast_cast<sa::Stop>(v) != nullptr;
-      if (l->header->items.size() != 3 || !star::nested_header(*l->header) ||
-          stops != 3)
-        return fail("nested loop markers");
+      REQUIRE(l->header->items.size() == 3);
+      REQUIRE(star::nested_header(*l->header));
+      CHECK(stops == 3);
     }
   }
-  std::printf("STAR: %zu sources, %u CIF/STAR2 graphs, %u NMR graphs\n",
-              std::size(nativeCases), cif, nmr);
-  return cif == 35 && nmr == 8 ? 0 : 1;
+
+  CHECK(cif == 35 && nmr == 8);
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("star_native_test");
 }

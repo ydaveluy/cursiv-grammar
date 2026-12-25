@@ -4,8 +4,7 @@
 cursiv_generate_language(ID css3
     GRAMMAR    css3/Css3Grammar.hpp
     NAMESPACE  css3::Css3
-    EXTENSIONS .css
-    OUT        css3/generated)
+    EXTENSIONS .css)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

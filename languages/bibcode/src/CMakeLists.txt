@@ -4,8 +4,7 @@
 cursiv_generate_language(ID bibcode
     GRAMMAR    bibcode/BibcodeGrammar.hpp
     NAMESPACE  bibcode::Bibcode
-    EXTENSIONS .bibcode
-    OUT        bibcode/generated)
+    EXTENSIONS .bibcode)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

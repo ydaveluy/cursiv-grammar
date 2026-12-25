@@ -365,16 +365,18 @@ struct Param : cursiv::Extends<cursiv::AstNode> {
 // declarations and statements the way Java's own grammar does.
 struct Item : cursiv::Extends<cursiv::AstNode> {};
 
-struct FieldDecl : cursiv::Extends<Item> {
+// A declaration that takes annotations and modifiers.
+struct Declaration : cursiv::Extends<Item> {
   vector<Annotation*> annotations;
   vector<string_view> modifiers;
+};
+
+struct FieldDecl : cursiv::Extends<Declaration> {
   TypeRef* type;
   vector<VarDeclarator*> declarators;
 };
 
-struct MethodDecl : cursiv::Extends<Item> {
-  vector<Annotation*> annotations;
-  vector<string_view> modifiers;
+struct MethodDecl : cursiv::Extends<Declaration> {
   vector<TypeParam*> typeParams;
   TypeRef* returnType;
   uint8 returnExtraDims;  // legacy trailing `[]` after the params: `int f()[]`
@@ -384,9 +386,7 @@ struct MethodDecl : cursiv::Extends<Item> {
   Block* body;  // null: abstract/interface/native (`;` body)
 };
 
-struct ConstructorDecl : cursiv::Extends<Item> {
-  vector<Annotation*> annotations;
-  vector<string_view> modifiers;
+struct ConstructorDecl : cursiv::Extends<Declaration> {
   vector<TypeParam*> typeParams;
   string_view name;
   vector<Param*> params;
@@ -394,9 +394,7 @@ struct ConstructorDecl : cursiv::Extends<Item> {
   Block* body;
 };
 
-struct CompactConstructorDecl : cursiv::Extends<Item> {
-  vector<Annotation*> annotations;
-  vector<string_view> modifiers;
+struct CompactConstructorDecl : cursiv::Extends<Declaration> {
   string_view name;
   Block* body;
 };
@@ -406,11 +404,9 @@ struct InitBlock : cursiv::Extends<Item> {
   Block* body;
 };
 
-struct TypeDecl : cursiv::Extends<Item> {};
+struct TypeDecl : cursiv::Extends<Declaration> {};
 
 struct ClassDecl : cursiv::Extends<TypeDecl> {
-  vector<Annotation*> annotations;
-  vector<string_view> modifiers;
   string_view name;
   vector<TypeParam*> typeParams;
   TypeRef* superclass;
@@ -420,8 +416,6 @@ struct ClassDecl : cursiv::Extends<TypeDecl> {
 };
 
 struct InterfaceDecl : cursiv::Extends<TypeDecl> {
-  vector<Annotation*> annotations;
-  vector<string_view> modifiers;
   string_view name;
   vector<TypeParam*> typeParams;
   vector<TypeRef*> extendsList;
@@ -438,8 +432,6 @@ struct EnumConstant : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct EnumDecl : cursiv::Extends<TypeDecl> {
-  vector<Annotation*> annotations;
-  vector<string_view> modifiers;
   string_view name;
   vector<TypeRef*> interfaces;
   vector<EnumConstant*> constants;
@@ -456,8 +448,6 @@ struct RecordComponent : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct RecordDecl : cursiv::Extends<TypeDecl> {
-  vector<Annotation*> annotations;
-  vector<string_view> modifiers;
   string_view name;
   vector<TypeParam*> typeParams;
   vector<RecordComponent*> components;
@@ -465,17 +455,13 @@ struct RecordDecl : cursiv::Extends<TypeDecl> {
   vector<Item*> members;
 };
 
-struct AnnotationTypeElement : cursiv::Extends<Item> {
-  vector<Annotation*> annotations;
-  vector<string_view> modifiers;
+struct AnnotationTypeElement : cursiv::Extends<Declaration> {
   TypeRef* type;
   string_view name;
   AnnotationValue* defaultValue;
 };
 
 struct AnnotationTypeDecl : cursiv::Extends<TypeDecl> {
-  vector<Annotation*> annotations;
-  vector<string_view> modifiers;
   string_view name;
   vector<Item*> members;
 };
@@ -501,8 +487,6 @@ struct PerTypeWithinClause : cursiv::Extends<PerClause> {
 struct IssingletonClause : cursiv::Extends<PerClause> {};
 
 struct AspectDecl : cursiv::Extends<TypeDecl> {
-  vector<Annotation*> annotations;
-  vector<string_view> modifiers;
   boolean privileged;
   string_view name;
   TypeRef* superclass;
@@ -514,6 +498,7 @@ struct AspectDecl : cursiv::Extends<TypeDecl> {
 // `before`/`after`/`around`, told apart by `kind`; `returning`/`throwing`
 // mark which of the two `after` forms this is (mutually exclusive).
 struct Advice : cursiv::Extends<Item> {
+  vector<Annotation*> annotations;
   boolean strictfp_;
   string_view kind;  // "before" | "after" | "around"
   boolean returning;
@@ -526,8 +511,7 @@ struct Advice : cursiv::Extends<Item> {
   Block* body;
 };
 
-struct PointcutDecl : cursiv::Extends<Item> {
-  vector<string_view> modifiers;
+struct PointcutDecl : cursiv::Extends<Declaration> {
   string_view name;
   vector<Param*> params;
   PointcutExpr* body;  // null: abstract (`;` body, matching MethodDecl)
@@ -535,8 +519,7 @@ struct PointcutDecl : cursiv::Extends<Item> {
 
 // -- inter-type declarations ----
 
-struct InterTypeMethodDecl : cursiv::Extends<Item> {
-  vector<string_view> modifiers;
+struct InterTypeMethodDecl : cursiv::Extends<Declaration> {
   TypeRef* returnType;  // null means `void`
   TypeRef* targetType;
   string_view name;
@@ -545,16 +528,14 @@ struct InterTypeMethodDecl : cursiv::Extends<Item> {
   Block* body;  // null: abstract (`;` body, matching MethodDecl)
 };
 
-struct InterTypeConstructorDecl : cursiv::Extends<Item> {
-  vector<string_view> modifiers;
+struct InterTypeConstructorDecl : cursiv::Extends<Declaration> {
   TypeRef* targetType;
   vector<Param*> params;
   vector<TypeRef*> throwsList;
   Block* body;
 };
 
-struct InterTypeFieldDecl : cursiv::Extends<Item> {
-  vector<string_view> modifiers;
+struct InterTypeFieldDecl : cursiv::Extends<Declaration> {
   TypeRef* fieldType;  // null means `void` (degenerate, matches the grammar)
   TypeRef* targetType;
   string_view name;
@@ -621,6 +602,7 @@ struct SimpleTypePattern : cursiv::Extends<TypePattern> {
   string_view name;  // the dotted/wildcarded name, e.g. "com.foo..*"
   boolean plus;      // trailing `+` (the type and its subtypes)
   uint8 arrayDims;
+  boolean varargs;  // trailing `...`
 };
 
 struct AnnotationPatternClause : cursiv::Extends<cursiv::AstNode> {

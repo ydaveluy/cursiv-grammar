@@ -4,8 +4,7 @@
 cursiv_generate_language(ID fdo91
     GRAMMAR    fdo91/Fdo91Grammar.hpp
     NAMESPACE  fdo91::Fdo91
-    EXTENSIONS .fdo91
-    OUT        fdo91/generated)
+    EXTENSIONS .fdo91)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

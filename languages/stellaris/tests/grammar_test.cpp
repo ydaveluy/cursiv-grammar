@@ -5,44 +5,27 @@
 // parses clean and builds a Document root.
 
 #include <algorithm>
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include "stellaris/CoreServices.hpp"
 #include "stellaris/ast.hpp"
 
 namespace {
 
-int fail(const std::string& what) {
-  std::fprintf(stderr, "stellaris: %s\n", what.c_str());
-  return 1;
-}
-
-std::string read_file(const std::filesystem::path& path) {
-  std::ifstream file(path);
-  return {std::istreambuf_iterator<char>(file),
-          std::istreambuf_iterator<char>()};
-}
-
-}  // namespace
-
-int main() {
-  if (!audit_regressions::run()) return 1;
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<stellaris::StellarisCoreServices,
                              stellaris::StellarisSharedCoreServices,
                              stellaris::install_core_module>();
 
-  if (!native_regressions::run(language.language, *language.shared)) return 1;
-  if (!parameter_regressions::run(language.language, *language.shared))
-    return 1;
+  native_regressions::run(language.language, *language.shared);
+  parameter_regressions::run(language.language, *language.shared);
 
   std::vector<std::filesystem::path> files;
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
@@ -50,21 +33,23 @@ int main() {
       if (entry.is_regular_file() && entry.path().extension() == ".stellaris")
         files.push_back(entry.path());
   std::sort(files.begin(), files.end());
-  if (files.empty()) return fail("no example files found");
+  REQUIRE(!files.empty());
 
   for (const std::filesystem::path& path : files) {
-    const std::string text = read_file(path);
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail(path.filename().string() + ": did not parse clean");
+    const std::string text = cursiv::test::readFile(path.string());
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, path.filename().string());
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<stellaris::ast::Document>)
-      return fail(path.filename().string() + ": root is not a Document");
+    const auto* const root = result.valueAs<stellaris::ast::Document>();
+    CHECK(root != nullptr);
   }
+}
 
-  std::printf("stellaris: %zu examples parse clean\n", files.size());
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  audit_regressions::run();
+  the_examples_parse();
+  return cursiv::test::report("stellaris_grammar_test");
 }

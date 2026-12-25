@@ -1,11 +1,11 @@
 #pragma once
 
 #include <cstdint>
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 
@@ -236,7 +236,7 @@ inline bool typed(const Case& c, const ast::Document& doc) {
   if (c.name == "form-feed-string") return literal && literal->value == "a\fb";
   return true;
 }
-inline bool run() {
+inline void run() {
   const auto language = cursiv::createLanguage<turtle::TurtleCoreServices,
                                                turtle::TurtleSharedCoreServices,
                                                turtle::install_core_module>();
@@ -245,11 +245,13 @@ inline bool run() {
     const std::string source(c.source);
     const auto check = [&](const cursiv::ParseResult& r) {
       const auto* doc = r.valueAs<ast::Document>();
-      if (r.cst().text() != source ||
-          (!c.formFeed && (!r.accepted || r.cst().recovered() ||
-                           !r.diagnostics.empty() || !doc)))
-        return false;
-      if (!doc) return c.formFeed;
+      CHECK(r.cst().text() == source);
+      REQUIRE(c.formFeed || (r.accepted && !r.cst().recovered() &&
+                             r.diagnostics.empty() && doc));
+      if (!doc) {
+        CHECK(c.formFeed);
+        return;
+      }
       bool owned = !doc->parent;
       std::unordered_set<const cursiv::AstNode*> seen;
       const auto captured = [&](std::string_view text) {
@@ -259,7 +261,7 @@ inline bool run() {
         return at >= base && at - base <= source.size() &&
                text.size() <= source.size() - (at - base);
       };
-      const auto walk = [&](auto&& self, const cursiv::AstNode& n) -> void {
+      const auto walk = [&](auto&& self, const cursiv::AstNode& n) {
         if (!seen.insert(&n).second || n.cstNodeId >= r.cst().size()) {
           owned = false;
           return;
@@ -279,32 +281,30 @@ inline bool run() {
             });
       };
       walk(walk, *doc);
-      return owned && seen.size() == r.nodes().size() && typed(c, *doc);
+      CHECK(owned && seen.size() == r.nodes().size() && typed(c, *doc));
     };
     const auto a = language.language.parser->parse(source, cursiv::kNoCancel);
     const auto b = factory->parse(source, cursiv::kNoCancel);
-    if (!check(a) || !check(b)) {
-      std::fprintf(stderr, "turtle native AST/source: %.*s\n",
-                   int(c.name.size()), c.name.data());
-      return false;
-    }
+    check(a);
+    check(b);
     const auto validation =
         cursiv::test::validationHelper(language.language, source);
-    for (const auto& d : validation.diagnostics)
-      if (d.range.begin > d.range.end || d.range.end > source.size())
-        return false;
+    for (const auto& d : validation.diagnostics) {
+      REQUIRE(d.range.begin <= d.range.end);
+      CHECK(d.range.end <= source.size());
+    }
     if (c.unicodeError) {
-      if (validation.diagnostics.size() != 1) return false;
+      REQUIRE(validation.diagnostics.size() == 1);
       const auto& d = validation.diagnostics[0];
-      if (!d.code || !d.code->isString() ||
-          d.code->string() != "turtle.unicode-scalar" ||
-          d.range.begin != c.begin || d.range.end != c.begin + c.length)
-        return false;
+      REQUIRE(d.code);
+      REQUIRE(d.code->isString());
+      CHECK(d.code->string() == "turtle.unicode-scalar");
+      CHECK(d.range.begin == c.begin);
+      REQUIRE(d.range.end == c.begin + c.length);
     } else if (c.formFeed) {
-      if (validation.diagnostics.empty()) return false;
-    } else if (!validation.diagnostics.empty())
-      return false;
+      REQUIRE(!validation.diagnostics.empty());
+    } else
+      CHECK(validation.diagnostics.empty());
   }
-  return true;
 }
 }  // namespace turtle_native_regressions

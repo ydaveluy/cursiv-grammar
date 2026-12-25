@@ -2,11 +2,10 @@
 // real field values come back out of one document's AST -- a converter that
 // silently yields the wrong value would still pass a structural check alone.
 
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -16,17 +15,6 @@
 #include "powerbuilderdw/ast.hpp"
 
 namespace {
-
-int fail(const char* what) {
-  std::fprintf(stderr, "powerbuilderdw: %s\n", what);
-  return 1;
-}
-
-std::string read_file(const char* path) {
-  std::ifstream file(path);
-  return {std::istreambuf_iterator<char>(file),
-          std::istreambuf_iterator<char>()};
-}
 
 using Language = decltype(cursiv::createLanguage<
                           powerbuilderdw::PowerbuilderdwCoreServices,
@@ -39,27 +27,11 @@ const powerbuilderdw::ast::Document* parse_clean(Language& language,
                                                  const std::string& text,
                                                  const char* label,
                                                  cursiv::ParseResult& out) {
-  out = language.language.parser->parse(text, cursiv::kNoCancel);
-  if (out.cst().recovered()) {
-    std::fprintf(stderr, "powerbuilderdw: %s does not parse cleanly\n", label);
-    return nullptr;
-  }
-  if (!out.diagnostics.empty()) {
-    std::fprintf(stderr, "powerbuilderdw: %s carries diagnostics\n", label);
-    return nullptr;
-  }
-  const cursiv::AstNode* const root = out.value;
-  if (root == nullptr ||
-      root->type != &cursiv::kAstTypeTag<powerbuilderdw::ast::Document>) {
-    std::fprintf(stderr, "powerbuilderdw: %s built no document\n", label);
-    return nullptr;
-  }
-  return static_cast<const powerbuilderdw::ast::Document*>(root);
+  out = cursiv::test::expectCleanParse(*language.language.parser, text, label);
+  return out.valueAs<powerbuilderdw::ast::Document>();
 }
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<powerbuilderdw::PowerbuilderdwCoreServices,
                              powerbuilderdw::PowerbuilderdwSharedCoreServices,
@@ -69,8 +41,7 @@ int main() {
     const std::string source = "DATAWINDOW(UNITS=" + std::string(number) + ")";
     const auto result =
         cursiv::test::validationHelper(language.language, source);
-    if (result.diagnostics.empty())
-      return fail("out-of-range literal needs a diagnostic");
+    CHECK(!result.diagnostics.empty());
   }
 
   const char* const samples[] = {
@@ -85,11 +56,10 @@ int main() {
   cursiv::ParseResult results[3];
 
   for (int i = 0; i < 3; ++i) {
-    texts[i] = read_file(samples[i]);
-    if (texts[i].empty()) return fail("a sample document is not readable");
-    if (parse_clean(const_cast<Language&>(language), texts[i], samples[i],
-                    results[i]) == nullptr)
-      return fail("a sample failed the common shape check");
+    texts[i] = cursiv::test::readFile(samples[i]);
+    REQUIRE(!texts[i].empty());
+    REQUIRE(parse_clean(const_cast<Language&>(language), texts[i], samples[i],
+                        results[i]) != nullptr);
   }
 
   // header_and_types.srd: the header, the release clause, TABLE(...)'s two
@@ -97,27 +67,24 @@ int main() {
   // escape handling.
   const auto& doc =
       *static_cast<const powerbuilderdw::ast::Document*>(results[1].value);
-  if (doc.headerLines.size() != 2)
-    return fail("header_and_types: header lines");
-  if (!doc.release.has_value() || *doc.release != 12.0)
-    return fail("header_and_types: RELEASE not read back as 12.0");
-  if (doc.properties.size() != 4)
-    return fail(
-        "header_and_types: expected DATAWINDOW, TABLE, COLUMN, SIMPLETABLE");
+  REQUIRE(doc.headerLines.size() == 2);
+  REQUIRE(doc.release.has_value());
+  CHECK(*doc.release == 12.0);
+  REQUIRE(doc.properties.size() == 4);
 
   const auto* const table =
       static_cast<const powerbuilderdw::ast::TableProperty*>(doc.properties[1]);
-  if (table->type != &cursiv::kAstTypeTag<powerbuilderdw::ast::TableProperty>)
-    return fail("header_and_types: second property is not TABLE(...)");
-  if (table->items.size() != 5)
-    return fail("header_and_types: TABLE(...) item count");
+  REQUIRE(table->type ==
+          &cursiv::kAstTypeTag<powerbuilderdw::ast::TableProperty>);
+  REQUIRE(table->items.size() == 5);
 
   const auto* const col0 =
       static_cast<const powerbuilderdw::ast::ColumnTypeAttr*>(table->items[0]);
-  if (col0->type != &cursiv::kAstTypeTag<powerbuilderdw::ast::ColumnTypeAttr>)
-    return fail("header_and_types: first table item is not COLUMN=(TYPE=...)");
-  if (col0->dataType != "CHAR" || !col0->size || *col0->size != 30.0)
-    return fail("header_and_types: COLUMN=(TYPE=CHAR(30)...) misread");
+  REQUIRE(col0->type ==
+          &cursiv::kAstTypeTag<powerbuilderdw::ast::ColumnTypeAttr>);
+  CHECK(col0->dataType == "CHAR");
+  REQUIRE(col0->size);
+  REQUIRE(*col0->size == 30.0);
 
   const auto* const col1 =
       static_cast<const powerbuilderdw::ast::ColumnTypeAttr*>(table->items[1]);
@@ -129,40 +96,43 @@ int main() {
         static_cast<const powerbuilderdw::ast::NestedAttr*>(attr);
     if (nested->key == "FILTER" && nested->items.size() == 2) sawFilter = true;
   }
-  if (!sawFilter)
-    return fail("header_and_types: FILTER=(A=1 B=(...)) not read back");
+  REQUIRE(sawFilter);
 
   const auto* const retrieve =
       static_cast<const powerbuilderdw::ast::RetrieveAttr*>(table->items[2]);
-  if (retrieve->type != &cursiv::kAstTypeTag<powerbuilderdw::ast::RetrieveAttr>)
-    return fail("header_and_types: third table item is not RETRIEVE=...");
-  if (retrieve->retrieveText.find("\"X\"") == std::string_view::npos)
-    return fail("header_and_types: RETRIEVE= tilde-escape not unescaped");
+  REQUIRE(retrieve->type ==
+          &cursiv::kAstTypeTag<powerbuilderdw::ast::RetrieveAttr>);
+  REQUIRE(retrieve->retrieveText.find("\"X\"") != std::string_view::npos);
   const auto* args = cursiv::ast_cast<powerbuilderdw::ast::RetrievalArguments>(
       table->items[3]);
-  if (!args || args->items.size() != 2 || args->items[0]->name != "ID" ||
-      args->items[0]->type != "INTEGER" || args->items[1]->name != "NAME")
-    return fail("header_and_types: structured ARGUMENTS lost");
+  REQUIRE(args);
+  REQUIRE(args->items.size() == 2);
+  CHECK(args->items[0]->name == "ID");
+  CHECK(args->items[0]->type == "INTEGER");
+  CHECK(args->items[1]->name == "NAME");
 
   {
     const std::string source =
-        read_file(CURSIV_TEST_DIR "/vendor-external.srd");
-    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::readFile(CURSIV_TEST_DIR "/vendor-external.srd");
+    const auto r =
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* p = r.valueAs<powerbuilderdw::ast::Document>();
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() || !p ||
-        p->headerLines.size() != 1 || !p->release || *p->release != 19)
-      return fail("official mixed-case release19 DataWindow export rejected");
+
+    REQUIRE(p);
+    REQUIRE(p->headerLines.size() == 1);
+    REQUIRE(p->release);
+    CHECK(*p->release == 19);
   }
   {
-    const auto r = language.language.parser->parse(
+    const auto r = cursiv::test::expectCleanParse(
+        *language.language.parser,
         "$PBExportHeader$d_test.srd\n"
         "datawindow(units=0) table(arguments = ((\"arg_name\", string "
         "list),(\"id\", number)) "
         "column=(type=decimal(10) name=id) retrieve=\"select id\" "
         "update=\"t\") "
         "data(9007199254740993,12345678901234.5678901234,-1,) text(text='~~' "
-        "name=next) ",
-        cursiv::kNoCancel);
+        "name=next) ");
     const auto* p = r.valueAs<powerbuilderdw::ast::Document>();
     const auto* table =
         p && p->properties.size() == 4
@@ -184,18 +154,22 @@ int main() {
             ? cursiv::ast_cast<powerbuilderdw::ast::RetrievalArguments>(
                   table->items[0])
             : nullptr;
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() || !args ||
-        args->items.size() != 2 || args->items[0]->name != "arg_name" ||
-        !args->items[0]->list || args->items[1]->type != "number" || !data ||
-        data->attrs.size() != 3 || !text || text->attrs.size() != 2)
-      return fail(
-          "native argument/table/data/string form rejected or AST lost");
+
+    REQUIRE(args);
+    REQUIRE(args->items.size() == 2);
+    CHECK(args->items[0]->name == "arg_name");
+    REQUIRE(args->items[0]->list);
+    CHECK(args->items[1]->type == "number");
+    REQUIRE(data);
+    REQUIRE(data->attrs.size() == 3);
+    REQUIRE(text);
+    REQUIRE(text->attrs.size() == 2);
     const auto* attribute =
         cursiv::ast_cast<powerbuilderdw::ast::SimpleAttr>(text->attrs[0]);
     const auto* value =
         attribute ? std::get_if<std::string>(&attribute->value) : nullptr;
-    if (!value || *value != "~")
-      return fail("single-quoted tilde escape parity or value lost");
+    REQUIRE(value);
+    CHECK(*value == "~");
     const char* numbers[] = {"9007199254740993", "12345678901234.5678901234",
                              "-1"};
     for (std::size_t i = 0; i < 3; ++i) {
@@ -204,11 +178,59 @@ int main() {
       const auto* n =
           a ? std::get_if<powerbuilderdw::ast::NumberValue*>(&a->value)
             : nullptr;
-      if (!n || !*n || (*n)->text != numbers[i])
-        return fail("DataWindow numeric lexeme rounded or lost");
+      REQUIRE(n);
+      REQUIRE(*n);
+      CHECK((*n)->text == numbers[i]);
     }
   }
+  // A key may hold a list of attributes, a list of values or one value.
+  {
+    namespace ast = powerbuilderdw::ast;
+    const auto r = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "text(a.b=(c=1, d=(\"s\")) e=((string),({,date)) f = g[1 to 2, 3])");
+    const auto* p = r.valueAs<ast::Document>();
+    const auto* text =
+        p && p->properties.size() == 1
+            ? cursiv::ast_cast<ast::AttrProperty>(p->properties[0])
+            : nullptr;
+    REQUIRE(text);
+    REQUIRE(text->attrs.size() == 3);
 
-  std::puts("powerbuilderdw: the samples parse");
-  return 0;
+    const auto* list = cursiv::ast_cast<ast::NestedAttr>(text->attrs[0]);
+    REQUIRE(list);
+    CHECK(list->key == "a.b");
+    REQUIRE(list->items.size() == 2);
+    const auto* first = cursiv::ast_cast<ast::SimpleAttr>(list->items[0]);
+    REQUIRE(first);
+    CHECK(first->key == "c");
+    const auto* inner = cursiv::ast_cast<ast::NestedAttr>(list->items[1]);
+    REQUIRE(inner);
+    CHECK(inner->key == "d");
+    REQUIRE(inner->items.size() == 1);
+    CHECK(cursiv::ast_cast<ast::LiteralAttr>(inner->items[0]) != nullptr);
+
+    const auto* values = cursiv::ast_cast<ast::SimpleAttr>(text->attrs[1]);
+    REQUIRE(values);
+    CHECK(values->key == "e");
+    const auto* groups = std::get_if<ast::NestedValue*>(&values->value);
+    REQUIRE(groups);
+    REQUIRE(*groups);
+    REQUIRE((*groups)->groups.size() == 2);
+    CHECK((*groups)->groups[1]->items.size() == 2);
+
+    const auto* array = cursiv::ast_cast<ast::SimpleAttr>(text->attrs[2]);
+    REQUIRE(array);
+    CHECK(array->key == "f");
+    REQUIRE(array->array);
+    CHECK(array->array->bounds.size() == 2);
+  }
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("powerbuilderdw_grammar_test");
 }

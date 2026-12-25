@@ -4,8 +4,7 @@
 cursiv_generate_language(ID terraform
     GRAMMAR    terraform/TerraformGrammar.hpp
     NAMESPACE  terraform::Terraform
-    EXTENSIONS .tf
-    OUT        terraform/generated)
+    EXTENSIONS .tf)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

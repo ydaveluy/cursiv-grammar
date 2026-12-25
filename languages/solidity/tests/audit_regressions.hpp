@@ -1,7 +1,8 @@
 #pragma once
-#include <cstdio>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "solidity/ast.hpp"
 #include "solidity/generated/Solidity/Module.hpp"
@@ -10,20 +11,14 @@ template <class T>
 T* as(cursiv::AstNode* p) {
   return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T*>(p) : nullptr;
 }
-inline bool run() {
+inline void run() {
   auto parser = solidity::generated::Solidity::createParser();
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "audit regression: %s\n", message);
-      ok = false;
-    }
-  };
+
   namespace ast = solidity::ast;
-  auto r = parser->parse(
-      "contract C { function f() public { (uint a,,uint b) = g(); } }",
-      cursiv::kNoCancel);
-  check(r.accepted && !r.cst().recovered(), "typed destructuring with elision");
+  auto r = cursiv::test::expectCleanParse(
+      *parser,
+      "contract C { function f() public { (uint a,,uint b) = g(); } }");
+
   auto* u = as<ast::SourceUnit>(r.value);
   auto* c = u && !u->items.empty() ? as<ast::ContractDefinition>(u->items[0])
                                    : nullptr;
@@ -33,9 +28,7 @@ inline bool run() {
                 ? as<ast::VariableDeclarationStatement>(
                       as<ast::Block>(f->body)->statements[0])
                 : nullptr;
-  check(d && d->tuple.size() == 3 && d->tuple[0]->name == "a" &&
-            d->tuple[1]->type == nullptr && d->tuple[2]->name == "b",
-        "tuple positions remain stable");
-  return ok;
+  CHECK(d && d->tuple.size() == 3 && d->tuple[0]->name == "a" &&
+        d->tuple[1]->type == nullptr && d->tuple[2]->name == "b");
 }
 }  // namespace audit_regressions

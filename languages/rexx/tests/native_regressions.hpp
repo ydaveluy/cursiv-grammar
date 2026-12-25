@@ -1,30 +1,23 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/DocumentFactory.hpp"
 #include "rexx/ast.hpp"
 
-inline bool rexx_native_regressions(const auto& language) {
+inline void rexx_native_regressions(const auto& language) {
   namespace ast = rexx::ast;
-  bool ok = true;
-  auto check = [&](bool condition, const char* message) {
-    if (!condition) {
-      std::fprintf(stderr, "rexx native: %s\n", message);
-      ok = false;
-    }
-  };
-  const auto result = language.language.parser->parse(
-      "drop x\nfoo\noptions\n'start':\nsay 1.2.3\nsay 1e2\nsay ''x\nsay ''b\n",
-      cursiv::kNoCancel);
-  check(result.accepted && !result.cst().recovered() &&
-            result.diagnostics.empty(),
-        "native DROP/command/OPTIONS/labels/symbols/empty encoded strings");
+
+  const auto result = cursiv::test::expectCleanParse(
+      *language.language.parser,
+      "drop x\nfoo\noptions\n'start':\nsay 1.2.3\nsay 1e2\nsay ''x\nsay ''b\n");
+
   const auto* root = result.template valueAs<ast::Block>();
-  check(root && root->body.size() == 8, "all native clauses retained");
+  CHECK(root && root->body.size() == 8);
   if (root && root->body.size() == 8) {
     const auto* drop = cursiv::ast_cast<ast::DropStmt>(root->body[0]);
     const auto* command = cursiv::ast_cast<ast::CommandStmt>(root->body[1]);
@@ -39,22 +32,19 @@ inline bool rexx_native_regressions(const auto& language) {
                   : nullptr;
     const auto* hexSay = cursiv::ast_cast<ast::SayStmt>(root->body[6]);
     const auto* binarySay = cursiv::ast_cast<ast::SayStmt>(root->body[7]);
-    check(drop && drop->vars.size() == 1 && drop->vars[0]->name == "x" &&
-              command && options && !options->value && label &&
-              label->name == "start",
-          "DROP keyword is not a dropped variable and bare commands are not "
-          "DROP");
-    check(
-        symbol && symbol->name == "1.2.3" && number && number->text == "1e2" &&
-            hexSay && cursiv::ast_cast<ast::HexLit>(hexSay->value) &&
-            binarySay && cursiv::ast_cast<ast::BinaryLit>(binarySay->value),
-        "nonnumeric/numeric symbol categories and empty encoded literal kinds");
+    CHECK(drop && drop->vars.size() == 1 && drop->vars[0]->name == "x" &&
+          command && options && !options->value && label &&
+          label->name == "start");
+    CHECK(symbol && symbol->name == "1.2.3" && number &&
+          number->text == "1e2" && hexSay &&
+          cursiv::ast_cast<ast::HexLit>(hexSay->value) && binarySay &&
+          cursiv::ast_cast<ast::BinaryLit>(binarySay->value));
   }
   for (const char* source : {"say length ('x')\n", "say length/* c */('x')\n",
                              "say length/*outer /* inner */ tail*/('x')\n",
                              "say 'length'/*c*/('x')\n"}) {
-    const auto parsed =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto parsed = cursiv::test::expectCleanParse(
+        *language.language.parser, source, source);
     const auto* block = parsed.template valueAs<ast::Block>();
     const auto* say = block && block->body.size() == 1
                           ? cursiv::ast_cast<ast::SayStmt>(block->body[0])
@@ -64,38 +54,172 @@ inline bool rexx_native_regressions(const auto& language) {
     const auto* call = say ? cursiv::ast_cast<ast::Call>(say->value) : nullptr;
     const auto* concat =
         say ? cursiv::ast_cast<ast::Concat>(say->value) : nullptr;
-    check(parsed.accepted && !parsed.cst().recovered() &&
-              (commentCall
-                   ? (call && call->name == "length" && call->args.size() == 1)
-                   : (concat && concat->blank &&
-                      cursiv::ast_cast<ast::ParenExpr>(concat->right))),
-          "comments preserve function adjacency, a real blank produces "
-          "concatenation");
+    CHECK(commentCall
+              ? (call && call->name == "length" && call->args.size() == 1)
+              : (concat && concat->blank &&
+                 cursiv::ast_cast<ast::ParenExpr>(concat->right)));
   }
   for (const char* source :
        {"say 'a'/*c*/'b'\n", "say 'a' /*c*/'b'\n", "say 'a'/*c*/ 'b'\n"}) {
-    const auto parsed =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto parsed = cursiv::test::expectCleanParse(
+        *language.language.parser, source, source);
     const auto* block = parsed.template valueAs<ast::Block>();
     const auto* say = block && block->body.size() == 1
                           ? cursiv::ast_cast<ast::SayStmt>(block->body[0])
                           : nullptr;
     const auto* concat =
         say ? cursiv::ast_cast<ast::Concat>(say->value) : nullptr;
-    check(parsed.accepted && !parsed.cst().recovered() && concat &&
-              concat->blank == (std::string_view(source).find(" ", 4) !=
-                                std::string_view::npos),
-          "comments do not create blanks or erase surrounding blanks");
+    CHECK(concat && concat->blank == (std::string_view(source).find(" ", 4) !=
+                                      std::string_view::npos));
   }
   for (const char* source :
        {"say 1 ^= 2\n", "say ~0\n", "say '1'xylophone\n"}) {
-    const auto parsed =
-        language.language.parser->parse(source, cursiv::kNoCancel);
-    check(parsed.accepted && !parsed.cst().recovered() &&
-              parsed.diagnostics.empty(),
-          "native NOT aliases and word-followed suffix name");
+    cursiv::test::expectCleanParse(*language.language.parser, source, source);
   }
+  // `x` and `b` belong to a string only next to its quote and as a whole
+  // symbol.
+  {
+    const auto parsed = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "say \"it''s \"\"it\"\"\"\nsay '1f'x\nsay '01'b\nsay '1f'xy\n"
+        "say '1f' x\n");
+    const auto* block = parsed.template valueAs<ast::Block>();
+    REQUIRE(block);
+    REQUIRE(block->body.size() == 5);
+    const ast::Expr* said[5] = {};
+    for (std::size_t i = 0; i != 5; ++i) {
+      const auto* say = cursiv::ast_cast<ast::SayStmt>(block->body[i]);
+      REQUIRE(say);
+      said[i] = say->value;
+    }
+    const auto* text = cursiv::ast_cast<ast::StringLit>(said[0]);
+    const auto* hex = cursiv::ast_cast<ast::HexLit>(said[1]);
+    const auto* binary = cursiv::ast_cast<ast::BinaryLit>(said[2]);
+    const auto* abuttal = cursiv::ast_cast<ast::Concat>(said[3]);
+    const auto* blank = cursiv::ast_cast<ast::Concat>(said[4]);
+    CHECK(text && text->value == "it''s \"it\"");
+    CHECK(hex && hex->text == "'1f'x" && binary && binary->text == "'01'b");
+    CHECK(abuttal && !abuttal->blank &&
+          cursiv::ast_cast<ast::StringLit>(abuttal->left));
+    CHECK(blank && blank->blank &&
+          cursiv::ast_cast<ast::StringLit>(blank->left));
+  }
+  // ELSE goes with the IF before it, unless it opens an assignment or a label.
+  // A symbol and a lone `=` always assign. A keyword inside a clause is a
+  // symbol.
+  {
+    const auto parsed = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "if a then b\nelse(c)\nif a then b = 1\n\nelse d = 2\n"
+        "if a then b\nelse = 3\nif a then b\nelse: x == 4\n"
+        "do i = 5\nend\ndo i == 5\nend\n"
+        "if a then b else c\nx = say 4\nx = ; x = 5");
+    const auto* block = parsed.template valueAs<ast::Block>();
+    REQUIRE(block);
+    REQUIRE(block->body.size() == 13);
+    const ast::IfStmt* tests[5] = {};
+    for (std::size_t i = 0; i != 5; ++i) {
+      constexpr std::size_t at[] = {0, 1, 2, 4, 9};
+      tests[i] = cursiv::ast_cast<ast::IfStmt>(block->body[at[i]]);
+      REQUIRE(tests[i]);
+    }
+    const auto* command =
+        cursiv::ast_cast<ast::CommandStmt>(tests[0]->elseBranch);
+    const auto* branch =
+        cursiv::ast_cast<ast::Assignment>(tests[1]->elseBranch);
+    const auto* assigned = cursiv::ast_cast<ast::Assignment>(block->body[3]);
+    const auto* label = cursiv::ast_cast<ast::Label>(block->body[5]);
+    const auto* compared = cursiv::ast_cast<ast::CommandStmt>(block->body[6]);
+    const auto* counted = cursiv::ast_cast<ast::DoStmt>(block->body[7]);
+    const auto* repeated = cursiv::ast_cast<ast::DoStmt>(block->body[8]);
+    CHECK(command && cursiv::ast_cast<ast::ParenExpr>(command->value));
+    CHECK(branch && branch->target == "d");
+    CHECK(!tests[2]->elseBranch && assigned && assigned->target == "else");
+    CHECK(!tests[3]->elseBranch && label && label->name == "else");
+    const auto* equal =
+        compared ? cursiv::ast_cast<ast::BinExpr>(compared->value) : nullptr;
+    CHECK(equal && equal->op == ast::Op::SEq);
+    CHECK(counted && counted->counter && !counted->repeatExpr);
+    CHECK(repeated && !repeated->counter && repeated->repeatExpr);
+    const auto* words =
+        cursiv::ast_cast<ast::CommandStmt>(tests[4]->thenBranch);
+    CHECK(!tests[4]->elseBranch && words &&
+          cursiv::ast_cast<ast::Concat>(words->value));
+    const ast::Expr* values[3] = {};
+    for (std::size_t i = 0; i != 3; ++i) {
+      const auto* set = cursiv::ast_cast<ast::Assignment>(block->body[10 + i]);
+      REQUIRE(set);
+      values[i] = set->value;
+    }
+    const auto* said = cursiv::ast_cast<ast::Concat>(values[0]);
+    const auto* symbol =
+        said ? cursiv::ast_cast<ast::NameRef>(said->left) : nullptr;
+    CHECK(symbol && symbol->name == "say");
+    CHECK(!values[1] && cursiv::ast_cast<ast::NumberLit>(values[2]));
+  }
+  // An include that the clause goes on behind is a comment.
+  {
+    const auto parsed = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "x = /* %include f */ 's'\nx = /* %include f */ do\n"
+        "x = /* %include f */\nx = a /* %include f */ b\n"
+        "say /* %include f */ 3 /* %include f */ /* c */\n"
+        "/* %include f */ nop /* %include f */");
+    const auto* block = parsed.template valueAs<ast::Block>();
+    REQUIRE(block);
+    REQUIRE(block->body.size() == 10);
+    const auto* text = cursiv::ast_cast<ast::Assignment>(block->body[0]);
+    const auto* symbol = cursiv::ast_cast<ast::Assignment>(block->body[1]);
+    const auto* empty = cursiv::ast_cast<ast::Assignment>(block->body[2]);
+    CHECK(text && cursiv::ast_cast<ast::StringLit>(text->value));
+    CHECK(symbol && cursiv::ast_cast<ast::NameRef>(symbol->value));
+    CHECK(empty && !empty->value &&
+          cursiv::ast_cast<ast::IncludeStmt>(block->body[3]));
+    const auto* words = cursiv::ast_cast<ast::Assignment>(block->body[4]);
+    const auto* say = cursiv::ast_cast<ast::SayStmt>(block->body[5]);
+    CHECK(words && cursiv::ast_cast<ast::Concat>(words->value));
+    CHECK(say && cursiv::ast_cast<ast::NumberLit>(say->value));
+    for (const std::size_t i : {6, 7, 9})
+      CHECK(cursiv::ast_cast<ast::IncludeStmt>(block->body[i]));
+  }
+  // A keyword before `:` or a lone `=` is a name. Labels may stand between the
+  // clauses of a SELECT.
+  {
+    const auto parsed = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "do\na end\nend: b\nend = 1\nend\n"
+        "select\none: when a then b end\nwhen:\nwhen c then d\n"
+        "two: otherwise e\nend: f\nend\n"
+        "select\nwhen a then b\nend:\nend\narg = 3\npull = 4\n");
+    const auto* block = parsed.template valueAs<ast::Block>();
+    REQUIRE(block);
+    REQUIRE(block->body.size() == 5);
+    const auto* loop = cursiv::ast_cast<ast::DoStmt>(block->body[0]);
+    const auto* select = cursiv::ast_cast<ast::SelectStmt>(block->body[1]);
+    const auto* last = cursiv::ast_cast<ast::SelectStmt>(block->body[2]);
+    REQUIRE(loop && select && last);
+    REQUIRE(loop->body && loop->body->body.size() == 4);
+    const auto* label = cursiv::ast_cast<ast::Label>(loop->body->body[1]);
+    const auto* set = cursiv::ast_cast<ast::Assignment>(loop->body->body[3]);
+    CHECK(label && label->name == "end" && set && set->target == "end");
+    REQUIRE(select->whens.size() == 2 && select->labels.size() == 3);
+    CHECK(select->labels[0]->name == "one" &&
+          select->labels[1]->name == "when" &&
+          select->labels[2]->name == "two");
+    CHECK(select->otherwiseBody && select->otherwiseBody->body.size() == 3);
+    CHECK(last->whens.size() == 1 && last->labels.size() == 1);
+    for (const std::size_t i : {3, 4})
+      CHECK(cursiv::ast_cast<ast::Assignment>(block->body[i]));
+  }
+  cursiv::test::expectCleanParse(*language.language.parser,
+                                 "if a then b\nelse lab: c\n");
   const char* invalid[] = {
+      "if a then b\nelse\n",
+      "if a then b\nelse == 3\n",
+      "if a then nop else nop\n",
+      "nop say 1\n",
+      "do\nnop end\n",
+      "select\nwhen a then nop when b then c\nend\n",
       "binary_bad1 = '0 1 0 1'b\n",
       "binary_bad2 = \"1 0 1 0\"B\n",
       "binary_bad3 = \"10 10\"b\n",
@@ -121,10 +245,8 @@ inline bool rexx_native_regressions(const auto& language) {
   for (const char* source : invalid) {
     const auto parsed =
         language.language.parser->parse(source, cursiv::kNoCancel);
-    check(!parsed.accepted || parsed.cst().recovered() ||
-              !parsed.diagnostics.empty(),
-          "original malformed encoded literal must not become string/name "
-          "concatenation");
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
   }
   int index = 0;
   for (const char* source :
@@ -132,11 +254,9 @@ inline bool rexx_native_regressions(const auto& language) {
     auto doc = language.shared->documentFactory->fromString(
         source, "file:///native-rexx/" + std::to_string(index++) + ".rex",
         cursiv::kNoCancel);
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(*doc, diagnostics,
-                                                          cursiv::kNoCancel);
-    check(!diagnostics.empty(),
-          "constant assignment and mismatched END need diagnostics");
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            *doc, cursiv::kNoCancel);
+    CHECK(!diagnostics.empty());
   }
-  return ok;
 }

@@ -4,8 +4,7 @@
 cursiv_generate_language(ID apex
     GRAMMAR    apex/ApexGrammar.hpp
     NAMESPACE  apex::Apex
-    EXTENSIONS .cls
-    OUT        apex/generated)
+    EXTENSIONS .cls)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

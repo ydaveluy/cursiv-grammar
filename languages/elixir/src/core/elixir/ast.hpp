@@ -194,12 +194,12 @@ struct BinaryExpr : cursiv::Extends<Expr> {
 
 struct ListExpr : cursiv::Extends<Expr> {
   vector<Expr*> items;
-  Expr* tail;  // the `| tail` of `[head | tail]`, or null
   vector<OptionEntry*> keywords;
 };
 
 struct TupleExpr : cursiv::Extends<Expr> {
   vector<Expr*> items;
+  vector<OptionEntry*> keywords;
 };
 
 struct MapEntry : cursiv::Extends<cursiv::AstNode> {
@@ -211,6 +211,7 @@ struct MapExpr : cursiv::Extends<Expr> {
   Expr* structType;
   Expr* base;  // the `m` of `%{m | k: v}`, or null
   vector<MapEntry*> entries;
+  vector<Expr*> items;  // the entries without a value: `unquote_splicing(x)`
   vector<OptionEntry*> keywords;
 };
 

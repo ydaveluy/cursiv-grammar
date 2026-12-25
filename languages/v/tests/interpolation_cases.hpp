@@ -1,11 +1,12 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
@@ -354,75 +355,29 @@ inline const Case cases[] = {
 
 template <class Language>
 bool tree(const Language& language, const cursiv::ParseResult& result,
-          const cursiv::AstNode* parent = nullptr,
-          const char* label = "base46") {
-  const auto dump = [&](const char* role, const cursiv::AstNode* node) {
-    if (!node) {
-      std::fprintf(stderr, " %s=null", role);
-      return;
-    }
-    const auto name = node->type ? node->type->name : std::string_view("?");
-    const auto span = node->cstNodeId != cursiv::kNoNode &&
-                              node->cstNodeId < result.cst().size()
-                          ? result.cst()[node->cstNodeId]
-                          : cursiv::CstNode{};
-    std::fprintf(
-        stderr, " %s=%.*s@%p id=%u span=[%u,%u) parent=%p", role,
-        static_cast<int>(name.size()), name.data(),
-        static_cast<const void*>(node), static_cast<unsigned>(node->cstNodeId),
-        static_cast<unsigned>(span.begin), static_cast<unsigned>(span.end),
-        static_cast<const void*>(node->parent));
-  };
+          const cursiv::AstNode* parent = nullptr) {
   if (!result.value || result.value->parent != parent) {
-    std::fprintf(stderr, "v tree diagnostic: %s root-parent mismatch", label);
-    dump("root", result.value);
-    dump("expected", parent);
-    std::fputc('\n', stderr);
     return false;
   }
   bool valid = true;
   std::unordered_set<const cursiv::AstNode*> seen;
-  const auto visit = [&](auto&& self, const cursiv::AstNode& node) -> void {
+  const auto visit = [&](auto&& self, const cursiv::AstNode& node) {
     if (!seen.insert(&node).second) {
-      std::fprintf(stderr, "v tree diagnostic: %s duplicate", label);
-      dump("node", &node);
-      std::fputc('\n', stderr);
       valid = false;
       return;
     }
     language.astReflection->visitProperties(
-        node, [&](std::string_view member, std::uint32_t index,
-                  cursiv::AstNode& child) {
+        node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
           const bool parents = child.parent == &node;
           const bool contains =
               result.cst().contains(node.cstNodeId, child.cstNodeId);
-          if (!parents || !contains) {
-            std::fprintf(stderr,
-                         "v tree diagnostic: %s document=%d member=%.*s "
-                         "index=%u parents=%d contains=%d",
-                         label, parent != nullptr,
-                         static_cast<int>(member.size()), member.data(),
-                         static_cast<unsigned>(index), parents, contains);
-            dump("owner", &node);
-            dump("child", &child);
-            dump("actual-parent", child.parent);
-            std::fputc('\n', stderr);
-          }
+
           valid &= parents && contains;
           self(self, child);
         });
   };
   visit(visit, *result.value);
-  if (!valid || seen.size() != result.nodes().size()) {
-    std::fprintf(stderr, "v tree diagnostic: %s seen=%zu arena-nodes=%zu\n",
-                 label, seen.size(), result.nodes().size());
-    for (const auto* node : result.nodes())
-      if (!seen.contains(node)) {
-        std::fprintf(stderr, "v tree diagnostic: %s unreachable", label);
-        dump("node", node);
-        std::fputc('\n', stderr);
-      }
-  }
+
   return valid && seen.size() == result.nodes().size();
 }
 
@@ -440,22 +395,14 @@ inline const ast::Expr* value(const cursiv::ParseResult& result) {
 }
 
 template <class Language>
-bool run(const Language& language) {
-  bool ok = true;
-  auto check = [&](bool pass, const char* name, const char* reason) {
-    if (!pass) {
-      std::fprintf(stderr, "v interpolation: %s: %s\n", name, reason);
-      ok = false;
-    }
-  };
+void run(const Language& language) {
   for (const auto& c : cases) {
     const std::string source(c.source);
     const auto parsed = language.parser->parse(source, cursiv::kNoCancel);
     const auto validation = cursiv::test::validationHelper(language, source);
     const bool clean = parsed.accepted && !parsed.cst().recovered() &&
                        parsed.diagnostics.empty();
-    check((clean && validation.diagnostics.empty()) == c.accepted, c.name,
-          "native acceptance");
+    CHECK((clean && validation.diagnostics.empty()) == c.accepted);
     if (clean && validation.document &&
         (std::string_view(c.name) == "missing-parenthesized-name" ||
          std::string_view(c.name) == "unfinished-brace")) {
@@ -467,7 +414,7 @@ bool run(const Language& language) {
                              : nullptr;
       const auto* name =
           hole ? cursiv::ast_cast<ast::Ident>(hole->expression) : nullptr;
-      check(name != nullptr, c.name, "terminal name retained after adoption");
+      CHECK(name != nullptr);
       if (name) {
         auto sink = [](cursiv::Diagnostic&&) {};
         cursiv::ValidationAcceptor accept(sink, document, "v");
@@ -475,74 +422,66 @@ bool run(const Language& language) {
         const auto extent = accept.spanOf(*hole);
         const bool parenthesized =
             std::string_view(c.name) == "missing-parenthesized-name";
-        check(exact.end - exact.begin == name->name.size() &&
-                  (parenthesized ? exact.end < extent.end
-                                 : exact.end == extent.end),
-              c.name, "borrowed name extent distinguishes parentheses");
+        CHECK(
+            exact.end - exact.begin == name->name.size() &&
+            (parenthesized ? exact.end < extent.end : exact.end == extent.end));
       }
     }
     if (!c.accepted || !clean) continue;
-    check(tree(language, parsed), c.name,
-          "AST ownership, parents and CST containment");
-    check(
-        validation.document && tree(language, validation.document->parseResult,
-                                    validation.document.get()),
-        c.name, "validated AST ownership");
+    CHECK(tree(language, parsed));
+    CHECK(validation.document &&
+          tree(language, validation.document->parseResult,
+               validation.document.get()));
     const auto* expression = value(parsed);
     const auto literal = c.source.substr(
         std::string_view("fn main(){s:=").size(),
         c.source.size() - std::string_view("fn main(){s:=").size() - 2);
     if (!c.interpolated) {
       const auto* plain = cursiv::ast_cast<ast::StringLit>(expression);
-      check(plain && plain->text == literal, c.name,
-            "ordinary quoted spelling");
+      CHECK(plain && plain->text == literal);
       continue;
     }
     const auto* text = cursiv::ast_cast<ast::InterpolatedString>(expression);
-    check(text != nullptr, c.name, "structured string node");
+    CHECK(text != nullptr);
     if (!text) continue;
-    check(parsed.cst().text(text->cstNodeId) == literal, c.name,
-          "complete quoted CST");
-    check(text->texts.size() == c.texts.size() &&
-              text->interpolations.size() == c.expressionTypes.size(),
-          c.name, "segment and expression counts");
-    if (text->texts.size() == c.texts.size())
+    CHECK(parsed.cst().text(text->cstNodeId) == literal);
+    CHECK(text->texts.size() == c.texts.size() &&
+          text->interpolations.size() == c.expressionTypes.size());
+    if (text->texts.size() == c.texts.size()) {
       for (std::size_t i = 0; i < c.texts.size(); ++i)
-        check(text->texts[i] == c.texts[i], c.name, "raw text segment");
+        CHECK(text->texts[i] == c.texts[i]);
+    }
     if (text->interpolations.size() != c.expressionTypes.size()) continue;
     for (std::size_t i = 0; i < c.expressionTypes.size(); ++i) {
       const auto* hole = text->interpolations[i];
-      check(hole && hole->expression &&
-                hole->expression->type == c.expressionTypes[i],
-            c.name, "embedded expression kind");
+      CHECK(hole && hole->expression &&
+            hole->expression->type == c.expressionTypes[i]);
       if (!hole) continue;
       const bool braced = literal.find("${") != std::string_view::npos;
       const bool missing = std::string_view(c.name).starts_with("missing-") ||
                            std::string_view(c.name) == "unfinished-brace";
-      check(hole->braced == braced &&
-                hole->hasClosingBrace == (braced && !missing),
-            c.name, "interpolation delimiter flags");
+      CHECK(hole->braced == braced &&
+            hole->hasClosingBrace == (braced && !missing));
       if (std::string_view(c.name) == "empty-braced") {
         const auto* empty = cursiv::ast_cast<ast::StringLit>(hole->expression);
-        check(empty && empty->text.empty(), c.name,
-              "native empty StringLiteral");
+        CHECK(empty && empty->text.empty());
       }
-      if (std::string_view(c.name) == "format-zero")
-        check(hole->format && hole->format->sign.empty() &&
-                  hole->format->number == "04" && hole->format->code == "d",
-              c.name, "zero-padded format spelling");
-      if (std::string_view(c.name) == "format-plus")
-        check(hole->format && hole->format->sign == "+" &&
-                  hole->format->number == "10.2" && hole->format->code == "f",
-              c.name, "signed precision format spelling");
-      if (std::string_view(c.name) == "format-negative")
-        check(hole->format && hole->format->sign == "-" &&
-                  hole->format->number == "8" && hole->format->code == "x",
-              c.name, "negative-width format spelling");
-      if (std::string_view(c.name) == "empty-format")
-        check(hole->format && hole->format->sign.empty() &&
-                  hole->format->number.empty() && hole->format->code.empty(),
-              c.name, "inactive colon-only format");
+      if (std::string_view(c.name) == "format-zero") {
+        CHECK(hole->format && hole->format->sign.empty() &&
+              hole->format->number == "04" && hole->format->code == "d");
+      }
+      if (std::string_view(c.name) == "format-plus") {
+        CHECK(hole->format && hole->format->sign == "+" &&
+              hole->format->number == "10.2" && hole->format->code == "f");
+      }
+      if (std::string_view(c.name) == "format-negative") {
+        CHECK(hole->format && hole->format->sign == "-" &&
+              hole->format->number == "8" && hole->format->code == "x");
+      }
+      if (std::string_view(c.name) == "empty-format") {
+        CHECK(hole->format && hole->format->sign.empty() &&
+              hole->format->number.empty() && hole->format->code.empty());
+      }
     }
     if (std::string_view(c.name) == "nested-interpolation") {
       const auto* call =
@@ -551,22 +490,18 @@ bool run(const Language& language) {
           call && call->args.size() == 1
               ? cursiv::ast_cast<ast::InterpolatedString>(call->args[0])
               : nullptr;
-      check(inner && inner->interpolations.size() == 1 &&
-                inner->texts.size() == 2,
-            c.name, "nested interpolation is an owned expression");
+      CHECK(inner && inner->interpolations.size() == 1 &&
+            inner->texts.size() == 2);
     }
   }
   // Adding expression wrappers must preserve existing statement AST shapes.
-  const auto statement = language.parser->parse(
-      "fn main(){if true {1} else {2}}\n", cursiv::kNoCancel);
+  const auto statement = cursiv::test::expectCleanParse(
+      *language.parser, "fn main(){if true {1} else {2}}\n");
   const auto* file = cursiv::ast_cast<ast::SourceFile>(statement.value);
   const auto* fn = file && file->decls.size() == 1
                        ? cursiv::ast_cast<ast::FunctionDecl>(file->decls[0])
                        : nullptr;
-  check(statement.accepted && !statement.cst().recovered() && fn && fn->body &&
-            fn->body->stmts.size() == 1 &&
-            cursiv::ast_cast<ast::IfStmt>(fn->body->stmts[0]),
-        "if-statement", "existing statement shape");
-  return ok;
+  CHECK(fn && fn->body && fn->body->stmts.size() == 1 &&
+        cursiv::ast_cast<ast::IfStmt>(fn->body->stmts[0]));
 }
 }  // namespace v_interpolation

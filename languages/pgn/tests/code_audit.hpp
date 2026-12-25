@@ -1,12 +1,13 @@
 #pragma once
 
 #include <algorithm>
-#include <cstdio>
 #include <functional>
 #include <string>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
@@ -16,42 +17,35 @@
 
 namespace code_audit {
 namespace ast = pgn::ast;
-inline bool run() {
+inline void run() {
   auto language =
       cursiv::createLanguage<pgn::PgnCoreServices, pgn::PgnSharedCoreServices,
                              pgn::install_core_module>();
-  bool ok = true;
-  auto check = [&](bool b, const char* message) {
-    if (!b) {
-      std::fprintf(stderr, "pgn code audit: %s\n", message);
-      ok = false;
-    }
-  };
+
   auto parse = [&](std::string_view source) {
-    auto r = language.language.parser->parse(source, cursiv::kNoCancel);
-    check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
-          "clean parse");
-    check(r.valueAs<ast::Database>() != nullptr, "Database root");
+    auto r = cursiv::test::expectCleanParse(*language.language.parser, source);
+
+    CHECK(r.valueAs<ast::Database>() != nullptr);
     std::unordered_set<const cursiv::AstNode*> reached;
     std::function<void(const cursiv::AstNode*, const cursiv::AstNode*)> visit =
         [&](const auto* n, const auto* parent) {
           if (!n) return;
-          check(n->parent == parent, "AST parents");
+          CHECK(n->parent == parent);
           if (!reached.insert(n).second) {
-            check(false, "AST ownership");
+            CHECK(!"AST ownership");
             return;
           }
           language.language.astReflection->visitProperties(
               *n, [&](auto, auto, auto& child) { visit(&child, n); });
         };
     visit(r.value, nullptr);
-    check(reached.size() == r.nodes().size(), "all allocated nodes reachable");
+    CHECK(reached.size() == r.nodes().size());
     return r;
   };
   {
     const auto r = parse("");
     const auto* db = r.valueAs<ast::Database>();
-    check(db && db->games.empty(), "empty database");
+    CHECK(db && db->games.empty());
   }
   {
     const auto r = parse("1 . . . e4 *");
@@ -60,45 +54,39 @@ inline bool run() {
         db && db->games.size() == 1 && !db->games[0]->elements.empty()
             ? cursiv::ast_cast<ast::MoveNumber>(db->games[0]->elements[0])
             : nullptr;
-    check(m && m->number == "1" && std::ranges::count(m->dots, '.') == 3,
-          "spaced move-number periods");
+    CHECK(m && m->number == "1" && std::ranges::count(m->dots, '.') == 3);
     const auto bare = parse("... e4 *");
     const auto* bd = bare.valueAs<ast::Database>();
     const auto* bm =
         bd && bd->games.size() == 1 && !bd->games[0]->elements.empty()
             ? cursiv::ast_cast<ast::MoveNumber>(bd->games[0]->elements[0])
             : nullptr;
-    check(bm && bm->number.empty() && bm->dots == "...",
-          "bare ellipsis remains represented");
+    CHECK(bm && bm->number.empty() && bm->dots == "...");
   }
   for (const char* source :
        {"1.e4 e5", "[Event \"Header only\"]", "{ Comment only }"}) {
     const auto r = parse(source);
     const auto* db = r.valueAs<ast::Database>();
-    check(db && db->games.size() == 1 && !db->games[0]->terminated,
-          "game without explicit result");
+    CHECK(db && db->games.size() == 1 && !db->games[0]->terminated);
   }
   {
     const auto r = parse("1.e4 e5\n\n1.d4 d5\n");
     const auto* db = r.valueAs<ast::Database>();
-    check(db && db->games.size() == 2 && !db->games[0]->terminated &&
-              !db->games[1]->terminated,
-          "blank lines separate unterminated games");
+    CHECK(db && db->games.size() == 2 && !db->games[0]->terminated &&
+          !db->games[1]->terminated);
     const auto header = parse("[Event \"One\"]\n\n\n[Event \"Two\"]\n");
     const auto* hd = header.valueAs<ast::Database>();
-    check(hd && hd->games.size() == 2 && hd->games[0]->tags.size() == 1 &&
-              hd->games[1]->tags.size() == 1 &&
-              hd->games[0]->tags[0]->value == "One" &&
-              hd->games[1]->tags[0]->value == "Two",
-          "header-only games stay distinct");
+    CHECK(hd && hd->games.size() == 2 && hd->games[0]->tags.size() == 1 &&
+          hd->games[1]->tags.size() == 1 &&
+          hd->games[0]->tags[0]->value == "One" &&
+          hd->games[1]->tags[0]->value == "Two");
     for (const std::string end : {"\r", "\n", "\r\n"}) {
       const auto source = "[Event \"One\"]" + end + "[Result \"*\"]" + end +
                           end + "1. e4 e5 *" + end;
       const auto game = parse(source);
       const auto* db = game.valueAs<ast::Database>();
-      check(db && db->games.size() == 1 && db->games[0]->tags.size() == 2 &&
-                db->games[0]->elements.size() == 3 && db->games[0]->terminated,
-            "headers and moves share a game across physical line endings");
+      CHECK(db && db->games.size() == 1 && db->games[0]->tags.size() == 2 &&
+            db->games[0]->elements.size() == 3 && db->games[0]->terminated);
     }
   }
   {
@@ -107,9 +95,8 @@ inline bool run() {
     for (const auto* n : r.nodes())
       if (const auto* m = cursiv::ast_cast<ast::SanMove>(n))
         moves.push_back(m->san);
-    check(moves == std::vector<std::string_view>{"--", "--", "Z0", "Z0", "0000",
-                                                 "0000", "@@@@", "@@@@"},
-          "all native null move spellings");
+    CHECK(moves == std::vector<std::string_view>{"--", "--", "Z0", "Z0", "0000",
+                                                 "0000", "@@@@", "@@@@"});
   }
   {
     const std::string huge(100, '9');
@@ -120,12 +107,12 @@ inline bool run() {
     for (const auto* n : r.nodes())
       if (const auto* m = cursiv::ast_cast<ast::Nag>(n))
         nags.push_back(m->number);
-    check(nags.size() == 8, "all NAGs preserved");
-    if (nags.size() == 8)
-      check(nags[0] == "1" && nags[1] == "2" && nags[2] == "3" &&
-                nags[3] == "4" && nags[4] == "5" && nags[5] == "6" &&
-                nags[6] == "0005" && nags[7] == huge,
-            "symbolic and unbounded numeric NAG values");
+    CHECK(nags.size() == 8);
+    if (nags.size() == 8) {
+      CHECK(nags[0] == "1" && nags[1] == "2" && nags[2] == "3" &&
+            nags[3] == "4" && nags[4] == "5" && nags[5] == "6" &&
+            nags[6] == "0005" && nags[7] == huge);
+    }
     const std::string number(100, '8');
     const std::string numbered = number + ".e4 *";
     const auto big = parse(numbered);
@@ -134,8 +121,7 @@ inline bool run() {
         db && db->games.size() == 1 && !db->games[0]->elements.empty()
             ? cursiv::ast_cast<ast::MoveNumber>(db->games[0]->elements[0])
             : nullptr;
-    check(m && m->number == number && m->dots == ".",
-          "move number lexeme has no integer limit");
+    CHECK(m && m->number == number && m->dots == ".");
   }
   {
     const auto r = parse(R"pgn([Event ""]
@@ -145,21 +131,18 @@ inline bool run() {
     const auto* db = r.valueAs<ast::Database>();
     if (db && db->games.size() == 1) {
       const auto* g = db->games[0];
-      check(g->tags.size() == 2 && g->tags[0]->value.empty() &&
-                g->tags[1]->value == R"pgn(A \"Q\" \\ path \q)pgn",
-            "native tag values retain their raw escapes");
-      check(g->terminated && g->result == ast::Result::unknown,
-            "explicit star differs from omitted result");
+      CHECK(g->tags.size() == 2 && g->tags[0]->value.empty() &&
+            g->tags[1]->value == R"pgn(A \"Q\" \\ path \q)pgn");
+      CHECK(g->terminated && g->result == ast::Result::unknown);
     } else
-      check(false, "tagged game");
+      CHECK(!"tagged game");
   }
   {
     const auto r = parse("[Event \"One\"]\n[Event \"Two\"]\n\n*");
     const auto* db = r.valueAs<ast::Database>();
-    check(db && db->games.size() == 1 && db->games[0]->tags.size() == 2 &&
-              db->games[0]->tags[0]->value == "One" &&
-              db->games[0]->tags[1]->value == "Two",
-          "duplicate header values remain in the source AST");
+    CHECK(db && db->games.size() == 1 && db->games[0]->tags.size() == 2 &&
+          db->games[0]->tags[0]->value == "One" &&
+          db->games[0]->tags[1]->value == "Two");
   }
   {
     const auto r = parse(
@@ -175,14 +158,12 @@ inline bool run() {
       }
       if (const auto* v = cursiv::ast_cast<ast::Variation>(n)) {
         ++variations;
-        check(v->closed, "closed nested variation");
+        CHECK(v->closed);
       }
     }
-    check(comments == 5 && variations == 2 && start && multiline,
-          "comments and nested variations retain values and order");
-    check(pgn::comment_value("{  double  }") == " double " &&
-              pgn::comment_value("{ tail ") == "tail ",
-          "comment trimming follows native reader");
+    CHECK(comments == 5 && variations == 2 && start && multiline);
+    CHECK(pgn::comment_value("{  double  }") == " double " &&
+          pgn::comment_value("{ tail ") == "tail ");
   }
   {
     const std::string source =
@@ -203,8 +184,7 @@ inline bool run() {
       if (const auto* p = cursiv::ast_cast<ast::UnexpectedClose>(n))
         language.language.validator->checkUnexpectedClose(*p, accept);
     }
-    check(errors == 6,
-          "structural and conflicting-result errors validate at runtime");
+    CHECK(errors == 6);
   }
   // PGN1994 requires equality even when exactly one marker is '*'. The
   // forgiving python-chess reader does not itself diagnose all conflicts.
@@ -219,20 +199,17 @@ inline bool run() {
     for (const auto* node : doc.parseResult.nodes())
       if (const auto* game = cursiv::ast_cast<ast::Game>(node))
         language.language.validator->checkGame(*game, accept);
-    check(errors == 1,
-          "star versus decisive Result mismatch reports a diagnostic");
+    CHECK(errors == 1);
   }
   {
     const auto r = parse("% initial\n\n% escaped\n1.e4\n% ignored e5\ne5 *");
     unsigned moves = 0;
     for (const auto* node : r.nodes())
       moves += cursiv::ast_cast<ast::SanMove>(node) != nullptr;
-    check(moves == 2, "physical percent escape lines preserve following moves");
+    CHECK(moves == 2);
     const auto bad = language.language.parser->parse("1.e4 % garbage e5 *",
                                                      cursiv::kNoCancel);
-    check(!bad.accepted || bad.cst().recovered() || !bad.diagnostics.empty(),
-          "inline percent cannot silently discard the remaining movetext");
+    CHECK(!bad.accepted || bad.cst().recovered() || !bad.diagnostics.empty());
   }
-  return ok;
 }
 }  // namespace code_audit

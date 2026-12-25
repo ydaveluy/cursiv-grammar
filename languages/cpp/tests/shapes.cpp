@@ -1,3 +1,5 @@
+
+#include "cursiv/Check.hpp"
 // Exercises constructs no upstream example does: a namespace, a class
 // with a virtual base and access specifiers, a template class and function,
 // an enum class, using-declarations and a try/catch.
@@ -53,8 +55,18 @@ double totalArea(const Shape& a, const Shape& b) {
 
 }  // namespace shapes
 
-int main() {
+namespace {
+
+void the_sample_parses() {
   shapes::Circle c(2.0);
   shapes::Box<int> box(42);
   return static_cast<int>(shapes::maxOf(1, 2) + box.get());
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_sample_parses();
+  return cursiv::test::report("cpp_shapes");
 }

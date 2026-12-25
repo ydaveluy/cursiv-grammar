@@ -1,0 +1,119 @@
+Module(
+  Unparameterized("math/statistics"),
+  [ Imports([Import("lib/strings"), Import("lib/io")]),
+    Constants([
+      ConstDecl("epsilon", TyName("real"), Real("1.0e-9")),
+      ConstDecl("limit", TyName("int"), Int("10000")),
+      ConstDecl("banner", TyName("string"), String("statistics \"demo\""))
+    ]),
+    TypeDecls([
+      TypeDecl("point", TyRecord([Field("x", TyName("real")), Field("y", TyName("real"))])),
+      TypeDecl("samples", TyArray(TyName("real"))):<sort>,
+      TypeDecl("predicate", TyFun([TyName("int")], TyName("bool")))
+    ])
+  ],
+  [
+    FunDecl(
+      "gcd",
+      [ Param("a", TyName("int")),
+        Param("b", TyName("int")) ],
+      TyName("int"),
+      Block([
+        While(Neq(Var("b"), Int("0")),
+          Block([
+            VarDecl("t", TyName("int"), Var("b")),
+            Assign("b", Mod(Var("a"), Var("b"))),
+            Assign("a", Var("t"))
+          ])),
+        Return(Var("a"))
+      ])
+    ){Position(3, 1), Exported},
+    FunDecl(
+      "power",
+      [ Param("base", TyName("real")),
+        Param("exponent", TyName("int")) ],
+      TyName("real"),
+      Block([
+        VarDecl("result", TyName("real"), Real("1.0")),
+        VarDecl("n", TyName("int"), Var("exponent")),
+        If(Lt(Var("n"), Int("0")),
+          Return(Div(Int("1"), Call("power", [Var("base"), Neg(Var("n"))]))),
+          Skip),
+        While(Gt(Var("n"), Int("0")),
+          Block([
+            If(Eq(Mod(Var("n"), Int("2")), Int("1")),
+              Assign("result", Mul(Var("result"), Var("base"))),
+              Skip),
+            Assign("base", Mul(Var("base"), Var("base"))),
+            Assign("n", Div(Var("n"), Int("2")))
+          ])),
+        Return(Var("result"))
+      ])
+    ){Position(14, 1), Exported},
+    FunDecl(
+      "isPrime",
+      [ Param("n", TyName("int")) ],
+      TyName("bool"),
+      Block([
+        If(Lt(Var("n"), Int("2")), Return(False), Skip),
+        VarDecl("d", TyName("int"), Int("2")),
+        While(Leq(Mul(Var("d"), Var("d")), Var("n")),
+          Block([
+            If(Eq(Mod(Var("n"), Var("d")), Int("0")), Return(False), Skip),
+            Assign("d", Add(Var("d"), Int("1")))
+          ])),
+        Return(True)
+      ])
+    ){Position(33, 1), Exported},
+    FunDecl(
+      "mean",
+      [ Param("values", TyArray(TyName("real"))) ],
+      TyName("real"),
+      Block([
+        VarDecl("total", TyName("real"), Real("0.0")),
+        For("k", Int("0"), Sub(Call("length", [Var("values")]), Int("1")),
+          Assign("total", Add(Var("total"), Index(Var("values"), Var("k"))))),
+        Return(Div(Var("total"), Call("length", [Var("values")])))
+      ])
+    ){Position(46, 1), Exported},
+    FunDecl(
+      "variance",
+      [ Param("values", TyArray(TyName("real"))) ],
+      TyName("real"),
+      Block([
+        VarDecl("m", TyName("real"), Call("mean", [Var("values")])),
+        VarDecl("acc", TyName("real"), Real("0.0e0")),
+        ForEach("x", Var("values"),
+          Assign("acc", Add(Var("acc"), Call("power", [Sub(Var("x"), Var("m")), Int("2")])))),
+        Return(Div(Var("acc"), Call("length", [Var("values")])))
+      ])
+    ){Position(55, 1), Exported},
+    FunDecl(
+      "report",
+      [ Param("title", TyName("string")),
+        Param("values", TyArray(TyName("real"))) ],
+      TyName("void"),
+      Block([
+        ExpStm(Call("print", [Var("title")])),
+        ExpStm(Call("print", [Concat(String("count: "), Call("toString", [Call("length", [Var("values")])]))])),
+        ExpStm(Call("print", [Concat(String("mean: \t"), Call("toString", [Call("mean", [Var("values")])]))])),
+        ExpStm(Call("print", [Call("toString", [Call("variance", [Var("values")])])]))
+      ])
+    ){Position(66, 1), Exported},
+    FunDecl(
+      "main",
+      [  ],
+      TyName("int"),
+      Block([
+        VarDecl("samples", TyArray(TyName("real")),
+          ArrayLit([Real("2.5"), Real("3.75"), Real("-0.5"), Real("1.2e3"), Real("7"), Real(".25")])),
+        ExpStm(Call("report", [String("Samples"), Var("samples")])),
+        For("n", Int("1"), Int("100"),
+          If(And(Call("isPrime", [Var("n")]), Gt(Call("gcd", [Var("n"), Int("360")]), Int("0"))),
+            ExpStm(Call("print", [Call("toString", [Var("n")])])),
+            Skip)),
+        Return(Int("0"))
+      ])
+    ){Position(78, 1), Exported}
+  ]
+){"math/statistics.imp", Version(1, 4), Checked?}

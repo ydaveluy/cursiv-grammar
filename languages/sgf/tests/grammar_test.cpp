@@ -3,28 +3,18 @@
 // The smoke test of the language: build the container the way a workspace
 // does, read every sample, and check the tree.
 
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include "sgf/CoreServices.hpp"
 #include "sgf/ast.hpp"
 
 namespace {
 
-int fail(const char* file, const char* what) {
-  std::fprintf(stderr, "sgf: %s: %s\n", file, what);
-  return 1;
-}
-
-}  // namespace
-
-int main() {
-  if (!audit_regressions::run() || !code_audit::run()) return 1;
+void the_examples_parse() {
   static constexpr const char* kFiles[] = {
       CURSIV_EXAMPLE_DIR "/8718-KuroNeko-creedfoxx-chensicha.sgf",
       CURSIV_TEST_DIR "/properties.sgf",
@@ -36,32 +26,26 @@ int main() {
                              sgf::install_core_module>();
 
   for (const char* path : kFiles) {
-    std::ifstream file(path);
-    if (!file) return fail(path, "the sample document is not readable");
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+    const std::string text = cursiv::test::readFile(path);
+    CHECK(!text.empty());
 
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    // `recovered()` is set when the parser had to repair the input to keep
-    // going: a clean document leaves it false.
-    if (result.cst().recovered())
-      return fail(path, "the sample does not parse");
-    // A value converter that refuses leaves the root type right and
-    // `recovered()` false, so it only shows up in the diagnostics list.
-    if (!result.diagnostics.empty())
-      return fail(path, "the sample carries diagnostics");
+        cursiv::test::expectCleanParse(*language.language.parser, text, path);
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<sgf::ast::Collection>)
-      return fail(path, "the parse built no collection");
+    const auto* const root = result.valueAs<sgf::ast::Collection>();
+    REQUIRE(root != nullptr);
 
-    const auto& collection = *static_cast<const sgf::ast::Collection*>(root);
-    if (collection.trees.empty())
-      return fail(path, "the collection holds no game tree");
+    const auto& collection = *root;
+    CHECK(!collection.trees.empty());
   }
+}
 
-  std::puts("sgf: the samples parse");
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  audit_regressions::run();
+  code_audit::run();
+  the_examples_parse();
+  return cursiv::test::report("sgf_grammar_test");
 }

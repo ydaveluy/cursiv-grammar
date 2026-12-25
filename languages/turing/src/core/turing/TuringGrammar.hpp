@@ -306,19 +306,35 @@ struct Turing : cursiv::GrammarSpec {
                  kw<"end"> + assign<&ast::SubprogramDecl::endName>(ref<ID>))> {
   };
 
+  // `array low .. * of T`: the init list that must follow sets the upper
+  // bound. Only one dimension may be declared this way.
+  struct OpenRangeType : rule<create<ast::OpenRangeType>(
+                             assign<&ast::OpenRangeType::low>(ref<Expression>) +
+                             lit<".."> + lit<"*">)> {};
+  struct CountedArrayType
+      : rule<create<ast::ArrayType>(
+            kw<"array"> + append<&ast::ArrayType::indices>(ref<OpenRangeType>) +
+            kw<"of"> + assign<&ast::ArrayType::element>(ref<TypeSpec>))> {};
+
   struct ConstDecl
       : rule<create<ast::ConstDecl>(
             kw<"const"> + assign<&ast::ConstDecl::name>(ref<ID>) +
-            option(lit<":"> +
-                   assign<&ast::ConstDecl::typeSpec>(ref<TypeSpec>)) +
-            lit<":="> + assign<&ast::ConstDecl::value>(InitValue))> {};
+            ((option(lit<":"> +
+                     assign<&ast::ConstDecl::typeSpec>(ref<TypeSpec>)) +
+              lit<":="> + assign<&ast::ConstDecl::value>(InitValue)) |
+             (lit<":"> +
+              assign<&ast::ConstDecl::typeSpec>(ref<CountedArrayType>) +
+              lit<":="> + assign<&ast::ConstDecl::value>(ref<InitList>))))> {};
 
   struct VarDecl
       : rule<create<ast::VarDecl>(
             kw<"var"> + some(append<&ast::VarDecl::names>(ref<ID>), lit<",">) +
             ((lit<":="> + assign<&ast::VarDecl::value>(InitValue)) |
-             (lit<":"> + assign<&ast::VarDecl::typeSpec>(ref<TypeSpec>) +
-              option(lit<":="> + assign<&ast::VarDecl::value>(InitValue)))))> {
+             (lit<":"> +
+              ((assign<&ast::VarDecl::typeSpec>(ref<TypeSpec>) +
+                option(lit<":="> + assign<&ast::VarDecl::value>(InitValue))) |
+               (assign<&ast::VarDecl::typeSpec>(ref<CountedArrayType>) +
+                lit<":="> + assign<&ast::VarDecl::value>(ref<InitList>))))))> {
   };
 
   struct TypeDecl
@@ -328,9 +344,19 @@ struct Turing : cursiv::GrammarSpec {
 
   struct Decl : rule<ref<ConstDecl> | ref<VarDecl> | ref<TypeDecl>> {};
 
+  // The binary operators that combine with `=`, as in `i += 1`.
+  static constexpr auto compoundOp =
+      as<ast::BinOp::exponent>(lit<"**">) | as<ast::BinOp::multiply>(lit<"*">) |
+      as<ast::BinOp::divide>(lit<"/">) | as<ast::BinOp::intDivide>(kw<"div">) |
+      as<ast::BinOp::modulo>(kw<"mod">) | as<ast::BinOp::add>(lit<"+">) |
+      as<ast::BinOp::subtract>(lit<"-">) |
+      as<ast::BinOp::logicalAnd>(kw<"and">) |
+      as<ast::BinOp::logicalOr>(kw<"or">) | as<ast::BinOp::implies>(lit<"->">);
   struct AssignStmt
       : rule<create<ast::AssignStmt>(
-            assign<&ast::AssignStmt::target>(ref<Reference>) + lit<":="> +
+            assign<&ast::AssignStmt::target>(ref<Reference>) +
+            (lit<":="> | (assign<&ast::AssignStmt::op>(compoundOp) +
+                          flag<&ast::AssignStmt::compound>(lit<"=">))) +
             assign<&ast::AssignStmt::value>(ref<Expression>))> {};
   struct CallStmt : rule<assign<&ast::CallStmt::call>(ref<Reference>)> {};
   struct AssertStmt
@@ -410,13 +436,15 @@ struct Turing : cursiv::GrammarSpec {
             option(flag<&ast::PutStmt::noNewline>(lit<"..">)))> {};
 
   struct GetItem
-      : rule<
-            create<ast::GetItem>(flag<&ast::GetItem::skipToEnd>(kw<"skip">) +
-                                 assign<&ast::GetItem::target>(ref<Reference>) +
-                                 lit<":"> + lit<"*">) |
-            create<ast::GetItem>(assign<&ast::GetItem::target>(ref<Reference>) +
-                                 option(lit<":"> + assign<&ast::GetItem::width>(
-                                                       ref<Expression>)))> {};
+      : rule<create<ast::GetItem>(
+                 flag<&ast::GetItem::skipToEnd>(kw<"skip">) +
+                 assign<&ast::GetItem::target>(ref<Reference>) + lit<":"> +
+                 lit<"*">) |
+             create<ast::GetItem>(
+                 assign<&ast::GetItem::target>(ref<Reference>) +
+                 option(lit<":"> +
+                        (flag<&ast::GetItem::wholeLine>(lit<"*">) |
+                         assign<&ast::GetItem::width>(ref<Expression>))))> {};
 
   struct GetStmt
       : rule<create<ast::GetStmt>(

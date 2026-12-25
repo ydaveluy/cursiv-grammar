@@ -96,6 +96,9 @@ struct Gvpr : cursiv::GrammarSpec {
   struct CommaExpr;
   struct Statement;
   struct BodyStatement;
+  // A simple statement ends with `;`, which may be left out before the closing
+  // bracket of its block or action.
+  static constexpr auto End = implied(lit<";">, &(lit<"}"> | lit<"]">));
   template <auto Member>
   static constexpr auto Statements =
       many(lit<";">) + many(append<Member>(ref<Statement>) + many(lit<";">));
@@ -191,11 +194,18 @@ struct Gvpr : cursiv::GrammarSpec {
       as<ast::AssignOp::bor>(lit<"|=">) | as<ast::AssignOp::lsh>(lit<"<<=">) |
       as<ast::AssignOp::rsh>(lit<">>=">);
 
+  // Every operator that may follow an operand in an expression.
+  struct InfixOperator
+      : terminal<lit<"*"> | lit<"/"> | lit<"%"> | lit<"+"> | lit<"-"> |
+                 kw<"in"> | lit<"<<"> | lit<">>"> | lit<"<="> | lit<">="> |
+                 lit<"<"> | lit<">"> | lit<"=="> | lit<"!="> | lit<"&"> |
+                 lit<"^"> | lit<"|"> | lit<"&&"> | lit<"||"> | lit<"?">> {};
+  // The value takes every operator after it: `a = b + 1` is one assignment.
   struct Assign
       : rule<create<ast::Assign>(assign<&ast::Assign::target>(ref<Var>) +
                                  assign<&ast::Assign::op>(AssignOperator) +
-                                 assign<&ast::Assign::value>(ref<CondExpr>))> {
-  };
+                                 assign<&ast::Assign::value>(ref<CondExpr>) +
+                                 !ref<InfixOperator>)> {};
 
   struct Primary : rule<(lit<"("> + ref<CommaExpr> + lit<")">)  //
                         | ref<Cast>                             //
@@ -270,7 +280,8 @@ struct Gvpr : cursiv::GrammarSpec {
       : rule<create<ast::VarDecl>(
             option(flag<&ast::VarDecl::isStatic>(kw<"static">)) +
             assign<&ast::VarDecl::type>(ref<TypeRef>) +
-            some(append<&ast::VarDecl::items>(ref<DclItem>), lit<",">))> {};
+            some(append<&ast::VarDecl::items>(ref<DclItem>), lit<",">) + End)> {
+  };
 
   struct FuncDecl
       : rule<create<ast::FuncDecl>(
@@ -287,13 +298,13 @@ struct Gvpr : cursiv::GrammarSpec {
       : rule<create<ast::Block>(lit<"{"> + Statements<&ast::Block::statements> +
                                 lit<"}">)> {};
 
-  struct ExprStmt : rule<assign<&ast::ExprStmt::expr>(ref<CommaExpr>)> {};
+  struct ExprStmt : rule<assign<&ast::ExprStmt::expr>(ref<CommaExpr>) + End> {};
 
   struct If : rule<create<ast::If>(
                   kw<"if"> + lit<"("> + assign<&ast::If::cond>(ref<CommaExpr>) +
                   lit<")"> + assign<&ast::If::then_>(ref<BodyStatement>) +
-                  option(option(lit<";">) + kw<"else"> +
-                         assign<&ast::If::else_>(ref<BodyStatement>)))> {};
+                  option(commit(kw<"else">, assign<&ast::If::else_>(
+                                                ref<BodyStatement>))))> {};
 
   struct ForC
       : rule<create<ast::ForC>(
@@ -332,8 +343,8 @@ struct Gvpr : cursiv::GrammarSpec {
   struct SwitchItem
       : rule<create<ast::SwitchItem>(
             some(append<&ast::SwitchItem::cases>(ref<Case>)) +
-            some(append<&ast::SwitchItem::statements>(ref<BodyStatement>) +
-                 many(lit<";">)))> {};
+            append<&ast::SwitchItem::statements>(ref<BodyStatement>) +
+            Statements<&ast::SwitchItem::statements>)> {};
 
   struct SwitchLastItem : rule<create<ast::SwitchItem>(some(
                               append<&ast::SwitchItem::cases>(ref<Case>)))> {};
@@ -348,15 +359,16 @@ struct Gvpr : cursiv::GrammarSpec {
 
   struct Break
       : rule<create<ast::Break>(
-            kw<"break"> + option(assign<&ast::Break::value>(ref<CommaExpr>)))> {
-  };
+            kw<"break"> + option(assign<&ast::Break::value>(ref<CommaExpr>)) +
+            End)> {};
   struct Continue
       : rule<create<ast::Continue>(
             kw<"continue"> +
-            option(assign<&ast::Continue::value>(ref<CommaExpr>)))> {};
-  struct Return : rule<create<ast::Return>(
-                      kw<"return"> +
-                      option(assign<&ast::Return::value>(ref<CommaExpr>)))> {};
+            option(assign<&ast::Continue::value>(ref<CommaExpr>)) + End)> {};
+  struct Return
+      : rule<create<ast::Return>(
+            kw<"return"> + option(assign<&ast::Return::value>(ref<CommaExpr>)) +
+            End)> {};
 
   struct Statement : rule<ref<Block>       //
                           | ref<VarDecl>   //

@@ -1,13 +1,9 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 # The grammar itself: every sample of example/ parses as expected, plus
 # this port's own document exercising constructs the corpus does not reach.
 add_executable(idl_grammar_test grammar_test.cpp)
-target_link_libraries(idl_grammar_test PRIVATE idlCore)
+target_link_libraries(idl_grammar_test PRIVATE idlCore cursiv::test)
 target_compile_definitions(idl_grammar_test PRIVATE
+    CURSIV_EXAMPLE_DIR="${PROJECT_SOURCE_DIR}/example"
     CURSIV_HELLOWORLD_SAMPLE="${PROJECT_SOURCE_DIR}/example/helloworld.idl"
     CURSIV_TESTIDLV4_SAMPLE="${PROJECT_SOURCE_DIR}/example/TestIDLv4.idl"
     CURSIV_FULL_SAMPLE="${CMAKE_CURRENT_SOURCE_DIR}/full.idl")

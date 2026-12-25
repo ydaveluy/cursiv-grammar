@@ -42,6 +42,10 @@ struct Property : cursiv::Extends<cursiv::AstNode> {
   string_view regexFlags;
   optional<float64> rangeMin;
   optional<float64> rangeMax;
+  optional<std::int64_t> lengthMin;
+  optional<std::int64_t> lengthMax;
+  optional<std::int64_t> sizeMin;
+  optional<std::int64_t> sizeMax;
 };
 
 struct EnumConstant : cursiv::Extends<cursiv::AstNode> {
@@ -59,12 +63,39 @@ struct EnumDeclaration : cursiv::Extends<Declaration> {
   vector<EnumConstant*> constants;
 };
 
+// `scalar Name extends String`: a primitive type with its default and bounds.
+struct ScalarDeclaration : cursiv::Extends<Declaration> {
+  vector<Decorator*> decorators;
+  string_view typeName;
+  Val defaultValue;
+  string_view regex;
+  string_view regexFlags;
+  optional<float64> rangeMin;
+  optional<float64> rangeMax;
+  optional<std::int64_t> lengthMin;
+  optional<std::int64_t> lengthMax;
+};
+
+// The key or the value of a map.
+struct MapEntry : cursiv::Extends<cursiv::AstNode> {
+  vector<Decorator*> decorators;
+  string_view typeName;
+  boolean isReference;
+};
+
+struct MapDeclaration : cursiv::Extends<Declaration> {
+  vector<Decorator*> decorators;
+  MapEntry* key;
+  MapEntry* value;
+};
+
 // The five class kinds share decorators, abstractness, heritage and fields.
 // Concepts leave identifiedBy empty; the grammar controls each kind.
 struct ClassDeclaration : cursiv::Extends<Declaration> {
   vector<Decorator*> decorators;
   boolean isAbstract;
   string_view extends;
+  boolean isIdentified;
   string_view identifiedBy;
   vector<Property*> properties;
 };
@@ -75,13 +106,22 @@ struct ParticipantDeclaration : cursiv::Extends<ClassDeclaration> {};
 struct TransactionDeclaration : cursiv::Extends<ClassDeclaration> {};
 struct EventDeclaration : cursiv::Extends<ClassDeclaration> {};
 
+// One type of `import namespace.{Type as Alias}`.
+struct ImportedType : cursiv::Extends<cursiv::AstNode> {
+  string_view name;
+  optional<string_view> alias;
+};
+
 struct Import : cursiv::Extends<cursiv::AstNode> {
   string_view path;
   boolean wildcard;
+  vector<ImportedType*> types;
   optional<string_view> uri;
 };
 
 struct Model : cursiv::Extends<cursiv::AstNode> {
+  optional<string> concertoVersion;
+  vector<Decorator*> decorators;
   string_view namespaceName;
   vector<Import*> imports;
   vector<Declaration*> declarations;

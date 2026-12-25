@@ -1,8 +1,8 @@
 #pragma once
-#include <cstdio>
 #include <span>
 #include <string>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/workspace/Document.hpp"
 #include "cursiv/workspace/DocumentBuilder.hpp"
@@ -10,7 +10,7 @@
 #include "cursiv/workspace/Documents.hpp"
 #include "squirrel/CoreServices.hpp"
 
-inline bool squirrel_native_validation() {
+inline void squirrel_native_validation() {
   const auto language =
       cursiv::createLanguage<squirrel::SquirrelCoreServices,
                              squirrel::SquirrelSharedCoreServices,
@@ -32,12 +32,7 @@ inline bool squirrel_native_validation() {
       found |= diagnostic.code &&
                (*diagnostic.code == "squirrel.parameter-default" ||
                 *diagnostic.code == "squirrel.parameter-varargs");
-    if (!found) {
-      std::fprintf(stderr,
-                   "squirrel: missing native parameter diagnostic: %s\n",
-                   source);
-      return false;
-    }
+    CHECK(found);
   }
   struct Case {
     const char* source;
@@ -62,21 +57,13 @@ inline bool squirrel_native_validation() {
     cursiv::Document* one = document.get();
     language.shared->documentBuilder->build(
         std::span<cursiv::Document* const>(&one, 1), cursiv::kNoCancel);
-    if (!document->parseResult.accepted ||
-        document->parseResult.cst().recovered() ||
-        !document->parseResult.diagnostics.empty()) {
-      std::fprintf(stderr,
-                   "squirrel: semantic error should retain its AST: %s\n",
-                   c.source);
-      return false;
-    }
+    REQUIRE(document->parseResult.accepted);
+    REQUIRE(!document->parseResult.cst().recovered());
+    CHECK(document->parseResult.diagnostics.empty());
     bool found = false;
     for (const auto& d : document->diagnostics)
       found |= d.code && *d.code == c.code;
-    if (!found) {
-      std::fprintf(stderr, "squirrel: missing %s: %s\n", c.code, c.source);
-      return false;
-    }
+    CHECK(found);
   }
   for (const char* source :
        {"local constructor=1;", "function f(constructor){return this;}",
@@ -90,14 +77,8 @@ inline bool squirrel_native_validation() {
     cursiv::Document* one = document.get();
     language.shared->documentBuilder->build(
         std::span<cursiv::Document* const>(&one, 1), cursiv::kNoCancel);
-    if (!document->parseResult.accepted ||
-        document->parseResult.cst().recovered() ||
-        !document->diagnostics.empty()) {
-      std::fprintf(stderr,
-                   "squirrel: native-valid local control diagnosed: %s\n",
-                   source);
-      return false;
-    }
+    REQUIRE(document->parseResult.accepted);
+    REQUIRE(!document->parseResult.cst().recovered());
+    CHECK(document->diagnostics.empty());
   }
-  return true;
 }

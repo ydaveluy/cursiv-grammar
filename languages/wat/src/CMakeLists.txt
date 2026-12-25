@@ -4,8 +4,7 @@
 cursiv_generate_language(ID wat
     GRAMMAR    wat/WatGrammar.hpp
     NAMESPACE  wat::Wat
-    EXTENSIONS .wat
-    OUT        wat/generated)
+    EXTENSIONS .wat)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

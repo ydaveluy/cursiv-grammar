@@ -1,31 +1,21 @@
 #pragma once
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "peoplecode/ast.hpp"
 
 namespace peoplecode_followup {
 inline void run(const cursiv::Parser& parser) {
   namespace ast = peoplecode::ast;
-  const auto result = parser.parse(
+  const auto result = cursiv::test::expectCleanParse(
+      parser,
       "iF &a != &b tHeN &x = 'don''t'; eLsE &x = \"say \"\"yes\"\"\"; eNd-If;\n"
       "&n = 2 ** 3 ** 2 + .01;\n"
       "fOr &i = 00 To 3 StEp 1; &x = &i; EnD-FoR;\n"
       "EvAlUaTe &x WhEn <= 2; &x = 0; WhEn Not>= 5; &x = 1; EnD-EvAlUaTe;\n"
-      "Local array of string &a; Local array of array of string &b;\n",
-      cursiv::kNoCancel);
-  if (!result.accepted || result.cst().recovered() ||
-      !result.diagnostics.empty()) {
-    const auto source = result.cst().text();
-    std::fprintf(stderr, "peoplecode follow-up: %.*s\n", int(source.size()),
-                 source.data());
-    for (const auto& d : result.diagnostics)
-      std::fprintf(stderr, "kind=%u begin=%zu end=%zu element=%u\n",
-                   unsigned(d.kind), std::size_t(d.begin), std::size_t(d.end),
-                   unsigned(d.element));
-  }
-  CHECK(result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty());
+      "Local array of string &a; Local array of array of string &b;\n");
+
   const auto* root = result.valueAs<ast::Program>();
-  CHECK(root && root->statements.size() == 6);
-  if (!root || root->statements.size() != 6) return;
+  REQUIRE(root && root->statements.size() == 6);
   const auto* conditional = cursiv::ast_cast<ast::IfStmt>(root->statements[0]);
   const auto* first =
       conditional && conditional->thenBranch.size() == 1

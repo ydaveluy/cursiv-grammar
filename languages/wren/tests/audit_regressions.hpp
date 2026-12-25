@@ -1,7 +1,7 @@
 #pragma once
-#include <cstdio>
 #include <string>
 
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "wren/ast.hpp"
 #include "wren/generated/Wren/Module.hpp"
@@ -10,20 +10,11 @@ template <class T>
 T* as(cursiv::AstNode* p) {
   return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T*>(p) : nullptr;
 }
-inline bool run() {
+inline void run() {
   auto parser = wren::generated::Wren::createParser();
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "audit regression: %s\n", message);
-      ok = false;
-    }
-  };
+
   namespace ast = wren::ast;
-  auto r = parser->parse("System.print(\"value %(foo(\"nested\")) tail\")\n",
-                         cursiv::kNoCancel);
-  check(r.accepted && !r.cst().recovered(),
-        "nested quoted strings inside interpolation");
-  return ok;
+  cursiv::test::expectCleanParse(
+      *parser, "System.print(\"value %(foo(\"nested\")) tail\")\n");
 }
 }  // namespace audit_regressions

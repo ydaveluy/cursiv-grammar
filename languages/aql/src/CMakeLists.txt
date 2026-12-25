@@ -4,8 +4,7 @@
 cursiv_generate_language(ID aql
     GRAMMAR    aql/AqlGrammar.hpp
     NAMESPACE  aql::Aql
-    EXTENSIONS .aql
-    OUT        aql/generated)
+    EXTENSIONS .aql)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

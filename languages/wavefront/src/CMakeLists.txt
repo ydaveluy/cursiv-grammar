@@ -4,8 +4,7 @@
 cursiv_generate_language(ID wavefront
     GRAMMAR    wavefront/WavefrontGrammar.hpp
     NAMESPACE  wavefront::Wavefront
-    EXTENSIONS .obj
-    OUT        wavefront/generated)
+    EXTENSIONS .obj)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

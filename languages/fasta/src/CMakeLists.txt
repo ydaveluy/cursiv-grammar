@@ -4,8 +4,7 @@
 cursiv_generate_language(ID fasta
     GRAMMAR    fasta/FastaGrammar.hpp
     NAMESPACE  fasta::Fasta
-    EXTENSIONS .fasta
-    OUT        fasta/generated)
+    EXTENSIONS .fasta)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

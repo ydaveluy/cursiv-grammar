@@ -48,11 +48,21 @@ struct D2 : cursiv::GrammarSpec {
             lit<"'"> +
             many(lit<"''"> | (lit<"\\"> + lit<"\n">) | cr<R"(^'\n)">) +
             lit<"'">)> {};
+  static constexpr auto word_char = uc::White_Space | uc::L | uc::Nd | cr<"_">;
+  static constexpr auto block_tag =
+      &word_char + many(~uc::White_Space) + uc::White_Space;
+  // `|md text |` or `||md text ||`: a tag, a white space, then the text.
+  struct BLOCK : terminal<(lit<"|"> + block_tag + many(cr<"^|">) + lit<"|">) |
+                          (lit<"||"> + block_tag +
+                           many(option(lit<"|">) + cr<"^|">) + lit<"||">)> {};
+  // |`md text `|: any symbols after the first `|` also stand before the last.
   struct Quote;
-  struct BLOCK
-      : terminal<through(lit<"|"> + mark<Quote>(many(~(uc::White_Space | uc::L |
-                                                       uc::Nd | cr<"_">))),
-                         same<Quote> + lit<"|">)> {};
+  static constexpr auto block_end = same<Quote> + lit<"|">;
+  struct QUOTED_BLOCK
+      : terminal<lit<"|"> + !(lit<"|"> + word_char) +
+                 mark<Quote>(some(~word_char)) + block_tag +
+                 many(some(word_char) | (!block_end + ~word_char)) +
+                 block_end> {};
   static constexpr auto continuation =
       lit<"\\"> + many(hws) + lit<"\n"> + many(hws);
   struct OP
@@ -75,7 +85,8 @@ struct D2 : cursiv::GrammarSpec {
   struct GroupChunk : rule<assign<&ast::Chunk::raw>(ref<GROUP_TEXT>)> {};
   struct QuotedKeyChunk : rule<assign<&ast::Chunk::raw>(ref<KEY_QUOTED>)> {};
   struct SingleChunk : rule<assign<&ast::Chunk::raw>(ref<SINGLE_QUOTED>)> {};
-  struct BlockChunk : rule<assign<&ast::Chunk::raw>(ref<BLOCK>)> {};
+  struct BlockChunk
+      : rule<assign<&ast::Chunk::raw>(ref<BLOCK> | ref<QUOTED_BLOCK>)> {};
   struct ValueChunk : rule<assign<&ast::Chunk::raw>(ref<VALUE_TEXT>)> {};
   struct FirstValueChunk
       : rule<assign<&ast::Chunk::raw>(ref<FIRST_VALUE_TEXT>)> {};
@@ -107,11 +118,12 @@ struct D2 : cursiv::GrammarSpec {
                                                 ref<FirstValueChunk>) +
                       many(append<&ast::Text::parts>(ref<Substitution> |
                                                      ref<ValueChunk>))> {};
-  struct Quoted : rule<create<ast::QuotedText> + lit<"\""> +
-                       skip(ignore<>, hide<>,
-                            many(append<&ast::Text::parts>(ref<Substitution> |
-                                                           ref<DoubleChunk>)) +
-                                lit<"\"">)> {};
+  // No trivia inside the quotes: white space and `#` are text there.
+  struct Quoted : rule<create<ast::QuotedText> +
+                       tight(lit<"\""> +
+                             many(append<&ast::Text::parts>(ref<Substitution> |
+                                                            ref<DoubleChunk>)) +
+                             lit<"\"">)> {};
   struct Text : rule<ref<Quoted> | ref<Single> | ref<Block> | ref<Plain>> {};
   struct Import
       : rule<lit<"@"> + option(assign<&ast::Import::prefix>(ref<PREFIX>)) +

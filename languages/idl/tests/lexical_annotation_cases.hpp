@@ -1,14 +1,14 @@
 #pragma once
 
-#include <cstdio>
 #include <string_view>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "idl/ast.hpp"
 
 namespace idl_lexical_annotations {
-inline bool run(const auto& services) {
+inline void run(const auto& services) {
   struct Case {
     const char* id;
     std::string_view source;
@@ -48,69 +48,34 @@ inline bool run(const auto& services) {
     const auto r = services.parser->parse(test.source, cursiv::kNoCancel);
     const bool clean =
         r.accepted && !r.cst().recovered() && r.diagnostics.empty();
-    if (clean != test.valid) {
-      std::fprintf(stderr,
-                   "idl lexical/annotation: %s expected=%d accepted=%d "
-                   "recovered=%d diagnostics=%zu source=%.*s\n",
-                   test.id, test.valid, r.accepted, r.cst().recovered(),
-                   r.diagnostics.size(), int(test.source.size()),
-                   test.source.data());
-      return false;
-    }
+    CHECK(clean == test.valid);
     if (!clean) continue;
-    if (!r.value || r.value->parent) {
-      std::fprintf(stderr, "idl lexical/annotation: %s missing detached root\n",
-                   test.id);
-      return false;
-    }
+    REQUIRE(r.value);
+    REQUIRE(!r.value->parent);
     bool owned = true;
     std::unordered_set<const cursiv::AstNode*> seen;
-    const auto describe = [&](const char* role, const cursiv::AstNode& node) {
-      const auto type = services.astReflection->getTypeMetaData(node.type).name;
-      std::fprintf(stderr, "idl lexical/annotation: %s %s type=%.*s cst=%u",
-                   test.id, role, int(type.size()), type.data(),
-                   unsigned(node.cstNodeId));
-      if (node.cstNodeId < r.cst().size()) {
-        const auto& cst = r.cst()[node.cstNodeId];
-        std::fprintf(stderr, " bytes=%u..%u", cst.begin, cst.end);
-      }
-      std::fputc('\n', stderr);
-    };
-    const auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+
+    const auto walk = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         owned = false;
-        describe("duplicate", node);
+
         return;
       }
       services.astReflection->visitProperties(
-          node, [&](std::string_view member, std::uint32_t index,
-                    cursiv::AstNode& child) {
+          node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
             const bool parent = child.parent == &node;
             const bool contained =
                 node.cstNodeId < r.cst().size() &&
                 child.cstNodeId < r.cst().size() &&
                 r.cst().contains(node.cstNodeId, child.cstNodeId);
-            if (!parent || !contained) {
-              std::fprintf(stderr,
-                           "idl lexical/annotation: %s member=%.*s index=%u "
-                           "parent=%d contained=%d\n",
-                           test.id, int(member.size()), member.data(), index,
-                           parent, contained);
-              describe("owner", node);
-              describe("child", child);
-            }
+
             owned &= parent && contained;
             self(self, child);
           });
     };
     walk(walk, *r.value);
-    if (!owned || seen.size() != r.nodes().size()) {
-      std::fprintf(
-          stderr,
-          "idl lexical/annotation: %s ownership=%d seen=%zu arena=%zu\n",
-          test.id, owned, seen.size(), r.nodes().size());
-      return false;
-    }
+    REQUIRE(owned);
+    REQUIRE(seen.size() == r.nodes().size());
     if (std::string_view(test.id).starts_with("annotation-")) {
       const auto* root = r.template valueAs<idl::ast::Specification>();
       const auto* declaration =
@@ -123,38 +88,19 @@ inline bool run(const auto& services) {
               : nullptr;
       const bool absent = std::string_view(test.id) == "annotation-no-args";
       const bool two = std::string_view(test.id) == "annotation-named";
-      if (!annotation || annotation->name != "A" ||
-          annotation->hasArguments == absent ||
-          annotation->arguments.size() != (absent ? 0u
-                                           : two  ? 2u
-                                                  : 1u)) {
-        std::fprintf(
-            stderr,
-            "idl lexical/annotation: %s annotation presence/count AST lost\n",
-            test.id);
-        return false;
-      }
-      if (two && (annotation->arguments[0]->name != "min" ||
-                  annotation->arguments[1]->name != "max" ||
-                  !cursiv::ast_cast<idl::ast::BinaryExpr>(
-                      annotation->arguments[0]->value))) {
-        std::fprintf(stderr,
-                     "idl lexical/annotation: %s named expression AST lost\n",
-                     test.id);
-        return false;
-      }
-      if (std::string_view(test.id) == "annotation-positional" &&
-          (!annotation->arguments[0]->name.empty() ||
-           !cursiv::ast_cast<idl::ast::BinaryExpr>(
-               annotation->arguments[0]->value))) {
-        std::fprintf(
-            stderr,
-            "idl lexical/annotation: %s positional expression AST lost\n",
-            test.id);
-        return false;
-      }
+      REQUIRE(annotation);
+      CHECK(annotation->name == "A");
+      REQUIRE(annotation->hasArguments != absent);
+      REQUIRE(annotation->arguments.size() == (absent ? 0u : two ? 2u : 1u));
+      REQUIRE(!two || (annotation->arguments[0]->name == "min" &&
+                       annotation->arguments[1]->name == "max" &&
+                       cursiv::ast_cast<idl::ast::BinaryExpr>(
+                           annotation->arguments[0]->value)));
+      REQUIRE(std::string_view(test.id) != "annotation-positional" ||
+              (annotation->arguments[0]->name.empty() &&
+               cursiv::ast_cast<idl::ast::BinaryExpr>(
+                   annotation->arguments[0]->value)));
     }
   }
-  return true;
 }
 }  // namespace idl_lexical_annotations

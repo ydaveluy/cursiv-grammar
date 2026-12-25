@@ -173,12 +173,13 @@ struct Rego : cursiv::GrammarSpec {
       flag<&ast::RuleBody::hasIf>(kw<"if">) +
       (bracedBody | assign<&ast::RuleBody::body>(create<ast::Query>(
                         append<&ast::Query::literals>(ref<QueryItem>))));
+  // A `{` on the line where an `else` ends is its body.
   struct RuleBody
       : rule<ifBody | bracedBody |
              (flag<&ast::RuleBody::isElse>(kw<"else">) +
               option(assign<&ast::RuleBody::op>(ref<EQOPER>) +
                      assign<&ast::RuleBody::elseValue>(ref<Expression>)) +
-              option(ifBody | bracedBody))> {};
+              (ifBody | bracedBody | gap::line | !lit<"{">))> {};
   static constexpr auto headArguments = flag<&ast::Rule::hasParams>(
       lit<"("> +
       option(append<&ast::Rule::params>(ref<Expression>) +

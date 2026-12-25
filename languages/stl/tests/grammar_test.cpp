@@ -2,12 +2,12 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <unordered_set>
 
 #include "audit_regressions.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
@@ -25,132 +25,118 @@ std::string bits(double value) {
       static_cast<unsigned long long>(std::bit_cast<std::uint64_t>(value)));
   return text;
 }
-std::string read(const std::filesystem::path& file) {
-  std::ifstream in(file, std::ios::binary);
-  return std::string((std::istreambuf_iterator<char>(in)), {});
-}
-int main() {
-  if (!audit_regressions::run()) return 1;
+
+namespace {
+
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<stl::StlCoreServices, stl::StlSharedCoreServices,
                              stl::install_core_module>();
   auto factory = stl::generated::Stl::createParser();
-  bool ok = true;
-  const auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "stl: %s\n", message);
-      ok = false;
-    }
-  };
+
   for (const auto& c : stl_native::cases) {
     if (c.binary) continue;
-    const auto source =
-        read(std::filesystem::path(CURSIV_TEST_DIR) / "native" / c.file);
+    const auto source = cursiv::test::readFile(
+        (std::filesystem::path(CURSIV_TEST_DIR) / "native" / c.file).string());
     const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto other = factory->parse(source, cursiv::kNoCancel);
-    check(result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty(),
-          c.file);
+
     const auto* doc = result.valueAs<ast::Document>();
     const auto* second = other.valueAs<ast::Document>();
-    check(doc && second, c.file);
+    CHECK(doc && second);
     if (!doc || !second) continue;
-    check(doc->binary == c.binary && doc->binary == second->binary &&
-              doc->solids.size() == second->solids.size(),
-          c.file);
-    check(!result.references && !other.references,
-          "STL allocated a reference table");
-    check(result.cst().text() == source, c.file);
+    CHECK(doc->binary == c.binary && doc->binary == second->binary &&
+          doc->solids.size() == second->solids.size());
+    CHECK(!result.references && !other.references);
+    CHECK(result.cst().text() == source);
     const auto rootText = result.cst().text(doc->cstNodeId);
-    check(
-        source.starts_with(rootText) &&
-            std::string_view(source)
-                    .substr(rootText.size())
-                    .find_first_not_of(" \t\r\n\v\f") == std::string_view::npos,
-        "root span and trailing trivia");
+    CHECK(source.starts_with(rootText) &&
+          std::string_view(source)
+                  .substr(rootText.size())
+                  .find_first_not_of(" \t\r\n\v\f") == std::string_view::npos);
     std::unordered_set<const cursiv::AstNode*> seen;
-    const auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    const auto walk = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
-        check(false, c.file);
+        CHECK(false);
         return;
       }
       language.language.astReflection->visitProperties(
           node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-            check(child.parent == &node &&
-                      result.cst().contains(node.cstNodeId, child.cstNodeId),
-                  c.file);
+            CHECK(child.parent == &node &&
+                  result.cst().contains(node.cstNodeId, child.cstNodeId));
             self(self, child);
           });
     };
     walk(walk, *doc);
-    check(seen.size() == result.nodes().size(), c.file);
+    CHECK(seen.size() == result.nodes().size());
     const auto validation =
         cursiv::test::validationHelper(language.language, source);
     if (*c.code) {
       bool found = false;
       for (const auto& d : validation.diagnostics)
         found |= d.code && d.code->isString() && d.code->string() == c.code;
-      check(found, c.file);
+      CHECK(found);
     } else {
-      check(validation.diagnostics.empty(), c.file);
+      CHECK(validation.diagnostics.empty());
       std::size_t index = 0;
-      for (const auto* solid : doc->solids)
+      for (const auto* solid : doc->solids) {
         for (const auto* facet : solid->facets) {
-          check(index < c.facets.size(), c.file);
+          CHECK(index < c.facets.size());
           if (index >= c.facets.size()) continue;
           const auto& expected = c.facets[index++];
           const auto normal =
               facet->normal ? stl::coordinates(*facet->normal) : std::nullopt;
-          check(normal && facet->vertices.size() == 3 &&
-                    facet->attribute == expected.attribute,
-                c.file);
-          if (normal)
+          CHECK(normal && facet->vertices.size() == 3 &&
+                facet->attribute == expected.attribute);
+          if (normal) {
             for (unsigned j = 0; j < 3; ++j)
-              check(bits((*normal)[j]) == expected.normal[j], c.file);
+              CHECK(bits((*normal)[j]) == expected.normal[j]);
+          }
           for (unsigned v = 0; v < facet->vertices.size() && v < 3; ++v) {
             const auto point = stl::coordinates(*facet->vertices[v]);
-            check(point.has_value(), c.file);
-            if (point)
+            CHECK(point.has_value());
+            if (point) {
               for (unsigned j = 0; j < 3; ++j)
-                check(bits((*point)[j]) == expected.vertices[v][j], c.file);
+                CHECK(bits((*point)[j]) == expected.vertices[v][j]);
+            }
           }
         }
-      check(index == c.facets.size(), c.file);
+      }
+      CHECK(index == c.facets.size());
     }
-    for (const auto* node : result.nodes())
+    for (const auto* node : result.nodes()) {
       if (const auto* triple = cursiv::ast_cast<ast::Triple>(node)) {
         const auto text = result.cst().text(triple->cstNodeId);
-        check(text.find(triple->i) != text.npos &&
-                  text.find(triple->j) != text.npos &&
-                  text.find(triple->k) != text.npos,
-              "coordinate source captures");
+        CHECK(text.find(triple->i) != text.npos &&
+              text.find(triple->j) != text.npos &&
+              text.find(triple->k) != text.npos);
       }
+    }
     if (doc->binary) {
-      check(doc->header ==
-                source.substr(0, std::min(std::size_t(80), source.size())),
-            "binary header bytes");
-      check(doc->countBytes == std::string_view(source).substr(
-                                   std::min(std::size_t(80), source.size()), 4),
-            "binary count bytes");
-      for (const auto* node : result.nodes())
+      CHECK(doc->header ==
+            source.substr(0, std::min(std::size_t(80), source.size())));
+      CHECK(doc->countBytes ==
+            std::string_view(source).substr(
+                std::min(std::size_t(80), source.size()), 4));
+      for (const auto* node : result.nodes()) {
         if (const auto* triple = cursiv::ast_cast<ast::Triple>(node)) {
-          check(triple->binary && triple->i.size() == 4 &&
-                    triple->j.size() == 4 && triple->k.size() == 4,
-                "binary scalar bytes");
+          CHECK(triple->binary && triple->i.size() == 4 &&
+                triple->j.size() == 4 && triple->k.size() == 4);
         }
-    } else
+      }
+    } else {
       for (const auto* solid : doc->solids) {
         if (std::string_view(c.file) == "ascii-spaces.stl")
-          check(solid->name == "my mesh 2026", "full solid name");
-        if (std::string_view(c.file) == "ascii-close-different.stl")
-          check(solid->name == "open" && solid->endName == "other" &&
-                    solid->hasEnd,
-                "independent closing label");
+          CHECK(solid->name == "my mesh 2026");
+        if (std::string_view(c.file) == "ascii-close-different.stl") {
+          CHECK(solid->name == "open" && solid->endName == "other" &&
+                solid->hasEnd);
+        }
         if (std::string_view(c.file) == "ascii-close-omitted.stl")
-          check(solid->hasEnd && solid->endName.empty(),
-                "optional closing label");
+          CHECK(solid->hasEnd && solid->endName.empty());
       }
+    }
   }
   for (std::string_view number : {"nan()", "nan(123)", "NaN(payload_42)",
                                   "-nan(0xAF)", "+NaN(a)", "nan(123abc)"}) {
@@ -159,38 +145,40 @@ int main() {
         std::string(number) +
         " 0 0\nvertex 0 1 0\nvertex 0 0 1\nendloop\nendfacet\nendsolid\n";
     const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
-    check(result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty(),
-          "NaN payload parses");
+        cursiv::test::expectCleanParse(*language.language.parser, source);
+
     const auto* doc = result.valueAs<ast::Document>();
     if (!doc || doc->solids.size() != 1 || doc->solids[0]->facets.size() != 1 ||
         doc->solids[0]->facets[0]->vertices.size() != 3) {
-      check(false, "NaN payload facet");
+      CHECK(!"NaN payload facet");
       continue;
     }
     const auto* point = doc->solids[0]->facets[0]->vertices[0];
     const auto value = stl::coordinate(point->i, point->binary);
-    check(point->i == number && value && std::isnan(*value) &&
-              std::signbit(*value) == number.starts_with('-'),
-          "NaN payload source and sign");
-    check(cursiv::test::validationHelper(language.language, source)
-              .diagnostics.empty(),
-          "NaN payload validation");
+    CHECK(point->i == number && value && std::isnan(*value) &&
+          std::signbit(*value) == number.starts_with('-'));
+    CHECK(cursiv::test::validationHelper(language.language, source)
+              .diagnostics.empty());
   }
   for (const char* dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR}) {
     if (!std::filesystem::exists(dir)) continue;
-    for (const auto& entry : std::filesystem::directory_iterator(dir))
+    for (const auto& entry : std::filesystem::directory_iterator(dir)) {
       if (entry.is_regular_file() && entry.path().extension() == ".stl") {
-        const auto source = read(entry.path());
-        const auto result =
-            language.language.parser->parse(source, cursiv::kNoCancel);
-        check(result.accepted && !result.cst().recovered() && result.value &&
-                  cursiv::test::validationHelper(language.language, source)
-                      .diagnostics.empty(),
-              "included STL");
+        const auto source = cursiv::test::readFile(entry.path().string());
+        cursiv::test::expectCleanParse(*language.language.parser, source,
+                                       entry.path().filename().string());
+        CHECK(cursiv::test::validationHelper(language.language, source)
+                  .diagnostics.empty());
       }
+    }
   }
-  std::printf("stl: %zu native cases\n", stl_native::cases.size());
-  return !ok;
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  audit_regressions::run();
+  the_examples_parse();
+  return cursiv::test::report("stl_grammar_test");
 }

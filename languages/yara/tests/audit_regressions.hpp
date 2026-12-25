@@ -1,7 +1,8 @@
 #pragma once
-#include <cstdio>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "yara/ast.hpp"
 #include "yara/generated/Yara/Module.hpp"
@@ -10,22 +11,15 @@ template <class T>
 T* as(cursiv::AstNode* p) {
   return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T*>(p) : nullptr;
 }
-inline bool run() {
+inline void run() {
   auto parser = yara::generated::Yara::createParser();
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "audit regression: %s\n", message);
-      ok = false;
-    }
-  };
+
   namespace ast = yara::ast;
-  auto r = parser->parse(
+  auto r = cursiv::test::expectCleanParse(
+      *parser,
       "import \"pe\"\nrule a { strings: $s = \"a\\\"b\" condition: "
-      "pe.imports(\"KERNEL32.dll\", \"CreateFileA\") }",
-      cursiv::kNoCancel);
-  check(r.accepted && !r.cst().recovered(),
-        "escaped quotes and module function calls");
+      "pe.imports(\"KERNEL32.dll\", \"CreateFileA\") }");
+
   auto* d = as<ast::Document>(r.value);
   ast::RuleDecl* rule = nullptr;
   if (d)
@@ -36,10 +30,8 @@ inline bool run() {
       }
   auto* call = rule ? as<ast::CallExpr>(rule->condition) : nullptr;
   auto* member = call ? as<ast::MemberExpr>(call->callee) : nullptr;
-  check(call && call->args.size() == 2 && member &&
-            as<ast::Literal>(member->field) &&
-            as<ast::Literal>(member->field)->text == "imports",
-        "module call arguments and member retained");
-  return ok;
+  CHECK(call && call->args.size() == 2 && member &&
+        as<ast::Literal>(member->field) &&
+        as<ast::Literal>(member->field)->text == "imports");
 }
 }  // namespace audit_regressions

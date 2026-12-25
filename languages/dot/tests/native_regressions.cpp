@@ -1,10 +1,11 @@
 #include <algorithm>
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -12,7 +13,10 @@
 #include "cursiv/syntax-tree/Cst.hpp"
 #include "dot/CoreServices.hpp"
 #include "dot/ast.hpp"
-int main() {
+
+namespace {
+
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<dot::DotCoreServices, dot::DotSharedCoreServices,
                              dot::install_core_module>();
@@ -122,8 +126,8 @@ int main() {
        {"a"}},
   };
   for (const auto& c : cases) {
-    const auto result =
-        language.language.parser->parse(c.text, cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, c.text, c.name);
     const auto* graph = result.valueAs<dot::ast::Graph>();
     std::vector<std::string_view> names;
     bool parents = true;
@@ -143,13 +147,13 @@ int main() {
     std::sort(expected.begin(), expected.end());
     const auto validation =
         cursiv::test::validationHelper(language.language, c.text);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !parents || !graph ||
-        graph->directed != c.directed || graph->strict_ != c.strict ||
-        names != expected || !validation.diagnostics.empty()) {
-      std::fprintf(stderr, "dot: native regression: %s\n", c.name);
-      return 1;
-    }
+
+    REQUIRE(parents);
+    REQUIRE(graph);
+    CHECK(graph->directed == c.directed);
+    CHECK(graph->strict_ == c.strict);
+    CHECK(names == expected);
+    CHECK(validation.diagnostics.empty());
   }
   const auto groups = language.language.parser->parse(
       "digraph G { a:p,b:q -> c:r,d:s [label=x]; }", cursiv::kNoCancel);
@@ -158,25 +162,27 @@ int main() {
       g && g->statements.size() == 1
           ? cursiv::ast_cast<dot::ast::CompoundStmt>(g->statements[0])
           : nullptr;
-  if (!stmt || stmt->endpoints.size() != 2 || stmt->ops.size() != 1 ||
-      stmt->ops[0] != dot::ast::EdgeOp::directed || !stmt->attrs ||
-      stmt->attrs->pairs.size() != 1 || stmt->attrs->pairs[0]->value != "x")
-    return 1;
+  REQUIRE(stmt);
+  REQUIRE(stmt->endpoints.size() == 2);
+  REQUIRE(stmt->ops.size() == 1);
+  CHECK(stmt->ops[0] == dot::ast::EdgeOp::directed);
+  REQUIRE(stmt->attrs);
+  REQUIRE(stmt->attrs->pairs.size() == 1);
+  CHECK(stmt->attrs->pairs[0]->value == "x");
   for (std::size_t i = 0; i < 2; ++i) {
     const auto* group = std::get<dot::ast::NodeGroup*>(stmt->endpoints[i]);
-    if (!group || group->parent != stmt || group->nodes.size() != 2 ||
-        group->nodes[0]->portName != (i == 0 ? "p" : "r") ||
-        group->nodes[1]->portName != (i == 0 ? "q" : "s"))
-      return 1;
+    REQUIRE(group);
+    CHECK(group->parent == stmt);
+    REQUIRE(group->nodes.size() == 2);
+    CHECK(group->nodes[0]->portName == (i == 0 ? "p" : "r"));
+    CHECK(group->nodes[1]->portName == (i == 0 ? "q" : "s"));
   }
   for (const char* text : {"graph G { a -> b; }", "digraph G { a -- b; }",
                            "graph G { a [label]; }"}) {
-    const auto parse = language.language.parser->parse(text, cursiv::kNoCancel);
-    if (!parse.accepted || parse.cst().recovered() ||
-        !parse.diagnostics.empty())
-      return 1;
+    cursiv::test::expectCleanParse(*language.language.parser, text, text);
+
     const auto result = cursiv::test::validationHelper(language.language, text);
-    if (result.diagnostics.size() != 1) return 1;
+    CHECK(result.diagnostics.size() == 1);
   }
   const std::string numericSource = "digraph G { 123abc -> z; }";
   const auto numeric =
@@ -190,29 +196,36 @@ int main() {
       ng && ng->statements.size() == 2
           ? cursiv::ast_cast<dot::ast::CompoundStmt>(ng->statements[1])
           : nullptr;
-  if (!first || !second || !first->ops.empty() || second->ops.size() != 1 ||
-      first->parent != ng || second->parent != ng)
-    return 1;
+  REQUIRE(first);
+  REQUIRE(second);
+  CHECK(first->ops.empty());
+  REQUIRE(second->ops.size() == 1);
+  CHECK(first->parent == ng);
+  CHECK(second->parent == ng);
   const auto span = numeric.cst()[first->cstNodeId];
-  if (numericSource.substr(span.begin, span.end - span.begin) != "123")
-    return 1;
+  CHECK(numericSource.substr(span.begin, span.end - span.begin) == "123");
   const auto bom = language.language.parser->parse("\xEF\xBB\xBFgraph G {a;}",
                                                    cursiv::kNoCancel);
-  if (bom.accepted && !bom.cst().recovered() && bom.diagnostics.empty())
-    return 1;
+  REQUIRE(!bom.accepted || bom.cst().recovered() || !bom.diagnostics.empty());
   for (const auto& c :
        {std::pair{"graph G { a -> b; }", "dot.edge-operator"},
         std::pair{"graph G { a [label]; }", "dot.attribute-value"}}) {
     const auto result =
         cursiv::test::validationHelper(language.language, c.first);
-    if (result.diagnostics.size() != 1 || !result.diagnostics[0].code ||
-        !result.diagnostics[0].code->isString() ||
-        result.diagnostics[0].code->string() != c.second ||
-        result.diagnostics[0].range.begin >= result.diagnostics[0].range.end ||
-        result.diagnostics[0].range.end > std::string_view(c.first).size())
-      return 1;
+    REQUIRE(result.diagnostics.size() == 1);
+    REQUIRE(result.diagnostics[0].code);
+    REQUIRE(result.diagnostics[0].code->isString());
+    CHECK(result.diagnostics[0].code->string() == c.second);
+    REQUIRE(result.diagnostics[0].range.begin <
+            result.diagnostics[0].range.end);
+    CHECK(result.diagnostics[0].range.end <= std::string_view(c.first).size());
   }
-  std::printf(
-      "dot: %zu native cases, grouped endpoint AST and 3 runtime diagnostics\n",
-      cases.size());
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("dot_native_regressions");
 }

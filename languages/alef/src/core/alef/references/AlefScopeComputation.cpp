@@ -1,10 +1,9 @@
 #include "alef/references/AlefScopeComputation.hpp"
 
-#include <utility>
-
 #include "alef/ast.hpp"
+#include "cursiv/references/NameProvider.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
-#include "cursiv/workspace/AstNodeDescriptionProvider.hpp"
+#include "cursiv/workspace/AstNodeDescription.hpp"
 #include "cursiv/workspace/Document.hpp"
 #include "cursiv/workspace/LocalSymbols.hpp"
 
@@ -31,9 +30,9 @@ void AlefScopeComputation::addLocalSymbol(
       container = fn;
   }
   if (container == nullptr || container == &document) return;
-  if (auto description = services.astNodeDescriptionProvider->createDescription(
-          node, {}, &document))
-    symbols.add(container, *std::move(description));
+  if (const auto name = services.nameProvider->getName(node);
+      name && !name->empty())
+    symbols.add(container, cursiv::describe(node, *name, document.id));
 }
 
 }  // namespace alef

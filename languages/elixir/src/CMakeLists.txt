@@ -4,8 +4,7 @@
 cursiv_generate_language(ID elixir
     GRAMMAR    elixir/ElixirGrammar.hpp
     NAMESPACE  elixir::Elixir
-    EXTENSIONS .ex
-    OUT        elixir/generated)
+    EXTENSIONS .ex)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

@@ -1,7 +1,6 @@
 // AGC end to end: every corpus document under example/ parses clean (no
 // repair, no diagnostics), and one of them is read back field by field.
 
-#include <cstdio>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -11,8 +10,8 @@
 #include "agc/ast.hpp"
 #include "agc/generated/Agc/Module.hpp"
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
 
 namespace {
@@ -26,10 +25,6 @@ const cursiv::Parser& engine() {
   return *p;
 }
 
-cursiv::ParseResult build(std::string_view text) {
-  return engine().parse(text, cursiv::kNoCancel);
-}
-
 // Every document under example/ parses without repair and leaves no
 // diagnostic: a converter that quietly refused would still leave the root
 // type right, which is why diagnostics are checked here and not only the
@@ -38,31 +33,18 @@ cursiv::ParseResult build(std::string_view text) {
 void every_example_parses_clean() {
   int seen = 0;
   const fs::path example_dir = fs::path(CURSIV_EXAMPLE_DIR) / "example";
-  for (const fs::path& dir : {example_dir, fs::path(CURSIV_TEST_DIR)})
+  for (const fs::path& dir : {example_dir, fs::path(CURSIV_TEST_DIR)}) {
     for (const auto& entry : fs::directory_iterator(dir)) {
       if (entry.path().extension() != ".agc") continue;
       ++seen;
       const std::string src = cursiv::test::readFile(entry.path().string());
       CHECK(!src.empty());
-      const cursiv::ParseResult r = build(src);
-      if (!r.accepted || r.cst().recovered()) {
-        std::printf("FAIL %s: did not parse cleanly\n",
-                    entry.path().filename().string().c_str());
-        ++cursiv::test::failures;
-        continue;
-      }
-      if (!r.diagnostics.empty()) {
-        std::printf("FAIL %s: %zu diagnostic(s)\n",
-                    entry.path().filename().string().c_str(),
-                    r.diagnostics.size());
-        ++cursiv::test::failures;
-      }
-      if (r.valueAs<ast::Document>() == nullptr) {
-        std::printf("FAIL %s: root is not a Document\n",
-                    entry.path().filename().string().c_str());
-        ++cursiv::test::failures;
-      }
+      const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+          engine(), src, entry.path().filename().string());
+
+      CHECK(r.valueAs<ast::Document>() != nullptr);
     }
+  }
   CHECK(seen == 14);  // 13 corpus documents + scratch.agc
 }
 
@@ -79,11 +61,11 @@ void field_values_of_one_document() {
       fs::path(CURSIV_EXAMPLE_DIR) / "example" / "DUMMY_501_INITIALIZATION.agc";
   const std::string src = cursiv::test::readFile(path.string());
   CHECK(!src.empty());
-  const cursiv::ParseResult r = build(src);
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+  const cursiv::ParseResult r =
+      cursiv::test::expectCleanParse(engine(), src, path.filename().string());
+
   const ast::Document* const doc = r.valueAs<ast::Document>();
-  CHECK(doc != nullptr);
-  if (doc == nullptr) return;
+  REQUIRE(doc != nullptr);
 
   // A known opcode starts an instruction on its own physical line.
   // Operand-only continuation rows remain attached to their instruction.
@@ -158,14 +140,12 @@ void field_values_of_one_document() {
 // A row of blanks between two instructions is a BlankLine: it does not
 // continue the instruction before it.
 void blank_row_ends_the_instruction() {
-  const cursiv::ParseResult r =
-      build("L1\tTC\tFOO\n\tCAF\tZERO\n\t\nL2\tTC\tBAR\n");
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+      engine(), "L1\tTC\tFOO\n\tCAF\tZERO\n\t\nL2\tTC\tBAR\n");
+
   const ast::Document* const doc = r.valueAs<ast::Document>();
-  CHECK(doc != nullptr);
-  if (doc == nullptr) return;
-  CHECK(doc->lines.size() == 4);
-  if (doc->lines.size() != 4) return;
+  REQUIRE(doc != nullptr);
+  REQUIRE(doc->lines.size() == 4);
   const ast::InstructionLine* const first =
       line_as<ast::InstructionLine>(doc->lines[0]);
   CHECK(first != nullptr && first->label == "L1" &&
@@ -178,15 +158,43 @@ void blank_row_ends_the_instruction() {
   CHECK(last != nullptr && last->label == "L2");
 }
 
+// The rows after an instruction: operands and comments continue it, an opcode
+// or `ERASE` opens the next line.
+void continuation_rows() {
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+      engine(),
+      "\tTC\tFOO\n\tBAR # b\n\t# c\n \tTCF +2\n\tCAF\tZERO\n"
+      "\tERASE\n\tDXCH\n\tERASED\n");
+
+  const auto* const doc = r.valueAs<ast::Document>();
+  REQUIRE(doc != nullptr && doc->lines.size() == 5);
+  const auto* const first = line_as<ast::InstructionLine>(doc->lines[0]);
+  REQUIRE(first != nullptr && first->arguments.size() == 3);
+  CHECK(first->arguments[1]->expressions.size() == 1);
+  CHECK(first->arguments[1]->comment == "# b");
+  CHECK(first->arguments[2]->expressions.empty());
+  CHECK(first->arguments[2]->comment == "# c");
+  const auto* const second = line_as<ast::InstructionLine>(doc->lines[1]);
+  CHECK(second && second->opcode == "TCF" && second->arguments.size() == 1);
+  const auto* const third = line_as<ast::InstructionLine>(doc->lines[2]);
+  CHECK(third && third->opcode == "CAF" && third->arguments.size() == 1);
+  CHECK(line_as<ast::EraseLine>(doc->lines[3]) != nullptr);
+  const auto* const last = line_as<ast::InstructionLine>(doc->lines[4]);
+  REQUIRE(last != nullptr && last->arguments.size() == 2);
+  CHECK(last->arguments[1]->expressions.size() == 1);
+  CHECK(!engine()
+             .parse("\tTC\tFOO\n\tERASE\n\tBAR\n", cursiv::kNoCancel)
+             .diagnostics.empty());
+}
+
 void native_source_lines() {
-  const auto result = build(
-      "$CONSTANTS.agc\n\tECADR\tFOO#comment\n"
-      "\t2CADR\tBAR\n\tTC\tFOO");
-  CHECK(result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty());
+  const auto result =
+      cursiv::test::expectCleanParse(engine(),
+                                     "$CONSTANTS.agc\n\tECADR\tFOO#comment\n"
+                                     "\t2CADR\tBAR\n\tTC\tFOO");
+
   const auto* doc = result.valueAs<ast::Document>();
-  CHECK(doc != nullptr && doc->lines.size() == 4);
-  if (!doc || doc->lines.size() != 4) return;
+  REQUIRE(doc != nullptr && doc->lines.size() == 4);
   const auto* include = line_as<ast::SourceInclude>(doc->lines[0]);
   CHECK(include && include->path == "CONSTANTS.agc");
   const auto* first = line_as<ast::InstructionLine>(doc->lines[1]);
@@ -197,17 +205,17 @@ void native_source_lines() {
   CHECK(second && second->opcode == "2CADR");
   const auto* last = line_as<ast::InstructionLine>(doc->lines[3]);
   CHECK(last && last->opcode == "TC");
-  const auto empty = build("");
-  CHECK(empty.accepted && !empty.cst().recovered() &&
-        empty.diagnostics.empty());
+  cursiv::test::expectCleanParse(engine(), "");
 }
 
 }  // namespace
 
 int main() {
+  cursiv::test::countExpectations();
   every_example_parses_clean();
   field_values_of_one_document();
   blank_row_ends_the_instruction();
+  continuation_rows();
   native_source_lines();
   return cursiv::test::report("agc_grammar_test");
 }

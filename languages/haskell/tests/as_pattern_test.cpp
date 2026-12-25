@@ -1,16 +1,18 @@
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <unordered_set>
 
 #include "AsPatternView.hpp"
 #include "as_pattern_cases.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "haskell/CoreServices.hpp"
 #include "haskell/generated/Haskell/Module.hpp"
-int main() {
+
+namespace {
+
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<haskell::HaskellCoreServices,
                              haskell::HaskellSharedCoreServices,
@@ -18,23 +20,19 @@ int main() {
   const auto factory = haskell::generated::Haskell::createParser();
   unsigned faithful = 0, gaps = 0;
   for (const auto& c : cases) {
-    std::ifstream f(std::string(CURSIV_TEST_DIR) + "/as-patterns/" + c.file);
-    const std::string source((std::istreambuf_iterator<char>(f)), {});
-    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
-    const auto fail = [&](const char* m) {
-      std::fprintf(stderr, "%s: %s\n", c.file, m);
-      return 1;
-    };
-    if (!r.value || !r.accepted || r.cst().recovered() ||
-        !r.diagnostics.empty() || r.cst().text() != source)
-      return fail("parse");
+    const std::string source = cursiv::test::readFile(
+        std::string(CURSIV_TEST_DIR) + "/as-patterns/" + c.file);
+    const auto r =
+        cursiv::test::expectCleanParse(*language.language.parser, source);
+
+    CHECK(r.cst().text() == source);
     J::Array patterns;
     std::vector<std::string_view> arguments;
     std::vector<std::string> ownedArgs;
     unsigned types = 0;
     bool owned = true;
     std::unordered_set<const cursiv::AstNode*> seen;
-    auto walk = [&](auto&& self, const cursiv::AstNode& n) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode& n) {
       if (!seen.insert(&n).second) {
         owned = false;
         return;
@@ -54,23 +52,28 @@ int main() {
     };
     walk(walk, *r.value);
     for (auto& s : ownedArgs) arguments.push_back(s);
-    if (!owned || seen.size() != r.nodes().size()) return fail("ownership");
+    REQUIRE(owned);
+    REQUIRE(seen.size() == r.nodes().size());
     if (c.native && !c.invisible) {
       ++faithful;
-      if (patterns.size() != c.patterns || types != c.types ||
-          J(patterns).toJsonString({.pretty = false}) != c.expected ||
-          arguments != c.arguments)
-        return fail("native AST");
+      REQUIRE(patterns.size() == c.patterns);
+      CHECK(types == c.types);
+      CHECK(J(patterns) == J::parse(c.expected));
+      CHECK(arguments == c.arguments);
     } else if (c.invisible)
       ++gaps;
-    const auto second = factory->parse(source, cursiv::kNoCancel);
-    if (!second.value || !second.accepted || second.cst().recovered() ||
-        !second.diagnostics.empty() || second.cst().text() != source)
-      return fail("factory");
+    const auto second = cursiv::test::expectCleanParse(*factory, source);
+
+    CHECK(second.cst().text() == source);
   }
-  std::printf(
-      "Haskell: %zu cases; %u native AST comparisons; %u native "
-      "invisible-pattern gaps remain\n",
-      std::size(cases), faithful, gaps);
-  return faithful == 15 && gaps == 2 ? 0 : 1;
+
+  CHECK(faithful == 15 && gaps == 2);
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("haskell_as_pattern_test");
 }

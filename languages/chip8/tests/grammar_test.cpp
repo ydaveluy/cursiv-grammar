@@ -32,6 +32,7 @@ T* as(cursiv::AstNode* n) {
 
 const char* const kExamples[] = {
     CURSIV_EXAMPLE_DIR "/example1.chip8",
+    CURSIV_EXAMPLE_DIR "/pong.chip8",
     CURSIV_TEST_DIR "/instruction-set.chip8",
 };
 
@@ -39,9 +40,9 @@ void every_example_parses_clean() {
   for (const char* const path : kExamples) {
     const std::string text = cursiv::test::readFile(path);
     CHECK(!text.empty());
-    const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
-    CHECK(r.accepted);
-    CHECK(!r.cst().recovered());
+    const cursiv::ParseResult r =
+        cursiv::test::expectCleanParse(engine(), text, path);
+
     ast::Program* const root = as<ast::Program>(r.value);
     CHECK(root != nullptr);
   }
@@ -52,11 +53,10 @@ void every_example_parses_clean() {
 void every_opcode_is_covered() {
   const std::string text = cursiv::test::readFile(std::string(CURSIV_TEST_DIR) +
                                                   "/instruction-set.chip8");
-  const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
-  CHECK(r.accepted && !r.cst().recovered());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), text);
+
   ast::Program* const root = as<ast::Program>(r.value);
-  CHECK(root != nullptr);
-  if (root == nullptr) return;
+  REQUIRE(root != nullptr);
   CHECK(root->instructions.size() == 31);
 
   const ast::Instruction* const sys = root->instructions[0];
@@ -77,9 +77,9 @@ void every_opcode_is_covered() {
 
 void jump_register_is_one_token() {
   const std::string source = "JP V0, ABC";
-  const auto r = engine().parse(source, cursiv::kNoCancel);
+  const auto r = cursiv::test::expectCleanParse(engine(), source);
   const auto* program = r.valueAs<ast::Program>();
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+
   CHECK(program && program->instructions.size() == 1);
   if (program && program->instructions.size() == 1)
     CHECK(program->instructions[0]->op == ast::Op::JpV0Addr &&
@@ -91,15 +91,20 @@ void jump_register_is_one_token() {
   }
 }
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   // Inputs found by fuzzing that once broke the parser.
   for (const auto& file :
        std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
     cursiv::test::expectValidTree(engine(),
                                   cursiv::test::readFile(file.path().string()),
                                   file.path().filename().string());
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
   every_example_parses_clean();
   every_opcode_is_covered();
   jump_register_is_one_token();

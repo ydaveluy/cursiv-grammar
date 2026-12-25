@@ -14,14 +14,16 @@ struct Pike : cursiv::GrammarSpec {
   struct WS : terminal<some(s)> {};
 
   static constexpr auto Letter = cr<"a-zA-Z_">;
-  // `` `+ ``, `` `<< ``, ... -- fragment IDSYMBOL, longest spellings first so
-  // `` `<< `` and `` `<= `` never lex as `` `< ``.
+  // `` `foo ``, `` `foo= `` and `` `->foo `` name a getter or a setter; one to
+  // three backticks before an operator name its overload, longest first.
   static constexpr auto IdSymbol =
-      lit<"`->="> | lit<"`->"> | lit<"`<<"> | lit<"`<="> | lit<"`<"> |
-      lit<"`>>"> | lit<"`>="> | lit<"`>"> | lit<"`=="> | lit<"`!="> |
-      lit<"`!"> | lit<"`()"> | lit<"`[]="> | lit<"`[]"> | lit<"`+"> |
-      lit<"`/"> | lit<"`%"> | lit<"`*"> | lit<"`&"> | lit<"`|"> | lit<"`^"> |
-      lit<"`~"> | lit<"`-">;
+      (lit<"`"> + option(lit<"->">) + some(Letter | d) + option(lit<"=">)) |
+      (repeat<1, 3>(lit<"`">) +
+       (lit<"->="> | lit<"->"> | lit<"**"> | lit<"*"> | lit<"+="> | lit<"+"> |
+        lit<"<<"> | lit<"<="> | lit<"<"> | lit<">>"> | lit<">="> | lit<">"> |
+        lit<"=="> | lit<"="> | lit<"!="> | lit<"!"> | lit<"()"> | lit<"[..]"> |
+        lit<"[]="> | lit<"[]"> | lit<"/"> | lit<"%"> | lit<"&"> | lit<"|"> |
+        lit<"^"> | lit<"~"> | lit<"-">));
 
   static constexpr auto reserved =
       kw<"if"> | kw<"else"> | kw<"for"> | kw<"foreach"> | kw<"while"> |
@@ -36,6 +38,7 @@ struct Pike : cursiv::GrammarSpec {
       kw<"enum"> | kw<"typedef"> | kw<"typeof">;
   static constexpr auto IdentifierBody = IdSymbol | (Letter + many(Letter | d));
   struct ID : terminal<!reserved + IdentifierBody> {};
+  struct HASHBANG : terminal<lit<"#!"> + many(cr<R"(^\r\n)">)> {};
   struct MEMBER_ID : terminal<IdentifierBody> {};
 
   struct NUMBER : terminal<(lit<"0"> + cr<"xX"> + some(cr<"0-9a-fA-F">)) |
@@ -117,6 +120,8 @@ struct Pike : cursiv::GrammarSpec {
   struct Block;
   struct Statement;
   struct Expression;
+  struct DeclAssignment;
+  struct ArrayPattern;
   struct Expr2;
   struct Expr3;
   struct Expr4;
@@ -226,23 +231,53 @@ struct Pike : cursiv::GrammarSpec {
 
   // Always a `CommaExpr`, even for one item, so every caller reads one
   // uniform class.
-  struct Expression
+  struct PlainExpression
       : rule<append<&ast::CommaExpr::items>(ref<Expr2>) +
              many(lit<","> + append<&ast::CommaExpr::items>(ref<Expr2>))> {};
+  // An item may declare a variable, as in `if (int x = f())`.
+  struct Expression : rule<some(append<&ast::CommaExpr::items>(
+                                    ref<DeclAssignment> | ref<Expr2>),
+                                lit<",">)> {};
 
-  struct LValue : rule<create<ast::LambdaLValue>(
-                           kw<"lambda"> +
-                           assign<&ast::LambdaLValue::target>(ref<Expr6>))  //
-                       | create<ast::DeclLValue>(
-                             assign<&ast::DeclLValue::type>(ref<TypeRule>) +
-                             assign<&ast::DeclLValue::name>(ref<ID>))  //
-                       | create<ast::TargetLValue>(
-                             assign<&ast::TargetLValue::target>(ref<Expr6>))> {
+  struct DeclaredName : rule<create<ast::DeclLValue>(
+                            assign<&ast::DeclLValue::type>(ref<TypeRule>) +
+                            assign<&ast::DeclLValue::name>(ref<ID>))> {};
+  struct AssignTarget
+      : rule<create<ast::LambdaLValue>(
+                 kw<"lambda"> +
+                 assign<&ast::LambdaLValue::target>(ref<Expr6>))  //
+             | create<ast::TargetLValue>(
+                   assign<&ast::TargetLValue::target>(ref<Expr6>))> {};
+  // `...`, `... x` or `int... x`: what is left of an array pattern.
+  struct RestName : rule<create<ast::DeclLValue>(
+                        assign<&ast::DeclLValue::type>(ref<TypeRule>) +
+                        lit<"..."> + assign<&ast::DeclLValue::name>(ref<ID>))> {
   };
+  struct RestLValue
+      : rule<create<ast::RestLValue>(
+            assign<&ast::RestLValue::target>(ref<RestName>) |
+            (lit<"..."> +
+             option(assign<&ast::RestLValue::target>(ref<LValue>))))> {};
+  // `[a, int b]`, which takes an array apart.
+  struct ArrayPattern
+      : rule<create<ast::ArrayLValue>(
+            lit<"["> +
+            many(append<&ast::ArrayLValue::items>(ref<LValue>) + lit<",">) +
+            append<&ast::ArrayLValue::items>(ref<LValue> | ref<RestLValue>) +
+            lit<"]">)> {};
+  struct LValue
+      : rule<ref<DeclaredName> | ref<AssignTarget> | ref<ArrayPattern>> {};
+
+  struct DeclAssignment
+      : rule<create<ast::Assignment>(
+            assign<&ast::Assignment::lvalue>(ref<DeclaredName>) +
+            assign<&ast::Assignment::op>(AssignOp) +
+            assign<&ast::Assignment::right>(ref<Expr2>))> {};
 
   // Right recursion: zero or more `lvalue op` pairs before a final Expr3.
   struct Expr2 : rule<create<ast::Assignment>(
-                          assign<&ast::Assignment::lvalue>(ref<LValue>) +
+                          assign<&ast::Assignment::lvalue>(ref<AssignTarget> |
+                                                           ref<ArrayPattern>) +
                           assign<&ast::Assignment::op>(AssignOp) +
                           assign<&ast::Assignment::right>(ref<Expr2>))  //
                       | ref<Expr3>> {};
@@ -352,12 +387,13 @@ struct Pike : cursiv::GrammarSpec {
       : rule<assign<&ast::MapEntry::key>(ref<Expression>) + lit<":"> +
              assign<&ast::MapEntry::value>(ref<Expression>)> {};
 
+  // `([` is two tokens: `([a] = x)` opens a parenthesis and a pattern.
   struct Mapping : rule<create<ast::MappingLit>(
-                       lit<"(["> +
+                       lit<"("> + lit<"["> +
                        option(append<&ast::MappingLit::entries>(ref<MapEntry>) +
                               many(lit<","> + append<&ast::MappingLit::entries>(
                                                   ref<MapEntry>))) +
-                       option(lit<",">) + lit<"])">)> {};
+                       option(lit<",">) + lit<"]"> + lit<")">)> {};
 
   struct Multiset : rule<create<ast::MultisetLit>(
                         lit<"(<"> +
@@ -468,7 +504,7 @@ struct Pike : cursiv::GrammarSpec {
   struct Statement
       : rule<ref<LocalDeclaration> |
              create<ast::ExprStatement>(
-                 assign<&ast::ExprStatement::expr>(ref<Expression>) +
+                 assign<&ast::ExprStatement::expr>(ref<PlainExpression>) +
                  lit<";">)    //
              | ref<If>        //
              | ref<While>     //
@@ -497,25 +533,18 @@ struct Pike : cursiv::GrammarSpec {
              option(lit<":"> + assign<&ast::Inheritance::alias>(ref<ID>)) +
              lit<";">> {};
 
-  struct FunctionDeclaration
+  struct Function
       : rule<many(append<&ast::Definition::modifiers>(ModifierWord)) +
-             assign<&ast::FunctionDeclaration::returnType>(ref<TypeRule>) +
-             assign<&ast::FunctionDeclaration::name>(ref<ID>) + lit<"("> +
-             option(append<&ast::FunctionDeclaration::args>(ref<Argument>) +
-                    many(lit<","> + append<&ast::FunctionDeclaration::args>(
-                                        ref<Argument>)) +
-                    option(lit<",">)) +
-             lit<")"> + lit<";">> {};
-
-  struct FunctionDefinition
-      : rule<many(append<&ast::Definition::modifiers>(ModifierWord)) +
-             assign<&ast::FunctionDefinition::returnType>(ref<TypeRule>) +
-             assign<&ast::FunctionDefinition::name>(ref<ID>) + lit<"("> +
-             option(append<&ast::FunctionDefinition::args>(ref<Argument>) +
-                    many(lit<","> + append<&ast::FunctionDefinition::args>(
-                                        ref<Argument>)) +
-                    option(lit<",">)) +
-             lit<")"> + assign<&ast::FunctionDefinition::body>(ref<Block>)> {};
+             assign<&ast::Function::returnType>(ref<TypeRule>) +
+             assign<&ast::Function::name>(ref<ID>) + lit<"("> +
+             option(
+                 append<&ast::Function::args>(ref<Argument>) +
+                 many(lit<","> + append<&ast::Function::args>(ref<Argument>)) +
+                 option(lit<",">)) +
+             lit<")"> +
+             (create<ast::FunctionDeclaration>(lit<";">) |
+              create<ast::FunctionDefinition>(
+                  assign<&ast::FunctionDefinition::body>(ref<Block>)))> {};
 
   struct VariableDecl
       : rule<create<ast::VariableDecl>(
@@ -563,19 +592,22 @@ struct Pike : cursiv::GrammarSpec {
             option(lit<";">))> {};
 
   struct Definition
-      : rule<ref<Import>                 //
-             | ref<Inheritance>          //
-             | ref<FunctionDeclaration>  //
-             | ref<FunctionDefinition>   //
-             | ref<Variables>            //
-             | ref<Constant>             //
+      : rule<ref<Import>         //
+             | ref<Inheritance>  //
+             | ref<Function>     //
+             | ref<Variables>    //
+             | ref<Constant>     //
              | ref<ClassDef> | ref<Typedef> | ref<EnumDefinition>> {};
 
-  struct Program : rule<create<ast::Program> +
-                        many(lit<";"> | append<&ast::Program::definitions>(
-                                            ref<Definition>))> {};
+  static constexpr auto Definitions =
+      many(lit<";"> | append<&ast::Program::definitions>(ref<Definition>));
+  struct Program : rule<create<ast::Program> + Definitions> {};
+  // A file, which a script opens with its `#!` line.
+  struct Script : rule<create<ast::Program> +
+                       option(assign<&ast::Program::hashbang>(ref<HASHBANG>)) +
+                       Definitions> {};
 
-  using entry = Program;
+  using entry = Script;
   struct LINE_COMMENT : terminal<lit<"//"> + many(cr<R"(^\r\n)">)> {};
   struct BLOCK_COMMENT : terminal<through(lit<"/*">, lit<"*/">)> {};
   using ignored = WS;

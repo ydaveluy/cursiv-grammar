@@ -65,12 +65,17 @@ struct Rexx : cursiv::GrammarSpec {
       : terminal<lit<","> + many(CommentBody | Blank) + EolBody> {};
 
   // `/* %include name... */`: a directive shaped like a comment.
-  struct STMT_INCLUDE
-      : terminal<lit<"/*"> + many(Blank) + lit<"%"> + cr<"iI"> + cr<"nN"> +
-                 cr<"cC"> + cr<"lL"> + cr<"uU"> + cr<"dD"> + cr<"eE"> +
-                 some(Blank) +
-                 some(cr<"A-Za-z_!?#@$"> + many(cr<"A-Za-z_!?#@$0-9.">)) +
-                 many(Blank) + lit<"*/">> {};
+  static constexpr auto IncludeBody =
+      lit<"/*"> + many(Blank) + lit<"%"> + cr<"iI"> + cr<"nN"> + cr<"cC"> +
+      cr<"lL"> + cr<"uU"> + cr<"dD"> + cr<"eE"> + some(Blank) +
+      some(cr<"A-Za-z_!?#@$"> + many(cr<"A-Za-z_!?#@$0-9.">)) + many(Blank) +
+      lit<"*/">;
+  struct STMT_INCLUDE : terminal<IncludeBody> {};
+  // Right after an instruction, the directive ends the clause. When the clause
+  // goes on behind it, it is a comment.
+  struct LAST_INCLUDE : terminal<IncludeBody + &(many(CommentBody | Blank) +
+                                                 (EolBody | lit<";"> | eof))> {
+  };
 
   // ---- keywords: case-insensitive, spelled once. The seven also usable as
   // a bare name (ADDRESS(), ARG() ...) share their terminal with
@@ -169,10 +174,13 @@ struct Rexx : cursiv::GrammarSpec {
   // A string may not cross a line; its own quote, doubled, is the escape.
   static constexpr auto DqChar = lit<"\"\""> | cr<R"(^"\r\n)">;
   static constexpr auto SqChar = lit<"''"> | cr<R"(^'\r\n)">;
-  static constexpr auto QuotedBody = (lit<"\""> + many(DqChar) + lit<"\"">) |
-                                     (lit<"'"> + many(SqChar) + lit<"'">);
-  struct STRING : terminal<as<unquote_string>(
-                      !(QuotedBody + cr<"xXbB"> + !SymChar) + QuotedBody)> {};
+  // With a lone `x` or `b` right after it, the text is a hex or binary string,
+  // or an error.
+  static constexpr auto Radix = cr<"xXbB"> + !SymChar;
+  struct STRING
+      : terminal<as<unquote_string>(
+            (lit<"\""> + many(DqChar) + lit<"\""> + !(lit<"\""> | Radix)) |
+            (lit<"'"> + many(SqChar) + lit<"'"> + !(lit<"'"> | Radix)))> {};
 
   struct CONCAT : terminal<lit<"||">> {};
 
@@ -339,21 +347,33 @@ struct Rexx : cursiv::GrammarSpec {
   // ---- statements ----
   struct Instruction;
 
-  // An assignment never ends before a quote: the quote opens or continues
-  // its value, a reading that always wins.
+  // `end:` is a label and `end = 1` assigns: there the word is no keyword.
+  template <auto Word>
+  static constexpr auto clause_word =
+      !(Word + (ref<COLON> | lit<"=", !lit<"=">>)) + Word;
+
+  // The value is absent only where the clause ends, and goes on at a quote.
   struct Assignment
       : rule<assign<&ast::Assignment::target>(
                  ref<VAR_SYMBOL> | ref<SPECIAL_VAR> | ref<CONST_SYMBOL>) +
              ref<EQ> +
-             option(assign<&ast::Assignment::value>(ref<Expression>)) +
-             !cr<R"("')">> {};
-  struct CommandStmt : rule<assign<&ast::CommandStmt::value>(ref<Expression>)> {
+             ((assign<&ast::Assignment::value>(ref<Expression>) +
+               !cr<R"("')">) |
+              &(Delim | eof))> {};
+  // A symbol and a lone `=` open an assignment, not a comparison.
+  static constexpr auto AssignmentHead =
+      (ref<VAR_SYMBOL> | ref<SPECIAL_VAR> |
+       ref<CONST_SYMBOL>)+lit<"=", !lit<"=">>;
+  struct CommandStmt : rule<!AssignmentHead +
+                            assign<&ast::CommandStmt::value>(ref<Expression>)> {
   };
   struct Label
       : rule<assign<&ast::Label::name>(ref<VAR_SYMBOL> | ref<CONST_SYMBOL> |
                                        ref<NUMBER> | ref<STRING>) +
              ref<COLON>> {};
   struct Include : rule<assign<&ast::IncludeStmt::text>(ref<STMT_INCLUDE>)> {};
+  struct LastInclude
+      : rule<assign<&ast::IncludeStmt::text>(ref<LAST_INCLUDE>)> {};
 
   // The body of a do_ or an otherwise_; BlockBody below is the program.
   struct NestedBlock;
@@ -368,7 +388,7 @@ struct Rexx : cursiv::GrammarSpec {
   static constexpr auto DoRep =
       (assign<&ast::DoStmt::counter>(ref<Assignment>) + DoCnt) |
       flag<&ast::DoStmt::forever>(KWD_FOREVER) |
-      assign<&ast::DoStmt::repeatExpr>(ref<Expression>);
+      (!AssignmentHead + assign<&ast::DoStmt::repeatExpr>(ref<Expression>));
   static constexpr auto DoCond =
       (flag<&ast::DoStmt::isWhile>(KWD_WHILE) +
        assign<&ast::DoStmt::condExpr>(ref<Expression>)) |
@@ -379,33 +399,39 @@ struct Rexx : cursiv::GrammarSpec {
   // `DO` glued straight to what follows is refused.
   struct DoStmt : rule<create<ast::DoStmt>(
                       KWD_DO + option(DoRep) + option(DoCond) + some(Delim) +
-                      assign<&ast::DoStmt::body>(ref<NestedBlock>) + KWD_END +
+                      assign<&ast::DoStmt::body>(ref<NestedBlock>) +
+                      clause_word<KWD_END> +
                       option(assign<&ast::DoStmt::endName>(
                           ref<VAR_SYMBOL> | ref<SPECIAL_VAR>)))> {};
 
+  // `else = 1` assigns and `else:` is a label, and no label opens the branch.
+  static constexpr auto Else =
+      some(Delim) + KWD_ELSE +
+      !(lit<"=", !lit<"=">> | ref<COLON> | (many(Delim) + ref<Label>));
   struct IfStmt
       : rule<create<ast::IfStmt>(
             KWD_IF + assign<&ast::IfStmt::cond>(ref<Expression>) + many(Delim) +
             KWD_THEN + many(Delim) +
             assign<&ast::IfStmt::thenBranch>(ref<Instruction>) +
-            option(many(Delim) + KWD_ELSE + many(Delim) +
-                   assign<&ast::IfStmt::elseBranch>(ref<Instruction>)))> {};
+            option(commit(Else, many(Delim) + assign<&ast::IfStmt::elseBranch>(
+                                                  ref<Instruction>))))> {};
 
   struct When : rule<create<ast::WhenClause>(
                     KWD_WHEN + assign<&ast::WhenClause::cond>(ref<Expression>) +
                     many(Delim) + KWD_THEN + many(Delim) +
                     assign<&ast::WhenClause::body>(ref<Instruction>))> {};
-  // A bare `ref<Instruction>` (then_/else_/when_'s single action) does not
-  // sit inside a block loop, so nothing else consumes the delimiter that
-  // follows it: each step here does, the way BlockBody's own loop does.
+  // Labels may stand before each WHEN, the OTHERWISE and the END.
+  static constexpr auto SelectDelims =
+      Delim + many(Delim | append<&ast::SelectStmt::labels>(ref<Label>)) +
+      !ref<Label>;
   struct SelectStmt
       : rule<create<ast::SelectStmt>(
-            KWD_SELECT + some(Delim) +
-            some(append<&ast::SelectStmt::whens>(ref<When>) + many(Delim)) +
+            KWD_SELECT + SelectDelims +
+            some(append<&ast::SelectStmt::whens>(ref<When>) + SelectDelims) +
             option(flag<&ast::SelectStmt::hasOtherwise>(KWD_OTHERWISE) +
                    many(Delim) +
                    assign<&ast::SelectStmt::otherwiseBody>(ref<NestedBlock>)) +
-            KWD_END)> {};
+            clause_word<KWD_END>)> {};
 
   // ---- keyword_instruction ----
   struct AddressStmt
@@ -417,11 +443,11 @@ struct Rexx : cursiv::GrammarSpec {
                 (KWD_VALUE +
                  assign<&ast::AddressStmt::envValue>(ref<Expression>))))> {};
 
-  struct ArgStmt
-      : rule<create<ast::ArgStmt>(
-            KWD_ARG + append<&ast::ArgStmt::templates>(ref<TemplateSlot>) +
-            many(ref<COMMA> +
-                 append<&ast::ArgStmt::templates>(ref<TemplateSlot>)))> {};
+  struct ArgStmt : rule<create<ast::ArgStmt>(
+                       clause_word<KWD_ARG> +
+                       append<&ast::ArgStmt::templates>(ref<TemplateSlot>) +
+                       many(ref<COMMA> + append<&ast::ArgStmt::templates>(
+                                             ref<TemplateSlot>)))> {};
 
   static constexpr auto CallArgs = ArgListInto<&ast::CallStmt::args>;
   struct CallStmt
@@ -517,11 +543,11 @@ struct Rexx : cursiv::GrammarSpec {
                    some(append<&ast::ProcedureStmt::exposed>(ref<VarRef>))))> {
   };
 
-  struct PullStmt
-      : rule<create<ast::PullStmt>(
-            KWD_PULL + append<&ast::PullStmt::templates>(ref<TemplateSlot>) +
-            many(ref<COMMA> +
-                 append<&ast::PullStmt::templates>(ref<TemplateSlot>)))> {};
+  struct PullStmt : rule<create<ast::PullStmt>(
+                        clause_word<KWD_PULL> +
+                        append<&ast::PullStmt::templates>(ref<TemplateSlot>) +
+                        many(ref<COMMA> + append<&ast::PullStmt::templates>(
+                                              ref<TemplateSlot>)))> {};
 
   struct PushStmt
       : rule<create<ast::PushStmt>(
@@ -579,23 +605,23 @@ struct Rexx : cursiv::GrammarSpec {
              ref<SayStmt> | ref<SignalStmt> | ref<TraceStmt> | ref<UpperStmt>> {
   };
 
-  static constexpr auto Keyed =
-      ref<DoStmt> | ref<IfStmt> | ref<SelectStmt> | ref<KeywordInstruction>;
-  struct Instruction : rule<Keyed | ref<Assignment> | ref<CommandStmt>> {};
+  struct Instruction
+      : rule<ref<DoStmt> | ref<IfStmt> | ref<SelectStmt> |
+             ref<KeywordInstruction> | ref<Assignment> | ref<CommandStmt>> {};
 
-  // A clause that starts with a term follows a delimiter, a label or an
-  // include: right after another clause, the term would go on with it. A
-  // clause that starts with a keyword may follow directly.
-  static constexpr auto Opener = append<&ast::Block::body>(ref<Label>) |
-                                 append<&ast::Block::body>(ref<Include>);
-  static constexpr auto Clauses = append<&ast::Block::body>(ref<Instruction>) +
-                                  many(append<&ast::Block::body>(Keyed));
-  static constexpr auto BlockItems =
-      option((Clauses | (Opener + option(Clauses))) +
-             many((Delim | Opener) + option(Clauses)));
-  struct BlockBody : rule<create<ast::Block>(many(Delim) + BlockItems)> {};
+  // An instruction ends at a delimiter, a label or a last include; the last one
+  // of the program also at its end.
+  static constexpr auto Clause = append<&ast::Block::body>(ref<Instruction>);
+  static constexpr auto BlockItem =
+      append<&ast::Block::body>(ref<Label> | ref<Include>) |
+      (Clause +
+       (Delim | append<&ast::Block::body>(ref<Label> | ref<LastInclude>)));
+  struct BlockBody
+      : rule<create<ast::Block>(many(Delim | BlockItem) + option(Clause))> {};
   // A body starts at its first item: the header takes the delimiters before it.
-  struct NestedBlock : rule<create<ast::Block>(BlockItems)> {};
+  struct NestedBlock
+      : rule<create<ast::Block>(option(BlockItem + many(Delim | BlockItem)))> {
+  };
 
   using entry = BlockBody;
   using ignored = list<WS, COMMENT, CONTINUATION>;

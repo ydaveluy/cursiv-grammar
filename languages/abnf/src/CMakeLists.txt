@@ -4,8 +4,7 @@
 cursiv_generate_language(ID abnf
     GRAMMAR    abnf/AbnfGrammar.hpp
     NAMESPACE  abnf::Abnf
-    EXTENSIONS .abnf
-    OUT        abnf/generated)
+    EXTENSIONS .abnf)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

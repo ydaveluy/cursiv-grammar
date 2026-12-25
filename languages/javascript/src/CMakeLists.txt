@@ -4,8 +4,7 @@
 cursiv_generate_language(ID javascript
     GRAMMAR    javascript/JavaScriptGrammar.hpp
     NAMESPACE  javascript::JavaScript
-    EXTENSIONS .js
-    OUT        javascript/generated)
+    EXTENSIONS .js)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

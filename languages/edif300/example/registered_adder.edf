@@ -1,0 +1,375 @@
+(edif ADDER_DESIGN
+  (edifVersion 3 0 0)
+  (edifHeader
+    (edifLevel 0)
+    (keywordMap
+      (k0KeywordLevel))
+    (unitDefinitions
+      (unit nanosecond 1 (e 1 -9) (second 1))
+      (unit picofarad 1 (e 1 -12) (farad 1)))
+    (fontDefinitions)
+    (physicalDefaults)
+    (status
+      (comment "Netlist of a registered four-bit adder, written by hand")
+      (written
+        (timeStamp (date 2024 3 11) (time 9 30 0)))))
+  (library GATES
+    (libraryHeader
+      (edifLevel 0)
+      (nameCaseSensitivity)
+      (technology
+        (physicalScaling)
+        (comment "Generic two-input gates and one flip-flop")))
+    (cell XOR2
+      (cellHeader
+        (status
+          (written
+            (timeStamp (date 2024 3 11) (time 9 30 0))
+            (comment "Two-input exclusive OR"))))
+      (cluster XOR2_cluster
+        (interface
+          (interfaceUnits)
+          (port A (inputPort))
+          (port B (inputPort))
+          (port Y (outputPort))
+        )
+        (clusterHeader)
+      )
+    )
+    (cell AND2
+      (cellHeader
+        (status
+          (written
+            (timeStamp (date 2024 3 11) (time 9 30 0))
+            (comment "Two-input AND"))))
+      (cluster AND2_cluster
+        (interface
+          (interfaceUnits)
+          (port A (inputPort))
+          (port B (inputPort))
+          (port Y (outputPort))
+        )
+        (clusterHeader)
+      )
+    )
+    (cell OR2
+      (cellHeader
+        (status
+          (written
+            (timeStamp (date 2024 3 11) (time 9 30 0))
+            (comment "Two-input OR"))))
+      (cluster OR2_cluster
+        (interface
+          (interfaceUnits)
+          (port A (inputPort))
+          (port B (inputPort))
+          (port Y (outputPort))
+        )
+        (clusterHeader)
+      )
+    )
+    (cell DFF
+      (cellHeader
+        (status
+          (written
+            (timeStamp (date 2024 3 11) (time 9 30 0))
+            (comment "Rising-edge D flip-flop with clear"))))
+      (cluster DFF_cluster
+        (interface
+          (interfaceUnits)
+          (port D (inputPort))
+          (port CLK (inputPort))
+          (port CLR (inputPort))
+          (port Q (outputPort))
+        )
+        (clusterHeader)
+      )
+    )
+  )
+  (library ARITH
+    (libraryHeader
+      (edifLevel 0)
+      (nameCaseSensitivity)
+      (technology
+        (physicalScaling)))
+    (cell FULL_ADDER
+      (cellHeader
+        (status
+          (written
+            (timeStamp (date 2024 3 11) (time 9 30 0))
+            (comment "One bit full adder"))))
+      (cluster FULL_ADDER_cluster
+        (interface
+          (interfaceUnits)
+          (port A (inputPort))
+          (port B (inputPort))
+          (port CIN (inputPort))
+          (port SUM (outputPort))
+          (port COUT (outputPort))
+        )
+        (clusterHeader)
+        (connectivityView netlist
+          (connectivityViewHeader
+            (connectivityUnits))
+          (logicalConnectivity
+            (instance X1
+              (clusterRef XOR2_cluster (cellRef XOR2))
+              (property role (string "half sum")))
+            (instance X2
+              (clusterRef XOR2_cluster (cellRef XOR2))
+              (property role (string "sum")))
+            (instance A1
+              (clusterRef AND2_cluster (cellRef AND2))
+              (property role (string "generate")))
+            (instance A2
+              (clusterRef AND2_cluster (cellRef AND2))
+              (property role (string "propagate")))
+            (instance O1
+              (clusterRef OR2_cluster (cellRef OR2))
+              (property role (string "carry")))
+            (signal a
+              (signalJoined
+                (portRef A)
+                (portInstanceRef A (instanceRef X1))
+                (portInstanceRef A (instanceRef A1))
+              ))
+            (signal b
+              (signalJoined
+                (portRef B)
+                (portInstanceRef B (instanceRef X1))
+                (portInstanceRef B (instanceRef A1))
+              ))
+            (signal cin
+              (signalJoined
+                (portRef CIN)
+                (portInstanceRef B (instanceRef X2))
+                (portInstanceRef B (instanceRef A2))
+              ))
+            (signal halfsum
+              (signalJoined
+                (portInstanceRef Y (instanceRef X1))
+                (portInstanceRef A (instanceRef X2))
+                (portInstanceRef A (instanceRef A2))
+              ))
+            (signal sum
+              (signalJoined
+                (portInstanceRef Y (instanceRef X2))
+                (portRef SUM)
+              ))
+            (signal gen
+              (signalJoined
+                (portInstanceRef Y (instanceRef A1))
+                (portInstanceRef A (instanceRef O1))
+              ))
+            (signal prop
+              (signalJoined
+                (portInstanceRef Y (instanceRef A2))
+                (portInstanceRef B (instanceRef O1))
+              ))
+            (signal cout
+              (signalJoined
+                (portInstanceRef Y (instanceRef O1))
+                (portRef COUT)
+              ))
+          )
+          (connectivityStructure))
+      )
+    )
+    (cell ADDER4
+      (cellHeader
+        (status
+          (written
+            (timeStamp (date 2024 3 11) (time 9 30 0))
+            (comment "Four bit ripple carry adder with registered result"))))
+      (cluster ADDER4_cluster
+        (interface
+          (interfaceUnits)
+          (port A0 (inputPort))
+          (port A1 (inputPort))
+          (port A2 (inputPort))
+          (port A3 (inputPort))
+          (port B0 (inputPort))
+          (port B1 (inputPort))
+          (port B2 (inputPort))
+          (port B3 (inputPort))
+          (port CIN (inputPort))
+          (port CLK (inputPort))
+          (port CLR (inputPort))
+          (port S0 (outputPort))
+          (port S1 (outputPort))
+          (port S2 (outputPort))
+          (port S3 (outputPort))
+          (port COUT (outputPort))
+        )
+        (clusterHeader)
+        (connectivityView netlist
+          (connectivityViewHeader
+            (connectivityUnits))
+          (logicalConnectivity
+            (instance FA0
+              (clusterRef FULL_ADDER_cluster (cellRef FULL_ADDER))
+              (property role (string "adder stage 0")))
+            (instance R0
+              (clusterRef DFF_cluster (cellRef DFF))
+              (property role (string "result bit 0")))
+            (instance FA1
+              (clusterRef FULL_ADDER_cluster (cellRef FULL_ADDER))
+              (property role (string "adder stage 1")))
+            (instance R1
+              (clusterRef DFF_cluster (cellRef DFF))
+              (property role (string "result bit 1")))
+            (instance FA2
+              (clusterRef FULL_ADDER_cluster (cellRef FULL_ADDER))
+              (property role (string "adder stage 2")))
+            (instance R2
+              (clusterRef DFF_cluster (cellRef DFF))
+              (property role (string "result bit 2")))
+            (instance FA3
+              (clusterRef FULL_ADDER_cluster (cellRef FULL_ADDER))
+              (property role (string "adder stage 3")))
+            (instance R3
+              (clusterRef DFF_cluster (cellRef DFF))
+              (property role (string "result bit 3")))
+            (instance RC
+              (clusterRef DFF_cluster (cellRef DFF))
+              (property role (string "carry flag")))
+            (signal a0
+              (signalJoined
+                (portRef A0)
+                (portInstanceRef A (instanceRef FA0))
+              ))
+            (signal b0
+              (signalJoined
+                (portRef B0)
+                (portInstanceRef B (instanceRef FA0))
+              ))
+            (signal sum0
+              (signalJoined
+                (portInstanceRef SUM (instanceRef FA0))
+                (portInstanceRef D (instanceRef R0))
+              ))
+            (signal s0
+              (signalJoined
+                (portInstanceRef Q (instanceRef R0))
+                (portRef S0)
+              ))
+            (signal a1
+              (signalJoined
+                (portRef A1)
+                (portInstanceRef A (instanceRef FA1))
+              ))
+            (signal b1
+              (signalJoined
+                (portRef B1)
+                (portInstanceRef B (instanceRef FA1))
+              ))
+            (signal sum1
+              (signalJoined
+                (portInstanceRef SUM (instanceRef FA1))
+                (portInstanceRef D (instanceRef R1))
+              ))
+            (signal s1
+              (signalJoined
+                (portInstanceRef Q (instanceRef R1))
+                (portRef S1)
+              ))
+            (signal a2
+              (signalJoined
+                (portRef A2)
+                (portInstanceRef A (instanceRef FA2))
+              ))
+            (signal b2
+              (signalJoined
+                (portRef B2)
+                (portInstanceRef B (instanceRef FA2))
+              ))
+            (signal sum2
+              (signalJoined
+                (portInstanceRef SUM (instanceRef FA2))
+                (portInstanceRef D (instanceRef R2))
+              ))
+            (signal s2
+              (signalJoined
+                (portInstanceRef Q (instanceRef R2))
+                (portRef S2)
+              ))
+            (signal a3
+              (signalJoined
+                (portRef A3)
+                (portInstanceRef A (instanceRef FA3))
+              ))
+            (signal b3
+              (signalJoined
+                (portRef B3)
+                (portInstanceRef B (instanceRef FA3))
+              ))
+            (signal sum3
+              (signalJoined
+                (portInstanceRef SUM (instanceRef FA3))
+                (portInstanceRef D (instanceRef R3))
+              ))
+            (signal s3
+              (signalJoined
+                (portInstanceRef Q (instanceRef R3))
+                (portRef S3)
+              ))
+            (signal carry0
+              (signalJoined
+                (portRef CIN)
+                (portInstanceRef CIN (instanceRef FA0))
+              ))
+            (signal carry1
+              (signalJoined
+                (portInstanceRef COUT (instanceRef FA0))
+                (portInstanceRef CIN (instanceRef FA1))
+              ))
+            (signal carry2
+              (signalJoined
+                (portInstanceRef COUT (instanceRef FA1))
+                (portInstanceRef CIN (instanceRef FA2))
+              ))
+            (signal carry3
+              (signalJoined
+                (portInstanceRef COUT (instanceRef FA2))
+                (portInstanceRef CIN (instanceRef FA3))
+              ))
+            (signal carry4
+              (signalJoined
+                (portInstanceRef COUT (instanceRef FA3))
+                (portInstanceRef D (instanceRef RC))
+              ))
+            (signal carryOut
+              (signalJoined
+                (portInstanceRef Q (instanceRef RC))
+                (portRef COUT)
+              ))
+            (signal clock
+              (signalJoined
+                (portRef CLK)
+                (portInstanceRef CLK (instanceRef R0))
+                (portInstanceRef CLK (instanceRef R1))
+                (portInstanceRef CLK (instanceRef R2))
+                (portInstanceRef CLK (instanceRef R3))
+                (portInstanceRef CLK (instanceRef RC))
+              ))
+            (signal clear
+              (signalJoined
+                (portRef CLR)
+                (portInstanceRef CLR (instanceRef R0))
+                (portInstanceRef CLR (instanceRef R1))
+                (portInstanceRef CLR (instanceRef R2))
+                (portInstanceRef CLR (instanceRef R3))
+                (portInstanceRef CLR (instanceRef RC))
+              ))
+          )
+          (connectivityStructure))
+      )
+    )
+  )
+  (design ADDER
+    (cellRef ADDER4
+      (libraryRef ARITH))
+    (designHeader
+      (designUnits)
+      (property targetPeriod (number 25) (unitRef nanosecond))))
+)

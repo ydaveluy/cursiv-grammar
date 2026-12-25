@@ -4,8 +4,7 @@
 cursiv_generate_language(ID sharc
     GRAMMAR    sharc/SharcGrammar.hpp
     NAMESPACE  sharc::Sharc
-    EXTENSIONS .dsp
-    OUT        sharc/generated)
+    EXTENSIONS .dsp)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

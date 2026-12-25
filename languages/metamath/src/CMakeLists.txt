@@ -4,8 +4,7 @@
 cursiv_generate_language(ID metamath
     GRAMMAR    metamath/MetamathGrammar.hpp
     NAMESPACE  metamath::Metamath
-    EXTENSIONS .mm
-    OUT        metamath/generated)
+    EXTENSIONS .mm)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

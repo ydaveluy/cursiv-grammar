@@ -1,9 +1,10 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -22,53 +23,32 @@ inline bool name(const a::Expr* node, std::string_view value) {
   return n && !n->base && n->name == value;
 }
 template <class Language>
-bool run(const Language& language) {
-  bool ok = true;
-  auto check = [&](bool value, const char* what) {
-    if (!value) {
-      std::fprintf(stderr, "informix native: %s\n", what);
-      ok = false;
-    }
-  };
+void run(const Language& language) {
   auto expression = [&](std::string_view text, auto inspect) {
     const std::string source =
         "MAIN LET x = " + std::string(text) + " END MAIN";
     const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* root = result.template valueAs<a::Program>();
     const auto* let = root && root->main && root->main->body.size() == 1
                           ? cursiv::ast_cast<a::LetStmt>(root->main->body[0])
                           : nullptr;
-    const bool clean = result.accepted && !result.cst().recovered() &&
-                       result.diagnostics.empty() && let &&
-                       let->values.size() == 1;
-    check(clean, "clean expression and one owned LET value");
-    if (!clean) {
-      std::fprintf(stderr, "informix expression: %.*s\n", int(text.size()),
-                   text.data());
-      for (const auto& d : result.diagnostics)
-        std::fprintf(stderr, "kind=%u element=%u bytes=%u..%u\n",
-                     unsigned(d.kind), unsigned(d.element), d.begin, d.end);
-    }
-    if (let && let->values.size() == 1) {
-      check(let->values[0]->parent == let, "LET expression parent");
-      inspect(let->values[0]);
-    }
+    REQUIRE(let && let->values.size() == 1);
+    CHECK(let->values[0]->parent == let);
+    inspect(let->values[0]);
   };
   expression("2 ** 3 ** 2", [&](const auto* node) {
     const auto* p = cursiv::ast_cast<a::BinaryExpr>(node);
     const auto* left = p ? cursiv::ast_cast<a::BinaryExpr>(p->left) : nullptr;
-    check(p && p->op == a::Op::power && number(p->right, 2) && left &&
-              left->op == a::Op::power && number(left->left, 2) &&
-              number(left->right, 3),
-          "power is left associative in the native table");
+    CHECK(p && p->op == a::Op::power && number(p->right, 2) && left &&
+          left->op == a::Op::power && number(left->left, 2) &&
+          number(left->right, 3));
   });
   expression("8 * 5 MOD 3", [&](const auto* node) {
     const auto* p = cursiv::ast_cast<a::BinaryExpr>(node);
     const auto* right = p ? cursiv::ast_cast<a::BinaryExpr>(p->right) : nullptr;
-    check(p && p->op == a::Op::multiply && number(p->left, 8) && right &&
-              right->op == a::Op::mod && number(right->left, 5),
-          "MOD binds before multiply");
+    CHECK(p && p->op == a::Op::multiply && number(p->left, 8) && right &&
+          right->op == a::Op::mod && number(right->left, 5));
   });
   expression("NOT a = b AND c", [&](const auto* node) {
     const auto* and_ = cursiv::ast_cast<a::BinaryExpr>(node);
@@ -76,100 +56,84 @@ bool run(const Language& language) {
         and_ ? cursiv::ast_cast<a::UnaryExpr>(and_->left) : nullptr;
     const auto* equal =
         not_ ? cursiv::ast_cast<a::BinaryExpr>(not_->operand) : nullptr;
-    check(and_ && and_->op == a::Op::logical_and && name(and_->right, "c") &&
-              not_ && not_->op == "NOT" && equal && equal->op == a::Op::eq,
-          "NOT binds after comparisons and before AND");
+    CHECK(and_ && and_->op == a::Op::logical_and && name(and_->right, "c") &&
+          not_ && not_->op == "NOT" && equal && equal->op == a::Op::eq);
   });
   expression("a == b", [&](const auto* node) {
     const auto* p = cursiv::ast_cast<a::BinaryExpr>(node);
-    check(p && p->op == a::Op::eq && name(p->left, "a") && name(p->right, "b"),
-          "native double equality");
+    CHECK(p && p->op == a::Op::eq && name(p->left, "a") && name(p->right, "b"));
   });
   expression("a NOT IN (1, 2)", [&](const auto* node) {
     const auto* p = cursiv::ast_cast<a::InExpr>(node);
-    check(p && p->negated && name(p->operand, "a") && p->values.size() == 2 &&
-              number(p->values[0], 1) && number(p->values[1], 2) &&
-              !p->subquery,
-          "IN list and negation retained");
+    CHECK(p && p->negated && name(p->operand, "a") && p->values.size() == 2 &&
+          number(p->values[0], 1) && number(p->values[1], 2) && !p->subquery);
   });
   expression("a IN (SELECT id FROM t)", [&](const auto* node) {
     const auto* p = cursiv::ast_cast<a::InExpr>(node);
-    check(p && !p->negated && p->values.empty() && p->subquery &&
-              p->subquery->parent == p,
-          "IN subquery retained");
+    CHECK(p && !p->negated && p->values.empty() && p->subquery &&
+          p->subquery->parent == p);
   });
   expression("a > SOME (SELECT id FROM t)", [&](const auto* node) {
     const auto* p = cursiv::ast_cast<a::QuantifiedExpr>(node);
-    check(p && p->some && !p->all && !p->any && p->op == a::CompareOp::gt &&
-              p->subquery,
-          "SOME quantifier retained");
+    CHECK(p && p->some && !p->all && !p->any && p->op == a::CompareOp::gt &&
+          p->subquery);
   });
   expression(R"4gl(a LIKE "!_%" ESCAPE "!")4gl", [&](const auto* node) {
     const auto* p = cursiv::ast_cast<a::LikeExpr>(node);
-    check(p && !p->matches && p->escape && p->escape->value == "!" &&
-              p->escape->parent == p,
-          "LIKE ESCAPE literal retained");
+    CHECK(p && !p->matches && p->escape && p->escape->value == "!" &&
+          p->escape->parent == p);
   });
   expression("a LIKE b = c", [&](const auto* node) {
     const auto* p = cursiv::ast_cast<a::BinaryExpr>(node);
-    check(p && p->op == a::Op::eq && cursiv::ast_cast<a::LikeExpr>(p->left) &&
-              name(p->right, "c"),
-          "LIKE binds before comparison");
+    CHECK(p && p->op == a::Op::eq && cursiv::ast_cast<a::LikeExpr>(p->left) &&
+          name(p->right, "c"));
   });
   expression("a IN (1) BETWEEN 0 AND 1 IS NULL", [&](const auto* node) {
     const auto* p = cursiv::ast_cast<a::IsNullExpr>(node);
     const auto* between =
         p ? cursiv::ast_cast<a::BetweenExpr>(p->operand) : nullptr;
-    check(between && cursiv::ast_cast<a::InExpr>(between->operand),
-          "IN, BETWEEN and IS NULL have distinct native priorities");
+    CHECK(between && cursiv::ast_cast<a::InExpr>(between->operand));
   });
   expression("a || b CLIPPED", [&](const auto* node) {
     const auto* p = cursiv::ast_cast<a::FormatExpr>(node);
     const auto* concat =
         p ? cursiv::ast_cast<a::BinaryExpr>(p->operand) : nullptr;
-    check(p && p->op == a::FormatOperator::clipped && concat &&
-              concat->op == a::Op::concat,
-          "CLIPPED binds after concatenation");
+    CHECK(p && p->op == a::FormatOperator::clipped && concat &&
+          concat->op == a::Op::concat);
   });
   expression(R"4gl(a USING "####")4gl", [&](const auto* node) {
     const auto* p = cursiv::ast_cast<a::FormatExpr>(node);
     const auto* format =
         p ? cursiv::ast_cast<a::StringLit>(p->format) : nullptr;
-    check(p && p->op == a::FormatOperator::using_ && name(p->operand, "a") &&
-              format && format->value == "####",
-          "USING format string retained");
+    CHECK(p && p->op == a::FormatOperator::using_ && name(p->operand, "a") &&
+          format && format->value == "####");
   });
   expression("ASCII 65", [&](const auto* node) {
     const auto* p = cursiv::ast_cast<a::FormatExpr>(node);
-    check(p && p->op == a::FormatOperator::ascii && number(p->operand, 65),
-          "ASCII prefix operator");
+    CHECK(p && p->op == a::FormatOperator::ascii && number(p->operand, 65));
   });
   expression("ASCII(65)", [&](const auto* node) {
     const auto* p = cursiv::ast_cast<a::FuncCall>(node);
-    check(p && p->name == "ASCII" && p->args.size() == 1 &&
-              number(p->args[0], 65),
-          "existing parenthesized built-in call retains its AST");
+    CHECK(p && p->name == "ASCII" && p->args.size() == 1 &&
+          number(p->args[0], 65));
   });
   expression("CURRENT YEAR TO SECOND", [&](const auto* node) {
     const auto* p = cursiv::ast_cast<a::TemporalExpr>(node);
-    check(p && p->kind == a::TemporalKind::current && p->payload.empty() &&
-              p->from == a::TimeUnit::year && p->to == a::TimeUnit::second,
-          "CURRENT qualifier retained");
+    CHECK(p && p->kind == a::TemporalKind::current && p->payload.empty() &&
+          p->from == a::TimeUnit::year && p->to == a::TimeUnit::second);
   });
   expression(
       "DATETIME(2024-02-29 12:34:56) YEAR TO SECOND", [&](const auto* node) {
         const auto* p = cursiv::ast_cast<a::TemporalExpr>(node);
-        check(p && p->kind == a::TemporalKind::datetime_literal &&
-                  p->payload == "(2024-02-29 12:34:56)" &&
-                  p->from == a::TimeUnit::year && p->to == a::TimeUnit::second,
-              "DATETIME literal source and qualifier retained");
+        CHECK(p && p->kind == a::TemporalKind::datetime_literal &&
+              p->payload == "(2024-02-29 12:34:56)" &&
+              p->from == a::TimeUnit::year && p->to == a::TimeUnit::second);
       });
   expression("INTERVAL(2 06:00) DAY(2) TO MINUTE", [&](const auto* node) {
     const auto* p = cursiv::ast_cast<a::TemporalExpr>(node);
-    check(p && p->kind == a::TemporalKind::interval_literal &&
-              p->payload == "(2 06:00)" && p->from == a::TimeUnit::day &&
-              p->fromPrecision == 2 && p->to == a::TimeUnit::minute,
-          "INTERVAL literal and precision retained");
+    CHECK(p && p->kind == a::TemporalKind::interval_literal &&
+          p->payload == "(2 06:00)" && p->from == a::TimeUnit::day &&
+          p->fromPrecision == 2 && p->to == a::TimeUnit::minute);
   });
 
   constexpr std::string_view source = R"4gl(
@@ -211,17 +175,10 @@ FORMAT
 END REPORT;
 )4gl";
   const auto result =
-      language.language.parser->parse(source, cursiv::kNoCancel);
+      cursiv::test::expectCleanParse(*language.language.parser, source);
   const auto* root = result.template valueAs<a::Program>();
-  check(result.accepted && !result.cst().recovered() &&
-            result.diagnostics.empty() && root && root->main &&
-            root->definitions.size() == 1,
-        "native declaration/statement source parses clean");
-  if (result.cst().recovered() || !result.diagnostics.empty())
-    for (const auto& d : result.diagnostics)
-      std::fprintf(stderr,
-                   "informix declaration: kind=%u element=%u bytes=%u..%u\n",
-                   unsigned(d.kind), unsigned(d.element), d.begin, d.end);
+  CHECK(root && root->main && root->definitions.size() == 1);
+
   bool escaped = false, single = false, classic = false, discarded = false,
        real = false;
   bool record = false, like = false, label = false, wait = false,
@@ -293,18 +250,15 @@ END REPORT;
                  name(p->items[0]->value, "p");
     }
   }
-  check(escaped && single && classic && !discarded && real && record && like &&
-            label && wait,
-        "native lexical/module/declaration fields retained");
-  check(relative && first && off && variable && menu && visible && hidden &&
-            qualified && quoted && table,
-        "native window/menu/table fields retained");
-  check(firstPage && normalPage && spaces && wrap && suppressed && newline,
-        "native report fields and PRINT semicolon behavior retained");
+  CHECK(escaped && single && classic && !discarded && real && record && like &&
+        label && wait);
+  CHECK(relative && first && off && variable && menu && visible && hidden &&
+        qualified && quoted && table);
+  CHECK(firstPage && normalPage && spaces && wrap && suppressed && newline);
   if (root && !result.cst().recovered() && result.diagnostics.empty()) {
     std::unordered_set<const cursiv::AstNode*> seen;
     bool owned = true;
-    auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         owned = false;
         return;
@@ -317,23 +271,28 @@ END REPORT;
           });
     };
     walk(walk, *root);
-    check(owned && seen.size() == result.nodes().size(),
-          "every selected AST node is uniquely owned and contained in its "
-          "parent CST");
+    CHECK(owned && seen.size() == result.nodes().size());
   }
-  const auto module = language.language.parser->parse(
-      "FUNCTION helper(x) DEFINE x INTEGER RETURN x END FUNCTION;",
-      cursiv::kNoCancel);
+  const auto module = cursiv::test::expectCleanParse(
+      *language.language.parser,
+      "FUNCTION helper(x) DEFINE x INTEGER RETURN x END FUNCTION;");
   const auto* mod = module.template valueAs<a::Program>();
-  check(module.accepted && !module.cst().recovered() &&
-            module.diagnostics.empty() && mod && !mod->main &&
-            mod->definitions.size() == 1,
-        "function-only source module does not require MAIN");
+  CHECK(mod && !mod->main && mod->definitions.size() == 1);
   const auto emptyUnique = language.language.parser->parse(
       "MAIN CREATE TABLE t (UNIQUE ()) END MAIN", cursiv::kNoCancel);
-  check(!emptyUnique.accepted || emptyUnique.cst().recovered() ||
-            !emptyUnique.diagnostics.empty(),
-        "UNIQUE requires at least one column");
+  CHECK(!emptyUnique.accepted || emptyUnique.cst().recovered() ||
+        !emptyUnique.diagnostics.empty());
+  const auto executed = cursiv::test::expectCleanParse(
+      *language.language.parser,
+      "MAIN EXECUTE p INTO price, total USING code END MAIN");
+  const auto* caller = executed.template valueAs<a::Program>();
+  const auto* execute =
+      caller && caller->main && caller->main->body.size() == 1
+          ? cursiv::ast_cast<a::ExecuteStmt>(caller->main->body[0])
+          : nullptr;
+  CHECK(execute && execute->intoVars.size() == 2 &&
+        name(execute->intoVars[1], "total") && execute->usingVars.size() == 1 &&
+        name(execute->usingVars[0], "code"));
   struct Invalid {
     const char* source;
     const char* code;
@@ -354,17 +313,14 @@ END REPORT;
            "informix.menu-options"}}) {
     const auto validation =
         cursiv::test::validationHelper(language.language, c.source);
-    check(validation.document->parseResult.accepted &&
-              !validation.document->parseResult.cst().recovered() &&
-              validation.diagnostics.size() == 1 &&
-              validation.diagnostics[0].code == c.code,
-          c.code);
+    CHECK(validation.document->parseResult.accepted &&
+          !validation.document->parseResult.cst().recovered() &&
+          validation.diagnostics.size() == 1 &&
+          validation.diagnostics[0].code == c.code);
   }
   const auto validEscape = cursiv::test::validationHelper(
       language.language,
       R"4gl(MAIN LET x = a LIKE "x" ESCAPE "é" END MAIN)4gl");
-  check(validEscape.diagnostics.empty(),
-        "one UTF-8 scalar is a valid escape character");
-  return ok;
+  CHECK(validEscape.diagnostics.empty());
 }
 }  // namespace informix_native_followup

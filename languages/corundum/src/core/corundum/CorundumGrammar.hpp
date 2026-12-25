@@ -23,7 +23,13 @@ struct Corundum : cursiv::GrammarSpec {
   struct CRLF : terminal<option(lit<"\r">) + lit<"\n">> {};
 
   static constexpr auto IdBody = cr<"a-zA-Z_"> + many(w);
-  struct ID : terminal<IdBody> {};
+  // The reserved words, which are never names.
+  static constexpr auto Keyword =
+      kw<"require"> | kw<"end"> | kw<"def"> | kw<"return"> | kw<"pir"> |
+      kw<"if"> | kw<"else"> | kw<"elsif"> | kw<"unless"> | kw<"while"> |
+      kw<"retry"> | kw<"break"> | kw<"for"> | kw<"true"> | kw<"false"> |
+      kw<"and"> | kw<"or"> | kw<"not"> | kw<"nil">;
+  struct ID : terminal<!Keyword + IdBody> {};
   struct ID_FUNCTION : terminal<IdBody + lit<"?">> {};
   struct ID_GLOBAL : terminal<lit<"$"> + IdBody> {};
 
@@ -106,57 +112,61 @@ struct Corundum : cursiv::GrammarSpec {
                               left(as<ast::BinOp::add>(lit<"+">) |
                                    as<ast::BinOp::sub>(lit<"-">)))> {};
 
+  static constexpr auto PowerOp = as<ast::BinOp::exp>(lit<"**">);
+  static constexpr auto MulOps = ref<MulOp> | as<ast::BinOp::div>(lit<"/">) |
+                                 as<ast::BinOp::mod>(lit<"%">);
+  static constexpr auto AddOps = ref<AddOp> | as<ast::BinOp::sub>(lit<"-">);
+  static constexpr auto ShiftOps =
+      as<ast::BinOp::shl>(lit<"<<">) | as<ast::BinOp::shr>(lit<">>">);
+  static constexpr auto BitAnd = as<ast::BinOp::bit_and>(lit<"&">);
+  static constexpr auto BitOrOps =
+      as<ast::BinOp::bit_or>(lit<"|">) | as<ast::BinOp::bit_xor>(lit<"^">);
+  static constexpr auto OrderOps =
+      as<ast::BinOp::lt>(lit<"<">) | as<ast::BinOp::gt>(lit<">">) |
+      as<ast::BinOp::le>(lit<"<=">) | as<ast::BinOp::ge>(lit<">=">);
+  static constexpr auto EqualOps =
+      as<ast::BinOp::eq>(lit<"==">) | as<ast::BinOp::ne>(lit<"!=">);
+  static constexpr auto AnyBinaryOp = PowerOp | MulOps | AddOps | ShiftOps |
+                                      BitAnd | BitOrOps | OrderOps | EqualOps |
+                                      ref<OrOp> | ref<AndOp>;
+
+  // `a = b + c` assigns the sum, `a = [b] + c` adds to the assignment.
   struct ExprPrimary
       : rule<ref<CallAtom> |
-             (Writable +
-              option(nest<ast::Assign, &ast::Assign::target>(
-                  assign<&ast::Assign::op>(AnyAssignOp) +
-                  (assign<&ast::Assign::value>(ref<ArrayLitAtom>)      //
-                   | assign<&ast::Assign::value>(ref<Expression>)))))  //
-             | ref<IntLitAtom>                                         //
-             | ref<FloatLitAtom>                                       //
-             | ref<StringLitAtom>                                      //
-             | ref<BoolLitAtom>                                        //
-             | create<ast::NilLit>(kw<"nil">)                          //
+             (Writable + option(nest<ast::Assign, &ast::Assign::target>(
+                             assign<&ast::Assign::op>(AnyAssignOp) +
+                             (assign<&ast::Assign::value>(ref<ArrayLitAtom>)  //
+                              | (assign<&ast::Assign::value>(ref<Expression>) +
+                                 !AnyBinaryOp)))))  //
+             | ref<IntLitAtom>                      //
+             | ref<FloatLitAtom>                    //
+             | ref<StringLitAtom>                   //
+             | ref<BoolLitAtom>                     //
+             | create<ast::NilLit>(kw<"nil">)       //
              | (lit<"("> + ref<Expression> + lit<")">)> {};
 
-  struct Power : infix<ExprPrimary, ast::BinaryExpr,
-                       left(as<ast::BinOp::exp>(lit<"**">))> {};
-
+  // `not a ** b` negates the power, `a ** not b` has a negated exponent.
+  struct Power;
   struct UnaryExpr
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(ref<NotTok> |
-                                             as<ast::UnOp::bit_not>(lit<"~">)) +
-                 assign<&ast::UnaryExpr::operand>(ref<UnaryExpr>))  //
-             | ref<Power>> {};
+      : rule<(create<ast::UnaryExpr>(
+                  assign<&ast::UnaryExpr::op>(
+                      ref<NotTok> | as<ast::UnOp::bit_not>(lit<"~">)) +
+                  assign<&ast::UnaryExpr::operand>(ref<Power>)) +
+              !PowerOp)  //
+             | ref<ExprPrimary>> {};
+  struct Power : infix<UnaryExpr, ast::BinaryExpr, left(PowerOp)> {};
 
   struct Expression
-      : infix<UnaryExpr, ast::BinaryExpr,
-              levels(left(ref<MulOp> | as<ast::BinOp::div>(lit<"/">) |
-                          as<ast::BinOp::mod>(lit<"%">)),               //
-                     left(ref<AddOp> | as<ast::BinOp::sub>(lit<"-">)),  //
-                     left(as<ast::BinOp::shl>(lit<"<<">) |
-                          as<ast::BinOp::shr>(lit<">>">)),     //
-                     left(as<ast::BinOp::bit_and>(lit<"&">)),  //
-                     left(as<ast::BinOp::bit_or>(lit<"|">) |
-                          as<ast::BinOp::bit_xor>(lit<"^">)),  //
-                     left(as<ast::BinOp::lt>(lit<"<">) |
-                          as<ast::BinOp::gt>(lit<">">) |
-                          as<ast::BinOp::le>(lit<"<=">) |  //
-                          as<ast::BinOp::ge>(lit<">=">)),  //
-                     left(as<ast::BinOp::eq>(lit<"==">) |
-                          as<ast::BinOp::ne>(lit<"!=">)),  //
+      : infix<Power, ast::BinaryExpr,
+              levels(left(MulOps), left(AddOps), left(ShiftOps), left(BitAnd),
+                     left(BitOrOps), left(OrderOps), left(EqualOps),
                      left(ref<OrOp> | ref<AndOp>))> {};
 
   struct Condition;
-  struct Comparison
-      : rule<create<ast::BinaryExpr>(
-            assign<&ast::BinaryExpr::left>(ref<Value>) +
-            assign<&ast::BinaryExpr::op>(
-                as<ast::BinOp::lt>(lit<"<">) | as<ast::BinOp::gt>(lit<">">) |
-                as<ast::BinOp::le>(lit<"<=">) | as<ast::BinOp::ge>(lit<">=">) |
-                as<ast::BinOp::eq>(lit<"==">) | as<ast::BinOp::ne>(lit<"!=">)) +
-            assign<&ast::BinaryExpr::right>(ref<Value>))> {};
+  struct Comparison : rule<create<ast::BinaryExpr>(
+                          assign<&ast::BinaryExpr::left>(ref<Value>) +
+                          assign<&ast::BinaryExpr::op>(OrderOps | EqualOps) +
+                          assign<&ast::BinaryExpr::right>(ref<Value>))> {};
   struct ConditionAtom
       : rule<ref<Comparison> | (lit<"("> + ref<Condition> + lit<")">)> {};
   // The author's comparison_list is right-recursive, with all four
@@ -165,7 +175,6 @@ struct Corundum : cursiv::GrammarSpec {
                            right(ref<AndOp> | ref<OrOp> |
                                  as<ast::BinOp::logical_and>(lit<"&">) |
                                  as<ast::BinOp::logical_or>(lit<"|">))> {};
-  static constexpr auto ConditionalValue = ref<Condition> | ref<Expression>;
 
   static constexpr auto Terminator = some(lit<";"> | ref<CRLF>);
 
@@ -185,12 +194,12 @@ struct Corundum : cursiv::GrammarSpec {
 
   struct ElsIf
       : rule<kw<"elsif"> +
-             create<ast::ElsIf>(assign<&ast::ElsIf::cond>(ConditionalValue) +
+             create<ast::ElsIf>(assign<&ast::ElsIf::cond>(ref<Condition>) +
                                 ref<CRLF> +
                                 assign<&ast::ElsIf::body>(ref<LoopBlock>))> {};
 
   static constexpr auto ConditionalTail =
-      assign<&ast::Conditional::cond>(ConditionalValue) + ref<CRLF> +
+      assign<&ast::Conditional::cond>(ref<Condition>) + ref<CRLF> +
       assign<&ast::Conditional::thenBody>(ref<LoopBlock>) +
       many(append<&ast::Conditional::elifs>(ref<ElsIf>)) +
       option(kw<"else"> + ref<CRLF> +
@@ -207,7 +216,7 @@ struct Corundum : cursiv::GrammarSpec {
 
   struct While
       : rule<kw<"while"> +
-             create<ast::While>(assign<&ast::While::cond>(ConditionalValue) +
+             create<ast::While>(assign<&ast::While::cond>(ref<Condition>) +
                                 ref<CRLF> +
                                 assign<&ast::While::body>(ref<LoopBlock>)) +
              kw<"end">> {};
@@ -219,7 +228,7 @@ struct Corundum : cursiv::GrammarSpec {
 
   static constexpr auto ForClauses =
       some(append<&ast::For::init>(ref<AssignItem>), lit<",">) + lit<";"> +
-      assign<&ast::For::cond>(ConditionalValue) + lit<";"> +
+      assign<&ast::For::cond>(ref<Condition>) + lit<";"> +
       some(append<&ast::For::step>(ref<AssignItem>), lit<",">);
 
   struct For : rule<kw<"for"> +

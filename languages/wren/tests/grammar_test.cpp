@@ -11,6 +11,7 @@
 #include <string_view>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
@@ -59,10 +60,9 @@ void every_example_parses_clean() {
     const std::string text =
         cursiv::test::readFile(std::string(CURSIV_EXAMPLE_DIR) + "/" + name);
     CHECK(!text.empty());
-    const cursiv::ParseResult r = parse(kept(text));
-    CHECK(r.accepted);
-    CHECK(!r.cst().recovered());
-    CHECK(r.diagnostics.empty());
+    const cursiv::ParseResult r =
+        cursiv::test::expectCleanParse(engine(), kept(text));
+
     ast::Script* const root = as<ast::Script>(r.value);
     CHECK(root != nullptr);
   }
@@ -76,8 +76,7 @@ void binary_tree_values() {
       std::string(CURSIV_EXAMPLE_DIR) + "/binary_tree.wren");
   const cursiv::ParseResult r = parse(kept(text));
   ast::Script* const root = as<ast::Script>(r.value);
-  CHECK(root != nullptr && root->statements.size() >= 2);
-  if (root == nullptr || root->statements.size() < 2) return;
+  REQUIRE(root != nullptr && root->statements.size() >= 2);
 
   ast::ClassDef* const tree = as<ast::ClassDef>(root->statements[0]);
   CHECK(tree != nullptr && tree->name == "Tree" && tree->members.size() == 2);
@@ -110,8 +109,7 @@ void exclusive_range_in_for() {
       std::string(CURSIV_EXAMPLE_DIR) + "/binary_tree.wren");
   const cursiv::ParseResult r = parse(kept(text));
   ast::Script* const root = as<ast::Script>(r.value);
-  CHECK(root != nullptr);
-  if (root == nullptr) return;
+  REQUIRE(root != nullptr);
   for (ast::Stat* const stat : root->statements) {
     ast::ForStat* const forStat = as<ast::ForStat>(stat);
     if (forStat == nullptr) continue;
@@ -126,12 +124,11 @@ void exclusive_range_in_for() {
 // `"%(iterations * 2) trees of depth %(depth) check: %(check)"`: the
 // interpolation contains text and expression parts.
 void interpolation_parts_are_structured() {
-  const cursiv::ParseResult r =
-      parse(kept(std::string("var s = \"a %(x) b\"\n")));
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+      engine(), kept(std::string("var s = \"a %(x) b\"\n")));
+
   ast::Script* const root = as<ast::Script>(r.value);
-  CHECK(root != nullptr && root->statements.size() == 1);
-  if (root == nullptr || root->statements.empty()) return;
+  REQUIRE(root != nullptr && root->statements.size() == 1);
   ast::ExprStat* const es = as<ast::ExprStat>(root->statements[0]);
   ast::AssignStat* const decl =
       es != nullptr ? as<ast::AssignStat>(es->expr) : nullptr;
@@ -144,11 +141,11 @@ void interpolation_parts_are_structured() {
 
 // `var x` with no initializer.
 void var_without_init() {
-  const cursiv::ParseResult r = parse(kept(std::string("var x\n")));
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+  const cursiv::ParseResult r =
+      cursiv::test::expectCleanParse(engine(), kept(std::string("var x\n")));
+
   ast::Script* const root = as<ast::Script>(r.value);
-  CHECK(root != nullptr && root->statements.size() == 1);
-  if (root == nullptr || root->statements.empty()) return;
+  REQUIRE(root != nullptr && root->statements.size() == 1);
   ast::ExprStat* const es = as<ast::ExprStat>(root->statements[0]);
   ast::AssignStat* const decl =
       es != nullptr ? as<ast::AssignStat>(es->expr) : nullptr;
@@ -157,12 +154,11 @@ void var_without_init() {
 
 // `b = a = 2`: chained assignment, right-recursive on the value.
 void chained_assignment() {
-  const cursiv::ParseResult r =
-      parse(kept(std::string("var a = 1\nvar b\nb = a = 2\n")));
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+      engine(), kept(std::string("var a = 1\nvar b\nb = a = 2\n")));
+
   ast::Script* const root = as<ast::Script>(r.value);
-  CHECK(root != nullptr && root->statements.size() == 3);
-  if (root == nullptr || root->statements.size() != 3) return;
+  REQUIRE(root != nullptr && root->statements.size() == 3);
   ast::ExprStat* const es = as<ast::ExprStat>(root->statements[2]);
   ast::AssignStat* const outer =
       es != nullptr ? as<ast::AssignStat>(es->expr) : nullptr;
@@ -174,12 +170,11 @@ void chained_assignment() {
 
 // `1 > 0 ? "yes" : "no"`.
 void ternary() {
-  const cursiv::ParseResult r =
-      parse(kept(std::string("var picked = 1 > 0 ? \"yes\" : \"no\"\n")));
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+      engine(), kept(std::string("var picked = 1 > 0 ? \"yes\" : \"no\"\n")));
+
   ast::Script* const root = as<ast::Script>(r.value);
-  CHECK(root != nullptr && root->statements.size() == 1);
-  if (root == nullptr || root->statements.empty()) return;
+  REQUIRE(root != nullptr && root->statements.size() == 1);
   ast::ExprStat* const es = as<ast::ExprStat>(root->statements[0]);
   ast::AssignStat* const decl =
       es != nullptr ? as<ast::AssignStat>(es->expr) : nullptr;
@@ -192,9 +187,9 @@ void ternary() {
 // (wren_compiler.c's own `rules[]` table): `a == b < c` is `a == (b < c)`,
 // and `a < b is Num` is `(a < b) is Num`.
 void comparison_is_equality_levels() {
-  const cursiv::ParseResult r1 =
-      parse(kept(std::string("var x = a == b < c\n")));
-  CHECK(r1.accepted && !r1.cst().recovered() && r1.diagnostics.empty());
+  const cursiv::ParseResult r1 = cursiv::test::expectCleanParse(
+      engine(), kept(std::string("var x = a == b < c\n")));
+
   ast::Script* const root1 = as<ast::Script>(r1.value);
   CHECK(root1 != nullptr && root1->statements.size() == 1);
   if (root1 != nullptr && !root1->statements.empty()) {
@@ -209,9 +204,9 @@ void comparison_is_equality_levels() {
     CHECK(cmp != nullptr && cmp->op == "<");
   }
 
-  const cursiv::ParseResult r2 =
-      parse(kept(std::string("var y = a < b is Num\n")));
-  CHECK(r2.accepted && !r2.cst().recovered() && r2.diagnostics.empty());
+  const cursiv::ParseResult r2 = cursiv::test::expectCleanParse(
+      engine(), kept(std::string("var y = a < b is Num\n")));
+
   ast::Script* const root2 = as<ast::Script>(r2.value);
   CHECK(root2 != nullptr && root2->statements.size() == 1);
   if (root2 != nullptr && !root2->statements.empty()) {
@@ -230,12 +225,12 @@ void comparison_is_equality_levels() {
 // `g[0][1]`: subscript chaining -- a subscript can itself take a further
 // suffix.
 void chained_subscript() {
-  const cursiv::ParseResult r =
-      parse(kept(std::string("var g = [[1, 2], [3, 4]]\nvar x = g[0][1]\n")));
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+      engine(),
+      kept(std::string("var g = [[1, 2], [3, 4]]\nvar x = g[0][1]\n")));
+
   ast::Script* const root = as<ast::Script>(r.value);
-  CHECK(root != nullptr && root->statements.size() == 2);
-  if (root == nullptr || root->statements.size() != 2) return;
+  REQUIRE(root != nullptr && root->statements.size() == 2);
   ast::ExprStat* const es = as<ast::ExprStat>(root->statements[1]);
   ast::AssignStat* const decl =
       es != nullptr ? as<ast::AssignStat>(es->expr) : nullptr;
@@ -249,12 +244,11 @@ void chained_subscript() {
 
 // `import "mod" for A, B, C`: a three-name list -- not capped at two.
 void import_with_three_names() {
-  const cursiv::ParseResult r =
-      parse(kept(std::string("import \"mod\" for A, B, C\n")));
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+      engine(), kept(std::string("import \"mod\" for A, B, C\n")));
+
   ast::Script* const root = as<ast::Script>(r.value);
-  CHECK(root != nullptr && root->statements.size() == 1);
-  if (root == nullptr || root->statements.empty()) return;
+  REQUIRE(root != nullptr && root->statements.size() == 1);
   ast::ExprStat* const es = as<ast::ExprStat>(root->statements[0]);
   ast::ImportExpr* const imp =
       es != nullptr ? as<ast::ImportExpr>(es->expr) : nullptr;
@@ -282,11 +276,11 @@ void class_members_and_text_block() {
       "var t = \"\"\"\n"
       "hi\n"
       "\"\"\"\n";
-  const cursiv::ParseResult r = parse(kept(src));
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+  const cursiv::ParseResult r =
+      cursiv::test::expectCleanParse(engine(), kept(src));
+
   ast::Script* const root = as<ast::Script>(r.value);
-  CHECK(root != nullptr && root->statements.size() == 2);
-  if (root == nullptr || root->statements.size() != 2) return;
+  REQUIRE(root != nullptr && root->statements.size() == 2);
 
   ast::ClassDef* const ops = as<ast::ClassDef>(root->statements[0]);
   CHECK(ops != nullptr && ops->name == "Ops" && ops->attributes.size() == 1 &&
@@ -326,19 +320,17 @@ void class_members_and_text_block() {
 // A setter carries its `=` (`rider=(value)`, wren.io/classes.html); a name
 // and one parameter alone is an ordinary method, static or not.
 void one_parameter_methods() {
-  const cursiv::ParseResult r =
-      parse(kept(std::string("class A {\n"
-                             "  static s(a) { 1 }\n"
-                             "  m(a) { 2 }\n"
-                             "  v=(a) { 3 }\n"
-                             "}\n")));
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+      engine(), kept(std::string("class A {\n"
+                                 "  static s(a) { 1 }\n"
+                                 "  m(a) { 2 }\n"
+                                 "  v=(a) { 3 }\n"
+                                 "}\n")));
+
   ast::Script* const root = as<ast::Script>(r.value);
-  CHECK(root != nullptr && root->statements.size() == 1);
-  if (root == nullptr || root->statements.size() != 1) return;
+  REQUIRE(root != nullptr && root->statements.size() == 1);
   ast::ClassDef* const cls = as<ast::ClassDef>(root->statements[0]);
-  CHECK(cls != nullptr && cls->members.size() == 3);
-  if (cls == nullptr || cls->members.size() != 3) return;
+  REQUIRE(cls != nullptr && cls->members.size() == 3);
   ast::MethodDef* const staticMethod = as<ast::MethodDef>(cls->members[0]);
   CHECK(staticMethod != nullptr && staticMethod->name == "s" &&
         staticMethod->isStatic && staticMethod->params.size() == 1);
@@ -349,16 +341,15 @@ void one_parameter_methods() {
 
 // Bitwise operators and literals.
 void unary_bitwise_and_numerals() {
-  const cursiv::ParseResult r =
-      parse(kept(std::string("var y = ~1 & 2 | 3 ^ 4 << 1 >> 1\n"
-                             "var h = 0x1F\n"
-                             "var f = 1.5e3\n"
-                             "var hf = 1.8e3\n"
-                             "var c = \"x\"\n")));
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+      engine(), kept(std::string("var y = ~1 & 2 | 3 ^ 4 << 1 >> 1\n"
+                                 "var h = 0x1F\n"
+                                 "var f = 1.5e3\n"
+                                 "var hf = 1.8e3\n"
+                                 "var c = \"x\"\n")));
+
   ast::Script* const root = as<ast::Script>(r.value);
-  CHECK(root != nullptr && root->statements.size() == 5);
-  if (root == nullptr || root->statements.size() != 5) return;
+  REQUIRE(root != nullptr && root->statements.size() == 5);
   ast::ExprStat* const es = as<ast::ExprStat>(root->statements[0]);
   ast::AssignStat* const decl =
       es != nullptr ? as<ast::AssignStat>(es->expr) : nullptr;
@@ -372,31 +363,66 @@ void unary_bitwise_and_numerals() {
 
 // Assignment expressions are allowed in conditions.
 void while_with_assignment_condition() {
-  const cursiv::ParseResult r =
-      parse(kept(std::string("var n = 0\nwhile (n = n + 1) {\n break\n}\n")));
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+      engine(),
+      kept(std::string("var n = 0\nwhile (n = n + 1) {\n break\n}\n")));
+
   ast::Script* const root = as<ast::Script>(r.value);
-  CHECK(root != nullptr && root->statements.size() == 2);
-  if (root == nullptr || root->statements.size() != 2) return;
+  REQUIRE(root != nullptr && root->statements.size() == 2);
   ast::WhileStat* const w = as<ast::WhileStat>(root->statements[1]);
   ast::AssignStat* const cond =
       w != nullptr ? as<ast::AssignStat>(w->cond) : nullptr;
   CHECK(cond != nullptr && !cond->isVar);
 }
 
+// `{` opens a block where a statement begins, and a map inside an expression.
+void blocks_and_maps() {
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+      engine(), kept(std::string("{\n  a\n}\n"
+                                 "if (a) { {\"b\": 1} }\n"
+                                 "var m = {\n  \"b\": 1\n}\n"
+                                 "({}).count\n")));
+  ast::Script* const root = as<ast::Script>(r.value);
+  REQUIRE(root != nullptr && root->statements.size() == 4);
+  ast::BlockStat* const block = as<ast::BlockStat>(root->statements[0]);
+  CHECK(block != nullptr && block->body->statements.size() == 1 &&
+        !block->body->expressionBody);
+
+  ast::IfStat* const branch = as<ast::IfStat>(root->statements[1]);
+  REQUIRE(branch != nullptr && branch->clauses.size() == 1);
+  ast::BlockStat* const body = as<ast::BlockStat>(branch->clauses[0]->body);
+  REQUIRE(body != nullptr && body->body->expressionBody);
+  ast::ExprStat* const only = as<ast::ExprStat>(body->body->statements[0]);
+  CHECK(only != nullptr && as<ast::MapExpr>(only->expr) != nullptr);
+
+  ast::ExprStat* const es = as<ast::ExprStat>(root->statements[2]);
+  ast::AssignStat* const decl =
+      es != nullptr ? as<ast::AssignStat>(es->expr) : nullptr;
+  ast::MapExpr* const map =
+      decl != nullptr ? as<ast::MapExpr>(decl->value) : nullptr;
+  CHECK(map != nullptr && map->entries.size() == 1);
+
+  for (const char* const text :
+       {"{\"b\": 1}\n", "{}.count\n", "if (a) {\n  \"b\": 1\n}\n"}) {
+    const cursiv::ParseResult refused = parse(kept(text));
+    CHECK(!refused.accepted || refused.cst().recovered() ||
+          !refused.diagnostics.empty());
+  }
+}
+
 // A bare `return`: the value is optional.
 void bare_return() {
-  const cursiv::ParseResult r =
-      parse(kept(std::string("class A {\n  m() {\n    return\n  }\n}\n")));
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+  cursiv::test::expectCleanParse(
+      engine(), kept(std::string("class A {\n  m() {\n    return\n  }\n}\n")));
 }
 
 }  // namespace
 
 int main() {
-  if (!wren_followup::run()) return 1;
-  if (!wren_audit::modern_cases()) return 1;
-  if (!audit_regressions::run()) return 1;
+  cursiv::test::countExpectations();
+  wren_followup::run();
+  wren_audit::modern_cases();
+  audit_regressions::run();
   every_example_parses_clean();
   binary_tree_values();
   exclusive_range_in_for();
@@ -411,6 +437,7 @@ int main() {
   one_parameter_methods();
   unary_bitwise_and_numerals();
   while_with_assignment_condition();
+  blocks_and_maps();
   bare_return();
   return cursiv::test::report("wren_grammar_test");
 }

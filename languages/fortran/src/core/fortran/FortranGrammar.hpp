@@ -107,6 +107,12 @@ struct Fortran : cursiv::GrammarSpec {
       cr<"a-zA-Z"> + many(option(TOKEN_CONTINUATION) + cr<"a-zA-Z0-9_">);
   static constexpr auto Digits = d + many(option(TOKEN_CONTINUATION) + d);
   struct NAME : terminal<as<continuedText>(NameBody)> {};
+  // The name that opens a statement: `x = 1`, `x(i) = 1`, `x%y = 1`, `p => x`
+  // or `outer: do`. It stands alone while the statement is being typed.
+  struct LEADING_NAME
+      : terminal<as<continuedText>(
+            NameBody + &(option(ref<WS>) +
+                         (cr<R"((%=;!\r\n)"> | lit<":", !lit<":">> | eof)))> {};
 
   static constexpr auto EXPON = cr<"eEdDqQ"> + option(TOKEN_CONTINUATION) +
                                 option(cr<"+-">) + option(TOKEN_CONTINUATION) +
@@ -198,13 +204,13 @@ struct Fortran : cursiv::GrammarSpec {
                          lit<",">) +
                     lit<")">)> {};
 
-  struct NameRef
-      : rule<assign<&ast::NameRef::name>(ref<NAME>) +
-             option(lit<"("> +
-                    option(some(append<&ast::NameRef::args>(ref<Argument>),
-                                lit<",">)) +
-                    lit<")">) +
-             many(append<&ast::NameRef::fields>(ref<FieldAccess>))> {};
+  static constexpr auto Selectors =
+      option(
+          lit<"("> +
+          option(some(append<&ast::NameRef::args>(ref<Argument>), lit<",">)) +
+          lit<")">) +
+      many(append<&ast::NameRef::fields>(ref<FieldAccess>));
+  struct NameRef : rule<assign<&ast::NameRef::name>(ref<NAME>) + Selectors> {};
 
   struct LogicalLit
       : rule<create<ast::LogicalLit> +
@@ -628,12 +634,16 @@ struct Fortran : cursiv::GrammarSpec {
 
   // -- executable statements ----
 
+  struct Target
+      : rule<create<ast::NameRef>(
+            assign<&ast::NameRef::name>(ref<LEADING_NAME>) + Selectors)> {};
+
   struct AssignStmt
-      : rule<assign<&ast::AssignStmt::target>(ref<NameRef>) + lit<"="> +
+      : rule<assign<&ast::AssignStmt::target>(ref<Target>) + lit<"="> +
              assign<&ast::AssignStmt::value>(ref<Expression>)> {};
 
   struct PointerAssignStmt
-      : rule<assign<&ast::PointerAssignStmt::target>(ref<NameRef>) +
+      : rule<assign<&ast::PointerAssignStmt::target>(ref<Target>) +
              symbol<"=>"> +
              assign<&ast::PointerAssignStmt::value>(ref<Expression>)> {};
 
@@ -745,7 +755,8 @@ struct Fortran : cursiv::GrammarSpec {
   struct ActionStatement : rule<action_statement> {};
 
   struct BlockIfStmt
-      : rule<option(assign<&ast::BlockIfStmt::name>(ref<NAME>) + lit<":">) +
+      : rule<option(assign<&ast::BlockIfStmt::name>(ref<LEADING_NAME>) +
+                    lit<":">) +
              ikw<"if"> + lit<"("> +
              assign<&ast::BlockIfStmt::cond>(ref<Expression>) + lit<")"> +
              ikw<"then"> + end_statement +
@@ -769,7 +780,7 @@ struct Fortran : cursiv::GrammarSpec {
                        assign<&ast::IfStmt::action>(ref<ActionStatement>)> {};
 
   struct DoStmt
-      : rule<option(assign<&ast::DoStmt::name>(ref<NAME>) + lit<":">) +
+      : rule<option(assign<&ast::DoStmt::name>(ref<LEADING_NAME>) + lit<":">) +
              ikw<"do"> + option(assign<&ast::DoStmt::endLabel>(ref<ICON>)) +
              option(lit<",">) +
              option((assign<&ast::DoStmt::var>(ref<NAME>) + lit<"="> +
@@ -797,7 +808,8 @@ struct Fortran : cursiv::GrammarSpec {
              many(append<&ast::CaseClause::body>(ref<Statement>))> {};
 
   struct SelectCaseStmt
-      : rule<option(assign<&ast::SelectCaseStmt::name>(ref<NAME>) + lit<":">) +
+      : rule<option(assign<&ast::SelectCaseStmt::name>(ref<LEADING_NAME>) +
+                    lit<":">) +
              (ikw<"selectcase"> | (ikw<"select"> + ikw<"case">)) + lit<"("> +
              assign<&ast::SelectCaseStmt::selector>(ref<Expression>) +
              lit<")"> + end_statement +

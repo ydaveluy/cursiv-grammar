@@ -1,17 +1,18 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/Document.hpp"
 #include "xquery/ast.hpp"
 namespace xquery_native_followup {
 template <class Language>
-bool run(const Language& language) {
+void run(const Language& language) {
   namespace ast = xquery::ast;
   struct Case {
     const char* name;
@@ -164,7 +165,7 @@ bool run(const Language& language) {
        "1, if(1){2}else{3})",
        true, nullptr},
   };
-  bool ok = true;
+
   for (const auto& test : cases) {
     cursiv::Document document(cursiv::TextDocument::create(
         "file:///native-followup.xq", "xquery", 0, std::string(test.source)));
@@ -173,21 +174,13 @@ bool run(const Language& language) {
         document.textDocument().getText(), cursiv::kNoCancel);
     const auto& parsed = document.parseResult;
     if (parsed.value) parsed.value->parent = &document;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document, diagnostics,
-                                                          cursiv::kNoCancel);
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            document, cursiv::kNoCancel);
     const bool clean = parsed.accepted && !parsed.cst().recovered() &&
                        parsed.diagnostics.empty() && parsed.value &&
                        diagnostics.empty();
-    if (clean != test.accepted) {
-      std::fprintf(stderr,
-                   "XQuery native %s expected=%d accepted=%d repaired=%d "
-                   "parse-diagnostics=%zu validation=%zu\n",
-                   test.name, test.accepted, parsed.accepted,
-                   parsed.cst().recovered(), parsed.diagnostics.size(),
-                   diagnostics.size());
-      ok = false;
-    }
+    CHECK(clean == test.accepted);
     if (clean && test.stringValue) {
       const auto* q = cursiv::ast_cast<ast::QueryList>(parsed.value);
       const auto* seq =
@@ -198,21 +191,17 @@ bool run(const Language& language) {
           seq && seq->items.size() == 1
               ? cursiv::ast_cast<ast::StringLiteral>(seq->items[0])
               : nullptr;
-      if (!value || value->value != test.stringValue) {
-        std::fprintf(stderr, "XQuery native string value lost: %s\n",
-                     test.name);
-        ok = false;
-      }
+      CHECK(value && value->value == test.stringValue);
     }
   }
-  const auto result = language.language.parser->parse(R"NATIVE(
+  const auto result =
+      cursiv::test::expectCleanParse(*language.language.parser, R"NATIVE(
 xquery version "4.0" encoding "UTF-8";
 declare namespace local="urn:local";
 declare %local:a("1", 1, true(), false(), #fn:true, -2) function local:f($x:=1) {$x};
 let $x:=<a p="{{}}"><b/>{1} {2}</a>
 return (local:f(x:=2), $x, + (:gap:) - 1, if(1){2}else{3})
-)NATIVE",
-                                                      cursiv::kNoCancel);
+)NATIVE");
   const auto* query = cursiv::ast_cast<ast::QueryList>(result.value);
   bool encoding = query && query->modules.size() == 1 &&
                   query->modules[0]->version == "4.0" &&
@@ -239,7 +228,7 @@ return (local:f(x:=2), $x, + (:gap:) - 1, if(1){2}else{3})
   }
   std::unordered_set<const cursiv::AstNode*> seen;
   bool owned = true;
-  auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+  auto walk = [&](auto&& self, const cursiv::AstNode& node) {
     if (!seen.insert(&node).second) {
       owned = false;
       return;
@@ -252,16 +241,8 @@ return (local:f(x:=2), $x, + (:gap:) - 1, if(1){2}else{3})
         });
   };
   if (result.value) walk(walk, *result.value);
-  if (!result.accepted || result.cst().recovered() ||
-      !result.diagnostics.empty() || !encoding || !annotations || !signs ||
-      !otherwise || !owned || seen.size() != result.nodes().size()) {
-    std::fprintf(stderr,
-                 "XQuery native rich AST encoding=%d annotations=%d signs=%d "
-                 "else=%d owned=%d nodes=%zu/%zu\n",
-                 encoding, annotations, signs, otherwise, owned, seen.size(),
-                 result.nodes().size());
-    ok = false;
-  }
+  CHECK(encoding && annotations && signs && otherwise && owned &&
+        seen.size() == result.nodes().size());
   const auto whitespace = language.language.parser->parse(
       "declare boundary-space preserve;<a x=' '> </a>", cursiv::kNoCancel);
   const auto* wsRoot = cursiv::ast_cast<ast::QueryList>(whitespace.value);
@@ -282,20 +263,11 @@ return (local:f(x:=2), $x, + (:gap:) - 1, if(1){2}else{3})
               wsElement->attributes[0]->value.size() == 1
           ? std::get_if<std::string_view>(&wsElement->attributes[0]->value[0])
           : nullptr;
-  if (!wsText || *wsText != " " || !wsAttr || *wsAttr != " ") {
-    std::fprintf(stderr,
-                 "XQuery XML significant whitespace lost text=%d attr=%d\n",
-                 wsText != nullptr, wsAttr != nullptr);
-    ok = false;
-  }
+  CHECK(wsText && *wsText == " " && wsAttr && *wsAttr == " ");
   const auto encodingOnly = language.language.parser->parse(
       "xquery encoding 'UTF-8';1", cursiv::kNoCancel);
   const auto* q = cursiv::ast_cast<ast::QueryList>(encodingOnly.value);
-  if (!q || q->modules.size() != 1 || !q->modules[0]->version.empty() ||
-      q->modules[0]->encoding != "UTF-8") {
-    std::fprintf(stderr, "XQuery encoding-only declaration lost\n");
-    ok = false;
-  }
-  return ok;
+  CHECK(q && q->modules.size() == 1 && q->modules[0]->version.empty() &&
+        q->modules[0]->encoding == "UTF-8");
 }
 }  // namespace xquery_native_followup

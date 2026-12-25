@@ -1,10 +1,11 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -14,25 +15,9 @@
 
 namespace javascript_native_followup {
 template <class Language>
-bool run(const Language& language) {
+void run(const Language& language) {
   namespace a = javascript::ast;
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "javascript native: %s\n", message);
-      ok = false;
-    }
-  };
-  auto clean = [&](const auto& result, const char* message) {
-    const bool value = result.accepted && !result.cst().recovered() &&
-                       result.diagnostics.empty() && result.value;
-    check(value, message);
-    if (!value)
-      for (const auto& d : result.diagnostics)
-        std::fprintf(stderr, "javascript kind=%u element=%u bytes=%u..%u\n",
-                     unsigned(d.kind), unsigned(d.element), d.begin, d.end);
-    return value;
-  };
+
   constexpr std::string_view source =
       R"js(const \u{10400}=1; const a\u0301=2; object.\u0069f;
 class C { #x; static {} async
@@ -40,11 +25,9 @@ f(o) { return #x in o + 1; } }
 let x=1; x-->0; const n=08; const m=09.5;
 )js";
   const auto result =
-      language.language.parser->parse(source, cursiv::kNoCancel);
+      cursiv::test::expectCleanParse(*language.language.parser, source);
   const auto* root = result.template valueAs<a::Program>();
-  clean(
-      result,
-      "native identifier, class, private-brand and numeric forms parse clean");
+  CHECK(root);
   bool astral = false, combining = false, property = false, staticBlock = false;
   bool asyncField = false, method = false, brand = false, postfix = false,
        leadingZero = false;
@@ -73,41 +56,45 @@ let x=1; x-->0; const n=08; const m=09.5;
     if (const auto* p = cursiv::ast_cast<a::NumberLit>(node))
       leadingZero |= p->text == "09.5";
   }
-  check(astral && combining && property && staticBlock && asyncField &&
-            method && brand && postfix && leadingZero && members == 4,
-        "decoded names, class flags and operator ownership preserved");
-  if (root && !result.cst().recovered()) {
+  CHECK(astral);
+  CHECK(combining);
+  CHECK(property);
+  CHECK(staticBlock);
+  CHECK(asyncField);
+  CHECK(method);
+  CHECK(brand);
+  CHECK(postfix);
+  CHECK(leadingZero);
+  CHECK(members == 4);
+  if (root) {
     std::unordered_set<const cursiv::AstNode*> seen;
-    bool owned = true;
     auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
-      if (!seen.insert(&node).second) {
-        owned = false;
-        return;
-      }
+      const bool first = seen.insert(&node).second;
+      CHECK(first);
+      if (!first) return;
       language.language.astReflection->visitProperties(
           node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-            owned &= child.parent == &node &&
-                     result.cst().contains(node.cstNodeId, child.cstNodeId);
+            CHECK(child.parent == &node);
+            CHECK(result.cst().contains(node.cstNodeId, child.cstNodeId));
             self(self, child);
           });
     };
     walk(walk, *root);
-    check(owned && seen.size() == result.nodes().size(),
-          "complete AST ownership");
+    CHECK(seen.size() == result.nodes().size());
   }
   const std::string physical = "const t=`a\r\nb`;";
   const auto templateResult =
-      language.language.parser->parse(physical, cursiv::kNoCancel);
+      cursiv::test::expectCleanParse(*language.language.parser, physical);
   bool normalized = false;
   for (const auto* node : templateResult.nodes())
     if (const auto* p = cursiv::ast_cast<a::TemplateLit>(node))
       normalized |= p->quasis.size() == 1 && p->quasis[0] == "a\nb";
-  check(clean(templateResult, "CRLF template parses") && normalized,
-        "raw template value normalizes physical CRLF");
+  CHECK(normalized);
   for (const auto source :
        {"export default function() {}", "export default async function() {}",
         "export default class {}"}) {
-    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto r = cursiv::test::expectCleanParse(*language.language.parser,
+                                                  source, source);
     const auto* p = r.template valueAs<a::Program>();
     const auto* e = p && p->body.size() == 1
                         ? cursiv::ast_cast<a::ExportStmt>(p->body[0])
@@ -119,47 +106,83 @@ let x=1; x-->0; const n=08; const m=09.5;
       if (const auto* c = cursiv::ast_cast<a::ClassDecl>(e->declaration))
         anonymous = c->name.empty();
     }
-    check(clean(r, source) && e && e->isDefault && anonymous && !e->defaultExpr,
-          "anonymous default declaration retained as a declaration");
+    CHECK(e && e->isDefault);
+    CHECK(anonymous);
+    CHECK(e && !e->defaultExpr);
   }
-  const auto asyncResult = language.language.parser->parse(
-      "async\nfunction f() {}", cursiv::kNoCancel);
+  const auto asyncResult = cursiv::test::expectCleanParse(
+      *language.language.parser, "async\nfunction f() {}");
   const auto* asyncProgram = asyncResult.template valueAs<a::Program>();
   const auto* f = asyncProgram && asyncProgram->body.size() == 2
                       ? cursiv::ast_cast<a::FunctionDecl>(asyncProgram->body[1])
                       : nullptr;
-  check(clean(asyncResult, "async newline function parses") && f && !f->isAsync,
-        "async newline is a separate statement");
+  CHECK(f && !f->isAsync);
   for (const auto source :
        {"async/*\n*/function f(){}", "async\u2028function f(){}"}) {
-    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto r = cursiv::test::expectCleanParse(*language.language.parser,
+                                                  source, source);
     const auto* p = r.template valueAs<a::Program>();
     const auto* function = p && p->body.size() == 2
                                ? cursiv::ast_cast<a::FunctionDecl>(p->body[1])
                                : nullptr;
-    check(clean(r, source) && function && !function->isAsync,
-          "comment or Unicode line terminator separates async/function");
+    CHECK(function && !function->isAsync);
   }
-  const auto restricted = language.language.parser->parse(
-      "async/**/function f(){}", cursiv::kNoCancel);
+  const auto restricted = cursiv::test::expectCleanParse(
+      *language.language.parser, "async/**/function f(){}");
   const auto* restrictedProgram = restricted.template valueAs<a::Program>();
   const auto* restrictedFunction =
       restrictedProgram && restrictedProgram->body.size() == 1
           ? cursiv::ast_cast<a::FunctionDecl>(restrictedProgram->body[0])
           : nullptr;
-  check(clean(restricted, "async comment function parses") &&
-            restrictedFunction && restrictedFunction->isAsync,
-        "a comment without line terminators keeps async prefix");
-  const auto arrowResult = language.language.parser->parse(
-      "const fn=async\nx=>x;", cursiv::kNoCancel);
+  CHECK(restrictedFunction && restrictedFunction->isAsync);
+  const auto arrowResult = cursiv::test::expectCleanParse(
+      *language.language.parser, "const fn=async\nx=>x;");
   const auto* arrowProgram = arrowResult.template valueAs<a::Program>();
   bool arrow = false;
   for (const auto* n : arrowResult.nodes())
     if (const auto* p = cursiv::ast_cast<a::ArrowFunctionExpr>(n))
       arrow |= !p->isAsync;
-  check(clean(arrowResult, "async newline arrow parses") && arrowProgram &&
-            arrowProgram->body.size() == 2 && arrow,
-        "async initializer and following arrow remain separate");
+  CHECK(arrowProgram && arrowProgram->body.size() == 2);
+  CHECK(arrow);
+  // A `(`, a `[` or a template goes on with the chain of the line before; after
+  // a postfix operator it opens a statement.
+  const auto chainResult = cursiv::test::expectCleanParse(
+      *language.language.parser,
+      "a\n(b)\n[c]\n`d`;\na++\n(b);\na--\n`d`;\na?.b\n(c);\n"
+      "new a.b[c](d).e;\nlabel: async\n(x);\nexport default async(x);");
+  const auto* chains = chainResult.template valueAs<a::Program>();
+  CHECK(chains && chains->body.size() == 9);
+  if (chains && chains->body.size() == 9) {
+    const auto expression = [&](std::size_t i) -> const a::Expr* {
+      const auto* s = cursiv::ast_cast<a::ExprStmt>(chains->body[i]);
+      return s ? s->expression : nullptr;
+    };
+    const auto* tagged = cursiv::ast_cast<a::TemplateLit>(expression(0));
+    const auto* element =
+        tagged ? cursiv::ast_cast<a::MemberExpr>(tagged->tag) : nullptr;
+    CHECK(element && element->computed &&
+          cursiv::ast_cast<a::CallExpr>(element->object));
+    CHECK(cursiv::ast_cast<a::PostfixUpdateExpr>(expression(1)));
+    CHECK(cursiv::ast_cast<a::Ident>(expression(2)));
+    CHECK(cursiv::ast_cast<a::PostfixUpdateExpr>(expression(3)));
+    const auto* text = cursiv::ast_cast<a::TemplateLit>(expression(4));
+    CHECK(text && !text->tag);
+    const auto* call = cursiv::ast_cast<a::CallExpr>(expression(5));
+    const auto* callee =
+        call ? cursiv::ast_cast<a::MemberExpr>(call->callee) : nullptr;
+    CHECK(callee && callee->optional);
+    const auto* member = cursiv::ast_cast<a::MemberExpr>(expression(6));
+    const auto* created =
+        member ? cursiv::ast_cast<a::NewExpr>(member->object) : nullptr;
+    CHECK(created && created->args.size() == 1 &&
+          cursiv::ast_cast<a::MemberExpr>(created->callee));
+    const auto* label = cursiv::ast_cast<a::LabeledStmt>(chains->body[7]);
+    const auto* labeled =
+        label ? cursiv::ast_cast<a::ExprStmt>(label->body) : nullptr;
+    CHECK(labeled && cursiv::ast_cast<a::CallExpr>(labeled->expression));
+    const auto* exported = cursiv::ast_cast<a::ExportStmt>(chains->body[8]);
+    CHECK(exported && cursiv::ast_cast<a::CallExpr>(exported->defaultExpr));
+  }
   for (const auto source :
        {"#!/usr/bin/env node\nconst x=1;", "--> initial\nconst x=1;",
         "const x=1;\n --> line\nconst y=2;", "class C { a\nb }",
@@ -171,9 +194,9 @@ let x=1; x-->0; const n=08; const m=09.5;
         R"js(import data from "m" with {type:"json", "😀":"yes"};)js",
         "class C { get #x(){return 1;} set #x(v){} }",
         "class C { static { async function f(){await x; return 1;} } }"}) {
+    cursiv::test::expectCleanParse(*language.language.parser, source, source);
     const auto v = cursiv::test::validationHelper(language.language, source);
-    check(clean(v.document->parseResult, source) && v.diagnostics.empty(),
-          source);
+    CHECK(v.diagnostics.empty());
   }
   struct Invalid {
     const char* source;
@@ -214,10 +237,12 @@ let x=1; x-->0; const n=08; const m=09.5;
        Invalid{R"js(import "m" with {type:"\xGG"};)js",
                "javascript.import-attribute-escape"},
        Invalid{"import {'x'} from 'm';", "javascript.import-binding"}}) {
+    cursiv::test::expectCleanParse(*language.language.parser, c.source,
+                                   c.source);
     const auto v = cursiv::test::validationHelper(language.language, c.source);
     bool code = false;
     for (const auto& d : v.diagnostics) code |= d.code == c.code;
-    check(clean(v.document->parseResult, c.source) && code, c.code);
+    CHECK(code);
   }
   for (const auto bad : {"class C { a b }",
                          "function f(...x,y) {}",
@@ -240,10 +265,24 @@ let x=1; x-->0; const n=08; const m=09.5;
                          "const x = a?.[b]?.()\n`c`;",
                          "new a?.b();",
                          "new a?.();",
-                         "new a?.[b];"}) {
+                         "new a?.[b];",
+                         "new a.b\n?.c;",
+                         "new a.b?.c;",
+                         "new a.b?.();",
+                         "new a.b?.[c];",
+                         "a++(b);",
+                         "a++.b;",
+                         "a++--;",
+                         "a?.b++;",
+                         "a\n(b)=>c;",
+                         "async\n(a)=>1;",
+                         "async function(){}",
+                         "async function f(){}.b;",
+                         "async function f(){}();",
+                         "export default async function(){}();",
+                         "export default async function f(){}.b;"}) {
     const auto r = language.language.parser->parse(bad, cursiv::kNoCancel);
-    check(!r.accepted || r.cst().recovered() || !r.diagnostics.empty(), bad);
+    CHECK(!r.accepted || r.cst().recovered() || !r.diagnostics.empty());
   }
-  return ok;
 }
 }  // namespace javascript_native_followup

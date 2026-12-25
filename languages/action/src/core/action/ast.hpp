@@ -7,7 +7,12 @@
 
 namespace action::ast {
 
-struct Expr : cursiv::Extends<cursiv::AstNode> {};
+struct Expr : cursiv::VirtualExtends<cursiv::AstNode> {};
+
+// What a memory reference and a call start with.
+struct Named : cursiv::VirtualExtends<cursiv::AstNode> {
+  string_view name;
+};
 
 // Raw numeric or character text: Action! numbers are decimal, `$`-prefixed
 // hex, or an apostrophe-prefixed character, and their meaning depends on
@@ -20,29 +25,21 @@ struct NumberLiteral : cursiv::Extends<Expr> {
 // pointer dereference, a record field, or an `@` address-of. All four are
 // also expressions (they read a value) and, outside expressions, the target
 // of an assignment.
-struct MemRef : cursiv::Extends<Expr> {};
+struct MemRef : cursiv::Extends<Expr, Named> {};
 
-struct FundRef : cursiv::Extends<MemRef> {
-  string_view name;
-};
+struct FundRef : cursiv::Extends<MemRef> {};
 
 struct ArrRef : cursiv::Extends<MemRef> {
-  string_view name;
   Expr* index = nullptr;
 };
 
-struct PtrRef : cursiv::Extends<MemRef> {
-  string_view name;
-};
+struct PtrRef : cursiv::Extends<MemRef> {};
 
 struct RecRef : cursiv::Extends<MemRef> {
-  string_view name;
   string_view field;
 };
 
-struct AddrRef : cursiv::Extends<MemRef> {
-  string_view name;
-};
+struct AddrRef : cursiv::Extends<MemRef> {};
 
 struct GroupedExpr : cursiv::Extends<Expr> {
   Expr* expr = nullptr;
@@ -54,6 +51,11 @@ struct UnaryMinus : cursiv::Extends<Expr> {
 
 struct StrLiteral : cursiv::Extends<Expr> {
   string text;
+};
+
+// `name()` or `name(a, b)` as a value.
+struct FuncCall : cursiv::Extends<Expr, Named> {
+  vector<Expr*> args;
 };
 
 enum class ArithOp : std::uint8_t {
@@ -116,7 +118,11 @@ struct ArithCond : cursiv::Extends<Cond> {
   Expr* expr = nullptr;
 };
 
-struct Stmt : cursiv::Extends<cursiv::AstNode> {};
+struct GroupedCond : cursiv::Extends<Cond> {
+  Cond* cond = nullptr;
+};
+
+struct Stmt : cursiv::VirtualExtends<cursiv::AstNode> {};
 
 enum class AssignOp : std::uint8_t { set, inc, dec };
 
@@ -128,9 +134,12 @@ struct AssignStmt : cursiv::Extends<Stmt> {
 
 struct ExitStmt : cursiv::Extends<Stmt> {};
 
-struct RoutineCallStmt : cursiv::Extends<Stmt> {
-  string_view name;
+struct RoutineCallStmt : cursiv::Extends<Stmt, Named> {
   vector<Expr*> args;
+};
+
+struct ReturnStmt : cursiv::Extends<Stmt> {
+  Expr* value = nullptr;  // a function's result
 };
 
 struct ElseIf : cursiv::Extends<cursiv::AstNode> {
@@ -179,7 +188,7 @@ struct CodeBlock : cursiv::Extends<Stmt> {
 // more of the same shape, no separator) is flattened here: each entry below
 // appears directly, as many times as written, instead of nested inside an
 // extra grouping node.
-struct Decl : cursiv::Extends<cursiv::AstNode> {};
+struct Decl : cursiv::VirtualExtends<cursiv::AstNode> {};
 
 struct DefineEntry : cursiv::Extends<cursiv::AstNode> {
   string_view name;
@@ -192,6 +201,7 @@ struct DefineDecl : cursiv::Extends<Decl> {
 
 struct VarIdent : cursiv::Extends<cursiv::AstNode> {
   string_view name;
+  boolean bracketed;  // `init` is a value, not an address
   RawValues* init = nullptr;
 };
 
@@ -227,6 +237,7 @@ struct PointerDecl : cursiv::Extends<Decl> {
 struct ArrIdent : cursiv::Extends<cursiv::AstNode> {
   string_view name;
   Expr* dim = nullptr;
+  boolean bracketed;  // `init` is a list of values, written in `[]`
   RawValues* init = nullptr;
   string str;
 };
@@ -246,6 +257,12 @@ struct RecordDecl : cursiv::Extends<Decl> {
   vector<RecIdent*> idents;
 };
 
+// `SET address=value`, among declarations or statements.
+struct SetDirective : cursiv::Extends<Decl, Stmt> {
+  RawValues* address = nullptr;
+  RawValues* value = nullptr;
+};
+
 struct Routine : cursiv::Extends<cursiv::AstNode> {};
 
 struct ProcRoutine : cursiv::Extends<Routine> {
@@ -263,7 +280,6 @@ struct FuncRoutine : cursiv::Extends<Routine> {
   vector<Decl*> params;
   vector<Decl*> decls;
   vector<Stmt*> body;
-  Expr* return_expr = nullptr;
 };
 
 struct ProgModule : cursiv::Extends<cursiv::AstNode> {

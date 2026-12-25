@@ -1,5 +1,6 @@
-// No semantic checks are registered: native name/type/loop-scope/error-code
-// and database-dependent command rules need further validation.
+// Checks the targets of a scattering assignment. Native
+// name/type/loop-scope/error-code and database-dependent command rules need
+// further validation.
 #pragma once
 
 #include "cursiv/services/DefaultCoreService.hpp"
@@ -11,6 +12,10 @@ namespace moo {
 class MooValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
+
+  // One target at most takes the rest of the list.
+  void checkRestTargets(const ast::Scatter& scatter,
+                        cursiv::ValidationAcceptor& accept) const;
 };
 
 struct MooCoreServices;

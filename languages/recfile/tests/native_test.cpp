@@ -1,11 +1,10 @@
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <unordered_set>
 
 #include "NativeCases.hpp"
 #include "NativeView.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -13,31 +12,26 @@
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "recfile/CoreServices.hpp"
 
-int main() {
+namespace {
+
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<recfile::RecfileCoreServices,
                              recfile::RecfileSharedCoreServices,
                              recfile::install_core_module>();
   unsigned native = 0;
   for (const auto& c : nativeCases) {
-    const auto fail = [&](const char* what) {
-      std::fprintf(stderr, "%s: %s\n", std::string(c.name).c_str(), what);
-      return 1;
-    };
-    std::ifstream file(
-        std::string(CURSIV_TEST_DIR) + "/native-cases/" + std::string(c.file),
-        std::ios::binary);
-    const std::string source((std::istreambuf_iterator<char>(file)), {});
+    const std::string source = cursiv::test::readFile(
+        std::string(CURSIV_TEST_DIR) + "/native-cases/" + std::string(c.file));
     const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* doc = cursiv::ast_cast<recfile::ast::Document>(result.value);
-    if (!doc || !result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || result.cst().text() != source)
-      return fail("parse/source");
+    REQUIRE(doc);
+
+    CHECK(result.cst().text() == source);
     if (!c.native.empty()) {
       ++native;
-      if (sets_view(*doc).toJsonString({.pretty = false}) != c.native)
-        return fail("native sets, descriptors, records, fields and comments");
+      CHECK(sets_view(*doc) == cursiv::JsonValue::parse(c.native));
     }
     auto checkLine = [&](const recfile::ast::Line& line) {
       if (const auto* field = cursiv::ast_cast<recfile::ast::Field>(&line)) {
@@ -76,34 +70,32 @@ int main() {
     for (const auto& entry : doc->entries) {
       if (const auto* record = std::get_if<recfile::ast::Record*>(&entry);
           record && *record) {
-        if ((*record)->lines.empty() ||
-            !cursiv::ast_cast<recfile::ast::Field>((*record)->lines[0]))
-          return fail("record starts with a field");
-        for (const auto* line : (*record)->lines)
-          if (!checkLine(*line)) return fail("raw record line/value parts");
+        REQUIRE(!(*record)->lines.empty());
+        REQUIRE(cursiv::ast_cast<recfile::ast::Field>((*record)->lines[0]));
+        for (const auto* line : (*record)->lines) CHECK(checkLine(*line));
       } else if (const auto* comment =
                      std::get_if<recfile::ast::Comment*>(&entry);
                  comment && *comment) {
-        if (!checkLine(**comment)) return fail("raw top comment");
+        REQUIRE(checkLine(**comment));
       } else if (const auto* raw = std::get_if<recfile::ast::RawLine*>(&entry);
                  raw && *raw) {
-        if (!checkLine(**raw)) return fail("raw invalid line");
-      } else
-        return fail("entry kind");
+        REQUIRE(checkLine(**raw));
+      } else {
+        CHECK(!"entry kind");
+        return;
+      }
     }
     const auto validation =
         cursiv::test::validationHelper(language.language, source);
-    if (validation.diagnostics.size() != (c.error.empty() ? 0u : 1u))
-      return fail("runtime count");
-    if (!c.error.empty() &&
-        (validation.diagnostics[0].code != c.error ||
-         validation.diagnostics[0].range.begin >=
-             validation.diagnostics[0].range.end ||
-         validation.diagnostics[0].range.end > source.size()))
-      return fail("runtime code/range");
+    REQUIRE(validation.diagnostics.size() == (c.error.empty() ? 0u : 1u));
+    REQUIRE(c.error.empty() ||
+            (validation.diagnostics[0].code == c.error &&
+             validation.diagnostics[0].range.begin <
+                 validation.diagnostics[0].range.end &&
+             validation.diagnostics[0].range.end <= source.size()));
     bool owned = doc->parent == nullptr;
     std::unordered_set<const cursiv::AstNode*> seen;
-    auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         owned = false;
         return;
@@ -116,10 +108,17 @@ int main() {
           });
     };
     walk(walk, *doc);
-    if (!owned || seen.size() != result.nodes().size())
-      return fail("ownership");
+    REQUIRE(owned);
+    CHECK(seen.size() == result.nodes().size());
   }
-  std::printf("recfile: %zu source files, %u native databases\n",
-              std::size(nativeCases), native);
-  return native == 34 ? 0 : 1;
+
+  CHECK(native == 34);
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("recfile_native_test");
 }

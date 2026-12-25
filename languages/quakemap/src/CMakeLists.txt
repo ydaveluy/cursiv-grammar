@@ -4,8 +4,7 @@
 cursiv_generate_language(ID quakemap
     GRAMMAR    quakemap/QuakemapGrammar.hpp
     NAMESPACE  quakemap::Quakemap
-    EXTENSIONS .map
-    OUT        quakemap/generated)
+    EXTENSIONS .map)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

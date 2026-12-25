@@ -1,51 +1,15 @@
 #pragma once
 
-#include <algorithm>
-#include <cstdio>
 #include <initializer_list>
-#include <string>
-#include <string_view>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "golang/ast.hpp"
 
 namespace go_header_regressions {
 
-inline void diagnostics(std::string_view name, std::string_view source,
-                        const cursiv::ParseResult& result) {
-  std::fprintf(stderr,
-               "golang probe %.*s: accepted=%d recovered=%d diagnostics=%zu\n",
-               static_cast<int>(name.size()), name.data(), result.accepted,
-               result.cst().recovered(), result.diagnostics.size());
-  for (const auto& diagnostic : result.diagnostics) {
-    const auto begin =
-        std::min(static_cast<std::size_t>(diagnostic.begin), source.size());
-    const auto start = begin > 48 ? begin - 48 : 0;
-    const auto context =
-        source.substr(start, std::min<std::size_t>(96, source.size() - start));
-    std::string escaped;
-    for (const char c : context) {
-      if (c == '\n')
-        escaped += "\\n";
-      else if (c == '\r')
-        escaped += "\\r";
-      else if (c == '\t')
-        escaped += "\\t";
-      else
-        escaped += c;
-    }
-    std::fprintf(stderr,
-                 "golang diagnostic: kind=%d begin=%zu end=%zu element=%zu "
-                 "contextStart=%zu context=%s\n",
-                 static_cast<int>(diagnostic.kind),
-                 static_cast<std::size_t>(diagnostic.begin),
-                 static_cast<std::size_t>(diagnostic.end),
-                 static_cast<std::size_t>(diagnostic.element), start,
-                 escaped.c_str());
-  }
-}
-
-inline bool run(const cursiv::Parser& parser) {
+inline void run(const cursiv::Parser& parser) {
   namespace ast = golang::ast;
   enum class Kind {
     name,
@@ -61,7 +25,7 @@ inline bool run(const cursiv::Parser& parser) {
     const char* source;
     Kind kind;
   };
-  bool passed = true;
+
   for (const Case test :
        {Case{"if-name", "package p\nfunc f(){if x {g()}}\n", Kind::name},
         Case{"if-name-explicit-semis", "package p;func f(){if x {g();};};",
@@ -77,7 +41,8 @@ inline bool run(const cursiv::Parser& parser) {
         Case{"select-receive", "package p\nfunc f(){select{case <-ch:}}\n",
              Kind::select},
         Case{"empty-label", "package p\nfunc f(){L:}\n", Kind::label}}) {
-    const auto result = parser.parse(test.source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(parser, test.source, test.name);
     const auto* file = cursiv::ast_cast<ast::SourceFile>(result.value);
     const auto* function = file && file->decls.size() == 1
                                ? cursiv::ast_cast<ast::FuncDecl>(file->decls[0])
@@ -125,16 +90,7 @@ inline bool run(const cursiv::Parser& parser) {
         break;
       }
     }
-    const bool clean = result.accepted && !result.cst().recovered() &&
-                       result.diagnostics.empty();
-    if (!clean || !shape) {
-      diagnostics(test.name, test.source, result);
-      std::fprintf(stderr,
-                   "golang header AST: shape=%d if=%d compositeCondition=%d\n",
-                   shape, branch != nullptr,
-                   branch && cursiv::ast_cast<ast::CompositeLit>(branch->cond));
-      passed = false;
-    }
+    CHECK(shape);
   }
 
   // Go1.24 parser.go permits named composites again inside delimiters and
@@ -163,32 +119,22 @@ inline bool run(const cursiv::Parser& parser) {
                     0},
         ContextCase{"package p\nvar x = T{}\n", 1, 0},
         ContextCase{"package p\nfunc f(){if g(G[int]{}) {}}\n", 1, 0}}) {
-    const auto result = parser.parse(test.source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(parser, test.source, test.source);
     unsigned named = 0, anonymous = 0;
-    bool ownership = true;
     for (const auto* node : result.nodes()) {
       const auto* composite = cursiv::ast_cast<ast::CompositeLit>(node);
       if (!composite) continue;
-      ownership &= composite->parent && composite->type && composite->value &&
-                   composite->type->parent == composite &&
-                   composite->value->parent == composite;
+      CHECK(composite->parent != nullptr);
+      CHECK(composite->type && composite->type->parent == composite);
+      CHECK(composite->value && composite->value->parent == composite);
       if (cursiv::ast_cast<ast::NamedType>(composite->type))
         ++named;
       else
         ++anonymous;
     }
-    const bool clean = result.accepted && !result.cst().recovered() &&
-                       result.diagnostics.empty();
-    if (!clean || !ownership || named != test.named ||
-        anonymous != test.anonymous) {
-      diagnostics("nested composite scope", test.source, result);
-      std::fprintf(stderr,
-                   "golang composite AST: named=%u expected=%u anonymous=%u "
-                   "expected=%u ownership=%d source=%s\n",
-                   named, test.named, anonymous, test.anonymous, ownership,
-                   test.source);
-      passed = false;
-    }
+    CHECK(named == test.named);
+    CHECK(anonymous == test.anonymous);
   }
   // The corresponding unprotected named-composite forms are not valid
   // headers. These are syntax checks, independent of symbol/type legality.
@@ -201,14 +147,9 @@ inline bool run(const cursiv::Parser& parser) {
                              "package p\nfunc f(){switch T{}.(type) {}}\n",
                              "package p\nfunc f(){if G[int]{} {}}\n"}) {
     const auto result = parser.parse(source, cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty()) {
-      std::fprintf(stderr, "golang unprotected header composite accepted: %s\n",
-                   source);
-      passed = false;
-    }
+    CHECK((!result.accepted || result.cst().recovered() ||
+           !result.diagnostics.empty()));
   }
-  return passed;
 }
 
 }  // namespace go_header_regressions

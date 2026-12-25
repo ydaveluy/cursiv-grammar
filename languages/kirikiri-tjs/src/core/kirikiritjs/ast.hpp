@@ -102,19 +102,16 @@ struct MemberExpr : cursiv::Extends<Expr> {
   boolean computed;
 };
 
-// `spreadArgs`: called as `f(...)`, forwarding the enclosing function's own
-// arguments -- `args` is then empty.
-struct NewExpr : cursiv::Extends<Expr> {
+// What `f(a)` and `new f(a)` share. `spreadArgs`: called as `f(...)`,
+// forwarding the enclosing function's own arguments -- `args` is then empty.
+struct Invocation : cursiv::Extends<Expr> {
   Expr* callee;
   vector<Arg*> args;
   boolean spreadArgs;
 };
 
-struct CallExpr : cursiv::Extends<Expr> {
-  Expr* callee;
-  vector<Arg*> args;
-  boolean spreadArgs;
-};
+struct NewExpr : cursiv::Extends<Invocation> {};
+struct CallExpr : cursiv::Extends<Invocation> {};
 
 // `#x`: the byte/character code of a one-character string, or of a variant
 // read as a number; real scripts across this corpus write

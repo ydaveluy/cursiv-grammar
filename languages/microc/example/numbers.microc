@@ -1,0 +1,207 @@
+{
+  a = 1071;
+  b = 462;
+  while (0 < b) {
+    r = a;
+    while (b - 1 < r) r = r - b;
+    a = b;
+    b = r;
+  }
+  gcd = a;
+
+  n = 20;
+  i = 0;
+  x = 0;
+  y = 1;
+  while (i < n) {
+    t = x + y;
+    x = y;
+    y = t;
+    i = i + 1;
+  }
+  fib = x;
+
+  limit = 200;
+  count = 0;
+  sum = 0;
+  p = 2;
+  while (p < limit) {
+    d = 2;
+    prime = 1;
+    while (d < p) {
+      m = p;
+      while (d - 1 < m) m = m - d;
+      if (m < 1) { prime = 0; d = p; }
+      else d = d + 1;
+    }
+    if (prime) {
+      count = count + 1;
+      sum = sum + p;
+      last = p;
+    }
+    p = p + 1;
+  }
+
+  s = 27;
+  steps = 0;
+  peak = s;
+  while (1 < s) {
+    half = 0;
+    rest = s;
+    while (1 < rest) {
+      rest = rest - 2;
+      half = half + 1;
+    }
+    if (rest) s = s + s + s + 1;
+    else s = half;
+    if (peak < s) peak = s;
+    steps = steps + 1;
+  }
+
+  value = 1764;
+  root = 0;
+  odd = 1;
+  left = value;
+  while (odd - 1 < left) {
+    left = left - odd;
+    odd = odd + 2;
+    root = root + 1;
+  }
+
+  u = 13;
+  v = 37;
+  product = 0;
+  k = v;
+  while (0 < k) {
+    product = product + u;
+    k = k - 1;
+  }
+
+  total = 0;
+  row = 1;
+  while (row < 10) {
+    col = 1;
+    while (col < 10) {
+      cell = 0;
+      j = 0;
+      while (j < col) { cell = cell + row; j = j + 1; }
+      if (row < col) total = total + cell;
+      else if (col < row) total = total - cell;
+      else diagonal = diagonal + cell;
+      col = col + 1;
+    }
+    row = row + 1;
+  }
+
+  amount = 98;
+  quarters = 0;
+  dimes = 0;
+  nickels = 0;
+  cents = 0;
+  while (24 < amount) { amount = amount - 25; quarters = quarters + 1; }
+  while (9 < amount) { amount = amount - 10; dimes = dimes + 1; }
+  while (4 < amount) { amount = amount - 5; nickels = nickels + 1; }
+  cents = amount;
+  coins = quarters + dimes + nickels + cents;
+
+  base = 3;
+  exp = 9;
+  power = 1;
+  while (0 < exp) {
+    acc = 0;
+    q = base;
+    while (0 < q) { acc = acc + power; q = q - 1; }
+    power = acc;
+    exp = exp - 1;
+  }
+
+  digits = 0;
+  num = power;
+  while (0 < num) {
+    tens = 0;
+    while (9 < num) { num = num - 10; tens = tens + 1; }
+    digits = digits + num;
+    num = tens;
+  }
+
+  checksum = gcd + fib + count + sum + last + steps + peak + root
+             + product + total + diagonal + coins + power + digits;
+
+  year = 1900;
+  leaps = 0;
+  while (year < 2101) {
+    four = year;
+    while (3 < four) four = four - 4;
+    hundred = year;
+    while (99 < hundred) hundred = hundred - 100;
+    big = year;
+    while (399 < big) big = big - 400;
+    leap = 0;
+    if (four < 1) {
+      leap = 1;
+      if (hundred < 1) {
+        if (0 < big) leap = 0;
+      }
+    }
+    leaps = leaps + leap;
+    year = year + 1;
+  }
+
+  wanted = 737;
+  low = 0;
+  high = 1024;
+  probes = 0;
+  while (low + 1 < high) {
+    width = high - low;
+    mid = 0;
+    while (1 < width) { width = width - 2; mid = mid + 1; }
+    mid = low + mid;
+    if (wanted < mid) high = mid;
+    else low = mid;
+    probes = probes + 1;
+  }
+
+  first = 72;
+  second = 15;
+  third = 48;
+  fourth = 3;
+  swaps = 1;
+  while (0 < swaps) {
+    swaps = 0;
+    if (second < first) { hold = first; first = second; second = hold; swaps = swaps + 1; }
+    if (third < second) { hold = second; second = third; third = hold; swaps = swaps + 1; }
+    if (fourth < third) { hold = third; third = fourth; fourth = hold; swaps = swaps + 1; }
+  }
+  median = second + third;
+
+  floors = 100;
+  height = 0;
+  fall = 1000;
+  bounces = 0;
+  while (1 < fall) {
+    height = height + fall;
+    smaller = 0;
+    spare = fall;
+    while (2 < spare) { spare = spare - 3; smaller = smaller + 1; }
+    fall = smaller + smaller;
+    if (0 < fall) height = height + fall;
+    bounces = bounces + 1;
+  }
+
+  heads = 35;
+  legs = 94;
+  rabbits = 0;
+  found = 0;
+  while (rabbits < heads + 1) {
+    hens = heads - rabbits;
+    walk = hens + hens + rabbits + rabbits + rabbits + rabbits;
+    if (walk - 1 < legs) {
+      if (legs - 1 < walk) { found = rabbits; rabbits = heads; }
+    }
+    rabbits = rabbits + 1;
+  }
+
+  checksum = checksum + leaps + probes + low + median + height + bounces + found;
+  answer = checksum;
+  if (answer < 0) answer = 0;
+}

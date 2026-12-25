@@ -1,14 +1,14 @@
 #pragma once
-#include <fstream>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "native_projection.hpp"
 namespace native_regressions {
-inline int run(const auto& language) {
-  int failures = 0;
+inline void run(const auto& language) {
   struct Case {
     const char* file;
     const char* expected;
@@ -130,64 +130,58 @@ inline int run(const auto& language) {
        ""},
   };
   for (const auto& test : cases) {
-    std::ifstream file(std::string(CURSIV_TEST_DIR) + "/native/" + test.file);
-    const std::string source((std::istreambuf_iterator<char>(file)), {});
-    const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+    const std::string source = cursiv::test::readFile(
+        std::string(CURSIV_TEST_DIR) + "/native/" + test.file);
+    CHECK(!source.empty());
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, source, test.file);
     const auto* root = cursiv::ast_cast<guido::ast::Prog>(result.value);
+    CHECK(root);
+    if (!root) continue;
     std::ostringstream actual;
     Projection(actual).tree(root);
-    bool parents = root && root->parent == nullptr;
+    CHECK(actual.str() == test.expected);
+    CHECK(root->parent == nullptr);
     std::unordered_set<const cursiv::AstNode*> seen;
-    const auto visit = [&](auto&& self, const cursiv::AstNode& node) -> void {
-      if (!seen.insert(&node).second) {
-        parents = false;
-        return;
-      }
+    const auto visit = [&](auto&& self, const cursiv::AstNode& node) {
+      REQUIRE(seen.insert(&node).second);
       language.language.astReflection->visitProperties(
           node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-            parents &= child.parent == &node &&
-                       result.cst().contains(node.cstNodeId, child.cstNodeId);
+            CHECK(child.parent == &node);
+            CHECK(result.cst().contains(node.cstNodeId, child.cstNodeId));
             self(self, child);
           });
     };
-    if (root) visit(visit, *root);
-    parents &= seen.size() == result.nodes().size();
+    visit(visit, *root);
+    CHECK(seen.size() == result.nodes().size());
     const auto validation =
         cursiv::test::validationHelper(language.language, source);
-    bool diagnostics = test.code[0] ? validation.diagnostics.size() == 1
-                                    : validation.diagnostics.empty();
-    if (test.code[0] && validation.diagnostics.size() == 1) {
-      const auto& d = validation.diagnostics[0];
-      diagnostics &=
-          d.code && d.code->isString() && d.code->string() == test.code;
+    if (!test.code[0]) {
+      CHECK(validation.diagnostics.empty());
+      continue;
     }
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || actual.str() != test.expected ||
-        !parents || !diagnostics) {
-      std::fprintf(stderr, "guido: wrong native fields: %s\n", test.file);
-      ++failures;
-    }
+    CHECK(validation.diagnostics.size() == 1);
+    if (validation.diagnostics.size() != 1) continue;
+    const auto& d = validation.diagnostics[0];
+    CHECK(d.code && d.code->isString() && d.code->string() == test.code);
   }
   for (const auto& test : {std::pair{"[_1]", "guido.rest-pitch"},
                            std::pair{"[c....]", "guido.duration-dots"},
                            std::pair{"[c*-2]", "guido.duration-sign"},
                            std::pair{"[{c d}]", "guido.chord-member"},
                            std::pair{"[\\tag<2zz>]", "guido.parameter-unit"}}) {
-    const auto result =
-        language.language.parser->parse(test.first, cursiv::kNoCancel);
+    cursiv::test::expectCleanParse(*language.language.parser, test.first,
+                                   test.first);
     const auto validation =
         cursiv::test::validationHelper(language.language, test.first);
     bool found = false;
     for (const auto& d : validation.diagnostics)
       found |= d.code && d.code->isString() && d.code->string() == test.second;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !found)
-      ++failures;
+    CHECK(found);
   }
   {
-    const auto result = language.language.parser->parse(
-        "[c<003>+02/8.. \\tag<key=bare>]", cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, "[c<003>+02/8.. \\tag<key=bare>]");
     const auto* root = cursiv::ast_cast<guido::ast::Prog>(result.value);
     const auto* seq =
         root && !root->sequences.empty() ? root->sequences[0] : nullptr;
@@ -199,12 +193,16 @@ inline int run(const auto& language) {
                           : nullptr;
     const auto* param =
         tag && tag->parameters.size() == 1 ? tag->parameters[0] : nullptr;
-    if (!note || note->annotation != "003" || !note->octave ||
-        note->octave->value != "02" || !note->octave->positive ||
-        note->dots != ".." || !param || !param->bare || param->name != "key" ||
-        param->text != "bare")
-      ++failures;
+    REQUIRE(note);
+    CHECK(note->annotation == "003");
+    REQUIRE(note->octave);
+    CHECK(note->octave->value == "02");
+    CHECK(note->octave->positive);
+    CHECK(note->dots == "..");
+    REQUIRE(param);
+    CHECK(param->bare);
+    CHECK(param->name == "key");
+    CHECK(param->text == "bare");
   }
-  return failures;
 }
 }  // namespace native_regressions

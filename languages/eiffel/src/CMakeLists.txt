@@ -4,8 +4,7 @@
 cursiv_generate_language(ID eiffel
     GRAMMAR    eiffel/EiffelGrammar.hpp
     NAMESPACE  eiffel::Eiffel
-    EXTENSIONS .e
-    OUT        eiffel/generated)
+    EXTENSIONS .e)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

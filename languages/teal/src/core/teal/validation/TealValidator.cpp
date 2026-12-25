@@ -25,10 +25,32 @@ void TealValidator::checkRecord(const ast::RecordNewType& node,
                    "teal.interface-record");
   }
 }
+void TealValidator::checkParameters(const ast::FuncBody& node,
+                                    cursiv::ValidationAcceptor& accept) const {
+  bool optional = false;
+  for (const auto* param : node.params) {
+    if (!param) continue;
+    if (optional && !param->optional)
+      accept.error(*param,
+                   "A required parameter cannot follow an optional one.",
+                   "teal.parameter-order");
+    optional = optional || param->optional;
+  }
+}
+void TealValidator::checkFunctionType(
+    const ast::FunctionSigType& node,
+    cursiv::ValidationAcceptor& accept) const {
+  // Without a type of its own, `...` belongs to the last parameter.
+  if (!node.vararg || node.varargType || node.params.empty()) return;
+  if (const auto* last = node.params.back(); last && last->optional)
+    accept.error(*last, "A variadic parameter cannot be marked optional.",
+                 "teal.optional-variadic");
+}
 void register_validation_checks(TealCoreServices& services) {
   services.validator = std::make_unique<const TealValidator>(services);
-  services.validationRegistry->registerChecks<&TealValidator::checkNewType,
-                                              &TealValidator::checkRecord>(
+  services.validationRegistry->registerChecks<
+      &TealValidator::checkNewType, &TealValidator::checkRecord,
+      &TealValidator::checkParameters, &TealValidator::checkFunctionType>(
       *services.validator);
 }
 

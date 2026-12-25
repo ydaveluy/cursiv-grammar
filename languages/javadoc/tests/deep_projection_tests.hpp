@@ -1,10 +1,11 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "javadoc/Content.hpp"
 
@@ -25,7 +26,7 @@ T* make_node(std::vector<cursiv::AstNodePtr>& nodes) {
 }
 
 template <class Language>
-bool run(const Language& language) {
+void run(const Language& language) {
   namespace ast = javadoc::ast;
   // Real parsed nesting checks source projection, complete reachability and
   // every owner; the larger direct AST then tests the public projection API
@@ -34,7 +35,7 @@ bool run(const Language& language) {
   const auto tagSource = source(parsedDepth);
   const std::string parsedSource = "/** " + tagSource + " */";
   const auto parsed =
-      language.language.parser->parse(parsedSource, cursiv::kNoCancel);
+      cursiv::test::expectCleanParse(*language.language.parser, parsedSource);
   const auto* doc = parsed.template valueAs<ast::Documentation>();
   const auto* outer = doc && doc->description.size() == 3
                           ? std::get_if<ast::InlineTag*>(&doc->description[1])
@@ -42,55 +43,38 @@ bool run(const Language& language) {
   std::unordered_set<const cursiv::AstNode*> seen;
   std::vector<const cursiv::AstNode*> work;
   if (doc) work.push_back(doc);
-  bool owned = true;
   unsigned tags = 0, braces = 0;
   while (!work.empty()) {
     const auto* node = work.back();
     work.pop_back();
-    if (!seen.insert(node).second) {
-      owned = false;
-      continue;
-    }
+    const bool unvisited = seen.insert(node).second;
+    CHECK(unvisited);
+    if (!unvisited) continue;
     if (const auto* tag = cursiv::ast_cast<ast::InlineTag>(node)) {
       ++tags;
-      owned &= tag->open == "{@" && tag->close == "}";
+      CHECK(tag->open == "{@");
+      CHECK(tag->close == "}");
     }
     if (const auto* brace = cursiv::ast_cast<ast::InlineBrace>(node)) {
       ++braces;
-      owned &= brace->open == "{" && brace->close == "}";
+      CHECK(brace->open == "{");
+      CHECK(brace->close == "}");
     }
     language.language.astReflection->visitProperties(
         *node,
         [&](std::string_view, std::uint32_t, const cursiv::AstNode& child) {
-          owned &= child.parent == node &&
-                   parsed.cst().contains(node->cstNodeId, child.cstNodeId);
+          CHECK(child.parent == node);
+          CHECK(parsed.cst().contains(node->cstNodeId, child.cstNodeId));
           work.push_back(&child);
         });
   }
   std::string projected;
   if (outer && *outer)
     javadoc::append_item_source(projected, ast::Item{*outer});
-  if (!parsed.accepted || parsed.cst().recovered() ||
-      !parsed.diagnostics.empty() || projected != tagSource || !owned ||
-      seen.size() != parsed.nodes().size() || tags != parsedDepth + 1 ||
-      braces != parsedDepth) {
-    std::size_t difference = 0;
-    while (difference < projected.size() && difference < tagSource.size() &&
-           projected[difference] == tagSource[difference])
-      ++difference;
-    std::fprintf(
-        stderr,
-        "javadoc deep64: accepted=%d recovered=%d diagnostics=%zu doc=%d "
-        "description=%zu outer=%d projected=%zu expected=%zu "
-        "first_difference=%zu "
-        "parents=%d nodes=%zu/%zu tags=%u/%u braces=%u/%u\n",
-        parsed.accepted, parsed.cst().recovered(), parsed.diagnostics.size(),
-        doc != nullptr, doc ? std::size_t(doc->description.size()) : 0u,
-        outer && *outer, projected.size(), tagSource.size(), difference, owned,
-        seen.size(), parsed.nodes().size(), tags, parsedDepth + 1, braces,
-        parsedDepth);
-    return false;
-  }
+  CHECK(projected == tagSource);
+  CHECK(seen.size() == parsed.nodes().size());
+  CHECK(tags == parsedDepth + 1);
+  CHECK(braces == parsedDepth);
 
   constexpr unsigned deep = 16384;
   std::vector<cursiv::AstNodePtr> nodes;
@@ -126,7 +110,7 @@ bool run(const Language& language) {
   javadoc::append_item_source(whole, ast::Item{top});
   std::string content = "prefix:";
   javadoc::append_inline_content(content, *top);
-  bool parents = top->parent == nullptr;
+  REQUIRE(top->parent == nullptr);
   const auto* current = top;
   for (unsigned i = 0; i < deep; ++i) {
     const auto* group = current->parts.size() == 2
@@ -135,22 +119,16 @@ bool run(const Language& language) {
     const auto* next = group && *group && (*group)->parts.size() == 3
                            ? std::get_if<ast::InlineTag*>(&(*group)->parts[1])
                            : nullptr;
-    if (!group || !*group || !next || !*next || (*group)->parent != current ||
-        (*next)->parent != *group) {
-      parents = false;
-      break;
-    }
+    REQUIRE(group && *group);
+    REQUIRE(next && *next);
+    REQUIRE((*group)->parent == current);
+    REQUIRE((*next)->parent == *group);
     current = *next;
   }
-  if (!parents || current != leaf || whole != "prefix:" + expected ||
-      content != "prefix:" + body ||
-      javadoc::raw_inline_content(*top) != body ||
-      javadoc::inline_content(*top) != body.substr(1)) {
-    std::fprintf(
-        stderr,
-        "javadoc deep:16384 owned tag/brace levels or projection changed\n");
-    return false;
-  }
-  return true;
+  CHECK(current == leaf);
+  CHECK(whole == "prefix:" + expected);
+  CHECK(content == "prefix:" + body);
+  CHECK(javadoc::raw_inline_content(*top) == body);
+  CHECK(javadoc::inline_content(*top) == body.substr(1));
 }
 }  // namespace javadoc_deep

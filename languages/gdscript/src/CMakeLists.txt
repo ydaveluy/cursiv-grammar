@@ -4,8 +4,7 @@
 cursiv_generate_language(ID gdscript
     GRAMMAR    gdscript/GdscriptGrammar.hpp
     NAMESPACE  gdscript::Gdscript
-    EXTENSIONS .gd
-    OUT        gdscript/generated)
+    EXTENSIONS .gd)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

@@ -4,8 +4,7 @@
 cursiv_generate_language(ID stacktrace
     GRAMMAR    stacktrace/StacktraceGrammar.hpp
     NAMESPACE  stacktrace::Stacktrace
-    EXTENSIONS .stacktrace
-    OUT        stacktrace/generated)
+    EXTENSIONS .stacktrace)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

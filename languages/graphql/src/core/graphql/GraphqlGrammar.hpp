@@ -99,18 +99,21 @@ inline constexpr auto unquote1 =
 inline constexpr auto unquote3 = [](std::string_view t) -> std::string {
   t = t.substr(3, t.size() - 6);
   std::string unescaped;
-  unescaped.reserve(t.size());
-  for (std::size_t i = 0; i < t.size(); ++i) {
-    if (t.substr(i, 4) == R"(\""")") {
-      unescaped += "\"\"\"";
-      i += 3;
-    } else if (t[i] == '\r') {
-      unescaped += '\n';
-      if (i + 1 < t.size() && t[i + 1] == '\n') ++i;
-    } else
-      unescaped += t[i];
+  std::string_view normalized = t;
+  if (t.find('\\') != t.npos || t.find('\r') != t.npos) {
+    unescaped.reserve(t.size());
+    for (std::size_t i = 0; i < t.size(); ++i) {
+      if (t.substr(i, 4) == R"(\""")") {
+        unescaped += "\"\"\"";
+        i += 3;
+      } else if (t[i] == '\r') {
+        unescaped += '\n';
+        if (i + 1 < t.size() && t[i + 1] == '\n') ++i;
+      } else
+        unescaped += t[i];
+    }
+    normalized = unescaped;
   }
-  const std::string_view normalized = unescaped;
   std::vector<std::string_view> lines;
   std::size_t indent = std::numeric_limits<std::size_t>::max();
   for (std::size_t start = 0; start <= normalized.size();) {
@@ -372,15 +375,19 @@ struct Graphql : cursiv::GrammarSpec {
                 ref<RootOperationTypeDefinition>)) +
             lit<"}">)> {};
 
+  // The body of a type or an extension. A `{` after its name opens the body,
+  // never a query.
+  template <auto Member, class Item>
+  static constexpr auto body =
+      option(commit(lit<"{">, some(append<Member>(ref<Item>)) + lit<"}">));
+
   // Incomplete extensions are retained for the empty-extension validator.
   struct SchemaExtension
       : rule<create<ast::SchemaExtension>(
             kw<"extend"> + kw<"schema"> +
             many(append<&ast::SchemaExtension::directives>(ref<Directive>)) +
-            option(lit<"{"> +
-                   some(append<&ast::SchemaExtension::operationTypes>(
-                       ref<RootOperationTypeDefinition>)) +
-                   lit<"}">))> {};
+            body<&ast::SchemaExtension::operationTypes,
+                 RootOperationTypeDefinition>)> {};
 
   struct ScalarTypeDefinition
       : rule<create<ast::ScalarTypeDefinition>(
@@ -409,10 +416,7 @@ struct Graphql : cursiv::GrammarSpec {
                                     ref<NAME>))) +
             many(append<&ast::ObjectTypeDefinition::directives>(
                 ref<Directive>)) +
-            option(lit<"{"> +
-                   some(append<&ast::ObjectTypeDefinition::fields>(
-                       ref<FieldDefinition>)) +
-                   lit<"}">))> {};
+            body<&ast::ObjectTypeDefinition::fields, FieldDefinition>)> {};
 
   struct ObjectTypeExtension
       : rule<create<ast::ObjectTypeExtension>(
@@ -425,10 +429,7 @@ struct Graphql : cursiv::GrammarSpec {
                                     ref<NAME>))) +
             many(
                 append<&ast::ObjectTypeExtension::directives>(ref<Directive>)) +
-            option(lit<"{"> +
-                   some(append<&ast::ObjectTypeExtension::fields>(
-                       ref<FieldDefinition>)) +
-                   lit<"}">))> {};
+            body<&ast::ObjectTypeExtension::fields, FieldDefinition>)> {};
 
   struct InterfaceTypeDefinition
       : rule<create<ast::InterfaceTypeDefinition>(
@@ -444,10 +445,7 @@ struct Graphql : cursiv::GrammarSpec {
                          ref<NAME>))) +
             many(append<&ast::InterfaceTypeDefinition::directives>(
                 ref<Directive>)) +
-            option(lit<"{"> +
-                   some(append<&ast::InterfaceTypeDefinition::fields>(
-                       ref<FieldDefinition>)) +
-                   lit<"}">))> {};
+            body<&ast::InterfaceTypeDefinition::fields, FieldDefinition>)> {};
 
   struct InterfaceTypeExtension
       : rule<create<ast::InterfaceTypeExtension>(
@@ -460,10 +458,7 @@ struct Graphql : cursiv::GrammarSpec {
                             ref<NAME>))) +
             many(append<&ast::InterfaceTypeExtension::directives>(
                 ref<Directive>)) +
-            option(lit<"{"> +
-                   some(append<&ast::InterfaceTypeExtension::fields>(
-                       ref<FieldDefinition>)) +
-                   lit<"}">))> {};
+            body<&ast::InterfaceTypeExtension::fields, FieldDefinition>)> {};
 
   struct UnionTypeDefinition
       : rule<create<ast::UnionTypeDefinition>(
@@ -501,20 +496,14 @@ struct Graphql : cursiv::GrammarSpec {
                 DescriptionExpr)) +
             kw<"enum"> + assign<&ast::EnumTypeDefinition::name>(ref<NAME>) +
             many(append<&ast::EnumTypeDefinition::directives>(ref<Directive>)) +
-            option(lit<"{"> +
-                   some(append<&ast::EnumTypeDefinition::values>(
-                       ref<EnumValueDefinition>)) +
-                   lit<"}">))> {};
+            body<&ast::EnumTypeDefinition::values, EnumValueDefinition>)> {};
 
   struct EnumTypeExtension
       : rule<create<ast::EnumTypeExtension>(
             kw<"extend"> + kw<"enum"> +
             assign<&ast::EnumTypeExtension::name>(ref<NAME>) +
             many(append<&ast::EnumTypeExtension::directives>(ref<Directive>)) +
-            option(lit<"{"> +
-                   some(append<&ast::EnumTypeExtension::values>(
-                       ref<EnumValueDefinition>)) +
-                   lit<"}">))> {};
+            body<&ast::EnumTypeExtension::values, EnumValueDefinition>)> {};
 
   struct InputObjectTypeDefinition
       : rule<create<ast::InputObjectTypeDefinition>(
@@ -524,10 +513,8 @@ struct Graphql : cursiv::GrammarSpec {
             assign<&ast::InputObjectTypeDefinition::name>(ref<NAME>) +
             many(append<&ast::InputObjectTypeDefinition::directives>(
                 ref<Directive>)) +
-            option(lit<"{"> +
-                   some(append<&ast::InputObjectTypeDefinition::fields>(
-                       ref<InputValueDefinition>)) +
-                   lit<"}">))> {};
+            body<&ast::InputObjectTypeDefinition::fields,
+                 InputValueDefinition>)> {};
 
   struct InputObjectTypeExtension
       : rule<create<ast::InputObjectTypeExtension>(
@@ -535,10 +522,8 @@ struct Graphql : cursiv::GrammarSpec {
             assign<&ast::InputObjectTypeExtension::name>(ref<NAME>) +
             many(append<&ast::InputObjectTypeExtension::directives>(
                 ref<Directive>)) +
-            option(lit<"{"> +
-                   some(append<&ast::InputObjectTypeExtension::fields>(
-                       ref<InputValueDefinition>)) +
-                   lit<"}">))> {};
+            body<&ast::InputObjectTypeExtension::fields,
+                 InputValueDefinition>)> {};
 
   struct DirectiveDefinition
       : rule<create<ast::DirectiveDefinition>(

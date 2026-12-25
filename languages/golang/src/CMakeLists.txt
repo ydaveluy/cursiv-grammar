@@ -4,8 +4,7 @@
 cursiv_generate_language(ID golang
     GRAMMAR    golang/GolangGrammar.hpp
     NAMESPACE  golang::Golang
-    EXTENSIONS .go
-    OUT        golang/generated)
+    EXTENSIONS .go)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

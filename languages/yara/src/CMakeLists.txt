@@ -4,8 +4,7 @@
 cursiv_generate_language(ID yara
     GRAMMAR    yara/YaraGrammar.hpp
     NAMESPACE  yara::Yara
-    EXTENSIONS .yar
-    OUT        yara/generated)
+    EXTENSIONS .yar)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

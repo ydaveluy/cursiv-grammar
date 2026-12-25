@@ -65,6 +65,11 @@ inline std::string decode_css(std::string_view body) {
   return out;
 }
 
+// The name of a function token, without its `(`.
+inline constexpr auto function_name = [](std::string_view text) {
+  return text.substr(0, text.size() - 1);
+};
+
 inline constexpr auto unquote =
     [](std::string_view text) -> cursiv::ConversionResult<std::string> {
   using Result = cursiv::ConversionResult<std::string>;

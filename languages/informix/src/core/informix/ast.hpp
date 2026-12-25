@@ -808,6 +808,7 @@ struct PrepareStmt : cursiv::Extends<Stmt> {
 
 struct ExecuteStmt : cursiv::Extends<Stmt> {
   string_view name;
+  vector<Expr*> intoVars;
   vector<Expr*> usingVars;
 };
 

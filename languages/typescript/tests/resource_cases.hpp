@@ -1,8 +1,9 @@
 #pragma once
-#include <cstdio>
 #include <string_view>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -411,28 +412,15 @@ inline constexpr Case cases[] = {
     {"escaped-ordinary-binding", "using r\\u0065s=null;", true, 1, false, 102,
      1, "none", false},
 };
-inline bool run(const typescript::TypeScriptCoreServices& services) {
-  bool ok = true;
-  const auto check = [&](bool valid, const char* label, const char* source) {
-    if (!valid) {
-      ok = false;
-      std::fprintf(stderr, "typescript resources: %s source=[%s]\n", label,
-                   source);
-    }
-  };
+inline void run(const typescript::TypeScriptCoreServices& services) {
   for (const auto& test : cases) {
     const auto result = services.parser->parse(test.source, cursiv::kNoCancel);
     const bool clean = result.accepted && !result.cst().recovered() &&
                        result.diagnostics.empty();
-    check(clean == test.clean, test.name, test.source);
-    if (clean != test.clean)
-      for (const auto& d : result.diagnostics)
-        std::fprintf(stderr, "  kind=%d begin=%zu end=%zu element=%u\n",
-                     int(d.kind), std::size_t(d.begin), std::size_t(d.end),
-                     unsigned(d.element));
+    CHECK(clean == test.clean);
+
     if (!clean || !test.clean) continue;
-    check(result.cst().text() == test.source, "CST source retained",
-          test.source);
+    CHECK(result.cst().text() == test.source);
     std::vector<const ast::VarDecl*> lists;
     unsigned loops = 0;
     for (const auto* node : result.nodes()) {
@@ -463,21 +451,17 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
       }
       if (loopKind) {
         ++loops;
-        check(
-            std::string_view(loopKind) == test.loop &&
-                forAwait == test.forAwait &&
-                (test.resources ? initializer && initializer->kind == "using" &&
-                                      initializer->parent == node
-                                : !initializer && expression &&
-                                      expression->parent == node) &&
-                body && body->parent == node,
-            "loop kind/await axes/initializer ownership", test.source);
+        CHECK(std::string_view(loopKind) == test.loop &&
+              forAwait == test.forAwait &&
+              (test.resources ? initializer && initializer->kind == "using" &&
+                                    initializer->parent == node
+                              : !initializer && expression &&
+                                    expression->parent == node) &&
+              body && body->parent == node);
       }
     }
-    check(lists.size() == test.resources,
-          "contextual using resource-list count", test.source);
-    check(loops == (std::string_view(test.loop) == "none" ? 0u : 1u),
-          "loop count", test.source);
+    CHECK(lists.size() == test.resources);
+    CHECK(loops == (std::string_view(test.loop) == "none" ? 0u : 1u));
     if (lists.size() != 1 || test.resources != 1) continue;
     const auto* list = lists[0];
     const std::string_view name = test.name;
@@ -487,11 +471,9 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
                           name == "comment-trailing-comma";
     const bool declared =
         name == "declare-using" || name == "declare-await-using";
-    check(list->hasTrailingComma == trailing && list->isDeclare == declared,
-          "resource trailing-comma/declare syntax retained", test.source);
-    check(list->isAwaitUsing == test.awaitUsing && list->parent &&
-              list->declarations.size() == test.bindingCount,
-          "resource kind/await/binding count", test.source);
+    CHECK(list->hasTrailingComma == trailing && list->isDeclare == declared);
+    CHECK(list->isAwaitUsing == test.awaitUsing && list->parent &&
+          list->declarations.size() == test.bindingCount);
     if (list->declarations.size() != test.bindingCount) continue;
     for (unsigned i = 0; i < test.bindingCount; ++i) {
       const auto* binding = list->declarations[i];
@@ -503,15 +485,14 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
                   : std::string_view(expected.kind) == "object"
                       ? binding && cursiv::ast_cast<ast::ObjectLit>(binding->id)
                       : binding && cursiv::ast_cast<ast::ArrayLit>(binding->id);
-      check(binding && binding->parent == list && binding->id &&
-                binding->id->parent == binding && name &&
-                binding->definite == expected.definite &&
-                bool(binding->typeAnnotation) == expected.type &&
-                bool(binding->init) == expected.init &&
-                (!binding->typeAnnotation ||
-                 binding->typeAnnotation->parent == binding) &&
-                (!binding->init || binding->init->parent == binding),
-            "declarator spelling/kind/type/init/ownership", test.source);
+      CHECK(binding && binding->parent == list && binding->id &&
+            binding->id->parent == binding && name &&
+            binding->definite == expected.definite &&
+            bool(binding->typeAnnotation) == expected.type &&
+            bool(binding->init) == expected.init &&
+            (!binding->typeAnnotation ||
+             binding->typeAnnotation->parent == binding) &&
+            (!binding->init || binding->init->parent == binding));
     }
     const auto* first =
         list->declarations.empty() ? nullptr : list->declarations[0];
@@ -531,35 +512,31 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
       const auto* arrow = cursiv::ast_cast<ast::ArrowFunctionExpr>(init);
       const auto* ident =
           arrow ? cursiv::ast_cast<ast::Ident>(arrow->exprBody) : nullptr;
-      check(arrow && arrow->exprBody && arrow->exprBody->parent == arrow &&
-                (name == "for-resource-noin-paren-arrow"
-                     ? isIn(arrow->exprBody)
-                     : ident && ident->name == "key"),
-            "NoIn reaches concise arrow; parentheses restore in-expression AST",
-            test.source);
+      CHECK(arrow && arrow->exprBody && arrow->exprBody->parent == arrow &&
+            (name == "for-resource-noin-paren-arrow"
+                 ? isIn(arrow->exprBody)
+                 : ident && ident->name == "key"));
     } else if (name == "for-resource-noin-conditional") {
       const auto* conditional = cursiv::ast_cast<ast::ConditionalExpr>(init);
-      check(conditional && isIn(conditional->consequent) &&
-                conditional->consequent->parent == conditional,
-            "conditional consequent restores in-expression AST", test.source);
+      CHECK(conditional && isIn(conditional->consequent) &&
+            conditional->consequent->parent == conditional);
     } else if (name == "for-resource-noin-call") {
       const auto* call = cursiv::ast_cast<ast::CallExpr>(init);
-      check(call && call->args.size() == 1 && isIn(call->args[0]) &&
-                call->args[0]->parent == call,
-            "call argument restores in-expression AST", test.source);
+      CHECK(call && call->args.size() == 1 && isIn(call->args[0]) &&
+            call->args[0]->parent == call);
     } else if (name == "for-resource-noin-function") {
       const auto* fn = cursiv::ast_cast<ast::FunctionExpr>(init);
       const auto* ret =
           fn && fn->body && fn->body->body.size() == 1
               ? cursiv::ast_cast<ast::ReturnStmt>(fn->body->body[0])
               : nullptr;
-      check(ret && isIn(ret->argument) && ret->argument->parent == ret,
-            "function block restores in-expression AST", test.source);
+      CHECK(ret && isIn(ret->argument) && ret->argument->parent == ret);
     }
   }
   {
     const char* source = "using();using.x;using[x];using?.();using=acquire();";
-    const auto parsed = services.parser->parse(source, cursiv::kNoCancel);
+    const auto parsed =
+        cursiv::test::expectCleanParse(*services.parser, source);
     const auto* root = parsed.valueAs<ast::Program>();
     const auto expression = [&](std::size_t index) -> const ast::Expr* {
       const auto* statement =
@@ -571,15 +548,10 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
     const auto* member = cursiv::ast_cast<ast::MemberExpr>(expression(1));
     const auto* element = cursiv::ast_cast<ast::MemberExpr>(expression(2));
     const auto* optional = cursiv::ast_cast<ast::CallExpr>(expression(3));
-    check(parsed.accepted && !parsed.cst().recovered() &&
-              parsed.diagnostics.empty() &&
-              cursiv::ast_cast<ast::CallExpr>(expression(0)) && member &&
-              !member->computed && element && element->computed && optional &&
-              optional->optional &&
-              cursiv::ast_cast<ast::AssignExpr>(expression(4)),
-          "ordinary using calls/properties/indexing/assignment keep expression "
-          "AST",
-          source);
+    CHECK(cursiv::ast_cast<ast::CallExpr>(expression(0)) && member &&
+          !member->computed && element && element->computed && optional &&
+          optional->optional &&
+          cursiv::ast_cast<ast::AssignExpr>(expression(4)));
   }
   struct Validation {
     const char* source;
@@ -633,10 +605,8 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
         Validation{"async function f(){for await(await using r of xs){}}", ""},
         Validation{"const o={async m(){await using r=null;}};", ""},
         Validation{"using[x]=obj; using(); using.x;", ""}}) {
-    const auto parsed = services.parser->parse(test.source, cursiv::kNoCancel);
-    check(parsed.accepted && !parsed.cst().recovered() &&
-              parsed.diagnostics.empty(),
-          "checker-only restriction must parse clean", test.source);
+    cursiv::test::expectCleanParse(*services.parser, test.source, test.source);
+
     const auto validation =
         cursiv::test::validationHelper(services, test.source);
     bool found = false, any = false, range = true;
@@ -648,9 +618,7 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
         range &= d.range.begin <= d.range.end &&
                  d.range.end <= std::string_view(test.source).size();
       }
-    check((*test.code ? found : !any) && range,
-          "local resource validation/code/range", test.source);
+    CHECK((*test.code ? found : !any) && range);
   }
-  return ok;
 }
 }  // namespace typescript_resources

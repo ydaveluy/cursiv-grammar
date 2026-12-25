@@ -1,23 +1,23 @@
 #pragma once
-#include <cstdio>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "vba/ast.hpp"
 namespace vba_native_followup {
 namespace ast = vba::ast;
-inline bool run(const cursiv::Parser& parser) {
+inline void run(const cursiv::Parser& parser) {
   // STATIC is a declaration modifier; a trailing bare STATIC is incomplete.
   for (const char* source :
        {"Static Sub S()\nEnd Sub\n",
         "Public Static Function F() As Long\nEnd Function\n"}) {
-    const auto parsed = parser.parse(source, cursiv::kNoCancel);
+    const auto parsed = cursiv::test::expectCleanParse(parser, source, source);
     bool found = false;
     for (const auto* node : parsed.nodes())
       if (const auto* procedure = cursiv::ast_cast<ast::Procedure>(node))
         found |= procedure->isStatic;
-    if (!parsed.accepted || parsed.cst().recovered() ||
-        !parsed.diagnostics.empty() || !found)
-      return false;
+
+    CHECK(found);
   }
   for (const char* source :
        {"Sub S() Static\nEnd Sub\n",
@@ -26,7 +26,7 @@ inline bool run(const cursiv::Parser& parser) {
     bool syntaxDiagnostic = false;
     for (const auto& diagnostic : parsed.diagnostics)
       syntaxDiagnostic |= diagnostic.isSyntax();
-    if (!syntaxDiagnostic) return false;
+    CHECK(syntaxDiagnostic);
   }
   const char* source =
       "Rem\nPrivate Declare PtrSafe Sub Raw Lib \"kernel32\" (ByVal buffer As "
@@ -34,15 +34,8 @@ inline bool run(const cursiv::Parser& parser) {
       "Private Sub Test(ParamArray values() As Variant)\nDim label As String * "
       "12\n"
       "ReDim a(1 To 4) As Long\nLock #1\nLock #1, 2 To 3\nEnd Sub\n";
-  const auto r = parser.parse(source, cursiv::kNoCancel);
-  if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty()) {
-    std::fprintf(stderr, "vba MS-VBAL cases failed: %s\n", source);
-    for (const auto& d : r.diagnostics)
-      std::fprintf(stderr, "  kind=%d begin=%zu end=%zu element=%u\n",
-                   int(d.kind), std::size_t(d.begin), std::size_t(d.end),
-                   unsigned(d.element));
-    return false;
-  }
+  const auto r = cursiv::test::expectCleanParse(parser, source, source);
+
   bool any = false, paramarray = false, fixedString = false, redim = false,
        wholeFile = false, range = false;
   for (const auto* node : r.nodes()) {
@@ -60,25 +53,18 @@ inline bool run(const cursiv::Parser& parser) {
       range |= n->startRecord && n->endRecord;
     }
   }
-  if (!any || !paramarray || !fixedString || !redim || !wholeFile || !range) {
-    std::fprintf(
-        stderr,
-        "vba MS-VBAL AST: Any%d ParamArray%d String%d ReDim%d Lock%d range%d\n",
-        any, paramarray, fixedString, redim, wholeFile, range);
-    return false;
-  }
+  REQUIRE(any);
+  REQUIRE(paramarray);
+  REQUIRE(fixedString);
+  REQUIRE(redim);
+  REQUIRE(wholeFile);
+  REQUIRE(range);
   for (const char* invalidSource : {"Sub Test()\nx=[]\nEnd Sub\n",
                                     "Sub Test()\nSelect Case x\nCase Is New "
                                     "Thing\nEnd Select\nEnd Sub\n"}) {
     const auto invalid = parser.parse(invalidSource, cursiv::kNoCancel);
-    if (invalid.accepted && !invalid.cst().recovered() &&
-        invalid.diagnostics.empty()) {
-      std::fprintf(stderr,
-                   "vba: invalid FOREIGN-NAME/comparison accepted: %s\n",
-                   invalidSource);
-      return false;
-    }
+    CHECK(!invalid.accepted || invalid.cst().recovered() ||
+          !invalid.diagnostics.empty());
   }
-  return true;
 }
 }  // namespace vba_native_followup

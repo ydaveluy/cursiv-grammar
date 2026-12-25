@@ -3,45 +3,42 @@
 #include <functional>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/Document.hpp"
+#include "gdscript/CoreServices.hpp"
+#include "gdscript/ast.hpp"
 
 namespace code_audit {
 namespace ast = gdscript::ast;
-inline bool run() {
+inline void run() {
   const auto language =
       cursiv::createLanguage<gdscript::GdscriptCoreServices,
                              gdscript::GdscriptSharedCoreServices,
                              gdscript::install_core_module>();
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "gdscript code audit: %s\n", message);
-      ok = false;
-    }
-  };
+
   auto parse = [&](std::string_view source) {
-    auto result = language.language.parser->parse(source, cursiv::kNoCancel);
-    check(result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty(),
-          "clean parse");
-    check(result.valueAs<ast::Program>() != nullptr, "Program root");
+    auto result =
+        cursiv::test::expectCleanParse(*language.language.parser, source);
+
+    CHECK(result.valueAs<ast::Program>() != nullptr);
     std::unordered_set<const cursiv::AstNode*> reached;
     std::function<void(const cursiv::AstNode*, const cursiv::AstNode*)> visit =
         [&](const auto* n, const auto* parent) {
           if (!n) return;
-          check(n->parent == parent, "AST parents");
+          CHECK(n->parent == parent);
           if (!reached.insert(n).second) {
-            check(false, "unique ownership");
+            CHECK(!"unique ownership");
             return;
           }
           language.language.astReflection->visitProperties(
               *n, [&](auto, auto, auto& child) { visit(&child, n); });
         };
     visit(result.value, nullptr);
-    check(reached.size() == result.nodes().size(),
-          "all allocated nodes are reachable");
+    CHECK(reached.size() == result.nodes().size());
     return result;
   };
   auto validate = [&](std::string_view source) {
@@ -51,42 +48,39 @@ inline bool run() {
     document.parseResult = parse(source);
     if (document.parseResult.value)
       document.parseResult.value->parent = &document;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document, diagnostics,
-                                                          cursiv::kNoCancel);
+    auto diagnostics = language.language.documentValidator->validateDocument(
+        document, cursiv::kNoCancel);
     return diagnostics;
   };
   const std::string source =
-      readFile(std::filesystem::path(CURSIV_TEST_DIR) / "native_features.gd");
+      cursiv::test::readFile(CURSIV_TEST_DIR "/native_features.gd");
   const auto result = parse(source);
   const auto* program = result.valueAs<ast::Program>();
   auto method = [&](std::string_view name) -> const ast::MethodDecl* {
     if (program)
-      for (const auto* item : program->body)
+      for (const auto* item : program->body) {
         if (const auto* m = cursiv::ast_cast<ast::MethodDecl>(item);
             m && m->name == name)
           return m;
+      }
     return nullptr;
   };
   if (program && program->body.size() >= 6) {
-    check(cursiv::ast_cast<ast::ToolDecl>(program->body[0]) &&
-              cursiv::ast_cast<ast::ClassNameDecl>(program->body[1]) &&
-              cursiv::ast_cast<ast::Inheritance>(program->body[2]),
-          "headers retain their order and roles");
+    CHECK(cursiv::ast_cast<ast::ToolDecl>(program->body[0]) &&
+          cursiv::ast_cast<ast::ClassNameDecl>(program->body[1]) &&
+          cursiv::ast_cast<ast::Inheritance>(program->body[2]));
     const auto* signal = cursiv::ast_cast<ast::SignalDecl>(program->body[3]);
     const auto* exported =
         cursiv::ast_cast<ast::ClassVarDecl>(program->body[4]);
     const auto* rpc = cursiv::ast_cast<ast::ClassVarDecl>(program->body[5]);
-    check(signal && signal->params.size() == 2 && signal->params[1] == "source",
-          "signal trailing comma and arguments");
-    check(exported && exported->isInferred && exported->exportDecl &&
-              exported->exportDecl->args.size() == 2 &&
-              cursiv::ast_cast<ast::UnaryOp>(exported->exportDecl->args[0]),
-          "export bounds are expressions and := remains inferred");
-    check(rpc && rpc->rpcMode == "remote" && rpc->name == "state",
-          "RPC variable modifier");
+    CHECK(signal && signal->params.size() == 2 &&
+          signal->params[1] == "source");
+    CHECK(exported && exported->isInferred && exported->exportDecl &&
+          exported->exportDecl->args.size() == 2 &&
+          cursiv::ast_cast<ast::UnaryOp>(exported->exportDecl->args[0]));
+    CHECK(rpc && rpc->rpcMode == "remote" && rpc->name == "state");
   } else
-    check(false, "native class declarations");
+    CHECK(!"native class declarations");
   bool triple = false, path = false, number = false, precedence = false,
        enumeration = false;
   if (program)
@@ -118,28 +112,24 @@ inline bool run() {
                       cursiv::ast_cast<ast::BinOp>(e->items[1]->value) &&
                       !e->items[2]->value;
     }
-  check(triple && path && number && precedence && enumeration,
-        "native constant kinds, lexemes and arithmetic precedence");
+  CHECK(triple && path && number && precedence && enumeration);
   const auto* typed = method("typed");
-  check(typed && typed->returnType == "Outer.Inner" &&
-            typed->params.size() == 1 &&
-            typed->params[0]->typeHint == "Outer.Inner",
-        "qualified parameter and return types");
+  CHECK(typed && typed->returnType == "Outer.Inner" &&
+        typed->params.size() == 1 &&
+        typed->params[0]->typeHint == "Outer.Inner");
   const auto* child = method("native_child");
   const auto* ret = child && child->body.size() == 1
                         ? cursiv::ast_cast<ast::ReturnStmt>(child->body[0])
                         : nullptr;
   const auto* getnode =
       ret ? cursiv::ast_cast<ast::GetNodeExpr>(ret->value) : nullptr;
-  check(getnode && getnode->path == "Root/\"space name\"/Child",
-        "mixed quoted node path is one lookup, not division");
+  CHECK(getnode && getnode->path == "Root/\"space name\"/Child");
   const auto* checked = method("checked");
   const auto* assertion =
       checked && checked->body.size() == 5
           ? cursiv::ast_cast<ast::AssertStmt>(checked->body[0])
           : nullptr;
-  check(assertion && cursiv::ast_cast<ast::CallExpr>(assertion->msg),
-        "assert message is an expression");
+  CHECK(assertion && cursiv::ast_cast<ast::CallExpr>(assertion->msg));
   const auto* delayed = method("delayed");
   const auto* local =
       delayed && !delayed->body.empty()
@@ -147,9 +137,8 @@ inline bool run() {
           : nullptr;
   const auto* yield =
       local ? cursiv::ast_cast<ast::CallExpr>(local->value) : nullptr;
-  check(
-      yield && yield->args.empty() && cursiv::ast_cast<ast::Name>(yield->func),
-      "yield is also an expression with zero arguments");
+  CHECK(yield && yield->args.empty() &&
+        cursiv::ast_cast<ast::Name>(yield->func));
   const auto* select = method("select");
   const auto* match = select && select->body.size() == 1
                           ? cursiv::ast_cast<ast::MatchStmt>(select->body[0])
@@ -161,17 +150,15 @@ inline bool run() {
         cursiv::ast_cast<ast::ArrayPattern>(match->cases[1]->patterns[0]);
     const auto* negative =
         cursiv::ast_cast<ast::LiteralPattern>(match->cases[2]->patterns[0]);
-    check(dict && dict->openEnded && dict->items.size() == 2 &&
-              cursiv::ast_cast<ast::IntLit>(dict->items[0]->key) &&
-              cursiv::ast_cast<ast::BindingPattern>(dict->items[0]->value) &&
-              !dict->items[1]->value && array && array->openEnded &&
-              array->items.size() == 1 && negative &&
-              cursiv::ast_cast<ast::UnaryOp>(negative->value),
-          "match key, binding, absent value, negative and rest have distinct "
-          "roles");
+    CHECK(dict && dict->openEnded && dict->items.size() == 2 &&
+          cursiv::ast_cast<ast::IntLit>(dict->items[0]->key) &&
+          cursiv::ast_cast<ast::BindingPattern>(dict->items[0]->value) &&
+          !dict->items[1]->value && array && array->openEnded &&
+          array->items.size() == 1 && negative &&
+          cursiv::ast_cast<ast::UnaryOp>(negative->value));
   } else
-    check(false, "match branches");
-  check(validate(source).empty(), "native fixture validates");
+    CHECK(!"match branches");
+  CHECK(validate(source).empty());
   {
     constexpr std::string_view text = "func f(): return 8.0 / 3 as int\n";
     const auto r = parse(text);
@@ -183,17 +170,15 @@ inline bool run() {
                           ? cursiv::ast_cast<ast::ReturnStmt>(m->body[0])
                           : nullptr;
     const auto* bin = ret ? cursiv::ast_cast<ast::BinOp>(ret->value) : nullptr;
-    check(bin && bin->op == "/" && cursiv::ast_cast<ast::CastExpr>(bin->right),
-          "as casts its operand before division");
+    CHECK(bin && bin->op == "/" && cursiv::ast_cast<ast::CastExpr>(bin->right));
   }
   for (std::string_view header : {"class_name InlineName extends Reference\n",
                                   "tool extends Reference\n"}) {
     const auto r = parse(header);
     const auto* p = r.valueAs<ast::Program>();
-    check(p && p->body.size() == 2 &&
-              cursiv::ast_cast<ast::Inheritance>(p->body[1]),
-          "inline class_name and tool keep the following extends declaration");
-    check(validate(header).empty(), "inline native headers validate");
+    CHECK(p && p->body.size() == 2 &&
+          cursiv::ast_cast<ast::Inheritance>(p->body[1]));
+    CHECK(validate(header).empty());
   }
   {
     const auto r = parse("static func f(): pass\n");
@@ -201,7 +186,7 @@ inline bool run() {
     const auto* f = p && p->body.size() == 1
                         ? cursiv::ast_cast<ast::MethodDecl>(p->body[0])
                         : nullptr;
-    check(f && f->isStatic, "static modifier retained");
+    CHECK(f && f->isStatic);
   }
   for (std::string_view bad :
        {"func f(a, a): pass\n", "func f(a=1,b): pass\n", "func f(): break\n",
@@ -214,18 +199,15 @@ inline bool run() {
         "func f(value): return value as Node as Node\n",
         "func f(value): value as Node = value\n"}) {
     const auto diagnostics = validate(bad);
-    check(!diagnostics.empty(),
-          "semantic errors parse and are diagnosed at runtime");
-    if (!diagnostics.empty())
-      check(diagnostics[0].code &&
-                diagnostics[0].range.end > diagnostics[0].range.begin,
-            "runtime diagnostic has a code and source range");
+    CHECK(!diagnostics.empty());
+    if (!diagnostics.empty()) {
+      CHECK(diagnostics[0].code &&
+            diagnostics[0].range.end > diagnostics[0].range.begin);
+    }
   }
   for (std::string_view text : {"const X = 1.2_\n", "const X = 1e__-2_\n",
                                 "const X = 0x__FF_\n", "const X = 0b__10_\n"}) {
-    check(validate(text).empty(),
-          "Godot 3 ignores internal/trailing numeric underscores");
+    CHECK(validate(text).empty());
   }
-  return ok;
 }
 }  // namespace code_audit

@@ -4,13 +4,13 @@
 // a handful of field values are read back out of the AST -- structural checks
 // alone would miss a converter that silently drops a value.
 
-#include <cstdio>
 #include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
@@ -60,20 +60,10 @@ void corpus_parses_clean() {
 
   for (const fs::path& file : files) {
     const std::string src = load(file.string());
-    const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty()) {
-      std::printf(
-          "FAIL %s did not parse clean (accepted=%d recovered=%d diags=%zu)\n",
-          file.string().c_str(), r.accepted, r.cst().recovered(),
-          r.diagnostics.size());
-      ++failures;
-      continue;
-    }
+    const cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), src);
+
     ast::Doc* const root = as<ast::Doc>(r.value);
-    if (root == nullptr) {
-      std::printf("FAIL %s built no Doc root\n", file.string().c_str());
-      ++failures;
-    }
+    CHECK(root != nullptr);
   }
 }
 
@@ -81,11 +71,10 @@ void corpus_parses_clean() {
 void reads_declare_fun_fields() {
   const std::string src = load(
       (fs::path(CURSIV_EXAMPLE_DIR) / "example" / "pisa-000.smt2").string());
-  const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), src);
+
   ast::Script* const script = as<ast::Script>(r.value);
-  CHECK(script != nullptr && !script->commands.empty());
-  if (script == nullptr || script->commands.empty()) return;
+  REQUIRE(script != nullptr && !script->commands.empty());
 
   ast::DeclareFunCommand* v1 = nullptr;
   for (ast::Command* const c : script->commands) {
@@ -95,8 +84,7 @@ void reads_declare_fun_fields() {
       break;
     }
   }
-  CHECK(v1 != nullptr);
-  if (v1 == nullptr) return;
+  REQUIRE(v1 != nullptr);
   CHECK(v1->params.empty());
   CHECK(v1->result != nullptr && v1->result->id != nullptr &&
         v1->result->id->symbol == "String");
@@ -106,11 +94,10 @@ void reads_declare_fun_fields() {
 void reads_logic_fields() {
   const std::string src =
       load((fs::path(CURSIV_EXAMPLE_DIR) / "example" / "test8.smt2").string());
-  const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), src);
+
   ast::LogicDoc* const doc = as<ast::LogicDoc>(r.value);
-  CHECK(doc != nullptr && doc->logic != nullptr);
-  if (doc == nullptr || doc->logic == nullptr) return;
+  REQUIRE(doc != nullptr && doc->logic != nullptr);
   CHECK(doc->logic->name == "QF_AX");
   bool sawTheories = false;
   for (ast::LogicAttribute* const a : doc->logic->attrs) {
@@ -125,8 +112,8 @@ void reads_logic_fields() {
 void reads_general_response() {
   const std::string src = load(
       (fs::path(CURSIV_EXAMPLE_DIR) / "example" / "response1.smt2").string());
-  const auto r = engine().parse(src, cursiv::kNoCancel);
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+  const auto r = cursiv::test::expectCleanParse(engine(), src);
+
   const auto* doc = as<ast::ResponseDoc>(r.value);
   const auto* response = doc && doc->responses.size() == 1
                              ? as<ast::SExprResponse>(doc->responses[0])
@@ -144,8 +131,8 @@ void reads_general_response() {
 void reads_error_response() {
   const std::string src =
       load((fs::path(CURSIV_EXAMPLE_DIR) / "example" / "test11.smt2").string());
-  const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), src);
+
   const auto* doc = as<ast::ResponseDoc>(r.value);
   const auto* resp = doc && doc->responses.size() == 1
                          ? as<ast::ErrorResponse>(doc->responses[0])
@@ -156,8 +143,8 @@ void reads_error_response() {
 // `unsupported` is a plain symbol too; the general response is the one meant.
 void reads_unsupported_response() {
   const cursiv::ParseResult r =
-      engine().parse("unsupported", cursiv::kNoCancel);
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+      cursiv::test::expectCleanParse(engine(), "unsupported");
+
   const auto* doc = as<ast::ResponseDoc>(r.value);
   CHECK(doc && doc->responses.size() == 1 &&
         as<ast::UnsupportedResponse>(doc->responses[0]));
@@ -166,13 +153,11 @@ void reads_unsupported_response() {
 // A string escapes its quote by doubling it, and a quoted symbol strips its
 // bars: neither is a corpus construct, so both are exercised directly.
 void escapes() {
-  const cursiv::ParseResult r =
-      engine().parse("(assert (= a |odd sym|))\n(echo \"he said \"\"hi\"\"\")",
-                     cursiv::kNoCancel);
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+      engine(), "(assert (= a |odd sym|))\n(echo \"he said \"\"hi\"\"\")");
+
   ast::Script* const script = as<ast::Script>(r.value);
-  CHECK(script != nullptr && script->commands.size() == 2);
-  if (script == nullptr || script->commands.size() != 2) return;
+  REQUIRE(script != nullptr && script->commands.size() == 2);
   ast::EchoCommand* const echo = as<ast::EchoCommand>(script->commands[1]);
   CHECK(echo != nullptr && echo->text == "he said \"hi\"");
 }
@@ -187,7 +172,9 @@ void refuses_bad_input() {
 }  // namespace
 
 int main() {
-  if (!audit_regressions::run() || !code_audit::run()) return 1;
+  cursiv::test::countExpectations();
+  audit_regressions::run();
+  code_audit::run();
   corpus_parses_clean();
   reads_declare_fun_fields();
   reads_logic_fields();

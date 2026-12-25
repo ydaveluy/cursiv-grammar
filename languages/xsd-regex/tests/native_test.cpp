@@ -1,38 +1,35 @@
 #include <cstdint>
-#include <cstdio>
-#include <fstream>
 #include <iterator>
 #include <unordered_set>
 
 #include "NativeCases.hpp"
 #include "NativeView.hpp"
+#include "cursiv/Check.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "xsdregex/CoreServices.hpp"
-int main() {
+
+namespace {
+
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<xsdregex::XsdRegexCoreServices,
                              xsdregex::XsdRegexSharedCoreServices,
                              xsdregex::install_core_module>();
   unsigned roundtrips = 0, controls = 0;
   for (const auto& c : nativeCases) {
-    auto fail = [&](const char* w) {
-      std::fprintf(stderr, "%s: %s\n", std::string(c.name).c_str(), w);
-      return 1;
-    };
-    std::ifstream in(
-        std::string(CURSIV_TEST_DIR) + "/native-cases/" + std::string(c.file),
-        std::ios::binary);
-    const std::string source((std::istreambuf_iterator<char>(in)), {});
+    const std::string source = cursiv::test::readFile(
+        std::string(CURSIV_TEST_DIR) + "/native-cases/" + std::string(c.file));
     const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
     const auto* d = cursiv::ast_cast<xa::RegExp>(r.value);
     const bool clean =
         r.accepted && !r.cst().recovered() && r.diagnostics.empty();
-    if (!d || r.cst().text() != source || clean != c.clean)
-      return fail("parse/source");
+    REQUIRE(d);
+    CHECK(r.cst().text() == source);
+    CHECK(clean == c.clean);
     bool raw = true, owned = !d->parent;
     std::unordered_set<const cursiv::AstNode*> seen;
     const auto inside = [&](std::string_view v) {
@@ -42,7 +39,7 @@ int main() {
       return p >= lo && p - lo <= source.size() &&
              v.size() <= source.size() - (p - lo);
     };
-    auto walk = [&](auto&& self, const cursiv::AstNode& n) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode& n) {
       if (!seen.insert(&n).second) {
         owned = false;
         return;
@@ -68,99 +65,106 @@ int main() {
           });
     };
     walk(walk, *d);
-    if (!raw || !owned || seen.size() != r.nodes().size())
-      return fail("ownership/raw fields");
+    REQUIRE(raw);
+    REQUIRE(owned);
+    REQUIRE(seen.size() == r.nodes().size());
     if (!clean) {
-      if (r.diagnostics.empty()) return fail("negative syntax diagnosis");
+      REQUIRE(!r.diagnostics.empty());
       continue;
     }
     ++roundtrips;
-    if (pattern(*d) != source)
-      return fail("full AST roundtrip to native source");
+    CHECK(pattern(*d) == source);
     const auto v = cursiv::test::validationHelper(language.language, source);
-    if (v.diagnostics.size() != (c.error.empty() ? 0u : 1u))
-      return fail("runtime count");
+    REQUIRE(v.diagnostics.size() == (c.error.empty() ? 0u : 1u));
     if (!c.error.empty()) {
       ++controls;
       const auto& x = v.diagnostics[0];
-      if (x.code != c.error || x.range.begin >= x.range.end ||
-          x.range.end > source.size())
-        return fail("runtime code/range");
+      CHECK(x.code == c.error);
+      REQUIRE(x.range.begin < x.range.end);
+      REQUIRE(x.range.end <= source.size());
     }
     const auto first = [&]() { return d->branches[0]->pieces[0]; };
     if (c.name == "empty") {
-      if (d->branches.size() != 1 || !d->branches[0]->pieces.empty())
-        return fail("empty branch");
+      REQUIRE(d->branches.size() == 1);
+      CHECK(d->branches[0]->pieces.empty());
     }
     if (c.name == "empty-alternatives") {
-      if (d->branches.size() != 3 || !d->branches[0]->pieces.empty() ||
-          d->branches[1]->pieces.size() != 1 || !d->branches[2]->pieces.empty())
-        return fail("empty alternation operands");
+      REQUIRE(d->branches.size() == 3);
+      CHECK(d->branches[0]->pieces.empty());
+      REQUIRE(d->branches[1]->pieces.size() == 1);
+      CHECK(d->branches[2]->pieces.empty());
     }
     if (c.name == "surrogate-property" || c.name == "complement-property") {
       auto* p = std::get<xa::CharProp*>(first()->atom);
-      if (p->name != "Cs" || p->negated != (c.name == "complement-property"))
-        return fail("Unicode category identity");
+      CHECK(p->name == "Cs");
+      CHECK(p->negated == (c.name == "complement-property"));
     }
     if (c.name == "original-example-chargroup-sub1") {
       auto* p = std::get<xa::CharClassExpr*>(first()->atom);
-      if (p->items.size() != 2 ||
-          std::get<std::string_view>(p->items[0]) != "a" ||
-          std::get<std::string_view>(p->items[1]) != "-" || !p->subtract ||
-          p->subtract->items.size() != 1)
-        return fail("literal dash before subtraction");
+      REQUIRE(p->items.size() == 2);
+      CHECK(std::get<std::string_view>(p->items[0]) == "a");
+      CHECK(std::get<std::string_view>(p->items[1]) == "-");
+      REQUIRE(p->subtract);
+      REQUIRE(p->subtract->items.size() == 1);
     }
     if (c.name == "original-example-chargroup-sub2") {
       auto* p = std::get<xa::CharClassExpr*>(first()->atom);
-      if (p->items.size() != 1 ||
-          std::get<std::string_view>(p->items[0]) != "-" || !p->subtract)
-        return fail("dash-only subtraction base");
+      REQUIRE(p->items.size() == 1);
+      CHECK(std::get<std::string_view>(p->items[0]) == "-");
+      REQUIRE(p->subtract);
     }
     if (c.name == "dash-internal") {
       auto* p = std::get<xa::CharClassExpr*>(first()->atom);
-      if (p->items.size() != 3 ||
-          !std::holds_alternative<xa::CharRange*>(p->items[0]) ||
-          std::get<std::string_view>(p->items[1]) != "-" ||
-          std::get<std::string_view>(p->items[2]) != "c")
-        return fail("range and literal middle dash");
+      REQUIRE(p->items.size() == 3);
+      REQUIRE(std::holds_alternative<xa::CharRange*>(p->items[0]));
+      CHECK(std::get<std::string_view>(p->items[1]) == "-");
+      CHECK(std::get<std::string_view>(p->items[2]) == "c");
     }
     if (c.name == "range-escaped" || c.name == "range-escaped-reversed") {
       auto* p = std::get<xa::CharClassExpr*>(first()->atom);
-      if (p->items.size() != 1) return fail("escaped range atom count");
+      REQUIRE(p->items.size() == 1);
       auto* v = std::get<xa::CharRange*>(p->items[0]);
-      if (v->from != (c.name == "range-escaped" ? "\\t" : "\\n") ||
-          v->to != (c.name == "range-escaped" ? "\\n" : "\\t"))
-        return fail("single-escape range endpoints");
+      CHECK(v->from == (c.name == "range-escaped" ? "\\t" : "\\n"));
+      CHECK(v->to == (c.name == "range-escaped" ? "\\n" : "\\t"));
     }
     if (c.name == "quant-leading-zero") {
       auto* q = first()->quant;
-      if (!q || q->kind != xa::QuantifierKind::counted || q->min != "0002" ||
-          q->max != "0003" || !q->comma)
-        return fail("raw counted bounds");
+      REQUIRE(q);
+      CHECK(q->kind == xa::QuantifierKind::counted);
+      CHECK(q->min == "0002");
+      CHECK(q->max == "0003");
+      REQUIRE(q->comma);
     }
     if (c.name == "quant-uint32-overflow") {
       auto* q = first()->quant;
-      if (!q || q->min != "4294967296" || q->comma || q->max)
-        return fail("large count must not become zero");
+      REQUIRE(q);
+      CHECK(q->min == "4294967296");
+      REQUIRE(!q->comma);
+      REQUIRE(!q->max);
     }
     if (c.name == "quant-unbounded-text") {
       auto* q = first()->quant;
-      if (!q || q->min != "1234567890123456789012345678901234567890" ||
-          !q->comma || q->max)
-        return fail("unbounded raw minimum");
+      REQUIRE(q);
+      CHECK(q->min == "1234567890123456789012345678901234567890");
+      REQUIRE(q->comma);
+      REQUIRE(!q->max);
     }
     if (c.name == "original-non-ascii-chars") {
       const std::string_view expected[] = {"c", "a", "f", "é", "中", "\n"};
-      if (d->branches[0]->pieces.size() != std::size(expected))
-        return fail("Unicode scalar count");
+      REQUIRE(d->branches[0]->pieces.size() == std::size(expected));
       for (std::size_t i = 0; i < std::size(expected); ++i)
-        if (std::get<std::string_view>(d->branches[0]->pieces[i]->atom) !=
-            expected[i])
-          return fail("Unicode scalar values");
+        CHECK(std::get<std::string_view>(d->branches[0]->pieces[i]->atom) ==
+              expected[i]);
     }
   }
-  std::printf(
-      "XSD regex: %zu cases, %u AST source roundtrips, %u runtime controls\n",
-      std::size(nativeCases), roundtrips, controls);
-  return roundtrips == 47 && controls == 13 ? 0 : 1;
+
+  CHECK(roundtrips == 47 && controls == 13);
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("xsdregex_native_test");
 }

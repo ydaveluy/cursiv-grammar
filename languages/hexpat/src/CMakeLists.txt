@@ -4,8 +4,7 @@
 cursiv_generate_language(ID hexpat
     GRAMMAR    hexpat/HexpatGrammar.hpp
     NAMESPACE  hexpat::Hexpat
-    EXTENSIONS .hexpat
-    OUT        hexpat/generated)
+    EXTENSIONS .hexpat)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

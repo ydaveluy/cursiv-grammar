@@ -1,11 +1,13 @@
 #pragma once
 
-#include <cstdio>
 #include <string_view>
+
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 
 namespace yara_followup {
 template <class Language>
-bool run(const Language& language) {
+void run(const Language& language) {
   const auto& parser = *language.language.parser;
   constexpr std::string_view invalid[] = {
       "rule true {condition:true}",
@@ -20,12 +22,8 @@ bool run(const Language& language) {
   };
   for (const auto source : invalid) {
     const auto result = parser.parse(source, cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty()) {
-      std::fprintf(stderr, "yara: native-invalid name/string accepted: %.*s\n",
-                   int(source.size()), source.data());
-      return false;
-    }
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
   constexpr std::string_view valid[] = {
       "rule include {condition:true}",
@@ -37,14 +35,7 @@ bool run(const Language& language) {
       "rule r {strings:$true=\"a\" condition:$true}",
   };
   for (const auto source : valid) {
-    const auto result = parser.parse(source, cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !result.value) {
-      std::fprintf(stderr, "yara: native-valid identifier rejected: %.*s\n",
-                   int(source.size()), source.data());
-      return false;
-    }
+    cursiv::test::expectCleanParse(parser, source, source);
   }
-  return true;
 }
 }  // namespace yara_followup

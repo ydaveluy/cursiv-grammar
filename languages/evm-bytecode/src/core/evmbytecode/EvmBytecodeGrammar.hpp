@@ -23,8 +23,9 @@ struct EvmBytecode : cursiv::GrammarSpec {
   struct Push : rule<assign<&ast::Push::mnemonic>(ref<PushName>) +
                      option(assign<&ast::Push::data>(ref<Immediate>))> {};
 
+  // A word. One that begins as a `PushName` goes on past it.
   struct MNEMONIC
-      : terminal<!(lit<"PUSH"> + some(d) + !cr<"a-zA-Z0-9_">)+cr<"a-zA-Z_"> +
+      : terminal<((!(lit<"PUSH"> + d)) | ref<PushName>) + cr<"a-zA-Z_"> +
                  many(cr<"a-zA-Z0-9_">)> {};
   struct Instr : rule<assign<&ast::Instr::mnemonic>(ref<MNEMONIC>) +
                       option(assign<&ast::Instr::data>(ref<Immediate>))> {};

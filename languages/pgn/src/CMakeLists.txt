@@ -4,8 +4,7 @@
 cursiv_generate_language(ID pgn
     GRAMMAR    pgn/PgnGrammar.hpp
     NAMESPACE  pgn::Pgn
-    EXTENSIONS .pgn
-    OUT        pgn/generated)
+    EXTENSIONS .pgn)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

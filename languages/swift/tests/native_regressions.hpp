@@ -1,8 +1,9 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -14,7 +15,7 @@ template <class T>
 const T* as(const cursiv::AstNode* n) {
   return cursiv::ast_cast<T>(n);
 }
-inline bool run(const swift::SwiftCoreServices& services) {
+inline void run(const swift::SwiftCoreServices& services) {
   namespace ast = swift::ast;
   const auto& parser = *services.parser;
   struct Case {
@@ -96,10 +97,10 @@ inline bool run(const swift::SwiftCoreServices& services) {
   };
   for (const auto& c : cases) {
     const std::string text = c.text;
-    const auto result = parser.parse(text, cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(parser, text);
     std::unordered_set<const cursiv::AstNode*> seen;
     bool parents = result.value != nullptr;
-    const auto walk = [&](auto&& self, const cursiv::AstNode& n) -> void {
+    const auto walk = [&](auto&& self, const cursiv::AstNode& n) {
       if (!seen.insert(&n).second) {
         parents = false;
         return;
@@ -113,22 +114,11 @@ inline bool run(const swift::SwiftCoreServices& services) {
     if (result.value) walk(walk, *result.value);
     parents &= seen.size() == result.nodes().size();
     const auto validation = cursiv::test::validationHelper(services, text);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !parents ||
-        !validation.diagnostics.empty()) {
-      std::fprintf(stderr, "swift: native case failed: %s\n", c.name);
-      for (const auto& d : validation.diagnostics)
-        std::fprintf(stderr, "%s\n", d.message.c_str());
-      return false;
-    }
+
+    REQUIRE(parents);
+    CHECK(validation.diagnostics.empty());
   }
-  bool ok = true;
-  const auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "swift: native AST: %s\n", message);
-      ok = false;
-    }
-  };
+
   const auto variable = [](const cursiv::ParseResult& r, std::size_t i = 0) {
     const auto* f = as<ast::File>(r.value);
     return f && i < f->statements.size()
@@ -149,13 +139,11 @@ inline bool run(const swift::SwiftCoreServices& services) {
     const auto* inner = p ? as<ast::NamedType>(p->type) : nullptr;
     const auto* outer = inner ? inner->qualifier : nullptr;
     const auto* module = outer ? outer->qualifier : nullptr;
-    check(inner && inner->name == "Inner" && inner->genericArgs.size() == 1 &&
-              outer && outer->name == "Outer" &&
-              outer->genericArgs.size() == 1 && module &&
-              module->name == "Module" && !module->qualifier &&
-              inner->parent == p && outer->parent == inner &&
-              module->parent == outer,
-          "qualified types retain each name, arguments and owner");
+    CHECK(inner && inner->name == "Inner" && inner->genericArgs.size() == 1 &&
+          outer && outer->name == "Outer" && outer->genericArgs.size() == 1 &&
+          module && module->name == "Module" && !module->qualifier &&
+          inner->parent == p && outer->parent == inner &&
+          module->parent == outer);
   }
   {
     const auto r = parser.parse(
@@ -166,10 +154,9 @@ inline bool run(const swift::SwiftCoreServices& services) {
     const auto* type = p ? as<ast::MetatypeType>(p->type) : nullptr;
     const auto* value = type ? as<ast::NamedType>(type->base) : nullptr;
     const auto* expr = as<ast::SelfPostfixExpr>(initializer(r));
-    check(value && value->name == "Value" && value->qualifier &&
-              value->qualifier->name == "Module" && expr &&
-              as<ast::MemberExpr>(expr->base),
-          "metatype and dot-self have their own wrappers");
+    CHECK(value && value->name == "Value" && value->qualifier &&
+          value->qualifier->name == "Module" && expr &&
+          as<ast::MemberExpr>(expr->base));
   }
   {
     const auto r = parser.parse(
@@ -182,11 +169,9 @@ inline bool run(const swift::SwiftCoreServices& services) {
         fn && fn->body.size() == 1 ? as<ast::ReturnStmt>(fn->body[0]) : nullptr;
     const auto* attempt = ret ? as<ast::TryExpr>(ret->value) : nullptr;
     const auto* wait = attempt ? as<ast::AwaitExpr>(attempt->operand) : nullptr;
-    check(fn && fn->asyncKind == "async" && fn->throwsKind == "throws" &&
-              thrown && thrown->name == "MyError" && attempt &&
-              attempt->kind == "try" && wait &&
-              as<ast::CallExpr>(wait->operand),
-          "typed effects and nested try/await preserve their operands");
+    CHECK(fn && fn->asyncKind == "async" && fn->throwsKind == "throws" &&
+          thrown && thrown->name == "MyError" && attempt &&
+          attempt->kind == "try" && wait && as<ast::CallExpr>(wait->operand));
   }
   {
     const auto r =
@@ -196,22 +181,18 @@ inline bool run(const swift::SwiftCoreServices& services) {
                          ? as<ast::BinaryOp>(chain->items[0])
                          : nullptr;
     const auto* attempt = op ? as<ast::TryExpr>(op->operand) : nullptr;
-    check(op && op->op == "+" && attempt && attempt->kind == "try?" &&
-              as<ast::AwaitExpr>(attempt->operand),
-          "sequence operands use the same effect expressions as the first "
-          "operand");
+    CHECK(op && op->op == "+" && attempt && attempt->kind == "try?" &&
+          as<ast::AwaitExpr>(attempt->operand));
   }
   {
     const auto r = parser.parse("let s = \"  \\(value, radix: 16)   \"\n",
                                 cursiv::kNoCancel);
     const auto* s = as<ast::StringLit>(initializer(r));
-    check(s && s->parts.size() == 3 && s->parts[0]->text == "  " &&
-              s->parts[1]->interpolation &&
-              s->parts[1]->arguments.size() == 2 &&
-              s->parts[1]->arguments[1]->label == "radix" &&
-              as<ast::IntLit>(s->parts[1]->arguments[1]->value) &&
-              s->parts[2]->text == "   ",
-          "string whitespace and interpolation argument labels are retained");
+    CHECK(s && s->parts.size() == 3 && s->parts[0]->text == "  " &&
+          s->parts[1]->interpolation && s->parts[1]->arguments.size() == 2 &&
+          s->parts[1]->arguments[1]->label == "radix" &&
+          as<ast::IntLit>(s->parts[1]->arguments[1]->value) &&
+          s->parts[2]->text == "   ");
   }
   {
     const auto r = parser.parse("let `a b` = .foo.bar(1)\n", cursiv::kNoCancel);
@@ -222,32 +203,23 @@ inline bool run(const swift::SwiftCoreServices& services) {
     const auto* member = call ? as<ast::MemberExpr>(call->callee) : nullptr;
     const auto* base =
         member ? as<ast::ImplicitMemberExpr>(member->base) : nullptr;
-    check(p && p->name == "a b" && member && member->name == "bar" && base &&
-              base->name == "foo",
-          "raw identifier values and implicit member postfix chains");
+    CHECK(p && p->name == "a b" && member && member->name == "bar" && base &&
+          base->name == "foo");
   }
   {
     const auto r =
         parser.parse("let x = if flag { 1 } else { 2 }\n", cursiv::kNoCancel);
     const auto* expr = as<ast::ControlExpr>(initializer(r));
     const auto* branch = expr ? as<ast::IfStmt>(expr->statement) : nullptr;
-    check(branch && branch->conditions.size() == 1 && branch->thenBranch &&
-              branch->elseBranch && branch->parent == expr,
-          "an if expression owns its statement and branch bodies");
+    CHECK(branch && branch->conditions.size() == 1 && branch->thenBranch &&
+          branch->elseBranch && branch->parent == expr);
   }
   for (const char* text :
        {"let x = \"\\q\"\n", "let x = \"\\u{D800}\"\n", "let x = - -value\n",
         "struct S { var x: Int { set async {} } }\n", "if let (x,y) {}\n"}) {
-    const auto r = parser.parse(text, cursiv::kNoCancel);
+    cursiv::test::expectCleanParse(parser, text, text);
     const auto validation = cursiv::test::validationHelper(services, text);
-    check(r.accepted && !r.cst().recovered() && r.diagnostics.empty() &&
-              !validation.diagnostics.empty(),
-          "invalid source reaches the runtime validator");
+    CHECK(!validation.diagnostics.empty());
   }
-  std::printf(
-      "swift: %zu native syntax cases, complete AST ownership and runtime "
-      "checks\n",
-      std::size(cases));
-  return ok;
 }
 }  // namespace native_regressions

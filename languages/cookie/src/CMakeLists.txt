@@ -4,8 +4,7 @@
 cursiv_generate_language(ID cookie
     GRAMMAR    cookie/CookieGrammar.hpp
     NAMESPACE  cookie::Cookie
-    EXTENSIONS .cookie
-    OUT        cookie/generated)
+    EXTENSIONS .cookie)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

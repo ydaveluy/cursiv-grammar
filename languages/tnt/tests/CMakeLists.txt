@@ -1,8 +1,3 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 # The grammar itself: every example and test document parses clean into an
 # Equation, and the operator ladder's precedence holds.
 add_executable(tnt_grammar_test grammar_test.cpp)

@@ -1,0 +1,138 @@
+;redcode-94
+;name Quarry
+;author example warrior
+;strategy  A three-part warrior in load-file form:
+;strategy  a quick scanner, then a stone bomber beside a silk paper,
+;strategy  and an imp ring that survives when the rest is gone.
+;assert CORESIZE == 8000
+
+ORG     0
+
+; ------------------------------------------------------------ boot
+MOV.I   $ 24 , $ 3000          ; copy the stone far from home
+MOV.I   $ 24 , $ 3000
+MOV.I   $ 24 , $ 3000
+MOV.I   $ 24 , $ 3000
+MOV.I   $ 24 , $ 3000
+SPL.B   $ 2997 , < 2000        ; start it and damage an opponent on the way
+SPL.B   $ 26 , $ 0             ; paper branch
+SPL.B   $ 1 , $ 0
+MOV.I   $ -1 , $ 0             ; vector launch of the scanner
+
+; ------------------------------------------------------------ scanner
+ADD.AB  # 15 , $ 1             ; step through core
+JMZ.F   $ -1 , @ 12            ; empty cell, keep looking
+MOV.AB  $ 11 , # 12
+SLT.AB  # 20 , $ 9             ; do not hit ourselves
+DJN.F   $ -4 , @ 9
+MOV.I   $ 10 , < 8
+MOV.I   $ 9 , < 7
+DJN.B   $ -2 , # 12            ; carpet the target
+JMP.B   $ -8 , < 5
+DAT.F   # 0 , # 0
+DAT.F   # 0 , # 0
+DAT.F   # 0 , # 0
+DAT.F   # 0 , # 0
+DAT.F   # 0 , # 100
+DAT.F   # 0 , # 0
+SPL.B   # 0 , < -20            ; the carpet: stun first
+DAT.F   < -30 , < -30          ; then kill
+
+; ------------------------------------------------------------ stone
+SPL.B   # 0 , < -30
+MOV.I   $ 3 , @ 3              ; drop a bomb
+ADD.AB  # 3044 , $ 2           ; mod 4 step
+JMP.B   $ -2 , < -200
+DAT.F   # 0 , # 3044
+DAT.F   > -1 , > 1             ; the bomb
+
+; ------------------------------------------------------------ paper
+SPL.B   $ 1 , < 300
+SPL.B   $ 1 , < 400
+SPL.B   $ 1 , $ 0              ; eight processes
+MOV.I   { -1 , } 0
+SPL.B   @ 0 , > 2620           ; first silk
+MOV.I   } -1 , > -1
+SPL.B   @ 0 , > 5200           ; second silk
+MOV.I   } -1 , > -1
+MOV.I   # 2667 , { 2667        ; anti-imp bombing
+MOV.I   $ 4 , { 1500           ; bomb ahead of the copy
+MOV.I   $ -2 , @ 2
+JMZ.A   @ 0 , * 0
+DAT.F   # 0 , # 0
+DAT.F   < 2667 , < 5334
+
+; ------------------------------------------------------------ imp ring
+SPL.B   $ 8 , $ 0              ; 7-point ring, three processes each
+SPL.B   $ 4 , $ 0
+SPL.B   $ 2 , $ 0
+JMP.B   $ 12 , $ 0
+JMP.B   $ 12 + 1143 , $ 0
+SPL.B   $ 2 , $ 0
+JMP.B   $ 11 + 2286 , $ 0
+JMP.B   $ 11 + 3429 , $ 0
+SPL.B   $ 4 , $ 0
+SPL.B   $ 2 , $ 0
+JMP.B   $ 8 + 4572 , $ 0
+JMP.B   $ 8 + 5715 , $ 0
+JMP.B   $ 7 + 6858 , $ 0
+DAT.F   $ 0 , $ 0
+MOV.I   # 0 , $ 1143           ; the imp itself
+
+; ------------------------------------------------------------ vampire
+; Throws fangs through core; a captured process falls into the pit,
+; where it is made to copy itself to death before the final clear.
+MOV.I   $ 6 , @ 6              ; plant a fang
+ADD.AB  # -2365 , $ 5          ; next position of the fang
+ADD.A   # 2365 , $ 4           ; keep it pointing at the pit
+JMN.B   $ -3 , # 798           ; until the counter is spent
+MOV.AB  # 13 , $ -1            ; rearm
+JMP.B   $ 6 , < -300
+DAT.F   # 0 , # 0
+JMP.B   $ 4 , $ 2370           ; the fang
+SPL.B   # 0 , < -12            ; the pit: breed processes
+MOV.I   $ 2 , < -4
+JMP.B   $ -2 , < -13
+DAT.F   # 0 , < -5
+
+; ------------------------------------------------------------ core clear
+SPL.B   # 0 , # 0
+MOV.I   $ 4 , > -20            ; clear forwards
+MOV.I   $ 3 , > -21
+DJN.B   $ -2 , < 2667
+JMP.B   $ -3 , # 0
+DAT.F   < 2667 , # 12
+
+; ------------------------------------------------------------ quick scan
+SNE.I   $ 100 , $ 112
+SEQ.I   $ 200 , $ 212
+MOV.AB  # 100 , @ 14
+SNE.I   $ 300 , $ 312
+SEQ.I   $ 400 , $ 412
+MOV.AB  # 300 , @ 11
+SNE.I   $ 500 , $ 512
+SEQ.I   $ 600 , $ 612
+MOV.AB  # 500 , @ 8
+JMZ.F   $ 9 , @ 7              ; nothing found
+MOV.I   $ 6 , < 6              ; bomb the hit
+ADD.AB  # 1 , $ 5
+DJN.B   $ -2 , # 16
+JMP.B   $ 5 , $ 0
+
+; ------------------------------------------------------------ decoys
+DAT.F   < 1234 , $ 17
+MOV.X   # 7 , @ -7
+SUB.BA  { 3 , } 3
+MUL.A   # 2 , * 5
+DIV.AB  # 5 , $ 4
+MOD.X   # 9 , > 2
+SEQ.I   $ 2 , $ 3
+SNE.F   @ 1 , < 4
+CMP.A   # 12 , { 6
+NOP.F   $ 0 , } 1
+DJN.A   * 1 , # (8000 - 1) / 7
+JMN.BA  $ -1 , @ -1
+LDP.AB  # 0 , $ 3
+STP.B   $ 2 , # 1
+DAT.F   # 8000 % 3 , # 2 * (4 + 1)
+END     0

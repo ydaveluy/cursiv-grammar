@@ -1,8 +1,3 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 # The grammar itself: every example parses, and every opcode is pinned.
 add_executable(chip8_grammar_test grammar_test.cpp)
 target_link_libraries(chip8_grammar_test PRIVATE chip8Core cursiv::test)

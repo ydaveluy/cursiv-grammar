@@ -5,28 +5,18 @@
 // The smoke test of the language: every document in `example/` parses
 // clean -- no repair, no diagnostic, and the right root type.
 
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include "verilog/CoreServices.hpp"
 #include "verilog/ast.hpp"
 
 namespace {
 
-int fail(const char* what) {
-  std::fprintf(stderr, "verilog: %s\n", what);
-  return 1;
-}
-
-}  // namespace
-
-int main() {
-  if (!audit_regressions::run()) return 1;
+void the_examples_parse() {
   static constexpr const char* kSamples[] = {
       CURSIV_EXAMPLE_DIR "/axiluart.v",   CURSIV_EXAMPLE_DIR "/rxuart.v",
       CURSIV_EXAMPLE_DIR "/rxuartlite.v", CURSIV_EXAMPLE_DIR "/txuart.v",
@@ -43,34 +33,27 @@ int main() {
       cursiv::createLanguage<verilog::VerilogCoreServices,
                              verilog::VerilogSharedCoreServices,
                              verilog::install_core_module>();
-  if (!verilog_audit::modern_cases(language)) return 1;
-  if (!verilog_native_followup::run(*language.language.parser)) return 1;
-  if (!verilog_attributes::run(language.language, *language.shared)) return 1;
+  verilog_audit::modern_cases(language);
+  verilog_native_followup::run(*language.language.parser);
+  verilog_attributes::run(language.language, *language.shared);
 
   for (const char* const path : kSamples) {
-    std::ifstream file(path);
-    if (!file) return fail("a sample document is not readable");
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+    const std::string text = cursiv::test::readFile(path);
+    CHECK(!text.empty());
 
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered()) {
-      std::fprintf(stderr, "verilog: recovered input %s\n", path);
-      for (const auto& diagnostic : result.diagnostics)
-        std::fprintf(stderr, "%s\n", diagnostic.message.c_str());
-      return fail("a sample does not parse clean");
-    }
-    if (!result.diagnostics.empty())
-      return fail("a sample carries diagnostics");
+        cursiv::test::expectCleanParse(*language.language.parser, text, path);
 
-    const cursiv::AstNode* const root = result.value;
-    const bool isModuleRoot =
-        root != nullptr &&
-        root->type == &cursiv::kAstTypeTag<verilog::ast::SourceText>;
-    if (!isModuleRoot) return fail("the parse built no source text");
+    const auto* const root = result.valueAs<verilog::ast::SourceText>();
+    CHECK(root != nullptr);
   }
+}
 
-  std::puts("verilog: the samples parse");
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  audit_regressions::run();
+  the_examples_parse();
+  return cursiv::test::report("verilog_grammar_test");
 }

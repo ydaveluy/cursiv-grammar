@@ -1,8 +1,7 @@
-#include <fstream>
-#include <iostream>
-#include <iterator>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
@@ -13,22 +12,25 @@ using J = cursiv::JsonValue;
 #include <charconv>
 
 #include "metadata_cases.hpp"
-int main() {
+
+namespace {
+
+void the_examples_parse() {
   auto language =
       cursiv::createLanguage<flatbuffers::FlatbuffersCoreServices,
                              flatbuffers::FlatbuffersSharedCoreServices,
                              flatbuffers::install_core_module>();
   for (const auto& c : cases) {
-    std::ifstream f(std::string(CURSIV_TEST_DIR) + "/metadata/" + c.file);
-    const std::string source((std::istreambuf_iterator<char>(f)), {});
-    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
-    if (!r.value || !r.accepted || r.cst().recovered() ||
-        !r.diagnostics.empty() || r.cst().text() != source)
-      return 1;
+    const std::string source = cursiv::test::readFile(
+        std::string(CURSIV_TEST_DIR) + "/metadata/" + c.file);
+    const auto r =
+        cursiv::test::expectCleanParse(*language.language.parser, source);
+
+    CHECK(r.cst().text() == source);
     bool owned = true;
     std::unordered_set<const cursiv::AstNode*> seen;
     J::Array es;
-    auto walk = [&](auto&& self, const cursiv::AstNode& n) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode& n) {
       if (!seen.insert(&n).second) {
         owned = false;
         return;
@@ -63,11 +65,16 @@ int main() {
           });
     };
     walk(walk, *r.value);
-    if (!owned || seen.size() != r.nodes().size() ||
-        J(es).toJsonString({.pretty = false}) != c.data) {
-      std::fprintf(stderr, "FlatBuffers metadata: %s\n", c.file);
-      return 1;
-    }
+    REQUIRE(owned);
+    REQUIRE(seen.size() == r.nodes().size());
+    CHECK(J(es) == J::parse(c.data));
   }
-  return 0;
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("flatbuffers_metadata_test");
 }

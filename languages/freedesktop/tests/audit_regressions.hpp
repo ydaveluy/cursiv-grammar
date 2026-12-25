@@ -4,10 +4,12 @@
 #include <utility>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "desktopentry/CoreServices.hpp"
 namespace audit_regressions {
-inline bool run(const desktopentry::DesktopEntryCoreServices& services) {
+inline void run(const desktopentry::DesktopEntryCoreServices& services) {
   struct Group {
     std::string name;
     std::vector<std::pair<std::string, std::string>> entries;
@@ -42,24 +44,24 @@ inline bool run(const desktopentry::DesktopEntryCoreServices& services) {
   };
   for (const auto& test : cases) {
     const std::string source(test.source);
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, source);
     const auto* doc = result.valueAs<desktopentry::ast::Document>();
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !doc ||
-        doc->groups.size() != test.groups.size())
-      return false;
+
+    REQUIRE(doc);
+    REQUIRE(doc->groups.size() == test.groups.size());
     for (std::size_t i = 0; i < test.groups.size(); ++i) {
       const auto* group = doc->groups[i];
       const auto& expected = test.groups[i];
-      if (group->name != expected.name || group->parent != doc ||
-          group->entries.size() != expected.entries.size())
-        return false;
+      CHECK(group->name == expected.name);
+      CHECK(group->parent == doc);
+      REQUIRE(group->entries.size() == expected.entries.size());
       for (std::size_t j = 0; j < expected.entries.size(); ++j) {
         const auto* entry = group->entries[j];
         std::string key(entry->key);
         if (entry->locale) {
           const auto* locale = entry->locale;
-          if (locale->parent != entry) return false;
+          CHECK(locale->parent == entry);
           key += '[';
           key += locale->language;
           if (!locale->country.empty()) {
@@ -76,13 +78,11 @@ inline bool run(const desktopentry::DesktopEntryCoreServices& services) {
           }
           key += ']';
         }
-        if (key != expected.entries[j].first ||
-            entry->rawValue != expected.entries[j].second ||
-            entry->parent != group)
-          return false;
+        CHECK(key == expected.entries[j].first);
+        CHECK(entry->rawValue == expected.entries[j].second);
+        CHECK(entry->parent == group);
       }
     }
   }
-  return true;
 }
 }  // namespace audit_regressions

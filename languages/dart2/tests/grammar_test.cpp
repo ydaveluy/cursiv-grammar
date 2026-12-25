@@ -1,5 +1,4 @@
 
-#include <cstdio>
 
 #include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -43,10 +42,9 @@ void corpus() {
     const std::string text = cursiv::test::readFile(file.string());
     CHECK(!text.empty());
 
-    const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
-    CHECK(r.accepted);
-    CHECK(!r.cst().recovered());
-    CHECK(r.diagnostics.empty());
+    const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+        engine(), text, file.filename().string());
+
     ast::CompilationUnit* const unit = r.valueAs<ast::CompilationUnit>();
     CHECK(unit != nullptr);
   }
@@ -65,16 +63,15 @@ std::string names(const List& list) {
 }
 
 void metadata() {
-  const cursiv::ParseResult r = engine().parse(
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+      engine(),
       "@a1 class A {\n  @m1 int x = 0;\n  @m2 @m3 void f() {}\n}\n"
       "@b1 @b2 mixin M {\n  @mm1 void g() {}\n  void h() {}\n}\n"
       "@c1 extension E on int {\n  @em1 int get k => 1;\n}\n"
       "@d1 enum En { v }\n"
       "@e1 void top() {}\n"
-      "@f1 int y = 0;\n",
-      cursiv::kNoCancel);
-  CHECK(r.accepted);
-  CHECK(!r.cst().recovered());
+      "@f1 int y = 0;\n");
+
   ast::CompilationUnit* const unit = r.valueAs<ast::CompilationUnit>();
   CHECK(unit != nullptr);
   CHECK(unit->declarations.size() == 6);
@@ -104,9 +101,9 @@ void metadata() {
 // A local declaration ends on its own `;` (`localVariableDeclaration`), and
 // a document holding one declaration is a library.
 void local_declarations() {
-  const cursiv::ParseResult r = engine().parse(
-      "void f() {\n  const int limit = 80;\n}\n", cursiv::kNoCancel);
-  CHECK(r.accepted && r.diagnostics.empty());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+      engine(), "void f() {\n  const int limit = 80;\n}\n");
+
   ast::CompilationUnit* const unit = r.valueAs<ast::CompilationUnit>();
   CHECK(unit != nullptr && unit->declarations.size() == 1);
   const auto* const fn =
@@ -133,9 +130,9 @@ void local_declarations() {
 // A `=>` body is a whole expression (`functionExpressionBody`): the `is`
 // after it belongs to the body, not to an operand around the function.
 void arrow_body() {
-  const cursiv::ParseResult r = engine().parse(
-      "void f() {\n  var g = (x) => x is E && y;\n}\n", cursiv::kNoCancel);
-  CHECK(r.accepted && r.diagnostics.empty());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+      engine(), "void f() {\n  var g = (x) => x is E && y;\n}\n");
+
   ast::CompilationUnit* const unit = r.valueAs<ast::CompilationUnit>();
   CHECK(unit != nullptr && unit->declarations.size() == 1);
   const auto* const fn =
@@ -164,17 +161,16 @@ void shift_beside_comparison() {
   for (const char* op : {"> c", ">= c", ">> c", ">>> c"}) {
     for (const char* loose : {"a ^ b ", "a | b ", "a & b ", "super ^ this "}) {
       const std::string source = std::string("var x = ") + loose + op + ";";
-      const auto result = engine().parse(source, cursiv::kNoCancel);
-      CHECK(result.accepted && !result.cst().recovered() &&
-            result.diagnostics.empty());
+      cursiv::test::expectCleanParse(engine(), source);
     }
   }
   const auto result = engine().parse("var x = a ^ b > c;", cursiv::kNoCancel);
   bool comparison = false;
-  for (const auto* node : result.nodes())
+  for (const auto* node : result.nodes()) {
     if (const auto* binary = cursiv::ast_cast<ast::BinaryExpr>(node))
       comparison |=
           binary->op == ">" && cursiv::ast_cast<ast::BinaryExpr>(binary->left);
+  }
   CHECK(comparison);
   const auto spaced = engine().parse("var x = a > > c;", cursiv::kNoCancel);
   CHECK(!spaced.accepted || spaced.cst().recovered() ||
@@ -191,9 +187,8 @@ void native_assignment_and_arguments() {
       @deprecated var fallback = condition ? throw error : 0;
     }
   )dart";
-  const auto result = engine().parse(source, cursiv::kNoCancel);
-  CHECK(result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty());
+  const auto result = cursiv::test::expectCleanParse(engine(), source);
+
   const auto* unit = result.valueAs<ast::CompilationUnit>();
   const auto* function =
       unit && unit->declarations.size() == 1
@@ -201,8 +196,7 @@ void native_assignment_and_arguments() {
           : nullptr;
   const auto* body =
       function ? cursiv::ast_cast<ast::BlockStmt>(function->body) : nullptr;
-  CHECK(body && body->statements.size() == 5);
-  if (!body || body->statements.size() != 5) return;
+  REQUIRE(body && body->statements.size() == 5);
   const auto* local =
       cursiv::ast_cast<ast::FunctionDeclStmt>(body->statements[0]);
   CHECK(local && local->function && local->function->bodyExpr &&
@@ -253,9 +247,9 @@ void native_assignment_and_arguments() {
   CHECK(conditional &&
         cursiv::ast_cast<ast::ThrowExpr>(conditional->thenValue));
   const std::string abstractSource = "abstract class A { void f(); }";
-  const auto abstractResult = engine().parse(abstractSource, cursiv::kNoCancel);
-  CHECK(abstractResult.accepted && !abstractResult.cst().recovered() &&
-        abstractResult.diagnostics.empty());
+  const auto abstractResult =
+      cursiv::test::expectCleanParse(engine(), abstractSource);
+
   bool abstractMethod = false;
   for (const auto* node : abstractResult.nodes())
     if (const auto* method = cursiv::ast_cast<ast::MethodDecl>(node))
@@ -263,50 +257,91 @@ void native_assignment_and_arguments() {
   CHECK(abstractMethod);
 }
 
+// `{` opens a block at the start of a statement, a set or a map elsewhere.
+// Type arguments belong to the call that follows them, if there is one.
+void braces_and_type_arguments() {
+  const auto result = cursiv::test::expectCleanParse(engine(), R"dart(
+    void f() {
+      {}
+      if (a) { b; }
+      l: { ({c}).d(); }
+      g(a < b, c > d, h<int>.i, j<T>(k));
+      j<T, U>();
+      var s = {if (a) b}, m = <int, T>{1: a<b};
+      () { return {}; }();
+    }
+  )dart");
+  std::string nodes;
+  for (const auto* node : result.nodes()) {
+    if (cursiv::ast_cast<ast::BlockStmt>(node)) nodes += "block ";
+    if (const auto* set = cursiv::ast_cast<ast::SetOrMapLit>(node))
+      nodes += "set" + std::to_string(set->elements.size()) + " ";
+    if (const auto* call = cursiv::ast_cast<ast::CallExpr>(node))
+      nodes += "call" + std::to_string(call->typeArguments.size()) +
+               std::to_string(call->args->items.size()) + " ";
+    if (const auto* apply = cursiv::ast_cast<ast::TypeApplyExpr>(node))
+      nodes += "apply" + std::to_string(apply->typeArguments.size()) + " ";
+    if (const auto* binary = cursiv::ast_cast<ast::BinaryExpr>(node))
+      nodes += std::string(binary->op) + " ";
+  }
+  CHECK(nodes ==
+        "block block set1 call00 block < > apply1 call11 call04 call20 "
+        "set1 < set1 set0 block call00 block ");
+  for (const auto invalid :
+       {"void f() { {1}; }", "void f() { {1: 2}.a(); }",
+        "void f() { if (a) {b}; }", "void f() { {if (a) b}; }",
+        "void f() { l: {1}; }", "void f() { {} is; }",
+        "void f() { if (a) {} is.b; }"}) {
+    const auto bad = engine().parse(invalid, cursiv::kNoCancel);
+    CHECK(!bad.accepted || bad.cst().recovered() || !bad.diagnostics.empty());
+  }
+}
+
 }  // namespace
 
-static int audit_regression() {
+static void audit_regression() {
   const auto language = cursiv::createLanguage<dart2::Dart2CoreServices,
                                                dart2::Dart2SharedCoreServices,
                                                dart2::install_core_module>();
   {
-    const auto r = language.language.parser->parse("'''x $name ${1+2} y'''",
-                                                   cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        r.value == nullptr)
-      return __LINE__;
+    const auto r = cursiv::test::expectCleanParse(*language.language.parser,
+                                                  "'''x $name ${1+2} y'''");
 
     const auto* unit = r.valueAs<dart2::ast::CompilationUnit>();
-    if (!unit) return __LINE__;
+    REQUIRE(unit);
     const auto* adjacent =
         cursiv::ast_cast<dart2::ast::AdjacentStrings>(unit->exprEntry);
-    if (!adjacent || adjacent->parts.size() != 1) return __LINE__;
+    REQUIRE(adjacent);
+    REQUIRE(adjacent->parts.size() == 1);
     const auto* str = adjacent->parts[0];
-    if (!str || !str->multiline || str->raw || str->parts.size() != 5 ||
-        !std::holds_alternative<std::string_view>(str->parts[0]) ||
-        std::get<std::string_view>(str->parts[0]) != "x " ||
-        !std::holds_alternative<dart2::ast::Expr*>(str->parts[1]))
-      return __LINE__;
+    REQUIRE(str);
+    REQUIRE(str->multiline);
+    REQUIRE(!str->raw);
+    REQUIRE(str->parts.size() == 5);
+    REQUIRE(std::holds_alternative<std::string_view>(str->parts[0]));
+    CHECK(std::get<std::string_view>(str->parts[0]) == "x ");
+    REQUIRE(std::holds_alternative<dart2::ast::Expr*>(str->parts[1]));
     const auto* ident = cursiv::ast_cast<dart2::ast::Ident>(
         std::get<dart2::ast::Expr*>(str->parts[1]));
-    if (!ident || ident->name != "name" ||
-        std::get<std::string_view>(str->parts[2]) != " " ||
-        !std::holds_alternative<dart2::ast::Expr*>(str->parts[3]) ||
-        std::get<std::string_view>(str->parts[4]) != " y")
-      return __LINE__;
+    REQUIRE(ident);
+    CHECK(ident->name == "name");
+    CHECK(std::get<std::string_view>(str->parts[2]) == " ");
+    REQUIRE(std::holds_alternative<dart2::ast::Expr*>(str->parts[3]));
+    CHECK(std::get<std::string_view>(str->parts[4]) == " y");
   }
   for (const char* source :
        {R"dart("""a" b"" c $name""")dart", R"dart('''a' b'' c $name''')dart"}) {
-    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty())
-      return __LINE__;
+    const auto r = cursiv::test::expectCleanParse(*language.language.parser,
+                                                  source, source);
+
     const auto* unit = r.valueAs<dart2::ast::CompilationUnit>();
     const auto* adjacent =
         unit ? cursiv::ast_cast<dart2::ast::AdjacentStrings>(unit->exprEntry)
              : nullptr;
     const auto* str =
         adjacent && adjacent->parts.size() == 1 ? adjacent->parts[0] : nullptr;
-    if (!str || !str->multiline) return __LINE__;
+    REQUIRE(str);
+    REQUIRE(str->multiline);
     std::string text;
     for (const auto& part : str->parts) {
       if (const auto* chunk = std::get_if<std::string_view>(&part))
@@ -314,13 +349,12 @@ static int audit_regression() {
       else
         text += "{}";
     }
-    if (text != (source[0] == '\"' ? "a\" b\"\" c {}" : "a' b'' c {}"))
-      return __LINE__;
+    CHECK(text == (source[0] == '\"' ? "a\" b\"\" c {}" : "a' b'' c {}"));
   }
   for (const char* text : {"\"// text\"", "\"/* text */\"", "\" \""}) {
-    const auto r = language.language.parser->parse(text, cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty())
-      return __LINE__;
+    const auto r =
+        cursiv::test::expectCleanParse(*language.language.parser, text, text);
+
     const auto* unit = r.valueAs<dart2::ast::CompilationUnit>();
     const auto* adjacent =
         unit ? cursiv::ast_cast<dart2::ast::AdjacentStrings>(unit->exprEntry)
@@ -329,30 +363,20 @@ static int audit_regression() {
         adjacent && adjacent->parts.size() == 1 ? adjacent->parts[0] : nullptr;
     const std::string_view expected(text + 1,
                                     std::string_view(text).size() - 2);
-    if (!str || str->parts.size() != 1 ||
-        !std::holds_alternative<std::string_view>(str->parts[0]) ||
-        std::get<std::string_view>(str->parts[0]) != expected)
-      return __LINE__;
+    REQUIRE(str);
+    REQUIRE(str->parts.size() == 1);
+    REQUIRE(std::holds_alternative<std::string_view>(str->parts[0]));
+    CHECK(std::get<std::string_view>(str->parts[0]) == expected);
   }
   {
-    const auto r = language.language.parser->parse(
-        "\"${ 1 /* comment */ + 2 }\"", cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty())
-      return __LINE__;
+    cursiv::test::expectCleanParse(*language.language.parser,
+                                   "\"${ 1 /* comment */ + 2 }\"");
   }
   {
-    const auto r =
-        language.language.parser->parse("\"$name\"", cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        r.value == nullptr)
-      return __LINE__;
+    cursiv::test::expectCleanParse(*language.language.parser, "\"$name\"");
   }
   {
-    const auto r =
-        language.language.parser->parse("r'$name'", cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        r.value == nullptr)
-      return __LINE__;
+    cursiv::test::expectCleanParse(*language.language.parser, "r'$name'");
   }
   struct RawCase {
     const char* source;
@@ -364,38 +388,33 @@ static int audit_regression() {
         RawCase{R"dart(r'''a '' $b''')dart", "a '' $b", true},
         RawCase{R"dart(r"a $b")dart", "a $b", false},
         RawCase{R"dart(r'a $b')dart", "a $b", false}}) {
-    const auto r =
-        language.language.parser->parse(raw.source, cursiv::kNoCancel);
+    const auto r = cursiv::test::expectCleanParse(*language.language.parser,
+                                                  raw.source, raw.source);
     std::size_t leaves = 0;
     r.cst().visitLeaves([&](const cursiv::CstLeaf&) { ++leaves; });
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        leaves != 1)
-      return __LINE__;
+
+    CHECK(leaves == 1);
     const auto* unit = r.valueAs<dart2::ast::CompilationUnit>();
     const auto* adjacent =
         unit ? cursiv::ast_cast<dart2::ast::AdjacentStrings>(unit->exprEntry)
              : nullptr;
     const auto* str =
         adjacent && adjacent->parts.size() == 1 ? adjacent->parts[0] : nullptr;
-    if (!str || !str->raw || str->multiline != raw.multiline ||
-        str->parts.size() != 1 ||
-        !std::holds_alternative<std::string_view>(str->parts[0]) ||
-        std::get<std::string_view>(str->parts[0]) != raw.body)
-      return __LINE__;
+    REQUIRE(str);
+    REQUIRE(str->raw);
+    CHECK(str->multiline == raw.multiline);
+    REQUIRE(str->parts.size() == 1);
+    REQUIRE(std::holds_alternative<std::string_view>(str->parts[0]));
+    CHECK(std::get<std::string_view>(str->parts[0]) == raw.body);
   }
   {
-    const auto r = language.language.parser->parse("\"\"\"$name ${1+2}\"\"\"",
-                                                   cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        r.value == nullptr)
-      return __LINE__;
+    cursiv::test::expectCleanParse(*language.language.parser,
+                                   "\"\"\"$name ${1+2}\"\"\"");
   }
   {
-    const auto r =
-        language.language.parser->parse("[...?other]", cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        r.value == nullptr)
-      return __LINE__;
+    const auto r = cursiv::test::expectCleanParse(*language.language.parser,
+                                                  "[...?other]");
+
     const auto* unit = r.valueAs<dart2::ast::CompilationUnit>();
     const auto* list =
         unit ? cursiv::ast_cast<dart2::ast::ListLit>(unit->exprEntry) : nullptr;
@@ -403,45 +422,41 @@ static int audit_regression() {
         list && list->elements.size() == 1
             ? cursiv::ast_cast<dart2::ast::SpreadElement>(list->elements[0])
             : nullptr;
-    if (!spread || !spread->nullAware) return __LINE__;
+    REQUIRE(spread);
+    CHECK(spread->nullAware);
   }
   {
     const auto r =
-        language.language.parser->parse("a?..foo()", cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        r.value == nullptr)
-      return __LINE__;
+        cursiv::test::expectCleanParse(*language.language.parser, "a?..foo()");
+
     const auto* unit = r.valueAs<dart2::ast::CompilationUnit>();
     const auto* cascade =
         unit ? cursiv::ast_cast<dart2::ast::CascadeExpr>(unit->exprEntry)
              : nullptr;
-    if (!cascade || !cascade->nullAware || cascade->sections.size() != 1)
-      return __LINE__;
+    REQUIRE(cascade);
+    REQUIRE(cascade->nullAware);
+    CHECK(cascade->sections.size() == 1);
   }
   {
-    const auto r = language.language.parser->parse(
-        "/* a /* b */ c */ void main() {}", cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        r.value == nullptr)
-      return __LINE__;
+    cursiv::test::expectCleanParse(*language.language.parser,
+                                   "/* a /* b */ c */ void main() {}");
   }
-  return 0;
 }
 
-int main() {
+namespace {
+
+void the_examples_parse() {
   {
     const auto language = cursiv::createLanguage<dart2::Dart2CoreServices,
                                                  dart2::Dart2SharedCoreServices,
                                                  dart2::install_core_module>();
-    CHECK(dart2_uri_adjacency::run(language.language));
+    dart2_uri_adjacency::run(language.language);
   }
-  CHECK(dart2_audit::modern_cases(engine()));
+  dart2_audit::modern_cases(engine());
   for (const auto source :
        {R"DART(var x = '\x41\u0042\u{10ffff}';)DART",
         R"DART(var x = r'\xZZ';)DART", R"DART(var x = '''\x41''';)DART"}) {
-    const auto parsed = engine().parse(source, cursiv::kNoCancel);
-    CHECK(parsed.accepted && !parsed.cst().recovered() &&
-          parsed.diagnostics.empty());
+    cursiv::test::expectCleanParse(engine(), source, source);
   }
   for (const auto source :
        {R"DART(var x = '\xZZ';)DART", R"DART(var x = "\u123";)DART",
@@ -456,15 +471,20 @@ int main() {
     cursiv::test::expectValidTree(engine(),
                                   cursiv::test::readFile(file.path().string()),
                                   file.path().filename().string());
-  if (const int line = audit_regression(); line != 0) {
-    std::fprintf(stderr, "audit regression failed at line %d\n", line);
-    return 1;
-  }
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  audit_regression();
   corpus();
   metadata();
   local_declarations();
   arrow_body();
   native_assignment_and_arguments();
+  braces_and_type_arguments();
   shift_beside_comparison();
   return cursiv::test::report("dart2_grammar_test");
 }

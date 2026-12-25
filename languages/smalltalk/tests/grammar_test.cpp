@@ -2,14 +2,13 @@
 // The smoke test of the language: parse every example, read a few field values
 // back out of one document's AST.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
 #include "amber_script_cases.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -18,34 +17,19 @@
 
 namespace {
 
-int fail(const std::string& what) {
-  std::fprintf(stderr, "smalltalk: %s\n", what.c_str());
-  return 1;
-}
-
-std::string read_file(const std::filesystem::path& path) {
-  std::ifstream file(path);
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
-}
-
-}  // namespace
-
-int main() {
-  if (!audit_regressions::run()) return 1;
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<smalltalk::SmalltalkCoreServices,
                              smalltalk::SmalltalkSharedCoreServices,
                              smalltalk::install_core_module>();
-  if (!amber_script_cases::run(language))
-    return fail("Amber script followup failed");
+  amber_script_cases::run(language);
 
   std::vector<std::filesystem::path> files;
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
     for (const auto& entry : std::filesystem::directory_iterator(dir))
       if (entry.is_regular_file() && entry.path().extension() == ".st")
         files.push_back(entry.path());
-  if (files.empty()) return fail("no example documents found");
+  REQUIRE(!files.empty());
 
   // Keep every document's text AND its ParseResult alive for the whole run:
   // the CST and AST hold string_views into the text, and the AST nodes
@@ -57,62 +41,58 @@ int main() {
 
   const smalltalk::ast::Sequence* sample = nullptr;
   for (const auto& path : files) {
-    texts.push_back(read_file(path));
+    texts.push_back(cursiv::test::readFile(path.string()));
     const std::string& text = texts.back();
+    CHECK(!text.empty());
 
-    results.push_back(language.language.parser->parse(text, cursiv::kNoCancel));
+    results.push_back(cursiv::test::expectCleanParse(
+        *language.language.parser, text, path.filename().string()));
     const cursiv::ParseResult& result = results.back();
-    if (result.cst().recovered())
-      return fail(path.string() + ": does not parse");
-    if (!result.diagnostics.empty())
-      return fail(path.string() + ": has diagnostics");
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<smalltalk::ast::Sequence>)
-      return fail(path.string() + ": built no Sequence root");
+    const auto* const root = result.valueAs<smalltalk::ast::Sequence>();
+    REQUIRE(root != nullptr);
 
-    if (path.filename() == "temps-and-blocks.st")
-      sample = static_cast<const smalltalk::ast::Sequence*>(root);
+    if (path.filename() == "temps-and-blocks.st") sample = root;
   }
 
-  if (sample == nullptr) return fail("temps-and-blocks.st was not read");
+  REQUIRE(sample != nullptr);
 
-  if (sample->temps.size() != 2 || sample->temps[0] != "sum" ||
-      sample->temps[1] != "items")
-    return fail("temps-and-blocks.st: wrong temps");
-  if (sample->statements.size() != 3)
-    return fail("temps-and-blocks.st: wrong statement count");
-  if (sample->answer == nullptr ||
-      sample->answer->type != &cursiv::kAstTypeTag<smalltalk::ast::VarRef>)
-    return fail("temps-and-blocks.st: wrong answer");
-  if (static_cast<const smalltalk::ast::VarRef*>(sample->answer)->name != "sum")
-    return fail("temps-and-blocks.st: answer names the wrong variable");
+  REQUIRE(sample->temps.size() == 2);
+  CHECK(sample->temps[0] == "sum");
+  CHECK(sample->temps[1] == "items");
+  REQUIRE(sample->statements.size() == 3);
+  REQUIRE(sample->answer != nullptr);
+  REQUIRE(sample->answer->type == &cursiv::kAstTypeTag<smalltalk::ast::VarRef>);
+  CHECK(static_cast<const smalltalk::ast::VarRef*>(sample->answer)->name ==
+        "sum");
 
   const cursiv::AstNode* const first = sample->statements[0];
-  if (first->type != &cursiv::kAstTypeTag<smalltalk::ast::Assignment>)
-    return fail("temps-and-blocks.st: first statement is not an assignment");
+  REQUIRE(first->type == &cursiv::kAstTypeTag<smalltalk::ast::Assignment>);
   const auto& assign = *static_cast<const smalltalk::ast::Assignment*>(first);
-  if (assign.name != "sum") return fail("temps-and-blocks.st: wrong lhs");
-  if (assign.value->type != &cursiv::kAstTypeTag<smalltalk::ast::NumberLiteral>)
-    return fail("temps-and-blocks.st: wrong rhs type");
-  if (static_cast<const smalltalk::ast::NumberLiteral*>(assign.value)->value !=
-      0.0)
-    return fail("temps-and-blocks.st: wrong rhs value");
+  CHECK(assign.name == "sum");
+  REQUIRE(assign.value->type ==
+          &cursiv::kAstTypeTag<smalltalk::ast::NumberLiteral>);
+  CHECK(
+      static_cast<const smalltalk::ast::NumberLiteral*>(assign.value)->value ==
+      0.0);
 
   const cursiv::AstNode* const third = sample->statements[2];
-  if (third->type != &cursiv::kAstTypeTag<smalltalk::ast::MessageSend>)
-    return fail("temps-and-blocks.st: third statement is not a send");
+  REQUIRE(third->type == &cursiv::kAstTypeTag<smalltalk::ast::MessageSend>);
   const auto& send = *static_cast<const smalltalk::ast::MessageSend*>(third);
-  if (send.selectorParts.size() != 1 || send.selectorParts[0] != "do:")
-    return fail("temps-and-blocks.st: wrong selector");
-  if (send.args.size() != 1 ||
-      send.args[0]->type != &cursiv::kAstTypeTag<smalltalk::ast::Block>)
-    return fail("temps-and-blocks.st: wrong argument");
+  REQUIRE(send.selectorParts.size() == 1);
+  CHECK(send.selectorParts[0] == "do:");
+  REQUIRE(send.args.size() == 1);
+  REQUIRE(send.args[0]->type == &cursiv::kAstTypeTag<smalltalk::ast::Block>);
   const auto& block = *static_cast<const smalltalk::ast::Block*>(send.args[0]);
-  if (block.params.size() != 1 || block.params[0] != "each")
-    return fail("temps-and-blocks.st: wrong block params");
+  REQUIRE(block.params.size() == 1);
+  CHECK(block.params[0] == "each");
+}
 
-  std::puts("smalltalk: every sample parses and reads back");
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  audit_regressions::run();
+  the_examples_parse();
+  return cursiv::test::report("smalltalk_grammar_test");
 }

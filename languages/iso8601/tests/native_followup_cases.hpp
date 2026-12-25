@@ -1,8 +1,9 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <string_view>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -11,7 +12,7 @@
 
 namespace iso8601_native_followup {
 template <class Language>
-bool run(const Language& language) {
+void run(const Language& language) {
   struct Case {
     std::string_view source, error;
   };
@@ -43,41 +44,28 @@ bool run(const Language& language) {
       {"P99999Y13M31DT25H61M61S", ""},
   };
   for (const auto& c : cases) {
-    const auto result =
-        language.language.parser->parse(c.source, cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty()) {
-      std::fprintf(stderr, "iso8601 native followup: unclean %.*s\n",
-                   int(c.source.size()), c.source.data());
-      return false;
-    }
+    cursiv::test::expectCleanParse(*language.language.parser, c.source,
+                                   c.source);
+
     const auto validated = cursiv::test::validationHelper(
         language.language, std::string(c.source));
-    if (validated.diagnostics.size() != (c.error.empty() ? 0u : 1u) ||
-        (!c.error.empty() && validated.diagnostics[0].code != c.error)) {
-      std::fprintf(stderr, "iso8601 native followup: validation %.*s\n",
-                   int(c.source.size()), c.source.data());
-      return false;
-    }
+    REQUIRE(validated.diagnostics.size() == (c.error.empty() ? 0u : 1u));
+    CHECK(c.error.empty() || validated.diagnostics[0].code == c.error);
   }
   for (std::string_view source :
        {"1985-102/103", "1985-W15-5/W16-1", "1985-04/05", "1985/1986"}) {
     const auto result =
         language.language.parser->parse(source, cursiv::kNoCancel);
     bool endpoint = false;
-    for (const auto* node : result.nodes())
+    for (const auto* node : result.nodes()) {
       if (const auto* date = cursiv::ast_cast<iso8601::ast::DateValue>(node))
         endpoint |=
             (!date->year && (date->ordinalDay == "103" ||
                              (date->week == "16" && date->weekDay == "1") ||
                              (date->month == "05" && !date->day))) ||
             (date->year == "1986" && !date->month && !date->day);
-    if (!endpoint) {
-      std::fprintf(stderr,
-                   "iso8601 native followup: concise ordinal/week endpoint "
-                   "fields lost\n");
-      return false;
     }
+    CHECK(endpoint);
   }
   const auto result = language.language.parser->parse("P0000-12-30T24:60:60",
                                                       cursiv::kNoCancel);
@@ -88,10 +76,7 @@ bool run(const Language& language) {
     if (const auto* t = cursiv::ast_cast<iso8601::ast::TimeValue>(node))
       time |= t->hour == "24" && t->minute == "60" && t->second == "60";
   }
-  if (!date || !time)
-    std::fprintf(
-        stderr,
-        "iso8601 native followup: raw alternative duration fields lost\n");
-  return date && time;
+
+  CHECK(date && time);
 }
 }  // namespace iso8601_native_followup

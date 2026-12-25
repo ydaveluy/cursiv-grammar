@@ -1,0 +1,100 @@
+(* A little suite in G major for flute, cello and guitar.
+   Three short movements written as segments of one score. *)
+
+% Voice 1: flute   Voice 2: guitar   Voice 3: cello
+{
+  [ % ---- flute ----
+    \staff<1> \instr<"Flute", "MIDI 74"> \title<"Little Suite"> \composer<"example">
+    \clef<"g2"> \key<"G"> \meter<"3/4", autoBarlines="on"> \tempo<"Andante", "1/4=84">
+    \intens<"mp">
+    \slur( d2/4 g1/8 a b c2/8 ) | d2/4 g1 g | \slur( e2/4 c2/8 d e f# ) | g2/4 g1 g |
+    \cresc( c2/4 d2/8 c b1 a ) | b1/4 \slur( c2/8 b1 a g ) | \dim( f#1/4 g/8 a b g ) | a1/2. |
+    \repeatBegin
+    \intens<"mf"> d2/4 \stacc( g1/8 a b c2 ) | d2/4 \stacc( g1 g ) |
+    \accent( e2/4 ) c2/8 d e f# | g2/4 g1 g |
+    \trill( c2/4. ) d2/8 c b1 | \tuplet<"-3-">( b1/12 c2 d ) c2/4 b1/4 |
+    a1/8 b c2 b1 a g | \fermata( g1/2. ) |
+    \repeatEnd
+    \doubleBar
+    % Sarabande
+    \key<"e"> \meter<"3/2"> \tempo<"Grave", "1/4=52"> \intens<"p">
+    \tie( e2/2 e2/4. ) f#2/8 g2/2 | b1/2 \mordent( c2/4. ) b1/8 a1/2 |
+    \slur( g1/4 a b c2 d# e ) | f#2/1 b1/2 |
+    \cresc( g2/2 f#2/4. e2/8 d#2/2 ) | e2/2 \turn( a1/2 ) b1/2 |
+    \dim( c2/4 b1 a g f# e ) | e1/1. |
+    \doubleBar
+    % Gigue
+    \key<"G"> \meter<"6/8"> \tempo<"Vivace", "3/8=116"> \intens<"f">
+    \beam( g1/8 b d2 ) \beam( g2 f# e ) | \beam( d2 b1 g ) \beam( d2/4 _/8 ) |
+    \beam( e2/8 c2 e ) \beam( d2 b1 d2 ) | \beam( c2 a1 f# ) d1/4. |
+    \segno \beam( a1/8 c#2 e ) \beam( a2 g e ) | \beam( f#2 d2 a1 ) f#2/4. |
+    \beam( g2/8 e c ) \beam( f# d b1 ) | \beam( e2 c#2 a1 ) d2/4 _/8 |
+    \coda \crescBegin:1 \beam( b1/8 d2 g ) \beam( c2 e g ) | \crescEnd:1
+    \intens<"ff"> \beam( d2 g b ) \beam( a2 f# d ) | g2/4. _/4. |
+    \doubleBar
+    % Trio: the flute rests, then answers
+    \key<"C"> \meter<"3/4"> \tempo<"Allegretto", "1/4=104"> \intens<"mp">
+    _/2. | _/4 \slur( e2/8 g f e ) | d2/4. e2/8 f2/4 | e2/4 c2/2 |
+    \grace( d2/16 ) c2/4 b1/8 c2 d2/4 | g1/2 g1/8 a1 | \slur( b1/8 c2 d e f g ) | c2/2. |
+    \repeatBegin
+    \text<"dolce">( e2/4. f2/8 g2/4 ) | a2/4 g2 e2 | f2/4. g2/8 a2/4 | g2/2. |
+    \slurBegin:2 e2/8 d c b1 c2 e | d2/4 g1/2 \slurEnd:2 | \stacc( a1/8 b c2 d e f# ) | g2/2. |
+    \repeatEnd
+    \accel( \beam( e2/16 f g a ) \beam( b2 a g f ) e2/4 ) | \rit( d2/4 b1 g1 ) | \fermata( c2/2. ) |
+    \doubleBar
+    % Reprise
+    \key<"G"> \tempo<"Andante", "1/4=84"> \intens<"p">
+    d2/4 g1/8 a b c2/8 | d2/4 g1 g | e2/4 c2/8 d e f# | g2/4 g1 g |
+    c2/4 d2/8 c b1 a | b1/4 c2/8 b1 a g | a1/4 b1/8 a g f# | \fermata( g1/2. ) |
+    \endBar
+  ],
+  [ % ---- guitar ----
+    \staff<2> \instr<"Guitar", "MIDI 25"> \clef<"g2-8"> \key<"G"> \meter<"3/4">
+    {g0/2, b0, d1} a0/4 | b0/2. | c1/2. | {b0/2., d1} |
+    {a0/2., e1} | {g0/2., d1} | {d0/4, a0} {d0, c1} {d0, c1} | {d0/2., f#0, a0} |
+    \repeatBegin
+    g0/8 b0 d1 b0 d1 b0 | g0 b0 d1 g1 d1 b0 | c0 g0 c1 e1 c1 g0 | b&0/8 g0 d1 g1 d1 g0 |
+    {a0/4, c1, e1} _/4 _/4 | {g0/4, b0, d1} {a0, c1} {g0, b0} |
+    {d0/4, c1} {d0, c1, f#1} {d0, a0, c1} | {g0/2., b0, d1, g1} |
+    \repeatEnd
+    \doubleBar
+    \key<"e"> \meter<"3/2">
+    {e0/2, b0, e1, g1} {e0, b0, g1} _/2 | {g0, b0, e1} {a0, e1} {a0, c1, e1} |
+    {e0, b0, e1} {a0, c1} {b0, f#1} | {b-1, d#1, f#1} {b-1, b0} _ |
+    {e0, g0, b0, e1} {a0, c#1, e1} {b0, d#1, f#1} | {g0, b0, e1} {a0, c1, e1} {b-1, d#1, a1} |
+    {a0, e1, a1} {b0, e1, g1} {b-1, d#1, f#1} | {e0/1., b0, e1, g#1} |
+    \doubleBar
+    \key<"G"> \meter<"6/8">
+    {g0/4., b0, d1} {g0, b0} | {g0, d1} {g0, b0} | {c1, e1} {b0, d1} | {a0, c1} {d0/4., a0, f#1} |
+    {a0, c#1, e1} {a0, c#1} | {d0, a0, d1} {d0, a0} | {c0, e0, g0} {b-1, d#0, f#0} | {a-1, e0, a0} {d0, f#0, c1} |
+    {g0, b0, d1} {c0, g0, e1} | {d0, b0, g1} {d0, a0, f#1} | {g-1/4., g0, b0, d1, g1} _/4. |
+    \endBar
+  ],
+  [ % ---- cello ----
+    \staff<3> \instr<"Cello", "MIDI 43"> \clef<"f4"> \key<"G"> \meter<"3/4">
+    g0/2. | g0/2 f#0/4 | e0/2. | b-1/2. |
+    c0/2. | b-1/2. | a-1/2 d0/4 | d0/2. |
+    \repeatBegin
+    g-1/4 d0 g0 | b-1 g0 d0 | c0 e0 g0 | g-1 b-1 d0 |
+    a-1/2 c0/4 | d0/2 e0/4 | a-1/4 d0 d-1 | \text<"fine", dy=-4hs>( g-1/2. ) |
+    \repeatEnd
+    \doubleBar
+    \key<"e"> \meter<"3/2">
+    e0/1. | e0/2 a-1/1 | g-1/2 a-1 a#-1 | b-1/1 _/2 |
+    e0/2 a-1 b-1 | c0 a-1 f#-1 | a-1 b-1 b-2 | e-1/1. |
+    \doubleBar
+    \key<"G"> \meter<"6/8">
+    g-1/4. b-1 | g-1 b-1 | c0 g-1 | a-1 d-1 |
+    c#0 a-1 | d0 d-1 | e-1 b-2 | a-1 d0/4 _/8 |
+    e0/4. c0 | d0 d-1 | g-1 _ |
+    \endBar
+  ]
+}
+
+(* End of the suite.
+
+   Notes for the players:
+   - the flute breathes before every repeat;
+   - the guitar lets the low strings ring through the bar;
+   - in the gigue nobody slows down before the coda.
+*)

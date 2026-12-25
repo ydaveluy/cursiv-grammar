@@ -4,8 +4,7 @@
 cursiv_generate_language(ID asn
     GRAMMAR    asn/AsnGrammar.hpp
     NAMESPACE  asn::Asn
-    EXTENSIONS .asn
-    OUT        asn/generated)
+    EXTENSIONS .asn)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

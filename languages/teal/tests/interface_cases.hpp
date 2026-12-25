@@ -1,10 +1,10 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
@@ -12,20 +12,13 @@
 #include "teal/ast.hpp"
 
 namespace teal_interfaces {
-inline bool run() {
+inline void run() {
   namespace a = teal::ast;
   const auto services = cursiv::createLanguage<teal::TealCoreServices,
                                                teal::TealSharedCoreServices,
                                                teal::install_core_module>();
   const auto& language = services.language;
-  bool ok = true;
-  auto check = [&](bool value, const char* reason, std::string_view name) {
-    if (!value) {
-      std::fprintf(stderr, "teal interface: %s; case=%.*s\n", reason,
-                   int(name.size()), name.data());
-      ok = false;
-    }
-  };
+
   auto base = [](a::Type* type) -> a::Type* {
     const auto* u = cursiv::ast_cast<a::UnionType>(type);
     return u && u->alternatives.size() == 1 ? u->alternatives[0] : type;
@@ -73,7 +66,7 @@ inline bool run() {
     const auto result = language.parser->parse(text, cursiv::kNoCancel);
     const bool clean = result.accepted && !result.cst().recovered() &&
                        result.diagnostics.empty();
-    check(clean == c.clean, "native syntax boundary", c.name);
+    CHECK(clean == c.clean);
     if (!c.clean || !clean) continue;
     unsigned interfaces = 0, records = 0;
     const a::RecordNewType* firstInterface = nullptr;
@@ -84,15 +77,13 @@ inline bool run() {
           if (!firstInterface) firstInterface = body;
         } else
           ++records;
-        check(!body->legacy, "named bodies keep the modern syntax marker",
-              c.name);
+        CHECK(!body->legacy);
       }
     }
-    check(interfaces == c.interfaces && records == c.records,
-          "record/interface body markers", c.name);
+    CHECK(interfaces == c.interfaces && records == c.records);
     std::unordered_set<const cursiv::AstNode*> seen;
     bool owned = result.value && !result.value->parent;
-    auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         owned = false;
         return;
@@ -105,37 +96,31 @@ inline bool run() {
           });
     };
     if (result.value) walk(walk, *result.value);
-    check(owned && seen.size() == result.nodes().size(),
-          "complete unique AST/CST ownership", c.name);
+    CHECK(owned && seen.size() == result.nodes().size());
     const auto validation = cursiv::test::validationHelper(language, text);
     if (c.diagnostic) {
-      check(validation.diagnostics.size() == 1 &&
-                validation.diagnostics[0].code &&
-                validation.diagnostics[0].code->isString() &&
-                validation.diagnostics[0].code->string() ==
-                    "teal.interface-record",
-            "native nested-record restriction is a local diagnostic", c.name);
+      CHECK(validation.diagnostics.size() == 1 &&
+            validation.diagnostics[0].code &&
+            validation.diagnostics[0].code->isString() &&
+            validation.diagnostics[0].code->string() ==
+                "teal.interface-record");
       continue;
     }
-    check(validation.diagnostics.empty(),
-          "valid interface has no validation errors", c.name);
+    CHECK(validation.diagnostics.empty());
     const auto* block = cursiv::ast_cast<a::Block>(result.value);
-    check(block && !block->statements.empty(), "top-level declaration retained",
-          c.name);
+    CHECK(block && !block->statements.empty());
     if (!block || block->statements.empty()) continue;
     const std::string_view name(c.name);
     if (name == "local" || name == "empty" || name == "generic" ||
         name == "array") {
       const auto* decl =
           cursiv::ast_cast<a::LocalNewTypeStat>(block->statements[0]);
-      check(decl && decl->name == "I" && decl->value == firstInterface,
-            "local name and interface value retained", c.name);
+      CHECK(decl && decl->name == "I" && decl->value == firstInterface);
     }
     if (name == "global") {
       const auto* decl =
           cursiv::ast_cast<a::GlobalAssignStat>(block->statements[0]);
-      check(decl && decl->name == "I" && decl->value == firstInterface,
-            "global name and interface value retained", c.name);
+      CHECK(decl && decl->name == "I" && decl->value == firstInterface);
     }
     if (name == "local" || name == "global") {
       const auto* field = firstInterface && firstInterface->fields.size() == 1
@@ -144,8 +129,7 @@ inline bool run() {
       const auto* type =
           field ? cursiv::ast_cast<a::PrimitiveType>(base(field->type))
                 : nullptr;
-      check(field && field->name == "x" && type && type->kind == "number",
-            "shared record fields preserve names and types", c.name);
+      CHECK(field && field->name == "x" && type && type->kind == "number");
     }
     if (name == "generic") {
       const auto* field = firstInterface && firstInterface->fields.size() == 1
@@ -153,18 +137,16 @@ inline bool run() {
                               : nullptr;
       const auto* type =
           field ? cursiv::ast_cast<a::NamedType>(base(field->type)) : nullptr;
-      check(firstInterface && firstInterface->typeParams &&
-                firstInterface->typeParams->names.size() == 1 &&
-                firstInterface->typeParams->names[0] == "T" && field &&
-                field->name == "value" && type && type->name == "T",
-            "generic parameters and field reference retained", c.name);
+      CHECK(firstInterface && firstInterface->typeParams &&
+            firstInterface->typeParams->names.size() == 1 &&
+            firstInterface->typeParams->names[0] == "T" && field &&
+            field->name == "value" && type && type->name == "T");
     }
     if (name == "array") {
       const auto* type = firstInterface ? cursiv::ast_cast<a::PrimitiveType>(
                                               base(firstInterface->arrayPart))
                                         : nullptr;
-      check(type && type->kind == "number", "array interface type retained",
-            c.name);
+      CHECK(type && type->kind == "number");
     }
     if (name == "nested-record-parent" || name == "nested-interface-parent") {
       const auto* decl =
@@ -176,13 +158,11 @@ inline bool run() {
                                : nullptr;
       const auto* inner =
           nested ? cursiv::ast_cast<a::RecordNewType>(nested->value) : nullptr;
-      check(
-          body && body->isInterface == (name == "nested-interface-parent") &&
-              nested &&
-              nested->name == (name == "nested-interface-parent" ? "J" : "I") &&
-              inner && inner->isInterface && inner->fields.size() == 1 &&
-              inner->fields[0]->name == "x",
-          "nested names and bodies retained", c.name);
+      CHECK(body && body->isInterface == (name == "nested-interface-parent") &&
+            nested &&
+            nested->name == (name == "nested-interface-parent" ? "J" : "I") &&
+            inner && inner->isInterface && inner->fields.size() == 1 &&
+            inner->fields[0]->name == "x");
     }
     if (name == "nested-enum-alias") {
       const auto* body = firstInterface;
@@ -194,41 +174,33 @@ inline bool run() {
           body && body->nestedTypes.size() == 2
               ? cursiv::ast_cast<a::AliasNewType>(body->nestedTypes[1]->value)
               : nullptr;
-      check(body && body->nestedTypes.size() == 2 &&
-                body->nestedTypes[0]->name == "E" &&
-                body->nestedTypes[1]->name == "N" && en &&
-                en->values.size() == 2 && en->values[0] == "a" &&
-                en->values[1] == "b" && alias && alias->type &&
-                body->fields.size() == 1 && body->fields[0]->name == "field",
-            "nested enum, alias and fields retained in order", c.name);
+      CHECK(body && body->nestedTypes.size() == 2 &&
+            body->nestedTypes[0]->name == "E" &&
+            body->nestedTypes[1]->name == "N" && en && en->values.size() == 2 &&
+            en->values[0] == "a" && en->values[1] == "b" && alias &&
+            alias->type && body->fields.size() == 1 &&
+            body->fields[0]->name == "field");
     }
     if (name == "context-local") {
       const auto* decl =
           cursiv::ast_cast<a::LocalAttrAssignStat>(block->statements[0]);
-      check(
-          decl && decl->vars.size() == 1 && decl->vars[0]->name == "interface",
-          "interface remains a contextual variable name", c.name);
+      CHECK(decl && decl->vars.size() == 1 &&
+            decl->vars[0]->name == "interface");
     }
     if (name == "context-global") {
       const auto* decl =
           cursiv::ast_cast<a::GlobalAttrStat>(block->statements[0]);
-      check(
-          decl && decl->vars.size() == 1 && decl->vars[0]->name == "interface",
-          "interface remains a contextual global name", c.name);
+      CHECK(decl && decl->vars.size() == 1 &&
+            decl->vars[0]->name == "interface");
     }
     if (name == "context-field") {
       const auto* decl =
           cursiv::ast_cast<a::LocalNewTypeStat>(block->statements[0]);
       const auto* body =
           decl ? cursiv::ast_cast<a::RecordNewType>(decl->value) : nullptr;
-      check(body && body->fields.size() == 1 &&
-                body->fields[0]->name == "interface",
-            "interface remains a contextual field name", c.name);
+      CHECK(body && body->fields.size() == 1 &&
+            body->fields[0]->name == "interface");
     }
   }
-  std::printf(
-      "teal interface: 12 valid, 6 syntax errors, 2 local restrictions; "
-      "AST/CST ownership\n");
-  return ok;
 }
 }  // namespace teal_interfaces

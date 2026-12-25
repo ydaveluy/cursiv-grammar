@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
@@ -39,25 +40,20 @@ void corpus() {
     const std::string src = cursiv::test::readFile(path.string());
     CHECK(!src.empty());
 
-    const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
-    CHECK(r.accepted);
-    if (!r.accepted) continue;
-    CHECK(!r.cst().recovered());
+    const cursiv::ParseResult r =
+        cursiv::test::expectCleanParse(engine(), src, path.filename().string());
 
-    const cursiv::AstNode* const root = r.value;
-    CHECK(root != nullptr &&
-          root->type == &cursiv::kAstTypeTag<ast::ConditionalRule>);
+    const auto* const root = r.valueAs<ast::ConditionalRule>();
+    CHECK(root != nullptr);
   }
 }
 
-}  // namespace
-
-int main() {
+void the_sample_parses() {
   {
-    const auto result = engine().parse(
+    const auto result = cursiv::test::expectCleanParse(
+        engine(),
         "Native if temperature is very 5.0 and humidity are decreased "
-        "then alarm is must 0.9 else alarm is slightly 0.1;",
-        cursiv::kNoCancel);
+        "then alarm is must 0.9 else alarm is slightly 0.1;");
     const auto* rule = result.valueAs<ast::ConditionalRule>();
     const auto* premise =
         rule ? cursiv::ast_cast<ast::LogicalExpr>(rule->premise) : nullptr;
@@ -65,8 +61,7 @@ int main() {
         premise ? cursiv::ast_cast<ast::AttribClause>(premise->left) : nullptr;
     const auto* right =
         premise ? cursiv::ast_cast<ast::AttribClause>(premise->right) : nullptr;
-    CHECK(result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty());
+
     CHECK(rule && rule->name == "Native" && premise &&
           premise->op == ast::LogicalOperator::and_ && left && right);
     CHECK(left && left->subject == "temperature" && !left->plural &&
@@ -89,16 +84,21 @@ int main() {
           right->parent == premise);
   }
   {
-    const auto result = engine().parse(
-        "R if a s x and (b s y or c s z) then d s v;", cursiv::kNoCancel);
-    CHECK(result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty());
+    const auto result = cursiv::test::expectCleanParse(
+        engine(), "R if a s x and (b s y or c s z) then d s v;");
+
     const auto* rule = cursiv::ast_cast<ast::ConditionalRule>(result.value);
     const auto* outer =
         rule ? cursiv::ast_cast<ast::LogicalExpr>(rule->premise) : nullptr;
     CHECK(outer && cursiv::ast_cast<ast::LogicalExpr>(outer->right));
   }
+}
 
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_sample_parses();
   corpus();
   return cursiv::test::report("infosapient_grammar_test");
 }

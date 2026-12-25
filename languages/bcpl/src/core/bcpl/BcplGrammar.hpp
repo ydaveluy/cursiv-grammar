@@ -152,6 +152,7 @@ struct Bcpl : cursiv::GrammarSpec {
   struct ConstExpr;
   struct Expression;
   struct Command;
+  struct ListedCommand;
   struct Declaration;
   struct PatternList;
   struct PostfixExpr;
@@ -277,10 +278,12 @@ struct Bcpl : cursiv::GrammarSpec {
              | create<ast::PrefixExpr>(
                    assign<&ast::PrefixExpr::op>(kw<"NOT"> | lit<"~">) +
                    assign<&ast::PrefixExpr::operand>(ref<ShiftExpr>))  //
+             // A table takes every value that follows it.
              | create<ast::TableExpr>(
                    kw<"TABLE"> +
                    some(append<&ast::TableExpr::values>(ref<Expression>),
-                        lit<",">))  //
+                        lit<",">) +
+                   !lit<",">)  //
              | create<ast::VecAllocExpr>(
                    lit<"#("> +
                    some(append<&ast::VecAllocExpr::values>(ref<Expression>),
@@ -467,9 +470,9 @@ struct Bcpl : cursiv::GrammarSpec {
   struct CompoundStmt
       : rule<create<ast::CompoundStmt>(
             assign<&ast::CompoundStmt::openTag>(OB) +
-            option(append<&ast::CompoundStmt::commands>(ref<Command>) +
-                   many(Semi +
-                        append<&ast::CompoundStmt::commands>(ref<Command>))) +
+            option(append<&ast::CompoundStmt::commands>(ref<ListedCommand>) +
+                   many(Semi + append<&ast::CompoundStmt::commands>(
+                                   ref<ListedCommand>))) +
             assign<&ast::CompoundStmt::closeTag>(CB))> {};
 
   struct SwitchonStmt
@@ -483,9 +486,10 @@ struct Bcpl : cursiv::GrammarSpec {
             assign<&ast::Block::openTag>(OB) +
             append<&ast::Block::declarations>(ref<Declaration>) +
             many(Semi + append<&ast::Block::declarations>(ref<Declaration>)) +
-            option(Semi + option(append<&ast::Block::commands>(ref<Command>) +
-                                 many(Semi + append<&ast::Block::commands>(
-                                                 ref<Command>)))) +
+            option(Semi +
+                   option(append<&ast::Block::commands>(ref<ListedCommand>) +
+                          many(Semi + append<&ast::Block::commands>(
+                                          ref<ListedCommand>)))) +
             assign<&ast::Block::closeTag>(CB))> {};
 
   // Every form `REPEAT`/`REPEATUNTIL`/`REPEATWHILE` may suffix, one rule.
@@ -562,6 +566,16 @@ struct Bcpl : cursiv::GrammarSpec {
                  assign<&ast::Command::body>(ref<UnlabelledCommand>))  //
              | create<ast::Command>(
                    some(append<&ast::Command::prefixes>(ref<Prefix>)))> {};
+
+  // A command between section brackets. Labels that end a line belong to the
+  // next command: only a `;` or the closing bracket leaves them alone.
+  struct ListedCommand
+      : rule<create<ast::Command>(
+                 some(append<&ast::Command::prefixes>(ref<Prefix>)) +
+                 (assign<&ast::Command::body>(ref<UnlabelledCommand>) |
+                  &(lit<";"> | CB)))  //
+             | create<ast::Command>(
+                   assign<&ast::Command::body>(ref<UnlabelledCommand>))> {};
 
   struct Directive
       : rule<create<ast::Directive>(

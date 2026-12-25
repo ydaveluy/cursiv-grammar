@@ -34,7 +34,7 @@ J number(const ply::Number& number) {
 J project(const ply::Data& data) {
   J::Array elements;
   for (const auto& e : data.elements) {
-    J::Array ps, rs, comments;
+    J::Array ps, rs;
     for (auto* p : e.properties) {
       J::Object f{{"name", p->name},
                   {"type", ply::canonical_type(p->type)},
@@ -42,7 +42,6 @@ J project(const ply::Data& data) {
       if (p->list) f["count_type"] = ply::canonical_type(p->countType);
       ps.push_back(f);
     }
-    for (auto c : e.comments) comments.push_back(c);
     for (const auto& r : e.records) {
       J::Array fs;
       for (const auto& f : r.fields) {
@@ -59,27 +58,11 @@ J project(const ply::Data& data) {
         {"name", e.declaration->name},
         {"count", e.count ? std::to_string(*e.count) : std::string("invalid")},
         {"properties", ps},
-        {"records", rs},
-        {"comments", comments}});
+        {"records", rs}});
   }
-  J::Array comments, info;
-  for (auto x : data.comments) comments.push_back(x);
-  for (auto x : data.objectInfo) info.push_back(x);
-  return J::Object{{"encoding", data.encoding},
-                   {"elements", elements},
-                   {"comments", comments},
-                   {"obj_info", info}};
+  return J::Object{{"encoding", data.encoding}, {"elements", elements}};
 }
 
-J common(J value) {
-  if (value.isObject()) {
-    value.object().erase("comments");
-    value.object().erase("obj_info");
-    for (auto& [key, child] : value.object()) child = common(std::move(child));
-  } else if (value.isArray())
-    for (auto& child : value.array()) child = common(std::move(child));
-  return value;
-}
 J metadata(const ply::Data& data) {
   J::Array comments, info, elements;
   for (auto s : data.comments) comments.push_back(s);

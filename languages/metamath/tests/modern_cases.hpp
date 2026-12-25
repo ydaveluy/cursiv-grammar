@@ -1,12 +1,12 @@
 #pragma once
-#include <cstdio>
-#include <iterator>
 #include <string>
 #include <string_view>
 #include <type_traits>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/Document.hpp"
@@ -14,18 +14,10 @@
 
 namespace metamath_audit {
 template <class Language>
-bool modern_cases(const Language& language) {
+void modern_cases(const Language& language) {
   namespace ast = metamath::ast;
   const auto& parser = *language.language.parser;
-  bool ok = true;
-  unsigned checks = 0;
-  auto check = [&](bool condition, const char* message) {
-    ++checks;
-    if (!condition) {
-      std::fprintf(stderr, "metamath audit: %s\n", message);
-      ok = false;
-    }
-  };
+
   struct Case {
     std::string_view name, source;
   };
@@ -330,17 +322,13 @@ $}
 )MM"},
   };
   for (const auto& entry : valid) {
-    auto result = parser.parse(entry.source, cursiv::kNoCancel);
-    const bool clean = result.accepted && !result.cst().recovered() &&
-                       result.diagnostics.empty();
-    if (!clean)
-      std::fprintf(stderr, "metamath native form: %.*s\n",
-                   int(entry.name.size()), entry.name.data());
-    check(clean, "READ-positive form parses without repair");
+    auto result =
+        cursiv::test::expectCleanParse(parser, entry.source, entry.source);
+
     std::unordered_set<const cursiv::AstNode*> reachable;
     bool parents = true;
     auto walk = [&](auto&& self, const cursiv::AstNode* node,
-                    const cursiv::AstNode* parent) -> void {
+                    const cursiv::AstNode* parent) {
       if (!node || !reachable.insert(node).second) {
         parents = false;
         return;
@@ -373,14 +361,11 @@ $}
       }
     };
     walk(walk, result.value, nullptr);
-    check(parents && reachable.size() == result.nodes().size(),
-          "all captured nodes are reachable with the exact field parent");
+    CHECK(parents && reachable.size() == result.nodes().size());
   }
   auto parse = [&](std::string_view source) {
-    auto result = parser.parse(source, cursiv::kNoCancel);
-    check(result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty(),
-          "AST fixture parses cleanly");
+    auto result = cursiv::test::expectCleanParse(parser, source);
+
     return result;
   };
   auto root = [](const cursiv::ParseResult& result) {
@@ -405,35 +390,27 @@ $}
     auto constant = cursiv::ast_cast<ast::ConstantStmt>(statement(result, 0));
     auto floating = cursiv::ast_cast<ast::FloatingStmt>(statement(result, 2));
     auto axiom = cursiv::ast_cast<ast::AxiomStmt>(statement(result, 3));
-    check(constant && constant->math.size() == 2 &&
-              symbol(constant->math[0], "wff") &&
-              symbol(constant->math[1], "|-"),
-          "constant symbol order and spelling");
-    check(floating && floating->label == "wph" && floating->math.size() == 2 &&
-              symbol(floating->math[0], "wff") &&
-              symbol(floating->math[1], "ph"),
-          "floating label, typecode and variable");
-    check(axiom && axiom->label == "ax" && axiom->math.size() == 2 &&
-              symbol(axiom->math[0], "|-") && symbol(axiom->math[1], "ph"),
-          "assertion label and math string");
-    check(axiom && axiom->parent == root(result) && floating &&
-              floating->parent == root(result),
-          "statement parents");
+    CHECK(constant && constant->math.size() == 2 &&
+          symbol(constant->math[0], "wff") && symbol(constant->math[1], "|-"));
+    CHECK(floating && floating->label == "wph" && floating->math.size() == 2 &&
+          symbol(floating->math[0], "wff") && symbol(floating->math[1], "ph"));
+    CHECK(axiom && axiom->label == "ax" && axiom->math.size() == 2 &&
+          symbol(axiom->math[0], "|-") && symbol(axiom->math[1], "ph"));
+    CHECK(axiom && axiom->parent == root(result) && floating &&
+          floating->parent == root(result));
   }
   {
     auto result = parse("${ $[ local.inc $] $v x $. ${ $d x y $. $} $}");
     auto database = root(result);
     auto include = cursiv::ast_cast<ast::IncludeStmt>(statement(result, 1));
-    check(database && database->stmts.size() == 7 &&
-              cursiv::ast_cast<ast::ScopeOpen>(statement(result, 0)) &&
-              cursiv::ast_cast<ast::ScopeOpen>(statement(result, 3)) &&
-              cursiv::ast_cast<ast::ScopeClose>(statement(result, 5)) &&
-              cursiv::ast_cast<ast::ScopeClose>(statement(result, 6)),
-          "scope markers remain in source order");
-    check(include && include->filename == "local.inc" &&
-              include->parent == database &&
-              statement(result, 4)->parent == database,
-          "source statements retain database parents before expansion");
+    CHECK(database && database->stmts.size() == 7 &&
+          cursiv::ast_cast<ast::ScopeOpen>(statement(result, 0)) &&
+          cursiv::ast_cast<ast::ScopeOpen>(statement(result, 3)) &&
+          cursiv::ast_cast<ast::ScopeClose>(statement(result, 5)) &&
+          cursiv::ast_cast<ast::ScopeClose>(statement(result, 6)));
+    CHECK(include && include->filename == "local.inc" &&
+          include->parent == database &&
+          statement(result, 4)->parent == database);
   }
   {
     auto result =
@@ -446,14 +423,12 @@ $}
     auto expression = axiom && axiom->math.size() == 1
                           ? std::get_if<ast::IncludeStmt*>(&axiom->math[0])
                           : nullptr;
-    check(floating && symbol(floating->math[0], "wff") && variable &&
-              *variable && (*variable)->filename == "variable.inc" &&
-              (*variable)->parent == floating,
-          "math inclusion order and parent");
-    check(expression && *expression &&
-              (*expression)->filename == "expression.inc" &&
-              (*expression)->parent == axiom,
-          "whole math inclusion remains unexpanded");
+    CHECK(floating && symbol(floating->math[0], "wff") && variable &&
+          *variable && (*variable)->filename == "variable.inc" &&
+          (*variable)->parent == floating);
+    CHECK(expression && *expression &&
+          (*expression)->filename == "expression.inc" &&
+          (*expression)->parent == axiom);
   }
   {
     auto result = parse("th $p |- ph $= wph wph local:ax local combine $.");
@@ -463,16 +438,13 @@ $}
     auto step = proof && *proof && (*proof)->steps.size() == 5
                     ? std::get_if<ast::ProofStep*>(&(*proof)->steps[2])
                     : nullptr;
-    check(proof && *proof && (*proof)->steps.size() == 5 &&
-              std::get<std::string_view>((*proof)->steps[0]) == "wph" &&
-              std::get<std::string_view>((*proof)->steps[3]) == "local",
-          "plain proof steps retain their sequence");
-    check(step && *step && (*step)->local == "local" &&
-              (*step)->label == "ax" && (*step)->target.empty(),
-          "packed proof local definition fields");
-    check(proof && *proof && (*proof)->parent == theorem && step && *step &&
-              (*step)->parent == *proof,
-          "proof and local-step parents");
+    CHECK(proof && *proof && (*proof)->steps.size() == 5 &&
+          std::get<std::string_view>((*proof)->steps[0]) == "wph" &&
+          std::get<std::string_view>((*proof)->steps[3]) == "local");
+    CHECK(step && *step && (*step)->local == "local" &&
+          (*step)->label == "ax" && (*step)->target.empty());
+    CHECK(proof && *proof && (*proof)->parent == theorem && step && *step &&
+          (*step)->parent == *proof);
   }
   {
     auto result = parse("th $p |- ph $= wph=wph th=ax $.");
@@ -485,10 +457,9 @@ $}
     auto last = proof && *proof && (*proof)->steps.size() == 2
                     ? std::get_if<ast::ProofStep*>(&(*proof)->steps[1])
                     : nullptr;
-    check(first && *first && (*first)->target == "wph" &&
-              (*first)->label == "wph" && (*first)->local.empty() && last &&
-              *last && (*last)->target == "th" && (*last)->label == "ax",
-          "explicit proof target and source labels");
+    CHECK(first && *first && (*first)->target == "wph" &&
+          (*first)->label == "wph" && (*first)->local.empty() && last &&
+          *last && (*last)->target == "th" && (*last)->label == "ax");
   }
   {
     auto result = parse(
@@ -503,16 +474,12 @@ $}
     auto code = proof && *proof && (*proof)->blocks.size() == 3
                     ? std::get_if<ast::IncludeStmt*>(&(*proof)->blocks[2])
                     : nullptr;
-    check(proof && *proof && (*proof)->labels.size() == 2 &&
-              symbol((*proof)->labels[0], "ax") &&
-              (*proof)->blocks.size() == 3 &&
-              symbol((*proof)->blocks[0], "A") &&
-              symbol((*proof)->blocks[1], "B"),
-          "compressed label and block order");
-    check(label && *label && (*label)->filename == "labels.inc" &&
-              (*label)->parent == *proof && code && *code &&
-              (*code)->filename == "code.inc" && (*code)->parent == *proof,
-          "compressed proof inclusions and parents");
+    CHECK(proof && *proof && (*proof)->labels.size() == 2 &&
+          symbol((*proof)->labels[0], "ax") && (*proof)->blocks.size() == 3 &&
+          symbol((*proof)->blocks[0], "A") && symbol((*proof)->blocks[1], "B"));
+    CHECK(label && *label && (*label)->filename == "labels.inc" &&
+          (*label)->parent == *proof && code && *code &&
+          (*code)->filename == "code.inc" && (*code)->parent == *proof);
   }
   {
     auto result = parse("th $p |- ph $= $[ proof.inc $] $.");
@@ -522,9 +489,8 @@ $}
     auto include = proof && *proof && (*proof)->steps.size() == 1
                        ? std::get_if<ast::IncludeStmt*>(&(*proof)->steps[0])
                        : nullptr;
-    check(include && *include && (*include)->filename == "proof.inc" &&
-              (*include)->parent == *proof,
-          "uncompressed proof inclusion remains unexpanded");
+    CHECK(include && *include && (*include)->filename == "proof.inc" &&
+          (*include)->parent == *proof);
   }
   {
     auto result = parse(
@@ -538,24 +504,19 @@ $}
                        : nullptr;
     auto proof = theorem ? std::get_if<ast::UncompressedProof*>(&theorem->proof)
                          : nullptr;
-    check(
-        include && *include && (*include)->filename == "declaration.inc" &&
-            (*include)->parent == constant && symbol(constant->math[1], "wff"),
-        "included declaration header stays untyped and preserves source items");
-    check(axiom && axiom->math.size() == 4 && symbol(axiom->math[0], "a") &&
-              symbol(axiom->math[2], "|-") && symbol(axiom->math[3], "ph"),
-          "label before included header stays in source order");
-    check(proof && *proof && (*proof)->parent == theorem &&
-              (*proof)->steps.size() == 2 &&
-              std::get<std::string_view>((*proof)->steps[0]) == "wph",
-          "deferred theorem keeps its explicit proof and parent");
+    CHECK(include && *include && (*include)->filename == "declaration.inc" &&
+          (*include)->parent == constant && symbol(constant->math[1], "wff"));
+    CHECK(axiom && axiom->math.size() == 4 && symbol(axiom->math[0], "a") &&
+          symbol(axiom->math[2], "|-") && symbol(axiom->math[3], "ph"));
+    CHECK(proof && *proof && (*proof)->parent == theorem &&
+          (*proof)->steps.size() == 2 &&
+          std::get<std::string_view>((*proof)->steps[0]) == "wph");
   }
   {
     auto result = parse("$[ constants.inc $] $c u $.");
-    check(root(result) && root(result)->stmts.size() == 2 &&
-              cursiv::ast_cast<ast::IncludeStmt>(statement(result, 0)) &&
-              cursiv::ast_cast<ast::ConstantStmt>(statement(result, 1)),
-          "inclusion cannot absorb the next explicit declaration");
+    CHECK(root(result) && root(result)->stmts.size() == 2 &&
+          cursiv::ast_cast<ast::IncludeStmt>(statement(result, 0)) &&
+          cursiv::ast_cast<ast::ConstantStmt>(statement(result, 1)));
   }
   auto validate = [&](std::string source, std::string_view code,
                       unsigned expected) {
@@ -564,35 +525,33 @@ $}
     document.language = &language.language;
     document.parseResult =
         parser.parse(document.textDocument().getText(), cursiv::kNoCancel);
-    check(document.parseResult.accepted && !document.parseRecovered(),
-          "invalid form reaches runtime validation");
+    CHECK(document.parseResult.accepted && !document.parseRecovered());
     if (document.parseResult.value)
       document.parseResult.value->parent = &document;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document, diagnostics,
-                                                          cursiv::kNoCancel);
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            document, cursiv::kNoCancel);
     unsigned count = 0;
-    for (const auto& diagnostic : diagnostics)
+    for (const auto& diagnostic : diagnostics) {
       if (diagnostic.code && diagnostic.code->isString() &&
           diagnostic.code->string() == code) {
         ++count;
-        if (code == "metamath.compressed-code")
-          check(diagnostic.range.begin ==
-                    document.textDocument().getText().find("abc"),
-                "compressed-code diagnostic selects the payload");
-        if (code == "metamath.proof-label")
-          check(diagnostic.range.begin ==
-                    document.textDocument().getText().find("bad!"),
-                "proof-label diagnostic selects its spelling");
-        if (code == "metamath.keyword-space")
-          check(diagnostic.range.begin ==
-                    document.textDocument().getText().find("$."),
-                "keyword-spacing diagnostic selects the keyword");
+        if (code == "metamath.compressed-code") {
+          CHECK(diagnostic.range.begin ==
+                document.textDocument().getText().find("abc"));
+        }
+        if (code == "metamath.proof-label") {
+          CHECK(diagnostic.range.begin ==
+                document.textDocument().getText().find("bad!"));
+        }
+        if (code == "metamath.keyword-space") {
+          CHECK(diagnostic.range.begin ==
+                document.textDocument().getText().find("$."));
+        }
       }
-    if (count != expected)
-      std::fprintf(stderr, "metamath validator: %.*s expected %u got %u\n",
-                   int(code.size()), code.data(), expected, count);
-    check(count == expected, "runtime diagnostic code and count");
+    }
+
+    CHECK(count == expected);
   };
   validate("$c $.", "metamath.math-empty", 1);
   validate("$v $.", "metamath.math-empty", 1);
@@ -622,8 +581,5 @@ $}
   validate("$[ label.inc $] $a t $.", "metamath.label", 0);
   validate("$c $[ symbols.inc $] $.", "metamath.math-empty", 0);
   validate("$[ name$part.inc $]", "metamath.keyword-space", 0);
-  std::printf("metamath audit: %zu READ-positive forms, %u checks\n",
-              std::size(valid), checks);
-  return ok;
 }
 }  // namespace metamath_audit

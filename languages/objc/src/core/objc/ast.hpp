@@ -409,8 +409,12 @@ struct CompoundStmt;
 
 struct Declaration;
 
-struct FunctionDef : cursiv::Extends<Item> {
+// An item that opens with declaration specifiers.
+struct SpecifiedItem : cursiv::Extends<Item> {
   Specifiers* specifiers;
+};
+
+struct FunctionDef : cursiv::Extends<SpecifiedItem> {
   Declarator* declarator;
   vector<Declaration*> paramDeclarations;
   CompoundStmt* body;
@@ -424,8 +428,7 @@ struct UnresolvedCallOrDeclaration : cursiv::Extends<Item> {
   Macro* trailingMacro;
 };
 
-struct Declaration : cursiv::Extends<Item> {
-  Specifiers* specifiers;
+struct Declaration : cursiv::Extends<SpecifiedItem> {
   vector<InitDeclarator*> declarators;
   Macro* trailingMacro;
 };

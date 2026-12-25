@@ -2,10 +2,7 @@
 // clean (recovered() false, no diagnostics, the right root type), and a few
 // real field values come back out of two documents' ASTs.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <variant>
 #include <vector>
@@ -23,17 +20,6 @@ namespace {
 
 namespace fs = std::filesystem;
 
-int fail(const std::string& what) {
-  std::fprintf(stderr, "bison: %s\n", what.c_str());
-  return 1;
-}
-
-std::string read_file(const fs::path& path) {
-  std::ifstream file(path);
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
-}
-
 const bison::ast::Production* find_production(const bison::ast::File& file,
                                               std::string_view name) {
   for (const bison::ast::GrammarItem& item : file.grammarSection)
@@ -42,9 +28,7 @@ const bison::ast::Production* find_production(const bison::ast::File& file,
   return nullptr;
 }
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language = cursiv::createLanguage<bison::BisonCoreServices,
                                                bison::BisonSharedCoreServices,
                                                bison::install_core_module>();
@@ -54,7 +38,7 @@ int main() {
     cursiv::test::expectValidTree(*language.language.parser,
                                   cursiv::test::readFile(file.path().string()),
                                   file.path().filename().string());
-  if (!code_audit::run(language)) return fail("native syntax and AST checks");
+  code_audit::run(language);
   {
     constexpr auto text = R"(%{ namespace example { %}
 %%
@@ -63,18 +47,18 @@ a: 'a' { f({1}); } %?{1};
 }
 )";
     const auto result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty())
-      return fail("code islands");
+        cursiv::test::expectCleanParse(*language.language.parser, text);
+
     bool action = false, predicate = false;
-    for (const auto* node : result.nodes())
+    for (const auto* node : result.nodes()) {
       if (const auto* value = cursiv::ast_cast<bison::ast::Action>(node)) {
         action |= value->code == " f({1}); ";
       } else if (const auto* value =
                      cursiv::ast_cast<bison::ast::Predicate>(node))
         predicate |= value->code == "1";
-    if (!action || !predicate) return fail("nested or predicate code lost");
+    }
+    REQUIRE(action);
+    CHECK(predicate);
   }
 
   std::vector<fs::path> docs;
@@ -83,30 +67,26 @@ a: 'a' { f({1}); } %?{1};
          fs::recursive_directory_iterator(dir))
       if (entry.is_regular_file() && entry.path().extension() == ".y")
         docs.push_back(entry.path());
-  if (docs.empty()) return fail("no example documents found");
+  REQUIRE(!docs.empty());
 
   fs::path calc_doc, irc_doc;
   for (const fs::path& doc : docs) {
-    const std::string text = read_file(doc);
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail(doc.string() + ": the parse needed repair");
-    if (!result.diagnostics.empty())
-      return fail(doc.string() + ": the parse left diagnostics");
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr || root->type != &cursiv::kAstTypeTag<bison::ast::File>)
-      return fail(doc.string() + ": the parse built no file");
+    const std::string text = cursiv::test::readFile(doc.string());
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, doc.filename().string());
+
+    const auto* const root = result.valueAs<bison::ast::File>();
+    REQUIRE(root != nullptr);
     if (doc.filename() == "calc.y") calc_doc = doc;
     if (doc.filename() == "irc.y") irc_doc = doc;
   }
-  if (calc_doc.empty() || irc_doc.empty())
-    return fail("calc.y or irc.y was not found among the examples");
+  REQUIRE(!calc_doc.empty());
+  REQUIRE(!irc_doc.empty());
 
   // calc.y: a %token/%left/%right declaration, and a production with seven
   // alternatives whose last one is a parenthesised expression.
   {
-    const std::string text = read_file(calc_doc);
+    const std::string text = cursiv::test::readFile(calc_doc.string());
     const cursiv::ParseResult result =
         language.language.parser->parse(text, cursiv::kNoCancel);
     const auto& file = *static_cast<const bison::ast::File*>(result.value);
@@ -118,17 +98,17 @@ a: 'a' { f({1}); } %?{1};
           for (const bison::ast::TokenGroup* const group : (*d)->groups)
             for (const bison::ast::TokenSymbol* const sym : group->symbols)
               if (sym->name == "NUM") found_num_token = true;
-    if (!found_num_token) return fail("calc.y: %token NUM not found");
+    CHECK(found_num_token);
 
     const bison::ast::Production* const exp = find_production(file, "exp");
-    if (exp == nullptr || exp->alternatives.size() != 8)
-      return fail("calc.y: wrong number of alternatives for 'exp'");
+    REQUIRE(exp != nullptr);
+    CHECK(exp->alternatives.size() == 8);
   }
 
   // irc.y: a %union, and the 'tagged_message' production, whose first
   // alternative names a symbol with a bracketed named reference.
   {
-    const std::string text = read_file(irc_doc);
+    const std::string text = cursiv::test::readFile(irc_doc);
     const cursiv::ParseResult result =
         language.language.parser->parse(text, cursiv::kNoCancel);
     const auto& file = *static_cast<const bison::ast::File*>(result.value);
@@ -137,20 +117,24 @@ a: 'a' { f({1}); } %?{1};
     for (const bison::ast::SectionItem& item : file.prologue)
       if (const auto* const* d = std::get_if<bison::ast::Directive*>(&item))
         if (*d != nullptr && (*d)->kind == "%union") found_union = true;
-    if (!found_union) return fail("irc.y: %union not found");
+    REQUIRE(found_union);
 
     const bison::ast::Production* const tm =
         find_production(file, "tagged_message");
-    if (tm == nullptr || tm->alternatives.empty())
-      return fail("irc.y: 'tagged_message' production not found");
+    REQUIRE(tm != nullptr);
+    REQUIRE(!tm->alternatives.empty());
     bool found_named_ref = false;
     for (const bison::ast::RhsElement& el : tm->alternatives[0]->elements)
       if (const auto* const* s = std::get_if<bison::ast::SymbolRef*>(&el))
         if (*s != nullptr && (*s)->namedRef == "ts") found_named_ref = true;
-    if (!found_named_ref)
-      return fail("irc.y: named reference [ts] not found on 'tags'");
+    CHECK(found_named_ref);
   }
+}
 
-  std::printf("bison: %zu documents parse clean\n", docs.size());
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("bison_grammar_test");
 }

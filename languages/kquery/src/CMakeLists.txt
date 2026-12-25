@@ -4,8 +4,7 @@
 cursiv_generate_language(ID kquery
     GRAMMAR    kquery/KqueryGrammar.hpp
     NAMESPACE  kquery::Kquery
-    EXTENSIONS .kquery
-    OUT        kquery/generated)
+    EXTENSIONS .kquery)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

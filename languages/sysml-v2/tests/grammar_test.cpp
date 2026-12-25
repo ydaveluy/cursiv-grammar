@@ -6,11 +6,11 @@
 // back, so a converter that silently drops a value would fail here even
 // though the structural checks above it would not notice.
 
-#include <cstdio>
 #include <string>
 #include <vector>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -32,10 +32,6 @@ struct Doc {
   cursiv::ParseResult result;
 };
 
-bool clean(const cursiv::ParseResult& r) {
-  return r.accepted && !r.cst().recovered() && r.diagnostics.empty();
-}
-
 const ast::Element* find(const std::vector<ast::Element*>& members,
                          std::string_view name) {
   for (ast::Element* const m : members)
@@ -43,15 +39,12 @@ const ast::Element* find(const std::vector<ast::Element*>& members,
   return nullptr;
 }
 
-}  // namespace
-
-int main() {
-  if (!audit_regressions::run()) return 1;
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<sysmlv2::SysmlV2CoreServices,
                              sysmlv2::SysmlV2SharedCoreServices,
                              sysmlv2::install_core_module>();
-  if (!native_followup::run(language.language)) return 1;
+  native_followup::run(language.language);
 
   std::vector<Doc> docs;
   docs.push_back({CURSIV_EXAMPLE_DIR, "camera.sysml", true, {}, {}});
@@ -64,30 +57,16 @@ int main() {
   for (Doc& d : docs) {
     d.text = cursiv::test::readFile(std::string(d.dir) + "/" + d.name);
     CHECK(!d.text.empty());
-    d.result = language.language.parser->parse(d.text, cursiv::kNoCancel);
+    d.result = cursiv::test::expectCleanParse(*language.language.parser, d.text,
+                                              d.name);
   }
 
   std::size_t corpusTotal = 0;
-  std::size_t corpusClean = 0;
   for (const Doc& d : docs) {
-    const bool ok =
-        clean(d.result) && d.result.value != nullptr &&
-        d.result.value->type == &cursiv::kAstTypeTag<ast::RootNamespace>;
-    if (d.isCorpus) {
-      ++corpusTotal;
-      if (ok) ++corpusClean;
-    }
-    if (!ok) {
-      std::printf(
-          "FAIL %s did not parse clean (recovered=%d, diagnostics=%zu)\n",
-          d.name, d.result.cst().recovered(), d.result.diagnostics.size());
-      for (const cursiv::ParseDiagnostic& diag : d.result.diagnostics)
-        std::printf("  %s\n", std::string(diag.message).c_str());
-      ++failures;
-    }
+    CHECK(d.result.valueAs<ast::RootNamespace>() != nullptr);
+    if (d.isCorpus) ++corpusTotal;
   }
   CHECK(corpusTotal == 3);
-  CHECK(corpusClean == 3);
 
   // Read real field values back out of toaster-system.sysml's tree: a
   // converter that silently yields the wrong value, or a converter that
@@ -133,16 +112,24 @@ int main() {
         // `maxTemp` is the redefinition's target, so it lives in `specs`,
         // not in `name`.
         const ast::Element* redef = nullptr;
-        for (ast::Element* const m : myToaster->members)
+        for (ast::Element* const m : myToaster->members) {
           if (m != nullptr && !m->specs.empty() &&
               m->specs[0]->target == "maxTemp")
             redef = m;
+        }
         CHECK(redef != nullptr && redef->specs[0]->kind == ":>>");
         CHECK(redef != nullptr && redef->value != nullptr &&
               static_cast<const ast::Literal*>(redef->value)->text == "230.0");
       }
     }
   }
+}
 
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  audit_regressions::run();
+  the_examples_parse();
   return cursiv::test::report("sysmlv2_grammar_test");
 }

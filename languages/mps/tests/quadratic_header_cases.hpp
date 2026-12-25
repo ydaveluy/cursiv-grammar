@@ -1,15 +1,15 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/workspace/Document.hpp"
 
 namespace quadratic_header_cases {
-inline bool run(const mps::MpsCoreServices& services) {
+inline void run(const mps::MpsCoreServices& services) {
   const std::string prefix =
       "NAME Q\nROWS\n N COST\n L LIMIT\nCOLUMNS\n X COST 1 LIMIT 2\nRHS\n R "
       "LIMIT 4\n";
@@ -39,33 +39,25 @@ inline bool run(const mps::MpsCoreServices& services) {
     const auto& r = v.document->parseResult;
     const bool clean =
         r.accepted && !r.cst().recovered() && v.diagnostics.empty();
-    if (clean != test.valid) {
-      std::fprintf(stderr,
-                   "mps quadratic header: '%s' expected=%d accepted=%d "
-                   "recovered=%d diagnostics=%zu\n%s",
-                   test.header, test.valid, r.accepted, r.cst().recovered(),
-                   v.diagnostics.size(), source.c_str());
-      return false;
-    }
+    CHECK(clean == test.valid);
     if (!clean) continue;
     const auto* root = r.valueAs<mps::ast::Model>();
     const auto* q =
         root && root->quadratic.size() == 1 ? root->quadratic[0] : nullptr;
-    if (!root || root->parent != v.document.get() || !q ||
-        q->kind != test.kind || q->row.has_value() != test.row ||
-        (test.row && *q->row != "COST") || q->cards.size() != 1 ||
-        q->cards[0]->name != "X" || q->cards[0]->entries.size() != 1 ||
-        q->cards[0]->entries[0]->row != "X" ||
-        q->cards[0]->entries[0]->value != "2") {
-      std::fprintf(
-          stderr,
-          "mps quadratic header: '%s' AST kind/row/cards/entry value lost\n",
-          test.header);
-      return false;
-    }
+    REQUIRE(root);
+    CHECK(root->parent == v.document.get());
+    REQUIRE(q);
+    CHECK(q->kind == test.kind);
+    CHECK(q->row.has_value() == test.row);
+    REQUIRE(!test.row || *q->row == "COST");
+    REQUIRE(q->cards.size() == 1);
+    CHECK(q->cards[0]->name == "X");
+    REQUIRE(q->cards[0]->entries.size() == 1);
+    CHECK(q->cards[0]->entries[0]->row == "X");
+    CHECK(q->cards[0]->entries[0]->value == "2");
     std::unordered_set<const cursiv::AstNode*> seen;
     bool owned = true;
-    const auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    const auto walk = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         owned = false;
         return;
@@ -75,23 +67,14 @@ inline bool run(const mps::MpsCoreServices& services) {
             const bool parent = child.parent == &node;
             const bool contained =
                 r.cst().contains(node.cstNodeId, child.cstNodeId);
-            if (!parent || !contained)
-              std::fprintf(stderr,
-                           "mps quadratic header: '%s' parent=%d CST=%d\n",
-                           test.header, parent, contained);
+
             owned &= parent && contained;
             self(self, child);
           });
     };
     walk(walk, *root);
-    if (!owned || seen.size() != r.nodes().size()) {
-      std::fprintf(
-          stderr,
-          "mps quadratic header: '%s' ownership=%d seen=%zu nodes=%zu\n",
-          test.header, owned, seen.size(), r.nodes().size());
-      return false;
-    }
+    REQUIRE(owned);
+    CHECK(seen.size() == r.nodes().size());
   }
-  return true;
 }
 }  // namespace quadratic_header_cases

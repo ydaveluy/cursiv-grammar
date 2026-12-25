@@ -1,7 +1,7 @@
 DEFINE greeting = "Hi"
 
 TYPE
-   Point = CARD x, y
+   Point = [CARD x, y]
 
 BYTE POINTER bp = 100
 CARD ARRAY nums(10) = 1 2 3

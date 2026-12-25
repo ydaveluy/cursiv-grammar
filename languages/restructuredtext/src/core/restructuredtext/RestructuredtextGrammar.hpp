@@ -382,30 +382,36 @@ struct Restructuredtext : cursiv::GrammarSpec {
                                ref<EOL> + suite<&ast::DefinitionItem::body>> {};
 
   // An item's first line and its line break, alone or continued by the
-  // lines indented below it, which join it whatever they open; the line
-  // break ending them is theirs too.
+  // lines indented below it, which join it whatever they open.
   struct ItemLine : rule<text_line<&ast::Paragraph::spans> + ref<EOL>> {};
   static constexpr auto item_more_line =
+      many(append<&ast::Paragraph::spans>(ref<BARE_COMMENT>)) +
       append<&ast::Paragraph::spans>(span | block_start_marker) +
       many(append<&ast::Paragraph::spans>(span));
   struct ItemText
       : rule<text_line<&ast::Paragraph::spans> +
              append<&ast::Paragraph::spans>(ref<EOL>) + ref<INDENT> +
              item_more_line +
-             many(append<&ast::Paragraph::spans>(ref<EOL>) + item_more_line) +
-             option(ref<EOL> | ref<BLANK>)> {};
+             many(append<&ast::Paragraph::spans>(ref<EOL>) + item_more_line)> {
+  };
   struct ItemOnly : rule<text_line<&ast::Paragraph::spans>> {};
   // An item's body goes on indented: in the block its continued text opens,
   // or in the one indented block that follows a blank line or a marker alone
   // on its line, which is never a quote of its own.
   template <auto Body>
   static constexpr auto item_rest =
-      (append<Body>(ref<ItemText>) + many(unit<Body>) + option(last<Body>) +
+      (append<Body>(ref<ItemText>) +
+       option(line_end<Body> + many(unit<Body>) + option(last<Body>)) +
        ref<DEDENT>) |
       append<Body>(ref<ItemLine>) |
       (append<Body>(ref<ItemOnly>) + ref<BLANK> + option(suite<Body>) +
        !ref<INDENT>) |
       ((ref<EOL> | ref<BLANK>)+option(suite<Body>) + !ref<INDENT>);
+  // Lines indented past the running lines of an item are a quote inside it.
+  template <auto Body>
+  static constexpr auto quoted_rest =
+      append<Body>(ref<ItemText>) + ref<EOL> + append<Body>(ref<BlockQuote>) +
+      many(unit<Body>) + option(last<Body>) + ref<DEDENT>;
 
   // A bullet alone on its line lexes as the plain run a paragraph would open
   // on: the item wins because it precedes the paragraph.
@@ -416,17 +422,20 @@ struct Restructuredtext : cursiv::GrammarSpec {
       assign<&ast::BulletItem::marker>(ref<BULLET_MARK>) |
       (&lone_bullet +
        assign<&ast::BulletItem::marker>(ref<SepRun> | ref<BARE_STAR>));
-  struct BulletItemRule : rule<bullet + item_rest<&ast::BulletItem::body>> {};
+  struct BulletItemRule : rule<bullet + (quoted_rest<&ast::BulletItem::body> |
+                                         item_rest<&ast::BulletItem::body>)> {};
   struct LastBullet
       : rule<bullet + option(append<&ast::BulletItem::body>(ref<ItemOnly>))> {};
   struct EnumItem : rule<assign<&ast::EnumItem::number>(ref<ENUM_MARK>) +
-                         item_rest<&ast::EnumItem::body>> {};
+                         (item_rest<&ast::EnumItem::body> |
+                          quoted_rest<&ast::EnumItem::body>)> {};
   struct LastEnum : rule<assign<&ast::EnumItem::number>(ref<ENUM_MARK>) +
                          option(append<&ast::EnumItem::body>(ref<ItemOnly>))> {
   };
 
   struct FieldItem : rule<assign<&ast::FieldItem::name>(ref<FIELD_MARK>) +
-                          item_rest<&ast::FieldItem::body>> {};
+                          (quoted_rest<&ast::FieldItem::body> |
+                           item_rest<&ast::FieldItem::body>)> {};
   struct LastField
       : rule<assign<&ast::FieldItem::name>(ref<FIELD_MARK>) +
              option(append<&ast::FieldItem::body>(ref<ItemOnly>)) + eof> {};

@@ -1,36 +1,31 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <type_traits>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "gdscript/ast.hpp"
 
 namespace gdscript_pattern_rest {
 
-inline bool run(const auto& language) {
+inline void run(const auto& language) {
   namespace a = gdscript::ast;
-  bool ok = true;
+
   auto source = [](std::string_view pattern) {
     return "func f(value):\n    match value:\n        " + std::string(pattern) +
            ":\n            pass\n";
   };
-  auto check = [&](bool value, const char* reason, std::string_view pattern) {
-    if (!value) {
-      std::fprintf(stderr, "gdscript pattern: %s; pattern=%.*s\n", reason,
-                   int(pattern.size()), pattern.data());
-      ok = false;
-    }
-  };
+
   auto owned = [&](const cursiv::ParseResult& result) {
     if (!result.value) return false;
     bool valid = true;
     std::unordered_set<const cursiv::AstNode*> seen;
-    auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         valid = false;
         return;
@@ -48,7 +43,9 @@ inline bool run(const auto& language) {
   auto verify = [&]<class Pattern>(std::string_view pattern, unsigned count,
                                    bool rest, bool binding = true) {
     const auto text = source(pattern);
-    const auto result = language.parser->parse(text, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*language.parser, text, pattern);
+    CHECK(owned(result));
     const a::MatchCase* branch = nullptr;
     for (const auto* node : result.nodes())
       if (const auto* matchCase = cursiv::ast_cast<a::MatchCase>(node))
@@ -56,27 +53,22 @@ inline bool run(const auto& language) {
     const auto* value = branch && branch->patterns.size() == 1
                             ? cursiv::ast_cast<Pattern>(branch->patterns[0])
                             : nullptr;
-    bool correct = result.accepted && !result.cst().recovered() &&
-                   result.diagnostics.empty() && value &&
-                   value->items.size() == count && value->openEnded == rest;
-    if (value && count && value->items.size() == count) {
-      const a::BindingPattern* entry = nullptr;
-      if constexpr (std::is_same_v<Pattern, a::ArrayPattern>)
-        entry = cursiv::ast_cast<a::BindingPattern>(value->items[0]);
-      else {
-        const auto* item = value->items[0];
-        const auto* key =
-            item ? cursiv::ast_cast<a::StringLit>(item->key) : nullptr;
-        correct &= key && key->text == "\"key\"";
-        entry =
-            item ? cursiv::ast_cast<a::BindingPattern>(item->value) : nullptr;
-        if (!binding) correct &= item && !item->value;
-      }
-      if (binding) correct &= entry && entry->name == "head";
+    REQUIRE(value != nullptr);
+    CHECK(value->openEnded == rest);
+    REQUIRE(value->items.size() == count);
+    if (count == 0) return;
+    const a::BindingPattern* entry = nullptr;
+    if constexpr (std::is_same_v<Pattern, a::ArrayPattern>)
+      entry = cursiv::ast_cast<a::BindingPattern>(value->items[0]);
+    else {
+      const auto* item = value->items[0];
+      REQUIRE(item != nullptr);
+      const auto* key = cursiv::ast_cast<a::StringLit>(item->key);
+      CHECK(key && key->text == "\"key\"");
+      entry = cursiv::ast_cast<a::BindingPattern>(item->value);
+      if (!binding) CHECK(!item->value);
     }
-    check(correct, "pattern entries, rest flag and binding/key values",
-          pattern);
-    check(owned(result), "complete unique AST/CST ownership", pattern);
+    if (binding) CHECK(entry && entry->name == "head");
   };
   verify.template operator()<a::ArrayPattern>("[]", 0, false);
   verify.template operator()<a::ArrayPattern>("[..]", 0, true);
@@ -96,7 +88,6 @@ inline bool run(const auto& language) {
   verify.template operator()<a::DictPattern>("{\"key\": var head, ..,}", 1,
                                              true);
   verify.template operator()<a::DictPattern>("{\"key\", ..}", 1, true, false);
-  unsigned negatives = 0;
   for (const std::string_view pattern :
        {"[var head ..]", "[_ ..]", "[var head . .]", "[a, b..]",
         "{\"key\": var head ..}", "{\"key\" ..}", "{\"key\": value ..}",
@@ -104,18 +95,9 @@ inline bool run(const auto& language) {
         "[,]", "{,}", "[.]", "{.}"}) {
     const auto text = source(pattern);
     const auto result = language.parser->parse(text, cursiv::kNoCancel);
-    check(!result.accepted || result.cst().recovered() ||
-              !result.diagnostics.empty(),
-          "comma required before final rest and rest cannot repeat or precede "
-          "an item",
-          pattern);
-    ++negatives;
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
-  std::printf(
-      "gdscript pattern: 16 positives, %u negatives, raw values and "
-      "ownership\n",
-      negatives);
-  return ok;
 }
 
 }  // namespace gdscript_pattern_rest

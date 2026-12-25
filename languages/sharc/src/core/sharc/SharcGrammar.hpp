@@ -459,23 +459,26 @@ struct Sharc : cursiv::GrammarSpec {
       ikw<"jump"> + JumpAddrInt + option(JumpModifier);
   static constexpr auto FlowControl8b =
       ikw<"call"> + JumpAddrInt + option(JumpModifier2);
-  static constexpr auto FlowControl9a = ikw<"jump"> + FlowControl10Frag +
-                                        option(JumpModifier) +
-                                        option(lit<","> + ref<ComputeBody>);
-  static constexpr auto FlowControl9b = ikw<"call"> + FlowControl10Frag +
-                                        option(JumpModifier2) +
-                                        option(lit<","> + ref<ComputeBody>);
-  static constexpr auto FlowControl11a =
-      ikw<"rts"> + option(JumpModifier3) + option(lit<","> + ref<ComputeBody>);
-  static constexpr auto FlowControl11b =
-      ikw<"rti"> + option(JumpModifier2) + option(lit<","> + ref<ComputeBody>);
+  // The jump, call and return forms that a compute may follow.
+  static constexpr auto FlowControl9aHead =
+      ikw<"jump"> + FlowControl10Frag + option(JumpModifier);
+  static constexpr auto FlowControl9bHead =
+      ikw<"call"> + FlowControl10Frag + option(JumpModifier2);
+  static constexpr auto FlowControl11aHead = ikw<"rts"> + option(JumpModifier3);
+  static constexpr auto FlowControl11bHead = ikw<"rti"> + option(JumpModifier2);
+  static constexpr auto ComputeTail = option(lit<","> + ref<ComputeBody>);
+  static constexpr auto FlowControl9a = FlowControl9aHead + ComputeTail;
+  static constexpr auto FlowControl9b = FlowControl9bHead + ComputeTail;
+  static constexpr auto FlowControl11a = FlowControl11aHead + ComputeTail;
+  static constexpr auto FlowControl11b = FlowControl11bHead + ComputeTail;
   static constexpr auto FlowControl8Exp = FlowControl8a | FlowControl8b;
   static constexpr auto FlowControl9and11Exp =
-      FlowControl9a | FlowControl9b | FlowControl11a | FlowControl11b;
+      FlowControl9aHead | FlowControl9bHead | FlowControl11aHead |
+      FlowControl11bHead;
   static constexpr auto FlowContorl8 = ikw<"if"> + Condition + FlowControl8Exp;
-  static constexpr auto FlowControl9and11 = ikw<"if"> + Condition +
-                                            FlowControl9and11Exp + lit<","> +
-                                            ikw<"else"> + ref<ComputeBody>;
+  static constexpr auto FlowControl9and11 =
+      ikw<"if"> + Condition + FlowControl9and11Exp +
+      option(lit<","> + option(ikw<"else">) + ref<ComputeBody>);
   static constexpr auto FlowControl10 =
       ikw<"if"> + Condition + ikw<"jump"> + FlowControl10Frag + lit<","> +
       ikw<"else"> + option(ref<ComputeBody> + lit<",">) + MovExp1_1;
@@ -625,10 +628,11 @@ struct Sharc : cursiv::GrammarSpec {
 
   static constexpr auto label =
       append<&ast::Statement::labels>(ref<ID>) + lit<":">;
+  static constexpr auto unlabelled =
+      assign<&ast::Statement::atom>(ref<StmtAtom>) + lit<";">;
+  // Only the last labels of a program may stand before no statement.
   struct Statement
-      : rule<(many(label) + assign<&ast::Statement::atom>(ref<StmtAtom>) +
-              lit<";">) |
-             some(label)> {};
+      : rule<unlabelled | (some(label) + (unlabelled | &eof))> {};
 
   struct Program
       : rule<create<ast::Program> +

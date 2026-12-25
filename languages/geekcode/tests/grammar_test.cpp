@@ -9,10 +9,10 @@
 #include <variant>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
 #include "geekcode/CoreServices.hpp"
@@ -95,10 +95,8 @@ void corpus() {
        {"example1.geek", "example2.geek", "example3.geek", "example4.geek"}) {
     const std::string src = load_example(name);
     CHECK(!src.empty());
-    const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
-    CHECK(r.accepted);
-    CHECK(!r.cst().recovered());
-    CHECK(static_cast<bool>(r) && r.diagnostics.empty());
+    const cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), src);
+
     ast::File* const f = r.valueAs<ast::File>();
     CHECK(f != nullptr && !f->tuples.empty());
   }
@@ -199,8 +197,8 @@ void corpus() {
 // NOTRIGID, and the two-letter UNIX variants, all nine of them.
 void extras() {
   const std::string srcExtras = load_test("extras.geek");
-  const cursiv::ParseResult r = build(srcExtras);
-  CHECK(static_cast<bool>(r) && r.diagnostics.empty() && !r.cst().recovered());
+  const cursiv::ParseResult r =
+      cursiv::test::expectCleanParse(engine(), srcExtras);
 
   ast::Tuple* const dress = tuple_at(r, 0);
   CHECK(dress != nullptr && dress->modifiers.size() == 1 &&
@@ -228,6 +226,7 @@ void extras() {
 }  // namespace
 
 int main() {
+  cursiv::test::countExpectations();
   native_regressions();
   accepted_texts();
   refused_texts();

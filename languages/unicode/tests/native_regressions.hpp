@@ -1,18 +1,18 @@
 #pragma once
 
-#include <cstdio>
 #include <initializer_list>
 #include <string_view>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "graphemes/ast.hpp"
 #include "graphemes/generated/Graphemes/Module.hpp"
 
 namespace native_regressions {
-inline bool run() {
+inline void run() {
   using namespace std::literals;
   auto parser = graphemes::generated::Graphemes::createParser();
-  bool ok = true;
+
   const auto check = [&](std::string_view text,
                          std::initializer_list<std::string_view> expected) {
     const auto parsed = parser->parse(text, cursiv::kNoCancel);
@@ -26,11 +26,7 @@ inline bool run() {
       for (const auto cluster : expected)
         same &= document->clusters[index++]->text == cluster;
     }
-    if (!same) {
-      std::fprintf(stderr,
-                   "Unicode regression: incorrect grapheme boundaries\n");
-      ok = false;
-    }
+    CHECK(same);
   };
   check("", {});
   check("\r\ń", {"\r\n", "́"});
@@ -43,6 +39,5 @@ inline bool run() {
   check("؀؀", {"؀؀"});
   check("🇦🇧🇨🇩🇪", {"🇦🇧", "🇨🇩", "🇪"});
   check("ᄀᅠᆨ", {"ᄀᅠᆨ"});
-  return ok;
 }
 }  // namespace native_regressions

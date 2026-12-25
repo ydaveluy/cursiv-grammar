@@ -1,48 +1,43 @@
-#include <cstdio>
 #include <string_view>
 #include <unordered_set>
 
 #include "NativeCases.hpp"
 #include "NativeView.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "upnp/CoreServices.hpp"
-int main() {
+
+namespace {
+
+void the_examples_parse() {
   const auto lang = cursiv::createLanguage<upnp::UpnpCoreServices,
                                            upnp::UpnpSharedCoreServices,
                                            upnp::install_core_module>();
-  bool ok = true;
-  auto check = [&](bool yes, const char* id, const char* what) {
-    if (!yes) {
-      std::fprintf(stderr, "upnp %s: %s\n", id, what);
-      ok = false;
-    }
-  };
+
   for (const auto& c : cases) {
     std::string_view text = c.source;
-    auto r = lang.language.parser->parse(text, cursiv::kNoCancel);
-    check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(), c.name,
-          "clean parse");
-    check(r.cst().text() == text, c.name, "exact source");
+    auto r = cursiv::test::expectCleanParse(*lang.language.parser, text);
+
+    CHECK(r.cst().text() == text);
     auto* d = cursiv::ast_cast<upnp::ast::SearchCrit>(r.value);
-    check(d, c.name, "SearchCrit root");
+    CHECK(d);
     if (!d) continue;
     if (c.expected)
-      check(audit::view(*d).toJsonString({.pretty = false}) == c.expected,
-            c.name, "native values/operators/tree");
+      CHECK(audit::view(*d) == cursiv::JsonValue::parse(c.expected));
     bool owned = true;
     std::unordered_set<const cursiv::AstNode*> seen;
-    auto walk = [&](auto&& self, const cursiv::AstNode& n) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode& n) {
       if (!seen.insert(&n).second) {
         owned = false;
         return;
       }
       if (auto* x = cursiv::ast_cast<upnp::ast::Comparison>(&n))
-        check(x->raw.size() >= 2 && text.find(x->raw) != text.npos, c.name,
-              "quoted source capture");
+        CHECK(x->raw.size() >= 2 && text.find(x->raw) != text.npos);
       lang.language.astReflection->visitProperties(
           n, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
             owned &= child.parent == &n &&
@@ -51,19 +46,23 @@ int main() {
           });
     };
     walk(walk, *d);
-    check(owned && seen.size() == r.nodes().size(), c.name,
-          "complete ownership");
+    CHECK(owned && seen.size() == r.nodes().size());
     auto v = cursiv::test::validationHelper(lang.language, std::string(text));
     const bool nul = std::string_view(c.name) == "escaped-zero";
-    check(nul ? v.diagnostics.size() == 1 : v.diagnostics.empty(), c.name,
-          "runtime count");
+    CHECK(nul ? v.diagnostics.size() == 1 : v.diagnostics.empty());
     if (nul && v.diagnostics.size() == 1) {
       const auto& x = v.diagnostics[0];
-      check(x.code && x.code->isString() &&
-                x.code->string() == "upnp.value-nul" &&
-                x.range.begin < x.range.end && x.range.end <= text.size(),
-            c.name, "NUL diagnostic");
+      CHECK(x.code && x.code->isString() &&
+            x.code->string() == "upnp.value-nul" &&
+            x.range.begin < x.range.end && x.range.end <= text.size());
     }
   }
-  return ok ? 0 : 1;
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("upnp_native_values_test");
 }

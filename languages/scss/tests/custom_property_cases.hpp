@@ -1,13 +1,13 @@
 #pragma once
 
 #include <algorithm>
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 #include <variant>
 #include <vector>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "scss/CoreServices.hpp"
@@ -48,14 +48,7 @@ inline std::string project(const a::RawCustomValue& value) {
   }
   return result;
 }
-inline bool run(const scss::ScssCoreServices& services) {
-  bool ok = true;
-  const auto check = [&](bool value, const char* name, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "scss raw-custom %s: %s\n", name, message);
-      ok = false;
-    }
-  };
+inline void run(const scss::ScssCoreServices& services) {
   struct Case {
     const char* name;
     const char* source;
@@ -146,14 +139,10 @@ inline bool run(const scss::ScssCoreServices& services) {
     const auto parsed = services.parser->parse(test.source, cursiv::kNoCancel);
     const bool clean = parsed.accepted && !parsed.cst().recovered() &&
                        parsed.diagnostics.empty() && parsed.value;
-    check(clean == test.parses, test.name, "native parser-only syntax verdict");
-    if (clean != test.parses)
-      for (const auto& d : parsed.diagnostics)
-        std::fprintf(stderr, "  kind=%u element=%u bytes=%u..%u\n",
-                     unsigned(d.kind), d.element, d.begin, d.end);
+    CHECK(clean == test.parses);
+
     if (!clean) continue;
-    check(parsed.cst().text() == test.source, test.name,
-          "complete source retained");
+    CHECK(parsed.cst().text() == test.source);
     std::vector<const a::VariableDeclaration*> customs;
     std::size_t interpolations = 0, customCount = 0;
     for (const auto* node : parsed.nodes()) {
@@ -164,8 +153,7 @@ inline bool run(const scss::ScssCoreServices& services) {
       }
       if (const auto* n = cursiv::ast_cast<a::Interpolation>(node)) {
         ++interpolations;
-        check(n->inner && n->inner->parent == n, test.name,
-              "typed interpolation owns its ordinary Sass expression");
+        CHECK(n->inner && n->inner->parent == n);
         const std::string_view name(test.name);
         if (name == "leading-space-interpolation" ||
             name == "leading-space-dash-variable" ||
@@ -175,11 +163,8 @@ inline bool run(const scss::ScssCoreServices& services) {
           const auto expected = name == "leading-space-interpolation"
                                     ? "x"
                                     : "pagination-padding-x";
-          check(variable && variable->name == expected &&
-                    !variable->isCustomProperty,
-                test.name,
-                "raw interpolation retains ordinary variable spelling, "
-                "including dashes");
+          CHECK(variable && variable->name == expected &&
+                !variable->isCustomProperty);
         }
         if (name == "interpolation-expression" ||
             name == "interpolation-comments") {
@@ -188,16 +173,12 @@ inline bool run(const scss::ScssCoreServices& services) {
               sum ? cursiv::ast_cast<a::NumberLit>(sum->left) : nullptr;
           const auto* right =
               sum ? cursiv::ast_cast<a::NumberLit>(sum->right) : nullptr;
-          check(sum && sum->op == a::Op::plus && left && right &&
-                    left->magnitude == 1 && right->magnitude == 2,
-                test.name,
-                "interpolation restores normal operators, whitespace and "
-                "comments");
+          CHECK(sum && sum->op == a::Op::plus && left && right &&
+                left->magnitude == 1 && right->magnitude == 2);
         }
       }
     }
-    check(customCount == (test.mode ? test.customCount : 0u), test.name,
-          "one native custom declaration or ordinary control");
+    CHECK(customCount == (test.mode ? test.customCount : 0u));
     std::ranges::sort(customs, [&](const auto* left, const auto* right) {
       return parsed.cst()[left->cstNodeId].begin <
              parsed.cst()[right->cstNodeId].begin;
@@ -207,42 +188,31 @@ inline bool run(const scss::ScssCoreServices& services) {
       if (!names.empty()) names += ",";
       names += custom->name;
     }
-    if (test.mode)
-      check(names == (std::string_view(test.name) == "interpolated-name"
+    if (test.mode) {
+      CHECK(names == (std::string_view(test.name) == "interpolated-name"
                           ? "#{$x}"
-                          : test.names),
-            test.name,
-            "all custom declaration names retain source order and spelling");
+                          : test.names));
+    }
     for (const auto* custom : customs) {
-      check(custom->value && custom->value->parent == custom, test.name,
-            "one immediate value owner");
+      CHECK(custom->value && custom->value->parent == custom);
       if (test.mode == 1) {
         const auto* raw = cursiv::ast_cast<a::RawCustomValue>(custom->value);
-        check(raw && project(*raw) == test.projection, test.name,
-              "raw source text, delimiters, whitespace and comments preserved "
-              "exactly");
-        check(interpolations == test.interpolations, test.name,
-              "only actual Sass interpolation is structured");
-        check(!custom->isDefault() && !custom->isGlobal() &&
-                  custom->prio == a::Prio::none,
-              test.name,
-              "raw !default/!global/!important are not Sass variable flags");
+        CHECK(raw && project(*raw) == test.projection);
+        CHECK(interpolations == test.interpolations);
+        CHECK(!custom->isDefault() && !custom->isGlobal() &&
+              custom->prio == a::Prio::none);
         // Literal $missing and arithmetic remain text, not evaluated AST nodes.
         if (std::string_view(test.name) == "raw-variable" ||
-            std::string_view(test.name) == "raw-operators")
-          for (const auto* node : parsed.nodes())
-            check(
-                !cursiv::ast_cast<a::VariableRef>(node) &&
-                    !cursiv::ast_cast<a::BinaryExpr>(node),
-                test.name,
-                "raw variable/operator text does not become a Sass expression");
+            std::string_view(test.name) == "raw-operators") {
+          for (const auto* node : parsed.nodes()) {
+            CHECK(!cursiv::ast_cast<a::VariableRef>(node) &&
+                  !cursiv::ast_cast<a::BinaryExpr>(node));
+          }
+        }
       } else {
         const auto* variable = cursiv::ast_cast<a::VariableRef>(custom->value);
-        check(variable && variable->name == test.varName &&
-                  !variable->isCustomProperty,
-              test.name,
-              "nested declaration context retains native Sass value under "
-              "controls");
+        CHECK(variable && variable->name == test.varName &&
+              !variable->isCustomProperty);
       }
     }
     if (std::string_view(test.name) == "ordinary-control") {
@@ -257,68 +227,57 @@ inline bool run(const scss::ScssCoreServices& services) {
           found |= property->property == "color" && variable &&
                    variable->name == "missing";
         }
-      check(found, test.name,
-            "ordinary declaration keeps its native Sass variable value");
+      CHECK(found);
     }
-    if (std::string_view(test.name) == "newlines")
-      check(
-          std::string_view(test.source).find('\r') != std::string_view::npos &&
-              std::string_view(test.projection).find("\r\n") !=
-                  std::string_view::npos,
-          test.name, "real CR/CRLF bytes reach parser and raw value");
+    if (std::string_view(test.name) == "newlines") {
+      CHECK(std::string_view(test.source).find('\r') !=
+                std::string_view::npos &&
+            std::string_view(test.projection).find("\r\n") !=
+                std::string_view::npos);
+    }
     std::unordered_set<const cursiv::AstNode*> seen;
     std::vector<const cursiv::AstNode*> work = {parsed.value};
     while (!work.empty()) {
       const auto* node = work.back();
       work.pop_back();
       if (!seen.insert(node).second) {
-        check(false, test.name, "unique AST ownership");
+        CHECK(!"unique AST ownership");
         continue;
       }
       services.astReflection->visitProperties(*node, [&](auto, auto,
                                                          const auto& child) {
-        check(child.parent == node && node->cstNodeId < parsed.cst().size() &&
-                  child.cstNodeId < parsed.cst().size() &&
-                  parsed.cst().contains(node->cstNodeId, child.cstNodeId),
-              test.name, "every parent and CST containment");
+        CHECK(child.parent == node && node->cstNodeId < parsed.cst().size() &&
+              child.cstNodeId < parsed.cst().size() &&
+              parsed.cst().contains(node->cstNodeId, child.cstNodeId));
         work.push_back(&child);
       });
     }
-    check(seen.size() == parsed.nodes().size() && !parsed.value->parent,
-          test.name, "all allocated nodes reachable once");
+    CHECK(seen.size() == parsed.nodes().size() && !parsed.value->parent);
   }
   for (std::string_view text : {"", "a", "'", "'a", "a'", "'a\""}) {
     const auto r = scss::unquote(text);
-    check(!r && !r.error.message.empty(), "unquote-contract",
-          "malformed fragment returns an error");
+    CHECK(!r && !r.error.empty());
   }
   for (std::string_view text :
        {"", "/*", "/*x*/", "'", "'a", "'a'junk", "'a'/*"}) {
     const auto r = scss::quoted_url(text);
-    check(
-        !r && !r.error.message.empty(), "quoted-url-contract",
-        "truncated fragment returns an error without indexing outside source");
+    CHECK(!r && !r.error.empty());
   }
   for (std::string_view text : {"", "&", "a"}) {
     const auto r = scss::drop_parent(text);
-    check(!r && !r.error.message.empty(), "parent-suffix-contract",
-          "invalid fragment returns an error");
+    CHECK(!r && !r.error.empty());
   }
   {
     const auto string = scss::unquote("'a\\n'");
     const auto url = scss::quoted_url(" /* lead */ 'café.svg' /* tail */ ");
     const auto parent = scss::drop_parent("&-x");
-    check(string && *string.value == "a\\n" && url &&
-              *url.value == "café.svg" && parent && *parent.value == "-x",
-          "converter-values", "valid existing raw values remain unchanged");
+    CHECK(string && *string.value == "a\\n" && url &&
+          *url.value == "café.svg" && parent && *parent.value == "-x");
   }
   for (const auto* source : {"a{v:url(/*x*/'a);}", "a{v:'a;}", "a{&"}) {
     const auto parsed = services.parser->parse(source, cursiv::kNoCancel);
-    check(!parsed.accepted || parsed.cst().recovered() ||
-              !parsed.diagnostics.empty(),
-          "recovery-totality",
-          "malformed neighbors return diagnostics without a thrown converter");
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
   }
-  return ok;
 }
 }  // namespace scss_custom_cases

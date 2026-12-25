@@ -4,8 +4,7 @@
 cursiv_generate_language(ID mumath
     GRAMMAR    mumath/MumathGrammar.hpp
     NAMESPACE  mumath::Mumath
-    EXTENSIONS .mu
-    OUT        mumath/generated)
+    EXTENSIONS .mu)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

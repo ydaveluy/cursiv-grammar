@@ -1,0 +1,141 @@
+DGS004
+office_network 0 0
+# The growth of a small office network, one step per change.
+cg title:"Office network" author:"example" directed:false ui.quality ui.antialias
+
+st 1
+# Core equipment
+an router  label:"Edge router"  kind:router  xy:0,0 ports:8 ui.style:"fill-color: #c00;" 
+an switch1 label:"Switch, floor 1" kind:switch xy:-2.5,-1.0 ports:24
+an switch2 label:"Switch, floor 2" kind:switch xy:2.5,-1.0 ports:24
+ae up1 router switch1 weight:1.0 speed:1000 media:copper
+ae up2 router switch2 weight:1.0 speed:1000 media:copper
+
+st 2
+an nas    label:"File server" kind:server xy:-4,-2 disks:{2000,2000,4000,4000} raid:true
+an mail   label:"Mail relay"  kind:server xy:-3,-3 services:{"smtp","imap"}
+an backup label:"Backup box"  kind:server xy:-1,-3 schedule:[daily="02:00",weekly="sun 03:30",keep=14]
+ae s1 switch1 nas    speed:1000
+ae s2 switch1 mail   speed:100
+ae s3 switch1 backup speed:100
+ae sync nas > backup weight:0.5 protocol:"rsync" nightly:true
+
+st 3
+# Workstations of the first floor
+an pc01 kind:desktop owner:"desk 1" xy:-5,-4 ram:16 ssd:512 online:true
+an pc02 kind:desktop owner:"desk 2" xy:-4,-4 ram:16 ssd:512 online:true
+an pc03 kind:desktop owner:"desk 3" xy:-3,-4 ram:8  ssd:256 online:false
+an pc04 kind:laptop  owner:"desk 4" xy:-2,-4 ram:32 ssd:1024 online:true
+an prn1 kind:printer label:'Printer "big one"' xy:-1,-4 colour:true ppm:35
+ae d01 switch1 pc01
+ae d02 switch1 pc02
+ae d03 switch1 pc03
+ae d04 switch1 pc04
+ae d05 switch1 prn1
+
+st 4
+# Second floor
+an pc11 kind:desktop owner:"desk 11" xy:1,-4 ram:16 ssd:512
+an pc12 kind:desktop owner:"desk 12" xy:2,-4 ram:16 ssd:512
+an pc13 kind:laptop  owner:"desk 13" xy:3,-4 ram:24 ssd:512
+an ap1  kind:access_point label:"Wireless, meeting room" xy:4,-3 channel:36 band:5.0e9 ssid:"office" hidden:false
+ae d11 switch2 pc11
+ae d12 switch2 pc12
+ae d13 switch2 pc13
+ae d14 switch2 ap1 speed:1000 poe:true
+an phone1 kind:phone xy:5,-4 signal:-52
+an phone2 kind:phone xy:6,-4 signal:-67
+an tablet kind:tablet xy:5,-5 signal:-71
+ae w1 phone1 ap1 media:wireless speed:433.3
+ae w2 phone2 ap1 media:wireless speed:200
+ae w3 tablet ap1 media:wireless speed:86.7
+
+st 5
+cn pc03 online:true ssd:512
+cn switch1 load:0.42 +monitored +alarm:{80,95}
+ce up1 load:0.37 ui.class:"busy, core"
+ce s1 load:0.81 errors:3
+cn nas used:[home=812.5,projects=1430.0,scratch=12.25] temperature:41.5
+
+st 6
+# The printer moves upstairs
+de d05
+ae d15 switch2 prn1 speed:100
+cn prn1 xy:4,-4 label:'Printer (floor 2)'
+cn pc13 owner:"desk 9"
+ce s1 -errors load:0.20
+
+st 7
+# A second uplink and a link between the floors
+ae trunk switch1 switch2 speed:10000 media:fiber colour:#1f77b4
+ae spare router > switch2 weight:2.0 enabled:false colour:#999999cc
+cg redundancy:true "last change":"cabling of the trunk"
+
+st 8
+# Old equipment leaves
+de w2
+dn phone2
+de d03
+dn pc03
+cn switch1 -alarm load:1.5e-1 free_ports:0x1.8p3
+cn router uptime:8640000 firmware:"7.14.2" addresses:{"10.0.0.1","10.0.1.1"} dhcp:[from=100,to=199,lease=86400]
+
+st 9
+an guest kind:vlan id:30 isolated:TRUE members:{"ap1","phone1","tablet"}
+ae g1 guest ap1 logical:true
+cg comment:"guest network opened" nodes_checked:19 ratio:.75
+
+st 10
+# End of the recording
+ce trunk load:0.05
+ce up2 load:0.11
+cn backup last_run:"ok" size_gb:2243.7 duration_min:97
+
+# ---------------------------------------------------------------------------
+# Second week: a branch office is connected through a tunnel.
+# ---------------------------------------------------------------------------
+st 11
+an gw2     label:"Branch gateway" kind:router  xy:10,0  ports:5  site:"branch"
+an switch3 label:"Branch switch"  kind:switch  xy:10,-1 ports:16 site:"branch"
+ae tunnel router > gw2 media:vpn speed:100 encrypted:true cipher:"chacha20" ui.style:"stroke-mode: dashes;"
+ae up3 gw2 switch3 speed:1000 media:copper
+
+st 12
+an pc21 kind:desktop owner:"desk 21" xy:9,-3  ram:16 ssd:512 site:"branch"
+an pc22 kind:desktop owner:"desk 22" xy:10,-3 ram:16 ssd:512 site:"branch"
+an pc23 kind:laptop  owner:"desk 23" xy:11,-3 ram:32 ssd:1024 site:"branch"
+an cam1 kind:camera  owner:"entrance" xy:12,-2 fps:15 resolution:{1920,1080} recording:true
+ae d21 switch3 pc21
+ae d22 switch3 pc22
+ae d23 switch3 pc23
+ae c1  switch3 cam1 poe:true speed:100
+ae rec cam1 > backup retention_days:14 bitrate:4.0
+
+st 13
+ce tunnel load:0.64 latency_ms:23.5 jitter_ms:2.1 drops:0
+cn gw2 load:0.22 firmware:"7.14.2" addresses:{"10.1.0.1"} dhcp:[from=100,to=149,lease=43200]
+cn pc21 online:true
+cn pc22 online:true
+cn pc23 online:false last_seen:"yesterday"
+
+st 14
+# The night backup now pulls the branch data as well.
+cn backup schedule:[daily="01:00",weekly="sun 03:30",keep=30] sites:{"office","branch"}
+ce sync weight:0.9 bytes:128849018880 duration_min:142
+
+st 15
+ce tunnel load:0.93 latency_ms:118.0 drops:412 ui.class:"saturated" +alarm
+cn router alarm:"tunnel saturated" since:15
+
+st 16
+ce tunnel load:0.31 latency_ms:24.0 drops:0 -alarm ui.class:"normal"
+cn router -alarm -since
+
+st 17
+# The meeting room gets a second access point.
+an ap2 kind:access_point label:"Wireless, hall" xy:6,-1 channel:44 band:5.0e9 ssid:"office"
+ae d16 switch2 ap2 speed:1000 poe:true
+ae mesh ap1 ap2 media:wireless speed:600 signal:-58.5
+de w1
+ae w4 phone1 ap2 media:wireless speed:520.0
+cg nodes_checked:26 "last change":"second access point"

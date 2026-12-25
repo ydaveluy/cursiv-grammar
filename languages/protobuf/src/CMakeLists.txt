@@ -4,8 +4,7 @@
 cursiv_generate_language(ID protobuf
     GRAMMAR    protobuf/ProtobufGrammar.hpp
     NAMESPACE  protobuf::Protobuf
-    EXTENSIONS .proto
-    OUT        protobuf/generated)
+    EXTENSIONS .proto)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

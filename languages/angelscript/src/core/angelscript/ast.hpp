@@ -21,12 +21,14 @@ struct GenericArgs : cursiv::Extends<cursiv::AstNode> {
   vector<TypeRef*> args;
 };
 
-// One `name<generics>::` segment of a qualified name; every segment may
-// carry generics here, not only the one immediately before a datatype.
-struct ScopeSegment : cursiv::Extends<cursiv::AstNode> {
+struct GenericName : cursiv::Extends<cursiv::AstNode> {
   string_view name;
   vector<GenericArgs*> generics;
 };
+
+// One `name<generics>::` segment of a qualified name; every segment may
+// carry generics here, not only the one immediately before a datatype.
+struct ScopeSegment : cursiv::Extends<GenericName> {};
 
 struct TypeSuffix : cursiv::Extends<cursiv::AstNode> {};
 
@@ -36,12 +38,11 @@ struct HandleSuffix : cursiv::Extends<TypeSuffix> {
   boolean isConst;
 };
 
-struct TypeRef : cursiv::Extends<cursiv::AstNode> {
+// The name is an identifier, a primitive type, `?` or `auto`.
+struct TypeRef : cursiv::Extends<GenericName> {
   boolean isConst;
   boolean rooted;  // a leading `::`
   vector<ScopeSegment*> scope;
-  string_view name;  // datatype: an identifier, a primitive, `?` or `auto`
-  vector<GenericArgs*> generics;
   vector<TypeSuffix*> suffixes;
 };
 
@@ -276,6 +277,10 @@ struct ImportDecl : cursiv::Extends<Item> {
   ParamList* params;
   vector<string_view> attr;  // every function attribute, in source order
   string_view source;        // the `from STRING` target
+};
+
+struct IncludeDecl : cursiv::Extends<Item> {
+  string_view path;  // the quoted file name
 };
 
 struct EnumValue : cursiv::Extends<cursiv::AstNode> {

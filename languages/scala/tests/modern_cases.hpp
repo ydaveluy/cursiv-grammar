@@ -1,9 +1,9 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "scala/ast.hpp"
 
@@ -18,7 +18,7 @@ std::vector<const T*> nodes(const Result& result) {
 }
 // Each case is read as a document, through the language's translator.
 template <class Services>
-bool modern_cases(const Services& language) {
+void modern_cases(const Services& language) {
   struct Case {
     std::string_view name;
     std::string_view source;
@@ -96,34 +96,46 @@ bool modern_cases(const Services& language) {
       {"varargs", R"AUDIT(object X { def f(xs:Int*) = xs; val z = f(xs: _*) }
 )AUDIT"},
   };
-  bool all = true;
   for (const auto& test : cases) {
     const auto result = cursiv::parseDocumentText(
         language, "file:///X.scala", test.source, cursiv::kNoCancel);
     using namespace ast;
     const auto* unit = cursiv::ast_cast<CompilationUnit>(result.value);
-    bool ok = result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty() && unit;
-    if (test.name == "empty-unit")
-      ok &= unit && unit->items.empty() && unit->packageClauses.empty();
-    else if (test.name == "package-only")
-      ok &= unit && unit->items.empty() && unit->packageClauses.size() == 1;
-    else if (test.name == "empty-package") {
+    CHECK(result.accepted);
+    CHECK(!result.cst().recovered());
+    CHECK(result.diagnostics.empty());
+    CHECK(unit);
+    if (test.name == "empty-unit") {
+      if (!unit) continue;
+      CHECK(unit->items.empty());
+      CHECK(unit->packageClauses.empty());
+    } else if (test.name == "package-only") {
+      if (!unit) continue;
+      CHECK(unit->items.empty());
+      CHECK(unit->packageClauses.size() == 1);
+    } else if (test.name == "empty-package") {
       const auto values = nodes<Packaging>(result);
-      ok &= values.size() == 1 && values[0]->items.empty();
+      CHECK(values.size() == 1);
+      if (values.size() != 1) continue;
+      CHECK(values[0]->items.empty());
     } else if (test.name == "empty-refinement") {
       const auto values = nodes<RefinedType>(result);
-      ok &= values.size() == 1 && values[0]->base && values[0]->members.empty();
+      CHECK(values.size() == 1);
+      if (values.size() != 1) continue;
+      CHECK(values[0]->base);
+      CHECK(values[0]->members.empty());
     } else if (test.name == "unicode-identifiers") {
       const auto objects = nodes<ObjectDef>(result);
-      ok &= objects.size() == 1 && objects[0]->name == "中文";
+      CHECK(objects.size() == 1);
+      if (objects.size() != 1) continue;
+      CHECK(objects[0]->name == "中文");
       for (auto name : {"变量", "Ⅳ", "á"}) {
         bool found = false;
         for (const auto* value : nodes<StableId>(result))
           found |= value->root == name;
         for (const auto* value : nodes<VarPattern>(result))
           found |= value->name == name;
-        ok &= found;
+        CHECK(found);
       }
     } else if (test.name == "unicode-operators" ||
                test.name == "slash-operator") {
@@ -133,70 +145,83 @@ bool modern_cases(const Services& language) {
         function |= value->name == op;
       for (const auto* value : nodes<InfixExpr>(result))
         infix |= value->op == op;
-      ok &= function && infix;
+      CHECK(function);
+      CHECK(infix);
     } else if (test.name == "operators-comment") {
       const auto values = nodes<InfixExpr>(result);
-      ok &= values.size() == 2;
-      for (const auto* value : values) ok &= value->op == "+";
+      CHECK(values.size() == 2);
+      for (const auto* value : values) CHECK(value->op == "+");
     } else if (test.name == "unicode-string") {
       const auto chars = nodes<CharLit>(result);
       const auto strings = nodes<StringLit>(result);
-      ok &= chars.size() == 1 && chars[0]->text == "'é'" &&
-            strings.size() == 1 && strings[0]->text == "\"été 中文\"" &&
-            !strings[0]->multiline;
+      CHECK(chars.size() == 1);
+      CHECK(strings.size() == 1);
+      if (chars.size() != 1 || strings.size() != 1) continue;
+      CHECK(chars[0]->text == "'é'");
+      CHECK(strings[0]->text == "\"été 中文\"");
+      CHECK(!strings[0]->multiline);
     } else if (test.name == "uppercase-hex") {
       const auto values = nodes<IntLit>(result);
-      ok &= values.size() == 1 && values[0]->text == "0Xff" &&
-            nodes<PostfixExpr>(result).empty();
+      CHECK(nodes<PostfixExpr>(result).empty());
+      CHECK(values.size() == 1);
+      if (values.size() != 1) continue;
+      CHECK(values[0]->text == "0Xff");
     } else if (test.name == "multiline-quotes") {
       const auto values = nodes<StringLit>(result);
-      ok &= values.size() == 1 && values[0]->multiline &&
-            values[0]->text.ends_with("\"\"\"\"");
+      CHECK(values.size() == 1);
+      if (values.size() != 1) continue;
+      CHECK(values[0]->multiline);
+      CHECK(values[0]->text.ends_with("\"\"\"\""));
     } else if (test.name == "multiple-u" || test.name == "octal-escape" ||
                test.name == "string-escape") {
-      ok &= nodes<CharLit>(result).size() == 1 &&
-            nodes<StringLit>(result).size() == 1;
+      CHECK(nodes<CharLit>(result).size() == 1);
+      CHECK(nodes<StringLit>(result).size() == 1);
     } else if (test.name == "interpolation" ||
                test.name == "custom-interpolation" ||
                test.name == "interpolation-multiline" ||
                test.name == "interpolation-multiple" ||
                test.name == "interpolation-block") {
       const auto values = nodes<InterpolatedString>(result);
-      ok &= values.size() == 1;
-      if (values.size() == 1) {
-        ok &= values[0]->prefix ==
-              (test.name == "custom-interpolation" ? "raw" : "s");
-        ok &= values[0]->multiline == (test.name == "interpolation-multiline");
-        std::size_t holes = 0;
-        bool first = false, second = false, thisRef = false, block = false;
-        for (const auto* part : values[0]->parts)
-          if (part->expression) {
-            ++holes;
-            block |= cursiv::ast_cast<Block>(part->expression) != nullptr;
-            if (const auto* path = cursiv::ast_cast<PathExpr>(part->expression))
-              if (path->path) {
-                first |= path->path->root == "a";
-                second |= path->path->root == "b";
-                thisRef |= path->path->hasThis;
-              }
-          }
-        ok &= holes == (test.name == "interpolation-multiple" ? 3u
-                        : test.name == "custom-interpolation" ||
-                                test.name == "interpolation-block"
-                            ? 1u
-                            : 2u);
-        if (test.name == "interpolation-multiple")
-          ok &= first && second && thisRef;
-        if (test.name == "interpolation-block") ok &= block;
+      CHECK(values.size() == 1);
+      if (values.size() != 1) continue;
+      CHECK(values[0]->prefix ==
+            (test.name == "custom-interpolation" ? "raw" : "s"));
+      CHECK(values[0]->multiline == (test.name == "interpolation-multiline"));
+      std::size_t holes = 0;
+      bool first = false, second = false, thisRef = false, block = false;
+      for (const auto* part : values[0]->parts) {
+        if (part->expression) {
+          ++holes;
+          block |= cursiv::ast_cast<Block>(part->expression) != nullptr;
+          if (const auto* path = cursiv::ast_cast<PathExpr>(part->expression))
+            if (path->path) {
+              first |= path->path->root == "a";
+              second |= path->path->root == "b";
+              thisRef |= path->path->hasThis;
+            }
+        }
       }
+      CHECK(holes == (test.name == "interpolation-multiple" ? 3u
+                      : test.name == "custom-interpolation" ||
+                              test.name == "interpolation-block"
+                          ? 1u
+                          : 2u));
+      if (test.name == "interpolation-multiple") {
+        CHECK(first);
+        CHECK(second);
+        CHECK(thisRef);
+      }
+      if (test.name == "interpolation-block") CHECK(block);
     } else if (test.name == "empty-lambda") {
       const auto values = nodes<Lambda>(result);
-      ok &= values.size() == 2;
-      for (const auto* value : values)
-        ok &= value->params.empty() && value->body;
+      CHECK(values.size() == 2);
+      for (const auto* value : values) {
+        CHECK(value->params.empty());
+        CHECK(value->body);
+      }
     } else if (test.name == "interpolation-trivia") {
       const auto values = nodes<InterpolatedString>(result);
-      ok &= values.size() == 2;
+      CHECK(values.size() == 2);
       bool leading = false, trailing = false, suffix = false;
       for (const auto* value : values)
         for (const auto* part : value->parts) {
@@ -204,34 +229,34 @@ bool modern_cases(const Services& language) {
           trailing |= part->text == " tail ";
           suffix |= part->text == " suffix ";
         }
-      ok &= leading && trailing && suffix;
+      CHECK(leading);
+      CHECK(trailing);
+      CHECK(suffix);
     } else if (test.name == "multiline-trailing-commas") {
       const auto values = nodes<DefDef>(result);
-      ok &= values.size() == 1 && values[0]->typeParams.size() == 1 &&
-            values[0]->paramClauses.size() == 1 &&
-            values[0]->paramClauses[0]->params.size() == 1;
+      CHECK(values.size() == 1);
+      if (values.size() != 1) continue;
+      CHECK(values[0]->typeParams.size() == 1);
+      CHECK(values[0]->paramClauses.size() == 1);
+      if (values[0]->paramClauses.size() != 1) continue;
+      CHECK(values[0]->paramClauses[0]->params.size() == 1);
     } else if (test.name == "unicode-arrows") {
       bool byName = false;
       for (const auto* p : nodes<ParamType>(result)) byName |= p->byName;
-      ok &= nodes<Lambda>(result).size() == 1 &&
-            nodes<Generator>(result).size() == 1 &&
-            nodes<FunctionType>(result).size() == 1 && byName;
+      CHECK(nodes<Lambda>(result).size() == 1);
+      CHECK(nodes<Generator>(result).size() == 1);
+      CHECK(nodes<FunctionType>(result).size() == 1);
+      CHECK(byName);
     } else if (test.name == "interpolation-pattern") {
       const auto values = nodes<InterpolatedPattern>(result);
-      ok &= values.size() == 1 && values[0]->prefix == "s";
-      if (values.size() == 1) {
-        std::size_t holes = 0;
-        for (const auto* part : values[0]->parts)
-          holes += part->pattern != nullptr;
-        ok &= holes == 2;
-      }
-    }
-    if (!ok) {
-      std::fprintf(stderr, "scala audit: %.*s failed\n",
-                   static_cast<int>(test.name.size()), test.name.data());
-      all = false;
+      CHECK(values.size() == 1);
+      if (values.size() != 1) continue;
+      CHECK(values[0]->prefix == "s");
+      std::size_t holes = 0;
+      for (const auto* part : values[0]->parts)
+        holes += part->pattern != nullptr;
+      CHECK(holes == 2);
     }
   }
-  return all;
 }
 }  // namespace scala_audit

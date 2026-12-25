@@ -17,6 +17,7 @@ class ElixirValidator final : public cursiv::DefaultCoreService {
   void checkRange(const ast::BinaryExpr&, cursiv::ValidationAcceptor&) const;
   void checkCall(const ast::CallExpr&, cursiv::ValidationAcceptor&) const;
   void checkList(const ast::ListExpr&, cursiv::ValidationAcceptor&) const;
+  void checkTuple(const ast::TupleExpr&, cursiv::ValidationAcceptor&) const;
   void checkMap(const ast::MapExpr&, cursiv::ValidationAcceptor&) const;
 };
 

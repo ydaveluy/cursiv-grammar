@@ -4,12 +4,14 @@
 #include <utility>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "lcc/CoreServices.hpp"
 namespace audit_regressions {
-inline bool run(const lcc::LccCoreServices& services) {
+inline void run(const lcc::LccCoreServices& services) {
   struct Case {
     const char* source;
     const char* letters;
@@ -71,12 +73,13 @@ inline bool run(const lcc::LccCoreServices& services) {
   };
   for (const auto& test : cases) {
     const std::string source(test.source);
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, source);
     const auto* doc = result.valueAs<lcc::ast::CallNumber>();
-    if (!result.accepted || result.cst().recovered() || !doc ||
-        !result.diagnostics.empty() ||
-        doc->cutters.size() != test.cutters.size())
-      return false;
+
+    REQUIRE(doc);
+
+    REQUIRE(doc->cutters.size() == test.cutters.size());
     std::string letters(doc->topic);
     if (doc->subtopic) letters += *doc->subtopic;
     std::string number;
@@ -84,19 +87,18 @@ inline bool run(const lcc::LccCoreServices& services) {
       if (!number.empty()) number += '.';
       number += p;
     }
-    if (letters != test.letters || number != test.number ||
-        (test.edition ? !doc->date || *doc->date != test.edition
-                      : doc->date.has_value()) ||
-        (test.item ? !doc->item || *doc->item != test.item
-                   : doc->item.has_value()))
-      return false;
-    for (std::size_t i = 0; i < test.cutters.size(); ++i)
-      if (doc->cutters[i]->parent != doc ||
-          doc->cutters[i]->letter != test.cutters[i].first ||
-          doc->cutters[i]->digits != test.cutters[i].second)
-        return false;
-    if (!cursiv::test::validationHelper(services, source).diagnostics.empty())
-      return false;
+    CHECK(letters == test.letters);
+    CHECK(number == test.number);
+    REQUIRE(!(test.edition ? !doc->date || *doc->date != test.edition
+                           : doc->date.has_value()));
+    REQUIRE(!(test.item ? !doc->item || *doc->item != test.item
+                        : doc->item.has_value()));
+    for (std::size_t i = 0; i < test.cutters.size(); ++i) {
+      CHECK(doc->cutters[i]->parent == doc);
+      CHECK(doc->cutters[i]->letter == test.cutters[i].first);
+      CHECK(doc->cutters[i]->digits == test.cutters[i].second);
+    }
+    CHECK(cursiv::test::validationHelper(services, source).diagnostics.empty());
   }
   for (auto test :
        std::array{std::pair{"ABCD123 .A1 2000", "lcc.class-letters"},
@@ -104,14 +106,13 @@ inline bool run(const lcc::LccCoreServices& services) {
                   std::pair{"QA76.73.4 .A1 2020", "lcc.class-number"},
                   std::pair{"QA123 .ABCD1 2000", "lcc.cutter-letters"}}) {
     const std::string source(test.first);
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered()) return false;
+    cursiv::test::expectCleanParse(*services.parser, source);
+
     bool found = false;
     for (const auto& d :
          cursiv::test::validationHelper(services, source).diagnostics)
       found |= d.code && d.code->isString() && d.code->string() == test.second;
-    if (!found) return false;
+    CHECK(found);
   }
-  return true;
 }
 }  // namespace audit_regressions

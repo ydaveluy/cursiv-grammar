@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstMetaData.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -55,10 +56,8 @@ bool only(const std::vector<T>& list, std::type_identity_t<T> value) {
 }
 
 cursiv::ParseResult build(std::string_view text) {
-  cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
-  CHECK(r.accepted);
-  CHECK(!r.cst().recovered());
-  CHECK(r.diagnostics.empty());
+  cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), text);
+
   return r;
 }
 
@@ -301,8 +300,7 @@ void repeated_parameters() {
       "(FAILOVER_MODE = (TYPE = NONE)(TYPE = SESSION))))");
   ast::Entry* const e = entry_at(r, 0);
   ast::Description* const d = e != nullptr ? e->description : nullptr;
-  CHECK(d != nullptr);
-  if (d == nullptr) return;
+  REQUIRE(d != nullptr);
   CHECK(d->sdus.size() == 2 && d->sdus[0] == 1 && d->sdus[1] == 2);
   ast::TcpProtocol* const tcp =
       d->addresses.size() == 1 ? as<ast::TcpProtocol>(d->addresses[0]->protocol)
@@ -310,8 +308,7 @@ void repeated_parameters() {
   CHECK(tcp != nullptr && tcp->hosts.size() == 2 && tcp->hosts[0] == "h1" &&
         tcp->hosts[1] == "h2");
   ast::ConnectData* const cd = d->connectData;
-  CHECK(cd != nullptr && cd->failoverModes.size() == 2);
-  if (cd == nullptr || cd->failoverModes.size() != 2) return;
+  REQUIRE(cd != nullptr && cd->failoverModes.size() == 2);
   CHECK(only(cd->failoverModes[0]->types, ast::FailoverType::select_));
   const auto& types = cd->failoverModes[1]->types;
   CHECK(types.size() == 2 && types[0] == ast::FailoverType::none &&
@@ -337,8 +334,7 @@ void corpus() {
   const cursiv::ParseResult r = build(src);
 
   ast::Document* const doc = r.valueAs<ast::Document>();
-  CHECK(doc != nullptr && doc->items.size() == 4);
-  if (doc == nullptr || doc->items.size() != 4) return;
+  REQUIRE(doc != nullptr && doc->items.size() == 4);
 
   // LSNR_FRED: a service-shaped DESCRIPTION with no CONNECT_DATA -- a
   // listener entry, single alias, single address.
@@ -420,6 +416,12 @@ void corpus() {
   CHECK(desc != nullptr && list != nullptr && desc->parent == list);
   CHECK(list != nullptr && svc != nullptr && list->parent == svc);
   CHECK(doc->parent == nullptr);
+}
+
+void company_example() {
+  const std::string src = load(CURSIV_EXAMPLE_DIR, "company.ora");
+  CHECK(!src.empty());
+  cursiv::test::expectCleanParse(engine(), src, "company.ora");
 }
 
 void native_descriptor_values() {
@@ -517,8 +519,8 @@ void native_descriptor_values() {
       std::string("a=(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=db))") +
       "(TRANSPORT_CONNECT_TIMEOUT=" + std::string(400, '9') + "ms))";
   const auto overflow = engine().parse(overflowSource, cursiv::kNoCancel);
-  CHECK(overflow.accepted && !overflow.cst().recovered() &&
-        !overflow.diagnostics.empty());
+  CHECK(overflow.accepted);
+  CHECK(!overflow.cst().recovered());
   CHECK(overflow.diagnostics.size() == 1 &&
         overflow.diagnostics[0].kind ==
             cursiv::DiagnosticKind::ConversionError &&
@@ -551,11 +553,20 @@ void repeated_boolean_parameters() {
   const auto* data = description ? description->connectData : nullptr;
   CHECK(data && data->hsValues.size() == 2 && data->hs() &&
         data->urValues.size() == 2 && data->ur());
+
+  const auto gateway = build(
+      "a=(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=db))"
+      "(CONNECT_DATA=(SID=dg4odbc))(HS=OK))");
+  const auto* service = entry_at(gateway, 0);
+  CHECK(service && service->description && service->description->hs() &&
+        service->description->connectData &&
+        service->description->connectData->hsValues.empty());
 }
 
 }  // namespace
 
 int main() {
+  cursiv::test::countExpectations();
   native_descriptor_values();
   accepted_shapes();
   keyword_case_insensitive();
@@ -567,5 +578,6 @@ int main() {
   repeated_boolean_parameters();
   ifile_directive();
   corpus();
+  company_example();
   return cursiv::test::report("tnsnames_grammar_test");
 }

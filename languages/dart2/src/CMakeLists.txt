@@ -4,8 +4,7 @@
 cursiv_generate_language(ID dart2
     GRAMMAR    dart2/Dart2Grammar.hpp
     NAMESPACE  dart2::Dart2
-    EXTENSIONS .dart
-    OUT        dart2/generated)
+    EXTENSIONS .dart)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

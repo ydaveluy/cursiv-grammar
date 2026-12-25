@@ -3,8 +3,6 @@
 // values are read back out of the tree -- a converter that silently yields
 // the wrong value passes every structural check alone.
 
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -12,6 +10,7 @@
 #include <vector>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -22,13 +21,6 @@ namespace {
 
 namespace ast = logo::ast;
 
-std::string read_file(const std::string& path) {
-  std::ifstream file(path, std::ios::binary);
-  if (!file) return {};
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
-}
-
 template <class T>
 const T* as(const cursiv::AstNode* n) {
   return (n != nullptr && n->type == &cursiv::kAstTypeTag<T>)
@@ -36,9 +28,7 @@ const T* as(const cursiv::AstNode* n) {
              : nullptr;
 }
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language = cursiv::createLanguage<logo::LogoCoreServices,
                                                logo::LogoSharedCoreServices,
                                                logo::install_core_module>();
@@ -55,6 +45,7 @@ int main() {
       {"expression.logo", false},
       {"flower.logo", false},
       {"fractal.logo", false},
+      {"garden.logo", false},
       {"make.logo", false},
       {"octagon.logo", false},
       {"procedure1.logo", false},
@@ -77,14 +68,15 @@ int main() {
   std::vector<std::string> texts;
   texts.reserve(corpus.size());
   for (const auto& [name, wants_diagnostic] : corpus) {
-    texts.push_back(read_file(dir + "/" + name));
+    texts.push_back(cursiv::test::readFile(dir + "/" + name));
     const std::string& text = texts.back();
     CHECK(!text.empty());
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    CHECK(result.diagnostics.empty() != wants_diagnostic);
-    if (!wants_diagnostic) {
-      CHECK(!result.cst().recovered());
+    if (wants_diagnostic) {
+      CHECK(!language.language.parser->parse(text, cursiv::kNoCancel)
+                 .diagnostics.empty());
+    } else {
+      const cursiv::ParseResult result =
+          cursiv::test::expectCleanParse(*language.language.parser, text, name);
       CHECK(as<ast::Program>(result.value) != nullptr);
     }
   }
@@ -93,7 +85,7 @@ int main() {
   // `print :first_programmer` -- the leading `"` is stripped from both
   // STRINGLITERAL reads, and the deref carries the plain name.
   {
-    const std::string text = read_file(dir + "/example3.logo");
+    const std::string text = cursiv::test::readFile(dir + "/example3.logo");
     const cursiv::ParseResult result =
         language.language.parser->parse(text, cursiv::kNoCancel);
     const auto& program = *as<ast::Program>(result.value);
@@ -116,7 +108,7 @@ int main() {
   // expression.logo: `print 2*3` -- the infix table and the operator
   // converters both read back the right shape and the right constant.
   {
-    const std::string text = read_file(dir + "/expression.logo");
+    const std::string text = cursiv::test::readFile(dir + "/expression.logo");
     const cursiv::ParseResult result =
         language.language.parser->parse(text, cursiv::kNoCancel);
     const auto& program = *as<ast::Program>(result.value);
@@ -129,8 +121,8 @@ int main() {
   }
 
   {
-    const auto result = language.language.parser->parse(
-        "fd 123456789012345678901234567890\n", cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, "fd 123456789012345678901234567890\n");
     const auto* p = result.valueAs<ast::Program>();
     const auto* line =
         p && p->lines.size() == 1 ? as<ast::CommandLine>(p->lines[0]) : nullptr;
@@ -139,28 +131,53 @@ int main() {
                               : nullptr;
     const auto* number =
         forward ? as<ast::NumberLiteral>(forward->distance) : nullptr;
-    CHECK(result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty());
+
     CHECK(number && number->value == "123456789012345678901234567890");
+  }
+  // The blank lines of a procedure hold no line, wherever they are. In a list
+  // of arguments, a sign after an argument goes on with it.
+  {
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "to a\n\nfd 1\n\nb 1 -2 3\nend\nto c cs\nend\nsetxy 1 -2\n");
+    const auto* program = result.valueAs<ast::Program>();
+    REQUIRE(program && program->lines.size() == 3);
+    const auto* a = as<ast::ProcedureDeclaration>(program->lines[0]);
+    const auto* c = as<ast::ProcedureDeclaration>(program->lines[1]);
+    REQUIRE(a && a->body.size() == 2 && c && c->body.size() == 1);
+    const auto* line = as<ast::CommandLine>(a->body[1]);
+    const auto* call = line && line->commands.size() == 1
+                           ? as<ast::ProcedureInvocation>(line->commands[0])
+                           : nullptr;
+    REQUIRE(call && call->args.size() == 2);
+    const auto* difference = as<ast::BinaryExpression>(call->args[0]);
+    CHECK(difference && difference->op == ast::Op::subtract);
+    CHECK(as<ast::NumberLiteral>(call->args[1]) != nullptr);
+    const auto* last = as<ast::CommandLine>(program->lines[2]);
+    const auto* setxy = last ? as<ast::SetxyCmd>(last->commands[0]) : nullptr;
+    CHECK(setxy && as<ast::NumberLiteral>(setxy->x) &&
+          as<ast::SignExpression>(setxy->y));
   }
   for (const auto text : {"to repeat\nfd 1\nend\n", "end\n", "print :repeat\n",
                           "repeat 1+2 [fd 1]\n", "repeat -2 [fd 1]\n",
                           "print [λ]\n", "print [hi @]\n", "print [; hi ]\n"}) {
     const auto result =
         language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty())
-      std::fprintf(stderr, "unexpected native-negative acceptance: %s", text);
+
     CHECK(!result.accepted || result.cst().recovered() ||
           !result.diagnostics.empty());
   }
   for (const auto text :
        {"to repeatMore\nfd 1\nend\n", "repeat 2 [fd 1]\n",
         "print [one [two] :three + 2]\n", "print [; hi ]\nword]\n"}) {
-    const auto result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    CHECK(result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty());
+    cursiv::test::expectCleanParse(*language.language.parser, text);
   }
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
   return cursiv::test::report("logo_grammar_test");
 }

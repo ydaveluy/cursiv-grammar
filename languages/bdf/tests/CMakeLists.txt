@@ -1,12 +1,7 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 # The grammar itself: every example/ document parses, and the tree holds a
 # Font.
 add_executable(bdf_grammar_test grammar_test.cpp)
-target_link_libraries(bdf_grammar_test PRIVATE bdfCore)
+target_link_libraries(bdf_grammar_test PRIVATE bdfCore cursiv::test)
 target_compile_definitions(bdf_grammar_test PRIVATE
     CURSIV_EXAMPLE_DIR="${PROJECT_SOURCE_DIR}/example")
 add_test(NAME bdf_grammar_test COMMAND bdf_grammar_test)

@@ -7,6 +7,7 @@
 
 #include "audit_regressions.hpp"
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
@@ -30,10 +31,6 @@ T* as(cursiv::AstNode* n) {
              : nullptr;
 }
 
-cursiv::ParseResult parse(std::string_view text) {
-  return engine().parse(text, cursiv::kNoCancel);
-}
-
 const char* const kExamples[] = {
     "example1.muparser",
 };
@@ -43,9 +40,9 @@ void every_example_parses_clean() {
     const std::string text =
         cursiv::test::readFile(std::string(CURSIV_EXAMPLE_DIR) + "/" + name);
     CHECK(!text.empty());
-    const cursiv::ParseResult r = parse(text);
-    CHECK(r.accepted);
-    CHECK(!r.cst().recovered());
+    const cursiv::ParseResult r =
+        cursiv::test::expectCleanParse(engine(), text);
+
     ast::Program* const root = as<ast::Program>(r.value);
     CHECK(root != nullptr && !root->exprs.empty());
   }
@@ -57,9 +54,8 @@ void own_constructs_parse_clean() {
   const std::string text = cursiv::test::readFile(std::string(CURSIV_TEST_DIR) +
                                                   "/constructs.muparser");
   CHECK(!text.empty());
-  const cursiv::ParseResult r = parse(text);
-  CHECK(r.accepted);
-  CHECK(!r.cst().recovered());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), text);
+
   ast::Program* const root = as<ast::Program>(r.value);
   CHECK(root != nullptr && !root->exprs.empty());
 }
@@ -67,28 +63,26 @@ void own_constructs_parse_clean() {
 // `^` binds tighter than unary minus, which itself binds tighter than
 // `*`/`/`: `-2^2` is `-(2^2)`, not `(-2)^2`.
 void pow_against_unary() {
-  const cursiv::ParseResult r = parse("-2^2\n");
-  CHECK(r.accepted && !r.cst().recovered());
+  const cursiv::ParseResult r =
+      cursiv::test::expectCleanParse(engine(), "-2^2\n");
+
   ast::Program* const root = as<ast::Program>(r.value);
-  CHECK(root != nullptr && root->exprs.size() == 1);
-  if (root == nullptr || root->exprs.empty()) return;
+  REQUIRE(root != nullptr && root->exprs.size() == 1);
   ast::UnaryExpr* const neg = as<ast::UnaryExpr>(root->exprs[0]);
-  CHECK(neg != nullptr);
-  if (neg == nullptr) return;
+  REQUIRE(neg != nullptr);
   ast::BinaryExpr* const pow = as<ast::BinaryExpr>(neg->operand);
   CHECK(pow != nullptr && pow->op == ast::Operator::pow);
 }
 
 // The `? :` in the else branch chains right: `a?b:c?d:e` is `a?b:(c?d:e)`.
 void ternary_chains_right() {
-  const cursiv::ParseResult r = parse("1?2:0?3:4\n");
-  CHECK(r.accepted && !r.cst().recovered());
+  const cursiv::ParseResult r =
+      cursiv::test::expectCleanParse(engine(), "1?2:0?3:4\n");
+
   ast::Program* const root = as<ast::Program>(r.value);
-  CHECK(root != nullptr && root->exprs.size() == 1);
-  if (root == nullptr || root->exprs.empty()) return;
+  REQUIRE(root != nullptr && root->exprs.size() == 1);
   ast::CondExpr* const outer = as<ast::CondExpr>(root->exprs[0]);
-  CHECK(outer != nullptr);
-  if (outer == nullptr) return;
+  REQUIRE(outer != nullptr);
   CHECK(as<ast::NumberLiteral>(outer->thenValue) != nullptr);
   ast::CondExpr* const inner = as<ast::CondExpr>(outer->elseValue);
   CHECK(inner != nullptr);
@@ -97,8 +91,9 @@ void ternary_chains_right() {
 // FUNCTION takes exactly one argument, FUNCTIONMULTI one or more; both build
 // the same node.
 void function_calls_both_arities() {
-  const cursiv::ParseResult r = parse("sin(1)\n");
-  CHECK(r.accepted && !r.cst().recovered());
+  const cursiv::ParseResult r =
+      cursiv::test::expectCleanParse(engine(), "sin(1)\n");
+
   ast::Program* const root = as<ast::Program>(r.value);
   CHECK(root != nullptr && root->exprs.size() == 1);
   if (root != nullptr && !root->exprs.empty()) {
@@ -106,8 +101,9 @@ void function_calls_both_arities() {
     CHECK(call != nullptr && call->name == "sin" && call->args.size() == 1);
   }
 
-  const cursiv::ParseResult r2 = parse("max(1,2,3)\n");
-  CHECK(r2.accepted && !r2.cst().recovered());
+  const cursiv::ParseResult r2 =
+      cursiv::test::expectCleanParse(engine(), "max(1,2,3)\n");
+
   ast::Program* const root2 = as<ast::Program>(r2.value);
   CHECK(root2 != nullptr && root2->exprs.size() == 1);
   if (root2 != nullptr && !root2->exprs.empty()) {
@@ -119,13 +115,13 @@ void function_calls_both_arities() {
 // An assignment reads as a primary, reachable anywhere an operand is, not
 // only at the top of an expression.
 void assignment_inside_a_call() {
-  const cursiv::ParseResult r = parse("sin(x=1)\n");
-  CHECK(r.accepted && !r.cst().recovered());
+  cursiv::test::expectCleanParse(engine(), "sin(x=1)\n");
 }
 
 }  // namespace
 
 int main() {
+  cursiv::test::countExpectations();
   muparser_regressions();
   every_example_parses_clean();
   own_constructs_parse_clean();

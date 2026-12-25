@@ -4,8 +4,7 @@
 cursiv_generate_language(ID lisa
     GRAMMAR    lisa/LisaGrammar.hpp
     NAMESPACE  lisa::Lisa
-    EXTENSIONS .lisa
-    OUT        lisa/generated)
+    EXTENSIONS .lisa)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

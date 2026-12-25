@@ -42,8 +42,6 @@ struct Bison : cursiv::GrammarSpec {
   template <auto Member>
   static constexpr auto NamedRef =
       option(lit<"["> + assign<Member>(ref<ID>) + lit<"]">);
-  static constexpr auto ProductionHead =
-      ref<ID> + option(lit<"["> + ref<ID> + lit<"]">) + lit<":">;
 
   struct CodeString
       : terminal<lit<"\""> + many((lit<"\\"> + any) | cr<R"(^"\\)">) +
@@ -127,7 +125,7 @@ struct Bison : cursiv::GrammarSpec {
   struct ActionBlock : rule<create<ast::Action> +
                             assign<&ast::Action::code>(ref<BRACED_CODE>)> {};
 
-  struct SymbolElem : rule<!ProductionHead + create<ast::SymbolRef> +
+  struct SymbolElem : rule<create<ast::SymbolRef> +
                            assign<&ast::SymbolRef::name>(ref<SymbolText>) +
                            NamedRef<&ast::SymbolRef::namedRef>> {};
 
@@ -175,9 +173,10 @@ struct Bison : cursiv::GrammarSpec {
                    append<&ast::Production::alternatives>(ref<Alternative>)) |
                   lit<";">)> {};
 
+  // A string is the alias of the token before it, never a name.
   struct TokenDecl
       : rule<create<ast::TokenSymbol> +
-             assign<&ast::TokenSymbol::name>(ref<SymbolText>) +
+             assign<&ast::TokenSymbol::name>(ref<IdText>) +
              option(assign<&ast::TokenSymbol::number>(ref<INT>) |
                     assign<&ast::TokenSymbol::refType>(ref<RubyRefType>)) +
              option(assign<&ast::TokenSymbol::alias>(ref<STRING> |

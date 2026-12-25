@@ -78,9 +78,9 @@ struct Webidl : cursiv::GrammarSpec {
 
   static constexpr auto Nullable = option(flag<&ast::Type::nullable>(lit<"?">));
   template <auto Member>
-  static constexpr auto Attributes =
-      option(lit<"["> + some(append<Member>(ref<ExtendedAttribute>), lit<",">) +
-             lit<"]">);
+  static constexpr auto Attributes = option(commit(
+      lit<"[">,
+      some(append<Member>(ref<ExtendedAttribute>), lit<",">) + lit<"]">));
   static constexpr auto TypeAttrs = Attributes<&ast::Type::attrs>;
 
   struct PrimitiveType

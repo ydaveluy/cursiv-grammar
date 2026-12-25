@@ -1,0 +1,272 @@
+; inventory.act
+; Items are numbered from 1000 in steps of seven.
+; Prices are in cents, quantities fit in one byte.
+; A small stock keeping program in Action! for the Atari 8-bit computers.
+; It keeps a table of items, prints reports and applies orders.
+
+MODULE
+
+DEFINE MAXITEMS="20"
+DEFINE REORDER="5"
+DEFINE SCREEN="40000"
+
+TYPE ITEM=[
+  CARD code,price
+  BYTE quantity,flags]
+
+BYTE ARRAY quantities(MAXITEMS)
+CARD ARRAY prices(MAXITEMS),codes(MAXITEMS)
+CARD total=$CB
+CARD worth
+BYTE found,amount
+BYTE count,errors,best
+BYTE COLOR2=710,CURSINH=752
+CARD SAVMSC=88
+BYTE ARRAY title="WAREHOUSE STOCK"
+
+PROC Banner()
+  BYTE i
+
+  COLOR2=$94
+  CURSINH=1
+  Put(125)
+  FOR i=1 TO 38
+  DO
+    Put('-)
+  OD
+  PutE()
+  PrintE(title)
+  FOR i=1 TO 38
+  DO
+    Put('=)
+  OD
+  PutE()
+RETURN
+
+; fill the tables with a repeatable pattern
+PROC InitStock()
+  BYTE i
+  CARD seed
+
+  seed=$1234
+  count=MAXITEMS
+  FOR i=0 TO MAXITEMS-1
+  DO
+    seed=(seed*5+17) MOD 1000
+    codes(i)=1000+i*7
+    prices(i)=seed+25
+    quantities(i)=(seed RSH 3) MOD 23
+  OD
+RETURN
+
+CARD FUNC StockValue()
+  BYTE i
+
+  worth=0
+  FOR i=0 TO count-1
+  DO
+    worth==+prices(i)*quantities(i)
+  OD
+RETURN (worth)
+
+BYTE FUNC FindCode(CARD wanted)
+  BYTE i
+
+  i=0
+  WHILE i<count
+  DO
+    IF codes(i)=wanted THEN
+      EXIT
+    FI
+    i==+1
+  OD
+  found=i
+RETURN (i)
+
+BYTE FUNC Cheapest()
+  BYTE i
+
+  best=0
+  FOR i=1 TO count-1
+  DO
+    IF prices(i)<prices(best) AND quantities(i)>0 THEN
+      best=i
+    FI
+  OD
+RETURN (best)
+
+PROC PrintItem(BYTE n)
+  Print("item ")
+  PrintC(codes(n))
+  Print("  price ")
+  PrintC(prices(n))
+  Print("  left ")
+  PrintB(quantities(n))
+  IF quantities(n)=0 THEN
+    Print("  SOLD OUT")
+  ELSEIF quantities(n)<REORDER THEN
+    Print("  reorder")
+  ELSE
+    Print("  ok")
+  FI
+  PutE()
+RETURN
+
+PROC Report()
+  BYTE i,low
+
+  low=0
+  i=0
+  DO
+    PrintItem(i)
+    IF quantities(i)<REORDER THEN
+      low==+1
+    FI
+    i==+1
+  UNTIL i=count
+  OD
+  Print("items to reorder: ")
+  PrintBE(low)
+  Print("stock value: ")
+  StockValue()
+  PrintCE(worth)
+RETURN
+
+PROC Order(CARD code)
+  BYTE n
+
+  FindCode(code)
+  n=found
+  IF n=count THEN
+    Print("unknown item ")
+    PrintCE(code)
+    errors==+1
+  ELSEIF quantities(n)<amount THEN
+    PrintE("not enough in stock")
+    errors==+1
+  ELSE
+    quantities(n)==-amount
+    total==+prices(n)*amount
+  FI
+RETURN
+
+; bring every low item back up to a full shelf
+PROC Restock()
+  BYTE i,added
+  CARD cost
+
+  cost=0
+  i=0
+  WHILE i<count
+  DO
+    IF quantities(i)<REORDER THEN
+      added=REORDER*3-quantities(i)
+      quantities(i)==+added
+      cost==+added*(prices(i)/2)
+      Print("restocked ")
+      PrintC(codes(i))
+      Print(" with ")
+      PrintBE(added)
+    FI
+    i==+1
+  OD
+  Print("cost of restocking: ")
+  PrintCE(cost)
+  total==-cost
+RETURN
+
+; sort by price, smallest first
+PROC SortByPrice()
+  BYTE i,j,swapped,q
+  CARD t
+
+  i=count-1
+  swapped=1
+  WHILE swapped=1 AND i>0
+  DO
+    swapped=0
+    FOR j=0 TO i-1
+    DO
+      IF prices(j)>prices(j+1) THEN
+        t=prices(j)
+        prices(j)=prices(j+1)
+        prices(j+1)=t
+        t=codes(j)
+        codes(j)=codes(j+1)
+        codes(j+1)=t
+        q=quantities(j)
+        quantities(j)=quantities(j+1)
+        quantities(j+1)=q
+        swapped=1
+      FI
+    OD
+    i==-1
+  OD
+RETURN
+
+PROC DrawBars()
+  BYTE i,k,width
+  CARD POINTER cursor
+  BYTE ARRAY screen
+
+  screen=SAVMSC
+  cursor=@total
+  FOR i=0 TO count-1
+  DO
+    width=quantities(i) & $1F
+    k=0
+    WHILE k<width
+    DO
+      screen(i*40+k)=$80
+      k==+1
+    OD
+  OD
+  Print("sold so far: ")
+  PrintCE(cursor^)
+RETURN
+
+PROC WaitKey()
+  BYTE CH=764
+
+  PrintE("press a key")
+  CH=$FF
+  DO
+  UNTIL CH#$FF
+  OD
+  CH=$FF
+RETURN
+
+PROC Main()
+  BYTE n,pass
+
+  total=0
+  errors=0
+  Banner()
+  InitStock()
+  Report()
+  WaitKey()
+
+  FOR pass=1 TO 3
+  DO
+    amount=2
+    Order(1000)
+    amount=pass
+    Order(1007)
+    amount=1
+    Order(1049)
+    Order(9999)
+  OD
+
+  SortByPrice()
+  Banner()
+  Report()
+  Cheapest()
+  n=best
+  PrintE("cheapest item in stock:")
+  PrintItem(n)
+  Restock()
+  DrawBars()
+  Print("errors: ")
+  PrintBE(errors)
+  WaitKey()
+RETURN

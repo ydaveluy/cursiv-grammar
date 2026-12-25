@@ -2,35 +2,20 @@
 // workspace would, and check each tree.
 
 #include <algorithm>
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
 #include "callable/CoreServices.hpp"
 #include "callable/ast.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstNode.hpp"
 
 namespace {
 
-int fail(const std::string& what) {
-  std::fprintf(stderr, "callable: %s\n", what.c_str());
-  return 1;
-}
-
-std::string read(const std::filesystem::path& path) {
-  std::ifstream file(path);
-  return {std::istreambuf_iterator<char>(file),
-          std::istreambuf_iterator<char>()};
-}
-
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<callable::CallableCoreServices,
                              callable::CallableSharedCoreServices,
@@ -42,27 +27,25 @@ int main() {
       if (entry.is_regular_file() && entry.path().extension() == ".callable")
         examples.push_back(entry.path());
   std::sort(examples.begin(), examples.end());
-  if (examples.empty()) return fail("no example documents found");
+  REQUIRE(!examples.empty());
 
   for (const std::filesystem::path& path : examples) {
-    const std::string text = read(path);
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    // `recovered()` is set when the parser had to repair the input to keep
-    // going: a clean document leaves it false.
-    if (result.cst().recovered())
-      return fail(path.filename().string() + " does not parse clean");
+    const std::string text = cursiv::test::readFile(path.string());
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, path.filename().string());
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<callable::ast::Program>)
-      return fail(path.filename().string() + " built no program");
+    const auto* const root = result.valueAs<callable::ast::Program>();
+    REQUIRE(root != nullptr);
 
-    const auto& program = *static_cast<const callable::ast::Program*>(root);
-    if (program.lines.empty())
-      return fail(path.filename().string() + " built an empty program");
+    const auto& program = *root;
+    CHECK(!program.lines.empty());
   }
+}
 
-  std::printf("callable: %zu examples parse\n", examples.size());
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("callable_grammar_test");
 }

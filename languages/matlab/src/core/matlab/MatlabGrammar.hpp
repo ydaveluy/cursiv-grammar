@@ -37,6 +37,8 @@ struct Matlab : cursiv::GrammarSpec {
       kw<"persistent"> | kw<"return"> | kw<"spmd"> | kw<"switch"> | kw<"try"> |
       kw<"while">;
   struct IDENTIFIER : terminal<!reserved + cr<"a-zA-Z"> + many(w)> {};
+  // A word argument of the command syntax: `hold on`, `load data.mat`.
+  struct COMMAND_WORD : terminal<cr<"a-zA-Z"> + many(cr<"^ \t\r\n,;%'=">)> {};
 
   static constexpr auto NumberBody =
       (some(d) + option(lit<".", !cr<R"(*/\^')">> + many(d))) |
@@ -57,6 +59,9 @@ struct Matlab : cursiv::GrammarSpec {
   // Every operator token hands its own constant over: the ladder below reads
   // `op`, never the spelling.
 
+  static constexpr auto OpTranspose = lit<"'"> | lit<".'">;
+  // In a row, a quote after a gap starts a string.
+  static constexpr auto RowOpTranspose = (gap::none + lit<"'">) | lit<".'">;
   static constexpr auto OpPow = as<ast::Operator::power>(lit<"^">) |
                                 as<ast::Operator::ewise_power>(lit<".^">);
   static constexpr auto OpMul = as<ast::Operator::multiply>(lit<"*">) |
@@ -118,26 +123,45 @@ struct Matlab : cursiv::GrammarSpec {
   static constexpr auto cell_suffix = nest<&ast::SubscriptExpr::object>(
       flag<&ast::SubscriptExpr::braces>(lit<"{">) +
       arguments<&ast::SubscriptExpr::args> + lit<"}">);
-  static constexpr auto round_suffix = nest<&ast::SubscriptExpr::object>(
-      lit<"("> + option(arguments<&ast::SubscriptExpr::args>) + lit<")">);
+  template <auto Open>
+  static constexpr auto round_body = nest<&ast::SubscriptExpr::object>(
+      Open + option(arguments<&ast::SubscriptExpr::args>) + lit<")">);
+  static constexpr auto round_suffix = round_body<lit<"(">>;
+  // In a row, a gap before '(' or '{' starts a column.
+  static constexpr auto row_round_suffix = round_body<gap::none + lit<"(">>;
+  static constexpr auto row_cell_suffix = nest<&ast::SubscriptExpr::object>(
+      flag<&ast::SubscriptExpr::braces>(gap::none + lit<"{">) +
+      arguments<&ast::SubscriptExpr::args> + lit<"}">);
+  // `.name`, or the dynamic field `.(expression)`.
   static constexpr auto member_suffix = nest<&ast::MemberExpr::object>(
-      lit<"."> + assign<&ast::MemberExpr::name>(ref<IDENTIFIER>));
+      lit<"."> +
+      (assign<&ast::MemberExpr::name>(ref<IDENTIFIER>) |
+       (lit<"("> + assign<&ast::MemberExpr::dynamicName>(ref<Expression>) +
+        lit<")">)));
 
-  // Keep the old named round-index route. These suffixes start only after
-  // a named cell-content access, not after arbitrary literals or expressions.
+  // A chain of accesses starts at a name, not at a literal or a group.
   // The head rule bounds its CST before later suffixes wrap it.
-  struct HeadCellAccess : rule<identifier_expression + cell_suffix> {};
-  struct CellContents : rule<ref<HeadCellAccess> +
-                             many(cell_suffix | round_suffix | member_suffix)> {
-  };
+  template <auto Cell>
+  struct HeadAccess : rule<(identifier_expression + (Cell | member_suffix)) |
+                           (ref<IndexExpr> + member_suffix)> {};
+  struct Access : rule<ref<HeadAccess<cell_suffix>> +
+                       many(cell_suffix | round_suffix | member_suffix)> {};
+  struct RowAccess
+      : rule<ref<HeadAccess<row_cell_suffix>> +
+             many(row_cell_suffix | row_round_suffix | member_suffix)> {};
 
+  // `~` alone ignores one output of `[~, b] = f()`.
+  struct IgnoredOutput
+      : rule<create<ast::IgnoredOutput>(lit<"~"> + &(lit<","> | lit<"]">))> {};
   // `'[' ']'` and `'[' array_list ']'` collapse into one alternative here: an
   // empty element list already spells the same two brackets. Inside, the
   // commas and horizontal whitespace separate columns; semicolons and line
   // breaks delimit row nodes, so the AST retains the matrix dimensions.
-  struct ArrayRow
-      : rule<some(append<&ast::ArrayRow::elements>(ref<RowExpression>) +
-                  option(lit<",">))> {};
+  // A quote that touches a value transposes it and starts no column.
+  struct ArrayRow : rule<some(append<&ast::ArrayRow::elements>(
+                                  ref<RowExpression> | ref<IgnoredOutput>),
+                              lit<","> | !(gap::none + ref<STRING_LITERAL>)) +
+                         option(lit<",">)> {};
   static constexpr auto RowSeparator = lit<";"> | ref<CR>;
 
   template <auto Rows>
@@ -145,36 +169,41 @@ struct Matlab : cursiv::GrammarSpec {
       many(ref<CR>) + many(append<Rows>(ref<ArrayRow>) + some(RowSeparator)) +
       option(append<Rows>(ref<ArrayRow>));
 
-  struct PrimaryExpression
-      : rule<(create<ast::ParenExpr>(
-                  lit<"("> + assign<&ast::ParenExpr::inner>(ref<Expression>) +
-                  lit<")">)  //
-              | create<ast::ArrayLit>(
-                    lit<"["> + array_rows<&ast::ArrayLit::rows> + lit<"]">)  //
-              | create<ast::CellLit>(
-                    lit<"{"> + array_rows<&ast::CellLit::rows> + lit<"}">)  //
-              | ref<CellContents>                                           //
-              | ref<FunctionHandle>                                         //
-              | ref<IndexExpr>                                              //
-              | identifier_expression                                       //
-              | create<ast::NumberLit>(
-                    assign<&ast::NumberLit::value>(ref<CONSTANT>) +
-                    option(gap::none + flag<&ast::NumberLit::imaginary>(
-                                           lit<"i", !w> | lit<"j", !w>)))  //
-              | create<ast::StringLit>(
-                    assign<&ast::StringLit::value>(ref<STRING_LITERAL>)))> {};
+  template <class Chain>
+  static constexpr auto primary_body =
+      create<ast::ParenExpr>(lit<"("> +
+                             assign<&ast::ParenExpr::inner>(ref<Expression>) +
+                             lit<")">)  //
+      | create<ast::ArrayLit>(lit<"["> + array_rows<&ast::ArrayLit::rows> +
+                              lit<"]">)  //
+      | create<ast::CellLit>(lit<"{"> + array_rows<&ast::CellLit::rows> +
+                             lit<"}">)  //
+      | ref<Chain>                      //
+      | ref<FunctionHandle>             //
+      | ref<IndexExpr>                  //
+      | identifier_expression           //
+      // Valid inside an index only: the validator checks it.
+      | create<ast::EndExpr>(kw<"end">)  //
+      | create<ast::NumberLit>(
+            assign<&ast::NumberLit::value>(ref<CONSTANT>) +
+            option(gap::none + flag<&ast::NumberLit::imaginary>(
+                                   lit<"i", !w> | lit<"j", !w>)))  //
+      | create<ast::StringLit>(
+            assign<&ast::StringLit::value>(ref<STRING_LITERAL>));
+  struct PrimaryExpression : rule<primary_body<Access>> {};
+  struct RowAtomExpression : rule<primary_body<RowAccess>> {};
 
   // In a row, a gap before '(' separates a name from the grouped column.
   static constexpr auto spaced_call_head =
       ref<IDENTIFIER> + !gap::none + &lit<"(">;
   struct RowPrimaryExpression
       : rule<(&spaced_call_head + identifier_expression) |
-             (!spaced_call_head + ref<PrimaryExpression>)> {};
+             (!spaced_call_head + ref<RowAtomExpression>)> {};
 
   struct PostfixExpression
       : rule<ref<PrimaryExpression> +
              many(nest<ast::PostfixOpExpr, &ast::PostfixOpExpr::operand>(
-                 assign<&ast::PostfixOpExpr::op>(lit<"'"> | lit<".'">)))> {};
+                 assign<&ast::PostfixOpExpr::op>(OpTranspose)))> {};
 
   template <class Unary>
   static constexpr auto prefix_body = create<ast::UnaryExpr>(
@@ -183,21 +212,22 @@ struct Matlab : cursiv::GrammarSpec {
   struct PrefixExpression : rule<prefix_body<UnaryExpression>> {};
   // Power and transpose share one left-associative tier. A signed exponent
   // starts a unary expression without changing pure a^b^c left association.
-  template <class Atom, class Prefix>
+  template <class Atom, class Prefix, auto Transpose>
   static constexpr auto power_body =
       ref<Atom> +
       many(nest<ast::PostfixOpExpr, &ast::PostfixOpExpr::operand>(
-               assign<&ast::PostfixOpExpr::op>(lit<"'"> | lit<".'">)) |
+               assign<&ast::PostfixOpExpr::op>(Transpose)) |
            nest<ast::BinaryExpr, &ast::BinaryExpr::left>(
                assign<&ast::BinaryExpr::op>(OpPow) +
                assign<&ast::BinaryExpr::right>(ref<Prefix> | ref<Atom>)));
   struct PowerExpression
-      : rule<power_body<PrimaryExpression, PrefixExpression>> {};
+      : rule<power_body<PrimaryExpression, PrefixExpression, OpTranspose>> {};
   struct UnaryExpression : rule<ref<PrefixExpression> | ref<PowerExpression>> {
   };
   struct RowPrefixExpression : rule<prefix_body<RowUnaryExpression>> {};
   struct RowPowerExpression
-      : rule<power_body<RowPrimaryExpression, RowPrefixExpression>> {};
+      : rule<power_body<RowPrimaryExpression, RowPrefixExpression,
+                        RowOpTranspose>> {};
   struct RowUnaryExpression
       : rule<ref<RowPrefixExpression> | ref<RowPowerExpression>> {};
 
@@ -254,6 +284,12 @@ struct Matlab : cursiv::GrammarSpec {
                tight(Eostmt)) |
               (assign<&ast::ExprStmt::value>(ref<Expression>) + eof))> {};
 
+  // Command syntax: a name followed by words, each one a text argument.
+  struct CommandStmt
+      : rule<assign<&ast::CommandStmt::name>(ref<IDENTIFIER>) +
+             some(append<&ast::CommandStmt::args>(ref<COMMAND_WORD>)) +
+             EndStatement> {};
+
   struct ElseIfClause
       : rule<create<ast::ElseIfClause> + kw<"elseif"> +
              assign<&ast::ElseIfClause::cond>(ref<Expression>) +
@@ -308,10 +344,13 @@ struct Matlab : cursiv::GrammarSpec {
              Eostmt + many(append<&ast::FunctionDef::body>(ref<Statement>)) +
              ((kw<"end"> + EndStatement) | eof)> {};
 
-  struct Statement : rule<ref<GlobalStmt> | ref<ClearStmt> | ref<AssignStmt> |
-                          ref<ExprStmt> | ref<IfStmt> | ref<WhileStmt> |
-                          ref<ForStmt> | ref<BreakStmt> | ref<ReturnStmt> |
-                          ref<ContinueStmt> | ref<FunctionDef>> {};
+  // No statement starts with `end`, which closes a block.
+  struct Statement
+      : rule<!kw<"end"> + (ref<GlobalStmt> | ref<ClearStmt> | ref<AssignStmt> |
+                           ref<ExprStmt> | ref<IfStmt> | ref<WhileStmt> |
+                           ref<ForStmt> | ref<BreakStmt> | ref<ReturnStmt> |
+                           ref<ContinueStmt> | ref<FunctionDef> |
+                           ref<CommandStmt>)> {};
 
   struct File : rule<create<ast::File> +
                      many(append<&ast::File::statements>(ref<Statement>))> {};

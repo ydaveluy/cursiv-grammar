@@ -1,23 +1,18 @@
 #pragma once
-#include <cstdio>
 #include <string_view>
 #include <unordered_set>
 #include <variant>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "joss/ast.hpp"
 namespace joss_native_followup {
 template <class Language>
-bool run(const Language& language) {
+void run(const Language& language) {
   namespace a = joss::ast;
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "joss native: %s\n", message);
-      ok = false;
-    }
-  };
+
   constexpr std::string_view source =
       R"joss(Type .035-1.2, 7·3, 2*3*2, |4-7|, "JOSS is easy-to-use".
 2.01 Set b(1,1) = .5.
@@ -31,15 +26,10 @@ Form 1:
 _    __.___
 )joss";
   const auto result =
-      language.language.parser->parse(source, cursiv::kNoCancel);
+      cursiv::test::expectCleanParse(*language.language.parser, source);
   const auto* root = result.template valueAs<a::Program>();
-  check(result.accepted && !result.cst().recovered() &&
-            result.diagnostics.empty() && root && root->statements.size() == 9,
-        "native primer document parses clean");
-  if (result.cst().recovered() || !result.diagnostics.empty())
-    for (const auto& d : result.diagnostics)
-      std::fprintf(stderr, "joss kind=%u element=%u bytes=%u..%u\n",
-                   unsigned(d.kind), unsigned(d.element), d.begin, d.end);
+  CHECK(root && root->statements.size() == 9);
+
   bool multiply = false, power = false, absolute = false, decimal = false,
        text = false;
   bool subscript = false, step = false, conditional = false, prompt = false,
@@ -89,18 +79,14 @@ _    __.___
       sum |= p->fn == a::NaryFn::sum_ && p->rest.size() == 2;
     }
   }
-  check(multiply && power && absolute && decimal && text,
-        "native arithmetic symbols, left power, decimals and quoted text "
-        "retained");
-  check(subscript && step && conditional && prompt && form && layout && removed,
-        "native indices, step number, conditional To, prompt, forms and Delete "
-        "retained");
-  check(formula && range && bracket && sum,
-        "formula and list/range function captures retained");
+  CHECK(multiply && power && absolute && decimal && text);
+  CHECK(subscript && step && conditional && prompt && form && layout &&
+        removed);
+  CHECK(formula && range && bracket && sum);
   if (root && !result.cst().recovered()) {
     std::unordered_set<const cursiv::AstNode*> seen;
     bool owned = true;
-    auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         owned = false;
         return;
@@ -113,15 +99,12 @@ _    __.___
           });
     };
     walk(walk, *root);
-    check(owned && seen.size() == result.nodes().size(),
-          "all AST captures are uniquely owned");
+    CHECK(owned && seen.size() == result.nodes().size());
   }
   for (const auto example : {"1.1 To part 2 if n = 0.", "Type 2*3.",
                              "Type 7•3.", "Type min[17.5, 1/2, -5, sqrt(2)].",
                              "Type _, n, P(n).", "Delete all values."}) {
-    const auto r = language.language.parser->parse(example, cursiv::kNoCancel);
-    check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(), example);
+    cursiv::test::expectCleanParse(*language.language.parser, example, example);
   }
-  return ok;
 }
 }  // namespace joss_native_followup

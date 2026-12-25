@@ -1,11 +1,10 @@
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <unordered_set>
 
 #include "NativeCases.hpp"
 #include "NativeView.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -13,24 +12,22 @@
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "gff3/CoreServices.hpp"
 
-int source_format_cases(const auto& language) {
+void source_format_cases(const auto& language) {
   for (const char* directive :
        {"##gff-version3", "##gff-version 3.", "##gff-version 3.x",
         "##gff-version 3.1.26.1", "##gff-version 3 extra"}) {
     auto validation = cursiv::test::validationHelper(
         language.language, std::string(directive) + '\n');
-    const bool valid = validation.diagnostics.size() == 1 &&
-                       validation.diagnostics[0].code == "gff3.version";
+    REQUIRE(validation.diagnostics.size() == 1);
+    CHECK(validation.diagnostics[0].code == "gff3.version");
     validation.dispose();
-    if (!valid) return 1;
   }
   for (const char* directive :
        {"##gff-version 3", "##gff-version 3.1", "##gff-version\t3.1.26  "}) {
     auto validation = cursiv::test::validationHelper(
         language.language, std::string(directive) + '\n');
-    const bool valid = validation.diagnostics.empty();
+    CHECK(validation.diagnostics.empty());
     validation.dispose();
-    if (!valid) return 1;
   }
   struct Case {
     const char* row;
@@ -75,88 +72,69 @@ int source_format_cases(const auto& language) {
         {"chr1\t.\tgene\t1\t9\t.\t+\t.\tGap=M1.5", "gff3.gap"},
         {"chr1\t.\tgene\t1\t9\t.\t+\t.\tGap=M-1", "gff3.gap"}}) {
     const std::string source = std::string("##gff-version 3\n") + c.row + '\n';
-    const auto parsed =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto parsed = cursiv::test::expectCleanParse(
+        *language.language.parser, source, c.row);
+    CHECK(parsed.cst().text() == source);
     auto validation = cursiv::test::validationHelper(language.language, source);
-    const bool valid = parsed.accepted && !parsed.cst().recovered() &&
-                       parsed.diagnostics.empty() &&
-                       parsed.cst().text() == source &&
-                       (std::string_view(c.code).empty()
-                            ? validation.diagnostics.empty()
-                            : validation.diagnostics.size() == 1 &&
-                                  validation.diagnostics[0].code == c.code);
-    validation.dispose();
-    if (!valid) {
-      std::fprintf(stderr, "gff3 source-format case: %s (%s)\n", c.row, c.code);
-      return 1;
+    if (std::string_view(c.code).empty()) {
+      CHECK(validation.diagnostics.empty());
+    } else {
+      REQUIRE(validation.diagnostics.size() == 1);
+      CHECK(validation.diagnostics[0].code == c.code);
     }
+    validation.dispose();
   }
-  return 0;
 }
 
-int main() {
+namespace {
+
+void the_examples_parse() {
   const auto language = cursiv::createLanguage<gff3::Gff3CoreServices,
                                                gff3::Gff3SharedCoreServices,
                                                gff3::install_core_module>();
-  if (source_format_cases(language)) return 1;
+  source_format_cases(language);
   for (const char* row : {"chr1\t.\tCDS\t1\t9\t.\t+\t.\tID=c1",
                           "chr1\t.\tSO:0000316\t1\t9\t.\t+\t.\tID=c1",
                           "chr1\t.\tgene\t1\t9\t.\t+\t.\tNote=a&b",
                           "chr1\t.\tgene\t1\t9\t.\t+\t.\tnote%Q1=raw"}) {
     const std::string source = std::string("##gff-version 3\n") + row + '\n';
-    const auto parsed =
-        language.language.parser->parse(source, cursiv::kNoCancel);
-    if (!parsed.accepted || parsed.cst().recovered() ||
-        !parsed.diagnostics.empty() ||
-        cursiv::test::validationHelper(language.language, source)
-                .diagnostics.size() != 1) {
-      std::fprintf(stderr, "gff3: required CDS phase or attribute escaping\n");
-      return 1;
-    }
+    cursiv::test::expectCleanParse(*language.language.parser, source, row);
+
+    CHECK(cursiv::test::validationHelper(language.language, source)
+              .diagnostics.size() == 1);
   }
   {
     const std::string source =
         "##gff-version 3\n"
         "chr1\t.\tCDS\t1\t9\t.\t+\t0\tID=c1;note%3Dkey=a%26b%3Dc\n";
     const auto parsed =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* doc = parsed.valueAs<gff3::ast::Document>();
     const auto* feature = doc && doc->lines.size() == 2
                               ? std::get_if<gff3::ast::Feature*>(&doc->lines[1])
                               : nullptr;
-    if (!parsed.accepted || parsed.cst().recovered() || !feature ||
-        (*feature)->attributes.size() != 2 ||
-        (*feature)->attributes[1]->key != "note%3Dkey" ||
-        (*feature)->attributes[1]->values.size() != 1 ||
-        (*feature)->attributes[1]->values[0] != "a%26b%3Dc" ||
-        !cursiv::test::validationHelper(language.language, source)
-             .diagnostics.empty()) {
-      std::fprintf(stderr,
-                   "gff3: encoded attribute text must remain raw in AST\n");
-      return 1;
-    }
+
+    REQUIRE(feature);
+    REQUIRE((*feature)->attributes.size() == 2);
+    CHECK((*feature)->attributes[1]->key == "note%3Dkey");
+    REQUIRE((*feature)->attributes[1]->values.size() == 1);
+    CHECK((*feature)->attributes[1]->values[0] == "a%26b%3Dc");
+    CHECK(cursiv::test::validationHelper(language.language, source)
+              .diagnostics.empty());
   }
   unsigned native = 0;
   for (const auto& c : nativeCases) {
-    const auto fail = [&](const char* what) {
-      std::fprintf(stderr, "%s: %s\n", std::string(c.name).c_str(), what);
-      return 1;
-    };
-    std::ifstream file(
-        std::string(CURSIV_TEST_DIR) + "/native-cases/" + std::string(c.file),
-        std::ios::binary);
-    const std::string source((std::istreambuf_iterator<char>(file)), {});
-    const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+    const std::string source = cursiv::test::readFile(
+        std::string(CURSIV_TEST_DIR) + "/native-cases/" + std::string(c.file));
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, source, c.name);
     const auto* domain = cursiv::ast_cast<gff3::ast::Document>(result.value);
-    if (!domain || !result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || result.cst().text() != source)
-      return fail("parse/source");
+    REQUIRE(domain);
+
+    CHECK(result.cst().text() == source);
     if (!c.native.empty()) {
       ++native;
-      if (document_view(*domain).toJsonString({.pretty = false}) != c.native)
-        return fail(
-            "native feature fields, ordered directives, attributes and FASTA");
+      CHECK(document_view(*domain) == cursiv::JsonValue::parse(c.native));
     }
     for (const auto& line : domain->lines) {
       if (const auto* f = std::get_if<gff3::ast::Feature*>(&line); f && *f) {
@@ -169,63 +147,69 @@ int main() {
               spelling += attribute->values[i];
             }
           }
-          if (spelling != result.cst().text(attribute->cstNodeId))
-            return fail("raw attribute spelling");
+          CHECK(spelling == result.cst().text(attribute->cstNodeId));
         }
-        if (c.name == "long-position" &&
-            ((*f)->start != "0000000000000000000000001" ||
-             (*f)->end != "99999999999999999999999999999999999"))
-          return fail("raw unbounded coordinates");
-        if (c.name == "eight-columns" && (*f)->hasAttributeColumn)
-          return fail("missing ninth column");
-        if (c.name == "missing-attrs" && !(*f)->attributesMissing)
-          return fail("missing attribute marker");
-        if (c.name == "extra-columns" &&
-            ((*f)->extra.size() != 2 || (*f)->extra[1] != "unknown data"))
-          return fail("unknown columns");
+        if (c.name == "long-position") {
+          CHECK((*f)->start == "0000000000000000000000001");
+          CHECK((*f)->end == "99999999999999999999999999999999999");
+        }
+        if (c.name == "eight-columns") CHECK(!(*f)->hasAttributeColumn);
+        if (c.name == "missing-attrs") CHECK((*f)->attributesMissing);
+        if (c.name == "extra-columns") {
+          REQUIRE((*f)->extra.size() == 2);
+          CHECK((*f)->extra[1] == "unknown data");
+        }
       }
     }
-    if (c.name == "fasta" &&
-        (!domain->fasta || !domain->fasta->marked ||
-         domain->fasta->sequences.size() != 2 ||
-         domain->fasta->sequences[0]->description != "first record" ||
-         domain->fasta->sequences[0]->lines.size() != 2))
-      return fail("FASTA header, line boundaries and description");
-    if (c.name == "bare-fasta" && (!domain->fasta || domain->fasta->marked))
-      return fail("optional FASTA marker");
-    if (c.name == "fasta-leading-comment" &&
-        (!domain->fasta || domain->fasta->leadingComments.size() != 1 ||
-         domain->fasta->leadingComments[0] != ";before sequence"))
-      return fail("raw leading FASTA comment");
+    if (c.name == "fasta") {
+      REQUIRE(domain->fasta);
+      CHECK(domain->fasta->marked);
+      REQUIRE(domain->fasta->sequences.size() == 2);
+      CHECK(domain->fasta->sequences[0]->description == "first record");
+      CHECK(domain->fasta->sequences[0]->lines.size() == 2);
+    }
+    if (c.name == "bare-fasta") {
+      REQUIRE(domain->fasta);
+      CHECK(!domain->fasta->marked);
+    }
+    if (c.name == "fasta-leading-comment") {
+      REQUIRE(domain->fasta);
+      REQUIRE(domain->fasta->leadingComments.size() == 1);
+      CHECK(domain->fasta->leadingComments[0] == ";before sequence");
+    }
     const auto validation =
         cursiv::test::validationHelper(language.language, source);
-    if (validation.diagnostics.size() != (c.error.empty() ? 0u : 1u))
-      return fail("runtime count");
-    if (!c.error.empty() &&
-        (validation.diagnostics[0].code != c.error ||
-         validation.diagnostics[0].range.begin >
-             validation.diagnostics[0].range.end ||
-         validation.diagnostics[0].range.end > source.size()))
-      return fail("runtime code/range");
-    bool owned = domain->parent == nullptr;
+    REQUIRE(validation.diagnostics.size() == (c.error.empty() ? 0u : 1u));
+    if (!c.error.empty()) {
+      CHECK(validation.diagnostics[0].code == c.error);
+      CHECK(validation.diagnostics[0].range.begin <=
+            validation.diagnostics[0].range.end);
+      CHECK(validation.diagnostics[0].range.end <= source.size());
+    }
+    CHECK(domain->parent == nullptr);
     std::unordered_set<const cursiv::AstNode*> seen;
-    auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
-      if (!seen.insert(&node).second) {
-        owned = false;
-        return;
-      }
+    auto walk = [&](auto&& self, const cursiv::AstNode& node) {
+      const bool unvisited = seen.insert(&node).second;
+      CHECK(unvisited);
+      if (!unvisited) return;
       language.language.astReflection->visitProperties(
           node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-            owned &= child.parent == &node &&
-                     result.cst().contains(node.cstNodeId, child.cstNodeId);
+            CHECK(child.parent == &node);
+            CHECK(result.cst().contains(node.cstNodeId, child.cstNodeId));
             self(self, child);
           });
     };
     walk(walk, *domain);
-    if (!owned || seen.size() != result.nodes().size())
-      return fail("ownership");
+    CHECK(seen.size() == result.nodes().size());
   }
-  std::printf("gff3: %zu source files, %u native documents\n",
-              std::size(nativeCases), native);
-  return native == 38 ? 0 : 1;
+
+  CHECK(native == 38);
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("gff3_native_test");
 }

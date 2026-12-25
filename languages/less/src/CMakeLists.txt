@@ -4,8 +4,7 @@
 cursiv_generate_language(ID less
     GRAMMAR    less/LessGrammar.hpp
     NAMESPACE  less::Less
-    EXTENSIONS .less
-    OUT        less/generated)
+    EXTENSIONS .less)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

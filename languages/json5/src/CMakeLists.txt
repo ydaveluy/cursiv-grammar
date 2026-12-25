@@ -4,8 +4,7 @@
 cursiv_generate_language(ID json5
     GRAMMAR    json5/Json5Grammar.hpp
     NAMESPACE  json5::Json5
-    EXTENSIONS .json5
-    OUT        json5/generated)
+    EXTENSIONS .json5)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

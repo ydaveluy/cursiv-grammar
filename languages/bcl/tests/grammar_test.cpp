@@ -2,34 +2,25 @@
 // all, so every document lives under tests/ instead; parse each and check
 // its tree.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 
 #include "bcl/CoreServices.hpp"
 #include "bcl/ast.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstNode.hpp"
 
 namespace {
 
-int fail(const std::filesystem::path& file, const char* what) {
-  std::fprintf(stderr, "bcl: %s: %s\n", file.string().c_str(), what);
-  return 1;
-}
-
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<bcl::BclCoreServices, bcl::BclSharedCoreServices,
                              bcl::install_core_module>();
 
   int total = 0;
-  int failures = 0;
+
   for (const std::filesystem::directory_entry& entry :
        std::filesystem::directory_iterator(CURSIV_TEST_DIR)) {
     if (!entry.is_regular_file() || entry.path().extension() != ".bcl")
@@ -37,32 +28,22 @@ int main() {
     const std::filesystem::path& file = entry.path();
     ++total;
 
-    std::ifstream in(file);
-    if (!in) {
-      failures += fail(file, "the document is not readable");
-      continue;
-    }
-    const std::string text((std::istreambuf_iterator<char>(in)),
-                           std::istreambuf_iterator<char>());
+    const std::string text = cursiv::test::readFile(file.string());
 
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    // `recovered()` is set when the parser had to repair the input to keep
-    // going: a clean document leaves it false.
-    if (result.cst().recovered()) {
-      failures += fail(file, "the document does not parse clean");
-      continue;
-    }
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, file.filename().string());
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<bcl::ast::Document>)
-      failures += fail(file, "the parse built no Document");
+    const auto* const root = result.valueAs<bcl::ast::Document>();
+    CHECK(root != nullptr);
   }
 
-  if (total == 0) return fail(CURSIV_TEST_DIR, "no example documents");
-  if (failures > 0) return 1;
+  CHECK(total != 0);
+}
 
-  std::printf("bcl: %d example(s) parse\n", total);
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("bcl_grammar_test");
 }

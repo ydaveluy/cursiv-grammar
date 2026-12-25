@@ -1,0 +1,169 @@
+# Deployment description for a small web shop.
+# Sections: build, services, storage, monitoring and release rules.
+
+{
+  name: "storefront"
+  version: 7
+  description: """
+Public web shop: catalogue, cart, checkout and the back office.
+The "staging" and "production" environments share this file; only the
+values under environments differ.
+"""
+  owners: ["platform", "payments"]
+  deprecated: false
+  sunset: null
+
+  build: {
+    base: "debian:bookworm-slim"
+    steps: [
+      { name: "deps", run: "npm ci --omit=dev", cache: ["node_modules"] }
+      { name: "lint", run: "npm run lint", allow-failure: true }
+      { name: "test", run: "npm test -- --reporter=dot", timeout-seconds: 900 }
+      { name: "bundle", run: "npm run build", artifacts: ["dist/**", "public/**"] }
+    ]
+    labels: {
+      "org.opencontainers.image.title": "storefront"
+      "org.opencontainers.image.licenses": "Apache-2.0"
+    }
+  }
+
+  environments: {
+    staging: {
+      domain: "staging.shop.example.com"
+      replicas: 1
+      debug: true
+      log-level: "debug"
+    }
+    production: {
+      domain: "shop.example.com"
+      replicas: 4
+      debug: false
+      log-level: "info"
+    }
+  }
+
+  services: [
+    {
+      name: "web"
+      command: ["node", "dist/server.js"]
+      port: 8080
+      health: { path: "/healthz", interval: 10, timeout: 2.5, retries: 3 }
+      resources: { cpu: 0.5, memory-mb: 512, burst: 1.5 }
+      env: {
+        NODE_ENV: "production"
+        SESSION_TTL: "3600"
+        FEATURE_GIFT_CARDS: "on"
+      }
+      routes: [
+        { match: "/", to: "web", cache-seconds: 60 }
+        { match: "/api/*", to: "api", cache-seconds: 0 }
+        { match: "/assets/*", to: "static", cache-seconds: 31536000 }
+      ]
+    },
+    {
+      name: "api"
+      command: ["node", "dist/api.js", "--cluster"]
+      port: 8081
+      health: { path: "/api/health", interval: 5, timeout: 1.0, retries: 5 }
+      resources: { cpu: 1, memory-mb: 1024 }
+      rate-limit: {
+        requests-per-second: 200
+        burst: 400
+        key: "client-address"
+        # checkout is stricter than browsing
+        overrides: [
+          { path: "/api/checkout", requests-per-second: 5, burst: 10 }
+          { path: "/api/login", requests-per-second: 2, burst: 4 }
+        ]
+      }
+    },
+    {
+      name: "worker"
+      command: ["node", "dist/worker.js"]
+      port: null
+      queues: {
+        orders: { concurrency: 8, retry: [1, 5, 30, 120] }
+        emails: { concurrency: 2, retry: [60, 600] }
+        thumbnails: { concurrency: 4, retry: [] }
+      }
+      schedule: [
+        { cron: "0 3 * * *", job: "rebuild-search-index" }
+        { cron: "*/15 * * * *", job: "release-expired-carts" }
+        { cron: "30 6 1 * *", job: "monthly-invoices" }
+      ]
+    }
+  ]
+
+  storage: {
+    database: {
+      engine: "postgres"
+      version: "16"
+      size-gb: 80
+      backups: { every-hours: 6, keep-days: 30, encrypted: true }
+      extensions: ["pg_trgm", "uuid-ossp"]
+      parameters: {
+        max_connections: 200
+        shared_buffers: "2GB"
+        random_page_cost: 1.1
+        effective_io_concurrency: 200
+      }
+    }
+    cache: { engine: "redis", max-memory-mb: 256, eviction: "allkeys-lru" }
+    files: {
+      bucket: "storefront-media"
+      lifecycle: [
+        { prefix: "tmp/", delete-after-days: 2 }
+        { prefix: "exports/", archive-after-days: 90, delete-after-days: 730 }
+      ]
+    }
+  }
+
+  monitoring: {
+    metrics-port: 9100
+    alerts: [
+      {
+        name: "high-error-rate"
+        when: "rate(http_5xx[5m]) / rate(http_total[5m]) > 0.02"
+        for-minutes: 10
+        severity: "page"
+        runbook: "https://docs.example.com/runbooks/errors#high-rate"
+      }
+      {
+        name: "slow-checkout"
+        when: "histogram_quantile(0.95, checkout_seconds) > 1.5"
+        for-minutes: 15
+        severity: "ticket"
+      }
+      {
+        name: "disk-almost-full"
+        when: "disk_free_ratio < 0.1"
+        for-minutes: 30
+        severity: "page"
+      }
+    ]
+    dashboards: [
+      {
+        title: "Orders"
+        panels: [["orders_total", "orders_failed"], ["queue_depth", "queue_age"]]
+      }
+    ]
+  }
+
+  release: {
+    strategy: "rolling"
+    max-unavailable: 1
+    max-surge: 2
+    canary: { percent: 5, minutes: 20, abort-on: ["high-error-rate", "slow-checkout"] }
+    freeze: [
+      { from: "11-25", to: "12-02", reason: "sales week" }
+      { from: "12-20", to: "01-03", reason: "holidays \u{1F384}" }
+    ]
+    announce: """
+Release {version} of {name} is rolling out.
+Report problems in the #storefront channel.
+"""
+    checksum-seed: -1234567
+    growth-factor: 1.25e0
+    epsilon: 5e-3
+  }
+}

@@ -4,8 +4,7 @@
 cursiv_generate_language(ID gtin
     GRAMMAR    gtin/GtinGrammar.hpp
     NAMESPACE  gtin::Gtin
-    EXTENSIONS .gtin
-    OUT        gtin/generated)
+    EXTENSIONS .gtin)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

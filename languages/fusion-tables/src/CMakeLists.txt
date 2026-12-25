@@ -4,8 +4,7 @@
 cursiv_generate_language(ID fusiontables
     GRAMMAR    fusiontables/FusionTablesGrammar.hpp
     NAMESPACE  fusiontables::FusionTables
-    EXTENSIONS .fql
-    OUT        fusiontables/generated)
+    EXTENSIONS .fql)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

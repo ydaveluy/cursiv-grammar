@@ -10,14 +10,22 @@ namespace pascal {
 
 struct Pascal : cursiv::GrammarSpec {
   struct WS : terminal<some(s)> {};
-  struct COMMENT_STAR
-      : terminal<lit<"(*"> +
-                 many(ref<COMMENT_STAR> | (!lit<"(*"> + !lit<"*)"> + any)) +
+  // Comments nest. `StarRest` and `CurlyRest` read the rest of a comment, after
+  // its opening, with the comments in it.
+  static constexpr auto StarText = many(!lit<"(*"> + !lit<"*)"> + any);
+  struct StarRest
+      : terminal<StarText + many(lit<"(*"> + ref<StarRest> + StarText) +
                  lit<"*)">> {};
-  struct COMMENT_CURLY
-      : terminal<lit<"{"> +
-                 many(ref<COMMENT_CURLY> | (!lit<"{"> + !lit<"}"> + any)) +
+  struct COMMENT_STAR : terminal<lit<"(*"> + StarText + lit<"*)">> {};
+  struct NESTED_STAR : terminal<lit<"(*"> + StarText + lit<"(*"> +
+                                ref<StarRest> + ref<StarRest>> {};
+  static constexpr auto CurlyText = many(cr<"^{}">);
+  struct CurlyRest
+      : terminal<CurlyText + many(lit<"{"> + ref<CurlyRest> + CurlyText) +
                  lit<"}">> {};
+  struct COMMENT_CURLY : terminal<lit<"{"> + CurlyText + lit<"}">> {};
+  struct NESTED_CURLY : terminal<lit<"{"> + CurlyText + lit<"{"> +
+                                 ref<CurlyRest> + ref<CurlyRest>> {};
   struct COMMENT_LINE : terminal<lit<"//"> + many(cr<"^\r\n">)> {};
 
   static constexpr auto identifier_text = [](std::string_view text) {
@@ -375,7 +383,8 @@ struct Pascal : cursiv::GrammarSpec {
   struct SourceFile : rule<ref<Unit> | ref<Program>> {};
   using entry = SourceFile;
   using ignored = WS;
-  using hidden = list<COMMENT_STAR, COMMENT_CURLY, COMMENT_LINE>;
+  using hidden = list<COMMENT_STAR, NESTED_STAR, COMMENT_CURLY, NESTED_CURLY,
+                      COMMENT_LINE>;
 };
 
 }  // namespace pascal

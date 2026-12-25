@@ -85,7 +85,11 @@ struct Mps : cursiv::GrammarSpec {
   struct EOL : terminal<eol> {};
   struct BlankLine : terminal<(option(space) + eol) | (space + eof)> {};
   struct COMMENT : terminal<lit<"*"> + many(cr<R"(^\r\n)">)> {};
-  struct WORD : terminal<some(cr<R"(^ \t\r\n\f\v)">)> {};
+  static constexpr auto wordText = some(cr<R"(^ \t\r\n\f\v)">);
+  struct WORD : terminal<wordText> {};
+  // The rest of the NAME card after the name, such as `SIZE: N=97, M=57`.
+  struct NameRemark
+      : terminal<!ikw<"FREE"> + wordText + many(space + wordText)> {};
   struct MarkerKind : terminal<as<[](std::string_view text) {
     return text.substr(1, text.size() - 2);
   }>(lit<"'"> + many(cr<R"(^'\r\n)">) + lit<"'">)> {};
@@ -154,66 +158,58 @@ struct Mps : cursiv::GrammarSpec {
                       option(space + assign<&ast::Entry::value>(ref<WORD>))> {};
   template <bool Fixed>
   struct RowDecl
-      : rule<!boundary +
-             cardFormat<Fixed>(
-                 assign<&ast::RowDecl::type>(
-                     ref<StartField<1, 1, fixedRowBody>>) +
-                     assign<&ast::RowDecl::name>(ref<LastField<2, 8>>),
-                 option(space) + assign<&ast::RowDecl::type>(ref<WORD>) +
-                     space + assign<&ast::RowDecl::name>(ref<WORD>))> {};
+      : rule<cardFormat<Fixed>(
+            assign<&ast::RowDecl::type>(ref<StartField<1, 1, fixedRowBody>>) +
+                assign<&ast::RowDecl::name>(ref<LastField<2, 8>>),
+            !boundary + option(space) + assign<&ast::RowDecl::type>(ref<WORD>) +
+                space + assign<&ast::RowDecl::name>(ref<WORD>))> {};
   template <std::size_t Pad>
   struct FixedEntry : rule<assign<&ast::Entry::row>(ref<Field<Pad, 8>>) +
                            assign<&ast::Entry::value>(ref<LastField<2, 12>>)> {
   };
   template <bool Fixed>
   struct ColumnCard
-      : rule<!boundary +
-             cardFormat<Fixed>(
-                 assign<&ast::ColumnCard::name>(
-                     ref<StartField<4, 8, fixedCardBody>>) +
-                     append<&ast::ColumnCard::entries>(ref<FixedEntry<2>>) +
-                     option(
-                         append<&ast::ColumnCard::entries>(ref<FixedEntry<3>>)),
-                 option(space) + assign<&ast::ColumnCard::name>(ref<WORD>) +
-                     some(space +
-                          append<&ast::ColumnCard::entries>(ref<Entry>)))> {};
+      : rule<cardFormat<Fixed>(
+            assign<&ast::ColumnCard::name>(
+                ref<StartField<4, 8, fixedCardBody>>) +
+                append<&ast::ColumnCard::entries>(ref<FixedEntry<2>>) +
+                option(append<&ast::ColumnCard::entries>(ref<FixedEntry<3>>)),
+            !boundary + option(space) +
+                assign<&ast::ColumnCard::name>(ref<WORD>) +
+                some(space + append<&ast::ColumnCard::entries>(ref<Entry>)))> {
+  };
   template <bool Fixed>
   struct Marker
-      : rule<!boundary +
-             cardFormat<Fixed>(
-                 assign<&ast::Marker::name>(
-                     ref<StartField<4, 8, fixedMarkerBody>>) +
-                     lit<"  'MARKER'"> + space +
-                     assign<&ast::Marker::kind>(ref<MarkerKind>),
-                 option(space) + assign<&ast::Marker::name>(ref<WORD>) + space +
-                     lit<"'MARKER'"> + space +
-                     assign<&ast::Marker::kind>(ref<MarkerKind>))> {};
+      : rule<cardFormat<Fixed>(
+            assign<&ast::Marker::name>(ref<StartField<4, 8, fixedMarkerBody>>) +
+                lit<"  'MARKER'"> + space +
+                assign<&ast::Marker::kind>(ref<MarkerKind>),
+            !boundary + option(space) + assign<&ast::Marker::name>(ref<WORD>) +
+                space + lit<"'MARKER'"> + space +
+                assign<&ast::Marker::kind>(ref<MarkerKind>))> {};
   template <std::size_t Pad>
   static constexpr auto fixedDataEntry =
       append<&ast::DataCard::fields>(ref<Field<Pad, 8>>) +
       append<&ast::DataCard::fields>(ref<LastField<2, 12>>);
   template <bool Fixed>
   struct DataCard
-      : rule<!boundary +
-             cardFormat<Fixed>(
-                 append<&ast::DataCard::fields>(
-                     ref<StartField<4, 8, fixedCardBody>>) +
-                     fixedDataEntry<2> + option(fixedDataEntry<3>),
-                 option(space) + some(append<&ast::DataCard::fields>(ref<WORD>),
-                                      space))> {};
+      : rule<cardFormat<Fixed>(
+            append<&ast::DataCard::fields>(
+                ref<StartField<4, 8, fixedCardBody>>) +
+                fixedDataEntry<2> + option(fixedDataEntry<3>),
+            !boundary + option(space) +
+                some(append<&ast::DataCard::fields>(ref<WORD>), space))> {};
   template <bool Fixed>
   struct BoundCard
-      : rule<!boundary +
-             cardFormat<Fixed>(
-                 assign<&ast::BoundCard::key>(
-                     ref<StartField<1, 2, fixedBoundBody>>) +
-                     append<&ast::BoundCard::fields>(ref<Field<1, 8>>) +
-                     append<&ast::BoundCard::fields>(ref<LastField<2, 8>>) +
-                     option(append<&ast::BoundCard::fields>(
-                         ref<LastField<2, 12>>)),
-                 option(space) + assign<&ast::BoundCard::key>(ref<WORD>) +
-                     many(space +
-                          append<&ast::BoundCard::fields>(ref<WORD>)))> {};
+      : rule<cardFormat<Fixed>(
+            assign<&ast::BoundCard::key>(
+                ref<StartField<1, 2, fixedBoundBody>>) +
+                append<&ast::BoundCard::fields>(ref<Field<1, 8>>) +
+                append<&ast::BoundCard::fields>(ref<LastField<2, 8>>) +
+                option(append<&ast::BoundCard::fields>(ref<LastField<2, 12>>)),
+            !boundary + option(space) +
+                assign<&ast::BoundCard::key>(ref<WORD>) +
+                many(space + append<&ast::BoundCard::fields>(ref<WORD>)))> {};
   template <bool Fixed>
   struct Quadratic
       : rule<(assign<&ast::QuadraticSection::kind>(ref<Header<"QUADOBJ">> |
@@ -226,15 +222,20 @@ struct Mps : cursiv::GrammarSpec {
              many(
                  append<&ast::QuadraticSection::cards>(ref<ColumnCard<Fixed>>) +
                  end)> {};
+  static constexpr auto sense = ikw<"MAX"> | ikw<"MIN">;
   static constexpr auto objectiveSense =
-      append<&ast::Model::objectiveSenses>(ikw<"MAX"> | ikw<"MIN">);
+      append<&ast::Model::objectiveSenses>(sense);
+  static constexpr auto nameRemark =
+      option(space + assign<&ast::Model::remark>(ref<NameRemark>));
   template <bool Fixed>
   static constexpr auto cards =
       option(option(space) + ikw<"NAME"> +
-             option(space + assign<&ast::Model::name>(ref<WORD>)) +
-             cardFormat<Fixed>(
-                 end,
-                 option(space + flag<&ast::Model::free>(ikw<"FREE">)) + end)) +
+             option(space + assign<&ast::Model::name>(ref<WORD>) +
+                    cardFormat<Fixed>(
+                        nameRemark,
+                        option(space + flag<&ast::Model::free>(ikw<"FREE">)) +
+                            nameRemark)) +
+             end) +
       many((option(space) + ikw<"OBJSENSE"> + option(space + objectiveSense) +
             end + many(option(space) + objectiveSense + end)) |
            (ref<Header<"ROWS">> + end +
@@ -253,8 +254,35 @@ struct Mps : cursiv::GrammarSpec {
   template <bool Fixed>
   struct Deck : rule<create<ast::Model> + cards<Fixed> + ref<Header<"ENDATA">> +
                      option(end)> {};
+  template <auto Body>
+  struct Line : terminal<Body> {};
+  template <auto Head, auto Card>
+  static constexpr auto fixedSection = Head + end + many(Card + end);
+  // A deck whose cards all keep to the columns of the fixed format, a line at a
+  // time.
+  struct FixedDeck
+      : rule<
+            option(option(space) + ikw<"NAME"> +
+                   option(space + ref<WORD> + option(space + ref<NameRemark>)) +
+                   end) +
+            many(
+                fixedSection<option(space) + ikw<"OBJSENSE"> +
+                                 option(space + sense),
+                             option(space) + sense> |
+                fixedSection<ref<Header<"ROWS">>, ref<Line<fixedRowBody>>> |
+                fixedSection<ref<Header<"COLUMNS">>,
+                             ref<Line<fixedMarkerBody | fixedCardBody>>> |
+                fixedSection<
+                    ref<Header<"RHS">> | ref<Header<"RANGES">> |
+                        ref<Header<"QUADOBJ">> | ref<Header<"QMATRIX">> |
+                        (option(space) +
+                         (ikw<"QSECTION"> | ikw<"QCMATRIX">)+space + ref<WORD>),
+                    ref<Line<fixedCardBody>>> |
+                fixedSection<ref<Header<"BOUNDS">>,
+                             ref<Line<fixedBoundBody>>>) +
+            ref<Header<"ENDATA">>> {};
   struct FixedReferences : terminal<&scan<fixedReferences> + boundary> {};
-  static constexpr auto fixed = &ref<FixedReferences> + &ref<Deck<true>>;
+  static constexpr auto fixed = &ref<FixedReferences> + ref<FixedDeck>;
   struct Model : rule<gaps + ((&ref<FixedReferences> + ref<Deck<true>>) |
                               (!fixed + ref<Deck<false>>))> {};
   using entry = Model;

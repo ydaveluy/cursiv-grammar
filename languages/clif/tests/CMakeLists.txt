@@ -1,12 +1,8 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 # The grammar itself: every sample of example/ parses as expected.
 add_executable(clif_grammar_test grammar_test.cpp)
-target_link_libraries(clif_grammar_test PRIVATE clifCore)
+target_link_libraries(clif_grammar_test PRIVATE clifCore cursiv::test)
 target_compile_definitions(clif_grammar_test PRIVATE
+    CURSIV_EXAMPLE_DIR="${PROJECT_SOURCE_DIR}/example"
     CURSIV_MODULE_SAMPLE="${PROJECT_SOURCE_DIR}/example/module.clif"
     CURSIV_LOGIC_SAMPLE="${CMAKE_CURRENT_SOURCE_DIR}/logic.clif")
 add_test(NAME clif_grammar_test COMMAND clif_grammar_test)

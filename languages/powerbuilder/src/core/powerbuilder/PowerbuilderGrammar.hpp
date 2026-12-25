@@ -164,15 +164,45 @@ struct Powerbuilder : cursiv::GrammarSpec {
   // The soft-keyword set of identifier_name_ex: each spelling is the SAME
   // `ikw<>` used at that word's own keyword call sites, so a state that
   // reads both a name and the keyword resolves it, never two tokens for one
-  // spelling.
-  static constexpr auto IdentifierNameEx =
+  // spelling. No path begins with CREATE, which begins an expression.
+  static constexpr auto FirstName =
       ref<ID> | ikw<"SELECT"> | ikw<"TYPE"> | ikw<"UPDATE"> | ikw<"DELETE"> |
       ikw<"OPEN"> | ikw<"CLOSE"> | ikw<"GOTO"> | ikw<"INSERT"> | ikw<"TIME"> |
-      ikw<"READONLY"> | ikw<"SQLCA"> | ikw<"CREATE"> | ikw<"VALUES"> |
-      ikw<"WINDOW"> | ikw<"SYSTEM"> | ikw<"DATE">;
+      ikw<"READONLY"> | ikw<"SQLCA"> | ikw<"VALUES"> | ikw<"WINDOW"> |
+      ikw<"SYSTEM"> | ikw<"DATE">;
+  static constexpr auto IdentifierNameEx = FirstName | ikw<"CREATE">;
 
   static constexpr auto FunctionNameKw =
       IdentifierNameEx | ikw<"POST"> | DataTypeKw;
+
+  // The reserved words of PowerScript.
+  static constexpr auto ReservedWord =
+      ikw<"ALIAS"> | ikw<"AND"> | ikw<"AUTOINSTANTIATE"> | ikw<"CALL"> |
+      ikw<"CASE"> | ikw<"CATCH"> | ikw<"CHOOSE"> | ikw<"CLOSE"> |
+      ikw<"COMMIT"> | ikw<"CONNECT"> | ikw<"CONSTANT"> | ikw<"CONTINUE"> |
+      ikw<"CREATE"> | ikw<"CURSOR"> | ikw<"DECLARE"> | ikw<"DELETE"> |
+      ikw<"DESCRIBE"> | ikw<"DESCRIPTOR"> | ikw<"DESTROY"> | ikw<"DISCONNECT"> |
+      ikw<"DO"> | ikw<"DYNAMIC"> | ikw<"ELSE"> | ikw<"ELSEIF"> | ikw<"END"> |
+      ikw<"ENUMERATED"> | ikw<"EVENT"> | ikw<"EXECUTE"> | ikw<"EXIT"> |
+      ikw<"EXTERNAL"> | ikw<"FALSE"> | ikw<"FETCH"> | ikw<"FINALLY"> |
+      ikw<"FIRST"> | ikw<"FOR"> | ikw<"FORWARD"> | ikw<"FROM"> |
+      ikw<"FUNCTION"> | ikw<"GLOBAL"> | ikw<"GOTO"> | ikw<"HALT"> | ikw<"IF"> |
+      ikw<"IMMEDIATE"> | ikw<"INDIRECT"> | ikw<"INSERT"> | ikw<"INTO"> |
+      ikw<"INTRINSIC"> | ikw<"IS"> | ikw<"LAST"> | ikw<"LIBRARY"> |
+      ikw<"LOOP"> | ikw<"NAMESPACE"> | ikw<"NATIVE"> | ikw<"NEXT"> |
+      ikw<"NOT"> | ikw<"OF"> | ikw<"ON"> | ikw<"OPEN"> | ikw<"OR"> |
+      ikw<"PARENT"> | ikw<"POST"> | ikw<"PREPARE"> | ikw<"PRIOR"> |
+      ikw<"PRIVATE"> | ikw<"PRIVATEREAD"> | ikw<"PRIVATEWRITE"> |
+      ikw<"PROCEDURE"> | ikw<"PROTECTED"> | ikw<"PROTECTEDREAD"> |
+      ikw<"PROTECTEDWRITE"> | ikw<"PROTOTYPES"> | ikw<"PUBLIC"> |
+      ikw<"READONLY"> | ikw<"REF"> | ikw<"RETURN"> | ikw<"ROLLBACK"> |
+      ikw<"RPCFUNC"> | ikw<"SELECT"> | ikw<"SELECTBLOB"> | ikw<"SHARED"> |
+      ikw<"STATIC"> | ikw<"STEP"> | ikw<"SUBROUTINE"> | ikw<"SUPER"> |
+      ikw<"SYSTEM"> | ikw<"SYSTEMREAD"> | ikw<"SYSTEMWRITE"> | ikw<"THEN"> |
+      ikw<"THIS"> | ikw<"THROW"> | ikw<"THROWS"> | ikw<"TO"> | ikw<"TRIGGER"> |
+      ikw<"TRUE"> | ikw<"TRY"> | ikw<"TYPE"> | ikw<"UNTIL"> | ikw<"UPDATE"> |
+      ikw<"UPDATEBLOB"> | ikw<"USING"> | ikw<"VARIABLES"> | ikw<"WHILE"> |
+      ikw<"WITH"> | ikw<"WITHIN"> | ikw<"XOR"> | ikw<"_DEBUG">;
 
   static constexpr auto AccessTypeKw =
       ikw<"PUBLIC"> | ikw<"PRIVATE"> | ikw<"PROTECTED">;
@@ -214,7 +244,19 @@ struct Powerbuilder : cursiv::GrammarSpec {
       : rule<assign<&ast::PathSegment::name>(IdentifierNameEx) +
              option(assign<&ast::PathSegment::index>(ref<ArrayIndex>))> {};
 
+  struct FirstSegment
+      : rule<create<ast::PathSegment>(
+            assign<&ast::PathSegment::name>(FirstName) +
+            option(assign<&ast::PathSegment::index>(ref<ArrayIndex>)))> {};
+
   struct Path
+      : rule<create<ast::Path>(
+            append<&ast::Path::segments>(ref<FirstSegment>) +
+            many(lit<"."> + append<&ast::Path::segments>(ref<PathSegment>)))> {
+  };
+
+  // The name of an event or of an ancestor may begin with CREATE.
+  struct EventPath
       : rule<create<ast::Path>(
             some(append<&ast::Path::segments>(ref<PathSegment>), lit<".">))> {};
 
@@ -315,7 +357,8 @@ struct Powerbuilder : cursiv::GrammarSpec {
                 option(flag<&ast::SpecialCall::haltClose>(ikw<"CLOSE">)))> {};
 
   struct PostfixPrimary
-      : rule<create<ast::Path>(append<&ast::Path::segments>(ref<PathSegment>)) |
+      : rule<create<ast::Path>(
+                 append<&ast::Path::segments>(ref<FirstSegment>)) |
              ref<CallHead> | ref<AncestorCall> | ref<SuperCall>> {};
 
   struct PostfixChain
@@ -333,7 +376,7 @@ struct Powerbuilder : cursiv::GrammarSpec {
             ikw<"CREATE"> +
             ((ikw<"USING"> +
               assign<&ast::CreateExpr::usingExpr>(ref<Expression>)) |
-             (option(ikw<"USING">) +
+             (option(ikw<"USING">) + !ReservedWord +
               option(assign<&ast::CreateExpr::qualifier>(ref<Path>) +
                      lit<".">) +
               assign<&ast::CreateExpr::type>(ref<TypeSpec>) +
@@ -464,7 +507,7 @@ struct Powerbuilder : cursiv::GrammarSpec {
   // `EVENT name(args)` is an event call or a forward declaration, never this.
   static constexpr auto VarEvent =
       flag<&ast::VariableDecl::isEventForm>(ikw<"EVENT">) +
-      assign<&ast::VariableDecl::eventName>(ref<Path>);
+      assign<&ast::VariableDecl::eventName>(ref<EventPath>);
 
   static constexpr auto VariableDeclSub =
       option(flag<&ast::VariableDecl::indirect>(ikw<"INDIRECT">)) +
@@ -472,18 +515,21 @@ struct Powerbuilder : cursiv::GrammarSpec {
       option(assign<&ast::VariableDecl::scope>(ScopeModifKw)) +
       (VarSub0 | VarSub1 | VarSub2 | VarEvent);
 
+  // A statement takes the `;` right after it.
+  static constexpr auto Semicolon = lit<";"> | !lit<";">;
+
   struct VariableDecl
       : rule<create<ast::VariableDecl>(
                  option(assign<&ast::VariableDecl::accessType>(AccessTypeKw)) +
                  VariableDeclSub) +
-             option(lit<";">)> {};
+             Semicolon> {};
 
   struct ConstantDecl
       : rule<create<ast::VariableDecl>(
                  option(assign<&ast::VariableDecl::accessType>(AccessTypeKw)) +
                  flag<&ast::VariableDecl::isConstant>(ikw<"CONSTANT">) +
                  VariableDeclSub) +
-             option(lit<";">)> {};
+             Semicolon> {};
 
   struct AccessMarker
       : rule<create<ast::AccessMarker>(
@@ -505,7 +551,7 @@ struct Powerbuilder : cursiv::GrammarSpec {
             assign<&ast::AssignStmt::target>(ref<PostfixChain>) +
             assign<&ast::AssignStmt::op>(AssignOp) +
             some(append<&ast::AssignStmt::rhs>(ref<Expression>), lit<",">) +
-            option(lit<";">))> {};
+            Semicolon)> {};
 
   struct IncDecOp : rule<(lit<"+"> + lit<"+">) | (lit<"-"> + lit<"-">)> {};
 
@@ -532,7 +578,7 @@ struct Powerbuilder : cursiv::GrammarSpec {
               option(flag<&ast::Call::hasParens>(lit<"(">) +
                      many(append<&ast::Call::args>(ref<Argument>), lit<",">) +
                      lit<")">)) |
-             (option(assign<&ast::Call::receiver>(ref<Path>) + lit<"`">) +
+             (option(assign<&ast::Call::receiver>(ref<EventPath>) + lit<"`">) +
               assign<&ast::Call::name>(ref<ID> | ikw<"DESCRIBE">) +
               option((flag<&ast::Call::ancestor>(lit<"::">) +
                       assign<&ast::Call::ancestorMethod>(
@@ -541,7 +587,7 @@ struct Powerbuilder : cursiv::GrammarSpec {
                      (flag<&ast::Call::hasParens>(lit<"(">) +
                       many(append<&ast::Call::args>(ref<Argument>), lit<",">) +
                       lit<")">)))) +
-            option(lit<";">))> {};
+            Semicolon)> {};
 
   struct DescribeStmt
       : rule<create<ast::DescribeStmt>(
@@ -556,12 +602,15 @@ struct Powerbuilder : cursiv::GrammarSpec {
       : rule<create<ast::ThrowStmt>(
             ikw<"THROW"> + assign<&ast::ThrowStmt::value>(ref<Expression>))> {};
 
+  // The next token is on the same line, or `&` continues the line.
+  static constexpr auto Continued =
+      gap::has(lit<"&"> + many(cr<R"( \t)">) + eol);
+  static constexpr auto SameLine = (!gap::line) | Continued;
+
   struct ReturnStmt
       : rule<create<ast::ReturnStmt>(
-            ikw<"RETURN"> +
-            option(
-                ((!gap::line) | gap::has(lit<"&"> + many(cr<R"( \t)">) + eol)) +
-                assign<&ast::ReturnStmt::value>(ref<Expression>)))> {};
+            ikw<"RETURN"> + option(SameLine + assign<&ast::ReturnStmt::value>(
+                                                  ref<Expression>)))> {};
 
   struct ContinueStmt : rule<create<ast::ContinueStmt> + ikw<"CONTINUE">> {};
   struct ExitStmt : rule<create<ast::ExitStmt> + ikw<"EXIT">> {};
@@ -590,15 +639,16 @@ struct Powerbuilder : cursiv::GrammarSpec {
             option(ikw<"ELSE"> +
                    many(append<&ast::IfStmt::elseBody>(ref<StmtLine>))) +
             flag<&ast::IfStmt::blockForm>(ikw<"END"> + ikw<"IF">) +
-            option(lit<";">))> {};
+            Semicolon)> {};
 
   struct IfSimpleStmt
       : rule<create<ast::IfStmt>(
             ikw<"IF"> + assign<&ast::IfStmt::cond>(ref<Expression>) +
-            ikw<"THEN"> + append<&ast::IfStmt::thenBody>(ref<Statement>) +
+            ikw<"THEN"> + SameLine +
+            append<&ast::IfStmt::thenBody>(ref<Statement>) +
             option(ikw<"ELSE"> +
                    append<&ast::IfStmt::elseBody>(ref<Statement>)) +
-            option(lit<";">))> {};
+            Semicolon)> {};
 
   struct CaseValueRange
       : rule<create<ast::CaseValueRange>(
@@ -685,14 +735,14 @@ struct Powerbuilder : cursiv::GrammarSpec {
             some(append<&ast::SqlInsertStmt::values>(ref<Expression> |
                                                      ref<BindParam>),
                  lit<",">) +
-            lit<")"> + option(lit<";">))> {};
+            lit<")"> + Semicolon)> {};
 
   struct SqlDeleteStmt
       : rule<create<ast::SqlDeleteStmt>(
             ikw<"DELETE"> + ikw<"FROM"> +
             assign<&ast::SqlDeleteStmt::table>(ref<Path>) +
-            assign<&ast::SqlDeleteStmt::where>(ref<WhereClause>) +
-            option(lit<";">))> {};
+            assign<&ast::SqlDeleteStmt::where>(ref<WhereClause>) + Semicolon)> {
+  };
 
   struct SqlSelectStmt
       : rule<create<ast::SqlSelectStmt>(
@@ -707,7 +757,7 @@ struct Powerbuilder : cursiv::GrammarSpec {
             option(assign<&ast::SqlSelectStmt::where>(ref<WhereClause>)) +
             option(ikw<"USING"> +
                    assign<&ast::SqlSelectStmt::usingConn>(ref<Path>)) +
-            option(lit<";">))> {};
+            Semicolon)> {};
 
   struct SqlUpdateStmt
       : rule<create<ast::SqlUpdateStmt>(
@@ -733,14 +783,14 @@ struct Powerbuilder : cursiv::GrammarSpec {
             option(flag<&ast::SqlCommitStmt::usingClause>(ikw<"USING">)) +
             option(flag<&ast::SqlCommitStmt::usingSqlca>(ikw<"SQLCA">) |
                    assign<&ast::SqlCommitStmt::usingName>(ref<Path>)) +
-            option(lit<";">))> {};
+            Semicolon)> {};
 
   struct ExecuteStmt
       : rule<create<ast::ExecuteStmt>(
             ikw<"EXECUTE"> +
             ((option(flag<&ast::ExecuteStmt::immediate>(ikw<"IMMEDIATE">)) +
               ((assign<&ast::ExecuteStmt::value>(ref<Path> | ref<Atom>) +
-                option(lit<";">)) |
+                Semicolon) |
                (assign<&ast::ExecuteStmt::value>(ref<BindParam>) +
                 option(ikw<"USING"> +
                        (flag<&ast::ExecuteStmt::usingSqlca>(ikw<"SQLCA">) |
@@ -753,12 +803,12 @@ struct Powerbuilder : cursiv::GrammarSpec {
                          ikw<"DESCRIPTOR">)) +
                      (flag<&ast::ExecuteStmt::usingSqlca>(ikw<"SQLCA">) |
                       assign<&ast::ExecuteStmt::usingName>(ref<Path>))) +
-              option(lit<";">))))> {};
+              Semicolon)))> {};
 
   struct CloseSqlStmt
       : rule<create<ast::CloseSqlStmt>(
             ikw<"CLOSE"> + assign<&ast::CloseSqlStmt::cursor>(ref<Path>) +
-            option(lit<";">))> {};
+            Semicolon)> {};
 
   struct DeclareProcedureStmt
       : rule<create<ast::DeclareProcedureStmt>(
@@ -767,7 +817,7 @@ struct Powerbuilder : cursiv::GrammarSpec {
             option(flag<&ast::DeclareProcedureStmt::dynamic>(ikw<"DYNAMIC">)) +
             ikw<"PROCEDURE"> + ikw<"FOR"> +
             assign<&ast::DeclareProcedureStmt::procName>(ref<Path>) +
-            option(lit<";">))> {};
+            Semicolon)> {};
 
   struct DeclareCursorStmt
       : rule<create<ast::DeclareCursorStmt>(
@@ -787,7 +837,7 @@ struct Powerbuilder : cursiv::GrammarSpec {
                         ikw<"DESCRIPTOR">) |
                     assign<&ast::OpenCursorStmt::usingName>(ref<Path>))) +
             option(assign<&ast::OpenCursorStmt::trailingIdent>(ref<Path>)) +
-            option(lit<";">))> {};
+            Semicolon)> {};
 
   struct FetchStmt
       : rule<create<ast::FetchStmt>(
@@ -799,7 +849,7 @@ struct Powerbuilder : cursiv::GrammarSpec {
               option(
                   flag<&ast::FetchStmt::usingDescriptor>(ikw<"DESCRIPTOR">)) +
               assign<&ast::FetchStmt::usingTarget>(ref<Path>))) +
-            option(lit<";">))> {};
+            Semicolon)> {};
 
   struct PrepareStmt
       : rule<create<ast::PrepareStmt>(
@@ -961,8 +1011,7 @@ struct Powerbuilder : cursiv::GrammarSpec {
   struct OnBody
       : rule<create<ast::OnBody>(
             ikw<"ON"> + assign<&ast::OnBody::target>(ref<Path>) +
-            option((lit<"."> + assign<&ast::OnBody::suffix>(ikw<"CREATE"> |
-                                                            ikw<"DESTROY">)) |
+            option((lit<"."> + assign<&ast::OnBody::suffix>(ikw<"DESTROY">)) |
                    assign<&ast::OnBody::suffix>(ikw<"OPEN"> | ikw<"CLOSE">)) +
             option(lit<";">) + many(append<&ast::OnBody::body>(ref<StmtLine>)) +
             ikw<"END"> + ikw<"ON">)> {};

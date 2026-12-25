@@ -185,6 +185,7 @@ struct WhenClause : cursiv::Extends<cursiv::AstNode> {
 };
 struct SelectStmt : cursiv::Extends<Stmt> {
   vector<WhenClause*> whens;
+  vector<Label*> labels;
   Block* otherwiseBody = nullptr;
   bool hasOtherwise = false;
 };

@@ -4,8 +4,7 @@
 cursiv_generate_language(ID lambda
     GRAMMAR    lambda/LambdaGrammar.hpp
     NAMESPACE  lambda::Lambda
-    EXTENSIONS .lambda
-    OUT        lambda/generated)
+    EXTENSIONS .lambda)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

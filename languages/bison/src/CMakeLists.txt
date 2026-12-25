@@ -4,8 +4,7 @@
 cursiv_generate_language(ID bison
     GRAMMAR    bison/BisonGrammar.hpp
     NAMESPACE  bison::Bison
-    EXTENSIONS .y
-    OUT        bison/generated)
+    EXTENSIONS .y)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

@@ -1,8 +1,9 @@
 #include "cookie/CoreServices.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #pragma once
 #include <array>
-#include <cstdio>
 #include <optional>
 #include <string>
 #include <utility>
@@ -13,7 +14,7 @@
 #include "cursiv/ValidationResult.hpp"
 
 namespace audit_regressions {
-inline bool run(const cookie::CookieCoreServices& services) {
+inline void run(const cookie::CookieCoreServices& services) {
   struct Case {
     const char* source;
     std::vector<std::pair<std::string, std::optional<std::string>>> pairs;
@@ -41,28 +42,25 @@ inline bool run(const cookie::CookieCoreServices& services) {
   };
   for (const auto& test : cases) {
     const std::string source(test.source);
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, source);
     const auto* doc = result.valueAs<cookie::ast::Document>();
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !doc ||
-        doc->pairs.size() != test.pairs.size())
-      return false;
-    if (!cursiv::test::validationHelper(services, source).diagnostics.empty())
-      return false;
+
+    REQUIRE(doc);
+    REQUIRE(doc->pairs.size() == test.pairs.size());
+    CHECK(cursiv::test::validationHelper(services, source).diagnostics.empty());
     for (std::size_t i = 0; i < test.pairs.size(); ++i) {
       const auto* pair = doc->pairs[i];
-      if (pair->name != test.pairs[i].first ||
-          cookie::decoded_value(*pair) != test.pairs[i].second ||
-          pair->parent != doc)
-        return false;
+      CHECK(pair->name == test.pairs[i].first);
+      CHECK(cookie::decoded_value(*pair) == test.pairs[i].second);
+      CHECK(pair->parent == doc);
     }
   }
   for (const char* source :
        {"a=\"b\"c=d", "a=\"b\" c=d", "id=x; Secure HttpOnly"}) {
     const auto parsed = services.parser->parse(source, cursiv::kNoCancel);
-    if (parsed.accepted && !parsed.cst().recovered() &&
-        parsed.diagnostics.empty())
-      return false;
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
   }
   for (const auto& test :
        std::array{std::pair{"na/me=1", "cookie.name"},
@@ -70,14 +68,13 @@ inline bool run(const cookie::CookieCoreServices& services) {
                   std::pair{"Secure", "cookie.attribute"},
                   std::pair{R"(id="a\012b")", "cookie.control"}}) {
     const std::string source(test.first);
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered()) return false;
+    cursiv::test::expectCleanParse(*services.parser, source, source);
+
     const auto validation = cursiv::test::validationHelper(services, source);
     bool found = false;
     for (const auto& d : validation.diagnostics)
       found |= d.code && d.code->isString() && d.code->string() == test.second;
-    if (!found) return false;
+    CHECK(found);
   }
-  return true;
 }
 }  // namespace audit_regressions

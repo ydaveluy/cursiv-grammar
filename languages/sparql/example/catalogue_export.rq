@@ -1,0 +1,141 @@
+# Export of the institute's publication catalogue to a public vocabulary.
+#
+# Reads the internal graphs (people, publications, projects) and builds one
+# description per publication with schema.org, Dublin Core and FOAF terms.
+# Kept to SPARQL 1.0 so that the old endpoint of the library can run it.
+
+BASE <http://example.org/institute/>
+
+PREFIX rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs:    <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX xsd:     <http://www.w3.org/2001/XMLSchema#>
+PREFIX foaf:    <http://xmlns.com/foaf/0.1/>
+PREFIX dc:      <http://purl.org/dc/elements/1.1/>
+PREFIX dct:     <http://purl.org/dc/terms/>
+PREFIX skos:    <http://www.w3.org/2004/02/skos/core#>
+PREFIX bibo:    <http://purl.org/ontology/bibo/>
+PREFIX schema:  <http://schema.org/>
+PREFIX inst:    <ontology#>
+
+CONSTRUCT {
+  ?publication a schema:ScholarlyArticle ;
+               schema:name ?title ;
+               schema:abstract ?abstract ;
+               schema:datePublished ?issued ;
+               schema:inLanguage ?language ;
+               schema:identifier ?doi ;
+               schema:url ?page ;
+               schema:license ?license ;
+               schema:isPartOf ?venue ;
+               schema:pagination ?pages ;
+               schema:about ?concept ;
+               schema:funding ?project ;
+               schema:author ?author .
+
+  ?author a schema:Person ;
+          schema:name ?authorName ;
+          schema:affiliation ?organisation ;
+          schema:sameAs ?orcid .
+
+  ?organisation a schema:Organization ;
+                schema:name ?organisationName .
+
+  ?venue a schema:Periodical ;
+         schema:name ?venueName ;
+         schema:issn ?issn .
+
+  ?concept skos:prefLabel ?conceptLabel ;
+           skos:broader ?broader .
+
+  ?project a schema:ResearchProject ;
+           schema:name ?projectName ;
+           schema:funder [ schema:name ?funderName ] .
+}
+FROM <graph/publications>
+FROM <graph/people>
+FROM NAMED <graph/projects>
+WHERE {
+  ?publication rdf:type ?kind ;
+               dc:title ?title ;
+               dct:issued ?issued ;
+               dct:creator ?author .
+
+  # Articles and conference papers only, from the last five years.
+  FILTER (?kind = bibo:AcademicArticle || ?kind = bibo:Article || ?kind = inst:ConferencePaper)
+  FILTER (?issued >= "2022-01-01"^^xsd:date && ?issued < "2027-01-01"^^xsd:date)
+  FILTER (lang(?title) = "" || langMatches(lang(?title), "en") || langMatches(lang(?title), "fr"))
+
+  ?author foaf:name ?authorName .
+
+  OPTIONAL {
+    ?publication dct:abstract ?abstract .
+    FILTER langMatches(lang(?abstract), "en")
+  }
+
+  OPTIONAL { ?publication dct:language ?language . }
+  OPTIONAL { ?publication bibo:doi ?doi . }
+  OPTIONAL { ?publication bibo:pages ?pages . }
+
+  # A landing page, or else the address of the deposited file.
+  OPTIONAL {
+    { ?publication foaf:page ?page . }
+    UNION
+    { ?publication inst:depositedFile ?file .
+      ?file schema:contentUrl ?page ;
+            inst:visibility "public" . }
+  }
+
+  # Only licences of the Creative Commons family are exported.
+  OPTIONAL {
+    ?publication dct:license ?license .
+    FILTER regex(str(?license), "^https?://creativecommons\\.org/", "i")
+  }
+
+  OPTIONAL {
+    ?publication dct:isPartOf ?venue .
+    ?venue dc:title ?venueName .
+    OPTIONAL { ?venue bibo:issn ?issn . }
+  }
+
+  OPTIONAL {
+    ?publication dct:subject ?concept .
+    ?concept skos:inScheme <scheme/research-topics> ;
+             skos:prefLabel ?conceptLabel .
+    FILTER (lang(?conceptLabel) = "en")
+    OPTIONAL { ?concept skos:broader ?broader . }
+  }
+
+  OPTIONAL {
+    ?author inst:memberOf ?organisation .
+    ?organisation rdfs:label ?organisationName .
+    FILTER (lang(?organisationName) = "en" || lang(?organisationName) = "")
+  }
+
+  OPTIONAL {
+    ?author foaf:account ?account .
+    ?account foaf:accountServiceHomepage <https://orcid.org/> ;
+             foaf:accountName ?orcid .
+  }
+
+  OPTIONAL {
+    GRAPH <graph/projects> {
+      ?project inst:produced ?publication ;
+               dc:title ?projectName .
+      OPTIONAL {
+        ?project inst:fundedBy ?funder .
+        ?funder foaf:name ?funderName .
+        FILTER (isIRI(?funder) && !sameTerm(?funder, <unit/internal>))
+      }
+    }
+  }
+
+  # Drafts, retracted items and embargoed items stay private.
+  OPTIONAL { ?publication inst:retractedOn ?retracted . }
+  OPTIONAL { ?publication inst:embargoUntil ?embargo . }
+  FILTER (!bound(?retracted))
+  FILTER (!bound(?embargo) || ?embargo < "2026-12-31"^^xsd:date)
+  FILTER (!regex(?title, "^(draft|preprint)\\b", "i"))
+}
+ORDER BY DESC(?issued) ?title ?authorName
+LIMIT 5000
+OFFSET 0

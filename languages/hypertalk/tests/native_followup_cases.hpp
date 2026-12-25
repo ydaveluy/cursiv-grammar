@@ -1,13 +1,14 @@
 #pragma once
-#include <cstdio>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "hypertalk/CoreServices.hpp"
 #include "hypertalk/ast.hpp"
 
 namespace hypertalk_native_followup {
-inline bool run(const hypertalk::HypertalkCoreServices& services) {
+inline void run(const hypertalk::HypertalkCoreServices& services) {
   const std::string source =
       "on Native\n"
       "  -- a pipe | in a comment is still a comment\n"
@@ -37,12 +38,8 @@ inline bool run(const hypertalk::HypertalkCoreServices& services) {
       "  show all cards\n"
       "  go next\n"
       "end native\n";
-  const auto result = services.parser->parse(source, cursiv::kNoCancel);
-  if (!result.accepted || result.cst().recovered() ||
-      !result.diagnostics.empty() || !result.value) {
-    std::fprintf(stderr, "hypertalk native: clean native script expected\n");
-    return false;
-  }
+  const auto result = cursiv::test::expectCleanParse(*services.parser, source);
+
   bool defaultTicks = false, explicitTicks = false, send = false, read = false,
        push = false;
   bool trueValue = false, falseValue = false, date = false, time = false,
@@ -128,19 +125,65 @@ inline bool run(const hypertalk::HypertalkCoreServices& services) {
             destination->position == hypertalk::ast::Position::Next;
     }
   }
-  const bool ok = defaultTicks && explicitTicks && send && read && push &&
-                  trueValue && falseValue && date && time && longDate &&
-                  englishDate && password && fileAnswer && programAnswer &&
-                  visual && messages && errors && doLanguage && modem && menu &&
-                  pop && printing && showAt && allCards && go;
-  if (!ok)
-    std::fprintf(
-        stderr, "hypertalk native: command/constant/format fields were lost\n");
+  CHECK(defaultTicks);
+  CHECK(explicitTicks);
+  CHECK(send);
+  CHECK(read);
+  CHECK(push);
+  CHECK(trueValue);
+  CHECK(falseValue);
+  CHECK(date);
+  CHECK(time);
+  CHECK(longDate);
+  CHECK(englishDate);
+  CHECK(password);
+  CHECK(fileAnswer);
+  CHECK(programAnswer);
+  CHECK(visual);
+  CHECK(messages);
+  CHECK(errors);
+  CHECK(doLanguage);
+  CHECK(modem);
+  CHECK(menu);
+  CHECK(pop);
+  CHECK(printing);
+  CHECK(showAt);
+  CHECK(allCards);
+  CHECK(go);
+
+  // An identifier alone is a variable. `the`, a length, an owner or a property
+  // word makes a property.
+  const auto values = cursiv::test::expectCleanParse(
+      *services.parser,
+      "put foo\nput foo of me\nput the foo\nput long foo of foo\n"
+      "put marked\nput rect of foo\nput sum(1, foo)\nput number()\n"
+      "put annuity(1, 2)\n");
+  std::string kinds;
+  for (const auto* node : values.nodes()) {
+    const auto* put = cursiv::ast_cast<hypertalk::ast::PutCmd>(node);
+    if (!put || put->values.size() != 1) continue;
+    if (const auto* variable =
+            cursiv::ast_cast<hypertalk::ast::NameRef>(put->values[0]))
+      kinds += "variable " + std::string(variable->name) + "\n";
+    if (const auto* property =
+            cursiv::ast_cast<hypertalk::ast::PropertyRef>(put->values[0]))
+      kinds += (property->length ? "long property " : "property ") +
+               std::string(property->name) +
+               (property->ofTarget ? " of\n" : "\n");
+    if (const auto* call =
+            cursiv::ast_cast<hypertalk::ast::FuncCall>(put->values[0]))
+      kinds += "call " + std::string(call->name) + " " +
+               std::to_string(call->args.size()) + "\n";
+  }
+  CHECK(kinds ==
+        "variable foo\nproperty foo of\nproperty foo\nlong property foo of\n"
+        "property marked\nproperty rect of\ncall sum 2\ncall number 0\n"
+        "call annuity 2\n");
+
   for (const char* invalid :
-       {"lock screen with dissolve\n", "hide all cards\n"})
-    if (cursiv::test::validationHelper(services, std::string(invalid))
-            .diagnostics.size() != 1)
-      return false;
-  return ok;
+       {"lock screen with dissolve\n", "hide all cards\n"}) {
+    CHECK(cursiv::test::validationHelper(services, std::string(invalid))
+              .diagnostics.size() == 1);
+  }
 }
 }  // namespace hypertalk_native_followup

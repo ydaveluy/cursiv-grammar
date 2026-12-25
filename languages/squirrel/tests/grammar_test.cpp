@@ -12,6 +12,7 @@
 #include <string_view>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
@@ -50,12 +51,25 @@ cursiv::ParseResult parse(std::string_view text) {
 }
 
 const char* const kExamples[] = {
-    "ackermann.nut", "array.nut",       "classattributes.nut",
-    "class.nut",     "coroutines.nut",  "delegation.nut",
-    "fibonacci.nut", "flow.nut",        "generators.nut",
-    "hello.nut",     "list.nut",        "loops.nut",
-    "matrix.nut",    "metamethods.nut", "methcall.nut",
-    "regex.nut",     "tailstate.nut",
+    "ackermann.nut",
+    "array.nut",
+    "classattributes.nut",
+    "class.nut",
+    "coroutines.nut",
+    "delegation.nut",
+    "fibonacci.nut",
+    "flow.nut",
+    "generators.nut",
+    "hello.nut",
+    "LIS3DH.device.lib.nut",
+    "list.nut",
+    "loops.nut",
+    "matrix.nut",
+    "metamethods.nut",
+    "methcall.nut",
+    "Promise.lib.nut",
+    "regex.nut",
+    "tailstate.nut",
 };
 
 void every_example_parses_clean() {
@@ -63,10 +77,9 @@ void every_example_parses_clean() {
     const std::string text =
         cursiv::test::readFile(std::string(CURSIV_EXAMPLE_DIR) + "/" + name);
     CHECK(!text.empty());
-    const cursiv::ParseResult r = parse(kept(text));
-    CHECK(r.accepted);
-    CHECK(!r.cst().recovered());
-    CHECK(r.diagnostics.empty());
+    const cursiv::ParseResult r =
+        cursiv::test::expectCleanParse(engine(), kept(text));
+
     ast::Chunk* const root = as<ast::Chunk>(r.value);
     CHECK(root != nullptr);
   }
@@ -80,8 +93,7 @@ void ackermann_values() {
       std::string(CURSIV_EXAMPLE_DIR) + "/ackermann.nut");
   const cursiv::ParseResult r = parse(kept(text));
   ast::Chunk* const root = as<ast::Chunk>(r.value);
-  CHECK(root != nullptr && root->body.size() >= 2);
-  if (root == nullptr || root->body.size() < 2) return;
+  REQUIRE(root != nullptr && root->body.size() >= 2);
 
   ast::FunctionDecl* const ack = as<ast::FunctionDecl>(root->body[0]);
   CHECK(ack != nullptr && ack->path.size() == 1 && ack->path[0] == "Ack");
@@ -100,8 +112,7 @@ void class_values() {
       cursiv::test::readFile(std::string(CURSIV_EXAMPLE_DIR) + "/class.nut");
   const cursiv::ParseResult r = parse(kept(text));
   ast::Chunk* const root = as<ast::Chunk>(r.value);
-  CHECK(root != nullptr);
-  if (root == nullptr) return;
+  REQUIRE(root != nullptr);
 
   ast::ClassDecl* vector3 = nullptr;
   for (ast::Stmt* const stmt : root->body) {
@@ -112,8 +123,7 @@ void class_values() {
       break;
     }
   }
-  CHECK(vector3 != nullptr);
-  if (vector3 == nullptr) return;
+  REQUIRE(vector3 != nullptr);
   const auto* target = as<ast::Ident>(vector3->target);
   const auto* base = as<ast::Ident>(vector3->base);
   CHECK(target && target->name == "Vector3" && target->parent == vector3);
@@ -133,10 +143,10 @@ void class_values() {
 // comma operator, and `local function`.
 void uncovered_constructs() {
   {
-    const cursiv::ParseResult r =
-        parse(kept("const LIMIT = 10;\n"
-                   "enum Color { Red, Green = 2, Blue }\n"));
-    CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+    const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+        engine(), kept("const LIMIT = 10;\n"
+                       "enum Color { Red, Green = 2, Blue }\n"));
+
     ast::Chunk* const root = as<ast::Chunk>(r.value);
     CHECK(root != nullptr && root->body.size() == 2);
     if (root != nullptr && root->body.size() == 2) {
@@ -153,12 +163,12 @@ void uncovered_constructs() {
   }
   {
     const cursiv::ParseResult r =
-        parse(kept("try {\n"
-                   "    throw \"boom\";\n"
-                   "} catch (e) {\n"
-                   "    print(e);\n"
-                   "}\n"));
-    CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+        cursiv::test::expectCleanParse(engine(), kept("try {\n"
+                                                      "    throw \"boom\";\n"
+                                                      "} catch (e) {\n"
+                                                      "    print(e);\n"
+                                                      "}\n"));
+
     ast::Chunk* const root = as<ast::Chunk>(r.value);
     CHECK(root != nullptr && root->body.size() == 1);
     if (root != nullptr && root->body.size() == 1) {
@@ -168,12 +178,12 @@ void uncovered_constructs() {
   }
   {
     // Bitwise ops, a short lambda and a native variadic function.
-    const cursiv::ParseResult r =
-        parse(kept("local m = (a & b) | (c ^ d) | ~e;\n"
-                   "local s = a << 2 >> 1 >>> 1;\n"
-                   "local f = @(x) x + 1;\n"
-                   "function g(a, b, ...) { return a + b; }\n"));
-    CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+    const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+        engine(), kept("local m = (a & b) | (c ^ d) | ~e;\n"
+                       "local s = a << 2 >> 1 >>> 1;\n"
+                       "local f = @(x) x + 1;\n"
+                       "function g(a, b, ...) { return a + b; }\n"));
+
     ast::Chunk* const root = as<ast::Chunk>(r.value);
     CHECK(root != nullptr && root->body.size() == 4);
     if (root != nullptr && root->body.size() == 4) {
@@ -192,10 +202,10 @@ void uncovered_constructs() {
   }
   {
     // The comma operator, and `local function`.
-    const cursiv::ParseResult r =
-        parse(kept("local x = (1, 2, 3);\n"
-                   "local function inc(n) { return n + 1; }\n"));
-    CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+    const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+        engine(), kept("local x = (1, 2, 3);\n"
+                       "local function inc(n) { return n + 1; }\n"));
+
     ast::Chunk* const root = as<ast::Chunk>(r.value);
     CHECK(root != nullptr && root->body.size() == 2);
     if (root != nullptr && root->body.size() == 2) {
@@ -251,9 +261,10 @@ void instanceof_precedence() {
 }  // namespace
 
 int main() {
-  if (!audit_regressions::run() || !squirrel_native_validation() ||
-      !squirrel_native_cases::run())
-    return 1;
+  cursiv::test::countExpectations();
+  audit_regressions::run();
+  squirrel_native_validation();
+  squirrel_native_cases::run();
   every_example_parses_clean();
   ackermann_values();
   class_values();

@@ -385,7 +385,6 @@ struct JavaScriptSyntax : JavaScriptCommon {
   struct BitwiseOrExpr;
   struct UnaryExpr;
   struct UpdateExpr;
-  struct PostfixExpr;
   struct PrimaryExpr;
   struct NewExpr_;
   struct ArrowFunctionExpr_;
@@ -471,7 +470,8 @@ struct JavaScriptSyntax : JavaScriptCommon {
   }
 
   struct MemberOnlyExpr
-      : rule<(ref<PrimaryExpr> | ref<NewExpr_>)+many(memberTail<false>())> {};
+      : rule<(ref<PrimaryExpr> | ref<NewExpr_>)+many(memberTail<false>()) +
+             !(lit<"."> | lit<"[">)> {};
 
   // A `(` after `new X` is X's arguments, never a call on the bare `new X`.
   struct NewExpr_
@@ -485,32 +485,37 @@ struct JavaScriptSyntax : JavaScriptCommon {
                flag<&ast::CallExpr::optional>(lit<"?.">) + callArguments());
   }
 
-  static consteval auto postfixTail() {
+  static consteval auto callTail() {
     return memberTail<false>() |
-           nest<ast::CallExpr, &ast::CallExpr::callee>(callArguments()) |
-           // No line break before a postfix operator: `a \n ++b` is two
-           // statements.
-           nest<ast::PostfixUpdateExpr, &ast::PostfixUpdateExpr::operand>(
-               !LineBreak +
-               assign<&ast::PostfixUpdateExpr::op>(lit<"++"> | lit<"--">));
+           nest<ast::CallExpr, &ast::CallExpr::callee>(callArguments());
   }
 
-  // An optional chain cannot be a template tag, even across a line break.
-  struct PostfixExpr
+  // `(`, `[` and a template always go on with a chain, even across a line
+  // break.
+  static constexpr auto EndOfChain =
+      !(lit<"("> | lit<"["> | ref<TplNoSub> | ref<TplHead>);
+  struct CallChain
       : rule<(ref<PrimaryExpr> | ref<NewExpr_>)+many(
-                 postfixTail() | nest<ast::TemplateLit, &ast::TemplateLit::tag>(
-                                     templateBody())) +
-             option(optionalTail() + many(postfixTail() | optionalTail()) +
-                    !(ref<TplNoSub> | ref<TplHead>))> {};
+                 callTail() | nest<ast::TemplateLit, &ast::TemplateLit::tag>(
+                                  templateBody())) +
+             EndOfChain> {};
 
-  // UpdateExpression: a postfix chain, or prefix `++`/`--` of a full unary
-  // expression -- the only unary forms `**` accepts on its left (`++x ** 2`
-  // parses, `-x ** 2`/`typeof x ** 2`/... are a SyntaxError below).
+  // UpdateExpression: a chain, with a postfix operator on its line (`a \n ++b`
+  // is two statements) or with optional parts, which take neither an update
+  // operator nor a template; or prefix `++`/`--` of a full unary expression --
+  // the only unary forms `**` accepts on its left (`++x ** 2` parses,
+  // `-x ** 2`/`typeof x ** 2`/... are a SyntaxError below).
   struct UpdateExpr
       : rule<create<ast::PrefixUpdateExpr>(
                  assign<&ast::PrefixUpdateExpr::op>(lit<"++"> | lit<"--">) +
                  assign<&ast::PrefixUpdateExpr::operand>(ref<UnaryExpr>))  //
-             | ref<PostfixExpr>> {};
+             | (ref<CallChain> +
+                option(nest<ast::PostfixUpdateExpr,
+                            &ast::PostfixUpdateExpr::operand>(
+                           !LineBreak + assign<&ast::PostfixUpdateExpr::op>(
+                                            lit<"++"> | lit<"--">)) |
+                       (optionalTail() + many(callTail() | optionalTail()) +
+                        EndOfChain)))> {};
 
   // -- Unary chain ----
   struct PrefixedExpr
@@ -791,12 +796,11 @@ struct JavaScriptSyntax : JavaScriptCommon {
 
   struct VariableStatement : rule<ref<VarDeclList> + Eos> {};
 
-  // `async function` also needs no guard here: read as a bare `async`
-  // expression statement, it leaves "function" where `Eos` cannot stand, so
-  // that reading fails and only FunctionDeclaration's survives.
+  // What opens a declaration opens no expression statement.
+  static constexpr auto DeclarationStart =
+      kw<"class"> | kw<"function"> | ref<ASYNC_FUNCTION>;
   struct ExpressionStatement
       : rule<create<ast::ExprStmt>(
-            !lit<"{"> + !kw<"class"> + !kw<"function"> +
             assign<&ast::ExprStmt::expression>(ref<Expression>) + Eos)> {};
 
   struct BlockStmt_
@@ -932,7 +936,7 @@ struct JavaScriptSyntax : JavaScriptCommon {
               (assign<&ast::ExportStmt::declaration>(
                    ref<DefaultFunctionDeclaration> |
                    ref<DefaultClassDeclaration>)  //
-               | (!kw<"function"> + !kw<"class"> +
+               | (!DeclarationStart +
                   assign<&ast::ExportStmt::defaultExpr>(ref<AssignExpr>) +
                   Eos)))  //
              | (flag<&ast::ExportStmt::isNamespace>(lit<"*">) +
@@ -957,7 +961,8 @@ struct JavaScriptSyntax : JavaScriptCommon {
              ref<ContinueStatement> | ref<BreakStatement> |
              ref<ReturnStatement> | ref<WithStatement> | ref<SwitchStatement> |
              ref<ThrowStatement> | ref<TryStatement> | ref<DebuggerStatement> |
-             ref<LabelledStatement> | ref<ExpressionStatement>> {};
+             (!(lit<"{"> | DeclarationStart) +
+              (ref<LabelledStatement> | ref<ExpressionStatement>))> {};
 
   struct Program_
       : rule<create<ast::Program>(

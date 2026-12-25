@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
@@ -76,9 +77,8 @@ inline void run() {
       CHECK(value(section->lines[6]->fields[0]).empty());
     }
   }
-  std::vector<cursiv::Diagnostic> diagnostics;
-  language.language.documentValidator->validateDocument(document, diagnostics,
-                                                        cursiv::kNoCancel);
+  auto diagnostics = language.language.documentValidator->validateDocument(
+      document, cursiv::kNoCancel);
   CHECK(diagnostics.empty());
   for (const std::string& invalid : std::vector<std::string>{
            "before=value\n[S]\nk=v\n", "[" + std::string(256, 's') + "]\n"}) {
@@ -89,9 +89,8 @@ inline void run() {
         bad.textDocument().getText(), cursiv::kNoCancel);
     CHECK(bad.parseResult.accepted && !bad.parseResult.cst().recovered() &&
           bad.parseResult.diagnostics.empty());
-    diagnostics.clear();
-    language.language.documentValidator->validateDocument(bad, diagnostics,
-                                                          cursiv::kNoCancel);
+    diagnostics = language.language.documentValidator->validateDocument(
+        bad, cursiv::kNoCancel);
     const auto expected =
         invalid[0] == '[' ? "inf.section-length" : "inf.section";
     bool found = false;
@@ -109,10 +108,9 @@ inline void run() {
         "  second" + ending + "token=%str;key%,tail ; comment" + ending +
         "next=last" + ending;
     const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* doc = result.valueAs<inf::ast::Document>();
-    CHECK(result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty() && doc && doc->sections.size() == 1 &&
+    CHECK(doc && doc->sections.size() == 1 &&
           doc->sections[0]->lines.size() == 3);
     if (doc && doc->sections.size() == 1 &&
         doc->sections[0]->lines.size() == 3) {

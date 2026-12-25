@@ -2,11 +2,11 @@
 // reads names alone reads it as one, and the validator refuses it there,
 // leaving keywords, strings and comments alone.
 
-#include <cstdio>
 #include <string>
 #include <string_view>
 
 #include "c/CoreServices.hpp"
+#include "cursiv/Check.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/services/SharedCoreServices.hpp"
 #include "cursiv/validation/Diagnostic.hpp"
@@ -16,8 +16,6 @@
 #include "cursiv/workspace/Documents.hpp"
 
 namespace {
-
-int failures = 0;
 
 // The error diagnostics a document ends the build with: the parse's and the
 // validator's alike.
@@ -41,24 +39,13 @@ std::size_t errors(std::string_view text) {
 
 void expect(std::string_view text, std::size_t want) {
   const std::size_t got = errors(text);
-  if (got != want) {
-    ++failures;
-    std::printf("FAIL %zu error(s), wanted %zu: %s\n", got, want,
-                std::string(text).c_str());
-  }
+  CHECK(got == want);
 }
 
 // Refused by the grammar: how many errors the repair adds is its own.
-void expect_refused(std::string_view text) {
-  if (errors(text) == 0) {
-    ++failures;
-    std::printf("FAIL no error: %s\n", std::string(text).c_str());
-  }
-}
+void expect_refused(std::string_view text) { CHECK(errors(text) != 0); }
 
-}  // namespace
-
-int main() {
+void the_sample_parses() {
   expect("int x;\n", 0);
   expect("typedef int T;\nT y;\n", 0);
   expect("int main(void) { return sizeof(int); }\n", 0);
@@ -75,6 +62,12 @@ int main() {
   expect("struct if { int a; };\n", 1);
   expect("enum E { for };\n", 1);
   expect("enum F { const };\n", 1);
-  if (failures == 0) std::printf("c: reserved words refused as names\n");
-  return failures == 0 ? 0 : 1;
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_sample_parses();
+  return cursiv::test::report("c_reserved_test");
 }

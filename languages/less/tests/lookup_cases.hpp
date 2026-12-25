@@ -1,11 +1,12 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 #include <variant>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "less/CoreServices.hpp"
@@ -37,14 +38,7 @@ inline const a::Expr* atom(const a::CommandStatement* value) {
   const auto* term = mul->terms[0];
   return term && term->items.size() == 1 ? term->items[0] : nullptr;
 }
-inline bool run(const less::LessCoreServices& services) {
-  bool ok = true;
-  const auto check = [&](bool value, const char* name, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "less lookup %s: %s\n", name, message);
-      ok = false;
-    }
-  };
+inline void run(const less::LessCoreServices& services) {
   struct Case {
     const char* name;
     const char* source;
@@ -127,15 +121,10 @@ inline bool run(const less::LessCoreServices& services) {
     const auto parsed = services.parser->parse(test.source, cursiv::kNoCancel);
     const bool clean = parsed.accepted && !parsed.cst().recovered() &&
                        parsed.diagnostics.empty() && parsed.value;
-    check(clean == test.parses, test.name,
-          "native complete-source parser verdict");
-    if (clean != test.parses)
-      for (const auto& d : parsed.diagnostics)
-        std::fprintf(stderr, "kind%u element%u bytes%u..%u\n", unsigned(d.kind),
-                     d.element, d.begin, d.end);
+    CHECK(clean == test.parses);
+
     if (!clean) continue;
-    check(parsed.cst().text() == test.source, test.name,
-          "complete source text");
+    CHECK(parsed.cst().text() == test.source);
     std::vector<const a::NamespaceValue*> namespaces;
     std::vector<const a::MixinRef*> calls;
     for (const auto* node : parsed.nodes()) {
@@ -144,8 +133,7 @@ inline bool run(const less::LessCoreServices& services) {
       if (const auto* value = cursiv::ast_cast<a::MixinRef>(node))
         calls.push_back(value);
     }
-    check(namespaces.size() == test.namespaces && calls.size() == test.calls,
-          test.name, "native namespace/mixin-call classification");
+    CHECK(namespaces.size() == test.namespaces && calls.size() == test.calls);
     if (namespaces.size() == 1) {
       const auto* ns = namespaces[0];
       std::string keys;
@@ -153,36 +141,27 @@ inline bool run(const less::LessCoreServices& services) {
         if (i) keys += '|';
         keys += ns->lookups[i];
       }
-      check(ns->lookups.size() == test.lookupCount && keys == test.lookups,
-            test.name, "ordered raw lookup names, prefixes and empty []");
-      check(bool(ns->call) != bool(ns->variable), test.name,
-            "exactly one native callee kind");
-      if (ns->variable)
-        check(ns->variable->parent == ns &&
-                  variable(ns->variable) == test.variable,
-              test.name, "variable/indirect-variable raw spelling and owner");
-      else
-        check(ns->call && ns->call->parent == ns && test.variable[0] == '\0',
-              test.name, "mixin invocation owned by lookup");
+      CHECK(ns->lookups.size() == test.lookupCount && keys == test.lookups);
+      CHECK(bool(ns->call) != bool(ns->variable));
+      if (ns->variable) {
+        CHECK(ns->variable->parent == ns &&
+              variable(ns->variable) == test.variable);
+      } else
+        CHECK(ns->call && ns->call->parent == ns && test.variable[0] == '\0');
     }
     if (calls.size() == 1) {
       const auto* call = calls[0];
       const auto* target = call->target;
-      check(target && target->parent == call &&
-                target->elements.size() == test.elements &&
-                call->hasArguments == test.hasArguments && !call->important,
-            test.name,
-            "native target structure, absent/empty parentheses and important "
-            "flag");
+      CHECK(target && target->parent == call &&
+            target->elements.size() == test.elements &&
+            call->hasArguments == test.hasArguments && !call->important);
       std::string selector;
-      if (target)
+      if (target) {
         for (const auto* element : target->elements) {
-          check(element && element->parent == target && !element->descendant,
-                test.name, "native path element owner/combinator kind");
+          CHECK(element && element->parent == target && !element->descendant);
           if (!element) continue;
           if (element->prefix) {
-            check(*element->prefix == a::SelectorPrefix::child, test.name,
-                  "only native child combinator in mixin path");
+            CHECK(*element->prefix == a::SelectorPrefix::child);
             selector += '>';
           }
           if (const auto* named = cursiv::ast_cast<a::NamedElement>(element))
@@ -190,31 +169,26 @@ inline bool run(const less::LessCoreServices& services) {
           else if (const auto* id = cursiv::ast_cast<a::IdElement>(element))
             selector += "#" + name(id->name);
           else
-            check(false, test.name,
-                  "native mixin target contains only class/id elements");
+            CHECK(!"native mixin target contains only class/id elements");
         }
-      check(selector == test.selector, test.name,
-            "callee path element source order and exact escaped spelling");
+      }
+      CHECK(selector == test.selector);
       std::size_t args = call->args.size();
       for (const auto* group : call->argumentGroups)
         if (group) args += group->items.size();
-      check(args == test.args, test.name,
-            "native argument count retained across comma/semicolon modes");
+      CHECK(args == test.args);
       const std::string_view testName(test.name);
       if (testName == "mixin-comma-arguments" ||
           testName == "mixin-id-child-path") {
-        check(call->argumentGroups.empty() && call->args.size() == test.args,
-              test.name, "comma argument lane");
+        CHECK(call->argumentGroups.empty() && call->args.size() == test.args);
         for (std::size_t i = 0; i < call->args.size(); ++i) {
           const auto* number =
               cursiv::ast_cast<a::Measurement>(atom(call->args[i]));
-          check(number && number->value == i + 1, test.name,
-                "native positional argument value/order");
+          CHECK(number && number->value == i + 1);
         }
       }
       if (testName == "mixin-named-semicolon-arguments") {
-        check(call->args.empty() && call->argumentGroups.size() == 2, test.name,
-              "semicolon named-argument lane");
+        CHECK(call->args.empty() && call->argumentGroups.size() == 2);
         for (std::size_t i = 0; i < call->argumentGroups.size(); ++i) {
           const auto* group = call->argumentGroups[i];
           const auto* named =
@@ -226,23 +200,19 @@ inline bool run(const less::LessCoreServices& services) {
                   ? cursiv::ast_cast<a::Measurement>(
                         atom(named->value->items[0]))
                   : nullptr;
-          check(named && variable(named->name) == (i == 0 ? "@x" : "@y") &&
-                    value && value->value == i + 1,
-                test.name, "native named argument name/value/order");
+          CHECK(named && variable(named->name) == (i == 0 ? "@x" : "@y") &&
+                value && value->value == i + 1);
         }
       }
       if (!test.namespaces)
-        check(cursiv::ast_cast<a::MulTerm>(call->parent) != nullptr, test.name,
-              "direct invocation remains an expression, not a statement "
-              "consuming its separator");
+        CHECK(cursiv::ast_cast<a::MulTerm>(call->parent) != nullptr);
     }
     if (std::string_view(test.name) == "hex-color-control") {
       bool color = false;
       for (const auto* node : parsed.nodes())
         if (const auto* value = cursiv::ast_cast<a::ColorLit>(node))
           color |= value->value == "#abc";
-      check(color, test.name,
-            "ordinary hexadecimal color kept distinct from namespace call");
+      CHECK(color);
     }
     std::unordered_set<const cursiv::AstNode*> seen;
     std::vector<const cursiv::AstNode*> work = {parsed.value};
@@ -250,41 +220,35 @@ inline bool run(const less::LessCoreServices& services) {
       const auto* node = work.back();
       work.pop_back();
       if (!seen.insert(node).second) {
-        check(false, test.name, "unique AST owner");
+        CHECK(!"unique AST owner");
         continue;
       }
       services.astReflection->visitProperties(*node, [&](auto, auto,
                                                          const auto& child) {
-        check(child.parent == node && node->cstNodeId < parsed.cst().size() &&
-                  child.cstNodeId < parsed.cst().size() &&
-                  parsed.cst().contains(node->cstNodeId, child.cstNodeId),
-              test.name, "all typed parents and CST containment");
+        CHECK(child.parent == node && node->cstNodeId < parsed.cst().size() &&
+              child.cstNodeId < parsed.cst().size() &&
+              parsed.cst().contains(node->cstNodeId, child.cstNodeId));
         work.push_back(&child);
       });
     }
-    check(seen.size() == parsed.nodes().size() && !parsed.value->parent,
-          test.name, "every allocated node reachable once");
+    CHECK(seen.size() == parsed.nodes().size() && !parsed.value->parent);
   }
   // Existing statement-call API keeps its separator/important ownership;
   // these are primary-backed regressions, not extra fresh native witnesses.
   for (const auto* source : {"a{.m(1);}", "a{.m(1)!important;}"}) {
-    const auto r = services.parser->parse(source, cursiv::kNoCancel);
-    check(
-        r.accepted && !r.cst().recovered() && r.diagnostics.empty() && r.value,
-        "statement-regression", "old statement syntax preserved");
+    const auto r =
+        cursiv::test::expectCleanParse(*services.parser, source, source);
+
     bool found = false;
-    for (const auto* node : r.nodes())
+    for (const auto* node : r.nodes()) {
       if (const auto* call = cursiv::ast_cast<a::MixinRef>(node))
         found |=
             call->hasArguments &&
             call->important == (std::string_view(source).find("important") !=
                                 std::string_view::npos) &&
             cursiv::ast_cast<a::Block>(call->parent);
-    check(found, "statement-regression",
-          "old call fields plus explicit-parentheses flag and immediate block "
-          "owner");
+    }
+    CHECK(found);
   }
-  std::printf("less lookup: %zu native parser/AST cases\n", std::size(cases));
-  return ok;
 }
 }  // namespace less_lookup_cases

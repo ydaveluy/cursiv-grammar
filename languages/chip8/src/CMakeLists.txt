@@ -4,8 +4,7 @@
 cursiv_generate_language(ID chip8
     GRAMMAR    chip8/Chip8Grammar.hpp
     NAMESPACE  chip8::Chip8
-    EXTENSIONS .chip8
-    OUT        chip8/generated)
+    EXTENSIONS .chip8)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

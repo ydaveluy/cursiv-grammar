@@ -1,10 +1,11 @@
 #pragma once
 
-#include <cstdio>
 #include <functional>
 #include <string>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/workspace/Document.hpp"
@@ -12,43 +13,36 @@
 
 namespace code_audit {
 namespace ast = wavefront::ast;
-inline bool run() {
+inline void run() {
   const auto language =
       cursiv::createLanguage<wavefront::WavefrontCoreServices,
                              wavefront::WavefrontSharedCoreServices,
                              wavefront::install_core_module>();
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "wavefront code audit: %s\n", message);
-      ok = false;
-    }
-  };
+
   auto parse = [&](std::string_view source) {
-    auto r = language.language.parser->parse(source, cursiv::kNoCancel);
-    check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
-          "clean parse");
-    check(r.valueAs<ast::Document>() != nullptr, "Document root");
+    auto r = cursiv::test::expectCleanParse(*language.language.parser, source);
+
+    CHECK(r.valueAs<ast::Document>() != nullptr);
     std::unordered_set<const cursiv::AstNode*> reached;
     std::function<void(const cursiv::AstNode*, const cursiv::AstNode*)> visit =
         [&](const auto* n, const auto* parent) {
           if (!n) return;
-          check(n->parent == parent, "AST parents");
+          CHECK(n->parent == parent);
           if (!reached.insert(n).second) {
-            check(false, "unique ownership");
+            CHECK(!"unique ownership");
             return;
           }
           language.language.astReflection->visitProperties(
               *n, [&](auto, auto, auto& child) { visit(&child, n); });
         };
     visit(r.value, nullptr);
-    check(reached.size() == r.nodes().size(), "all allocated nodes reachable");
+    CHECK(reached.size() == r.nodes().size());
     return r;
   };
   for (std::string_view text : {"", "# comment", "\xef\xbb\xbf# comment\r\n"}) {
     const auto r = parse(text);
     const auto* d = r.valueAs<ast::Document>();
-    check(d && d->statements.empty(), "empty documents and BOM");
+    CHECK(d && d->statements.empty());
   }
   {
     constexpr std::string_view source =
@@ -60,36 +54,33 @@ inline bool run() {
         "vendor arbitrary words 1/2\n";
     const auto r = parse(source);
     const auto* d = r.valueAs<ast::Document>();
-    check(d && d->statements.size() == 16, "every statement retained");
+    CHECK(d && d->statements.size() == 16);
     if (d && d->statements.size() == 16) {
       const auto* rgb = cursiv::ast_cast<ast::Vertex>(d->statements[0]);
       const auto* rgba = cursiv::ast_cast<ast::Vertex>(d->statements[1]);
       const auto* weighted = cursiv::ast_cast<ast::Vertex>(d->statements[2]);
-      check(rgb && rgb->color.size() == 3 && rgb->color[1] == .2 && !rgb->w &&
-                rgba && rgba->color.size() == 4 && rgba->color[3] == .7 &&
-                !rgba->w && weighted && weighted->w == 2 &&
-                weighted->color.empty(),
-            "RGB, RGBA and weight have distinct fields");
+      CHECK(rgb && rgb->color.size() == 3 && rgb->color[1] == .2 && !rgb->w &&
+            rgba && rgba->color.size() == 4 && rgba->color[3] == .7 &&
+            !rgba->w && weighted && weighted->w == 2 &&
+            weighted->color.empty());
       const auto* f = cursiv::ast_cast<ast::Faces>(d->statements[7]);
-      check(f && f->v.size() == 3 && f->v[0]->vertex == "-3" &&
-                f->v[0]->texture == "-3" && f->v[0]->normal == "-1" &&
-                f->v[1]->texture && f->v[1]->texture->empty() &&
-                f->v[1]->normal == "-1" && f->v[2]->texture == "-1" &&
-                f->v[2]->normal && f->v[2]->normal->empty(),
-            "signed indices and empty slash slots retained");
+      CHECK(f && f->v.size() == 3 && f->v[0]->vertex == "-3" &&
+            f->v[0]->texture == "-3" && f->v[0]->normal == "-1" &&
+            f->v[1]->texture && f->v[1]->texture->empty() &&
+            f->v[1]->normal == "-1" && f->v[2]->texture == "-1" &&
+            f->v[2]->normal && f->v[2]->normal->empty());
       const auto* g0 = cursiv::ast_cast<ast::Group>(d->statements[10]);
       const auto* g = cursiv::ast_cast<ast::Group>(d->statements[11]);
       const auto* o = cursiv::ast_cast<ast::ObjectName>(d->statements[12]);
       const auto* m = cursiv::ast_cast<ast::UseMaterial>(d->statements[13]);
       const auto* other =
           cursiv::ast_cast<ast::OtherStatement>(d->statements[15]);
-      check(g0 && g0->names.empty() && g && g->names.size() == 4 &&
-                g->names[0] == "a.b" && g->names[3] == "#hash" && o &&
-                o->name == "mesh: α/b.obj  with  spaces" && m &&
-                m->name == "ruby red #part" && other &&
-                other->keyword == "vendor" &&
-                other->arguments == "arbitrary words 1/2",
-            "raw names, reset groups and extensions retained");
+      CHECK(g0 && g0->names.empty() && g && g->names.size() == 4 &&
+            g->names[0] == "a.b" && g->names[3] == "#hash" && o &&
+            o->name == "mesh: α/b.obj  with  spaces" && m &&
+            m->name == "ruby red #part" && other &&
+            other->keyword == "vendor" &&
+            other->arguments == "arbitrary words 1/2");
     }
   }
   {
@@ -99,9 +90,8 @@ inline bool run() {
         d && d->statements.size() == 1
             ? cursiv::ast_cast<ast::MaterialLibrary>(d->statements[0])
             : nullptr;
-    check(m && m->filenames.size() == 2 && m->filenames[0] == "a b.mtl" &&
-              m->filenames[1] == "c.mtl",
-          "escaped spaces belong to the library filename");
+    CHECK(m && m->filenames.size() == 2 && m->filenames[0] == "a b.mtl" &&
+          m->filenames[1] == "c.mtl");
   }
   {
     const auto r = parse("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1/ 2// 3\n");
@@ -109,11 +99,9 @@ inline bool run() {
     const auto* f = d && d->statements.size() == 4
                         ? cursiv::ast_cast<ast::Faces>(d->statements[3])
                         : nullptr;
-    check(f && f->v.size() == 3 && f->v[0]->texture &&
-              f->v[0]->texture->empty() && !f->v[0]->normal &&
-              f->v[1]->normal && f->v[1]->normal->empty() &&
-              !f->v[2]->texture && !f->v[2]->normal,
-          "missing slots cannot consume the next corner");
+    CHECK(f && f->v.size() == 3 && f->v[0]->texture &&
+          f->v[0]->texture->empty() && !f->v[0]->normal && f->v[1]->normal &&
+          f->v[1]->normal->empty() && !f->v[2]->texture && !f->v[2]->normal);
   }
   {
     const auto r = parse(
@@ -132,13 +120,11 @@ inline bool run() {
             ? cursiv::ast_cast<ast::FreeFormSurface>(d->statements[9])
             : nullptr;
     const auto* h = c ? cursiv::ast_cast<ast::Curve2D>(c->head) : nullptr;
-    check(h && h->vp.size() == 2 && h->vp[0] == -2 && c->body.size() == 1 &&
-              s && cursiv::ast_cast<ast::Surface>(s->head) &&
-              s->body.size() == 5 &&
-              cursiv::ast_cast<ast::OuterTrimmingLoop>(s->body[2]) &&
-              cursiv::ast_cast<ast::InnerTrimmingLoop>(s->body[3]) &&
-              cursiv::ast_cast<ast::SpecialCurve>(s->body[4]),
-          "curve and surface bodies retain their roles");
+    CHECK(h && h->vp.size() == 2 && h->vp[0] == -2 && c->body.size() == 1 &&
+          s && cursiv::ast_cast<ast::Surface>(s->head) && s->body.size() == 5 &&
+          cursiv::ast_cast<ast::OuterTrimmingLoop>(s->body[2]) &&
+          cursiv::ast_cast<ast::InnerTrimmingLoop>(s->body[3]) &&
+          cursiv::ast_cast<ast::SpecialCurve>(s->body[4]));
   }
   {
     const std::string source =
@@ -151,8 +137,7 @@ inline bool run() {
     cursiv::ValidationAcceptor accept(sink, doc, source);
     if (const auto* d = doc.parseResult.valueAs<ast::Document>())
       language.language.validator->checkDocument(*d, accept);
-    check(errors == 0,
-          "forward absolute and current relative indices validate");
+    CHECK(errors == 0);
   }
   {
     const std::string source =
@@ -169,8 +154,7 @@ inline bool run() {
     for (const auto* n : doc.parseResult.nodes())
       if (const auto* p = cursiv::ast_cast<ast::Vertex>(n))
         language.language.validator->checkVertex(*p, accept);
-    check(errors == 9, "invalid values and arities receive runtime errors");
+    CHECK(errors == 9);
   }
-  return ok;
 }
 }  // namespace code_audit

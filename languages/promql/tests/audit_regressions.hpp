@@ -1,25 +1,22 @@
 #pragma once
 
 #include <cmath>
-#include <cstdio>
 #include <string_view>
 #include <utility>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "promql/ast.hpp"
 
 namespace promql_audit {
 
-inline bool run(const cursiv::Parser& parser) {
+inline void run(const cursiv::Parser& parser) {
   using namespace promql::ast;
-  int failures = 0;
-  const auto check = [&](bool ok) {
-    if (!ok) ++failures;
-  };
+
   const auto parse = [&](std::string_view text) {
-    auto result = parser.parse(text, cursiv::kNoCancel);
-    check(result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty());
+    auto result = cursiv::test::expectCleanParse(parser, text);
+
     return result;
   };
   for (const auto& [text, expected] :
@@ -32,14 +29,14 @@ inline bool run(const cursiv::Parser& parser) {
     const auto* query = result.valueAs<Query>();
     const auto* number =
         query ? cursiv::ast_cast<NumberLit>(query->expression) : nullptr;
-    check(number && number->value == expected);
+    CHECK(number && number->value == expected);
   }
   for (const std::string_view text : {"Inf", "NaN"}) {
     const auto result = parse(text);
     const auto* query = result.valueAs<Query>();
     const auto* number =
         query ? cursiv::ast_cast<NumberLit>(query->expression) : nullptr;
-    check(number && (text == "Inf" ? std::isinf(number->value)
+    CHECK(number && (text == "Inf" ? std::isinf(number->value)
                                    : std::isnan(number->value)));
   }
   for (const auto& [text, expected] :
@@ -51,7 +48,7 @@ inline bool run(const cursiv::Parser& parser) {
     const auto* query = result.valueAs<Query>();
     const auto* string =
         query ? cursiv::ast_cast<StringLit>(query->expression) : nullptr;
-    check(string && string->value == expected);
+    CHECK(string && string->value == expected);
   }
   for (const std::string_view text :
        {"foo[STEP()]", "foo[RANGE()]", "foo[MAX_OF(1m,2m)]",
@@ -62,7 +59,7 @@ inline bool run(const cursiv::Parser& parser) {
     const auto* query = result.valueAs<Query>();
     const auto* call =
         query ? cursiv::ast_cast<FunctionCall>(query->expression) : nullptr;
-    check(call && call->name == "info" && call->args.size() == 1);
+    CHECK(call && call->name == "info" && call->args.size() == 1);
   }
   for (const auto& [text, expected] :
        {std::pair<std::string_view, std::string_view>{"foo offset -5m", "-5m"},
@@ -75,7 +72,7 @@ inline bool run(const cursiv::Parser& parser) {
         selector ? cursiv::ast_cast<UnaryExpr>(selector->offset) : nullptr;
     const auto* duration =
         unary ? cursiv::ast_cast<DurationLit>(unary->operand) : nullptr;
-    check(selector && selector->metric == "foo" && duration &&
+    CHECK(selector && selector->metric == "foo" && duration &&
           duration->text == "5m" &&
           unary->op ==
               (expected.front() == '-' ? Operator::subtract : Operator::add));
@@ -85,7 +82,7 @@ inline bool run(const cursiv::Parser& parser) {
     const auto* query = result.valueAs<Query>();
     const auto* agg =
         query ? cursiv::ast_cast<AggregationExpr>(query->expression) : nullptr;
-    check(agg && agg->hasGrouping && agg->groupBy.size() == 1 &&
+    CHECK(agg && agg->hasGrouping && agg->groupBy.size() == 1 &&
           agg->groupBy[0] == "job");
   }
   {
@@ -93,7 +90,7 @@ inline bool run(const cursiv::Parser& parser) {
     const auto* query = result.valueAs<Query>();
     const auto* binary =
         query ? cursiv::ast_cast<BinaryExpr>(query->expression) : nullptr;
-    check(binary && binary->matching && binary->matching->labels.size() == 1 &&
+    CHECK(binary && binary->matching && binary->matching->labels.size() == 1 &&
           binary->matching->sideLabels.size() == 1);
   }
   {
@@ -101,7 +98,7 @@ inline bool run(const cursiv::Parser& parser) {
     const auto* query = result.valueAs<Query>();
     const auto* selector =
         query ? cursiv::ast_cast<Selector>(query->expression) : nullptr;
-    check(selector && selector->metric.empty() &&
+    CHECK(selector && selector->metric.empty() &&
           selector->matchers.size() == 2 &&
           selector->matchers[0]->name == "__name__" &&
           selector->matchers[0]->value == "métric" &&
@@ -113,14 +110,14 @@ inline bool run(const cursiv::Parser& parser) {
     const auto* query = result.valueAs<Query>();
     const auto* binary =
         query ? cursiv::ast_cast<BinaryExpr>(query->expression) : nullptr;
-    check(binary && binary->op == Operator::atan2);
+    CHECK(binary && binary->op == Operator::atan2);
   }
   {
     const auto result = parse("#\rfoo");
     const auto* query = result.valueAs<Query>();
     const auto* selector =
         query ? cursiv::ast_cast<Selector>(query->expression) : nullptr;
-    check(selector && selector->metric == "foo");
+    CHECK(selector && selector->metric == "foo");
   }
   {
     const auto result = parse("foo[11s+10s-5*2^2]");
@@ -132,14 +129,14 @@ inline bool run(const cursiv::Parser& parser) {
     const auto* sum = sub ? cursiv::ast_cast<BinaryExpr>(sub->left) : nullptr;
     const auto* product =
         sub ? cursiv::ast_cast<BinaryExpr>(sub->right) : nullptr;
-    check(sub && sub->parent == selector && sub->op == Operator::subtract &&
+    CHECK(sub && sub->parent == selector && sub->op == Operator::subtract &&
           sum && sum->op == Operator::add && product &&
           product->op == Operator::multiply);
     const auto* power =
         product ? cursiv::ast_cast<BinaryExpr>(product->right) : nullptr;
     const auto* duration =
         sum ? cursiv::ast_cast<DurationLit>(sum->left) : nullptr;
-    check(power && power->op == Operator::pow && duration &&
+    CHECK(power && power->op == Operator::pow && duration &&
           duration->text == "11s");
   }
   {
@@ -153,19 +150,19 @@ inline bool run(const cursiv::Parser& parser) {
         subquery ? cursiv::ast_cast<FunctionCall>(subquery->step) : nullptr;
     const auto* offset =
         subquery ? cursiv::ast_cast<UnaryExpr>(subquery->offset) : nullptr;
-    check(range && range->name == "range" && range->parent == subquery &&
+    CHECK(range && range->name == "range" && range->parent == subquery &&
           step && step->name == "step" && offset &&
           offset->op == Operator::subtract);
     const auto* power =
         offset ? cursiv::ast_cast<BinaryExpr>(offset->operand) : nullptr;
-    check(power && power->op == Operator::pow);
+    CHECK(power && power->op == Operator::pow);
   }
   for (const std::string_view source : {"foo </ bar", "foo >/ bar"}) {
     const auto result = parse(source);
     const auto* query = result.valueAs<Query>();
     const auto* binary =
         query ? cursiv::ast_cast<BinaryExpr>(query->expression) : nullptr;
-    check(binary && binary->op == (source[4] == '<' ? Operator::trim_upper
+    CHECK(binary && binary->op == (source[4] == '<' ? Operator::trim_upper
                                                     : Operator::trim_lower));
   }
   {
@@ -173,11 +170,11 @@ inline bool run(const cursiv::Parser& parser) {
     const auto* query = result.valueAs<Query>();
     const auto* binary =
         query ? cursiv::ast_cast<BinaryExpr>(query->expression) : nullptr;
-    check(binary && binary->matching && binary->fills.size() == 2);
+    CHECK(binary && binary->matching && binary->fills.size() == 2);
     if (binary && binary->fills.size() == 2) {
       const auto* left = binary->fills[0];
       const auto* right = binary->fills[1];
-      check(left->name == "fill_left" && right->name == "fill_right" &&
+      CHECK(left->name == "fill_left" && right->name == "fill_right" &&
             left->parent == binary && right->parent == binary &&
             cursiv::ast_cast<NumberLit>(left->value) &&
             cursiv::ast_cast<UnaryExpr>(right->value));
@@ -192,13 +189,10 @@ inline bool run(const cursiv::Parser& parser) {
     const auto* modifier = call && call->args.size() == 1
                                ? cursiv::ast_cast<RangeModifier>(call->args[0])
                                : nullptr;
-    check(modifier &&
+    CHECK(modifier &&
           (modifier->name == "anchored" || modifier->name == "smoothed") &&
           cursiv::ast_cast<Selector>(modifier->operand));
   }
-  if (failures)
-    std::fprintf(stderr, "promql: %d AST audit failures\n", failures);
-  return failures == 0;
 }
 
 }  // namespace promql_audit

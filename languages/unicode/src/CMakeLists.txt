@@ -4,8 +4,7 @@
 cursiv_generate_language(ID graphemes
     GRAMMAR    graphemes/GraphemesGrammar.hpp
     NAMESPACE  graphemes::Graphemes
-    EXTENSIONS .graphemes
-    OUT        graphemes/generated)
+    EXTENSIONS .graphemes)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

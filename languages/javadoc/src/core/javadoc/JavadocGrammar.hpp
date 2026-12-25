@@ -20,6 +20,8 @@ struct Javadoc : cursiv::GrammarSpec {
       : terminal<many(cr<R"( \t\f\r\n)">) + lit<"/**"> + option(stars) +
                  option(margin + &(indentSpace + lit<"@"> + NameStart))> {};
   struct END : terminal<some(lit<"*">) + lit<"/">> {};
+  // White space that follows the closing delimiter, the final newline included.
+  struct TRAILING : terminal<some(cr<R"( \t\f\r\n)">)> {};
   struct NL : terminal<eol | lit<"\f">> {};
   struct DECORATED_NL : terminal<(eol + option(margin)) | lit<"\f">> {};
 
@@ -225,15 +227,15 @@ struct Javadoc : cursiv::GrammarSpec {
              flag<&ast::Documentation::wrapped>(ref<START>) +
              many(line<&ast::Documentation::description, true>) +
              many(append<&ast::Documentation::tags>(ref<BlockTag<true>>)) +
-             ref<END>> {};
+             ref<END> + option(ref<TRAILING>)> {};
   struct BareDocument
       : rule<create<ast::Documentation> +
              option(line<&ast::Documentation::description, false, true> +
                     many(line<&ast::Documentation::description, false>)) +
              many(append<&ast::Documentation::tags>(ref<BlockTag<false>>))> {};
   struct EmptyDocument : rule<create<ast::Documentation> +
-                              flag<&ast::Documentation::wrapped>(lit<"/**/">)> {
-  };
+                              flag<&ast::Documentation::wrapped>(lit<"/**/">) +
+                              option(ref<TRAILING>)> {};
   struct Documentation
       : rule<ref<EmptyDocument> | ref<WrappedDocument> | ref<BareDocument>> {};
   using entry = Documentation;

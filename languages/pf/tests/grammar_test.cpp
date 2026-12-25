@@ -1,7 +1,8 @@
 
-#include <cstdio>
 
 #include "bandwidth_cases.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "native_followup.hpp"
@@ -11,24 +12,9 @@
 // constructs the corpus never exercises parse from documents of our own,
 // and one document is read back field by field.
 
-#include <fstream>
-#include <iterator>
 #include <string>
 
-#include "cursiv/syntax-tree/AstNode.hpp"
-
 namespace {
-
-int fail(const std::string& what) {
-  std::fprintf(stderr, "pf: %s\n", what.c_str());
-  return 1;
-}
-
-std::string read_file(const std::string& path) {
-  std::ifstream file(path);
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
-}
 
 const char* const kExamples[] = {
     "example1.pf", "example2.pf",  "example3.pf",  "example4.pf",
@@ -44,111 +30,117 @@ const char* const kFeatures[] = {
 
 }  // namespace
 
-static int audit_regression() {
+static void audit_regression() {
   const auto language =
       cursiv::createLanguage<pf::PfCoreServices, pf::PfSharedCoreServices,
                              pf::install_core_module>();
   {
-    const auto r = language.language.parser->parse("pass from ::1 to any",
-                                                   cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        r.value == nullptr)
-      return 1;
+    cursiv::test::expectCleanParse(*language.language.parser,
+                                   "pass from ::1 to any");
   }
-  return 0;
 }
 
-int main() {
-  if (audit_regression()) {
-    std::fputs("audit regression failed\n", stderr);
-    return 1;
-  }
+namespace {
+
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<pf::PfCoreServices, pf::PfSharedCoreServices,
                              pf::install_core_module>();
-  if (!pf_followup::run(language.language))
-    return fail("native follow-up fields or validation differ");
-  if (!bandwidth_cases::run(language.language))
-    return fail("bandwidth followup failed");
+  pf_followup::run(language.language);
+  bandwidth_cases::run(language.language);
 
   for (const char* const name : kExamples) {
     const std::string path = std::string(CURSIV_EXAMPLE_DIR) + "/" + name;
-    const std::string text = read_file(path);
-    if (text.empty()) return fail(std::string(name) + ": empty or unreadable");
+    const std::string text = cursiv::test::readFile(path);
+    REQUIRE(!text.empty());
 
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail(std::string(name) + ": does not parse clean");
-    if (!result.diagnostics.empty())
-      return fail(std::string(name) + ": has diagnostics");
+        cursiv::test::expectCleanParse(*language.language.parser, text, path);
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr || root->type != &cursiv::kAstTypeTag<pf::ast::File>)
-      return fail(std::string(name) + ": built no File");
+    const auto* const root = result.valueAs<pf::ast::File>();
+    REQUIRE(root != nullptr);
 
-    const auto& file = *static_cast<const pf::ast::File*>(root);
-    if (file.lines.empty())
-      return fail(std::string(name) + ": File holds no line");
+    const auto& file = *root;
+    CHECK(!file.lines.empty());
   }
 
   for (const char* const name : kFeatures) {
     const std::string path = std::string(CURSIV_TEST_DIR) + "/" + name;
-    const std::string text = read_file(path);
-    if (text.empty()) return fail(std::string(name) + ": empty or unreadable");
+    const std::string text = cursiv::test::readFile(path);
+    REQUIRE(!text.empty());
 
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail(std::string(name) + ": does not parse clean");
-    if (!result.diagnostics.empty())
-      return fail(std::string(name) + ": has diagnostics");
+        cursiv::test::expectCleanParse(*language.language.parser, text, path);
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr || root->type != &cursiv::kAstTypeTag<pf::ast::File>)
-      return fail(std::string(name) + ": built no File");
+    const auto* const root = result.valueAs<pf::ast::File>();
+    CHECK(root != nullptr);
+  }
+
+  // The name of an anchor or of a route, bare or in quotes.
+  {
+    const auto named = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "anchor \"a b\" {\nanchor c in\n}\nanchor\nd = \"e\"\n"
+        "pass from route \"f\" to route g\n");
+    const auto* const root = named.valueAs<pf::ast::File>();
+    REQUIRE(root != nullptr);
+    std::string names;
+    for (const auto* node : named.nodes()) {
+      if (const auto* anchor = cursiv::ast_cast<pf::ast::AnchorRule>(node))
+        names += "anchor <" + std::string(anchor->name) + "> ";
+      if (const auto* from = cursiv::ast_cast<pf::ast::FromSpec>(node))
+        names += "from <" + std::string(from->routeName) + "> ";
+      if (const auto* to = cursiv::ast_cast<pf::ast::ToSpec>(node))
+        names += "to <" + std::string(to->routeName) + "> ";
+    }
+    CHECK(root->lines.size() == 6);
+    CHECK(names == "anchor <a b> anchor <c> anchor <> from <f> to <g> ");
   }
 
   // example1.pf, read back field by field.
   const std::string text =
-      read_file(std::string(CURSIV_EXAMPLE_DIR) + "/example1.pf");
+      cursiv::test::readFile(std::string(CURSIV_EXAMPLE_DIR) + "/example1.pf");
   const cursiv::ParseResult result =
       language.language.parser->parse(text, cursiv::kNoCancel);
   const auto& file = *static_cast<const pf::ast::File*>(result.value);
-  if (file.lines.size() != 3) return fail("example1.pf: expected three lines");
+  REQUIRE(file.lines.size() == 3);
 
   const auto* const* const varPtr = std::get_if<pf::ast::Var*>(&file.lines[0]);
-  if (varPtr == nullptr || *varPtr == nullptr)
-    return fail("example1.pf: first line is not a Var");
-  if ((*varPtr)->name != "ext_if" || (*varPtr)->value != "kue0")
-    return fail("example1.pf: wrong var name/value");
+  REQUIRE(varPtr != nullptr);
+  REQUIRE(*varPtr != nullptr);
+  CHECK((*varPtr)->name == "ext_if");
+  CHECK((*varPtr)->value == "kue0");
 
   const auto* const* const rulePtr =
       std::get_if<pf::ast::Rule*>(&file.lines[1]);
-  if (rulePtr == nullptr || *rulePtr == nullptr)
-    return fail("example1.pf: second line is not a Rule");
+  REQUIRE(rulePtr != nullptr);
+  REQUIRE(*rulePtr != nullptr);
   const pf::ast::Rule& scrubRule = **rulePtr;
-  if (scrubRule.action != "match") return fail("example1.pf: wrong action");
-  if (scrubRule.hosts == nullptr || !scrubRule.hosts->all)
-    return fail("example1.pf: wrong hosts");
-  if (scrubRule.filterOpts.size() != 1 ||
-      scrubRule.filterOpts[0]->kind != "scrub")
-    return fail("example1.pf: wrong filter opts");
-  if (scrubRule.filterOpts[0]->scrubOpts.size() != 2)
-    return fail("example1.pf: wrong scrub opts");
+  CHECK(scrubRule.action == "match");
+  REQUIRE(scrubRule.hosts != nullptr);
+  REQUIRE(scrubRule.hosts->all);
+  REQUIRE(scrubRule.filterOpts.size() == 1);
+  CHECK(scrubRule.filterOpts[0]->kind == "scrub");
+  REQUIRE(scrubRule.filterOpts[0]->scrubOpts.size() == 2);
 
   const auto* const* const blockPtr =
       std::get_if<pf::ast::Rule*>(&file.lines[2]);
-  if (blockPtr == nullptr || *blockPtr == nullptr)
-    return fail("example1.pf: third line is not a Rule");
+  REQUIRE(blockPtr != nullptr);
+  REQUIRE(*blockPtr != nullptr);
   const pf::ast::Rule& blockRule = **blockPtr;
-  if (blockRule.action != "block" || blockRule.blockReturn != "return")
-    return fail("example1.pf: wrong block/return");
-  if (!blockRule.log()) return fail("example1.pf: expected log");
-  if (blockRule.onIf == nullptr || blockRule.onIf->ifaces.size() != 1 ||
-      blockRule.onIf->ifaces[0]->name != "$ext_if")
-    return fail("example1.pf: wrong onspec");
+  CHECK(blockRule.action == "block");
+  CHECK(blockRule.blockReturn == "return");
+  REQUIRE(blockRule.log());
+  REQUIRE(blockRule.onIf != nullptr);
+  REQUIRE(blockRule.onIf->ifaces.size() == 1);
+  CHECK(blockRule.onIf->ifaces[0]->name == "$ext_if");
+}
 
-  std::puts("pf: the corpus parses");
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  audit_regression();
+  the_examples_parse();
+  return cursiv::test::report("pf_grammar_test");
 }

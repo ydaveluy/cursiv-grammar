@@ -4,8 +4,7 @@
 cursiv_generate_language(ID stellaris
     GRAMMAR    stellaris/StellarisGrammar.hpp
     NAMESPACE  stellaris::Stellaris
-    EXTENSIONS .stellaris
-    OUT        stellaris/generated)
+    EXTENSIONS .stellaris)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

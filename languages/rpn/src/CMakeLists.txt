@@ -4,8 +4,7 @@
 cursiv_generate_language(ID rpn
     GRAMMAR    rpn/RpnGrammar.hpp
     NAMESPACE  rpn::Rpn
-    EXTENSIONS .rpn
-    OUT        rpn/generated)
+    EXTENSIONS .rpn)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

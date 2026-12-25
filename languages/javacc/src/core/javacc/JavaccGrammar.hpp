@@ -1287,12 +1287,17 @@ struct Javacc : cursiv::GrammarSpec {
                 assign<&ast::ExpansionItem::nodeDesc>(ref<NodeDescriptor>)))> {
   };
 
+  // `LOOKAHEAD(` always opens the lookahead of the expansion. Without `(` it is
+  // a name like any other.
   struct Expansion
       : rule<create<ast::Expansion>(
-            option(kw<"LOOKAHEAD"> + lit<"("> +
-                   assign<&ast::Expansion::lookahead>(ref<LocalLookahead>) +
-                   lit<")">) +
-            many(append<&ast::Expansion::items>(ref<ExpansionItem>)))> {};
+            option((kw<"LOOKAHEAD"> + lit<"("> +
+                    assign<&ast::Expansion::lookahead>(ref<LocalLookahead>) +
+                    lit<")"> +
+                    many(append<&ast::Expansion::items>(ref<ExpansionItem>))) |
+                   (!(kw<"LOOKAHEAD"> + lit<"(">)+some(
+                       append<&ast::Expansion::items>(ref<ExpansionItem>)))))> {
+  };
 
   struct ExpansionChoices
       : rule<create<ast::ExpansionChoices>(some(

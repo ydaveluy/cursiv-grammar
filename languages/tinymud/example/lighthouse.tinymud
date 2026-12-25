@@ -1,0 +1,165 @@
+@dig Harbour Square
+@describe Harbour Square=A cobbled square above the quay. Gulls argue over the fish stalls.
+@dig Chandlers Lane
+@describe Chandlers Lane=Coils of tarred rope hang from every doorframe, and the air smells of wax.
+@dig Lighthouse Steps
+@describe Lighthouse Steps=One hundred and forty worn steps climb toward the lamp room.
+@dig Lamp Room
+@describe Lamp Room=A great glass lens turns slowly on a brass track. You can see the whole bay.
+@dig Smugglers Cellar
+@describe Smugglers Cellar=Damp casks line the walls. Water drips somewhere behind them.
+@dig Old Library
+@describe Old Library=Shelves lean against each other under the weight of salt-stained logbooks.
+@dig Net Loft
+@describe Net Loft=Nets in every state of repair are slung from the rafters.
+@open north;n;lane=#12
+@open down;cellar=#15
+@open up;steps;climb=#13
+@open south;s;back=#2
+@link north=Chandlers Lane
+@link here=#2
+@succ north=You pick your way between the stalls.
+@osucc north=heads up toward Chandlers Lane.
+@fail down=The cellar hatch is locked fast.
+@ofail down=tugs at the cellar hatch without luck.
+@lock down=brass key
+@unlock steps
+@create brass key=10
+@describe brass key=A small brass key, green at the teeth. A tag reads CELLAR.
+@succ brass key=You pocket the key before anyone notices.
+@fail brass key=The key seems to be caught in a crack between two boards.
+@create lantern=25
+@describe lantern=A storm lantern with a fresh wick and a dented handle.
+@name lantern=storm lantern
+@set storm lantern=sticky
+@set storm lantern=!dark
+@create logbook=5
+@desc logbook=The last entry reads: fog since noon, lamp lit early, no sign of the Petrel.
+@lock logbook=me
+@create fishing net=3
+@describe fishing net=Mended more often than not.
+@set Net Loft=link_ok
+@set Smugglers Cellar=dark
+@set Lamp Room=haven
+@set here=2
+@chown lantern=Keeper
+@pcreate Keeper=quay2lamp
+@pcreate Apprentice
+@newpassword Apprentice=rope4knot
+@password quay2lamp=lens7brass
+@teleport Keeper=Lamp Room
+@teleport me=#2
+@find
+@find key
+@stats
+@stats Keeper
+@unlink west
+@force Apprentice=look lantern
+@force Apprentice=say I will trim the wicks before dusk.
+@wall The server will be saved at the turn of the tide.
+@dump
+look
+look brass key
+examine lantern
+get brass key
+take storm lantern
+inventory
+inv
+go north
+goto steps
+move up
+read logbook
+say Has anyone seen the Petrel tonight?
+whisper Keeper=The cellar hatch is open again.
+page Apprentice=Come up to the lamp room, the lens needs polishing.
+give Apprentice=5
+rob Stranger
+kill seagull
+kill seagull=50
+drop fishing net
+throw logbook
+score
+who
+who Keeper
+news
+help
+gripe The steps to the lamp room echo far too loudly at night.
+look north
+go down
+@succ here=Water laps at your ankles as you step off the last stair.
+@ofail brass key=fumbles with something on the floor.
+@open out;o;leave
+@link out=Harbour Square
+@boot Stranger
+@toad Stranger=a damp grey toad
+go out
+say The lamp is lit. Good night, harbour.
+QUIT
+@dig Tide Pool
+@describe Tide Pool=Green water fills a hollow in the rock. Small crabs sidle away from your shadow.
+@dig Boathouse
+@describe Boathouse=A half-finished skiff rests on two trestles. Shavings cover the floor.
+@dig Keepers Kitchen
+@describe Keepers Kitchen=A kettle mutters on the stove. Someone has left bread under a cloth.
+@dig Signal Mast
+@describe Signal Mast=Flags snap overhead. A speaking trumpet is chained to the rail.
+@open east;e;pool=#21
+@open west;w;boathouse=#22
+@open in;kitchen=#23
+@open ladder;mast=#24
+@link east=Tide Pool
+@succ east=You scramble down over the weed, one hand on the rock.
+@osucc east=scrambles down toward the tide pool.
+@succ west=The boathouse door sticks, then swings wide.
+@fail ladder=The rungs are slick with spray; you cannot get a grip.
+@ofail ladder=slips off the first rung of the ladder.
+@lock ladder=oilskin coat
+@create oilskin coat=15
+@describe oilskin coat=Heavy, yellow once, and still smelling of the sea.
+@succ oilskin coat=You shrug the coat on. It reaches your shins.
+@osucc oilskin coat=disappears into a very large coat.
+@create signal flag=4
+@describe signal flag=Blue and white squares. It means a vessel should keep clear.
+@create tin of biscuits=2
+@describe tin of biscuits=Ship's biscuit. Hard enough to mend a wall with.
+@create chisel=8
+@describe chisel=A short chisel, freshly honed.
+@set chisel=!wizard
+@set Boathouse=link_ok
+@set Tide Pool=!dark
+@set Keepers Kitchen=haven
+@name Signal Mast=Signal Mast and Gallery
+@desc me=A tall figure with salt in their hair and a notebook under one arm.
+go east
+look
+get tin of biscuits
+look
+go west
+take chisel
+examine chisel
+move in
+drop tin of biscuits
+say There is bread here if anyone is hungry.
+page Keeper=The kettle is boiling over.
+get oilskin coat
+goto ladder
+look north
+whisper Apprentice=Three short, one long. Can you see the flag from the loft?
+give Keeper=10
+inventory
+score
+@stats Apprentice
+@find flag
+@force Apprentice=go north
+@wall Fog is closing in; all boats to the harbour.
+@teleport signal flag=Signal Mast and Gallery
+@unlock ladder
+@unlink ladder
+@open ladder;up;climb=Signal Mast and Gallery
+go climb
+look signal flag
+who
+news
+help
+@dump
+@shutdown

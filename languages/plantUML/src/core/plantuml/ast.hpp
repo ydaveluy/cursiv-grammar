@@ -65,9 +65,11 @@ struct NoteDecl : cursiv::Extends<Element> {
   string_view target;
   string_view name;
   boolean onLink;
+  string_view stereotype;  // empty when absent
   string_view color;
-  string_view
-      text;  // multiline form retains its newline and end-note delimiter
+  // The quoted text, or what follows ':', or the lines up to and including
+  // `end note`.
+  string_view text;
 };
 
 struct ContainerDecl : cursiv::Extends<Element> {

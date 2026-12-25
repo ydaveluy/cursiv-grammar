@@ -1,7 +1,8 @@
 #pragma once
-#include <cstdio>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -14,15 +15,9 @@ template <class T>
 T* as(cursiv::AstNode* p) {
   return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T*>(p) : nullptr;
 }
-inline bool run() {
+inline void run() {
   auto parser = tcpheader::generated::Tcpheader::createParser();
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "audit regression: %s\n", message);
-      ok = false;
-    }
-  };
+
   namespace ast = tcpheader::ast;
 
   std::string text(20, '\0');
@@ -30,14 +25,12 @@ inline bool run() {
   text[1] = ' ';
   text[8] = '\t';
   text[9] = '\n';
-  auto r = parser->parse(text, cursiv::kNoCancel);
-  check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
-        "binary header whitespace bytes");
+  auto r = cursiv::test::expectCleanParse(*parser, text);
+
   auto* d = as<ast::SegmentHeader>(r.value);
-  check(d && d->sourcePort == "  " && d->sequenceNumber.size() == 4 &&
-            d->ackNumber.size() == 4 && d->ackNumber[0] == '\t' &&
-            d->ackNumber[1] == '\n',
-        "binary fields keep every byte");
+  CHECK(d && d->sourcePort == "  " && d->sequenceNumber.size() == 4 &&
+        d->ackNumber.size() == 4 && d->ackNumber[0] == '\t' &&
+        d->ackNumber[1] == '\n');
 
   const auto language =
       cursiv::createLanguage<tcpheader::TcpheaderCoreServices,
@@ -48,34 +41,25 @@ inline bool run() {
     header[12] = static_cast<char>(words << 4);
     for (std::size_t i = 20; i < header.size(); ++i)
       header[i] = static_cast<char>(i * 71);
-    const auto parsed = parser->parse(header, cursiv::kNoCancel);
+    const auto parsed = cursiv::test::expectCleanParse(*parser, header);
     const auto* value = parsed.valueAs<ast::SegmentHeader>();
-    check(parsed.accepted && !parsed.cst().recovered() &&
-              parsed.diagnostics.empty() && value &&
-              value->options == std::string_view(header).substr(20),
-          "TCP option bytes");
-    check(cursiv::test::validationHelper(language.language, header)
-              .diagnostics.empty(),
-          "valid header data offset");
+    CHECK(value && value->options == std::string_view(header).substr(20));
+    CHECK(cursiv::test::validationHelper(language.language, header)
+              .diagnostics.empty());
   }
   for (unsigned words : {0, 4, 6, 15}) {
     std::string header(20, '\0');
     header[12] = static_cast<char>(words << 4);
-    const auto parsed = parser->parse(header, cursiv::kNoCancel);
-    check(parsed.accepted && !parsed.cst().recovered() &&
-              parsed.diagnostics.empty(),
-          "invalid data offset remains parseable");
+    cursiv::test::expectCleanParse(*parser, header);
+
     const auto validation =
         cursiv::test::validationHelper(language.language, header);
-    check(validation.diagnostics.size() == 1 &&
-              validation.diagnostics[0].code &&
-              validation.diagnostics[0].code->isString() &&
-              validation.diagnostics[0].code->string() == "tcpheader.length" &&
-              validation.diagnostics[0].range.begin == 12 &&
-              validation.diagnostics[0].range.end == 14,
-          "data offset diagnostic span");
+    CHECK(validation.diagnostics.size() == 1 &&
+          validation.diagnostics[0].code &&
+          validation.diagnostics[0].code->isString() &&
+          validation.diagnostics[0].code->string() == "tcpheader.length" &&
+          validation.diagnostics[0].range.begin == 12 &&
+          validation.diagnostics[0].range.end == 14);
   }
-
-  return ok;
 }
 }  // namespace audit_regressions

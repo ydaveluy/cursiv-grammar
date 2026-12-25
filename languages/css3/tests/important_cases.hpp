@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -9,6 +8,8 @@
 #include "css3/CoreServices.hpp"
 #include "css3/ValueConverters.hpp"
 #include "css3/ast.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 
@@ -39,14 +40,7 @@ inline std::string signature(const a::ComponentValue* value) {
            ")";
   return "?";
 }
-inline bool run(const css3::Css3CoreServices& services) {
-  bool ok = true;
-  const auto check = [&](bool value, const char* name, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "css3 important %s: %s\n", name, message);
-      ok = false;
-    }
-  };
+inline void run(const css3::Css3CoreServices& services) {
   struct Case {
     const char* name;
     const char* source;
@@ -100,18 +94,10 @@ inline bool run(const css3::Css3CoreServices& services) {
       {"nested-marker", "a{x:[!important];}", false, "[](p:!|id:important)"},
   };
   for (const auto& test : cases) {
-    const auto parsed = services.parser->parse(test.source, cursiv::kNoCancel);
-    const bool clean = parsed.accepted && !parsed.cst().recovered() &&
-                       parsed.diagnostics.empty() && parsed.value;
-    check(clean, test.name, "CSS Syntax component declaration parses clean");
-    if (!clean) {
-      for (const auto& d : parsed.diagnostics)
-        std::fprintf(stderr, "  kind=%u element=%u bytes=%u..%u\n",
-                     unsigned(d.kind), d.element, d.begin, d.end);
-      continue;
-    }
-    check(parsed.cst().text() == test.source, test.name,
-          "complete spelling/comments retained");
+    const auto parsed = cursiv::test::expectCleanParse(*services.parser,
+                                                       test.source, test.name);
+
+    CHECK(parsed.cst().text() == test.source);
     const a::Declaration* declaration = nullptr;
     std::size_t count = 0;
     for (const auto* node : parsed.nodes())
@@ -119,62 +105,48 @@ inline bool run(const css3::Css3CoreServices& services) {
         declaration = n;
         ++count;
       }
-    check(count == 1 && declaration && declaration->property == "x", test.name,
-          "one typed declaration retained");
+    CHECK(count == 1 && declaration && declaration->property == "x");
     if (declaration) {
-      check(declaration->important == test.important, test.name,
-            "only final decoded important marker sets flag");
-      check(sequence(declaration->value) == test.signature, test.name,
-            "all non-marker bangs/identifiers/groups remain in ordered value "
-            "AST");
+      CHECK(declaration->important == test.important);
+      CHECK(sequence(declaration->value) == test.signature);
     }
     if (std::string_view(test.name).find("crlf") != std::string_view::npos)
-      check(
-          std::string_view(test.source).find("\r\n") != std::string_view::npos,
-          test.name, "real CRLF bytes reach lexer");
+      CHECK(std::string_view(test.source).find("\r\n") !=
+            std::string_view::npos);
     std::unordered_set<const cursiv::AstNode*> seen;
     std::vector<const cursiv::AstNode*> work = {parsed.value};
     while (!work.empty()) {
       const auto* node = work.back();
       work.pop_back();
       if (!seen.insert(node).second) {
-        check(false, test.name, "unique AST owner");
+        CHECK(!"unique AST owner");
         continue;
       }
       services.astReflection->visitProperties(*node, [&](auto, auto,
                                                          const auto& child) {
-        check(child.parent == node && node->cstNodeId < parsed.cst().size() &&
-                  child.cstNodeId < parsed.cst().size() &&
-                  parsed.cst().contains(node->cstNodeId, child.cstNodeId),
-              test.name, "all parent links and CST containment");
+        CHECK(child.parent == node && node->cstNodeId < parsed.cst().size() &&
+              child.cstNodeId < parsed.cst().size() &&
+              parsed.cst().contains(node->cstNodeId, child.cstNodeId));
         work.push_back(&child);
       });
     }
-    check(seen.size() == parsed.nodes().size() && !parsed.value->parent,
-          test.name, "every allocated node reachable once");
+    CHECK(seen.size() == parsed.nodes().size() && !parsed.value->parent);
   }
   for (std::string_view text : {"", "a", "'", "'a", "a'", "'a\""}) {
     const auto value = css3::unquote(text);
-    check(!value && !value.error.message.empty(), "unquote-totality",
-          "malformed fragment gives a bounded error");
+    CHECK(!value && !value.error.empty());
   }
   {
     const auto empty = css3::unquote("''");
     const auto escape = css3::unquote("'\\41'");
     const auto newline = css3::unquote("'a\\\r\nb'");
-    check(empty && empty.value->empty() && escape && *escape.value == "A" &&
-              newline && *newline.value == "ab",
-          "unquote-values",
-          "existing CSS escape decoding and continuation preserved");
+    CHECK(empty && empty.value->empty() && escape && *escape.value == "A" &&
+          newline && *newline.value == "ab");
   }
   for (const auto* source : {"a{x:'a;}", "a{x:\"a;}", "a{x:url('a);}"}) {
     const auto parsed = services.parser->parse(source, cursiv::kNoCancel);
-    check(
-        !parsed.accepted || parsed.cst().recovered() ||
-            !parsed.diagnostics.empty(),
-        "string-recovery",
-        "invalid neighbors produce diagnostics without a converter exception");
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
   }
-  return ok;
 }
 }  // namespace css3_important_cases

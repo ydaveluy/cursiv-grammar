@@ -1,0 +1,426 @@
+!Option:AutoSwitch
+!Account
+NJoint Checking
+TBank
+DEveryday account
+^
+NRainy Day
+TBank
+DSavings, instant access
+^
+NTravel Card
+TCCard
+DCredit card used abroad
+L3,000.00
+^
+NCash Wallet
+TCash
+^
+NBrokerage
+TInvst
+DLong term investments
+^
+!Clear:AutoSwitch
+!Type:Cat
+NSalary
+DNet pay after withholding
+I
+T
+RW-2
+^
+NInterest
+I
+^
+NDividends
+I
+T
+^
+NHousing:Rent
+E
+B1,350.00
+^
+NHousing:Utilities
+E
+B210.00
+^
+NFood:Groceries
+E
+B600.00
+^
+NFood:Restaurants
+E
+B180.00
+^
+NTransport:Fuel
+E
+^
+NTransport:Public
+E
+^
+NHealth
+DPharmacy, dentist and optician
+E
+T
+^
+NInsurance
+E
+^
+NLeisure:Books
+E
+^
+NTravel
+E
+^
+NGifts
+E
+^
+NBank Charges
+E
+^
+!Type:Class
+NHoliday
+DSummer trip
+^
+NWork
+DReimbursable expenses
+^
+!Account
+NJoint Checking
+TBank
+^
+!Type:Bank
+D1/ 1'24
+T2,418.63
+CX
+POpening Balance
+L[Joint Checking]
+^
+D1/ 2'24
+T-1,350.00
+N1041
+PMaple Court Lettings
+MRent for January
+LHousing:Rent
+C*
+^
+D1/ 3'24
+T-86.42
+NDEBIT
+PGreenway Market
+LFood:Groceries
+CX
+^
+D1/ 5'24
+T-64.90
+NDEBIT
+PCity Energy
+MGas and electricity
+LHousing:Utilities
+^
+D1/ 8'24
+T-250.00
+NTXFR
+PTransfer to savings
+L[Rainy Day]
+CX
+^
+D1/12'24
+T-142.75
+NDEBIT
+PGreenway Market
+SFood:Groceries
+EWeekly shop
+$-118.25
+SHealth
+EToothpaste, plasters
+$-12.50
+SGifts
+EFlowers
+$-12.00
+^
+D1/15'24
+T-40.00
+NATM
+PCash withdrawal
+L[Cash Wallet]
+^
+D1/19'24
+T-57.30
+NDEBIT
+PCorner Fuel Station
+LTransport:Fuel
+^
+D1/22'24
+T-23.99
+PThe Paper Lantern Bookshop
+MTwo paperbacks
+LLeisure:Books
+^
+D1/26'24
+T3,104.57
+NDEP
+PNorthwind Studios
+MJanuary salary
+LSalary
+C*
+^
+D1/29'24
+T-38.20
+NDEBIT
+PHarbour Pharmacy
+LHealth
+^
+D1/31'24
+T-6.50
+PFirst Example Bank
+MMonthly account fee
+LBank Charges
+CX
+^
+D2/ 2'24
+T-1,350.00
+N1042
+PMaple Court Lettings
+MRent for February
+LHousing:Rent
+AMaple Court Lettings
+A14 Orchard Row
+ASpringfield
+^
+D2/ 4'24
+T-92.18
+PGreenway Market
+LFood:Groceries
+^
+D2/ 9'24
+T-312.00
+N1043
+PSafeHarbor Mutual
+MContents insurance, yearly premium
+LInsurance
+^
+D2/11'24
+T-74.60
+PLa Petite Table
+MAnniversary dinner
+LFood:Restaurants
+^
+D2/14'24
+T-45.00
+PMetro Transit
+MMonthly pass
+LTransport:Public
+^
+D2/18'24
+T-184.33
+NDEBIT
+PNorthern Rail
+MTickets, reimbursed by the office
+LTravel/Work
+^
+D2/23'24
+T3,104.57
+NDEP
+PNorthwind Studios
+MFebruary salary
+LSalary
+^
+D2/27'24
+T184.33
+NDEP
+PNorthwind Studios
+MExpense claim
+LTravel/Work
+^
+D3/ 1'24
+T-500.00
+NTXFR
+PTravel Card payment
+L[Travel Card]
+^
+D3/ 1'24
+T-1,350.00
+N1044
+PMaple Court Lettings
+MRent for March
+LHousing:Rent
+C*
+^
+D3/ 6'24
+T-101.77
+PGreenway Market
+SFood:Groceries
+$-89.27
+SHealth
+EVitamins
+$-12.50
+^
+D3/12'24
+T-63.40
+NDEBIT
+PCity Energy
+MGas and electricity
+LHousing:Utilities
+^
+D3/21'24
+T-29.00
+PSpringfield Water
+MQuarterly water bill
+LHousing:Utilities
+^
+D3/25'24
+T3,210.00
+NDEP
+PNorthwind Studios
+MMarch salary with annual raise
+LSalary
+^
+D3/28'24
+T-150.00
+NTXFR
+PTransfer to savings
+L[Rainy Day]
+^
+!Account
+NRainy Day
+TBank
+^
+!Type:Bank
+D1/ 1'24
+T8,200.00
+CX
+POpening Balance
+L[Rainy Day]
+^
+D1/ 8'24
+T250.00
+PTransfer from checking
+L[Joint Checking]
+CX
+^
+D3/31'24
+T61.47
+PFirst Example Bank
+MInterest, first quarter
+LInterest
+^
+!Account
+NTravel Card
+TCCard
+^
+!Type:CCard
+D2/20'24
+T-418.00
+PSkyline Air
+MFlights to Lisbon
+LTravel/Holiday
+^
+D2/21'24
+T-266.40
+PHotel Miradouro
+MDeposit for three nights
+LTravel/Holiday
+^
+D3/ 1'24
+T500.00
+PPayment received - thank you
+L[Joint Checking]
+C*
+^
+D3/14'24
+T-51.75
+PCafe do Cais
+MLunch
+LFood:Restaurants/Holiday
+^
+D3/15'24
+T-18.00
+PLisbon Trams
+LTransport:Public/Holiday
+^
+!Account
+NCash Wallet
+TCash
+^
+!Type:Cash
+D1/15'24
+T40.00
+L[Joint Checking]
+^
+D1/16'24
+T-4.20
+PBaker's Corner
+MBread and rolls
+LFood:Groceries
+^
+D1/27'24
+T-12.00
+PSaturday flea market
+LGifts
+^
+!Account
+NBrokerage
+TInvst
+^
+!Type:Invst
+D1/10'24
+NBuy
+YExample World Index Fund
+I52.4000
+Q19.084
+T1,000.00
+O0.00
+MRegular monthly purchase
+^
+D2/10'24
+NBuy
+YExample World Index Fund
+I53.1500
+Q18.815
+T1,000.00
+^
+D2/28'24
+NDiv
+YAcme Utilities plc
+T34.80
+MHalf year dividend
+^
+D3/ 4'24
+NSell
+YAcme Utilities plc
+I11.7200
+Q50
+T580.05
+O5.95
+CX
+^
+D3/10'24
+NReinvDiv
+YExample World Index Fund
+I54.0200
+Q0.645
+T34.84
+^
+!Type:Security
+NExample World Index Fund
+SEWIF
+TMutual Fund
+^
+NAcme Utilities plc
+SACU
+TStock
+^
+!Type:Prices
+"EWIF",54.02,"3/10'24"
+^
+!Type:Memorized
+KC
+T-1,350.00
+PMaple Court Lettings
+LHousing:Rent
+^
+KD
+T3,104.57
+PNorthwind Studios
+LSalary
+^

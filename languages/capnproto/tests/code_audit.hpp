@@ -1,28 +1,21 @@
 #pragma once
-#include <cstdio>
 #include <functional>
 #include <vector>
 
 #include "capnproto/CoreServices.hpp"
 #include "capnproto/generated/Capnproto/Module.hpp"
+#include "cursiv/Check.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/workspace/Document.hpp"
 namespace code_audit {
 namespace ast = capnproto::ast;
-inline bool run() {
+inline void run() {
   const auto parser = capnproto::generated::Capnproto::createParser();
   const auto reflection =
       capnproto::generated::Capnproto::createAstReflection();
-  bool ok = true;
-  const auto check = [&](bool b, const char* message) {
-    if (!b) {
-      std::fprintf(stderr, "capnproto code audit: %s\n", message);
-      ok = false;
-    }
-  };
+
   const auto clean = [&](const cursiv::ParseResult& r) {
-    check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
-          "clean parse");
+    CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
   };
   const auto visit = [&](const cursiv::AstNode* root, auto&& callback) {
     std::function<void(const cursiv::AstNode*)> walk =
@@ -31,7 +24,7 @@ inline bool run() {
           callback(n);
           reflection->visitProperties(
               *n, [&](std::string_view, std::uint32_t, cursiv::AstNode& c) {
-                check(c.parent == n, "parent ownership");
+                CHECK(c.parent == n);
                 walk(&c);
               });
         };
@@ -125,7 +118,7 @@ const nested :List(List(UInt32)) = [[1,2,],[],];
   for (const auto* source : cases) {
     const auto r = parser->parse(source, cursiv::kNoCancel);
     clean(r);
-    check(r.valueAs<ast::Document>() != nullptr, "document root");
+    CHECK(r.valueAs<ast::Document>() != nullptr);
     visit(r.value, [](const auto*) {});
   }
   {
@@ -138,8 +131,7 @@ const nested :List(List(UInt32)) = [[1,2,],[],];
     const auto* visible = d && d->content.size() == 2
                               ? cursiv::ast_cast<ast::StructDef>(d->content[1])
                               : nullptr;
-    check(visible && visible->name == "Visible",
-          "carriage return stays inside a line comment");
+    CHECK(visible && visible->name == "Visible");
   }
   {
     const auto r = parser->parse(R"capnp(@0xb923423423423423;
@@ -152,7 +144,7 @@ const float :Float64 = 1.E+2;
                                  cursiv::kNoCancel);
     clean(r);
     const auto* d = r.valueAs<ast::Document>();
-    check(d && d->content.size() == 6, "literal declarations");
+    CHECK(d && d->content.size() == 6);
     if (d && d->content.size() == 6) {
       const auto* t = cursiv::ast_cast<ast::ConstDef>(d->content[1]);
       const auto* text =
@@ -171,15 +163,12 @@ const float :Float64 = 1.E+2;
       const auto* f = cursiv::ast_cast<ast::ConstDef>(d->content[5]);
       const auto* number =
           f ? cursiv::ast_cast<ast::FloatLiteral>(f->value) : nullptr;
-      check(text && text->value == "a\"b\\c\n\tAatail",
-            "decoded and concatenated text");
+      CHECK(text && text->value == "a\"b\\c\n\tAatail");
       const char expected[] = {0, 65, static_cast<char>(255)};
-      check(bytes && bytes->value == std::string_view(expected, 3),
-            "decoded binary distinct from text");
-      check(max && max->text == "18446744073709551615" && min &&
-                min->text == "9223372036854775808" && min->parent == neg,
-            "exact unsigned magnitudes and spaced minus");
-      check(number && number->text == "1.E+2", "exact floating literal");
+      CHECK(bytes && bytes->value == std::string_view(expected, 3));
+      CHECK(max && max->text == "18446744073709551615" && min &&
+            min->text == "9223372036854775808" && min->parent == neg);
+      CHECK(number && number->text == "1.E+2");
     }
   }
   {
@@ -199,23 +188,19 @@ const float :Float64 = 1.E+2;
       if (const auto* x = cursiv::ast_cast<ast::FunctionDef>(n))
         methods.push_back(x);
     });
-    check(box && box->id && box->id->text == "0xf923423423423424" &&
-              box->typeParams.size() == 1 && box->typeParams[0] == "T",
-          "declaration UID before generic parameters");
-    check(iface && iface->typeParams.size() == 1 &&
-              iface->extends.size() == 2 && iface->annotations.size() == 1,
-          "multiple superclasses and interface annotation");
-    check(methods.size() == 2, "two method nodes");
+    CHECK(box && box->id && box->id->text == "0xf923423423423424" &&
+          box->typeParams.size() == 1 && box->typeParams[0] == "T");
+    CHECK(iface && iface->typeParams.size() == 1 &&
+          iface->extends.size() == 2 && iface->annotations.size() == 1);
+    CHECK(methods.size() == 2);
     if (methods.size() == 2) {
       const auto* m = methods[0];
-      check(m->typeParams.size() == 1 && m->typeParams[0] == "U" && m->params &&
-                m->params->params.size() == 1 &&
-                m->params->params[0]->name == "x" &&
-                m->params->params[0]->annotations.size() == 1 && m->results &&
-                m->results->params.size() == 1 && m->annotations.size() == 1,
-            "method parameters, result, generics and annotations");
-      check(methods[1]->results && methods[1]->results->stream,
-            "stream result");
+      CHECK(m->typeParams.size() == 1 && m->typeParams[0] == "U" && m->params &&
+            m->params->params.size() == 1 &&
+            m->params->params[0]->name == "x" &&
+            m->params->params[0]->annotations.size() == 1 && m->results &&
+            m->results->params.size() == 1 && m->annotations.size() == 1);
+      CHECK(methods[1]->results && methods[1]->results->stream);
     }
   }
   {
@@ -242,10 +227,9 @@ const float :Float64 = 1.E+2;
         app ? cursiv::ast_cast<ast::MemberExpr>(app->function) : nullptr;
     const auto* import =
         outer ? cursiv::ast_cast<ast::ImportExpr>(outer->parentExpr) : nullptr;
-    check(member && member->name == "Inner" && app && app->params.size() == 1 &&
-              outer && outer->name == "Outer" && import &&
-              import->path == "common.capnp",
-          "import, application and member precedence");
+    CHECK(member && member->name == "Inner" && app && app->params.size() == 1 &&
+          outer && outer->name == "Outer" && import &&
+          import->path == "common.capnp");
     const auto* ann = statement && statement->annotation
                           ? cursiv::ast_cast<ast::ApplicationExpr>(
                                 statement->annotation->expression)
@@ -254,7 +238,7 @@ const float :Float64 = 1.E+2;
         ann && ann->params.size() == 1
             ? cursiv::ast_cast<ast::ConstList>(ann->params[0]->value)
             : nullptr;
-    check(list && list->items.size() == 2, "generic annotation value");
+    CHECK(list && list->items.size() == 2);
   }
   {
     auto language =
@@ -290,8 +274,7 @@ const float :Float64 = 1.E+2;
       if (const auto* x = cursiv::ast_cast<ast::AnnotationDef>(n))
         language.language.validator->checkTargets(*x, accept);
     });
-    check(errors == 14, "precise semantic errors after permissive parse");
+    CHECK(errors == 14);
   }
-  return ok;
 }
 }  // namespace code_audit

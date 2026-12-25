@@ -4,8 +4,7 @@
 cursiv_generate_language(ID bicep
     GRAMMAR    bicep/BicepGrammar.hpp
     NAMESPACE  bicep::Bicep
-    EXTENSIONS .bicep
-    OUT        bicep/generated)
+    EXTENSIONS .bicep)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

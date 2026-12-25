@@ -6,14 +6,13 @@
 
 #include <algorithm>
 #include <array>
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -21,18 +20,6 @@
 #include "velocity/ast.hpp"
 
 namespace {
-
-int fail(const std::string& what) {
-  std::fprintf(stderr, "velocity: %s\n", what.c_str());
-  return 1;
-}
-
-std::string read_file(const std::filesystem::path& path) {
-  std::ifstream file(path);
-  if (!file) return {};
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
-}
 
 const velocity::ast::VariableRef* find_variable(
     const velocity::ast::Block& block, std::string_view name) {
@@ -48,22 +35,19 @@ const velocity::ast::VariableRef* find_variable(
   return nullptr;
 }
 
-}  // namespace
-
-int main() {
-  if (!audit_regressions::run()) return 1;
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<velocity::VelocityCoreServices,
                              velocity::VelocitySharedCoreServices,
                              velocity::install_core_module>();
-  if (!velocity_followup::run(language)) return 1;
+  velocity_followup::run(language);
 
   std::vector<std::filesystem::path> paths;
   for (const auto& entry :
        std::filesystem::directory_iterator(CURSIV_EXAMPLE_DIR))
     if (entry.is_regular_file()) paths.push_back(entry.path());
   std::sort(paths.begin(), paths.end());
-  if (paths.empty()) return fail("the example directory is empty");
+  REQUIRE(!paths.empty());
 
   // Kept alive for the whole run: every string_view in a parsed tree points
   // into its source text, and every AstNode* into the ParseResult's arena,
@@ -79,43 +63,27 @@ int main() {
   const velocity::ast::Block* mathBlock = nullptr;
 
   for (const std::filesystem::path& path : paths) {
-    texts.push_back(read_file(path));
+    texts.push_back(cursiv::test::readFile(path.string()));
     const std::string& text = texts.back();
-    if (text.empty()) return fail(path.string() + " is not readable");
+    REQUIRE(!text.empty());
 
-    results.push_back(language.language.parser->parse(text, cursiv::kNoCancel));
+    results.push_back(cursiv::test::expectCleanParse(*language.language.parser,
+                                                     text, path.string()));
     const cursiv::ParseResult& result = results.back();
-    if (result.cst().recovered()) {
-      for (const auto& diagnostic : result.diagnostics)
-        std::fprintf(
-            stderr,
-            "velocity corpus: kind=%u element=%u bytes=%u..%u context=[%.*s]\n",
-            unsigned(diagnostic.kind), unsigned(diagnostic.element),
-            unsigned(diagnostic.begin), unsigned(diagnostic.end),
-            int(std::min<std::size_t>(
-                70, text.size() -
-                        std::min<std::size_t>(diagnostic.begin, text.size()))),
-            text.data() + std::min<std::size_t>(diagnostic.begin, text.size()));
-      return fail(path.string() + " does not parse clean");
-    }
-    if (!result.diagnostics.empty())
-      return fail(path.string() + " raised a diagnostic");
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<velocity::ast::Block>)
-      return fail(path.string() + " built no Block");
+    const auto* const root = result.valueAs<velocity::ast::Block>();
+    REQUIRE(root != nullptr);
 
-    const auto& block = *static_cast<const velocity::ast::Block*>(root);
+    const auto& block = *root;
     if (path.filename() == "hello_world.vm") helloBlock = &block;
     if (path.filename() == "math.vm") mathBlock = &block;
   }
 
-  if (helloBlock == nullptr) return fail("hello_world.vm was not read");
+  REQUIRE(helloBlock != nullptr);
   const velocity::ast::VariableRef* const foo =
       find_variable(*helloBlock, "foo");
-  if (foo == nullptr) return fail("hello_world.vm did not read back $foo");
-  if (foo->quiet) return fail("$foo misread as quiet");
+  REQUIRE(foo != nullptr);
+  REQUIRE(!foo->quiet);
 
   // hello_world.vm's `#set( $foo = "Velocity" )`: the assigned value should
   // read back as the unquoted string, not the raw quoted text.
@@ -131,16 +99,14 @@ int main() {
         set.value->type != &cursiv::kAstTypeTag<velocity::ast::StringLit>)
       continue;
     const auto& lit = *static_cast<const velocity::ast::StringLit*>(set.value);
-    if (lit.value != "Velocity")
-      return fail("#set's string value did not unquote to Velocity");
+    CHECK(lit.value == "Velocity");
     sawSetFoo = true;
   }
-  if (!sawSetFoo)
-    return fail("hello_world.vm did not build a #set of a string");
+  REQUIRE(sawSetFoo);
 
   // math.vm's `#set( $foo = $bar lt 4 )`: the word-spelled operator reads
   // back with the same meaning as its symbol, `<`.
-  if (mathBlock == nullptr) return fail("math.vm was not read");
+  REQUIRE(mathBlock != nullptr);
   bool sawLt = false;
   for (const velocity::ast::Atom& atom : mathBlock->atoms) {
     const auto* const directive = std::get_if<velocity::ast::Directive*>(&atom);
@@ -155,9 +121,14 @@ int main() {
     const auto& bin = *static_cast<const velocity::ast::BinaryExpr*>(set.value);
     if (bin.op == velocity::ast::Operator::lt) sawLt = true;
   }
-  if (!sawLt)
-    return fail("math.vm's word-spelled `lt` did not read back as lt");
+  CHECK(sawLt);
+}
 
-  std::printf("velocity: %zu example files parse clean\n", paths.size());
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  audit_regressions::run();
+  the_examples_parse();
+  return cursiv::test::report("velocity_grammar_test");
 }

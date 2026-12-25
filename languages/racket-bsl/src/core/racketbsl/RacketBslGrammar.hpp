@@ -57,7 +57,8 @@ struct RacketBsl : cursiv::GrammarSpec {
   struct DIRECTIVE
       : terminal<(lit<"#lang "> + some(cr<"a-zA-Z0-9_+/-">) +
                   &(whitespace | eof)) |
-                 (lit<"#reader "> + many(cr<R"(^\r\n)">)) |
+                 (lit<"#reader"> +
+                  (cr<" \t"> | &cr<R"(([{"'`,)">)+many(cr<R"(^\r\n)">)) |
                  (lit<"#!"> + &cr<" /"> +
                   many(lit<"\\\n"> | (!lit<"\\\n"> + cr<R"(^\n)">)))> {};
 

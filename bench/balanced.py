@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 LANGUAGES = HERE.parent / "languages"
 with (HERE / "diagnostics.csv").open(encoding="utf-8") as catalog:
     DIAGNOSTICS = {LANGUAGES / r["file"]: r["kind"] for r in csv.DictReader(catalog)}
-STAGE = "parse+index"
+STAGE = "parse"
 METRICS = ("ms", "cycles/B", "instructions/B")
 
 

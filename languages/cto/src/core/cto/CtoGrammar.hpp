@@ -125,19 +125,43 @@ struct Cto : cursiv::GrammarSpec {
   static constexpr auto regexEscape = lit<"\\"> + cr<R"(^\r\n)">;
   static constexpr auto regexClass =
       lit<"["> + many(regexEscape | cr<R"(^]\\\r\n)">) + lit<"]">;
-  struct REGEX_EXPR : terminal<as<unquote>(
-                          lit<"/"> +
-                          (regexEscape | regexClass | cr<R"(^*/[\\\r\n)">)+many(
-                              regexEscape | regexClass | cr<R"(^/[\\\r\n)">) +
-                          lit<"/">)> {};
+  static constexpr auto regexBody =
+      lit<"/"> +
+      (regexEscape | regexClass | cr<R"(^*/[\\\r\n)">)+many(
+          regexEscape | regexClass | cr<R"(^/[\\\r\n)">) +
+      lit<"/">;
+  // A regex, and one whose flags are written right after it.
+  static constexpr auto regexFlag = uc::XID_Continue | cr<"_$">;
+  struct REGEX_EXPR : terminal<as<unquote>(regexBody + !regexFlag)> {};
+  struct FLAGGED_REGEX : terminal<as<unquote>(regexBody + &regexFlag)> {};
   struct IMPORT_URI : terminal<some(cr<R"(^ \t\r\n\f{})">)> {};
 
   static constexpr auto literalExpr = ref<BOOL_LITERAL> | ref<DECIMAL_LITERAL> |
                                       ref<FLOAT_LITERAL> | ref<HEX_LITERAL> |
                                       ref<CHAR_LITERAL> | ref<STRING_LITERAL>;
   static constexpr auto numberExpr = ref<DECIMAL_LITERAL> | ref<FLOAT_LITERAL>;
+  static constexpr auto stringExpr = ref<CHAR_LITERAL> | ref<STRING_LITERAL>;
 
   struct QualifiedName : rule<some(ref<IDENTIFIER>, lit<".">)> {};
+
+  // The `@1.0.0-rc.1+build` of a versioned namespace. A type name follows it
+  // after one more dot.
+  static constexpr auto versionNumber =
+      lit<"0"> | (cr<"1-9"> + many(cr<"0-9">));
+  static constexpr auto buildPart = some(cr<"a-zA-Z0-9-">);
+  static constexpr auto preReleasePart =
+      versionNumber |
+      (many(cr<"0-9">) + cr<"a-zA-Z-"> + many(cr<"a-zA-Z0-9-">));
+  static constexpr auto version =
+      lit<"@"> + versionNumber + lit<"."> + versionNumber + lit<"."> +
+      versionNumber + option(lit<"-"> + some(preReleasePart, lit<".">)) +
+      option(lit<"+"> + some(buildPart, lit<".">));
+  struct VERSION : terminal<version> {};
+  struct VERSIONED_TYPE : terminal<version + lit<"."> + ref<IDENTIFIER>> {};
+  struct NamespaceName
+      : rule<ref<QualifiedName> + option(gap::none + ref<VERSION>)> {};
+  struct TypeName
+      : rule<ref<QualifiedName> + option(gap::none + ref<VERSIONED_TYPE>)> {};
 
   struct Decorator
       : rule<lit<"@"> + assign<&ast::Decorator::name>(ref<QualifiedName>) +
@@ -153,9 +177,31 @@ struct Cto : cursiv::GrammarSpec {
                         lit<",">)) +
                     lit<")">)> {};
 
+  // `name=[min,max]`, either bound optional.
+  template <auto Min, auto Max, auto Value>
+  static constexpr auto bounds =
+      lit<"="> + lit<"["> + option(assign<Min>(Value)) + lit<","> +
+      option(assign<Max>(Value)) + lit<"]">;
+  template <class Node, auto Number>
+  static constexpr auto rangeClause =
+      kw<"range"> + bounds<&Node::rangeMin, &Node::rangeMax, Number>;
+  template <class Node>
+  static constexpr auto lengthClause =
+      kw<"length"> +
+      bounds<&Node::lengthMin, &Node::lengthMax, ref<DECIMAL_LITERAL>>;
+  template <class Node>
+  static constexpr auto regexClause =
+      kw<"regex"> + lit<"="> +
+      (assign<&Node::regex>(ref<REGEX_EXPR>) |
+       (assign<&Node::regex>(ref<FLAGGED_REGEX>) +
+        assign<&Node::regexFlags>(ref<IDENTIFIER>)));
+  static constexpr auto sizeClause =
+      kw<"size"> + bounds<&ast::Property::sizeMin, &ast::Property::sizeMax,
+                          ref<DECIMAL_LITERAL>>;
+
   static constexpr auto square = lit<"["> + lit<"]">;
   static constexpr auto arrayFlag =
-      option(flag<&ast::Property::isArray>(some(square)));
+      option(flag<&ast::Property::isArray>(square));
 
   struct Property
       : rule<many(append<&ast::Property::decorators>(ref<Decorator>)) +
@@ -164,15 +210,15 @@ struct Cto : cursiv::GrammarSpec {
                option(kw<"default"> + lit<"="> +
                       assign<&ast::Property::defaultValue>(
                           ref<CHAR_LITERAL> | ref<STRING_LITERAL>)) +
-               option(kw<"regex"> + lit<"="> +
-                      assign<&ast::Property::regex>(ref<REGEX_EXPR>) +
-                      option(gap::none + assign<&ast::Property::regexFlags>(
-                                             ref<IDENTIFIER>))) +
+               unordered(option(regexClause<ast::Property>),
+                         option(lengthClause<ast::Property>),
+                         option(sizeClause)) +
                option(flag<&ast::Property::isOptional>(kw<"optional">))) |
               (kw<"o"> + assign<&ast::Property::typeName>(kw<"Boolean">) +
                arrayFlag + assign<&ast::Property::name>(fieldName) +
                option(kw<"default"> + lit<"="> +
                       assign<&ast::Property::defaultValue>(ref<BOOL_LITERAL>)) +
+               option(sizeClause) +
                option(flag<&ast::Property::isOptional>(kw<"optional">))) |
               (kw<"o"> +
                assign<&ast::Property::typeName>(kw<"Double"> | kw<"Integer"> |
@@ -180,27 +226,26 @@ struct Cto : cursiv::GrammarSpec {
                arrayFlag + assign<&ast::Property::name>(fieldName) +
                option(kw<"default"> + lit<"="> +
                       assign<&ast::Property::defaultValue>(numberExpr)) +
-               option(kw<"range"> + lit<"="> + lit<"["> +
-                      option(assign<&ast::Property::rangeMin>(numberExpr)) +
-                      lit<","> +
-                      option(assign<&ast::Property::rangeMax>(numberExpr)) +
-                      lit<"]">) +
+               unordered(option(rangeClause<ast::Property, numberExpr>),
+                         option(sizeClause)) +
                option(flag<&ast::Property::isOptional>(kw<"optional">))) |
               (kw<"o"> + assign<&ast::Property::typeName>(kw<"DateTime">) +
                arrayFlag + assign<&ast::Property::name>(fieldName) +
                option(kw<"default"> + lit<"="> +
                       assign<&ast::Property::defaultValue>(
                           ref<CHAR_LITERAL> | ref<STRING_LITERAL>)) +
+               option(sizeClause) +
                option(flag<&ast::Property::isOptional>(kw<"optional">))) |
               (kw<"o"> + assign<&ast::Property::typeName>(ref<IDENTIFIER>) +
                arrayFlag + assign<&ast::Property::name>(fieldName) +
                option(kw<"default"> + lit<"="> +
                       assign<&ast::Property::defaultValue>(
                           ref<CHAR_LITERAL> | ref<STRING_LITERAL>)) +
+               option(sizeClause) +
                option(flag<&ast::Property::isOptional>(kw<"optional">))) |
               (flag<&ast::Property::isReference>(lit<"-->">) +
                assign<&ast::Property::typeName>(ref<IDENTIFIER>) + arrayFlag +
-               assign<&ast::Property::name>(fieldName) +
+               assign<&ast::Property::name>(fieldName) + option(sizeClause) +
                option(flag<&ast::Property::isOptional>(kw<"optional">))))> {};
 
   static constexpr auto classModifiers =
@@ -210,9 +255,11 @@ struct Cto : cursiv::GrammarSpec {
           many(append<&ast::ClassDeclaration::decorators>(ref<Decorator>) |
                kw<"abstract">)));
 
+  // `identified` alone names a system identifier.
   static constexpr auto classHeritage =
-      option(kw<"identified"> + kw<"by"> +
-             assign<&ast::ClassDeclaration::identifiedBy>(ref<IDENTIFIER>)) +
+      option(flag<&ast::ClassDeclaration::isIdentified>(kw<"identified">) +
+             option(kw<"by"> + assign<&ast::ClassDeclaration::identifiedBy>(
+                                   ref<IDENTIFIER>))) +
       option(kw<"extends"> +
              assign<&ast::ClassDeclaration::extends>(ref<IDENTIFIER>));
 
@@ -231,9 +278,7 @@ struct Cto : cursiv::GrammarSpec {
   struct ConceptDeclaration
       : rule<create<ast::ConceptDeclaration>(
             classModifiers + kw<"concept"> +
-            assign<&ast::Declaration::name>(ref<IDENTIFIER>) +
-            option(kw<"extends"> +
-                   assign<&ast::ClassDeclaration::extends>(ref<IDENTIFIER>)) +
+            assign<&ast::Declaration::name>(ref<IDENTIFIER>) + classHeritage +
             classBody)> {};
 
   struct ParticipantDeclaration
@@ -267,21 +312,96 @@ struct Cto : cursiv::GrammarSpec {
             many(append<&ast::EnumDeclaration::constants>(ref<EnumConstant>)) +
             lit<"}">)> {};
 
+  // The default and the range of a numeric scalar.
+  template <auto Number>
+  static constexpr auto numberClauses =
+      option(kw<"default"> + lit<"="> +
+             assign<&ast::ScalarDeclaration::defaultValue>(Number)) +
+      option(rangeClause<ast::ScalarDeclaration, Number>);
+
+  // The declaration of a named primitive type.
+  struct ScalarDeclaration
+      : rule<many(append<&ast::ScalarDeclaration::decorators>(ref<Decorator>)) +
+             kw<"scalar"> + assign<&ast::Declaration::name>(ref<IDENTIFIER>) +
+             kw<"extends"> +
+             ((assign<&ast::ScalarDeclaration::typeName>(kw<"String">) +
+               option(
+                   kw<"default"> + lit<"="> +
+                   assign<&ast::ScalarDeclaration::defaultValue>(stringExpr)) +
+               unordered(option(regexClause<ast::ScalarDeclaration>),
+                         option(lengthClause<ast::ScalarDeclaration>))) |
+              (assign<&ast::ScalarDeclaration::typeName>(kw<"Boolean">) +
+               option(kw<"default"> + lit<"="> +
+                      assign<&ast::ScalarDeclaration::defaultValue>(
+                          ref<BOOL_LITERAL>))) |
+              (assign<&ast::ScalarDeclaration::typeName>(kw<"Integer"> |
+                                                         kw<"Long">) +
+               numberClauses<ref<DECIMAL_LITERAL>>) |
+              (assign<&ast::ScalarDeclaration::typeName>(kw<"Double">) +
+               numberClauses<ref<FLOAT_LITERAL>>) |
+              (assign<&ast::ScalarDeclaration::typeName>(kw<"DateTime">) +
+               option(kw<"default"> + lit<"="> +
+                      assign<&ast::ScalarDeclaration::defaultValue>(
+                          stringExpr))))> {};
+
+  // A map names a declared type where it does not name a primitive one.
+  static constexpr auto valuePrimitive =
+      kw<"Boolean"> | kw<"Double"> | kw<"Integer"> | kw<"Long">;
+  static constexpr auto primitive =
+      valuePrimitive | kw<"String"> | kw<"DateTime">;
+  struct MapKey
+      : rule<create<ast::MapEntry>(
+            many(append<&ast::MapEntry::decorators>(ref<Decorator>)) + kw<"o"> +
+            assign<&ast::MapEntry::typeName>(
+                kw<"String"> | kw<"DateTime"> |
+                (!valuePrimitive + ref<IDENTIFIER>)))> {};
+  struct MapValue
+      : rule<create<ast::MapEntry>(
+            many(append<&ast::MapEntry::decorators>(ref<Decorator>)) +
+            ((kw<"o"> + assign<&ast::MapEntry::typeName>(
+                            kw<"String"> | kw<"DateTime"> | kw<"Boolean"> |
+                            kw<"Double"> | kw<"Integer"> | kw<"Long"> |
+                            ref<IDENTIFIER>)) |
+             (flag<&ast::MapEntry::isReference>(lit<"-->">) + !primitive +
+              assign<&ast::MapEntry::typeName>(ref<IDENTIFIER>))))> {};
+  struct MapDeclaration
+      : rule<many(append<&ast::MapDeclaration::decorators>(ref<Decorator>)) +
+             kw<"map"> + assign<&ast::Declaration::name>(ref<IDENTIFIER>) +
+             lit<"{"> + assign<&ast::MapDeclaration::key>(ref<MapKey>) +
+             assign<&ast::MapDeclaration::value>(ref<MapValue>) + lit<"}">> {};
+
+  struct ImportedType
+      : rule<assign<&ast::ImportedType::name>(ref<IDENTIFIER>) +
+             option(!gap::line + kw<"as"> + !gap::line + !primitive +
+                    assign<&ast::ImportedType::alias>(ref<IDENTIFIER>))> {};
+
+  // The braces of an import hold no line break.
   struct Import
-      : rule<kw<"import"> + assign<&ast::Import::path>(ref<QualifiedName>) +
-             option(lit<"."> + flag<&ast::Import::wildcard>(lit<"*">)) +
+      : rule<kw<"import"> +
+             (assign<&ast::Import::path>(ref<TypeName>) |
+              (assign<&ast::Import::path>(ref<NamespaceName>) + gap::none +
+               (flag<&ast::Import::wildcard>(lit<".*">) |
+                (lit<".{"> +
+                 some(!gap::line +
+                          append<&ast::Import::types>(ref<ImportedType>),
+                      !gap::line + lit<",">) +
+                 !gap::line + lit<"}">)))) +
              option(kw<"from"> + assign<&ast::Import::uri>(ref<IMPORT_URI>))> {
   };
 
   struct Model
       : rule<create<ast::Model>(
+            option(kw<"concerto"> + kw<"version"> +
+                   assign<&ast::Model::concertoVersion>(stringExpr)) +
+            many(append<&ast::Model::decorators>(ref<Decorator>)) +
             kw<"namespace"> +
-            assign<&ast::Model::namespaceName>(ref<QualifiedName>) +
+            assign<&ast::Model::namespaceName>(ref<NamespaceName>) +
             many(append<&ast::Model::imports>(ref<Import>)) +
             many(append<&ast::Model::declarations>(
                 ref<AssetDeclaration> | ref<ConceptDeclaration> |
                 ref<EnumDeclaration> | ref<ParticipantDeclaration> |
-                ref<TransactionDeclaration> | ref<EventDeclaration>)))> {};
+                ref<TransactionDeclaration> | ref<EventDeclaration> |
+                ref<ScalarDeclaration> | ref<MapDeclaration>)))> {};
 
   using entry = Model;
   using ignored = WS;

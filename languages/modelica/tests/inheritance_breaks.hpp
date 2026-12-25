@@ -1,40 +1,24 @@
 #pragma once
 
-#include <cstdio>
 #include <string_view>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "modelica/ast.hpp"
 
 namespace modelica_inheritance {
-inline bool run(const auto& language) {
+inline void run(const auto& language) {
   namespace a = modelica::ast;
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "modelica inheritance: %s\n", message);
-      ok = false;
-    }
-  };
+
   constexpr std::string_view source = R"MO(model M
 extends A(break x, p=break, break connect(a[1].b,c.d[2]), q(start=1), r=2);
 Real y=break;
 end M;)MO";
-  const auto result = language.parser->parse(source, cursiv::kNoCancel);
-  const bool clean = result.accepted && !result.cst().recovered() &&
-                     result.diagnostics.empty() && result.value;
-  check(clean, "inheritance and modification breaks parse cleanly");
-  if (!clean) {
-    std::fprintf(stderr, "modelica inheritance: accepted=%u recovered=%u\n",
-                 unsigned(result.accepted), unsigned(result.cst().recovered()));
-    for (const auto& d : result.diagnostics)
-      std::fprintf(stderr,
-                   "modelica inheritance: kind=%u bytes=%u..%u element=%u\n",
-                   unsigned(d.kind), d.begin, d.end, unsigned(d.element));
-    return false;
-  }
+  const auto result = cursiv::test::expectCleanParse(*language.parser, source);
+
   bool ordered = false, named = false, connected = false;
   unsigned breaks = 0;
   for (const auto* node : result.nodes()) {
@@ -64,14 +48,15 @@ end M;)MO";
     }
     if (cursiv::ast_cast<a::BreakExpr>(node)) ++breaks;
   }
-  check(ordered && named && connected && breaks == 2,
-        "ordered arguments, broken name/connection and break values retain "
-        "typed captures");
+  CHECK(ordered);
+  CHECK(named);
+  CHECK(connected);
+  CHECK(breaks == 2);
   auto owned = [&](const cursiv::ParseResult& parsed) {
     if (!parsed.value) return false;
     std::unordered_set<const cursiv::AstNode*> seen;
     bool valid = true;
-    auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         valid = false;
         return;
@@ -86,21 +71,16 @@ end M;)MO";
     walk(walk, *parsed.value);
     return valid && seen.size() == parsed.nodes().size();
   };
-  check(owned(result),
-        "all inheritance captures have unique parents and CST ownership");
+  CHECK(owned(result));
   for (const auto source :
        {"model M extends A(); end M;",
         "model M extends A(break 'x y',break connect(a,b)); end M;",
         "model M Real x(start=break); end M;",
         "model M extends A(p()=break); end M;", "type T=Real(start=break);",
         "model M algorithm for i in 1:2 loop break; end for; end M;"}) {
-    const auto r = language.parser->parse(source, cursiv::kNoCancel);
-    const bool clean =
-        r.accepted && !r.cst().recovered() && r.diagnostics.empty() && owned(r);
-    if (!clean)
-      std::fprintf(stderr, "modelica inheritance: positive failed: %s\n",
-                   source);
-    check(clean, "native scoped break or prior context rejected");
+    const auto r =
+        cursiv::test::expectCleanParse(*language.parser, source, source);
+    CHECK(owned(r));
   }
   for (const auto source :
        {"model M extends A(break); end M;",
@@ -114,13 +94,7 @@ end M;)MO";
         "model M algorithm x:=break; end M;", "model M Real x=break+1; end M;",
         "model M extends A(p=f(break)); end M;"}) {
     const auto r = language.parser->parse(source, cursiv::kNoCancel);
-    const bool rejected =
-        !r.accepted || r.cst().recovered() || !r.diagnostics.empty();
-    if (!rejected)
-      std::fprintf(stderr, "modelica inheritance: unexpectedly clean: %s\n",
-                   source);
-    check(rejected, "break must stay in its native context and shape");
+    CHECK(!r.accepted || r.cst().recovered() || !r.diagnostics.empty());
   }
-  return ok;
 }
 }  // namespace modelica_inheritance

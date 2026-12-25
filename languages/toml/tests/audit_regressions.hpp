@@ -1,7 +1,8 @@
 #pragma once
-#include <cstdio>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "toml/ast.hpp"
 #include "toml/generated/Toml/Module.hpp"
@@ -10,27 +11,17 @@ template <class T>
 T* as(cursiv::AstNode* p) {
   return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T*>(p) : nullptr;
 }
-inline bool run() {
+inline void run() {
   auto parser = toml::generated::Toml::createParser();
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "audit regression: %s\n", message);
-      ok = false;
-    }
-  };
+
   namespace ast = toml::ast;
-  auto r =
-      parser->parse("\"a.b\" = 1\na.b = 2\ns = \"\"\"say \"hello\"\"\"\"\n",
-                    cursiv::kNoCancel);
-  check(r.accepted && !r.cst().recovered(),
-        "quoted dotted keys and multiline internal quotes");
+  auto r = cursiv::test::expectCleanParse(
+      *parser, "\"a.b\" = 1\na.b = 2\ns = \"\"\"say \"hello\"\"\"\"\n");
+
   auto* d = as<ast::Document>(r.value);
   auto* t = d && !d->tables.empty() ? d->tables[0] : nullptr;
-  check(t && t->entries.size() == 3 && t->entries[0]->key->parts.size() == 1 &&
-            t->entries[0]->key->parts[0] == "a.b" &&
-            t->entries[1]->key->parts.size() == 2,
-        "literal dots differ from key separators");
-  return ok;
+  CHECK(t && t->entries.size() == 3 && t->entries[0]->key->parts.size() == 1 &&
+        t->entries[0]->key->parts[0] == "a.b" &&
+        t->entries[1]->key->parts.size() == 2);
 }
 }  // namespace audit_regressions

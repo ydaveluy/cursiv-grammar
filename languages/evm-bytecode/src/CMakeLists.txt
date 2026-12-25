@@ -4,8 +4,7 @@
 cursiv_generate_language(ID evmbytecode
     GRAMMAR    evmbytecode/EvmBytecodeGrammar.hpp
     NAMESPACE  evmbytecode::EvmBytecode
-    EXTENSIONS .evm
-    OUT        evmbytecode/generated)
+    EXTENSIONS .evm)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

@@ -1,8 +1,8 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <string_view>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "kirikiritjs/ast.hpp"
 
@@ -43,15 +43,9 @@ inline constexpr Case cases[] = {
     {"unclosed", false, std::string_view{"\"a\nb", 4}, false, 0},
     {"embedded-nul", false, std::string_view{"\"a\000b\"", 5}, false, 0},
 };
-inline bool run(const cursiv::Parser& parser) {
+inline void run(const cursiv::Parser& parser) {
   namespace a = kirikiritjs::ast;
-  bool good = true;
-  const auto check = [&](bool ok, const char* name, const char* message) {
-    if (!ok) {
-      good = false;
-      std::fprintf(stderr, "TJS lexical [%s]: %s\n", name, message);
-    }
-  };
+
   for (const auto& test : cases) {
     std::string source = test.comment ? "" : "var value=";
     source.append(test.source.data(), test.source.size());
@@ -62,17 +56,11 @@ inline bool run(const cursiv::Parser& parser) {
     // x is a valid expression statement, but is not a comment. The native
     // helper's rejection is reflected by the absence of a comment CST token.
     const bool notComment = std::string_view(test.name) == "not-comment";
-    check(clean == (test.accepted || notComment), test.name,
-          "clean syntax expectation");
-    if (clean != (test.accepted || notComment))
-      for (const auto& d : parsed.diagnostics)
-        std::fprintf(stderr, "kind=%u element=%u bytes=%u..%u\n",
-                     unsigned(d.kind), unsigned(d.element), unsigned(d.begin),
-                     unsigned(d.end));
+    CHECK(clean == (test.accepted || notComment));
+
     if (!clean) continue;
     const auto* program = parsed.valueAs<a::Program>();
-    check(program && program->body.size() == 1, test.name,
-          "one following statement retained");
+    CHECK(program && program->body.size() == 1);
     if (test.comment) {
       unsigned comments = 0;
       for (cursiv::NodeId id = 0; id < parsed.cst().size(); ++id) {
@@ -80,11 +68,9 @@ inline bool run(const cursiv::Parser& parser) {
         if (!node.isHidden() || !parsed.cst().text(id).starts_with("/*"))
           continue;
         ++comments;
-        check(node.begin == 0 && node.end == test.consumed, test.name,
-              "exact native comment extent");
+        CHECK(node.begin == 0 && node.end == test.consumed);
       }
-      check(comments == (test.accepted ? 1u : 0u), test.name,
-            "one whole hidden comment or none");
+      CHECK(comments == (test.accepted ? 1u : 0u));
       const auto* statement =
           program && program->body.size() == 1
               ? cursiv::ast_cast<a::ExprStmt>(program->body[0])
@@ -93,8 +79,7 @@ inline bool run(const cursiv::Parser& parser) {
           statement && statement->expressions.size() == 1
               ? cursiv::ast_cast<a::Ident>(statement->expressions[0])
               : nullptr;
-      check(name && name->name == (notComment ? "x" : "X"), test.name,
-            "text following comment remains an independent identifier");
+      CHECK(name && name->name == (notComment ? "x" : "X"));
     } else {
       const auto* declaration =
           program && program->body.size() == 1
@@ -106,17 +91,15 @@ inline bool run(const cursiv::Parser& parser) {
       const auto* literal =
           item ? cursiv::ast_cast<a::StringLit>(item->init) : nullptr;
       const bool adjacent = std::string_view(test.name) == "adjacent-lf";
-      check(literal && literal->parent == item &&
-                literal->parts.size() == (adjacent ? 2u : 1u),
-            test.name, "literal shape, parent and concatenation count");
-      if (literal && literal->parts.size() == (adjacent ? 2u : 1u))
-        check(adjacent ? (literal->parts[0] == "\"a\"" &&
+      CHECK(literal && literal->parent == item &&
+            literal->parts.size() == (adjacent ? 2u : 1u));
+      if (literal && literal->parts.size() == (adjacent ? 2u : 1u)) {
+        CHECK(adjacent ? (literal->parts[0] == "\"a\"" &&
                           literal->parts[1] == "\"b\"")
-                       : literal->parts[0] == test.source,
-              test.name, "source spelling including CR/LF remains raw");
+                       : literal->parts[0] == test.source);
+      }
     }
-    check(parsed.cst().text() == source, test.name, "CST source unchanged");
+    CHECK(parsed.cst().text() == source);
   }
-  return good;
 }
 }  // namespace tjs_lexical_cases

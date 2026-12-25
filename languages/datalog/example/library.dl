@@ -1,0 +1,192 @@
+#lang datalog
+% A small lending library: catalogue, members, loans and the rules on top.
+% Facts first, then derived relations, then the questions the desk asks.
+
+(math).
+
+% ---- catalogue -----------------------------------------------------------
+
+book(b01, "A Field Guide to Mosses", botany, 1987).
+book(b02, "Tides and Harbours", geography, 1974).
+book(b03, "The Patient Gardener", botany, 2003).
+book(b04, "Bridges of Stone", engineering, 1968).
+book(b05, "Signals at Sea", history, 1991).
+book(b06, "Small Engines", engineering, 2010).
+book(b07, "Maps Before Satellites", geography, 1999).
+book(b08, "Winter Birds", zoology, 2015).
+book(b09, "The Canal Years", history, 1982).
+book(b10, "Numbers for Builders", engineering, 1955).
+
+author(b01, "R. Okafor").
+author(b02, "L. Marin").
+author(b03, "R. Okafor").
+author(b04, "T. Ivers").
+author(b05, "L. Marin").
+author(b06, "P. Sand").
+author(b07, "E. Holt").
+author(b08, "N. Vale").
+author(b09, "T. Ivers").
+author(b10, "T. Ivers").
+
+% copies on the shelf
+copy(c101, b01). copy(c102, b01). copy(c103, b02). copy(c104, b03).
+copy(c105, b04). copy(c106, b05). copy(c107, b05). copy(c108, b06).
+copy(c109, b07). copy(c110, b08). copy(c111, b09). copy(c112, b10).
+
+% ---- subjects form a tree --------------------------------------------------
+
+subtopic(botany, science).
+subtopic(zoology, science).
+subtopic(science, nonfiction).
+subtopic(engineering, technology).
+subtopic(technology, nonfiction).
+subtopic(geography, humanities).
+subtopic(history, humanities).
+subtopic(humanities, nonfiction).
+
+within(X, Y) :- subtopic(X, Y).
+within(X, Z) :- subtopic(X, Y), within(Y, Z).
+
+shelved_under(Book, Topic) :- book(Book, Title, Topic, Year).
+shelved_under(Book, Area) :-
+    book(Book, Title, Topic, Year),
+    within(Topic, Area).
+
+% ---- members and loans -----------------------------------------------------
+
+member(ana, adult).
+member(bo, adult).
+member(cyd, junior).
+member(dee, senior).
+member(eli, junior).
+member(fay, adult).
+
+limit(adult, 6).
+limit(junior, 3).
+limit(senior, 8).
+
+loan(c101, ana, 12).
+loan(c103, ana, 3).
+loan(c104, bo, 30).
+loan(c106, cyd, 8).
+loan(c108, dee, 41).
+loan(c110, eli, 2).
+loan(c111, bo, 17).
+
+reserved(b05, dee).
+reserved(b01, fay).
+reserved(b06, ana).
+
+out(Copy) :- loan(Copy, Who, Days).
+on_loan(Book) :- copy(Copy, Book), out(Copy).
+
+borrows(Who, Book) :- loan(Copy, Who, Days), copy(Copy, Book).
+
+overdue(Who, Copy, Days) :-
+    loan(Copy, Who, Days),
+    member(Who, Kind),
+    Kind != senior,
+    Late :- >(Days, 14),
+    Late = true.
+
+fine(Who, Copy, Amount) :-
+    overdue(Who, Copy, Days),
+    Over :- -(Days, 14),
+    Amount :- *(Over, 5).
+
+waiting(Who, Book) :- reserved(Book, Who), on_loan(Book).
+ready(Who, Book) :- reserved(Book, Who), copy(Copy, Book), loan(Copy, Other, D), Other != Who.
+
+% ---- reading circles -------------------------------------------------------
+
+shares_taste(A, B) :-
+    borrows(A, X),
+    borrows(B, Y),
+    book(X, T1, Topic, Y1),
+    book(Y, T2, Topic, Y2),
+    A != B.
+
+connected(A, B) :- shares_taste(A, B).
+connected(A, B) :- shares_taste(A, C), connected(C, B).
+
+same_author(X, Y) :- author(X, Name), author(Y, Name), X != Y.
+
+suggest(Who, Other) :- borrows(Who, Book), same_author(Book, Other).
+
+old(Book) :- book(Book, Title, Topic, Year), Early :- <(Year, 1975), Early = true.
+
+% a predicate whose name has a space, used by the printed report
+"desk note"(c108, "spine needs repair").
+"desk note"(c111, "water mark on page 40").
+
+flagged(Copy, Note) :- "desk note"(Copy, Note), out(Copy).
+
+% switches
+open_today(true).
+closed_stacks(false).
+
+% ---- the desk asks ---------------------------------------------------------
+
+within(botany, X)?
+shelved_under(B, science)?
+borrows(ana, X)?
+overdue(Who, Copy, Days)?
+fine(bo, C, Amount)?
+waiting(Who, Book)?
+connected(ana, X)?
+suggest(cyd, X)?
+flagged(C, N)?
+old(B)?
+
+% a return and a new loan
+loan(c101, ana, 12)~
+loan(c101, fay, 0).
+reserved(b01, fay)~
+
+borrows(fay, X)?
+on_loan(b01)?
+
+% ---- opening hours and rooms ----------------------------------------------
+
+room(reading, 40).
+room(maps, 12).
+room(children, 25).
+room(stacks, 6).
+
+opens(monday, 9). closes(monday, 18).
+opens(tuesday, 9). closes(tuesday, 20).
+opens(thursday, 10). closes(thursday, 20).
+opens(saturday, 10). closes(saturday, 13).
+
+hours(Day, N) :- opens(Day, From), closes(Day, To), N :- -(To, From).
+late(Day) :- closes(Day, To), After :- >(To, 19), After = true.
+short(Day) :- hours(Day, N), Few :- <(N, 4), Few = true.
+
+event(story_hour, children, saturday, 11).
+event(map_talk, maps, tuesday, 18).
+event(repair_cafe, reading, thursday, 17).
+event(local_history, reading, tuesday, 18).
+
+clash(A, B) :- event(A, Room, Day, T1), event(B, Room, Day, T2), A != B.
+busy(Day, Room) :- event(Name, Room, Day, Start).
+crowded(Event) :- event(Event, Room, Day, Start), room(Room, Seats),
+    Small :- <(Seats, 15), Small = true.
+
+invite(Who, Event) :-
+    borrows(Who, Book),
+    interest(Event, Topic),
+    shelved_under(Book, Topic).
+
+interest(map_talk, geography).
+interest(local_history, history).
+interest(repair_cafe, engineering).
+
+hours(tuesday, N)?
+late(D)?
+crowded(E)?
+clash(A, B)?
+invite(Who, map_talk)?
+invite(bo, E)?
+busy(saturday, R)?
+event(repair_cafe, reading, thursday, 17)~
+crowded(E)?

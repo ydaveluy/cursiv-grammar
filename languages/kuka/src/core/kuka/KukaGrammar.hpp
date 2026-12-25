@@ -217,8 +217,9 @@ struct Kuka : cursiv::GrammarSpec {
                  assign<&ast::Assign::value>(ref<AssignmentExpr>)) |
              ref<Expression>> {};
 
-  struct VarName
-      : rule<assign<&ast::VarName::id>(ref<IDENTIFIER>) +
+  template <auto Id>
+  struct NamedVar
+      : rule<assign<&ast::VarName::id>(Id) +
              option(
                  lit<"["> +
                  option(
@@ -231,9 +232,15 @@ struct Kuka : cursiv::GrammarSpec {
                                            ref<Expression>)))))) +
                  lit<"]">)> {};
 
+  struct VarName : NamedVar<ref<IDENTIFIER>> {};
+
+  // A field may be called SEC, as in `$DATE.SEC`.
+  struct FieldName : NamedVar<ref<IDENTIFIER> | ikw<"SEC">> {};
+
   struct VarRef
       : rule<create<ast::VarRef>(
-            some(append<&ast::VarRef::path>(ref<VarName>), lit<".">) +
+            append<&ast::VarRef::path>(ref<VarName>) +
+            many(lit<"."> + append<&ast::VarRef::path>(ref<FieldName>)) +
             option(flag<&ast::VarRef::called>(lit<"(">) +
                    option(some(append<&ast::VarRef::args>(ref<AssignmentExpr>),
                                lit<",">)) +
@@ -573,9 +580,11 @@ struct Kuka : cursiv::GrammarSpec {
            (append<&ast::Routine::data>(ref<ForwardDecl>) + ref<NEWLINE>) |
            (append<&ast::Routine::data>(ref<ImportDecl>) + ref<NEWLINE>) |
            ref<NEWLINE>);
+  // The blank lines before the first statement belong to the declarations.
   static constexpr auto RoutineBody =
       RoutineData +
-      many(append<&ast::Routine::body>(ref<StmtRule>) | ref<NEWLINE>);
+      option(append<&ast::Routine::body>(ref<StmtRule>) +
+             many(append<&ast::Routine::body>(ref<StmtRule>) | ref<NEWLINE>));
 
   struct Routine
       : rule<option(flag<&ast::Routine::global>(ikw<"GLOBAL">)) +

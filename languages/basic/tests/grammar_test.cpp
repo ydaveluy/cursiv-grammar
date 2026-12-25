@@ -3,14 +3,13 @@
 // document's values are also read back, so a converter that silently drops
 // or mis-converts a value would still fail this test.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 
 #include "basic/CoreServices.hpp"
 #include "basic/ast.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -21,141 +20,222 @@ namespace {
 namespace fs = std::filesystem;
 namespace ast = basic::ast;
 
-int fail(const fs::path& file, const char* what) {
-  std::fprintf(stderr, "basic: %s: %s\n", file.string().c_str(), what);
-  return 1;
-}
-
 // hello.bas: `100 PRINT "Hello world"` -- one line, one PRINT statement with
 // one string value, nothing more.
-int check_hello_values(const fs::path& path,
-                       const cursiv::ParseResult& result) {
-  const auto& program = *static_cast<const ast::Program*>(result.value);
-  if (program.lines.size() != 1) return fail(path, "expected one line");
+void check_hello_values(const ast::Program& program) {
+  REQUIRE(program.lines.size() == 1);
   const ast::Line& line = *program.lines[0];
-  if (line.number != 100 || line.items.size() != 1)
-    return fail(path, "line did not read back");
+  CHECK(line.number == 100);
+  REQUIRE(line.items.size() == 1);
   const ast::Stmt* const stmt = line.items[0]->stmt;
-  if (stmt == nullptr || stmt->type != &cursiv::kAstTypeTag<ast::PrintStmt>)
-    return fail(path, "expected a PRINT statement");
+  REQUIRE(stmt != nullptr);
+  REQUIRE(stmt->type == &cursiv::kAstTypeTag<ast::PrintStmt>);
   const auto& print = *static_cast<const ast::PrintStmt*>(stmt);
-  if (print.items.size() != 1 ||
-      print.items[0]->value->type != &cursiv::kAstTypeTag<ast::StringLit>)
-    return fail(path, "expected one string value");
+  REQUIRE(print.items.size() == 1);
+  REQUIRE(print.items[0]->value->type == &cursiv::kAstTypeTag<ast::StringLit>);
   const auto& str = *static_cast<const ast::StringLit*>(print.items[0]->value);
-  if (str.value != "Hello world")
-    return fail(path, "the printed string did not read back");
-  return 0;
+  CHECK(str.value == "Hello world");
 }
 
 // strings.bas: LET, string functions and a naked assignment's RHS all read
 // back to the values the source spells.
-int check_strings_values(const fs::path& path,
-                         const cursiv::ParseResult& result) {
-  const auto& program = *static_cast<const ast::Program*>(result.value);
-  if (program.lines.empty()) return fail(path, "no lines");
+void check_strings_values(const ast::Program& program) {
+  REQUIRE(!program.lines.empty());
   const ast::Line& first = *program.lines[0];
   const ast::Stmt* const stmt = first.items[0]->stmt;
-  if (stmt == nullptr || stmt->type != &cursiv::kAstTypeTag<ast::AssignStmt>)
-    return fail(path, "expected an assignment on the first line");
+  REQUIRE(stmt != nullptr);
+  REQUIRE(stmt->type == &cursiv::kAstTypeTag<ast::AssignStmt>);
   const auto& assign = *static_cast<const ast::AssignStmt*>(stmt);
-  if (!assign.explicitLet || assign.target == nullptr ||
-      assign.target->name != "S" ||
-      assign.target->suffix != ast::VarSuffix::dollar)
-    return fail(path, "LET S$ did not read back");
-  if (assign.values.size() != 1 ||
-      assign.values[0]->type != &cursiv::kAstTypeTag<ast::StringLit>)
-    return fail(path, "S$ = ... did not read back as a string literal");
+  REQUIRE(assign.explicitLet);
+  REQUIRE(assign.target != nullptr);
+  CHECK(assign.target->name == "S");
+  CHECK(assign.target->suffix == ast::VarSuffix::dollar);
+  REQUIRE(assign.values.size() == 1);
+  REQUIRE(assign.values[0]->type == &cursiv::kAstTypeTag<ast::StringLit>);
   const auto& str = *static_cast<const ast::StringLit*>(assign.values[0]);
-  if (str.value != "abc123") return fail(path, "S$ value did not read back");
-  return 0;
+  CHECK(str.value == "abc123");
 }
 
-}  // namespace
+// Strings with nothing between them and what precedes them, a signed exponent,
+// a trailing point and a TO glued to its operands.
+void check_compact_spellings(const cursiv::Parser& parser) {
+  const auto r = cursiv::test::expectCleanParse(
+      parser,
+      "10 PRINT C$\" X\"\"Y\":A=8.8E-04:B=40.\n20 FOR I=Q-1TOQ+1:NEXT\n");
+  const auto& program = *static_cast<const ast::Program*>(r.value);
+  REQUIRE(program.lines.size() == 2);
+  REQUIRE(program.lines[0]->items.size() == 3);
+  const auto& print =
+      *static_cast<const ast::PrintStmt*>(program.lines[0]->items[0]->stmt);
+  REQUIRE(print.items.size() == 3);
+  CHECK(print.items[1]->separator.empty() && print.items[2]->separator.empty());
+  const auto& assign =
+      *static_cast<const ast::AssignStmt*>(program.lines[0]->items[1]->stmt);
+  CHECK(static_cast<const ast::NumberLit*>(assign.values[0])->value == 8.8e-4);
+  const auto& loop =
+      *static_cast<const ast::ForStmt*>(program.lines[1]->items[0]->stmt);
+  const auto* from = cursiv::ast_cast<ast::BinaryExpr>(loop.from);
+  const auto* to = cursiv::ast_cast<ast::BinaryExpr>(loop.to);
+  CHECK((from && from->op == ast::Op::sub && to && to->op == ast::Op::add));
 
-int main() {
+  // A string on the next line joins no PRINT.
+  const auto apart = parser.parse("10 PRINT A\n\"X\"\n", cursiv::kNoCancel);
+  CHECK(!apart.accepted || apart.cst().recovered());
+}
+
+// PRINT items side by side when one of them is a string. A keyword is no such
+// item, and a number on the next line is that line's.
+void check_adjoined_items(const cursiv::Parser& parser) {
+  const auto r = cursiv::test::expectCleanParse(
+      parser,
+      "10 PRINT \"A\"X+Y\"B\"INT(C)\"%\"+D$,\"E\"F(1);\n20 A=5\n"
+      "30 PRINT\n40 A=5\n");
+  const auto& program = *static_cast<const ast::Program*>(r.value);
+  REQUIRE(program.lines.size() == 4);
+  const auto& items =
+      static_cast<const ast::PrintStmt*>(program.lines[0]->items[0]->stmt)
+          ->items;
+  REQUIRE(items.size() == 8);
+  CHECK(cursiv::ast_cast<ast::StringLit>(items[0]->value));
+  CHECK(cursiv::ast_cast<ast::BinaryExpr>(items[1]->value));
+  CHECK(cursiv::ast_cast<ast::StringLit>(items[2]->value));
+  CHECK(cursiv::ast_cast<ast::FuncCall>(items[3]->value));
+  CHECK(cursiv::ast_cast<ast::BinaryExpr>(items[4]->value));
+  CHECK(cursiv::ast_cast<ast::StringLit>(items[5]->value));
+  CHECK(cursiv::ast_cast<ast::VarRef>(items[6]->value));
+  CHECK(items[4]->separator.empty() && items[5]->separator == ",");
+  CHECK(items[7]->value == nullptr && items[7]->separator == ";");
+  // The value after the string is any expression.
+  const auto beside = [&](const std::string& value) {
+    const auto text = "10 PRINT \"A\"" + value + "\n20 A=5\n";
+    const auto result = cursiv::test::expectCleanParse(parser, text);
+    const auto& first =
+        *static_cast<const ast::Program*>(result.value)->lines[0];
+    const auto& printed =
+        static_cast<const ast::PrintStmt*>(first.items[0]->stmt)->items;
+    const auto* node = printed.size() == 2 ? printed[1]->value : nullptr;
+    const auto* binary = cursiv::ast_cast<ast::BinaryExpr>(node);
+    const auto* unary = cursiv::ast_cast<ast::UnaryExpr>(node);
+    return binary ? cursiv::ast_cast<ast::VarRef>(binary->left) != nullptr
+                  : unary && unary->logicalNot;
+  };
+  CHECK(beside("X*2") && beside("X-1") && beside("X*NOT(Y)"));
+  CHECK(beside("NOT(X)") && beside(" NOT X") && beside(" NOT 5"));
+  for (const char* const refused :
+       {"10 PRINT \"A\"PRINT \"B\"\n", "10 PRINT \"A\" GOTO\n",
+        "10 PRINT \"A\" NOT\n", "10 PRINT \"A\"\nB\n"}) {
+    const auto wrong = parser.parse(refused, cursiv::kNoCancel);
+    CHECK(!wrong.accepted || wrong.cst().recovered());
+  }
+}
+
+// `STEP` right before a number is the keyword of its loop; elsewhere it starts
+// a name, as `AND` and `OR` do.
+void check_words_in_names(const cursiv::Parser& parser) {
+  const auto r = cursiv::test::expectCleanParse(
+      parser,
+      "10 FOR I=1 TO 90STEP10:NEXT\n20 STEP1=5\n30 ORDER=1\n40 ANDY$=\"X\"\n");
+  const auto& program = *static_cast<const ast::Program*>(r.value);
+  REQUIRE(program.lines.size() == 4);
+  const auto& loop =
+      *static_cast<const ast::ForStmt*>(program.lines[0]->items[0]->stmt);
+  CHECK(static_cast<const ast::NumberLit*>(loop.step)->value == 10.0);
+  const auto name = [&](std::size_t line) {
+    return static_cast<const ast::AssignStmt*>(
+               program.lines[line]->items[0]->stmt)
+        ->target->name;
+  };
+  CHECK(name(1) == "STEP1" && name(2) == "ORDER" && name(3) == "ANDY");
+}
+
+// `HPLOT TO` starts at the last point: TO is never a variable there.
+void check_plot_to(const cursiv::Parser& parser) {
+  const auto r = cursiv::test::expectCleanParse(
+      parser, "10 HPLOT TO (X),Y:HPLOT TO -5,3:HPLOT TO(X+1),Y TO 3,4\n");
+  const auto& program = *static_cast<const ast::Program*>(r.value);
+  REQUIRE(program.lines[0]->items.size() == 3);
+  const auto coords = [&](std::size_t item) -> const auto& {
+    return static_cast<const ast::PlotPath*>(
+               program.lines[0]->items[item]->stmt)
+        ->coords;
+  };
+  REQUIRE((coords(0).size() == 2 && coords(1).size() == 2 &&
+           coords(2).size() == 4));
+  const auto* name = cursiv::ast_cast<ast::VarRef>(coords(0)[0]);
+  CHECK((name && name->name == "X"));
+  CHECK(cursiv::ast_cast<ast::UnaryExpr>(coords(1)[0]));
+  CHECK(cursiv::ast_cast<ast::BinaryExpr>(coords(2)[0]));
+}
+
+void the_examples_parse() {
   const auto language = cursiv::createLanguage<basic::BasicCoreServices,
                                                basic::BasicSharedCoreServices,
                                                basic::install_core_module>();
 
+  check_compact_spellings(*language.language.parser);
+  check_plot_to(*language.language.parser);
+  check_adjoined_items(*language.language.parser);
+  check_words_in_names(*language.language.parser);
+
   // jvmBASIC relationalExpression permits one comparison. Parentheses
   // start a fresh expression, while an unparenthesized chain is invalid.
   {
-    const auto good = language.language.parser->parse("10 PRINT (1 < 2) < 3\n",
-                                                      cursiv::kNoCancel);
-    if (!good.accepted || good.cst().recovered() || !good.diagnostics.empty())
-      return fail("<native comparison>", "parenthesized comparisons failed");
+    cursiv::test::expectCleanParse(*language.language.parser,
+                                   "10 PRINT (1 < 2) < 3\n");
+
     const auto bad = language.language.parser->parse("10 PRINT 1 < 2 < 3\n",
                                                      cursiv::kNoCancel);
-    if (bad.accepted && !bad.cst().recovered() && bad.diagnostics.empty())
-      return fail("<native comparison>", "comparison chain has no diagnostic");
+    CHECK(!bad.accepted || bad.cst().recovered() || !bad.diagnostics.empty());
   }
 
   // Regression: inspect the semantic payload, not only clean acceptance.
   {
-    const auto result =
-        language.language.parser->parse("10 PRINT 1,,2;\n", cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty()) {
-      std::fprintf(stderr, "audit regression: parse failed\n");
-      return 1;
-    }
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, "10 PRINT 1,,2;\n");
+
     const basic::ast::PrintStmt* print = nullptr;
     for (const auto* node : result.nodes())
       if (const auto* value = cursiv::ast_cast<basic::ast::PrintStmt>(node))
         print = value;
-    if (!print || print->items.size() != 4 || !print->items[0]->value ||
-        print->items[1]->value || print->items[1]->separator != "," ||
-        !print->items[2]->value || print->items[3]->value ||
-        print->items[3]->separator != ";")
-      return 1;
+    REQUIRE(print);
+    REQUIRE(print->items.size() == 4);
+    REQUIRE(print->items[0]->value);
+    REQUIRE(!print->items[1]->value);
+    CHECK(print->items[1]->separator == ",");
+    REQUIRE(print->items[2]->value);
+    REQUIRE(!print->items[3]->value);
+    CHECK(print->items[3]->separator == ";");
   }
 
-  int failures = 0;
   int count = 0;
-  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
+  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR}) {
     for (const fs::directory_entry& entry : fs::directory_iterator(dir)) {
       if (!entry.is_regular_file() || entry.path().extension() != ".bas")
         continue;
       ++count;
       const fs::path path = entry.path();
 
-      std::ifstream file(path, std::ios::binary);
-      if (!file) {
-        failures += fail(path, "not readable");
-        continue;
-      }
-      const std::string text((std::istreambuf_iterator<char>(file)),
-                             std::istreambuf_iterator<char>());
+      const std::string text = cursiv::test::readFile(path.string());
+      CHECK(!text.empty());
 
-      const cursiv::ParseResult result =
-          language.language.parser->parse(text, cursiv::kNoCancel);
-      if (result.cst().recovered()) {
-        failures += fail(path, "the document does not parse clean");
-        continue;
-      }
-      if (!result.diagnostics.empty()) {
-        failures += fail(path, "the document carries diagnostics");
-        continue;
-      }
-      const cursiv::AstNode* const root = result.value;
-      if (root == nullptr || root->type != &cursiv::kAstTypeTag<ast::Program>) {
-        failures += fail(path, "the parse built no Program");
-        continue;
-      }
+      const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+          *language.language.parser, text, path.filename().string());
 
-      if (path.filename() == "hello.bas")
-        failures += check_hello_values(path, result);
-      if (path.filename() == "strings.bas")
-        failures += check_strings_values(path, result);
+      const auto* const root = result.valueAs<ast::Program>();
+      REQUIRE(root != nullptr);
+
+      if (path.filename() == "hello.bas") check_hello_values(*root);
+      if (path.filename() == "strings.bas") check_strings_values(*root);
     }
-
-  if (count == 0) {
-    std::fprintf(stderr, "basic: no .bas file found under example/\n");
-    return 1;
   }
-  if (failures > 0) return 1;
 
-  std::printf("basic: %d example documents parse clean\n", count);
-  return 0;
+  CHECK(count != 0);
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("basic_grammar_test");
 }

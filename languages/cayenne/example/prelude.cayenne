@@ -1,0 +1,248 @@
+struct
+  public concrete Bool :: # = data False | True | ;
+
+  public concrete not :: (b :: Bool) -> Bool
+    = \(b :: Bool) -> case b of
+        (False) -> True;
+        (True) -> False;
+      :: Bool;
+
+  public concrete and :: (a :: Bool) -> (b :: Bool) -> Bool
+    = \(a :: Bool) -> \(b :: Bool) -> case a of
+        (False) -> False;
+        (True) -> b;
+      :: Bool;
+
+  public concrete or :: (a :: Bool) -> (b :: Bool) -> Bool
+    = \(a :: Bool) -> \(b :: Bool) -> case a of
+        (False) -> b;
+        (True) -> True;
+      :: Bool;
+
+  public concrete xor :: (a :: Bool) -> (b :: Bool) -> Bool
+    = \(a :: Bool) -> \(b :: Bool) -> case a of
+        (False) -> b;
+        (True) -> case b of
+            (False) -> True;
+            (True) -> False;
+          :: Bool;
+      :: Bool;
+
+  public concrete Nat :: # = data Zero | Succ Nat | ;
+
+  public concrete one :: Nat = Succ @ Nat;
+
+  public concrete add :: (m :: Nat) -> (n :: Nat) -> Nat
+    = \(m :: Nat) -> \(n :: Nat) -> case m of
+        (Zero) -> n;
+        (Succ k) -> case n of
+            (Zero) -> m;
+            (Succ j) -> addStep k j;
+          :: Nat;
+      :: Nat;
+
+  private addStep :: (k :: Nat) -> (j :: Nat) -> Nat
+    = \(k :: Nat) -> \(j :: Nat) -> add k j;
+
+  public concrete pred :: (n :: Nat) -> Nat
+    = \(n :: Nat) -> case n of
+        (Zero) -> Zero;
+        (Succ m) -> m;
+      :: Nat;
+
+  public concrete sub :: (m :: Nat) -> (n :: Nat) -> Nat
+    = \(m :: Nat) -> \(n :: Nat) -> case n of
+        (Zero) -> m;
+        (Succ j) -> case m of
+            (Zero) -> Zero;
+            (Succ k) -> sub k j;
+          :: Nat;
+      :: Nat;
+
+  public concrete isZero :: (n :: Nat) -> Bool
+    = \(n :: Nat) -> case n of
+        (Zero) -> True;
+        (Succ m) -> False;
+      :: Bool;
+
+  public concrete leq :: (m :: Nat) -> (n :: Nat) -> Bool
+    = \(m :: Nat) -> \(n :: Nat) -> case m of
+        (Zero) -> True;
+        (Succ k) -> case n of
+            (Zero) -> False;
+            (Succ j) -> leq k j;
+          :: Bool;
+      :: Bool;
+
+  public concrete List :: (a :: #) -> #
+    = \(a :: #) -> data Nil | Cons a List | ;
+
+  public concrete length :: (a :: #) -> (xs :: List a) -> Nat
+    = \(a :: #) -> \(xs :: List a) -> case xs of
+        (Nil) -> Zero;
+        (Cons y ys) -> struct
+              private rest :: Nat = length a ys;
+              public concrete result :: Nat = add one rest;
+            .result;
+      :: Nat;
+
+  public concrete append :: (a :: #) -> (xs :: List a) -> (ys :: List a) -> List a
+    = \(a :: #) -> \(xs :: List a) -> \(ys :: List a) -> case xs of
+        (Nil) -> ys;
+        (Cons z zs) -> struct
+              private tail :: List a = append a zs ys;
+              public concrete result :: List a = Cons z tail;
+            .result;
+      :: List a;
+
+  public concrete map :: (a :: #) -> (b :: #) -> (f :: (x :: a) -> b) -> (xs :: List a) -> List b
+    = \(a :: #) -> \(b :: #) -> \(f :: (x :: a) -> b) -> \(xs :: List a) -> case xs of
+        (Nil) -> Nil;
+        (Cons z zs) -> struct
+              private head :: b = f z;
+              private rest :: List b = map a b f zs;
+              public concrete result :: List b = Cons head rest;
+            .result;
+      :: List b;
+
+  public concrete foldr :: (a :: #) -> (b :: #) -> (f :: (x :: a) -> (acc :: b) -> b) -> (z :: b) -> (xs :: List a) -> b
+    = \(a :: #) -> \(b :: #) -> \(f :: (x :: a) -> (acc :: b) -> b) -> \(z :: b) -> \(xs :: List a) -> case xs of
+        (Nil) -> z;
+        (Cons y ys) -> struct
+              private rest :: b = foldr a b f z ys;
+              public concrete result :: b = f y rest;
+            .result;
+      :: b;
+
+  public concrete Maybe :: (a :: #) -> #
+    = \(a :: #) -> data Nothing | Just a | ;
+
+  public concrete headMaybe :: (a :: #) -> (xs :: List a) -> Maybe a
+    = \(a :: #) -> \(xs :: List a) -> case xs of
+        (Nil) -> Nothing;
+        (Cons y ys) -> Just y;
+      :: Maybe a;
+
+  public concrete fromMaybe :: (a :: #) -> (d :: a) -> (m :: Maybe a) -> a
+    = \(a :: #) -> \(d :: a) -> \(m :: Maybe a) -> case m of
+        (Nothing) -> d;
+        (Just x) -> x;
+      :: a;
+
+  public concrete Pair :: (a :: #) -> (b :: #) -> #
+    = \(a :: #) -> \(b :: #) -> sig
+        fst :: a;
+        snd :: b;
+      ;
+
+  public concrete mkPair :: (a :: #) -> (b :: #) -> (x :: a) -> (y :: b) -> Pair a b
+    = \(a :: #) -> \(b :: #) -> \(x :: a) -> \(y :: b) -> struct
+        public concrete fst :: a = x;
+        public concrete snd :: b = y;
+
+  ;
+
+  public abstract Eq :: (a :: #) -> #
+    = \(a :: #) -> sig
+        eq :: (x :: a) -> (y :: a) -> Bool;
+        neq :: (x :: a) -> (y :: a) -> Bool;
+      ;
+
+  public abstract Ord :: (a :: #) -> #
+    = \(a :: #) -> sig
+        le :: (x :: a) -> (y :: a) -> Bool;
+        equal :: Eq a;
+      ;
+
+  public concrete eqNat :: (m :: Nat) -> (n :: Nat) -> Bool
+    = \(m :: Nat) -> \(n :: Nat) -> case m of
+        (Zero) -> isZero n;
+        (Succ k) -> case n of
+            (Zero) -> False;
+            (Succ j) -> eqNat k j;
+          :: Bool;
+      :: Bool;
+
+  public concrete neqNat :: (m :: Nat) -> (n :: Nat) -> Bool
+    = \(m :: Nat) -> \(n :: Nat) -> case m of
+        (Zero) -> struct
+              private same :: Bool = isZero n;
+              public concrete result :: Bool = not same;
+            .result;
+        (Succ k) -> case n of
+            (Zero) -> True;
+            (Succ j) -> neqNat k j;
+          :: Bool;
+      :: Bool;
+
+  public concrete Order :: # = data Less | Equal | Greater | ;
+
+  public concrete compare :: (m :: Nat) -> (n :: Nat) -> Order
+    = \(m :: Nat) -> \(n :: Nat) -> case m of
+        (Zero) -> case n of
+            (Zero) -> Equal;
+            (Succ j) -> Less;
+          :: Order;
+        (Succ k) -> case n of
+            (Zero) -> Greater;
+            (Succ j) -> compare k j;
+          :: Order;
+      :: Order;
+
+  public concrete Tree :: (a :: #) -> #
+    = \(a :: #) -> data Leaf | Node Tree a Tree | ;
+
+  public concrete size :: (a :: #) -> (t :: Tree a) -> Nat
+    = \(a :: #) -> \(t :: Tree a) -> case t of
+        (Leaf) -> Zero;
+        (Node l x r) -> struct
+              private left :: Nat = size a l;
+              private right :: Nat = size a r;
+              private both :: Nat = add left right;
+              public concrete result :: Nat = add one both;
+            .result;
+      :: Nat;
+
+  public concrete insert :: (x :: Nat) -> (t :: Tree Nat) -> Tree Nat
+    = \(x :: Nat) -> \(t :: Tree Nat) -> case t of
+        (Leaf) -> Node Leaf x Leaf;
+        (Node l y r) -> struct
+              private order :: Order = compare x y;
+              private left :: Tree Nat = insert x l;
+              private right :: Tree Nat = insert x r;
+              public concrete result :: Tree Nat = case order of
+                  (Less) -> Node left y r;
+                  (Equal) -> t;
+                  (Greater) -> Node l y right;
+                :: Tree Nat;
+            .result;
+      :: Tree Nat;
+
+  public concrete flatten :: (a :: #) -> (t :: Tree a) -> List a
+    = \(a :: #) -> \(t :: Tree a) -> case t of
+        (Leaf) -> Nil;
+        (Node l x r) -> struct
+              private before :: List a = flatten a l;
+              private rest :: List a = flatten a r;
+              private after :: List a = Cons x rest;
+              public concrete result :: List a = append a before after;
+            .result;
+      :: List a;
+
+  public abstract Vector :: (a :: #) -> (n :: Nat) -> #
+    = \(a :: #) -> \(n :: Nat) -> case n of
+        (Zero) -> data VNil | ;
+        (Succ m) -> data VCons a rest | ;
+      :: #;
+
+  private natEq :: Eq Nat = struct
+      public concrete eq :: (x :: Nat) -> (y :: Nat) -> Bool = eqNat;
+      public concrete neq :: (x :: Nat) -> (y :: Nat) -> Bool = neqNat;
+
+  ;
+
+  private natOrd :: Ord Nat = struct
+      public concrete le :: (x :: Nat) -> (y :: Nat) -> Bool = leq;
+      public concrete equal :: Eq Nat = natEq;
+
+  ;

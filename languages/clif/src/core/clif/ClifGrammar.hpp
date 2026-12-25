@@ -212,7 +212,7 @@ struct Clif : cursiv::GrammarSpec {
   // stands directly for a text's body here: a text is a run of phrases, and
   // grouping consecutive phrases into a nested text would let the same run
   // parse two ways.
-  static constexpr auto CltextAlt = ref<Module> | ref<NamedText> | ref<Phrase>;
+  static constexpr auto CltextAlt = ref<NamedText> | ref<Phrase>;
 
   struct Imports
       : rule<OPEN +

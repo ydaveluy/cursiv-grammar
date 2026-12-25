@@ -1,0 +1,200 @@
+%right 9 .
+%left 8 ^
+%left 7 * / %%
+%left 6 + -
+%right 5 ++ :
+%non 4 /= < <= > >=
+%right 3 &&
+%right 2 ||
+%right 6 :+:
+
+string == [char]
+point == (num, num)
+table key value == [(key, value)]
+matrix == [[num]]
+
+shape :== Circle point num | Square point num | Polygon [point]
+tree a :== Leaf | Node (tree a) a (tree a)
+maybe a :== Nothing | Just a
+colour :== Red | Orange | Yellow | Green | Blue | Violet
+expr :== Lit num | Var string | expr :+: expr | Times expr expr | Let string expr expr
+
+identity :: a -> a
+identity x = x
+
+constant :: a -> b -> a
+constant x y = x
+
+(.) :: (b -> c) -> (a -> b) -> a -> c
+(.) f g x = f (g x)
+
+flip :: (a -> b -> c) -> b -> a -> c
+flip f y x = f x y
+
+length :: [a] -> num
+length [] = 0
+length (x : xs) = 1 + length xs
+
+append :: [a] -> [a] -> [a]
+append [] ys = ys
+append (x : xs) ys = x : append xs ys
+
+reverse :: [a] -> [a]
+reverse = foldl (flip (:)) []
+
+foldr :: (a -> b -> b) -> b -> [a] -> b
+foldr f z [] = z
+foldr f z (x : xs) = f x (foldr f z xs)
+
+foldl :: (b -> a -> b) -> b -> [a] -> b
+foldl f z [] = z
+foldl f z (x : xs) = foldl f (f z x) xs
+
+map :: (a -> b) -> [a] -> [b]
+map f xs = [f x | x <- xs]
+
+filter :: (a -> bool) -> [a] -> [a]
+filter p xs = [x | x <- xs ; p x]
+
+concat :: [[a]] -> [a]
+concat = foldr (++) []
+
+sum, product :: [num] -> num
+sum = foldl (+) 0
+product = foldl (*) 1
+
+and, or :: [bool] -> bool
+and = foldr (&&) true
+or = foldr (||) false
+
+zip :: [a] -> [b] -> [(a, b)]
+zip (x : xs) (y : ys) = (x, y) : zip xs ys
+%else zip xs ys = []
+
+take, drop :: num -> [a] -> [a]
+take 0 xs = []
+%else take n [] = []
+%else take n (x : xs) = x : take (n - 1) xs
+drop 0 xs = xs
+%else drop n [] = []
+%else drop n (x : xs) = drop (n - 1) xs
+
+iterate :: (a -> a) -> a -> [a]
+iterate f x = x : iterate f (f x)
+
+primes :: [num]
+primes = sieve [2 ..]
+
+sieve (p : xs) = p : sieve [x | x <- xs ; x %% p /= 0]
+
+fibs :: [num]
+fibs = 0 : 1 : [a + b | (a, b) <- zip fibs (drop 1 fibs)]
+
+factorial :: num -> num
+factorial n = product [1 .. n]
+
+choose :: num -> num -> num
+choose n 0 = 1
+%else choose n k = choose (n - 1) (k - 1) * n / k
+
+pascal :: num -> [[num]]
+pascal n = [[choose r k | k <- [0 .. r]] | r <- [0 .. n]]
+
+quicksort :: [a] -> [a]
+quicksort [] = []
+quicksort (p : xs) = quicksort [y | y <- xs ; y <= p] ++ [p] ++ quicksort [y | y <- xs ; y > p]
+
+merge :: [num] -> [num] -> [num]
+merge [] ys = ys
+%else merge xs [] = xs
+%else merge (x : xs) (y : ys) = x : merge xs (y : ys), if x <= y
+= y : merge (x : xs) ys, otherwise
+
+mergesort :: [num] -> [num]
+mergesort [] = []
+%else mergesort [x] = [x]
+%else mergesort xs = merge (mergesort (take half xs)) (mergesort (drop half xs)), if half > 0
+= xs, otherwise
+
+lookup :: a -> table a b -> maybe b
+lookup k [] = Nothing
+%else lookup k ((key, value) : rest) = Just value, if k = key
+= lookup k rest, otherwise
+
+insert :: num -> tree num -> tree num
+insert x Leaf = Node Leaf x Leaf
+%else insert x (Node l y r) = Node (insert x l) y r, if x < y
+= Node l y (insert x r), if x > y
+= Node l y r, otherwise
+
+flatten :: tree a -> [a]
+flatten Leaf = []
+%else flatten (Node l x r) = flatten l ++ (x : flatten r)
+
+treesort :: [num] -> [num]
+treesort = flatten . foldr insert Leaf
+
+depth :: tree a -> num
+depth Leaf = 0
+%else depth (Node l x r) = 1 + max (depth l) (depth r)
+
+max, min :: num -> num -> num
+max a b = a, if a >= b
+= b, otherwise
+min a b = a, if a <= b
+= b, otherwise
+
+area :: shape -> num
+area (Circle c r) = pi * r ^ 2
+area (Square c s) = s * s
+area (Polygon ps) = abs (sum [cross p q | (p, q) <- edges ps]) / 2
+
+edges ps = zip ps (drop 1 ps ++ take 1 ps)
+
+cross (x1, y1) (x2, y2) = x1 * y2 - x2 * y1
+
+abs n = n, if n >= 0
+= -n, otherwise
+
+pi = 3.14159265
+tiny = 1.0e-9
+
+name :: colour -> string
+name Red = "red"
+name Orange = "orange"
+name Yellow = "yellow"
+name Green = "green"
+name Blue = "blue"
+name Violet = "violet"
+
+rainbow = [Red, Orange, Yellow, Green, Blue, Violet]
+banner = concat [name c ++ "\n" | c <- rainbow]
+initials = [head (name c) | c <- rainbow]
+alphabet = ['a', 'b', 'c']
+evens = [0, 2 ..]
+countdown = [10, 9 .. 1]
+triples n = [(a, b, c) | c <- [1 .. n] ; b <- [1 .. c] ; a <- [1 .. b] ; a * a + b * b = c * c]
+
+eval :: table string num -> expr -> num
+eval env (Lit n) = n
+eval env (Var v) = fromMaybe 0 (lookup v env)
+eval env (a :+: b) = eval env a + eval env b
+eval env (Times a b) = eval env a * eval env b
+eval env (Let v a b) = eval ((v, eval env a) : env) b
+
+fromMaybe d Nothing = d
+fromMaybe d (Just x) = x
+
+head (x : xs) = x
+
+sample = Let "x" (Lit 6) (Times (Var "x") (Lit 7))
+
+halves = map (/ 2) [1 .. 10]
+increments = map (1 +) halves
+squares = map (^ 2) increments
+
+mean, deviation :: [num] -> num
+mean xs = sum xs / length xs
+deviation xs = sqrt (sum squared / n) where n = length xs
+                                            m = mean xs
+                                            squared = [(x - m) ^ 2 | x <- xs]

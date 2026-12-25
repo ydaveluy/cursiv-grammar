@@ -4,8 +4,7 @@
 cursiv_generate_language(ID muddb
     GRAMMAR    muddb/MuddbGrammar.hpp
     NAMESPACE  muddb::Muddb
-    EXTENSIONS .muddb
-    OUT        muddb/generated)
+    EXTENSIONS .muddb)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

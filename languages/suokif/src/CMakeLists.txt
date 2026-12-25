@@ -4,8 +4,7 @@
 cursiv_generate_language(ID suokif
     GRAMMAR    suokif/SuokifGrammar.hpp
     NAMESPACE  suokif::Suokif
-    EXTENSIONS .kif
-    OUT        suokif/generated)
+    EXTENSIONS .kif)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

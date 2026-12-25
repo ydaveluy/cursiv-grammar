@@ -100,10 +100,18 @@ struct SubscriptExpr : cursiv::Extends<Expr> {
   boolean braces;
 };
 
+// `object.name`, or `object.(dynamicName)` with `name` empty.
 struct MemberExpr : cursiv::Extends<Expr> {
   Expr* object;
   string_view name;
+  Expr* dynamicName;
 };
+
+// `end` in an index: the last position of the indexed dimension.
+struct EndExpr : cursiv::Extends<Expr> {};
+
+// `~` in an output list: this output is not kept.
+struct IgnoredOutput : cursiv::Extends<Expr> {};
 
 struct UnaryExpr : cursiv::Extends<Expr> {
   string_view op;  // + - ~
@@ -135,6 +143,12 @@ struct ClearStmt : cursiv::Extends<Statement> {
 struct AssignStmt : cursiv::Extends<Statement> {
   Expr* target;
   Expr* value;
+};
+
+// `name word...`: the call `name('word', ...)` in command syntax.
+struct CommandStmt : cursiv::Extends<Statement> {
+  string_view name;
+  vector<string_view> args;
 };
 
 // A bare separator alone (`;`, `,`, a line break) is a statement with

@@ -1,5 +1,4 @@
 #include <cstddef>
-#include <cstdlib>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -12,6 +11,7 @@
 #include "bibtex/ast.hpp"
 #include "bibtex/generated/Bibtex/Module.hpp"
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -19,15 +19,17 @@
 #include "cursiv/syntax-tree/AstReflection.hpp"
 
 namespace ast = bibtex::ast;
-int main() {
+
+namespace {
+
+void the_examples_parse() {
   auto language = cursiv::createLanguage<bibtex::BibtexCoreServices,
                                          bibtex::BibtexSharedCoreServices,
                                          bibtex::install_core_module>();
   const auto parse = [&](std::string_view source) {
-    auto result = language.language.parser->parse(source, cursiv::kNoCancel);
-    CHECK(result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty());
-    if (!result.value || result.cst().recovered()) std::exit(1);
+    auto result =
+        cursiv::test::expectCleanParse(*language.language.parser, source);
+
     CHECK(result.cst().text() == source);
     std::unordered_set<const cursiv::AstNode*> nodes;
     const auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
@@ -39,8 +41,10 @@ int main() {
             self(self, child);
           });
     };
-    walk(walk, *result.value);
-    CHECK(nodes.size() == result.nodes().size());
+    if (result.value != nullptr) {
+      walk(walk, *result.value);
+      CHECK(nodes.size() == result.nodes().size());
+    }
     return result;
   };
   for (std::string_view type :
@@ -51,8 +55,8 @@ int main() {
     const auto source = "@ " + std::string(type) + " (key, title={T})";
     const auto result = parse(source);
     const auto* doc = result.valueAs<ast::Document>();
-    CHECK(doc && doc->declarations.size() == 1);
-    if (!doc || doc->declarations.size() != 1) return 1;
+    REQUIRE(doc);
+    REQUIRE(doc->declarations.size() == 1);
     const auto* entry = cursiv::ast_cast<ast::Entry>(doc->declarations[0]);
     CHECK(entry && entry->type == type && entry->citekey == "key" &&
           entry->hasKeySeparator && entry->open == "(" && entry->close == ")");
@@ -68,8 +72,8 @@ text} # 999999999999999999999999999999, field:name = "100% @literal")
 )bib";
   const auto result = parse(mixed);
   const auto* doc = result.valueAs<ast::Document>();
-  CHECK(doc && doc->declarations.size() == 4);
-  if (!doc || doc->declarations.size() != 4) return 1;
+  REQUIRE(doc);
+  REQUIRE(doc->declarations.size() == 4);
   const auto* strings = cursiv::ast_cast<ast::StringDef>(doc->declarations[0]);
   const auto* entry = cursiv::ast_cast<ast::Entry>(doc->declarations[1]);
   const auto* preamble = cursiv::ast_cast<ast::Preamble>(doc->declarations[2]);
@@ -79,10 +83,12 @@ text} # 999999999999999999999999999999, field:name = "100% @literal")
         strings->fields[0]->value->parts[0]->text == "Hello");
   CHECK(entry && entry->type == "Software" && entry->citekey == "KeY" &&
         entry->fields.size() == 2);
-  if (!entry || entry->fields.size() != 2) return 1;
+  REQUIRE(entry);
+  REQUIRE(entry->fields.size() == 2);
   const auto* value = entry->fields[0]->value;
   CHECK(entry->fields[0]->key == "TITLE" && value && value->parts.size() == 3);
-  if (!value || value->parts.size() != 3) return 1;
+  REQUIRE(value);
+  REQUIRE(value->parts.size() == 3);
   CHECK(cursiv::ast_cast<ast::MacroPart>(value->parts[0]) &&
         value->parts[0]->text == "Prefix");
   CHECK(cursiv::ast_cast<ast::BracedPart>(value->parts[1]) &&
@@ -111,10 +117,13 @@ text} # 999999999999999999999999999999, field:name = "100% @literal")
   }
   for (const auto& [dir, name, count] :
        {std::tuple{CURSIV_EXAMPLE_DIR, "references.bib", std::size_t{3}},
+        std::tuple{CURSIV_EXAMPLE_DIR, "refs.bib", std::size_t{198}},
         std::tuple{CURSIV_TEST_DIR, "kinds.bib", std::size_t{11}}}) {
     const auto source = cursiv::test::readFile(std::string(dir) + "/" + name);
     const auto tree = parse(source);
-    CHECK(tree.valueAs<ast::Document>()->declarations.size() == count);
+    const auto* document = tree.valueAs<ast::Document>();
+    REQUIRE(document);
+    CHECK(document->declarations.size() == count);
   }
   for (const auto source :
        {"junk % @misc{fake,title={X}}\n@misc{real,title={Y}}",
@@ -122,8 +131,8 @@ text} # 999999999999999999999999999999, field:name = "100% @literal")
         "junk % ignored\r@misc{fake,title={X}}\n@misc{real,title={Y}}"}) {
     const auto tree = parse(source);
     const auto* document = tree.valueAs<ast::Document>();
-    CHECK(document && document->declarations.size() == 1);
-    if (!document || document->declarations.size() != 1) return 1;
+    REQUIRE(document);
+    REQUIRE(document->declarations.size() == 1);
     const auto* real = cursiv::ast_cast<ast::Entry>(document->declarations[0]);
     CHECK(real && real->citekey == "real" && real->fields.size() == 1 &&
           real->fields[0]->value->parts.size() == 1 &&
@@ -134,9 +143,22 @@ text} # 999999999999999999999999999999, field:name = "100% @literal")
         "\v% ignored @misc{fake,title={X}}\n@misc{real,title={Y}}",
         "\f% ignored @misc{fake,title={X}}\n@misc{real,title={Y}}"}) {
     const auto tree = parse(source);
-    CHECK(tree.valueAs<ast::Document>()->declarations.size() == 2);
+    const auto* document = tree.valueAs<ast::Document>();
+    REQUIRE(document);
+    CHECK(document->declarations.size() == 2);
   }
-  CHECK(parse("").valueAs<ast::Document>()->declarations.empty());
-  CHECK(parse("% comment\n").valueAs<ast::Document>()->declarations.empty());
+  for (const auto source : {"", "% comment\n"}) {
+    const auto tree = parse(source);
+    const auto* document = tree.valueAs<ast::Document>();
+    REQUIRE(document);
+    CHECK(document->declarations.empty());
+  }
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
   return cursiv::test::report("bibtex_grammar_test");
 }

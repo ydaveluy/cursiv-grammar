@@ -11,6 +11,11 @@ struct Alef : cursiv::GrammarSpec {
   struct SL_COMMENT : terminal<lit<"//"> + many(cr<R"(^\r\n)">)> {};
   struct ML_COMMENT : terminal<through(lit<"/*">, lit<"*/">)> {};
 
+  // A preprocessor line is skipped whole, not run. A trailing `\` splices the
+  // next line into it.
+  static constexpr auto LineSplice = lit<"\\"> + option(lit<"\r">) + lit<"\n">;
+  struct Directive : terminal<lit<"#"> + many(LineSplice | cr<R"(^\n)">)> {};
+
   struct ID : terminal<cr<"a-zA-Z_"> + many(w)> {};
 
   static constexpr auto Escape = lit<"\\"> + any;
@@ -35,6 +40,7 @@ struct Alef : cursiv::GrammarSpec {
   struct NamedType;
   struct Arg;
   struct ArgListItem;
+  struct RestArg;
   struct ArgList;
   struct AutoDecl;
   struct VarInit;
@@ -133,15 +139,18 @@ struct Alef : cursiv::GrammarSpec {
 
   struct ArgList
       : rule<create<ast::ArgList>(
-            many(append<&ast::ArgList::params>(ref<ArgListItem>) + lit<",">) +
-            append<&ast::ArgList::params>(ref<Arg>))> {};
+            (many(append<&ast::ArgList::params>(ref<ArgListItem>) + lit<",">) +
+             append<&ast::ArgList::params>(ref<Arg>)) |
+            append<&ast::ArgList::params>(ref<RestArg>))> {};
 
-  struct ArgListItem
-      : rule<ref<Arg>  //
-             | create<ast::Arg>(flag<&ast::Arg::isRestStar>(lit<"*">) +
-                                assign<&ast::Arg::type>(ref<Xtname>))  //
+  // `*Type` or `.Type`, which may also be the only parameter.
+  struct RestArg
+      : rule<create<ast::Arg>(flag<&ast::Arg::isRestStar>(lit<"*">) +
+                              assign<&ast::Arg::type>(ref<Xtname>))  //
              | create<ast::Arg>(flag<&ast::Arg::isRestDot>(lit<".">) +
                                 assign<&ast::Arg::type>(ref<Xtname>))> {};
+
+  struct ArgListItem : rule<ref<Arg> | ref<RestArg>> {};
 
   struct Arg
       : rule<create<ast::Arg>(
@@ -640,7 +649,7 @@ struct Alef : cursiv::GrammarSpec {
                        many(append<&ast::Program::decls>(ref<Decl>)))> {};
 
   using entry = Program;
-  using ignored = WS;
+  using ignored = list<WS, Directive>;
   using hidden = list<SL_COMMENT, ML_COMMENT>;
 };
 

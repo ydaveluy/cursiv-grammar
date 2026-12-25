@@ -3,16 +3,15 @@
 // (recovered() false, no diagnostics, the right root type), and a few real
 // field values come back out of two documents' ASTs.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "action/ast.hpp"
 #include "action/generated/Action/Module.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
@@ -21,106 +20,84 @@ namespace {
 
 namespace fs = std::filesystem;
 
-int fail(const std::string& what) {
-  std::fprintf(stderr, "action: %s\n", what.c_str());
-  return 1;
-}
-
 const cursiv::Parser& engine() {
   static const std::unique_ptr<cursiv::Parser> p =
       action::generated::Action::createParser();
   return *p;
 }
 
-std::string read_file(const fs::path& path) {
-  std::ifstream file(path, std::ios::binary);
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
-}
-
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   std::vector<fs::path> docs;
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
     for (const fs::directory_entry& entry :
          fs::recursive_directory_iterator(dir))
       if (entry.is_regular_file() && entry.path().extension() == ".act")
         docs.push_back(entry.path());
-  if (docs.empty()) return fail("no example documents found");
+  REQUIRE(!docs.empty());
 
   fs::path primes_doc;
   fs::path hello_doc;
   for (const fs::path& doc : docs) {
-    const std::string text = read_file(doc);
-    const cursiv::ParseResult result = engine().parse(text, cursiv::kNoCancel);
-    if (!result.accepted) return fail(doc.string() + ": the parse was refused");
-    if (result.cst().recovered())
-      return fail(doc.string() + ": the parse needed repair");
-    if (!result.diagnostics.empty())
-      return fail(doc.string() + ": the parse left diagnostics");
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<action::ast::File>)
-      return fail(doc.string() + ": the parse built no file");
+    const std::string text = cursiv::test::readFile(doc.string());
+    const cursiv::ParseResult result =
+        cursiv::test::expectCleanParse(engine(), text, doc.filename().string());
+
+    const auto* const root = result.valueAs<action::ast::File>();
+    REQUIRE(root != nullptr);
     if (doc.filename() == "primes.act") primes_doc = doc;
     if (doc.filename() == "example1.act") hello_doc = doc;
   }
-  if (primes_doc.empty())
-    return fail("primes.act was not found among the examples");
-  if (hello_doc.empty())
-    return fail("example1.act was not found among the examples");
+  REQUIRE(!primes_doc.empty());
+  REQUIRE(!hello_doc.empty());
 
   // Read a few real field values out of primes.act: a converter or a
   // structural mistake would still leave `recovered()` false and the root
   // type right, so only reading the fields back catches it.
   {
-    const std::string text = read_file(primes_doc);
+    const std::string text = cursiv::test::readFile(primes_doc.string());
     const cursiv::ParseResult result = engine().parse(text, cursiv::kNoCancel);
     const auto& file = *static_cast<const action::ast::File*>(result.value);
-    if (file.modules.size() != 1) return fail("primes.act: wrong module count");
+    REQUIRE(file.modules.size() == 1);
     const action::ast::ProgModule& module = *file.modules[0];
-    if (module.decls.empty() ||
-        module.decls[0]->type != &cursiv::kAstTypeTag<action::ast::DefineDecl>)
-      return fail("primes.act: the first decl is not a DEFINE");
+    REQUIRE(!module.decls.empty());
+    REQUIRE(module.decls[0]->type ==
+            &cursiv::kAstTypeTag<action::ast::DefineDecl>);
     const auto& define =
         *static_cast<const action::ast::DefineDecl*>(module.decls[0]);
-    if (define.defs.size() != 3 || define.defs[0]->name != "size" ||
-        define.defs[0]->value != "8190")
-      return fail("primes.act: DEFINE size does not hold 8190");
-    if (module.routines.size() != 1 ||
-        module.routines[0]->type !=
-            &cursiv::kAstTypeTag<action::ast::ProcRoutine>)
-      return fail("primes.act: no single PROC routine");
+    REQUIRE(define.defs.size() == 3);
+    CHECK(define.defs[0]->name == "size");
+    CHECK(define.defs[0]->value == "8190");
+    REQUIRE(module.routines.size() == 1);
+    REQUIRE(module.routines[0]->type ==
+            &cursiv::kAstTypeTag<action::ast::ProcRoutine>);
     const auto& proc =
         *static_cast<const action::ast::ProcRoutine*>(module.routines[0]);
-    if (proc.name != "Primes") return fail("primes.act: wrong PROC name");
-    if (proc.body.empty()) return fail("primes.act: the PROC body is empty");
+    CHECK(proc.name == "Primes");
+    CHECK(!proc.body.empty());
   }
 
   // ...and from example1.act, that a routine call and its string argument
   // survive.
   {
-    const std::string text = read_file(hello_doc);
+    const std::string text = cursiv::test::readFile(hello_doc.string());
     const cursiv::ParseResult result = engine().parse(text, cursiv::kNoCancel);
     const auto& file = *static_cast<const action::ast::File*>(result.value);
     const action::ast::ProgModule& module = *file.modules[0];
     const auto& proc =
         *static_cast<const action::ast::ProcRoutine*>(module.routines[0]);
-    if (proc.name != "hello") return fail("example1.act: wrong PROC name");
-    if (proc.body.size() != 1 ||
-        proc.body[0]->type !=
-            &cursiv::kAstTypeTag<action::ast::RoutineCallStmt>)
-      return fail("example1.act: the body is not one routine call");
+    CHECK(proc.name == "hello");
+    REQUIRE(proc.body.size() == 2);
+    REQUIRE(proc.body[0]->type ==
+            &cursiv::kAstTypeTag<action::ast::RoutineCallStmt>);
     const auto& call =
         *static_cast<const action::ast::RoutineCallStmt*>(proc.body[0]);
-    if (call.name != "PrintE" || call.args.size() != 1 ||
-        call.args[0]->type != &cursiv::kAstTypeTag<action::ast::StrLiteral>)
-      return fail("example1.act: wrong PrintE call");
+    CHECK(call.name == "PrintE");
+    REQUIRE(call.args.size() == 1);
+    REQUIRE(call.args[0]->type ==
+            &cursiv::kAstTypeTag<action::ast::StrLiteral>);
     const auto& arg =
         *static_cast<const action::ast::StrLiteral*>(call.args[0]);
-    if (arg.text != "Hello World")
-      return fail("example1.act: the string argument was not read back");
+    CHECK(arg.text == "Hello World");
   }
 
   // Precedence and associativity, checked at AST level:
@@ -133,10 +110,11 @@ int main() {
       static std::vector<std::unique_ptr<std::string>> kept;
       kept.push_back(std::make_unique<std::string>(
           "PROC T()\n   BYTE a, b, c, d\n   " + stmt + "\nRETURN\n"));
-      return engine().parse(*kept.back(), cursiv::kNoCancel);
+      return cursiv::test::expectCleanParse(engine(), *kept.back(), stmt);
     };
     const auto first_stmt =
         [](const cursiv::ParseResult& result) -> const action::ast::Stmt* {
+      if (result.value == nullptr) return nullptr;
       const auto& file = *static_cast<const action::ast::File*>(result.value);
       const auto& proc = *static_cast<const action::ast::ProcRoutine*>(
           file.modules[0]->routines[0]);
@@ -146,11 +124,7 @@ int main() {
         [&](const std::string& expr) -> const action::ast::Expr* {
       static std::vector<cursiv::ParseResult> results;
       results.push_back(parse_proc("a = " + expr));
-      const auto& result = results.back();
-      if (!result.accepted || result.cst().recovered() ||
-          !result.diagnostics.empty())
-        return nullptr;
-      const auto* const stmt = first_stmt(result);
+      const auto* const stmt = first_stmt(results.back());
       if (stmt == nullptr ||
           stmt->type != &cursiv::kAstTypeTag<action::ast::AssignStmt>)
         return nullptr;
@@ -171,73 +145,191 @@ int main() {
     {
       const auto* character =
           cursiv::ast_cast<action::ast::NumberLiteral>(as_assign_value("'v"));
-      if (!character || character->text != "'v")
-        return fail("native character constant was lost");
+      REQUIRE(character);
+      CHECK(character->text == "'v");
       for (const char* text : {"b & c", "b AND c"})
-        if (!is_binary(as_assign_value(text), action::ast::ArithOp::band))
-          return fail("native arithmetic bitwise AND was lost");
+        CHECK(is_binary(as_assign_value(text), action::ast::ArithOp::band));
       for (const char* text : {"b % c", "b OR c"})
-        if (!is_binary(as_assign_value(text), action::ast::ArithOp::bor))
-          return fail("native arithmetic bitwise OR was lost");
+        CHECK(is_binary(as_assign_value(text), action::ast::ArithOp::bor));
       const auto* outer =
           is_binary(as_assign_value("b % c & d"), action::ast::ArithOp::bor);
-      if (!outer || !is_binary(outer->right, action::ast::ArithOp::band))
-        return fail("native bitwise precedence was lost");
+      REQUIRE(outer);
+      REQUIRE(is_binary(outer->right, action::ast::ArithOp::band));
       const auto quoted = parse_proc("PrintE(\"a \"\"quoted\"\" string\")");
-      if (!quoted.accepted || quoted.cst().recovered() ||
-          !quoted.diagnostics.empty())
-        return fail("native doubled quote did not parse");
       const auto* call =
           cursiv::ast_cast<action::ast::RoutineCallStmt>(first_stmt(quoted));
       const auto* value =
           call && call->args.size() == 1
               ? cursiv::ast_cast<action::ast::StrLiteral>(call->args[0])
               : nullptr;
-      if (!value || value->text != "a \"quoted\" string")
-        return fail("native doubled quote decoded incorrectly");
+      REQUIRE(value);
+      CHECK(value->text == "a \"quoted\" string");
+    }
+
+    // Initial values in `[]`, `SET` before a record, parameters split by
+    // commas, `RETURN` inside a statement and a call with two arguments.
+    {
+      const std::string text =
+          "SET 5+p^=cat\n"
+          "REC r\n"
+          "BYTE h=[0], p_1=$D000\n"
+          "BYTE ARRAY a=[1 2]\n"
+          "BYTE FUNC f(BYTE x, CARD y)\n"
+          "  IF x=g(1,2) AND (y=0 OR x=1) THEN RETURN(x) FI\n"
+          "RETURN(0)\n";
+      const auto parsed = cursiv::test::expectCleanParse(engine(), text, "new");
+      const auto& file = *parsed.valueAs<action::ast::File>();
+      const auto& module = *file.modules[0];
+      REQUIRE(module.decls.size() == 4);
+      const auto* set =
+          cursiv::ast_cast<action::ast::SetDirective>(module.decls[0]);
+      CHECK(set && set->address->items.size() == 4 &&
+            set->value->items.size() == 1);
+      CHECK(cursiv::ast_cast<action::ast::RecordDecl>(module.decls[1]));
+      const auto& bytes =
+          *static_cast<const action::ast::FundDecl*>(module.decls[2]);
+      CHECK(bytes.idents[0]->bracketed && !bytes.idents[1]->bracketed);
+      const auto& func =
+          *static_cast<const action::ast::FuncRoutine*>(module.routines[0]);
+      CHECK(func.params.size() == 2);
+      REQUIRE(func.body.size() == 2);
+      CHECK(func.body[1]->type ==
+            &cursiv::kAstTypeTag<action::ast::ReturnStmt>);
+      const auto& branch =
+          *static_cast<const action::ast::IfStmt*>(func.body[0]);
+      const auto& chain =
+          *static_cast<const action::ast::BoolChain*>(branch.cond);
+      CHECK(chain.right->type ==
+            &cursiv::kAstTypeTag<action::ast::GroupedCond>);
+      const auto& compare =
+          *static_cast<const action::ast::Compare*>(chain.left);
+      const auto* call = cursiv::ast_cast<action::ast::FuncCall>(compare.right);
+      CHECK(call && call->args.size() == 2);
+
+      // A directive and an address hold one value, a keyword is never a name
+      // and the declarations after a routine need MODULE.
+      for (const std::string bad :
+           {"SET 1=2 3\nPROC a() RETURN\n", "SET 1 2=3\nPROC a() RETURN\n",
+            "BYTE a=2 3\nPROC a() RETURN\n", "BYTE FUNC=5\nPROC a() RETURN\n",
+            "PROC a() INT x EXIT r\nPROC b() RETURN\n",
+            "PROC a() q y INT x EXIT r\nPROC b() RETURN\n",
+            "PROC a() DEFINE x=\"s\" INT y EXIT r\nPROC b() RETURN\n",
+            "PROC a() BYTE FUNC f() INT x RETURN r\nPROC b() RETURN\n",
+            "PROC a() RETURN\nINT x\nPROC b() RETURN\n",
+            "PROC a() RETURN\nSET 1=2\nINT x\nPROC b() RETURN\n"}) {
+        const auto refused = engine().parse(bad, cursiv::kNoCancel);
+        CHECK(!refused.accepted || refused.cst().recovered());
+      }
+    }
+
+    // A type opens a declaration, or the next function when FUNC follows it.
+    // MODULE alone opens a module, which may be empty.
+    {
+      const std::string text =
+          "BYTE a CARD FUNC f(BYTE n) BYTE b CARD c BYTE FUNC g() RETURN(1) "
+          "MODULE MODULE INT d PROC p() INT e RETURN MODULE BYTE h";
+      const auto parsed = cursiv::test::expectCleanParse(engine(), text, text);
+      const auto& modules = parsed.valueAs<action::ast::File>()->modules;
+      REQUIRE(modules.size() == 4);
+      REQUIRE(modules[0]->routines.size() == 2);
+      const auto* f =
+          cursiv::ast_cast<action::ast::FuncRoutine>(modules[0]->routines[0]);
+      CHECK(f && f->params.size() == 1 && f->decls.size() == 2 &&
+            f->body.empty());
+      CHECK(modules[1]->decls.empty() && modules[1]->routines.empty());
+      REQUIRE(modules[2]->decls.size() == 1);
+      const auto* p =
+          cursiv::ast_cast<action::ast::ProcRoutine>(modules[2]->routines[0]);
+      CHECK(p && p->decls.size() == 1 && p->body.size() == 1);
+      CHECK(modules[3]->decls.size() == 1 && modules[3]->routines.empty());
+    }
+    // The fields of a record stand in brackets.
+    {
+      const std::string text =
+          "TYPE rec=[BYTE a,b CARD c] BYTE d PROC p() RETURN";
+      const auto parsed = cursiv::test::expectCleanParse(engine(), text, text);
+      const auto& decls =
+          parsed.valueAs<action::ast::File>()->modules[0]->decls;
+      REQUIRE(decls.size() == 2);
+      const auto* types = cursiv::ast_cast<action::ast::TypeDecl>(decls[0]);
+      REQUIRE(types && types->records.size() == 1);
+      CHECK(types->records[0]->fields.size() == 2);
+      const auto refused = engine().parse("TYPE t=BYTE a", cursiv::kNoCancel);
+      CHECK(!refused.accepted || refused.cst().recovered());
+    }
+    // A directive stands among declarations or among statements.
+    {
+      const std::string text =
+          "SET 1=2 PROC a() INT i SET 1=2 i=1 SET 3=4 i=2 RETURN SET 5=6 "
+          "PROC b() RETURN";
+      const auto parsed = cursiv::test::expectCleanParse(engine(), text, text);
+      const auto& modules = parsed.valueAs<action::ast::File>()->modules;
+      REQUIRE(modules.size() == 1);
+      CHECK(modules[0]->decls.size() == 1);
+      REQUIRE(modules[0]->routines.size() == 2);
+      const auto* a =
+          cursiv::ast_cast<action::ast::ProcRoutine>(modules[0]->routines[0]);
+      REQUIRE(a && a->decls.size() == 2 && a->body.size() == 5);
+      CHECK(cursiv::ast_cast<action::ast::SetDirective>(a->decls[1]));
+      CHECK(cursiv::ast_cast<action::ast::SetDirective>(a->body[1]));
+      CHECK(cursiv::ast_cast<action::ast::SetDirective>(a->body[4]));
+    }
+    // A name and its parentheses: a call, or an element when one number
+    // stands between them, which only an assignment writes to.
+    {
+      const auto element = parse_proc("a(b(1)) = 2");
+      const auto* assign =
+          cursiv::ast_cast<action::ast::AssignStmt>(first_stmt(element));
+      const auto* target =
+          assign ? cursiv::ast_cast<action::ast::ArrRef>(assign->target)
+                 : nullptr;
+      REQUIRE(target);
+      CHECK(target->name == "a" &&
+            cursiv::ast_cast<action::ast::ArrRef>(target->index));
+      const auto statement = parse_proc("a(b(1, 2))");
+      const auto* call =
+          cursiv::ast_cast<action::ast::RoutineCallStmt>(first_stmt(statement));
+      REQUIRE(call && call->args.size() == 1);
+      CHECK(call->name == "a" &&
+            cursiv::ast_cast<action::ast::FuncCall>(call->args[0]));
     }
 
     // `*` binds tighter than `+`: 2 + 3 * 4 is 2 + (3 * 4).
     {
       const auto* const add =
           is_binary(as_assign_value("2 + 3 * 4"), action::ast::ArithOp::add);
-      if (add == nullptr ||
-          is_binary(add->right, action::ast::ArithOp::mul) == nullptr)
-        return fail("precedence: `*` did not bind tighter than `+`");
+      REQUIRE(add != nullptr);
+      CHECK(is_binary(add->right, action::ast::ArithOp::mul) != nullptr);
     }
     // Unary minus binds tighter than `*`: -b * c is (-b) * c.
     {
       const auto* const mul =
           is_binary(as_assign_value("-b * c"), action::ast::ArithOp::mul);
-      if (mul == nullptr ||
-          mul->left->type != &cursiv::kAstTypeTag<action::ast::UnaryMinus>)
-        return fail("precedence: unary `-` did not bind tighter than `*`");
+      REQUIRE(mul != nullptr);
+      CHECK(mul->left->type == &cursiv::kAstTypeTag<action::ast::UnaryMinus>);
     }
     // `!` is bitwise XOR (an arithmetic operator), never "not equal".
     {
-      if (is_binary(as_assign_value("b ! c"), action::ast::ArithOp::bxor) ==
-          nullptr)
-        return fail("precedence: `!` is not bitwise XOR");
+      CHECK(is_binary(as_assign_value("b ! c"), action::ast::ArithOp::bxor) !=
+            nullptr);
     }
     // A comparison takes the specific (Compare) reading, not the bare-value
     // catch-all (ArithCond) -- and vice versa for a condition with no
     // relational operator at all.
     {
       const cursiv::ParseResult cmp = parse_proc("IF a > 0 THEN\n c = 1\nFI");
-      if (!cmp.accepted || cmp.cst().recovered() || !cmp.diagnostics.empty())
-        return fail("catch-all: `a > 0` did not parse clean");
       const auto* const if_stmt =
           static_cast<const action::ast::IfStmt*>(first_stmt(cmp));
-      if (if_stmt->cond->type != &cursiv::kAstTypeTag<action::ast::Compare>)
-        return fail("catch-all: `a > 0` did not take the Compare reading");
+      REQUIRE(if_stmt != nullptr);
+      REQUIRE(if_stmt->cond->type ==
+              &cursiv::kAstTypeTag<action::ast::Compare>);
 
       const cursiv::ParseResult bare = parse_proc("IF a THEN\n c = 1\nFI");
-      if (!bare.accepted || bare.cst().recovered() || !bare.diagnostics.empty())
-        return fail("catch-all: bare `a` did not parse clean");
       const auto* const bare_if =
           static_cast<const action::ast::IfStmt*>(first_stmt(bare));
-      if (bare_if->cond->type != &cursiv::kAstTypeTag<action::ast::ArithCond>)
-        return fail("catch-all: bare `a` did not take the ArithCond reading");
+      REQUIRE(bare_if != nullptr);
+      CHECK(bare_if->cond->type ==
+            &cursiv::kAstTypeTag<action::ast::ArithCond>);
     }
     // AND/OR chain their comparisons left to right, at equal precedence:
     // `a=b OR c=d AND a=c` is `(a=b OR c=d) AND a=c`, not `a=b OR (c=d AND
@@ -245,22 +337,24 @@ int main() {
     {
       const cursiv::ParseResult chain =
           parse_proc("IF a = b OR c = d AND a = c THEN\n c = 1\nFI");
-      if (!chain.accepted || chain.cst().recovered() ||
-          !chain.diagnostics.empty())
-        return fail("associativity: the AND/OR chain did not parse clean");
       const auto* const if_stmt =
           static_cast<const action::ast::IfStmt*>(first_stmt(chain));
-      if (if_stmt->cond->type != &cursiv::kAstTypeTag<action::ast::BoolChain>)
-        return fail("associativity: no outer BoolChain");
+      REQUIRE(if_stmt != nullptr);
+      REQUIRE(if_stmt->cond->type ==
+              &cursiv::kAstTypeTag<action::ast::BoolChain>);
       const auto& outer =
           *static_cast<const action::ast::BoolChain*>(if_stmt->cond);
-      if (outer.op != action::ast::BoolOp::and_ ||
-          outer.right->type != &cursiv::kAstTypeTag<action::ast::Compare> ||
-          outer.left->type != &cursiv::kAstTypeTag<action::ast::BoolChain>)
-        return fail("associativity: AND/OR did not group left to right");
+      CHECK(outer.op == action::ast::BoolOp::and_);
+      REQUIRE(outer.right->type == &cursiv::kAstTypeTag<action::ast::Compare>);
+      CHECK(outer.left->type == &cursiv::kAstTypeTag<action::ast::BoolChain>);
     }
   }
+}
 
-  std::printf("action: %zu documents parse clean\n", docs.size());
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("action_grammar_test");
 }

@@ -1,15 +1,16 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/workspace/Document.hpp"
 
 namespace score_shape_cases {
-inline bool run(const auto& language) {
+inline void run(const auto& language) {
   struct Case {
     const char* id;
     const char* source;
@@ -61,92 +62,57 @@ inline bool run(const auto& language) {
     const auto v =
         cursiv::test::validationHelper(language.language, test.source);
     const auto& r = v.document->parseResult;
-    const bool clean =
-        r.accepted && !r.cst().recovered() && v.diagnostics.empty();
-    if (clean != test.valid) {
-      std::fprintf(stderr,
-                   "guido score-shape: %s expected=%d accepted=%d recovered=%d "
-                   "diagnostics=%zu source=%s\n",
-                   test.id, test.valid, r.accepted, r.cst().recovered(),
-                   v.diagnostics.size(), test.source);
-      return false;
+    if (!test.valid) {
+      CHECK(!r.accepted || r.cst().recovered() || !v.diagnostics.empty());
+      continue;
     }
-    if (!clean) continue;
+    CHECK(r.accepted);
+    CHECK(!r.cst().recovered());
+    CHECK(v.diagnostics.empty());
     const auto* root = r.template valueAs<guido::ast::Prog>();
-    if (!root || root->parent != v.document.get() ||
-        root->segments.size() + root->sequences.size() != 1) {
-      std::fprintf(stderr,
-                   "guido score-shape: %s root=%p parent=%p segments=%zu "
-                   "sequences=%zu\n",
-                   test.id, static_cast<const void*>(root),
-                   root ? static_cast<const void*>(root->parent) : nullptr,
-                   root ? root->segments.size() : 0,
-                   root ? root->sequences.size() : 0);
-      return false;
-    }
+    CHECK(root);
+    if (!root) continue;
+    CHECK(root->parent == v.document.get());
+    CHECK(root->segments.size() + root->sequences.size() == 1);
     std::unordered_set<const cursiv::AstNode*> seen;
-    const auto visit = [&](auto&& self, const cursiv::AstNode* node) -> bool {
-      if (!node || !seen.insert(node).second) {
-        std::fprintf(stderr, "guido score-shape: %s duplicate/null node=%p\n",
-                     test.id, static_cast<const void*>(node));
-        return false;
-      }
-      bool okay = true;
+    const auto visit = [&](auto&& self, const cursiv::AstNode* node) {
+      REQUIRE(node);
+      REQUIRE(seen.insert(node).second);
       language.language.astReflection->visitProperties(
           *node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-            const bool parent = child.parent == node;
-            const bool contained =
-                r.cst().contains(node->cstNodeId, child.cstNodeId);
-            if (!parent || !contained)
-              std::fprintf(stderr,
-                           "guido score-shape: %s parent=%d CST=%d owner=%p "
-                           "child=%p actual-parent=%p\n",
-                           test.id, parent, contained,
-                           static_cast<const void*>(node),
-                           static_cast<const void*>(&child),
-                           static_cast<const void*>(child.parent));
-            okay &= parent && contained && self(self, &child);
+            CHECK(child.parent == node);
+            CHECK(r.cst().contains(node->cstNodeId, child.cstNodeId));
+            self(self, &child);
           });
-      return okay;
     };
-    if (!visit(visit, root) || seen.size() != r.nodes().size()) {
-      std::fprintf(stderr, "guido score-shape: %s seen=%zu parser-nodes=%zu\n",
-                   test.id, seen.size(), r.nodes().size());
-      return false;
-    }
+    visit(visit, root);
+    CHECK(seen.size() == r.nodes().size());
   }
-  const auto result = language.language.parser->parse(
-      "$n=-12; $r=+.5; $s=\"text\"; {[c], [d]}", cursiv::kNoCancel);
+  const auto result = cursiv::test::expectCleanParse(
+      *language.language.parser, "$n=-12; $r=+.5; $s=\"text\"; {[c], [d]}");
   const auto* root = result.template valueAs<guido::ast::Prog>();
-  if (!root || root->variables.size() != 3 || root->segments.size() != 1 ||
-      root->segments[0]->sequences.size() != 2 || !root->sequences.empty()) {
-    std::fprintf(
-        stderr,
-        "guido score-shape: combined variables/voices structure lost\n");
-    return false;
-  }
+  REQUIRE(root);
+  REQUIRE(root->variables.size() == 3);
+  REQUIRE(root->segments.size() == 1);
+  CHECK(root->segments[0]->sequences.size() == 2);
+  CHECK(root->sequences.empty());
   const auto* n = root->variables[0]->value;
   const auto* real = root->variables[1]->value;
   const auto* text = root->variables[2]->value;
-  const bool okay = n && real && text && n->text == "-12" && !n->real &&
-                    !n->quoted && real->text == "+.5" && real->real &&
-                    !real->quoted && text->text == "text" && text->quoted &&
-                    !text->real && n->parent == root->variables[0] &&
-                    real->parent == root->variables[1] &&
-                    text->parent == root->variables[2];
-  if (!okay)
-    std::fprintf(
-        stderr,
-        "guido score-shape: variable values n='%s' real='%s' text='%s' "
-        "realflags=%d/%d/%d quotedflags=%d/%d/%d parents=%d/%d/%d\n",
-        n ? std::string(n->text).c_str() : "<null>",
-        real ? std::string(real->text).c_str() : "<null>",
-        text ? std::string(text->text).c_str() : "<null>", n && n->real,
-        real && real->real, text && text->real, n && n->quoted,
-        real && real->quoted, text && text->quoted,
-        n && n->parent == root->variables[0],
-        real && real->parent == root->variables[1],
-        text && text->parent == root->variables[2]);
-  return okay;
+  REQUIRE(n);
+  REQUIRE(real);
+  REQUIRE(text);
+  CHECK(n->text == "-12");
+  CHECK(!n->real);
+  CHECK(!n->quoted);
+  CHECK(real->text == "+.5");
+  CHECK(real->real);
+  CHECK(!real->quoted);
+  CHECK(text->text == "text");
+  CHECK(text->quoted);
+  CHECK(!text->real);
+  CHECK(n->parent == root->variables[0]);
+  CHECK(real->parent == root->variables[1]);
+  CHECK(text->parent == root->variables[2]);
 }
 }  // namespace score_shape_cases

@@ -3,13 +3,12 @@
 // values are read back too, so a converter that silently yields the wrong
 // value cannot pass unnoticed.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -19,11 +18,6 @@
 #include "powerbuilder/ast.hpp"
 
 namespace {
-
-int fail(const std::string& path, const char* what) {
-  std::fprintf(stderr, "powerbuilder: %s: %s\n", path.c_str(), what);
-  return 1;
-}
 
 bool is_source_export(const std::filesystem::path& p) {
   static const char* const kExts[] = {".sra", ".srf", ".srm", ".srq",
@@ -41,14 +35,12 @@ const T* as(const cursiv::AstNode* node) {
              : nullptr;
 }
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   std::vector<std::filesystem::path> files;
   for (const auto& entry :
        std::filesystem::directory_iterator(CURSIV_EXAMPLE_DIR))
     if (is_source_export(entry.path())) files.push_back(entry.path());
-  if (files.empty()) return fail(CURSIV_EXAMPLE_DIR, "no example found");
+  REQUIRE(!files.empty());
 
   const auto language =
       cursiv::createLanguage<powerbuilder::PowerbuilderCoreServices,
@@ -59,8 +51,7 @@ int main() {
                                std::string(number) + " end function";
     const auto result =
         cursiv::test::validationHelper(language.language, source);
-    if (result.diagnostics.empty())
-      return fail("<numeric-range>", "out-of-range literal needs a diagnostic");
+    CHECK(!result.diagnostics.empty());
   }
 
   {
@@ -75,15 +66,15 @@ int main() {
       return
       MessageBox("a","b")
       end function)pb";
-    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto r =
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* p = r.valueAs<powerbuilder::ast::Document>();
     const auto* f = p && p->items.size() == 1
                         ? as<powerbuilder::ast::FunctionBody>(p->items[0])
                         : nullptr;
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() || !f ||
-        f->body.size() != 7)
-      return fail("<native>",
-                  "comments, literals or RETURN statement boundary rejected");
+
+    REQUIRE(f);
+    REQUIRE(f->body.size() == 7);
     const char* numbers[] = {"9007199254740993", "12345678901234.5678901234",
                              "32."};
     for (std::size_t i = 0; i < 3; ++i) {
@@ -91,8 +82,8 @@ int main() {
       const auto* n = a && a->rhs.size() == 1
                           ? as<powerbuilder::ast::NumberLit>(a->rhs[0])
                           : nullptr;
-      if (!n || n->value != numbers[i])
-        return fail("<native>", "integer/decimal lexeme was rounded");
+      REQUIRE(n);
+      CHECK(n->value == numbers[i]);
     }
     const auto* a = as<powerbuilder::ast::AssignStmt>(f->body[3]);
     const auto* bin = a && a->rhs.size() == 1
@@ -107,16 +98,20 @@ int main() {
                            ? as<powerbuilder::ast::StringLit>(escaped->rhs[0])
                            : nullptr;
     const auto* ret = as<powerbuilder::ast::ReturnStmt>(f->body[5]);
-    if (!left || left->value != "~" || !right || right->value != "next" ||
-        !text || text->value != "\n\t\r\v\f\b\"'~ABC" || !ret || ret->value ||
-        !as<powerbuilder::ast::ExprStmt>(f->body[6]))
-      return fail("<native>",
-                  "escape parity, string values or RETURN boundary AST lost");
+    REQUIRE(left);
+    CHECK(left->value == "~");
+    REQUIRE(right);
+    CHECK(right->value == "next");
+    REQUIRE(text);
+    CHECK(text->value == "\n\t\r\v\f\b\"'~ABC");
+    REQUIRE(ret);
+    REQUIRE(!ret->value);
+    CHECK(as<powerbuilder::ast::ExprStmt>(f->body[6]));
   }
   {
-    const auto r = language.language.parser->parse(
-        "global function string continued(); return \"a&\n b\" end function",
-        cursiv::kNoCancel);
+    const auto r = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "global function string continued(); return \"a&\n b\" end function");
     const auto* p = r.valueAs<powerbuilder::ast::Document>();
     const auto* f = p && p->items.size() == 1
                         ? as<powerbuilder::ast::FunctionBody>(p->items[0])
@@ -126,23 +121,22 @@ int main() {
                           : nullptr;
     const auto* str =
         ret ? as<powerbuilder::ast::StringLit>(ret->value) : nullptr;
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() || !str ||
-        str->value != "a b")
-      return fail("<native>", "string continuation value lost");
+
+    REQUIRE(str);
+    CHECK(str->value == "a b");
     const auto invalid = language.language.parser->parse(
         "global function string f(); return \"a\n b\" end function",
         cursiv::kNoCancel);
-    if (invalid.accepted && !invalid.cst().recovered() &&
-        invalid.diagnostics.empty())
-      return fail("<native>", "uncontinued string line break accepted");
+    CHECK(!invalid.accepted || invalid.cst().recovered() ||
+          !invalid.diagnostics.empty());
   }
   {
-    const auto r = language.language.parser->parse(
+    const auto r = cursiv::test::expectCleanParse(
+        *language.language.parser,
         "function long f() library \"native.dll\" alias for \"RealName;ansi\"\n"
         "function long g() throws exception\n"
         "global subroutine run(); call Parent::create fetch cur using "
-        "descriptor desc end subroutine",
-        cursiv::kNoCancel);
+        "descriptor desc end subroutine");
     const auto* p = r.valueAs<powerbuilder::ast::Document>();
     const auto* f =
         p && p->items.size() == 3
@@ -161,59 +155,55 @@ int main() {
     const auto* fetch = run && run->body.size() == 2
                             ? as<powerbuilder::ast::FetchStmt>(run->body[1])
                             : nullptr;
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() || !f ||
-        f->libraryName != "native.dll" || f->aliasText != "RealName;ansi" ||
-        !g || g->throwsName != "exception" || !call || call->name != "Parent" ||
-        call->ancestorMethod != "create" || !fetch || !fetch->usingDescriptor)
-      return fail(
-          "<native>",
-          "external declaration, ancestor target or descriptor AST lost");
+
+    REQUIRE(f);
+    CHECK(f->libraryName == "native.dll");
+    CHECK(f->aliasText == "RealName;ansi");
+    REQUIRE(g);
+    CHECK(g->throwsName == "exception");
+    REQUIRE(call);
+    CHECK(call->name == "Parent");
+    CHECK(call->ancestorMethod == "create");
+    REQUIRE(fetch);
+    CHECK(fetch->usingDescriptor);
   }
 
-  int checked = 0;
   for (const std::filesystem::path& path : files) {
-    std::ifstream file(path);
-    if (!file) return fail(path.string(), "not readable");
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+    const std::string text = cursiv::test::readFile(path.string());
+    CHECK(!text.empty());
 
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    // `recovered()` is set when the parser had to repair the input to keep
-    // going: a clean document leaves it false.
-    if (result.cst().recovered()) return fail(path.string(), "does not parse");
-    if (!result.diagnostics.empty())
-      return fail(path.string(), "parses with diagnostics");
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, path.filename().string());
 
     const cursiv::AstNode* const root = result.value;
     const powerbuilder::ast::Document* const doc =
         as<powerbuilder::ast::Document>(root);
-    if (doc == nullptr) return fail(path.string(), "built no document");
-    if (doc->items.empty())
-      return fail(path.string(), "the document holds no item");
+    REQUIRE(doc != nullptr);
+    REQUIRE(!doc->items.empty());
 
     // Read every field a value converter can silently get wrong: a number,
     // an unescaped string, a case-insensitive keyword spelling.
     if (path.filename() == "example4.sra") {
-      if (doc->items.size() != 4)
-        return fail(path.string(), "expected 4 top-level items");
+      REQUIRE(doc->items.size() == 4);
 
       const powerbuilder::ast::TypeDecl* const type =
           as<powerbuilder::ast::TypeDecl>(doc->items[0]);
-      if (type == nullptr || type->name != "main" || type->super_ == nullptr ||
-          type->super_->name != "application")
-        return fail(path.string(), "the type declaration reads wrong");
+      REQUIRE(type != nullptr);
+      CHECK(type->name == "main");
+      REQUIRE(type->super_ != nullptr);
+      CHECK(type->super_->name == "application");
 
       // `on main.create`: CREATE is also a soft-keyword identifier segment,
       // so the dotted path absorbs it as an ordinary trailing segment rather
       // than leaving it for a separate suffix.
       const powerbuilder::ast::OnBody* const on =
           as<powerbuilder::ast::OnBody>(doc->items[2]);
-      if (on == nullptr || on->target == nullptr ||
-          on->target->segments.size() != 2 ||
-          on->target->segments[0]->name != "main" ||
-          on->target->segments[1]->name != "create" || on->body.size() != 1)
-        return fail(path.string(), "the on-block reads wrong");
+      REQUIRE(on != nullptr);
+      REQUIRE(on->target != nullptr);
+      REQUIRE(on->target->segments.size() == 2);
+      CHECK(on->target->segments[0]->name == "main");
+      CHECK(on->target->segments[1]->name == "create");
+      REQUIRE(on->body.size() == 1);
 
       const powerbuilder::ast::AssignStmt* const assign =
           as<powerbuilder::ast::AssignStmt>(on->body[0]);
@@ -224,34 +214,36 @@ int main() {
           assign != nullptr && assign->rhs.size() == 1
               ? as<powerbuilder::ast::StringLit>(assign->rhs[0])
               : nullptr;
-      if (assign == nullptr || assignTarget == nullptr ||
-          assignTarget->segments.size() != 1 ||
-          assignTarget->segments[0]->name != "appname" || assign->op != "=" ||
-          rhs == nullptr || rhs->value != "main")
-        return fail(path.string(), "the assignment reads wrong");
+      REQUIRE(assign != nullptr);
+      REQUIRE(assignTarget != nullptr);
+      REQUIRE(assignTarget->segments.size() == 1);
+      CHECK(assignTarget->segments[0]->name == "appname");
+      CHECK(assign->op == "=");
+      REQUIRE(rhs != nullptr);
+      CHECK(rhs->value == "main");
 
       const powerbuilder::ast::EventBody* const event =
           as<powerbuilder::ast::EventBody>(doc->items[3]);
-      if (event == nullptr || event->body.size() != 1)
-        return fail(path.string(), "the event block reads wrong");
+      REQUIRE(event != nullptr);
+      REQUIRE(event->body.size() == 1);
 
       const powerbuilder::ast::ExprStmt* const exprStmt =
           as<powerbuilder::ast::ExprStmt>(event->body[0]);
       const powerbuilder::ast::Call* const call =
           exprStmt != nullptr ? as<powerbuilder::ast::Call>(exprStmt->value)
                               : nullptr;
-      if (call == nullptr || call->name != "MessageBox" ||
-          call->args.size() != 2)
-        return fail(path.string(), "the event's call reads wrong");
+      REQUIRE(call != nullptr);
+      CHECK(call->name == "MessageBox");
+      REQUIRE(call->args.size() == 2);
       const powerbuilder::ast::StringLit* const arg0 =
           as<powerbuilder::ast::StringLit>(call->args[0]->value);
       const powerbuilder::ast::StringLit* const arg1 =
           as<powerbuilder::ast::StringLit>(call->args[1]->value);
-      if (arg0 == nullptr || !arg0->value.empty() || arg1 == nullptr ||
-          arg1->value != "Hello World")
-        return fail(path.string(), "the call's arguments read wrong");
+      REQUIRE(arg0 != nullptr);
+      CHECK(arg0->value.empty());
+      REQUIRE(arg1 != nullptr);
+      CHECK(arg1->value == "Hello World");
     }
-    ++checked;
   }
 
   // Constructs no upstream example reaches: RELEASE, TYPE VARIABLES,
@@ -262,18 +254,13 @@ int main() {
   // TRIGGER EVENT (either order), DESCRIBE both ways, and the AT-assignment.
   {
     const std::string path = std::string(CURSIV_TEST_DIR) + "/coverage.sra";
-    std::ifstream file(path);
-    if (!file) return fail(path, "not readable");
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+
+    const std::string text = cursiv::test::readFile(path);
+    CHECK(!text.empty());
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered()) return fail(path, "does not parse");
-    if (!result.diagnostics.empty())
-      return fail(path, "parses with diagnostics");
-    if (as<powerbuilder::ast::Document>(result.value) == nullptr)
-      return fail(path, "built no document");
-    ++checked;
+        cursiv::test::expectCleanParse(*language.language.parser, text, path);
+
+    CHECK(as<powerbuilder::ast::Document>(result.value) != nullptr);
   }
 
   // `^` has its own precedence level, tighter than `*`/`/`, left to right
@@ -290,9 +277,8 @@ int main() {
         "return x\n"
         "end function\n";
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered() || !result.diagnostics.empty())
-      return fail("<precedence>", "does not parse clean");
+        cursiv::test::expectCleanParse(*language.language.parser, text);
+
     const powerbuilder::ast::Document* const doc =
         as<powerbuilder::ast::Document>(result.value);
     const powerbuilder::ast::FunctionBody* body = nullptr;
@@ -300,8 +286,8 @@ int main() {
       for (powerbuilder::ast::Stmt* const item : doc->items)
         if ((body = as<powerbuilder::ast::FunctionBody>(item)) != nullptr)
           break;
-    if (body == nullptr || body->body.size() != 4)
-      return fail("<precedence>", "expected a 4-statement function body");
+    REQUIRE(body != nullptr);
+    REQUIRE(body->body.size() == 4);
 
     const auto* const assign1 =
         as<powerbuilder::ast::AssignStmt>(body->body[1]);
@@ -312,9 +298,10 @@ int main() {
     const auto* const pow1 = mul != nullptr
                                  ? as<powerbuilder::ast::BinaryExpr>(mul->right)
                                  : nullptr;
-    if (mul == nullptr || mul->op != powerbuilder::ast::Operator::multiply ||
-        pow1 == nullptr || pow1->op != powerbuilder::ast::Operator::power)
-      return fail("<precedence>", "a * b ^ c should be a * (b ^ c)");
+    REQUIRE(mul != nullptr);
+    CHECK(mul->op == powerbuilder::ast::Operator::multiply);
+    REQUIRE(pow1 != nullptr);
+    CHECK(pow1->op == powerbuilder::ast::Operator::power);
 
     const auto* const assign2 =
         as<powerbuilder::ast::AssignStmt>(body->body[2]);
@@ -325,10 +312,10 @@ int main() {
     const auto* const pow2Left =
         pow2 != nullptr ? as<powerbuilder::ast::BinaryExpr>(pow2->left)
                         : nullptr;
-    if (pow2 == nullptr || pow2->op != powerbuilder::ast::Operator::power ||
-        pow2Left == nullptr ||
-        pow2Left->op != powerbuilder::ast::Operator::power)
-      return fail("<precedence>", "a ^ b ^ c should be (a ^ b) ^ c");
+    REQUIRE(pow2 != nullptr);
+    CHECK(pow2->op == powerbuilder::ast::Operator::power);
+    REQUIRE(pow2Left != nullptr);
+    CHECK(pow2Left->op == powerbuilder::ast::Operator::power);
   }
 
   // `event name(args)` in a body is an event call, with or without
@@ -343,9 +330,8 @@ int main() {
         "return 1\n"
         "end function\n";
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered() || !result.diagnostics.empty())
-      return fail("<event call>", "does not parse clean");
+        cursiv::test::expectCleanParse(*language.language.parser, text);
+
     const powerbuilder::ast::Document* const doc =
         as<powerbuilder::ast::Document>(result.value);
     const powerbuilder::ast::FunctionBody* body = nullptr;
@@ -353,15 +339,16 @@ int main() {
       for (powerbuilder::ast::Stmt* const item : doc->items)
         if ((body = as<powerbuilder::ast::FunctionBody>(item)) != nullptr)
           break;
-    if (body == nullptr || body->body.size() != 3)
-      return fail("<event call>", "expected a 3-statement function body");
+    REQUIRE(body != nullptr);
+    REQUIRE(body->body.size() == 3);
     for (std::size_t i = 0; i < 2; ++i) {
       const auto* const stmt = as<powerbuilder::ast::ExprStmt>(body->body[i]);
       const auto* const call =
           stmt != nullptr ? as<powerbuilder::ast::Call>(stmt->value) : nullptr;
-      if (call == nullptr || call->name != "ue_custom" || !call->isEvent ||
-          call->args.size() != i)
-        return fail("<event call>", "`event ue_custom(...)` is not a call");
+      REQUIRE(call != nullptr);
+      CHECK(call->name == "ue_custom");
+      REQUIRE(call->isEvent);
+      CHECK(call->args.size() == i);
     }
   }
   {
@@ -372,25 +359,98 @@ int main() {
         "event ue_b ( integer x )\n"
         "end type\n";
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered() || !result.diagnostics.empty())
-      return fail("<event decl>", "does not parse clean");
+        cursiv::test::expectCleanParse(*language.language.parser, text);
+
     const powerbuilder::ast::Document* const doc =
         as<powerbuilder::ast::Document>(result.value);
     const powerbuilder::ast::TypeDecl* type = nullptr;
     if (doc != nullptr)
       for (powerbuilder::ast::Stmt* const item : doc->items)
         if ((type = as<powerbuilder::ast::TypeDecl>(item)) != nullptr) break;
-    if (type == nullptr || type->members.size() != 2)
-      return fail("<event decl>", "expected a type with 2 members");
+    REQUIRE(type != nullptr);
+    REQUIRE(type->members.size() == 2);
     for (std::size_t i = 0; i < 2; ++i) {
       const auto* const event =
           as<powerbuilder::ast::EventForwardDecl>(type->members[i]);
-      if (event == nullptr || !event->hasParens || event->params.size() != i)
-        return fail("<event decl>", "`event ue_x (...)` is not a declaration");
+      REQUIRE(event != nullptr);
+      REQUIRE(event->hasParens);
+      CHECK(event->params.size() == i);
     }
   }
 
-  std::printf("powerbuilder: %d sample(s) parse\n", checked);
-  return 0;
+  // CREATE begins an expression whose type is no reserved word, and is a name
+  // after a dot or EVENT. An action on the line of THEN needs no END IF.
+  {
+    const std::string text =
+        "type w from window\n"
+        "event create\n"
+        "end type\n"
+        "on w.create\n"
+        "this.create = create transaction\n"
+        "if a then &\n"
+        "  b()\n"
+        "if a then\n"
+        "  if b then c() else d()\n"
+        "end if\n"
+        "end on\n";
+    const cursiv::ParseResult result =
+        cursiv::test::expectCleanParse(*language.language.parser, text);
+
+    const auto* const doc = as<powerbuilder::ast::Document>(result.value);
+    REQUIRE(doc != nullptr);
+    REQUIRE(doc->items.size() == 2);
+    const auto* const type = as<powerbuilder::ast::TypeDecl>(doc->items[0]);
+    REQUIRE(type != nullptr);
+    REQUIRE(type->members.size() == 1);
+    const auto* const event =
+        as<powerbuilder::ast::VariableDecl>(type->members[0]);
+    REQUIRE(event != nullptr);
+    REQUIRE(event->isEventForm);
+    REQUIRE(event->eventName->segments.size() == 1);
+    CHECK(event->eventName->segments[0]->name == "create");
+
+    const auto* const on = as<powerbuilder::ast::OnBody>(doc->items[1]);
+    REQUIRE(on != nullptr);
+    REQUIRE(on->target->segments.size() == 2);
+    CHECK(on->target->segments[1]->name == "create");
+    REQUIRE(on->body.size() == 3);
+
+    const auto* const assign = as<powerbuilder::ast::AssignStmt>(on->body[0]);
+    REQUIRE(assign != nullptr);
+    REQUIRE(assign->rhs.size() == 1);
+    const auto* const created =
+        as<powerbuilder::ast::CreateExpr>(assign->rhs[0]);
+    REQUIRE(created != nullptr);
+    CHECK(created->type->name == "transaction");
+
+    const auto* const continued = as<powerbuilder::ast::IfStmt>(on->body[1]);
+    REQUIRE(continued != nullptr);
+    CHECK(!continued->blockForm);
+    CHECK(continued->thenBody.size() == 1);
+    const auto* const block = as<powerbuilder::ast::IfStmt>(on->body[2]);
+    REQUIRE(block != nullptr);
+    CHECK(block->blockForm);
+    REQUIRE(block->thenBody.size() == 1);
+    const auto* const inner = as<powerbuilder::ast::IfStmt>(block->thenBody[0]);
+    REQUIRE(inner != nullptr);
+    CHECK(!inner->blockForm);
+    CHECK(inner->elseBody.size() == 1);
+  }
+  for (const std::string_view line :
+       {"x = create", "x = create\nreturn", "create if", "create.x = 1",
+        "goto create", "if a then\nb()", "if a then if b then c(); else"}) {
+    const std::string text = "on w.open\n" + std::string(line) + "\nend on\n";
+    const auto invalid =
+        language.language.parser->parse(text, cursiv::kNoCancel);
+    CHECK(!invalid.accepted || invalid.cst().recovered() ||
+          !invalid.diagnostics.empty());
+  }
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("powerbuilder_grammar_test");
 }

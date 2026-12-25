@@ -7,6 +7,7 @@
 #include <variant>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -29,12 +30,9 @@ const cursiv::Parser& engine() {
 // The AST holds views into `text`, so every caller keeps it alive for as
 // long as it reads the result.
 cursiv::ParseResult parse(std::string_view text) {
-  cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
-  CHECK(r.accepted);
-  CHECK(!r.cst().recovered());
-  CHECK(r.diagnostics.empty());
-  CHECK(r.value != nullptr &&
-        r.value->type == &cursiv::kAstTypeTag<ast::Program>);
+  cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), text);
+
+  CHECK(r.value->type == &cursiv::kAstTypeTag<ast::Program>);
   return r;
 }
 
@@ -53,7 +51,8 @@ std::string load_test(const char* name) {
 }
 
 void every_example_parses_clean() {
-  for (const char* name : {"example1.t", "example2.t"}) {
+  for (const char* name :
+       {"example1.t", "example2.t", "Joystick.t", "getline.t"}) {
     const std::string src = load(name);
     parse(src);
   }
@@ -129,6 +128,28 @@ ast::BinaryExpr* rhs_of(cursiv::ParseResult& r) {
 }
 
 // Turing's own precedence table.
+// `op=`, `name : *` and an array sized by its initial values.
+void short_assignment_line_get_and_counted_array() {
+  const std::string src =
+      "var a : array 1 .. * of int := init (1, 2)\n"
+      "var i : int := 0\ni += a (1)\nvar s : string\nget s : *\n";
+  const cursiv::ParseResult r = parse(src);
+  auto* const program = static_cast<ast::Program*>(r.value);
+  CHECK(program->items.size() == 5);
+  if (program->items.size() != 5) return;
+
+  auto* const table = static_cast<ast::VarDecl*>(program->items[0]);
+  auto* const array = static_cast<ast::ArrayType*>(table->typeSpec);
+  CHECK(array->indices.size() == 1 &&
+        array->indices[0]->type == &cursiv::kAstTypeTag<ast::OpenRangeType>);
+
+  auto* const add = static_cast<ast::AssignStmt*>(program->items[2]);
+  CHECK(add->compound && add->op == ast::BinOp::add);
+
+  auto* const get = static_cast<ast::GetStmt*>(program->items[4]);
+  CHECK(get->items.size() == 1 && get->items[0]->wholeLine);
+}
+
 void operator_precedence() {
   {
     cursiv::ParseResult r = parse("var x : int\nx := a + b * c\n");
@@ -240,14 +261,24 @@ void case_default_validation() {
   }
 }
 
-int main() {
+namespace {
+
+void the_sample_parses() {
   const auto language = cursiv::createLanguage<turing::TuringCoreServices,
                                                turing::TuringSharedCoreServices,
                                                turing::install_core_module>();
-  if (!turing_three_types::run(language.language)) return 1;
+  turing_three_types::run(language.language);
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_sample_parses();
   every_example_parses_clean();
   reads_the_grammars_v4_sample();
   reads_the_showcase();
+  short_assignment_line_get_and_counted_array();
   operator_precedence();
   native_report_regressions();
   case_default_validation();

@@ -4,8 +4,7 @@
 cursiv_generate_language(ID iri
     GRAMMAR    iri/IriGrammar.hpp
     NAMESPACE  iri::Iri
-    EXTENSIONS .iri
-    OUT        iri/generated)
+    EXTENSIONS .iri)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

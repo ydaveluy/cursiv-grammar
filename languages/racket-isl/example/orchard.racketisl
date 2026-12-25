@@ -1,0 +1,185 @@
+#lang htdp/isl
+;; orchard.racketisl -- bookkeeping for a small orchard.
+;; Data definitions first, then functions, each with its tests.
+
+(require 2htdp/image)
+
+;; A Tree is (make-tree String Number Number)
+;; variety, age in years, last harvest in kilograms
+(define-struct tree (variety age harvest))
+
+;; A Row is (make-row Number [List-of Tree])
+(define-struct row (label trees))
+
+(define BRAMLEY (make-tree "bramley" 12 48))
+(define RUSSET (make-tree "russet" 7 21.5))
+(define COX (make-tree "cox" 3 4))
+(define PEAR (make-tree "conference" 20 63))
+(define QUINCE (make-tree "quince" 1 0))
+
+(define ORCHARD
+  (list (make-row 1 (list BRAMLEY RUSSET))
+        (make-row 2 (list COX PEAR QUINCE))
+        (make-row 3 '())))
+
+(define PRICES
+  '(("bramley" 1.20) ("russet" 2.50) ("cox" 2.10) ("conference" 1.80)))
+
+;; young? : Tree -> Boolean
+(define (young? t)
+  (< (tree-age t) 4))
+
+(check-expect (young? COX) #true)
+(check-expect (young? PEAR) #false)
+
+;; all-trees : [List-of Row] -> [List-of Tree]
+(define (all-trees rows)
+  (foldr (lambda (r rest) (append (row-trees r) rest)) '() rows))
+
+(check-expect (length (all-trees ORCHARD)) 5)
+(check-expect (all-trees '()) '())
+
+;; total-harvest : [List-of Row] -> Number
+(define (total-harvest rows)
+  (foldl + 0 (map tree-harvest (all-trees rows))))
+
+(check-within (total-harvest ORCHARD) 136.5 0.001)
+
+;; price-of : String -> Number
+;; looks a variety up in the price list, 0 when it is not sold
+(define (price-of variety)
+  (local [(define (search table)
+            (cond
+              [(empty? table) 0]
+              [(string=? (first (first table)) variety)
+               (second (first table))]
+              [else (search (rest table))]))]
+    (search PRICES)))
+
+(check-expect (price-of "cox") 2.10)
+(check-expect (price-of "quince") 0)
+
+;; takings : [List-of Row] -> Number
+(define (takings rows)
+  (local [(define (value t)
+            (* (tree-harvest t) (price-of (tree-variety t))))]
+    (foldr + 0 (map value (all-trees rows)))))
+
+(check-within (takings ORCHARD) 233.15 0.01)
+
+;; grow : Tree -> Tree
+;; one year later: older, and a harvest that depends on the age
+(define (grow t)
+  (local [(define age (add1 (tree-age t)))
+          (define factor
+            (cond
+              [(<= age 3) 1.5]
+              [(<= age 15) 1.1]
+              [else 0.95]))]
+    (make-tree (tree-variety t) age (* factor (tree-harvest t)))))
+
+(check-expect (tree-age (grow QUINCE)) 2)
+(check-within (tree-harvest (grow PEAR)) 59.85 0.001)
+
+;; after : Number [List-of Tree] -> [List-of Tree]
+(define (after years trees)
+  (if (zero? years)
+      trees
+      (after (sub1 years) (map grow trees))))
+
+(check-expect (map tree-age (after 3 (list COX))) '(6))
+
+;; best-tree : NEList-of-Tree -> Tree
+(define (best-tree trees)
+  (cond
+    [(empty? (rest trees)) (first trees)]
+    [else
+     (local [(define candidate (best-tree (rest trees)))]
+       (if (>= (tree-harvest (first trees)) (tree-harvest candidate))
+           (first trees)
+           candidate))]))
+
+(check-expect (best-tree (all-trees ORCHARD)) PEAR)
+
+;; varieties-over : Number -> [[List-of Row] -> [List-of String]]
+(define (varieties-over kg)
+  (lambda (rows)
+    (map tree-variety
+         (filter (λ (t) (> (tree-harvest t) kg)) (all-trees rows)))))
+
+(check-expect ((varieties-over 40) ORCHARD) (list "bramley" "conference"))
+(check-member-of "cox" "cox" "russet")
+(check-satisfied ((varieties-over 100) ORCHARD) empty?)
+
+;; insert-by : [X X -> Boolean] X [List-of X] -> [List-of X]
+(define (insert-by before? x l)
+  (cond
+    [(empty? l) (list x)]
+    [(before? x (first l)) (cons x l)]
+    [else (cons (first l) (insert-by before? x (rest l)))]))
+
+;; sort-by : [X X -> Boolean] [List-of X] -> [List-of X]
+(define (sort-by before? l)
+  (foldr (lambda (x sorted) (insert-by before? x sorted)) '() l))
+
+(check-expect (sort-by < '(3 1 2)) '(1 2 3))
+
+(define (older? a b)
+  (> (tree-age a) (tree-age b)))
+
+;; report-line : Tree -> String
+(define (report-line t)
+  (string-append
+   (tree-variety t)
+   ", " (number->string (tree-age t)) " years"
+   (if (young? t) " (young)" "")))
+
+(check-expect (report-line COX) "cox, 3 years (young)")
+
+;; report : [List-of Row] -> String
+(define (report rows)
+  (local [(define sorted (sort-by older? (all-trees rows)))
+          (define lines (map report-line sorted))]
+    (foldr (λ (line rest) (string-append line "\n" rest)) "" lines)))
+
+;; row-summary : Row -> (list Number Number Boolean)
+(define (row-summary r)
+  (let* ([trees (row-trees r)]
+         [count (length trees)]
+         [weight (apply + (cons 0 (map tree-harvest trees)))])
+    `(,(row-label r) ,count ,(ormap young? trees))))
+
+(check-expect (row-summary (first ORCHARD)) (list 1 2 #false))
+
+;; ---- picture -------------------------------------------------------------
+
+(define UNIT 6)
+(define SKY (empty-scene 320 200))
+
+;; draw-tree : Tree -> Image
+(define (draw-tree t)
+  (above (circle (+ UNIT (tree-age t)) "solid" (if (young? t) "yellow" "green"))
+         (rectangle UNIT (* 2 UNIT) "solid" "brown")))
+
+;; draw-row : Row -> Image
+(define (draw-row r)
+  (local [(define pictures (map draw-tree (row-trees r)))]
+    (foldr beside (square 1 "solid" "white") pictures)))
+
+;; draw-orchard : [List-of Row] -> Image
+(define (draw-orchard rows)
+  (place-image
+   (foldr above empty-image (map draw-row rows))
+   160 100
+   SKY))
+
+(define numbered
+  (build-list 10 (lambda (i) (sqr (add1 i)))))
+
+(check-expect (andmap positive? numbered) #true)
+(check-expect (foldr + 0 numbered) 385)
+(check-error (first '()))
+(check-random (random 10) (random 10))
+
+(draw-orchard ORCHARD)
+(report ORCHARD)

@@ -1,12 +1,13 @@
 #pragma once
-#include <cstdio>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "solidity/CoreServices.hpp"
 #include "solidity/ast.hpp"
 namespace native_followup {
-inline bool run() {
+inline void run() {
   const auto language =
       cursiv::createLanguage<solidity::SolidityCoreServices,
                              solidity::SoliditySharedCoreServices,
@@ -18,28 +19,16 @@ inline bool run() {
         "contract C { function f() public { assembly { let x := a . slot } } }",
         "contract C { function f() public { assembly { let if := 1 } } }"}) {
     const auto r = parser.parse(source, cursiv::kNoCancel);
-    if (r.accepted && !r.cst().recovered() && r.diagnostics.empty()) {
-      std::fprintf(stderr,
-                   "solidity native: reserved identifier accepted: %s\n",
-                   source);
-      return false;
-    }
+    CHECK(!r.accepted || r.cst().recovered() || !r.diagnostics.empty());
   }
-  const auto r = parser.parse(
+  const auto r = cursiv::test::expectCleanParse(
+      parser,
       "contract C { function f() public { assembly { "
       "let contract := 1 function public(x) -> y { y := x } "
       "let a := true let b := false let c := 0xFF let d := hex\"abcd\" "
       "let z := public(contract) let dotted.name := a.if } throw; } } contract "
-      "layout {} contract class {}",
-      cursiv::kNoCancel);
-  if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty()) {
-    std::fprintf(stderr, "solidity native: Yul/Solidity keyword modes\n");
-    for (const auto& d : r.diagnostics)
-      std::fprintf(stderr, "  kind=%d begin=%zu end=%zu element=%u\n",
-                   int(d.kind), std::size_t(d.begin), std::size_t(d.end),
-                   unsigned(d.element));
-    return false;
-  }
+      "layout {} contract class {}");
+
   bool trueValue = false, falseValue = false, soft = false, path = false,
        throwStmt = false;
   for (const auto* node : r.nodes()) {
@@ -55,12 +44,10 @@ inline bool run() {
             cursiv::ast_cast<solidity::ast::YulVariableDeclaration>(node))
       soft |= decl->variables.size() == 1 && decl->variables[0] == "contract";
   }
-  if (!trueValue || !falseValue || !soft || !path || !throwStmt) {
-    std::fprintf(stderr,
-                 "solidity native: booleans must be YulLiteral and soft Yul "
-                 "names retained\n");
-    return false;
-  }
-  return true;
+  REQUIRE(trueValue);
+  REQUIRE(falseValue);
+  REQUIRE(soft);
+  REQUIRE(path);
+  CHECK(throwStmt);
 }
 }  // namespace native_followup

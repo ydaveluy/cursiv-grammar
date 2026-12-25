@@ -48,18 +48,21 @@ struct Stellaris : cursiv::GrammarSpec {
   static constexpr auto arrayItem = ref<KeyValue> | ref<Group> | ref<Scalar>;
   static constexpr auto arrayItems =
       many(append<&ast::Group::items>(arrayItem) + gap);
+  // An array starts with a group or a scalar; pairs may follow.
+  static constexpr auto array =
+      append<&ast::Group::items>(ref<Group> | ref<Scalar>) + gap + arrayItems;
+  // An object may end with an array.
   static constexpr auto objectItems =
       many(append<&ast::Group::items>(ref<KeyValue> | ref<Implicit> |
                                       ref<ParameterDefinition>) +
            gap) +
-      arrayItems;
+      option(array);
   static constexpr auto groupBody =
       lit<"{"> + gap +
       option((append<&ast::Group::items>(ref<KeyValue> |
                                          ref<ParameterDefinition>) +
               gap + objectItems) |
-             (append<&ast::Group::items>(ref<Group> | ref<Scalar>) + gap +
-              arrayItems)) +
+             array) +
       (flag<&ast::Group::closed>(lit<"}">) | eof);
 
   struct Group : rule<groupBody> {};

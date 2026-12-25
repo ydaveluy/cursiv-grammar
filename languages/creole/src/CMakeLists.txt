@@ -4,8 +4,7 @@
 cursiv_generate_language(ID creole
     GRAMMAR    creole/CreoleGrammar.hpp
     NAMESPACE  creole::Creole
-    EXTENSIONS .creole
-    OUT        creole/generated)
+    EXTENSIONS .creole)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

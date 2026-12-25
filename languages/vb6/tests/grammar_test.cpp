@@ -4,13 +4,12 @@
 // recovery, no diagnostics, a Module root), and one document's AST is read
 // back field by field.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <string_view>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -22,19 +21,6 @@ namespace {
 
 namespace fs = std::filesystem;
 
-int failures = 0;
-
-void fail(const std::string& what) {
-  std::fprintf(stderr, "vb6: %s\n", what.c_str());
-  ++failures;
-}
-
-std::string read_file(const fs::path& path) {
-  std::ifstream file(path, std::ios::binary);
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
-}
-
 using Language = decltype(cursiv::createLanguage<vb6::Vb6CoreServices,
                                                  vb6::Vb6SharedCoreServices,
                                                  vb6::install_core_module>());
@@ -42,22 +28,13 @@ using Language = decltype(cursiv::createLanguage<vb6::Vb6CoreServices,
 const vb6::ast::Module* parse_module(const Language& language,
                                      const fs::path& path, std::string& text,
                                      cursiv::ParseResult* out) {
-  text = read_file(path);
-  *out = language.language.parser->parse(text, cursiv::kNoCancel);
-  if (!out->accepted || out->cst().recovered()) {
-    fail(path.string() + ": the document does not parse clean");
-    return nullptr;
-  }
-  if (!out->diagnostics.empty()) {
-    fail(path.string() + ": the document has diagnostics");
-    return nullptr;
-  }
-  const cursiv::AstNode* const root = out->value;
-  if (root == nullptr || root->type != &cursiv::kAstTypeTag<vb6::ast::Module>) {
-    fail(path.string() + ": the parse built no Module");
-    return nullptr;
-  }
-  return static_cast<const vb6::ast::Module*>(root);
+  text = cursiv::test::readFile(path.string());
+  CHECK(!text.empty());
+  *out = cursiv::test::expectCleanParse(*language.language.parser, text,
+                                        path.string());
+  const auto* const root = out->valueAs<vb6::ast::Module>();
+  CHECK(root != nullptr);
+  return root;
 }
 
 void corpus(const Language& language) {
@@ -73,7 +50,7 @@ void corpus(const Language& language) {
     cursiv::ParseResult result;
     parse_module(language, path, text, &result);
   }
-  if (count == 0) fail("no corpus document was found under " + dir.string());
+  CHECK(count != 0);
 }
 
 // The constructs no upstream corpus example exercises: also
@@ -88,8 +65,7 @@ void own_examples(const Language& language) {
     cursiv::ParseResult result;
     parse_module(language, e.path(), text, &result);
   }
-  if (count == 0)
-    fail("no own-written document was found under " + dir.string());
+  CHECK(count != 0);
 }
 
 // Field-level readback: Calls.cls declares Function1..Function2, Sub1, Sub2
@@ -101,10 +77,7 @@ void field_readback(const Language& language) {
   cursiv::ParseResult result;
   const vb6::ast::Module* const module =
       parse_module(language, path, text, &result);
-  if (module == nullptr) {
-    fail("field_readback: the sample itself failed to parse");
-    return;
-  }
+  REQUIRE(module != nullptr);
   const vb6::ast::Procedure* testSimpleCalls = nullptr;
   for (vb6::ast::Item* item : module->body) {
     if (item->type != &cursiv::kAstTypeTag<vb6::ast::Procedure>) continue;
@@ -114,10 +87,7 @@ void field_readback(const Language& language) {
       break;
     }
   }
-  if (testSimpleCalls == nullptr) {
-    fail("field_readback: TestSimpleCalls was not read back");
-    return;
-  }
+  REQUIRE(testSimpleCalls != nullptr);
   bool sawExplicitCall = false;
   bool sawImplicitCall = false;
   for (vb6::ast::Item* stmt : testSimpleCalls->body) {
@@ -168,10 +138,8 @@ void field_readback(const Language& language) {
       sawExplicitCall = true;
     }
   }
-  if (!sawExplicitCall)
-    fail("field_readback: Call Function2(1, 2) was not read back");
-  if (!sawImplicitCall)
-    fail("field_readback: Function2 1, 2 was not read back");
+  CHECK(sawExplicitCall);
+  CHECK(sawImplicitCall);
 }
 
 // `^` binds tighter than unary `+`/`-` (MS-VBAL's operator table):
@@ -184,52 +152,40 @@ void check_pow_tighter_than_unary(const Language& language) {
       "y = 2 ^ -2\n"
       "End Sub\n";
   cursiv::ParseResult result =
-      language.language.parser->parse(text, cursiv::kNoCancel);
-  if (result.cst().recovered() || !result.diagnostics.empty()) {
-    fail("check_pow_tighter_than_unary: the probe does not parse clean");
-    return;
-  }
+      cursiv::test::expectCleanParse(*language.language.parser, text);
+
   const auto* const module = result.valueAs<vb6::ast::Module>();
-  if (module == nullptr || module->body.size() != 1) {
-    fail("check_pow_tighter_than_unary: expected one top-level Sub");
-    return;
-  }
+  REQUIRE(module != nullptr);
+  REQUIRE(module->body.size() == 1);
   const auto* const proc =
       static_cast<const vb6::ast::Procedure*>(module->body[0]);
-  if (proc->body.size() != 2) {
-    fail("check_pow_tighter_than_unary: expected two statements in Test");
-    return;
-  }
+  REQUIRE(proc->body.size() == 2);
 
   const auto* const letX = static_cast<const vb6::ast::LetStmt*>(proc->body[0]);
   const auto* const negated =
       letX->value->type == &cursiv::kAstTypeTag<vb6::ast::UnaryExpr>
           ? static_cast<const vb6::ast::UnaryExpr*>(letX->value)
           : nullptr;
-  if (negated == nullptr || negated->op != "-")
-    fail("check_pow_tighter_than_unary: `-2 ^ 2` should be a UnaryExpr(-)");
+  CHECK(negated != nullptr && negated->op == "-");
   const auto* const powInsideNeg =
       negated != nullptr && negated->operand->type ==
                                 &cursiv::kAstTypeTag<vb6::ast::BinaryExpr>
           ? static_cast<const vb6::ast::BinaryExpr*>(negated->operand)
           : nullptr;
-  if (powInsideNeg == nullptr || powInsideNeg->op != "^")
-    fail("check_pow_tighter_than_unary: `-2 ^ 2` should be `-(2 ^ 2)`");
+  CHECK(powInsideNeg != nullptr && powInsideNeg->op == "^");
 
   const auto* const letY = static_cast<const vb6::ast::LetStmt*>(proc->body[1]);
   const auto* const pow =
       letY->value->type == &cursiv::kAstTypeTag<vb6::ast::BinaryExpr>
           ? static_cast<const vb6::ast::BinaryExpr*>(letY->value)
           : nullptr;
-  if (pow == nullptr || pow->op != "^")
-    fail("check_pow_tighter_than_unary: `2 ^ -2` should be a BinaryExpr(^)");
+  CHECK(pow != nullptr && pow->op == "^");
   const auto* const negRight =
       pow != nullptr &&
               pow->right->type == &cursiv::kAstTypeTag<vb6::ast::UnaryExpr>
           ? static_cast<const vb6::ast::UnaryExpr*>(pow->right)
           : nullptr;
-  if (negRight == nullptr || negRight->op != "-")
-    fail("check_pow_tighter_than_unary: `2 ^ -2`'s right operand should be -2");
+  CHECK(negRight != nullptr && negRight->op == "-");
 }
 
 // Integer division `\` has its own tier, looser than `*`/`/` (MS-VBAL):
@@ -237,37 +193,26 @@ void check_pow_tighter_than_unary(const Language& language) {
 void check_int_div_own_tier(const Language& language) {
   const std::string text = "Sub Test()\nx = 10 \\ 3 * 2\nEnd Sub\n";
   cursiv::ParseResult result =
-      language.language.parser->parse(text, cursiv::kNoCancel);
-  if (result.cst().recovered() || !result.diagnostics.empty()) {
-    fail("check_int_div_own_tier: the probe does not parse clean");
-    return;
-  }
+      cursiv::test::expectCleanParse(*language.language.parser, text);
+
   const auto* const module = result.valueAs<vb6::ast::Module>();
-  if (module == nullptr || module->body.size() != 1) {
-    fail("check_int_div_own_tier: expected one top-level Sub");
-    return;
-  }
+  REQUIRE(module != nullptr);
+  REQUIRE(module->body.size() == 1);
   const auto* const proc =
       static_cast<const vb6::ast::Procedure*>(module->body[0]);
-  if (proc->body.size() != 1) {
-    fail("check_int_div_own_tier: expected one statement in Test");
-    return;
-  }
+  REQUIRE(proc->body.size() == 1);
   const auto* const let = static_cast<const vb6::ast::LetStmt*>(proc->body[0]);
   const auto* const intDiv =
       let->value->type == &cursiv::kAstTypeTag<vb6::ast::BinaryExpr>
           ? static_cast<const vb6::ast::BinaryExpr*>(let->value)
           : nullptr;
-  if (intDiv == nullptr || intDiv->op != "\\") {
-    fail("check_int_div_own_tier: `10 \\ 3 * 2` should be a BinaryExpr(\\)");
-    return;
-  }
+  REQUIRE(intDiv != nullptr);
+  CHECK(intDiv->op == "\\");
   const auto* const mul =
       intDiv->right->type == &cursiv::kAstTypeTag<vb6::ast::BinaryExpr>
           ? static_cast<const vb6::ast::BinaryExpr*>(intDiv->right)
           : nullptr;
-  if (mul == nullptr || mul->op != "*")
-    fail("check_int_div_own_tier: `10 \\ 3 * 2` should be `10 \\ (3 * 2)`");
+  CHECK(mul != nullptr && mul->op == "*");
 }
 
 // `End With` closes the block and `With New` opens the next, never a call to
@@ -291,37 +236,26 @@ void check_reserved_words(const Language& language) {
       "Randomize\n"
       "End Sub\n";
   cursiv::ParseResult result =
-      language.language.parser->parse(text, cursiv::kNoCancel);
-  if (result.cst().recovered() || !result.diagnostics.empty()) {
-    fail("check_reserved_words: the probe does not parse clean");
-    return;
-  }
+      cursiv::test::expectCleanParse(*language.language.parser, text);
+
   const auto* const module = result.valueAs<vb6::ast::Module>();
-  if (module == nullptr || module->config == nullptr ||
-      module->body.size() != 1) {
-    fail("check_reserved_words: expected a header block and one Sub");
-    return;
-  }
+  REQUIRE(module != nullptr);
+  REQUIRE(module->config != nullptr);
+  REQUIRE(module->body.size() == 1);
   const auto* const proc =
       static_cast<const vb6::ast::Procedure*>(module->body[0]);
-  if (proc->body.size() != 4 ||
-      proc->body[0]->type != &cursiv::kAstTypeTag<vb6::ast::WithStmt> ||
-      proc->body[1]->type != &cursiv::kAstTypeTag<vb6::ast::WithStmt> ||
-      proc->body[2]->type != &cursiv::kAstTypeTag<vb6::ast::TimeStmt> ||
-      proc->body[3]->type != &cursiv::kAstTypeTag<vb6::ast::RandomizeStmt>) {
-    fail("check_reserved_words: expected With, With, Time, Randomize");
-    return;
-  }
+  REQUIRE(proc->body.size() == 4);
+  REQUIRE(proc->body[0]->type == &cursiv::kAstTypeTag<vb6::ast::WithStmt>);
+  REQUIRE(proc->body[1]->type == &cursiv::kAstTypeTag<vb6::ast::WithStmt>);
+  REQUIRE(proc->body[2]->type == &cursiv::kAstTypeTag<vb6::ast::TimeStmt>);
+  REQUIRE(proc->body[3]->type == &cursiv::kAstTypeTag<vb6::ast::RandomizeStmt>);
   const auto* const second =
       static_cast<const vb6::ast::WithStmt*>(proc->body[1]);
-  if (second->target->type != &cursiv::kAstTypeTag<vb6::ast::NewExpr>)
-    fail("check_reserved_words: `With New Foo` should target a NewExpr");
+  CHECK(second->target->type == &cursiv::kAstTypeTag<vb6::ast::NewExpr>);
   for (const char* word : {"Next", "Int", "LenB", "InputB", "CDecl", "GoTo"}) {
     const std::string source = std::string("Dim ") + word + " As Long\n";
-    if (!language.language.parser->parse(source, cursiv::kNoCancel)
-             .diagnostics.empty())
-      fail(std::string("check_reserved_words: `") + word +
-           "` should be a name");
+    CHECK(language.language.parser->parse(source, cursiv::kNoCancel)
+              .diagnostics.empty());
   }
 }
 
@@ -337,20 +271,16 @@ void check_names(const Language& language) {
       "Randomize:\n"
       "End Sub\n";
   cursiv::ParseResult result =
-      language.language.parser->parse(text, cursiv::kNoCancel);
-  if (result.cst().recovered() || !result.diagnostics.empty()) {
-    fail("check_names: the probe does not parse clean");
-    return;
-  }
+      cursiv::test::expectCleanParse(*language.language.parser, text);
+
   const auto* const module = result.valueAs<vb6::ast::Module>();
   const auto* const proc =
       module != nullptr && module->body.size() == 2
           ? static_cast<const vb6::ast::Procedure*>(module->body[1])
           : nullptr;
-  if (proc == nullptr || proc->body.size() != 4 ||
-      proc->body[1]->type != &cursiv::kAstTypeTag<vb6::ast::LetStmt> ||
-      proc->body[3]->type != &cursiv::kAstTypeTag<vb6::ast::RandomizeStmt>)
-    fail("check_names: expected three assignments and a Randomize");
+  CHECK(proc != nullptr && proc->body.size() == 4 &&
+        proc->body[1]->type == &cursiv::kAstTypeTag<vb6::ast::LetStmt> &&
+        proc->body[3]->type == &cursiv::kAstTypeTag<vb6::ast::RandomizeStmt>);
 }
 
 // A label opens a line (MS-VBAL 5.4.1.1): after a `:` a name is a call, and
@@ -365,41 +295,79 @@ void check_labels(const Language& language) {
       "Fail:\n"
       "End Sub\n";
   cursiv::ParseResult result =
-      language.language.parser->parse(text, cursiv::kNoCancel);
-  if (result.cst().recovered() || !result.diagnostics.empty()) {
-    fail("check_labels: the probe does not parse clean");
-    return;
-  }
+      cursiv::test::expectCleanParse(*language.language.parser, text);
+
   const auto* const module = result.valueAs<vb6::ast::Module>();
   const auto* const proc =
       module != nullptr && module->body.size() == 1
           ? static_cast<const vb6::ast::Procedure*>(module->body[0])
           : nullptr;
-  if (proc == nullptr || proc->body.size() != 6 ||
-      proc->body[2]->type != &cursiv::kAstTypeTag<vb6::ast::CallStmt> ||
-      proc->body[4]->type != &cursiv::kAstTypeTag<vb6::ast::CloseStmt> ||
-      proc->body[5]->type != &cursiv::kAstTypeTag<vb6::ast::LabelStmt>) {
-    fail("check_labels: expected On Error, x, Foo, y, Close, a label");
-    return;
-  }
+  REQUIRE(proc != nullptr);
+  REQUIRE(proc->body.size() == 6);
+  REQUIRE(proc->body[2]->type == &cursiv::kAstTypeTag<vb6::ast::CallStmt>);
+  REQUIRE(proc->body[4]->type == &cursiv::kAstTypeTag<vb6::ast::CloseStmt>);
+  REQUIRE(proc->body[5]->type == &cursiv::kAstTypeTag<vb6::ast::LabelStmt>);
   const auto* const close =
       static_cast<const vb6::ast::CloseStmt*>(proc->body[4]);
   const auto* const label =
       static_cast<const vb6::ast::LabelStmt*>(proc->body[5]);
-  if (close->fileNumbers.size() != 2)
-    fail("check_labels: `Close #1, #2` should close two file numbers");
-  if (label->name != "Fail") fail("check_labels: the label is not `Fail`");
+  CHECK(close->fileNumbers.size() == 2);
+  CHECK(label->name == "Fail");
 }
 
-}  // namespace
+// `Class` and `Begin` open a class file's header, never a call; `f()` passes
+// nothing and `f(, 1)` leaves its first argument out.
+void check_module_header(const Language& language) {
+  const std::string text =
+      "\nVERSION 1.0 CLASS\n\n"
+      "BEGIN : MultiUse = -1 : END\n\n"
+      "Sub Test()\n"
+      "Foo f(), f(, 1)\n"
+      "End Sub\n:\n";
+  const cursiv::ParseResult result =
+      cursiv::test::expectCleanParse(*language.language.parser, text);
+  const auto* const module = result.valueAs<vb6::ast::Module>();
+  REQUIRE(module != nullptr);
+  CHECK(module->version == "1.0" && module->isClass);
+  REQUIRE(module->config != nullptr);
+  CHECK(module->config->entries.size() == 1);
+  REQUIRE(module->body.size() == 1);
+  const auto* const proc =
+      cursiv::ast_cast<vb6::ast::Procedure>(module->body[0]);
+  REQUIRE(proc != nullptr && proc->body.size() == 1);
+  const auto* const call = cursiv::ast_cast<vb6::ast::CallStmt>(proc->body[0]);
+  REQUIRE(call != nullptr && call->args.size() == 2);
+  const auto* const none =
+      cursiv::ast_cast<vb6::ast::IndexExpr>(call->args[0]->value);
+  const auto* const blank =
+      cursiv::ast_cast<vb6::ast::IndexExpr>(call->args[1]->value);
+  CHECK(none != nullptr && none->args.empty());
+  CHECK(blank != nullptr && blank->args.size() == 2 &&
+        blank->args[0]->value == nullptr && blank->args[1]->value != nullptr);
 
-int main() {
-  if (!audit_regressions::run()) return 1;
+  const auto empty = cursiv::test::expectCleanParse(
+      *language.language.parser, "VERSION 1.0 CLASS\nBEGIN\nEND\n");
+  const auto* const header = empty.valueAs<vb6::ast::Module>();
+  CHECK(header != nullptr && header->isClass && header->config != nullptr &&
+        header->config->entries.empty() && header->body.empty());
+  const auto form = cursiv::test::expectCleanParse(*language.language.parser,
+                                                   "VERSION 5.00\nDim x\n");
+  const auto* const standard = form.valueAs<vb6::ast::Module>();
+  CHECK(standard != nullptr && !standard->isClass &&
+        standard->body.size() == 1);
+  for (const char* const refused :
+       {"VERSION 1.0 CLASS\nBEGIN\nMultiUse = -1\n",
+        "VERSION 1.0 CLASS\nBEGIN\nMultiUse -1\nEND\n"})
+    CHECK(!language.language.parser->parse(refused, cursiv::kNoCancel)
+               .diagnostics.empty());
+}
+
+void the_sample_parses() {
   const auto language =
       cursiv::createLanguage<vb6::Vb6CoreServices, vb6::Vb6SharedCoreServices,
                              vb6::install_core_module>();
 
-  if (!vb6_native_followup::run(*language.language.parser)) return 1;
+  vb6_native_followup::run(*language.language.parser);
   corpus(language);
   own_examples(language);
   field_readback(language);
@@ -407,12 +375,15 @@ int main() {
   check_int_div_own_tier(language);
   check_reserved_words(language);
   check_labels(language);
+  check_module_header(language);
   check_names(language);
+}
 
-  if (failures != 0) {
-    std::fprintf(stderr, "vb6: %d check(s) failed\n", failures);
-    return 1;
-  }
-  std::puts("vb6: the corpus parses");
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  audit_regressions::run();
+  the_sample_parses();
+  return cursiv::test::report("vb6_grammar_test");
 }

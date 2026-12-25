@@ -4,8 +4,7 @@
 cursiv_generate_language(ID guitartab
     GRAMMAR    guitartab/GuitartabGrammar.hpp
     NAMESPACE  guitartab::Guitartab
-    EXTENSIONS .guitartab
-    OUT        guitartab/generated)
+    EXTENSIONS .guitartab)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

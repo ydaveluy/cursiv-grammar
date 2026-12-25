@@ -1,15 +1,15 @@
 #pragma once
-#include <fstream>
 #include <sstream>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "native_projection.hpp"
 namespace native_regressions {
-inline int run(const auto& language) {
-  int errors = 0;
+inline void run(const auto& language) {
   struct Case {
     const char* file;
     const char* tree;
@@ -77,16 +77,16 @@ inline int run(const auto& language) {
        R"ST([["tag",["mapping",[["call","f",[["",["name","x"]],["",["name","y"]]]]],[[["call","t",[]]]]],[]]])ST"},
   };
   for (const auto& c : cases) {
-    std::ifstream file(std::string(CURSIV_TEST_DIR) + "/native/" + c.file);
-    const std::string source((std::istreambuf_iterator<char>(file)), {});
+    const std::string source = cursiv::test::readFile(
+        std::string(CURSIV_TEST_DIR) + "/native/" + c.file);
     const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* root = cursiv::ast_cast<ast::Template>(result.value);
     std::ostringstream text;
     if (root) Projection(text).elements(root->elements);
     bool parents = root && root->parent == nullptr;
     std::unordered_set<const cursiv::AstNode*> seen;
-    const auto visit = [&](auto&& self, const cursiv::AstNode& n) -> void {
+    const auto visit = [&](auto&& self, const cursiv::AstNode& n) {
       if (!seen.insert(&n).second) {
         parents = false;
         return;
@@ -110,13 +110,7 @@ inline int run(const auto& language) {
         validDiagnostics |=
             diagnostic.code && *diagnostic.code == "stringtemplate.map-arity";
     }
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !parents || text.str() != c.tree ||
-        !validDiagnostics) {
-      std::fprintf(stderr, "stringtemplate: incorrect native fields %s\n",
-                   c.file);
-      ++errors;
-    }
+    CHECK(parents && text.str() == c.tree && validDiagnostics);
   }
   for (const auto& c :
        {std::pair{"<f(x,a=y)>", "stringtemplate.argument-kinds"},
@@ -127,20 +121,13 @@ inline int run(const auto& language) {
         std::pair{"<x,y:{one|<one>}>", "stringtemplate.map-arity"},
         std::pair{"<x;unknown=\"x\">", "stringtemplate.option"},
         std::pair{"<x;separator>", "stringtemplate.option-value"}}) {
-    const auto result =
-        language.language.parser->parse(c.first, cursiv::kNoCancel);
+    cursiv::test::expectCleanParse(*language.language.parser, c.first, c.first);
     const auto validation =
         cursiv::test::validationHelper(language.language, c.first);
     bool found = false;
     for (const auto& d : validation.diagnostics)
       found |= d.code && d.code->isString() && d.code->string() == c.second;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !found) {
-      std::fprintf(stderr, "stringtemplate: missing runtime diagnostic %s\n",
-                   c.second);
-      ++errors;
-    }
+    CHECK(found);
   }
-  return errors;
 }
 }  // namespace native_regressions

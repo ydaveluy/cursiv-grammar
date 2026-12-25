@@ -4,8 +4,7 @@
 cursiv_generate_language(ID limbo
     GRAMMAR    limbo/LimboGrammar.hpp
     NAMESPACE  limbo::Limbo
-    EXTENSIONS .b
-    OUT        limbo/generated)
+    EXTENSIONS .b)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

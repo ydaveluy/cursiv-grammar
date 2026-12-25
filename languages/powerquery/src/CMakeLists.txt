@@ -4,8 +4,7 @@
 cursiv_generate_language(ID powerquery
     GRAMMAR    powerquery/PowerqueryGrammar.hpp
     NAMESPACE  powerquery::Powerquery
-    EXTENSIONS .pq
-    OUT        powerquery/generated)
+    EXTENSIONS .pq)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

@@ -4,8 +4,7 @@
 cursiv_generate_language(ID provn
     GRAMMAR    provn/ProvNGrammar.hpp
     NAMESPACE  provn::ProvN
-    EXTENSIONS .provn
-    OUT        provn/generated)
+    EXTENSIONS .provn)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

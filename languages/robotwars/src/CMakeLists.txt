@@ -4,8 +4,7 @@
 cursiv_generate_language(ID robotwars
     GRAMMAR    robotwars/RobotwarsGrammar.hpp
     NAMESPACE  robotwars::Robotwars
-    EXTENSIONS .robotwars
-    OUT        robotwars/generated)
+    EXTENSIONS .robotwars)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

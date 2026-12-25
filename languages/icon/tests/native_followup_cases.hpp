@@ -1,20 +1,16 @@
 #pragma once
-#include <cstdio>
 #include <string>
+#include <string_view>
+#include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "icon/CoreServices.hpp"
 #include "icon/ast.hpp"
 
 namespace icon_native_followup {
-inline bool run(const icon::IconCoreServices& services) {
-  bool ok = true;
-  const auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "icon native: %s\n", message);
-      ok = false;
-    }
-  };
+inline void run(const icon::IconCoreServices& services) {
   const std::string source = R"icon(
 # Native 9.5.25a syntax, with explicit semicolons where useful.
 invocable _worker, "+":2
@@ -41,12 +37,9 @@ procedure _worker(rest[])
   return;
 end
 )icon";
-  const auto result = services.parser->parse(source, cursiv::kNoCancel);
+  const auto result = cursiv::test::expectCleanParse(*services.parser, source);
   const auto* program = result.valueAs<icon::ast::Program>();
-  check(result.accepted && !result.cst().recovered() &&
-            result.diagnostics.empty() && program &&
-            program->declarations.size() == 4,
-        "native declaration and expression document");
+  CHECK(program && program->declarations.size() == 4);
   bool invocable = false, record = false, blank = false, radix = false,
        large = false;
   bool real = false, cset = false, escaped = false, augmented = false,
@@ -109,52 +102,99 @@ end
     if (const auto* control = cursiv::ast_cast<icon::ast::ReturnExpr>(node))
       bareReturn |= !control->value;
   }
-  check(invocable && record && blank && radix && large && real && cset &&
-            escaped && augmented && alternative && nullArguments && nullList &&
-            emptyList && emptyBlock && ifNoElse && whileNoDo && untilNoDo &&
-            everyNoDo && bareSuspend && bareReturn,
-        "native literal/operator/null/control fields survive in AST");
+  CHECK(invocable && record && blank && radix && large && real && cset &&
+        escaped && augmented && alternative && nullArguments && nullList &&
+        emptyList && emptyBlock && ifNoElse && whileNoDo && untilNoDo &&
+        everyNoDo && bareSuspend && bareReturn);
   {
-    const auto lines = services.parser->parse(
+    const auto lines = cursiv::test::expectCleanParse(
+        *services.parser,
         "procedure "
-        "lines()\nwrite(1)\nwrite(2)\n+3\nreturn\nwrite(4)\n(5)\nend\n",
-        cursiv::kNoCancel);
+        "lines()\nwrite(1)\nwrite(2)\n+3\nreturn\nwrite(4)\n(5)\nend\n");
     const auto* root = lines.valueAs<icon::ast::Program>();
     const auto* procedure =
         root && root->declarations.size() == 1
             ? cursiv::ast_cast<icon::ast::Procedure>(root->declarations[0])
             : nullptr;
-    check(lines.accepted && !lines.cst().recovered() &&
-              lines.diagnostics.empty() && procedure &&
-              procedure->body.size() == 6,
-          "newline semicolon insertion between Beginner/Ender tokens");
+    CHECK(procedure && procedure->body.size() == 6);
     if (procedure && procedure->body.size() == 6) {
       const auto* returned =
           cursiv::ast_cast<icon::ast::ReturnExpr>(procedure->body[3]);
-      check(cursiv::ast_cast<icon::ast::PrefixExpr>(procedure->body[2]) &&
-                returned && !returned->value &&
-                cursiv::ast_cast<icon::ast::ExprList>(procedure->body[5]),
-            "newline does not fuse prefix, return operand or postfix call");
+      CHECK(cursiv::ast_cast<icon::ast::PrefixExpr>(procedure->body[2]) &&
+            returned && !returned->value &&
+            cursiv::ast_cast<icon::ast::ExprList>(procedure->body[5]));
+    }
+  }
+  {
+    // A line end separates what the same line would join.
+    const auto ends = cursiv::test::expectCleanParse(*services.parser, R"icon(
+procedure ends()
+  a := b +
+    c
+  + d % e
+  % f
+  g(1)
+  (2)
+  h.i[3]{4}; [5]
+  return j
+  return
+  k
+  { suspend l do break
+    m }
+end
+)icon");
+    const auto* root = ends.valueAs<icon::ast::Program>();
+    const auto* procedure =
+        root && root->declarations.size() == 1
+            ? cursiv::ast_cast<icon::ast::Procedure>(root->declarations[0])
+            : nullptr;
+    const std::vector<std::string_view> texts{
+        "a := b +\n    c", "+ d % e\n  % f",
+        "g(1)",            "(2)",
+        "h.i[3]{4}",       "[5]",
+        "return j",        "return",
+        "k",               "{ suspend l do break\n    m }"};
+    CHECK(procedure && procedure->body.size() == texts.size());
+    if (procedure && procedure->body.size() == texts.size()) {
+      const auto& body = procedure->body;
+      for (std::size_t i = 0; i < texts.size(); ++i)
+        CHECK(ends.cst().text(body[i]->cstNodeId) == texts[i]);
+      const auto* assigned = cursiv::ast_cast<icon::ast::BinaryExpr>(body[0]);
+      const auto* sum =
+          assigned ? cursiv::ast_cast<icon::ast::BinaryExpr>(assigned->right)
+                   : nullptr;
+      CHECK(sum && assigned->op == ":=" && sum->op == "+");
+      const auto* outer = cursiv::ast_cast<icon::ast::BinaryExpr>(body[1]);
+      const auto* inner =
+          outer ? cursiv::ast_cast<icon::ast::BinaryExpr>(outer->left)
+                : nullptr;
+      CHECK(inner && outer->op == "%" && inner->op == "%" &&
+            cursiv::ast_cast<icon::ast::PrefixExpr>(inner->left));
+      const auto* block = cursiv::ast_cast<icon::ast::Block>(body[9]);
+      CHECK(block && block->body.size() == 2);
+      const auto* suspended =
+          block ? cursiv::ast_cast<icon::ast::SuspendExpr>(block->body[0])
+                : nullptr;
+      const auto* broken =
+          suspended && suspended->doClause
+              ? cursiv::ast_cast<icon::ast::BreakExpr>(suspended->doClause)
+              : nullptr;
+      CHECK(suspended && suspended->value && broken && !broken->value);
     }
   }
   for (const char* source :
        {"procedure f()\nwrite(2r2)\nend\n", "procedure f()\nwrite(37r1)\nend\n",
         "procedure f()\nwrite(1.0e1e2)\nend\n"}) {
     const auto bad = services.parser->parse(source, cursiv::kNoCancel);
-    check(!bad.accepted || bad.cst().recovered() || !bad.diagnostics.empty(),
-          "invalid native numeric literal");
+    CHECK(!bad.accepted || bad.cst().recovered() || !bad.diagnostics.empty());
   }
   for (const char* source : {"procedure f(a[],b)\nend\n", "invocable foo:2\n",
                              "procedure f()\nsuspend do write(1)\nend\n"}) {
     const auto validated =
         cursiv::test::validationHelper(services, std::string(source));
-    check(validated.diagnostics.size() == 1,
-          "native vararg/invocable declaration constraint");
+    CHECK(validated.diagnostics.size() == 1);
   }
-  const auto empty = services.parser->parse("# empty native compilation unit\n",
-                                            cursiv::kNoCancel);
-  check(empty.accepted && !empty.cst().recovered() && empty.diagnostics.empty(),
-        "empty native program");
-  return ok;
+  cursiv::test::expectCleanParse(*services.parser,
+                                 "# empty native compilation unit\n");
 }
 }  // namespace icon_native_followup

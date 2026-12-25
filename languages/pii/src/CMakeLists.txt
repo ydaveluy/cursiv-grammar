@@ -4,8 +4,7 @@
 cursiv_generate_language(ID pii
     GRAMMAR    pii/PiiGrammar.hpp
     NAMESPACE  pii::Pii
-    EXTENSIONS .pii
-    OUT        pii/generated)
+    EXTENSIONS .pii)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

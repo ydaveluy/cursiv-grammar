@@ -8,6 +8,7 @@
 #include <string>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
@@ -38,8 +39,9 @@ void every_example_parses_clean() {
   static constexpr const char* files[] = {"minimal.muddb", "small.muddb"};
   for (const char* name : files) {
     const std::string text = read_example(name);
-    const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
-    CHECK(r.accepted && !r.cst().recovered());
+    const cursiv::ParseResult r =
+        cursiv::test::expectCleanParse(engine(), text);
+
     CHECK(r.valueAs<ast::Db>() != nullptr);
   }
 }
@@ -48,8 +50,7 @@ void minimal_dump_holds_its_two_rooms() {
   const std::string text = read_example("minimal.muddb");
   cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   ast::Db* db = r.valueAs<ast::Db>();
-  CHECK(db != nullptr && db->rooms.size() == 2);
-  if (db == nullptr || db->rooms.size() != 2) return;
+  REQUIRE(db != nullptr && db->rooms.size() == 2);
 
   const ast::Room& zero = *db->rooms[0];
   CHECK(zero.roomno == "#0");
@@ -73,8 +74,7 @@ void blank_fields_read_as_absent() {
   const std::string text = read_example("minimal.muddb");
   cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   ast::Db* db = r.valueAs<ast::Db>();
-  CHECK(db != nullptr && !db->rooms.empty());
-  if (db == nullptr || db->rooms.empty()) return;
+  REQUIRE(db != nullptr && !db->rooms.empty());
 
   const ast::Room& zero = *db->rooms[0];
   CHECK(zero.exits.has_value() && *zero.exits == "-1");
@@ -103,13 +103,18 @@ void broken_documents_are_refused() {
   CHECK(!r.accepted || r.cst().recovered());
 }
 
-}  // namespace
-
-int main() {
+void the_sample_parses() {
   const auto language = cursiv::createLanguage<muddb::MuddbCoreServices,
                                                muddb::MuddbSharedCoreServices,
                                                muddb::install_core_module>();
-  CHECK(native_regressions::run(language) == 0);
+  native_regressions::run(language);
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_sample_parses();
   every_example_parses_clean();
   minimal_dump_holds_its_two_rooms();
   blank_fields_read_as_absent();

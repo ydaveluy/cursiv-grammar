@@ -1,27 +1,25 @@
 #pragma once
 #include <algorithm>
-#include <fstream>
 #include <sstream>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "native_projection.hpp"
 namespace native_regressions {
-inline int run(const auto& language) {
-  int failures = 0;
+inline void run(const auto& language) {
   {
     // GEDCOM 5.5.1, page 11: readers ignore leading blank physical lines.
     const std::string source = " \n\r\n\t0 HEAD\n \t\n1 NOTE  raw  \n0 TRLR\n";
     const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* root = result.template valueAs<gedcom::ast::Document>();
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !root || root->lines.size() != 3 ||
-        root->lines[1]->value != " raw  " || !root->lines[1]->hasValue)
-      ++failures;
+    CHECK(root && root->lines.size() == 3 &&
+          root->lines[1]->value == " raw  " && root->lines[1]->hasValue);
   }
   struct Case {
     const char* file;
@@ -156,16 +154,16 @@ inline int run(const auto& language) {
        {}},
   };
   for (const auto& test : cases) {
-    std::ifstream file(std::string(CURSIV_TEST_DIR) + "/native/" + test.file);
-    const std::string source((std::istreambuf_iterator<char>(file)), {});
+    const std::string source = cursiv::test::readFile(
+        std::string(CURSIV_TEST_DIR) + "/native/" + test.file);
     const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* root = cursiv::ast_cast<gedcom::ast::Document>(result.value);
     std::ostringstream actual;
     Projection(actual).tree(root);
     bool parents = root && root->parent == nullptr;
     std::unordered_set<const cursiv::AstNode*> seen;
-    const auto visit = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    const auto visit = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         parents = false;
         return;
@@ -189,22 +187,16 @@ inline int run(const auto& language) {
     std::sort(diagnostics.begin(), diagnostics.end());
     auto expected = test.codes;
     std::sort(expected.begin(), expected.end());
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || actual.str() != test.fields ||
-        !parents || !root || root->bom != test.bom || diagnostics != expected) {
-      std::fprintf(stderr, "gedcom: wrong native fields: %s\n", test.file);
-      ++failures;
-    }
+    CHECK(actual.str() == test.fields && parents && root &&
+          root->bom == test.bom && diagnostics == expected);
   }
   {
     const auto result = language.language.parser->parse(
         "000 HEAD\n001 NOTE  @@  ", cursiv::kNoCancel);
     const auto* root = cursiv::ast_cast<gedcom::ast::Document>(result.value);
-    if (!root || root->lines.size() != 2 || root->lines[0]->level != "000" ||
-        root->lines[1]->level != "001" || root->lines[1]->value != " @@  " ||
-        !root->lines[1]->hasValue)
-      ++failures;
+    CHECK(root && root->lines.size() == 2 && root->lines[0]->level == "000" &&
+          root->lines[1]->level == "001" && root->lines[1]->value == " @@  " &&
+          root->lines[1]->hasValue);
   }
-  return failures;
 }
 }  // namespace native_regressions

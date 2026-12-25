@@ -4,8 +4,7 @@
 cursiv_generate_language(ID rfc822
     GRAMMAR    rfc822/Rfc822Grammar.hpp
     NAMESPACE  rfc822::Rfc822
-    EXTENSIONS .rfc822
-    OUT        rfc822/generated)
+    EXTENSIONS .rfc822)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

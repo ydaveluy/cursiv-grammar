@@ -4,8 +4,7 @@
 cursiv_generate_language(ID aterm
     GRAMMAR    aterm/AtermGrammar.hpp
     NAMESPACE  aterm::Aterm
-    EXTENSIONS .aterm
-    OUT        aterm/generated)
+    EXTENSIONS .aterm)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

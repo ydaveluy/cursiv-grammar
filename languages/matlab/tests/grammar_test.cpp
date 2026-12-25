@@ -3,7 +3,6 @@
 // converter that silently mis-reads a value would be caught too.
 
 #include <cstddef>
-#include <cstdio>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -12,12 +11,16 @@
 
 #include "cell_cases.hpp"
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
+#include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
 #include "function_handle_cases.hpp"
+#include "matlab/CoreServices.hpp"
 #include "matlab/ast.hpp"
 #include "matlab/generated/Matlab/Module.hpp"
 #include "row_call_cases.hpp"
@@ -211,8 +214,7 @@ void index_args_and_colon() {
       as<ast::AssignStmt>(r.valueAs<ast::File>()->statements[0]);
   ast::IndexExpr* const idx =
       assign != nullptr ? as<ast::IndexExpr>(assign->value) : nullptr;
-  CHECK(idx != nullptr && idx->name == "x" && idx->args.size() == 2);
-  if (idx == nullptr || idx->args.size() != 2) return;
+  REQUIRE(idx != nullptr && idx->name == "x" && idx->args.size() == 2);
   CHECK(!idx->args[0]->all && idx->args[0]->value != nullptr);
   CHECK(idx->args[1]->all && idx->args[1]->value == nullptr);
 }
@@ -231,10 +233,10 @@ void signed_matrix_columns() {
       {"A = [12 62; 93 -8];\n", "A", {{12, 62}, {93, -8}}},
   };
   for (const auto& test : cases) {
-    cursiv::ParseResult result = engine().parse(test.source, cursiv::kNoCancel);
+    cursiv::ParseResult result =
+        cursiv::test::expectCleanParse(engine(), test.source, test.source);
     const auto* file = result.valueAs<ast::File>();
-    CHECK(result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty() && file);
+    CHECK(file);
     const auto* assignment = file && !file->statements.empty()
                                  ? as<ast::AssignStmt>(file->statements[0])
                                  : nullptr;
@@ -248,12 +250,7 @@ void signed_matrix_columns() {
     for (std::size_t rowIndex = 0; rowIndex < test.rows.size(); ++rowIndex) {
       const auto* row = matrix->rows[rowIndex];
       const auto& expected = test.rows[rowIndex];
-      if (!row || row->elements.size() != expected.size())
-        std::fprintf(stderr,
-                     "matlab signed matrix row %zu: expected %zu columns, got "
-                     "%zu; source=%s",
-                     rowIndex, expected.size(), row ? row->elements.size() : 0,
-                     test.source);
+
       CHECK(row && row->elements.size() == expected.size());
       if (!row || row->elements.size() != expected.size()) continue;
       for (std::size_t column = 0; column < expected.size(); ++column) {
@@ -299,17 +296,13 @@ void corpus() {
       ++seen;
       const std::string src = load_example(entry.path());
       CHECK(!src.empty());
-      const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
-      if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty()) {
-        std::printf("FAIL %s did not parse clean\n",
-                    entry.path().filename().string().c_str());
-        ++failures;
-        continue;
-      }
+      const cursiv::ParseResult r =
+          cursiv::test::expectCleanParse(engine(), src);
+
       CHECK(r.valueAs<ast::File>() != nullptr);
     }
   }
-  CHECK(seen == 5);
+  CHECK(seen == 6);
 }
 
 // A few real field values, read back out of one document, so a converter
@@ -321,8 +314,7 @@ void field_values_from_control_flow() {
   CHECK(!src.empty());
   const cursiv::ParseResult r = build(src);
   ast::File* const file = r.valueAs<ast::File>();
-  CHECK(file != nullptr);
-  if (file == nullptr) return;
+  REQUIRE(file != nullptr);
 
   ast::GlobalStmt* const g = as<ast::GlobalStmt>(file->statements[0]);
   CHECK(g != nullptr && g->names.size() == 3 && g->names[0] == "a" &&
@@ -342,17 +334,15 @@ void field_values_from_control_flow() {
   CHECK(forStmt != nullptr && as<ast::BinaryExpr>(forStmt->range) != nullptr);
 }
 
-}  // namespace
-
-int main() {
-  CHECK(matlab_handles_cases::run(engine(), reflection()));
-  CHECK(matlab_cells_cases::run(engine(), reflection()));
-  CHECK(matlab_row_sign_cases::run(engine(), reflection()));
-  CHECK(matlab_row_call_cases::run(engine(), reflection()));
+void the_examples_parse() {
+  matlab_handles_cases::run(engine(), reflection());
+  matlab_cells_cases::run(engine(), reflection());
+  matlab_row_sign_cases::run(engine(), reflection());
+  matlab_row_call_cases::run(engine(), reflection());
   {
-    const auto result = engine().parse(
-        "x = [1,2;3,4]\ny = [5 6\n7 8]\nt = x'\n", cursiv::kNoCancel);
-    CHECK(result.accepted && !result.cst().recovered());
+    const auto result = cursiv::test::expectCleanParse(
+        engine(), "x = [1,2;3,4]\ny = [5 6\n7 8]\nt = x'\n");
+
     int matrices = 0;
     for (const auto* node : result.nodes())
       if (const auto* a = cursiv::ast_cast<ast::ArrayLit>(node)) {
@@ -373,11 +363,10 @@ int main() {
   for (const auto source : {"function=1;", "end=1;", "x=1e2.5;"})
     CHECK(!accepts(source));
   {
-    const auto r = engine().parse(
-        "a=-2^2; b=2^-1; c=2^3^4; d=2^3'; e=1.*2; f=2j;", cursiv::kNoCancel);
+    const auto r = cursiv::test::expectCleanParse(
+        engine(), "a=-2^2; b=2^-1; c=2^3^4; d=2^3'; e=1.*2; f=2j;");
     const auto* root = r.valueAs<ast::File>();
-    CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty() && root &&
-          root->statements.size() == 6);
+    CHECK(root && root->statements.size() == 6);
     if (root && root->statements.size() == 6) {
       const auto value = [&](unsigned i) {
         auto* a = cursiv::ast_cast<ast::AssignStmt>(root->statements[i]);
@@ -408,6 +397,67 @@ int main() {
     CHECK(f && f->name == "pair" && f->outputs.size() == 2 &&
           f->parameters.size() == 2 && f->parameters[1] == "~");
   }
+}
+
+// Field access, `end` in an index, ignored outputs and command syntax.
+void accesses_outputs_and_commands() {
+  cursiv::ParseResult r = cursiv::test::expectCleanParse(
+      engine(),
+      "a.b(2).c = s.(n)\n[~, jj] = max(x)\ny = x(end-1)\nhold on\n"
+      "v = [s.a (1)]\n");
+  auto& file = *r.valueAs<ast::File>();
+  REQUIRE(file.statements.size() == 5);
+
+  auto* field = as<ast::AssignStmt>(file.statements[0]);
+  REQUIRE(field);
+  auto* c = as<ast::MemberExpr>(field->target);
+  REQUIRE(c && c->name == "c");
+  auto* call = as<ast::SubscriptExpr>(c->object);
+  REQUIRE(call && !call->braces && call->args.size() == 1);
+  CHECK(as<ast::MemberExpr>(call->object) != nullptr);
+  auto* dynamic = as<ast::MemberExpr>(field->value);
+  CHECK(dynamic && dynamic->name.empty() &&
+        as<ast::Ident>(dynamic->dynamicName) != nullptr);
+
+  auto* outputs = as<ast::AssignStmt>(file.statements[1]);
+  REQUIRE(outputs);
+  auto* list = as<ast::ArrayLit>(outputs->target);
+  REQUIRE(list && list->rows.size() == 1 &&
+          list->rows[0]->elements.size() == 2);
+  CHECK(as<ast::IgnoredOutput>(list->rows[0]->elements[0]) != nullptr);
+
+  auto* last = as<ast::AssignStmt>(file.statements[2]);
+  REQUIRE(last);
+  auto* index = as<ast::IndexExpr>(last->value);
+  REQUIRE(index && index->args.size() == 1);
+  auto* before = as<ast::BinaryExpr>(index->args[0]->value);
+  CHECK(before && as<ast::EndExpr>(before->left) != nullptr);
+
+  auto* command = as<ast::CommandStmt>(file.statements[3]);
+  CHECK(command && command->name == "hold" && command->args.size() == 1 &&
+        command->args[0] == "on");
+
+  // In a row, a gap before '(' starts a column after a field too.
+  auto* row = as<ast::AssignStmt>(file.statements[4]);
+  REQUIRE(row);
+  auto* columns = as<ast::ArrayLit>(row->value);
+  CHECK(columns && columns->rows[0]->elements.size() == 2);
+
+  const auto language = cursiv::createLanguage<matlab::MatlabCoreServices,
+                                               matlab::MatlabSharedCoreServices,
+                                               matlab::install_core_module>();
+  for (const auto* source : {"x = end;\n", "x = [~, 1];\n"}) {
+    const auto checked =
+        cursiv::test::validationHelper(language.language, source);
+    CHECK(checked.diagnostics.size() == 1);
+  }
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
   accepted_texts();
   refused_texts();
   operator_precedence();
@@ -416,5 +466,6 @@ int main() {
   if_elseif_else_shape();
   corpus();
   field_values_from_control_flow();
+  accesses_outputs_and_commands();
   return cursiv::test::report("matlab_grammar_test");
 }

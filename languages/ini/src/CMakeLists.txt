@@ -4,8 +4,7 @@
 cursiv_generate_language(ID ini
     GRAMMAR    ini/IniGrammar.hpp
     NAMESPACE  ini::INI
-    EXTENSIONS .ini
-    OUT        ini/generated)
+    EXTENSIONS .ini)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

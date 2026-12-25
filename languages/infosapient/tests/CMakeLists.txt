@@ -1,8 +1,3 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 # The upstream corpus ships no examples/ at all, so every document lives
 # here rather than under example/. Every one parses, and holds the type
 # the grammar builds.

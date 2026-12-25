@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -32,7 +33,7 @@ inline void run() {
         "0e99999"}) {
     const std::string text = "value=" + literal + "\n";
     const auto parsed =
-        language.language.parser->parse(text, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, text);
     const auto* doc = cursiv::ast_cast<a::Document>(parsed.value);
     const auto* member = doc && doc->entries.size() == 1
                              ? cursiv::ast_cast<a::Member>(doc->entries[0])
@@ -40,8 +41,7 @@ inline void run() {
     const auto* value =
         member ? std::get_if<a::Value*>(&member->value) : nullptr;
     const auto* number = value ? cursiv::ast_cast<a::Number>(*value) : nullptr;
-    CHECK(parsed.accepted && !parsed.cst().recovered() &&
-          parsed.diagnostics.empty());
+
     CHECK(number && number->literal == literal);
     CHECK(noErrors(text));
   }
@@ -49,7 +49,7 @@ inline void run() {
        {std::string(70, '9'), "0z" + std::string(65, 'B')}) {
     const std::string text = "value=" + literal + "\n";
     const auto parsed =
-        language.language.parser->parse(text, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, text);
     const auto* doc = cursiv::ast_cast<a::Document>(parsed.value);
     const auto* member = doc && doc->entries.size() == 1
                              ? cursiv::ast_cast<a::Member>(doc->entries[0])
@@ -57,8 +57,7 @@ inline void run() {
     const auto* value =
         member ? std::get_if<a::Value*>(&member->value) : nullptr;
     const auto* number = value ? cursiv::ast_cast<a::Number>(*value) : nullptr;
-    CHECK(parsed.accepted && !parsed.cst().recovered() && number &&
-          number->literal == literal);
+    CHECK(number && number->literal == literal);
   }
   CHECK(!yini::valid_number(std::string(10000, '9')));
   CHECK(!yini::valid_number("0z" + std::string(10000, 'B')));
@@ -75,18 +74,16 @@ inline void run() {
     const auto decoded = yini::decode_string(c.literal);
     CHECK(decoded.error.empty() && decoded.value == c.value);
     const auto text = std::string("value=") + c.literal + "\n";
-    const auto parsed =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    CHECK(parsed.accepted && !parsed.cst().recovered() && noErrors(text));
+    cursiv::test::expectCleanParse(*language.language.parser, text);
+    CHECK(noErrors(text));
   }
   {
     const std::string text =
         "\xef\xbb\xbf> Root\nvalue=\"port-\" +\n8080 + true + null";
     const auto parsed =
-        language.language.parser->parse(text, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, text);
     const auto* doc = cursiv::ast_cast<a::Document>(parsed.value);
-    CHECK(parsed.accepted && !parsed.cst().recovered() && doc && doc->bom &&
-          noErrors(text));
+    CHECK(doc && doc->bom && noErrors(text));
     const auto* section = doc && doc->entries.size() == 2
                               ? cursiv::ast_cast<a::Section>(doc->entries[0])
                               : nullptr;
@@ -138,10 +135,8 @@ inline void run() {
         {"@yini strict\n^ A\nx=[1,]\n/END\n", "yini.trailing-comma"},
         {"@yini strict\n^ A\nx={a=1}\n/END\n", "yini.object-separator"},
         {"@yini strict\n^ A\nx=\"a\"+1\n/END\n", "yini.concat"}}) {
-    const auto parsed =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    CHECK(parsed.accepted && !parsed.cst().recovered() &&
-          parsed.diagnostics.empty());
+    cursiv::test::expectCleanParse(*language.language.parser, text, text);
+
     const auto validation =
         cursiv::test::validationHelper(language.language, text);
     bool found = false;

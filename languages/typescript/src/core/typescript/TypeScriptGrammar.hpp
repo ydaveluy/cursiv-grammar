@@ -111,11 +111,18 @@ struct TypeScriptLexical : cursiv::GrammarSpec {
   struct QualifiedName : rule<(ref<RawId> | AllKeywords) +
                               many(lit<"."> + (ref<RawId> | AllKeywords))> {};
 
-  // `this` and `unique` at the start introduce dedicated type forms.
+  // The words that are a type of their own.
+  static constexpr auto PredefinedName =
+      kw<"any"> | kw<"number"> | kw<"boolean"> | kw<"true"> | kw<"false"> |
+      kw<"string"> | kw<"symbol"> | kw<"never"> | kw<"undefined"> |
+      kw<"object"> | kw<"void"> | kw<"null">;
+  // `this` and `unique` at the start introduce dedicated type forms, and a
+  // predefined name begins a longer one only where a dot follows.
   struct TypeRefName
-      : rule<!kw<"unique"> +
-             (ref<RawId> | StrictReservedButThis | ContextualKeyword) +
-             many(lit<"."> + (ref<RawId> | AllKeywords))> {};
+      : rule<(!(kw<"unique"> | PredefinedName) +
+              (ref<RawId> | StrictReservedButThis | ContextualKeyword) +
+              many(lit<"."> + (ref<RawId> | AllKeywords))) |
+             (PredefinedName + some(lit<"."> + (ref<RawId> | AllKeywords)))> {};
 
   // -- Literals ---- A digit separator stands only between two digits; a dot
   // or a radix prefix must be followed by an actual digit: an under-guarded
@@ -182,18 +189,13 @@ struct TypeScriptLexical : cursiv::GrammarSpec {
                  append<Quasis>(ref<TplQuasi>)) +
             lit<"`">);
 
-  // -- Keys shared by object/class/type/enum members ---- `PrivateOrName`, not
-  // `RawId`: a property/type-member/enum-member name may spell any keyword
-  // (`class: string;` inside an interface body, e.g.) the same way a class
-  // member's own key already could.
-  struct PropKeyIdent : rule<assign<&ast::Ident::name>(ref<PrivateOrName>)> {};
+  // -- Keys shared by object/class/type/enum members ---- Any word is a key,
+  // keywords included (`class: string;` inside an interface body, e.g.).
+  struct PropKeyIdent
+      : rule<assign<&ast::Ident::name>(ref<PlainId> | ref<PrivateId>)> {};
   struct NumberLit_ : rule<assign<&ast::NumberLit::text>(ref<NUMBER>)> {};
   struct BigIntLit_ : rule<assign<&ast::BigIntLit::text>(ref<BIGINT>)> {};
   struct StringLiteral : rule<assign<&ast::StringLit::text>(ref<STRING>)> {};
-  // `AllKeywords` stands beside `PropKeyIdent` and not only inside it: a
-  // keyword-shaped word offered only through a general terminal loses to
-  // the specific keyword token wherever both are reachable (`class: string`
-  // as a type/enum/object member) -- naming it here directly admits it.
   struct KeywordAsKey
       : rule<create<ast::Ident>(assign<&ast::Ident::name>(ref<KeywordName>))> {
   };
@@ -205,10 +207,7 @@ struct TypeScriptLexical : cursiv::GrammarSpec {
       kw<"public"> | kw<"private"> | kw<"protected">;
 
   // A statement ends on `;`, or at a line break, a `}` or the end of the text.
-  // A line break never ends it before `(`, which goes on with a call: with
-  // `async` and a line break, `(x)=>1` is not a statement of its own.
-  static constexpr auto Eos =
-      implied(lit<";">, (LineBreak + !lit<"(">) | &lit<"}"> | eof);
+  static constexpr auto Eos = implied(lit<";">, LineBreak | &lit<"}"> | eof);
 
   // `declare` is a modifier only when its declaration starts on the same line.
   template <auto Ptr>
@@ -407,18 +406,25 @@ struct TypeScriptContext : TypeScriptLexical {
 
   struct PredefinedType
       : rule<create<ast::PredefinedType>(
-            (option(flag<&ast::PredefinedType::unique>(kw<"unique">)) +
+            (flag<&ast::PredefinedType::unique>(kw<"unique">) +
              assign<&ast::PredefinedType::name>(kw<"symbol">)) |
             assign<&ast::PredefinedType::name>(
-                kw<"any"> | kw<"number"> | ref<NUMBER> | ref<BIGINT> |
-                ref<NEGATIVE_LITERAL> | kw<"boolean"> | kw<"true"> |
-                kw<"false"> | kw<"string"> | ref<STRING> | kw<"never"> |
-                kw<"undefined"> | kw<"object"> | kw<"void"> | kw<"null">))> {};
+                PredefinedName | ref<NUMBER> | ref<BIGINT> |
+                ref<NEGATIVE_LITERAL> | ref<STRING>))> {};
 
   struct TypeReference
       : rule<create<ast::TypeRef>(
-            assign<&ast::TypeRef::name>(ref<TypeRefName>) +
-            option(TypeArgsClauseFor<&ast::TypeRef::typeArgs>))> {};
+            (assign<&ast::TypeRef::name>(ref<TypeRefName>) +
+             option(TypeArgsClauseFor<&ast::TypeRef::typeArgs>)) |
+            (assign<&ast::TypeRef::name>(PredefinedName) +
+             TypeArgsClauseFor<&ast::TypeRef::typeArgs>))> {};
+
+  // Heritage clauses and predicates name a type, `object` like any other.
+  struct PredefinedReference
+      : rule<create<ast::TypeRef>(
+            assign<&ast::TypeRef::name>(PredefinedName))> {};
+  static constexpr auto NameReference =
+      ref<SharedTypeReference> | ref<PredefinedReference>;
 
   struct TypeQuery
       : rule<create<ast::TypeQuery>(
@@ -564,15 +570,15 @@ struct TypeScriptContext : TypeScriptLexical {
   // `x is T` and `this is T` take a whole type; `asserts x` may have none.
   struct TypePredicate
       : rule<create<ast::TypePredicateType>(
-                 assign<&ast::TypePredicateType::param>(
-                     ref<ThisType> | ref<SharedTypeReference>) +
+                 assign<&ast::TypePredicateType::param>(ref<ThisType> |
+                                                        NameReference) +
                  !LineBreak + kw<"is"> +
                  assign<&ast::TypePredicateType::type>(ref<SharedType>))  //
              | create<ast::TypePredicateType>(
                    flag<&ast::TypePredicateType::asserts>(kw<"asserts">) +
                    !LineBreak +
-                   assign<&ast::TypePredicateType::param>(
-                       ref<ThisType> | ref<SharedTypeReference>) +
+                   assign<&ast::TypePredicateType::param>(ref<ThisType> |
+                                                          NameReference) +
                    option(!LineBreak + kw<"is"> +
                           assign<&ast::TypePredicateType::type>(
                               ref<SharedType>)))> {};
@@ -732,6 +738,10 @@ struct TypeScriptContext : TypeScriptLexical {
             option(TypeArgsClauseFor<&ast::NewExpr::typeArgs>) +
             (NewArguments | !(lit<"("> | OptionalChain)))> {};
 
+  static constexpr auto NonNullTail =
+      nest<ast::NonNullExpr, &ast::NonNullExpr::operand>(!LineBreak +
+                                                         lit<"!", !cr<"=">>);
+
   static constexpr auto PostfixTail =
       MemberTail |
       nest<ast::InstantiationExpr, &ast::InstantiationExpr::expression>(
@@ -744,11 +754,12 @@ struct TypeScriptContext : TypeScriptLexical {
       nest<ast::PostfixUpdateExpr, &ast::PostfixUpdateExpr::operand>(
           !LineBreak +
           assign<&ast::PostfixUpdateExpr::op>(lit<"++"> | lit<"--">)) |
-      nest<ast::NonNullExpr, &ast::NonNullExpr::operand>(!LineBreak +
-                                                         lit<"!", !cr<"=">>);
+      NonNullTail;
 
+  // A `(` always goes on with a call, even across a line break.
   struct PostfixExpr
-      : rule<(ref<PrimaryExpr> | ref<NewExpr_>)+many(PostfixTail)> {};
+      : rule<(ref<PrimaryExpr> | ref<NewExpr_>)+many(PostfixTail) + !lit<"(">> {
+  };
 
   static constexpr auto IdentPrimaryBody =
       ref<Ident> |
@@ -909,14 +920,13 @@ struct TypeScriptContext : TypeScriptLexical {
               FunctionExpressionTail<true>) |
              FunctionExpressionTail<false>))> {};
 
-  static constexpr auto ArrowSingleName = [] {
+  static constexpr auto ContextIdent = [] {
     if constexpr (GeneratorContext)
       return ref<GeneratorIdent>;
     else
       return ref<Ident>;
   }();
-  struct ArrowSingleParam
-      : rule<assign<&ast::Param::pattern>(ArrowSingleName)> {};
+  struct ArrowSingleParam : rule<assign<&ast::Param::pattern>(ContextIdent)> {};
 
   static constexpr auto ArrowParams =
       ParamListFor<&ast::ArrowFunctionExpr::params, false> |
@@ -940,8 +950,10 @@ struct TypeScriptContext : TypeScriptLexical {
       option(assign<&ast::ArrowFunctionExpr::returnType>(
           ref<SharedTypeAnnotation>)) +
       !LineBreak + lit<"=>"> +
+      // A `{` always opens a block.
       (assign<&ast::ArrowFunctionExpr::block>(ref<ContextFunctionBody<false>>) |
-       assign<&ast::ArrowFunctionExpr::exprBody>(ref<ExpressionBody>)));
+       (!lit<"{"> +
+        assign<&ast::ArrowFunctionExpr::exprBody>(ref<ExpressionBody>))));
   struct ArrowFunctionExpr_ : rule<ArrowFunctionBody<ContextAssign<false>>> {};
 
   // -- Array / object literals ----
@@ -990,7 +1002,14 @@ struct TypeScriptContext : TypeScriptLexical {
              assign<&ast::Prop::value>(ref<MethodBody>)) |
             (flag<&ast::Prop::isSetter>(kw<"set">) + PropName +
              assign<&ast::Prop::value>(ref<MethodBody>)) |
-            assign<&ast::Prop::value>(OneArg))> {};
+            // `...x`, or a name on its own; in a pattern, `!` and a default.
+            assign<&ast::Prop::value>(
+                ref<SpreadArg> |
+                ContextIdent + option(NonNullTail) +
+                    option(nest<ast::AssignExpr, &ast::AssignExpr::target>(
+                        assign<&ast::AssignExpr::op>(lit<"=", !cr<"=>">>) +
+                        assign<&ast::AssignExpr::value>(
+                            ref<ContextAssign<GeneratorContext>>)))))> {};
 
   struct ObjectLiteral
       : rule<create<ast::ObjectLit>(
@@ -1117,10 +1136,9 @@ struct TypeScriptContext : TypeScriptLexical {
   // parenthesised cast) lands in the expression member.
   template <auto SuperPtr, auto ExprPtr, auto ImplPtr>
   static constexpr auto ClassHeritageFor =
-      option(kw<"extends"> + (assign<SuperPtr>(ref<SharedTypeReference>)  //
+      option(kw<"extends"> + (assign<SuperPtr>(NameReference)  //
                               | assign<ExprPtr>(ref<PostfixExpr>))) +
-      option(kw<"implements"> +
-             some(append<ImplPtr>(ref<SharedTypeReference>), lit<",">));
+      option(kw<"implements"> + some(append<ImplPtr>(NameReference), lit<",">));
 
   // No decorator list here: a decorator applies to a class declaration,
   // never to the expression form.
@@ -1152,11 +1170,10 @@ struct TypeScriptContext : TypeScriptLexical {
             DeclareFor<&ast::InterfaceDecl::isDeclare> + kw<"interface"> +
             assign<&ast::InterfaceDecl::name>(ref<RawId>) +
             TypeParamsClauseFor<&ast::InterfaceDecl::typeParams> +
-            option(kw<"extends"> +
-                   append<&ast::InterfaceDecl::extendsClause>(
-                       ref<SharedTypeReference>) +
-                   many(lit<","> + append<&ast::InterfaceDecl::extendsClause>(
-                                       ref<SharedTypeReference>))) +
+            option(
+                kw<"extends"> +
+                some(append<&ast::InterfaceDecl::extendsClause>(NameReference),
+                     lit<",">)) +
             lit<"{"> + TypeMembers<&ast::InterfaceDecl::members> + lit<"}"> +
             option(lit<";">))> {};
 
@@ -1313,12 +1330,15 @@ struct TypeScriptContext : TypeScriptLexical {
   struct Declarator_ : rule<DeclaratorBody<AssignExpr>> {};
   struct ForDeclarator : rule<DeclaratorBody<NoInAssignExpr>> {};
 
+  // Words that name a label or a resource, though strict code reserves them.
+  static constexpr auto SloppyName = kw<"implements"> | kw<"interface"> |
+                                     kw<"let"> | kw<"package"> | kw<"private"> |
+                                     kw<"protected"> | kw<"public"> |
+                                     kw<"static"> | kw<"await">;
   // parser.ts isBindingIdentifier includes future/contextual words. Keep
   // this lexical fragment free of AST construction so heads can read it.
   static constexpr auto ResourceBindingName =
-      ref<PlainId> | ContextualKeyword | kw<"implements"> | kw<"interface"> |
-      kw<"let"> | kw<"package"> | kw<"private"> | kw<"protected"> |
-      kw<"public"> | kw<"static"> | kw<"await">;
+      ref<PlainId> | ContextualKeyword | SloppyName;
   struct ResourceBindingValue : rule<ResourceBindingName> {};
   struct ResourceBindingIdent
       : rule<assign<&ast::Ident::name>(ref<ResourceBindingValue>)> {};
@@ -1419,10 +1439,12 @@ struct TypeScriptContext : TypeScriptLexical {
                                         ref<Declarator_>))) +
                 Eos)> {};
 
+  // What opens a declaration opens no expression statement.
+  static constexpr auto DeclarationStart = kw<"class"> | kw<"function">;
   struct ExpressionStatement
       : rule<create<ast::ExprStmt>(
-            !(lit<"{"> | kw<"class"> | kw<"function"> | kw<"interface"> |
-              kw<"abstract"> | ResourceHead) +
+            !(lit<"{"> | kw<"interface"> | DeclarationStart) +
+            !(ResourceHead | (kw<"abstract"> + kw<"class">)) +
             assign<&ast::ExprStmt::expression>(
                 ref<ContextExpression<GeneratorContext>>) +
             Eos)> {};
@@ -1528,9 +1550,9 @@ struct TypeScriptContext : TypeScriptLexical {
 
   static constexpr auto LabelName = [] {
     if constexpr (GeneratorContext)
-      return ref<GeneratorIdentName> | kw<"await">;
+      return ref<GeneratorIdentName> | SloppyName;
     else
-      return ref<IdentName> | kw<"await">;
+      return ref<IdentName> | SloppyName;
   }();
   struct ContinueStatement
       : rule<create<ast::ContinueStmt>(
@@ -1757,7 +1779,8 @@ struct TypeScriptContext : TypeScriptLexical {
                    ref<InterfaceDeclaration> | ref<TypeAliasDeclaration> |
                    ref<EnumDeclaration> | ref<NamespaceDeclaration> |
                    ref<ImportEqualsStatement>)  //
-               | (assign<&ast::ExportStmt::defaultExpr>(
+               | (!DeclarationStart +
+                  assign<&ast::ExportStmt::defaultExpr>(
                       ref<ContextAssign<GeneratorContext>>) +
                   Eos)))  //
              | (flag<&ast::ExportStmt::isEquals>(lit<"=">) +

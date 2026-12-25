@@ -1,14 +1,14 @@
 #pragma once
 
-#include <cstdio>
 #include <initializer_list>
-#include <iterator>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 #include <utility>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/Document.hpp"
@@ -57,7 +57,7 @@ inline bool owned(const cursiv::ParseResult& result) {
   std::unordered_set<const cursiv::AstNode*> nodes;
   bool ok = true;
   auto walk = [&](auto&& self, const cursiv::AstNode* node,
-                  const cursiv::AstNode* parent) -> void {
+                  const cursiv::AstNode* parent) {
     if (!node || !nodes.insert(node).second) {
       ok = false;
       return;
@@ -94,32 +94,14 @@ inline bool owned(const cursiv::ParseResult& result) {
 }  // namespace extended
 
 template <class Language>
-bool extended_class_cases(const Language& language) {
+void extended_class_cases(const Language& language) {
   namespace a = pcre::ast;
   const auto& parser = *language.language.parser;
-  bool ok = true;
-  unsigned checks = 0;
-  auto check = [&](bool value, const char* message, std::string_view source) {
-    ++checks;
-    if (!value) {
-      std::fprintf(stderr, "pcre extended: %s [%.*s]\n", message,
-                   static_cast<int>(source.size()), source.data());
-      ok = false;
-    }
-  };
+
   auto parse = [&](std::string_view source) {
-    auto result = parser.parse(source, cursiv::kNoCancel);
-    const bool clean = result.accepted && !result.cst().recovered() &&
-                       result.diagnostics.empty();
-    check(clean, "must parse without recovery", source);
-    if (!clean)
-      for (const auto& d : result.diagnostics)
-        std::fprintf(
-            stderr, "kind=%u element=%u bytes=%u..%u\n",
-            static_cast<unsigned>(d.kind), static_cast<unsigned>(d.element),
-            static_cast<unsigned>(d.begin), static_cast<unsigned>(d.end));
-    check(extended::owned(result), "all AST nodes have exact field parents",
-          source);
+    auto result = cursiv::test::expectCleanParse(parser, source);
+
+    CHECK(extended::owned(result));
     return result;
   };
   struct Case {
@@ -155,19 +137,17 @@ bool extended_class_cases(const Language& language) {
     auto result = parse(entry.source);
     const auto* set =
         cursiv::ast_cast<a::ExtendedCharacterClass>(extended::item(result));
-    check(set && extended::shape(set) == entry.expected,
-          "set operator/leaf/group values and precedence", entry.source);
+    CHECK(set && extended::shape(set) == entry.expected);
     cursiv::Document document(cursiv::TextDocument::create(
         "file:///extended-valid.pcre", "pcre", 0, std::string(entry.source)));
     document.language = &language.language;
     document.parseResult = std::move(result);
     if (document.parseResult.value)
       document.parseResult.value->parent = &document;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document, diagnostics,
-                                                          cursiv::kNoCancel);
-    check(diagnostics.empty(), "valid set has no validation error",
-          entry.source);
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            document, cursiv::kNoCancel);
+    CHECK(diagnostics.empty());
   }
   {
     const auto result = parse(" (?[[a]]) +");
@@ -178,9 +158,8 @@ bool extended_class_cases(const Language& language) {
         cursiv::ast_cast<a::Quantified>(extended::item(result, 2));
     const auto* space =
         repeat ? cursiv::ast_cast<a::Literal>(repeat->operand) : nullptr;
-    check(first && first->text == " " && set && space && space->text == " " &&
-              repeat->kind == a::QuantifierKind::plus,
-          "intrinsic xx does not consume caller whitespace", " (?[[a]]) +");
+    CHECK(first && first->text == " " && set && space && space->text == " " &&
+          repeat->kind == a::QuantifierKind::plus);
   }
   {
     const auto result = parse(R"PC((?[[a]|[b]])+)PC");
@@ -189,19 +168,16 @@ bool extended_class_cases(const Language& language) {
     const auto* set =
         repeat ? cursiv::ast_cast<a::ExtendedCharacterClass>(repeat->operand)
                : nullptr;
-    check(repeat && repeat->kind == a::QuantifierKind::plus && set &&
-              extended::shape(set) == "([a]|[b])",
-          "set class remains one quantifiable character atom",
-          "quantified set");
+    CHECK(repeat && repeat->kind == a::QuantifierKind::plus && set &&
+          extended::shape(set) == "([a]|[b])");
   }
   for (std::string_view source :
        {R"PC((?[a]))PC", R"PC((?[[a][b]]))PC", R"PC((?[\Qx\E]))PC",
         "(?[\n\\d])", R"PC((?[[a]&]))PC", R"PC((?[]))PC", R"PC((?[()]))PC",
         R"PC((?[^[a]]))PC", R"PC((?[[a]] ))PC", R"PC((?[[a] #comment]))PC"}) {
     auto result = parser.parse(source, cursiv::kNoCancel);
-    check(!result.accepted || result.cst().recovered() ||
-              !result.diagnostics.empty(),
-          "invalid set syntax is rejected", source);
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
   for (const auto& [source, code] :
        {std::pair{"(?[\\R])", "pcre.class-escape"},
@@ -214,20 +190,16 @@ bool extended_class_cases(const Language& language) {
     document.language = &language.language;
     document.parseResult =
         parser.parse(document.textDocument().getText(), cursiv::kNoCancel);
-    check(document.parseResult.accepted && !document.parseRecovered(),
-          "semantic class error reaches validator", source);
+    CHECK(document.parseResult.accepted && !document.parseRecovered());
     if (document.parseResult.value)
       document.parseResult.value->parent = &document;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document, diagnostics,
-                                                          cursiv::kNoCancel);
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            document, cursiv::kNoCancel);
     unsigned found = 0;
     for (const auto& d : diagnostics)
       if (d.code && d.code->isString() && d.code->string() == code) ++found;
-    check(found == 1, "exact class validation code/count", source);
+    CHECK(found == 1);
   }
-  std::printf("pcre extended: %zu set forms, %u checks\n", std::size(valid),
-              checks);
-  return ok;
 }
 }  // namespace pcre_audit

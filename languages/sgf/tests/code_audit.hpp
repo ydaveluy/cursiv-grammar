@@ -1,65 +1,56 @@
 #pragma once
 
-#include <cstdio>
 #include <functional>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/workspace/Document.hpp"
 #include "sgf/CoreServices.hpp"
 
 namespace code_audit {
 namespace ast = sgf::ast;
-inline bool run() {
+inline void run() {
   auto language =
       cursiv::createLanguage<sgf::SgfCoreServices, sgf::SgfSharedCoreServices,
                              sgf::install_core_module>();
-  bool ok = true;
-  auto check = [&](bool b, const char* message) {
-    if (!b) {
-      std::fprintf(stderr, "sgf code audit: %s\n", message);
-      ok = false;
-    }
-  };
+
   auto parse = [&](std::string_view source) {
-    auto r = language.language.parser->parse(source, cursiv::kNoCancel);
-    check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
-          "clean parse");
+    auto r = cursiv::test::expectCleanParse(*language.language.parser, source);
+
     const auto* root = r.valueAs<ast::Collection>();
-    check(root != nullptr, "collection root");
+    CHECK(root != nullptr);
     std::function<void(const ast::GameTree*)> walk = [&](const auto* t) {
       for (const auto* n : t->nodes) {
-        check(n->parent == t, "node parent");
-        for (const auto* p : n->properties)
-          check(p->parent == n, "property parent");
+        CHECK(n->parent == t);
+        for (const auto* p : n->properties) CHECK(p->parent == n);
       }
       for (const auto* c : t->children) {
-        check(c->parent == t, "variation parent");
+        CHECK(c->parent == t);
         walk(c);
       }
     };
-    if (root)
+    if (root) {
       for (const auto* t : root->trees) {
-        check(t->parent == root, "game parent");
+        CHECK(t->parent == root);
         walk(t);
       }
+    }
     return r;
   };
   {
     const auto r = parse("(;B[]KO[]DD[]FG[]TB[]TW[]XX[][x][];W[])");
     const auto* root = r.valueAs<ast::Collection>();
-    check(root && root->trees.size() == 1 && root->trees[0]->nodes.size() == 2,
-          "empty values keep game sequence");
+    CHECK(root && root->trees.size() == 1 && root->trees[0]->nodes.size() == 2);
     if (root && root->trees.size() == 1 && root->trees[0]->nodes.size() == 2) {
       const auto& ps = root->trees[0]->nodes[0]->properties;
-      check(ps.size() == 7, "all empty-valued properties remain present");
+      CHECK(ps.size() == 7);
       if (ps.size() == 7) {
         for (unsigned i = 0; i < 6; ++i)
-          check(ps[i]->values.size() == 1 && ps[i]->values[0].empty(),
-                "empty brackets are one empty value");
-        check(ps[6]->values.size() == 3 && ps[6]->values[0].empty() &&
-                  ps[6]->values[1] == "x" && ps[6]->values[2].empty(),
-              "unknown properties preserve every value");
+          CHECK(ps[i]->values.size() == 1 && ps[i]->values[0].empty());
+        CHECK(ps[6]->values.size() == 3 && ps[6]->values[0].empty() &&
+              ps[6]->values[1] == "x" && ps[6]->values[2].empty());
       }
     }
   }
@@ -71,10 +62,9 @@ inline bool run() {
     const auto* root = r.valueAs<ast::Collection>();
     if (root && !root->trees.empty() && !root->trees[0]->nodes.empty()) {
       const auto& ps = root->trees[0]->nodes[0]->properties;
-      check(ps.size() == 2 && ps[0]->values.size() == 1 &&
-                ps[0]->values[0] == value && ps[1]->id == "N" &&
-                ps[1]->values.size() == 1 && ps[1]->values[0] == "next",
-            "escaped delimiters respect backslash parity");
+      CHECK(ps.size() == 2 && ps[0]->values.size() == 1 &&
+            ps[0]->values[0] == value && ps[1]->id == "N" &&
+            ps[1]->values.size() == 1 && ps[1]->values[0] == "next");
     }
   }
   {
@@ -82,9 +72,8 @@ inline bool run() {
     const auto* root = r.valueAs<ast::Collection>();
     if (root && !root->trees.empty() && !root->trees[0]->nodes.empty()) {
       const auto& ps = root->trees[0]->nodes[0]->properties;
-      check(ps.size() == 3 && ps[0]->id == "FF" && ps[1]->id == "AB" &&
-                ps[1]->values.size() == 2 && ps[2]->id == "C",
-            "legacy long identifiers retain uppercase letters");
+      CHECK(ps.size() == 3 && ps[0]->id == "FF" && ps[1]->id == "AB" &&
+            ps[1]->values.size() == 2 && ps[2]->id == "C");
     }
   }
   {
@@ -92,13 +81,12 @@ inline bool run() {
         "(;GM[1];B[aa](;W[bb];B[])(;W[cc](;B[dd])(;B[ee])))"
         "(;GM[2]SZ[8];B[a1])");
     const auto* root = r.valueAs<ast::Collection>();
-    check(root && root->trees.size() == 2 &&
-              root->trees[0]->nodes.size() == 2 &&
-              root->trees[0]->children.size() == 2 &&
-              root->trees[0]->children[0]->nodes.size() == 2 &&
-              root->trees[0]->children[1]->children.size() == 2 &&
-              root->trees[1]->nodes.size() == 2,
-          "collections and nested variations preserve structure");
+    CHECK(root && root->trees.size() == 2 &&
+          root->trees[0]->nodes.size() == 2 &&
+          root->trees[0]->children.size() == 2 &&
+          root->trees[0]->children[0]->nodes.size() == 2 &&
+          root->trees[0]->children[1]->children.size() == 2 &&
+          root->trees[1]->nodes.size() == 2);
   }
   {
     const std::string bytes = std::string("caf\xe9\0", 5) + "\\\r\ntext\t";
@@ -107,9 +95,8 @@ inline bool run() {
     const auto* root = r.valueAs<ast::Collection>();
     if (root && !root->trees.empty() && !root->trees[0]->nodes.empty()) {
       const auto& ps = root->trees[0]->nodes[0]->properties;
-      check(ps.size() == 2 && ps[1]->values.size() == 1 &&
-                ps[1]->values[0] == bytes,
-            "values preserve encoding, escapes, line endings and NUL");
+      CHECK(ps.size() == 2 && ps[1]->values.size() == 1 &&
+            ps[1]->values[0] == bytes);
     }
   }
   {
@@ -117,10 +104,9 @@ inline bool run() {
     const std::string source = "(;" + id + "[v])";
     const auto r = parse(source);
     const auto* root = r.valueAs<ast::Collection>();
-    check(root && !root->trees.empty() && !root->trees[0]->nodes.empty() &&
-              root->trees[0]->nodes[0]->properties.size() == 1 &&
-              root->trees[0]->nodes[0]->properties[0]->id == id,
-          "identifiers have no arbitrary length limit");
+    CHECK(root && !root->trees.empty() && !root->trees[0]->nodes.empty() &&
+          root->trees[0]->nodes[0]->properties.size() == 1 &&
+          root->trees[0]->nodes[0]->properties[0]->id == id);
   }
   {
     const std::string source = "(;FF[4][3]KO[x]XX XX[v]lower[v])";
@@ -137,9 +123,7 @@ inline bool run() {
       for (const auto* p : n->properties)
         language.language.validator->checkProperty(*p, accept);
     }
-    check(errors == 5,
-          "cardinality, missing values and duplicates validate at runtime");
+    CHECK(errors == 5);
   }
-  return ok;
 }
 }  // namespace code_audit

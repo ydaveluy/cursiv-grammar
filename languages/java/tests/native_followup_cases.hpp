@@ -1,9 +1,10 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -15,12 +16,7 @@ template <class Language>
 bool run(const Language& language) {
   namespace a = java::ast;
   bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "java native: %s\n", message);
-      ok = false;
-    }
-  };
+
   constexpr std::string_view source =
       R"java(@java.lang.annotation.Target({java.lang.annotation.ElementType.TYPE_USE,
     java.lang.annotation.ElementType.PARAMETER, java.lang.annotation.ElementType.CONSTRUCTOR,
@@ -38,15 +34,10 @@ class €Euro {
 }
 )java";
   const auto result =
-      language.language.parser->parse(source, cursiv::kNoCancel);
+      cursiv::test::expectCleanParse(*language.language.parser, source);
   const auto* root = result.template valueAs<a::CompilationUnit>();
-  check(result.accepted && !result.cst().recovered() &&
-            result.diagnostics.empty() && root,
-        "native declarations and annotated parameter forms parse clean");
-  if (result.cst().recovered() || !result.diagnostics.empty())
-    for (const auto& d : result.diagnostics)
-      std::fprintf(stderr, "java kind=%u element=%u bytes=%u..%u\n",
-                   unsigned(d.kind), unsigned(d.element), d.begin, d.end);
+  CHECK(root);
+
   bool euro = false, combining = false, contextual = false, prefix = false;
   bool lambda = false, varargs = false, compact = false, each = false,
        pattern = false;
@@ -78,15 +69,12 @@ class €Euro {
                  p->declarators[0]->parent == p &&
                  cursiv::ast_cast<a::RecordPattern>(p->parent);
   }
-  check(euro && combining && contextual && prefix,
-        "Unicode identifier categories and contextual package/type names "
-        "retained");
-  check(lambda && varargs && compact && each && pattern,
-        "annotation/varargs/dimensions/record pattern fields retained");
+  CHECK(euro && combining && contextual && prefix);
+  CHECK(lambda && varargs && compact && each && pattern);
   if (root && !result.cst().recovered()) {
     std::unordered_set<const cursiv::AstNode*> seen;
     bool owned = true;
-    auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         owned = false;
         return;
@@ -99,8 +87,7 @@ class €Euro {
           });
     };
     walk(walk, *root);
-    check(owned && seen.size() == result.nodes().size(),
-          "complete AST ownership");
+    CHECK(owned && seen.size() == result.nodes().size());
   }
   for (const auto bad :
        {"class 😀 {}", "class \u00a0T {}", "class int {}",
@@ -112,7 +99,7 @@ class €Euro {
         "class T { boolean f(Object o) { return o instanceof String x,y; } "
         "}"}) {
     const auto r = language.language.parser->parse(bad, cursiv::kNoCancel);
-    check(!r.accepted || r.cst().recovered() || !r.diagnostics.empty(), bad);
+    CHECK(!r.accepted || r.cst().recovered() || !r.diagnostics.empty());
   }
   struct Invalid {
     const char* source;
@@ -135,16 +122,14 @@ class €Euro {
             "java.pattern-reference"}}) {
     const auto validation =
         cursiv::test::validationHelper(language.language, c.source);
-    check(validation.document->parseResult.accepted &&
-              !validation.document->parseResult.cst().recovered() &&
-              validation.diagnostics.size() == 1 &&
-              validation.diagnostics[0].code == c.code,
-          c.code);
+    CHECK(validation.document->parseResult.accepted &&
+          !validation.document->parseResult.cst().recovered() &&
+          validation.diagnostics.size() == 1 &&
+          validation.diagnostics[0].code == c.code);
   }
   const auto valid =
       cursiv::test::validationHelper(language.language, std::string(source));
-  check(valid.diagnostics.empty(),
-        "native rich source has no port validation diagnostic");
+  CHECK(valid.diagnostics.empty());
   return ok;
 }
 }  // namespace java_native_followup

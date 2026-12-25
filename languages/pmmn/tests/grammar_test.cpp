@@ -1,14 +1,12 @@
-// The smoke test of the language: the upstream corpus ships no examples/ at
-// all, so every document lives under tests/ instead; parse each and check
-// its tree.
+// The smoke test of the language: parse every document under tests/ and
+// example/ and check its tree.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -19,23 +17,16 @@
 
 namespace {
 
-int fail(const std::string& what) {
-  std::fprintf(stderr, "pmmn: %s\n", what.c_str());
-  return 1;
-}
-
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   // The whole language in one call: the defaults, then `install_core_module`.
   const auto language = cursiv::createLanguage<pmmn::PmmnCoreServices,
                                                pmmn::PmmnSharedCoreServices,
                                                pmmn::install_core_module>();
 
   {
-    const auto r = language.language.parser->parse(
-        "/* head */inc(1);if /* gap */(dec(2000000000)){dec(1);}",
-        cursiv::kNoCancel);
+    const auto r = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "/* head */inc(1);if /* gap */(dec(2000000000)){dec(1);}");
     const auto* p = r.valueAs<pmmn::ast::Program>();
     const auto* inc = p && p->commands.size() == 2
                           ? cursiv::ast_cast<pmmn::ast::Inc>(p->commands[0])
@@ -43,49 +34,47 @@ int main() {
     const auto* cond = p && p->commands.size() == 2
                            ? cursiv::ast_cast<pmmn::ast::If>(p->commands[1])
                            : nullptr;
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() || !inc ||
-        inc->counter != 1 || !cond || !cond->test ||
-        cond->test->counter != 2000000000ULL)
-      return fail("native comments or counter AST lost");
+
+    REQUIRE(inc);
+    CHECK(inc->counter == 1);
+    REQUIRE(cond);
+    REQUIRE(cond->test);
+    CHECK(cond->test->counter == 2000000000ULL);
   }
   for (const auto source :
-       {"inc(2000000000);", "dec(0000000000000000000000000000000000001);"})
-    if (!cursiv::test::validationHelper(language.language, source)
-             .diagnostics.empty())
-      return fail("native boundary counter rejected");
-  for (const auto source : {"inc(2000000001);", "if(dec(2000000001)){inc(0);}"})
-    if (cursiv::test::validationHelper(language.language, source)
-            .diagnostics.empty())
-      return fail("native counter bound needs a diagnostic");
-
-  std::vector<std::filesystem::path> files;
-  for (const auto& entry : std::filesystem::directory_iterator(CURSIV_TEST_DIR))
-    if (entry.is_regular_file() && entry.path().extension() == ".pmmn")
-      files.push_back(entry.path());
-  if (files.empty()) return fail("no example document found");
-
-  int parsed = 0;
-  for (const std::filesystem::path& path : files) {
-    std::ifstream file(path);
-    if (!file) return fail(path.string() + ": not readable");
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
-
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    // `recovered()` is set when the parser had to repair the input to keep
-    // going: a clean document leaves it false.
-    if (result.cst().recovered())
-      return fail(path.string() + ": did not parse clean");
-
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<pmmn::ast::Program>)
-      return fail(path.string() + ": the parse built no Program");
-
-    ++parsed;
+       {"inc(2000000000);", "dec(0000000000000000000000000000000000001);"}) {
+    CHECK(cursiv::test::validationHelper(language.language, source)
+              .diagnostics.empty());
+  }
+  for (const auto source :
+       {"inc(2000000001);", "if(dec(2000000001)){inc(0);}"}) {
+    CHECK(!cursiv::test::validationHelper(language.language, source)
+               .diagnostics.empty());
   }
 
-  std::printf("pmmn: %d example(s) parse\n", parsed);
-  return 0;
+  std::vector<std::filesystem::path> files;
+  for (const char* dir : {CURSIV_TEST_DIR, CURSIV_EXAMPLE_DIR})
+    for (const auto& entry : std::filesystem::directory_iterator(dir))
+      if (entry.is_regular_file() && entry.path().extension() == ".pmmn")
+        files.push_back(entry.path());
+  REQUIRE(!files.empty());
+
+  for (const std::filesystem::path& path : files) {
+    const std::string text = cursiv::test::readFile(path.string());
+    CHECK(!text.empty());
+
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, path.filename().string());
+
+    const auto* const root = result.valueAs<pmmn::ast::Program>();
+    CHECK(root != nullptr);
+  }
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("pmmn_grammar_test");
 }

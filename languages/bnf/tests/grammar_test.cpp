@@ -1,24 +1,18 @@
 // The smoke test of the language: build the container the way a workspace
 // does, read every sample, and check the tree.
 
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <utility>
 
 #include "bnf/CoreServices.hpp"
 #include "bnf/ast.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 
 namespace {
-
-int fail(const char* sample, const char* what) {
-  std::fprintf(stderr, "bnf: %s: %s\n", sample, what);
-  return 1;
-}
 
 struct Sample {
   const char* dir;
@@ -39,29 +33,22 @@ constexpr Sample kSamples[] = {
     {CURSIV_TEST_DIR, "arrow-forms.bnf"},
 };
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<bnf::BnfCoreServices, bnf::BnfSharedCoreServices,
                              bnf::install_core_module>();
 
   for (const Sample& sample : kSamples) {
     const std::string path = std::string(sample.dir) + "/" + sample.name;
-    std::ifstream file(path);
-    if (!file) return fail(sample.name, "the sample document is not readable");
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+
+    const std::string text = cursiv::test::readFile(path);
+    CHECK(!text.empty());
 
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail(sample.name, "does not parse clean");
+        cursiv::test::expectCleanParse(*language.language.parser, text, path);
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<bnf::ast::Grammar>)
-      return fail(sample.name, "the parse built no grammar");
+    const auto* const root = result.valueAs<bnf::ast::Grammar>();
+    CHECK(root != nullptr);
   }
 
   for (const auto& [text, count] :
@@ -69,60 +56,90 @@ int main() {
         std::pair{"x ::= \"a\" |", 2u}, std::pair{"x ::= ||", 3u},
         std::pair{"<x> ::= | <x> |", 3u}}) {
     const auto result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, text, text);
     const auto* grammar = cursiv::ast_cast<bnf::ast::Grammar>(result.value);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !grammar ||
-        grammar->productions.size() != 1 ||
-        grammar->productions[0]->name != "x" ||
-        grammar->productions[0]->alternatives.size() != count ||
-        (count == 3 &&
-         !grammar->productions[0]->alternatives[0]->elements.empty()))
-      return fail(text, "empty alternatives or single-letter header lost");
+
+    REQUIRE(grammar);
+    REQUIRE(grammar->productions.size() == 1);
+    CHECK(grammar->productions[0]->name == "x");
+    REQUIRE(grammar->productions[0]->alternatives.size() == count);
+    CHECK(count != 3 ||
+          grammar->productions[0]->alternatives[0]->elements.empty());
   }
   for (const char* text :
        {"<head> ::= one <mid> ::= two", "head ::= one mid ::= two"}) {
     const auto result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, text, text);
     const auto* grammar = cursiv::ast_cast<bnf::ast::Grammar>(result.value);
-    if (!result.accepted || !result.diagnostics.empty() || !grammar ||
-        grammar->productions.size() != 1 ||
-        grammar->productions[0]->alternatives.size() != 1)
-      return fail(text, "an inline assignment started another production");
-    const auto& elements = grammar->productions[0]->alternatives[0]->elements;
-    if (elements.size() != 4 || !elements[1]->nonterminal ||
-        elements[1]->text != "mid" || elements[2]->nonterminal ||
-        elements[2]->text != "::=")
-      return fail(text, "inline nonterminal or assignment spelling was lost");
-  }
-  {
-    const auto result = language.language.parser->parse(
-        "<less|greater> --> < | >\nnext-->ok", cursiv::kNoCancel);
-    const auto* grammar = cursiv::ast_cast<bnf::ast::Grammar>(result.value);
-    if (!result.accepted || !result.diagnostics.empty() || !grammar ||
-        grammar->productions.size() != 2 ||
-        grammar->productions[0]->name != "less|greater" ||
-        grammar->productions[0]->alternatives.size() != 2 ||
-        grammar->productions[1]->name != "next")
-      return fail("arrows",
-                  "header name, adjacent arrow or literal alternatives lost");
-  }
-  {
-    const auto result = language.language.parser->parse(
-        "x ::=\nother ::= \"\"\nnext ::= <x> | \"a\"", cursiv::kNoCancel);
-    const auto* grammar = cursiv::ast_cast<bnf::ast::Grammar>(result.value);
-    if (!result.accepted || result.cst().recovered() || !grammar ||
-        grammar->productions.size() != 3 ||
-        !grammar->productions[0]->alternatives[0]->elements.empty() ||
-        grammar->productions[1]->alternatives[0]->elements.size() != 1 ||
-        !grammar->productions[1]->alternatives[0]->elements[0]->text.empty() ||
-        grammar->productions[1]->alternatives[0]->elements[0]->nonterminal ||
-        grammar->productions[2]->alternatives[0]->elements.size() != 1 ||
-        !grammar->productions[2]->alternatives[0]->elements[0]->nonterminal)
-      return fail("epsilon",
-                  "production boundaries or quoted empty string lost");
-  }
 
-  std::puts("bnf: every sample parses");
-  return 0;
+    REQUIRE(grammar);
+    REQUIRE(grammar->productions.size() == 1);
+    REQUIRE(grammar->productions[0]->alternatives.size() == 1);
+    const auto& elements = grammar->productions[0]->alternatives[0]->elements;
+    REQUIRE(elements.size() == 4);
+    REQUIRE(elements[1]->nonterminal);
+    CHECK(elements[1]->text == "mid");
+    REQUIRE(!elements[2]->nonterminal);
+    CHECK(elements[2]->text == "::=");
+  }
+  {
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, "<less|greater> --> < | >\nnext-->ok");
+    const auto* grammar = cursiv::ast_cast<bnf::ast::Grammar>(result.value);
+
+    REQUIRE(grammar);
+    REQUIRE(grammar->productions.size() == 2);
+    CHECK(grammar->productions[0]->name == "less|greater");
+    REQUIRE(grammar->productions[0]->alternatives.size() == 2);
+    CHECK(grammar->productions[1]->name == "next");
+  }
+  {
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "x ::=\nother ::= \"\"\nnext ::= <x> | \"a\"");
+    const auto* grammar = cursiv::ast_cast<bnf::ast::Grammar>(result.value);
+
+    REQUIRE(grammar);
+    REQUIRE(grammar->productions.size() == 3);
+    CHECK(grammar->productions[0]->alternatives[0]->elements.empty());
+    REQUIRE(grammar->productions[1]->alternatives[0]->elements.size() == 1);
+    CHECK(grammar->productions[1]->alternatives[0]->elements[0]->text.empty());
+    REQUIRE(
+        !grammar->productions[1]->alternatives[0]->elements[0]->nonterminal);
+    REQUIRE(grammar->productions[2]->alternatives[0]->elements.size() == 1);
+    CHECK(grammar->productions[2]->alternatives[0]->elements[0]->nonterminal);
+  }
+  {
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "<a> ::= <b|c>\n  <d> e |\n<f|g> ::= <h>\n| \"i\"\n<|j> ::=\nkk ::= l");
+    const auto* grammar = cursiv::ast_cast<bnf::ast::Grammar>(result.value);
+
+    REQUIRE(grammar);
+    std::string read;
+    for (const auto* production : grammar->productions) {
+      read.append(production->name).append(" =");
+      for (const auto* alternative : production->alternatives) {
+        for (const auto* element : alternative->elements)
+          read.append(element->nonterminal ? " @" : " ").append(element->text);
+        read += " /";
+      }
+      read += '\n';
+    }
+    CHECK(read ==
+          "a = < b / c > @d e / /\n"
+          "f|g = @h / i /\n"
+          "|j = /\n"
+          "kk = l /\n");
+    // An empty alternative ends its production before the new line.
+    CHECK(result.cst()[grammar->productions[2]->cstNodeId].end == 52);
+  }
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("bnf_grammar_test");
 }

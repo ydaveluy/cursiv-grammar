@@ -35,11 +35,12 @@ ProtobufImports::ProtobufImports(const cursiv::CoreServices& services)
     : DefaultCoreService(services) {
   if (!shared.documentBuilder)
     throw std::logic_error("Protobuf imports require a document builder");
-  shared.documentBuilder->addDocumentUpdateListener(*this);
-}
-
-ProtobufImports::~ProtobufImports() noexcept {
-  shared.documentBuilder->removeDocumentUpdateListener(*this);
+  _subscriptions = {
+      shared.documentBuilder->onUpdate(
+          [this](auto changed, auto deleted) { onUpdate(changed, deleted); }),
+      shared.documentBuilder->onReset(
+          [this](const cursiv::Document& document,
+                 cursiv::DocumentState state) { onReset(document, state); })};
 }
 
 void ProtobufImports::onReset(const cursiv::Document& document,

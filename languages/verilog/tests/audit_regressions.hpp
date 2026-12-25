@@ -1,7 +1,8 @@
 #pragma once
-#include <cstdio>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "verilog/ast.hpp"
 #include "verilog/generated/Verilog/Module.hpp"
@@ -10,22 +11,16 @@ template <class T>
 T* as(cursiv::AstNode* p) {
   return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T*>(p) : nullptr;
 }
-inline bool run() {
+inline void run() {
   auto parser = verilog::generated::Verilog::createParser();
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "audit regression: %s\n", message);
-      ok = false;
-    }
-  };
+
   namespace ast = verilog::ast;
-  auto r = parser->parse(
+  auto r = cursiv::test::expectCleanParse(
+      *parser,
       "module m; (* note = \"*)\" *) wire (strong1,pull0) #5 x; assign "
       "(strong1,pull0) #2 x = 1; (* full_case, parallel_case *) initial #3 x = "
-      "#4 1; endmodule",
-      cursiv::kNoCancel);
-  check(r.accepted && !r.cst().recovered(), "timing and strength syntax");
+      "#4 1; endmodule");
+
   auto* d = as<ast::SourceText>(r.value);
   auto* m = d && !d->descriptions.empty()
                 ? as<ast::ModuleDecl>(d->descriptions[0])
@@ -37,10 +32,8 @@ inline bool run() {
                                         : nullptr;
   auto* timed = init ? as<ast::TimingStmt>(init->body) : nullptr;
   auto* assign = timed ? as<ast::AssignStmt>(timed->body) : nullptr;
-  check(net && net->delay == "#5" && !net->strength.empty() && cont &&
-            cont->delay == "#2" && timed && timed->control == "#3" && assign &&
-            assign->control == "#4",
-        "all timing positions retained");
-  return ok;
+  CHECK(net && net->delay == "#5" && !net->strength.empty() && cont &&
+        cont->delay == "#2" && timed && timed->control == "#3" && assign &&
+        assign->control == "#4");
 }
 }  // namespace audit_regressions

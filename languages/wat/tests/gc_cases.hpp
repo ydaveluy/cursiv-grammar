@@ -1,7 +1,7 @@
 #pragma once
-#include <cstdio>
 #include <string>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/Document.hpp"
@@ -203,15 +203,9 @@ inline constexpr Case cases[] = {
      true},
 };
 template <class Language>
-bool run(const Language& language) {
+void run(const Language& language) {
   namespace ast = wat::ast;
-  bool ok = true;
-  auto check = [&](bool v, const char* what) {
-    if (!v) {
-      std::fprintf(stderr, "wat GC: %s\n", what);
-      ok = false;
-    }
-  };
+
   const auto& services = language.language;
   for (const auto& c : cases) {
     cursiv::Document document(cursiv::TextDocument::create(
@@ -219,13 +213,11 @@ bool run(const Language& language) {
     document.language = &services;
     document.parseResult = services.parser->parse(c.source, cursiv::kNoCancel);
     const auto& parsed = document.parseResult;
-    check(parsed.accepted && !parsed.cst().recovered() &&
-              parsed.diagnostics.empty(),
-          c.name.data());
-    std::vector<cursiv::Diagnostic> errors;
-    services.documentValidator->validateDocument(document, errors,
-                                                 cursiv::kNoCancel);
-    if (c.validated) check(errors.empty(), c.name.data());
+    CHECK(parsed.accepted && !parsed.cst().recovered() &&
+          parsed.diagnostics.empty());
+    const auto errors = services.documentValidator->validateDocument(
+        document, cursiv::kNoCancel);
+    if (c.validated) CHECK(errors.empty());
     const auto* script = parsed.template valueAs<ast::Script>();
     if (!script || script->cmds.empty()) continue;
     const auto* ptr = std::get_if<ast::Module*>(&script->cmds[0]);
@@ -239,48 +231,43 @@ bool run(const Language& language) {
     };
     if (c.name == "gc-packed") {
       const auto* t = type(0);
-      check(t && t->fields.size() == 5, "packed field count");
-      if (t && t->fields.size() == 5)
-        check(t->fields[0]->valueType == "i8" &&
-                  t->fields[1]->valueType == "i16" && t->fields[2]->mutable_ &&
-                  t->fields[3]->mutable_ && t->fields[4]->valueType == "i32",
-              "packed field roles");
+      CHECK(t && t->fields.size() == 5);
+      if (t && t->fields.size() == 5) {
+        CHECK(t->fields[0]->valueType == "i8" &&
+              t->fields[1]->valueType == "i16" && t->fields[2]->mutable_ &&
+              t->fields[3]->mutable_ && t->fields[4]->valueType == "i32");
+      }
     }
     if (c.name == "gc-rec") {
       const auto* p = std::get_if<ast::RecGroup*>(&module->fields[0]);
       const auto* group = p ? *p : nullptr;
-      check(group && group->types.size() == 2 && group->parent == module,
-            "recursive group");
-      if (group && group->types.size() == 2)
-        check(group->types[0]->name == "$s" && group->types[1]->name == "$a" &&
-                  group->types[0]->parent == group &&
-                  group->types[0]->fields[0]->valueType == "(refnull$a)",
-              "recursive type fields and parent");
+      CHECK(group && group->types.size() == 2 && group->parent == module);
+      if (group && group->types.size() == 2) {
+        CHECK(group->types[0]->name == "$s" && group->types[1]->name == "$a" &&
+              group->types[0]->parent == group &&
+              group->types[0]->fields[0]->valueType == "(refnull$a)");
+      }
     }
     if (c.name == "gc-sub") {
       const auto* a = type(0);
       const auto* b = type(1);
-      check(a && b && a->final_ == false && b->final_ == true &&
-                b->supertypes.size() == 1 && b->supertypes[0] == "$s",
-            "subtype final and supertype");
+      CHECK(a && b && a->final_ == false && b->final_ == true &&
+            b->supertypes.size() == 1 && b->supertypes[0] == "$s");
     }
     if (c.name == "gc-folded-0") {
       const auto* p = std::get_if<ast::Func*>(&module->fields[7]);
       const auto* f = p ? *p : nullptr;
       const auto* cast = f && !f->body.empty() ? f->body[0] : nullptr;
-      check(cast && cast->op == "ref.cast" && cast->folded &&
-                cast->args.size() == 2,
-            "folded cast shape");
+      CHECK(cast && cast->op == "ref.cast" && cast->folded &&
+            cast->args.size() == 2);
       if (cast && cast->args.size() == 2) {
         const auto* ref = std::get_if<std::string>(&cast->args[0]);
         const auto* operand = std::get_if<ast::Instr*>(&cast->args[1]);
-        check(ref && *ref == "(refnull$s)" && operand &&
-                  (*operand)->op == "ref.null" && (*operand)->parent == cast,
-              "cast immediate versus operand");
+        CHECK(ref && *ref == "(refnull$s)" && operand &&
+              (*operand)->op == "ref.null" && (*operand)->parent == cast);
         const auto& span = parsed.cst()[cast->cstNodeId];
-        check(c.source.substr(span.begin, span.end - span.begin) ==
-                  "(ref.cast (ref null $s) (ref.null any))",
-              "folded cast source range");
+        CHECK(c.source.substr(span.begin, span.end - span.begin) ==
+              "(ref.cast (ref null $s) (ref.null any))");
       }
     }
   }
@@ -298,19 +285,16 @@ bool run(const Language& language) {
         "memory:invalid-gc", "wat", 0, std::string(c.source)));
     document.language = &services;
     document.parseResult = services.parser->parse(c.source, cursiv::kNoCancel);
-    check(document.parseResult.accepted &&
-              !document.parseResult.cst().recovered() &&
-              document.parseResult.diagnostics.empty(),
-          "invalid form remains parseable");
-    std::vector<cursiv::Diagnostic> errors;
-    services.documentValidator->validateDocument(document, errors,
-                                                 cursiv::kNoCancel);
+    CHECK(document.parseResult.accepted &&
+          !document.parseResult.cst().recovered() &&
+          document.parseResult.diagnostics.empty());
+    const auto errors = services.documentValidator->validateDocument(
+        document, cursiv::kNoCancel);
     bool found = false;
     for (const auto& e : errors)
       if (e.code && e.code->isString() && e.code->string() == c.code)
         found = true;
-    check(found, "runtime GC diagnostic");
+    CHECK(found);
   }
-  return ok;
 }
 }  // namespace wat_gc_audit

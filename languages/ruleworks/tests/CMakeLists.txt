@@ -1,8 +1,3 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 # The grammar itself: every corpus example and the coverage document parse,
 # and the tree holds what they declare. CURSIV_EXAMPLE_DIR is the upstream
 # corpus; CURSIV_TEST_DIR is this directory, for documents of our own.

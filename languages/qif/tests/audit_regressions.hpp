@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/Document.hpp"
@@ -19,9 +20,8 @@ inline void qif_regressions(const qif::QifCoreServices& services) {
       "N00001-REF\r\nM\r\nSFood:Lunch\r\nEcomplete memo\r\n$-12.50\r\n"
       "S[Cash]\r\n%50\r\n$-12.50\r\n^\r\n"
       "!Type:Cat\nNExpenses\nE\nT\n^";
-  const auto result = services.parser->parse(source, cursiv::kNoCancel);
-  CHECK(result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty());
+  const auto result = cursiv::test::expectCleanParse(*services.parser, source);
+
   const auto* root = cursiv::ast_cast<ast::Document>(result.value);
   CHECK(root && root->entries.size() == 6);
   if (root && root->entries.size() == 6) {
@@ -76,9 +76,8 @@ inline void qif_regressions(const qif::QifCoreServices& services) {
         cursiv::TextDocument::create("memory:qif", "qif", 0, text));
     document.language = &services;
     document.parseResult = services.parser->parse(text, cursiv::kNoCancel);
-    std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(document, diagnostics,
-                                                 cursiv::kNoCancel);
+    const auto diagnostics = services.documentValidator->validateDocument(
+        document, cursiv::kNoCancel);
     CHECK(document.parseResult.accepted &&
           !document.parseResult.cst().recovered() &&
           document.parseResult.diagnostics.empty());

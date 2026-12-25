@@ -1,9 +1,10 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
@@ -16,21 +17,13 @@ const T* as(const cursiv::AstNode* n) {
   return n && n->type == &cursiv::kAstTypeTag<T> ? static_cast<const T*>(n)
                                                  : nullptr;
 }
-inline bool modern_cases() {
+inline void modern_cases() {
   namespace ast = wren::ast;
   auto language = cursiv::createLanguage<wren::WrenCoreServices,
                                          wren::WrenSharedCoreServices,
                                          wren::install_core_module>();
   const auto& parser = *language.language.parser;
-  bool ok = true;
-  unsigned checks = 0;
-  auto check = [&](bool b, const char* message) {
-    ++checks;
-    if (!b) {
-      std::fprintf(stderr, "wren audit: %s\n", message);
-      ok = false;
-    }
-  };
+
   constexpr std::string_view valid[] = {
       R"WREN()WREN",
       R"WREN(// hi
@@ -133,10 +126,8 @@ class T is Factory.make { Object } {}
 )WREN",
   };
   for (auto source : valid) {
-    auto r = parser.parse(source, cursiv::kNoCancel);
-    check(r.accepted && !r.cst().recovered() && r.diagnostics.empty() &&
-              as<ast::Script>(r.value),
-          "native-confirmed syntax");
+    auto r = cursiv::test::expectCleanParse(parser, source, source);
+    CHECK(as<ast::Script>(r.value));
   }
   auto value = [](const cursiv::ParseResult& r,
                   std::size_t i = 0) -> const ast::Expr* {
@@ -152,44 +143,39 @@ class T is Factory.make { Object } {}
                                      : nullptr;
   };
   {
-    auto r = parser.parse(
-        "var a = 1 + /* comment */\n 2\nvar b = 1 is // comment\n Num\n",
-        cursiv::kNoCancel);
+    auto r = cursiv::test::expectCleanParse(
+        parser,
+        "var a = 1 + /* comment */\n 2\nvar b = 1 is // comment\n Num\n");
     auto add = as<ast::BinaryExpr>(value(r));
     auto type = as<ast::BinaryExpr>(value(r, 1));
-    check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
-          "operator newline syntax");
-    check(add && add->op == "+" && type && type->op == "is",
-          "operator values exclude following trivia");
+
+    CHECK(add && add->op == "+" && type && type->op == "is");
   }
   {
     auto r = parser.parse("", cursiv::kNoCancel);
     auto root = as<ast::Script>(r.value);
-    check(root && root->statements.empty(), "empty script root");
+    CHECK(root && root->statements.empty());
   }
   {
     auto r = parser.parse("var x = 0012\n", cursiv::kNoCancel);
     auto root = as<ast::Script>(r.value);
     auto n = as<ast::NumExpr>(value(r));
-    check(root && root->statements.size() == 1 && n && n->text == "0012",
-          "leading zero number stays whole");
+    CHECK(root && root->statements.size() == 1 && n && n->text == "0012");
   }
   {
     auto r = parser.parse("var a = 1\n-2\n", cursiv::kNoCancel);
     auto root = as<ast::Script>(r.value);
     auto n = as<ast::NumExpr>(value(r));
     auto u = as<ast::UnaryExpr>(value(r, 1));
-    check(root && root->statements.size() == 2 && n && n->text == "1" && u &&
-              u->op == "-",
-          "newline ends an initializer");
-    check(u && u->operand && u->operand->parent == u, "unary parent");
+    CHECK(root && root->statements.size() == 2 && n && n->text == "1" && u &&
+          u->op == "-");
+    CHECK(u && u->operand && u->operand->parent == u);
   }
   {
     auto r = parser.parse("var f = Fn.new { 1 }\nf\n(2)\n", cursiv::kNoCancel);
     auto root = as<ast::Script>(r.value);
-    check(root && root->statements.size() == 3 &&
-              as<ast::NameExpr>(value(r, 1)) && as<ast::ParenExpr>(value(r, 2)),
-          "newline prevents a call suffix");
+    CHECK(root && root->statements.size() == 3 &&
+          as<ast::NameExpr>(value(r, 1)) && as<ast::ParenExpr>(value(r, 2)));
   }
   {
     auto r = parser.parse("class C {\n m() {\n return\n 42\n }\n}\n",
@@ -203,11 +189,9 @@ class T is Factory.make { Object } {}
     auto ret = m && m->body && m->body->statements.size() == 2
                    ? as<ast::ReturnStat>(m->body->statements[0])
                    : nullptr;
-    check(ret && !ret->value && !m->body->expressionBody,
-          "bare return keeps the next statement");
-    check(
-        ret && ret->parent == m->body && m->body->parent == m && m->parent == c,
-        "method statement parents");
+    CHECK(ret && !ret->value && !m->body->expressionBody);
+    CHECK(ret && ret->parent == m->body && m->body->parent == m &&
+          m->parent == c);
   }
   {
     auto r = parser.parse("var a = 0\nvar xs = [a = 2]\n", cursiv::kNoCancel);
@@ -215,12 +199,10 @@ class T is Factory.make { Object } {}
     auto a = list && list->items.size() == 1
                  ? as<ast::AssignStat>(list->items[0])
                  : nullptr;
-    check(a && !a->isVar && a->op == "=" && as<ast::NameExpr>(a->target) &&
-              as<ast::NumExpr>(a->value),
-          "assignment is an expression");
-    check(a && a->parent == list && a->target->parent == a &&
-              a->value->parent == a,
-          "assignment parents");
+    CHECK(a && !a->isVar && a->op == "=" && as<ast::NameExpr>(a->target) &&
+          as<ast::NumExpr>(a->value));
+    CHECK(a && a->parent == list && a->target->parent == a &&
+          a->value->parent == a);
   }
   {
     auto r = parser.parse(R"WREN(var s = "a %(1 + 2) b"
@@ -237,14 +219,11 @@ class T is Factory.make { Object } {}
         s && s->parts.size() == 3 ? as<ast::StringText>(s->parts[2]) : nullptr;
     auto left = b ? as<ast::NumExpr>(b->left) : nullptr;
     auto right = b ? as<ast::NumExpr>(b->right) : nullptr;
-    check(s && !s->raw && first && first->value == "a " && last &&
-              last->value == " b",
-          "interpolation text values");
-    check(b && b->op == "+" && left && left->text == "1" && right &&
-              right->text == "2",
-          "interpolation expression values");
-    check(b && b->parent == i && i->parent == s && s->parts[0]->parent == s,
-          "interpolation parents");
+    CHECK(s && !s->raw && first && first->value == "a " && last &&
+          last->value == " b");
+    CHECK(b && b->op == "+" && left && left->text == "1" && right &&
+          right->text == "2");
+    CHECK(b && b->parent == i && i->parent == s && s->parts[0]->parent == s);
   }
   {
     auto r = parser.parse(R"WREN(var s = "%(1 /* ) */ + 2)"
@@ -254,8 +233,7 @@ class T is Factory.make { Object } {}
     auto i = s && s->parts.size() == 1
                  ? as<ast::StringInterpolation>(s->parts[0])
                  : nullptr;
-    check(i && as<ast::BinaryExpr>(i->expression),
-          "comments inside interpolation use expression trivia");
+    CHECK(i && as<ast::BinaryExpr>(i->expression));
   }
   {
     auto r = parser.parse(R"WREN(var s = """  
@@ -265,15 +243,14 @@ class T is Factory.make { Object } {}
                           cursiv::kNoCancel);
     auto s = as<ast::StringExpr>(value(r));
     auto t = text(s);
-    check(s && s->raw && t && t->value == "  hi" && t->parent == s,
-          "raw string trimming and parent");
+    CHECK(s && s->raw && t && t->value == "  hi" && t->parent == s);
   }
   {
     auto r = parser.parse(R"WREN(var s = "\% \a \e \v \x41 \u03bb \U0001f600"
 )WREN",
                           cursiv::kNoCancel);
     auto t = text(as<ast::StringExpr>(value(r)));
-    check(t && t->value == "% \a \33 \v A λ 😀", "native string escape values");
+    CHECK(t && t->value == "% \a \33 \v A λ 😀");
   }
   {
     auto r = parser.parse("class Base {}\nclass T is [Base][0] {}\n",
@@ -283,10 +260,9 @@ class T is Factory.make { Object } {}
                  ? as<ast::ClassDef>(root->statements[1])
                  : nullptr;
     auto i = c ? as<ast::IndexExpr>(c->superclass) : nullptr;
-    check(c && c->name == "T" && i && as<ast::ListExpr>(i->object) &&
-              i->indices.size() == 1,
-          "superclass expression");
-    check(i && i->parent == c && i->object->parent == i, "superclass parents");
+    CHECK(c && c->name == "T" && i && as<ast::ListExpr>(i->object) &&
+          i->indices.size() == 1);
+    CHECK(i && i->parent == c && i->object->parent == i);
   }
   {
     auto r = parser.parse("var f = Fn.new {\n class X {}\n return X\n}\n",
@@ -296,8 +272,7 @@ class T is Factory.make { Object } {}
     auto c = b && b->statements.size() == 2
                  ? as<ast::ClassDef>(b->statements[0])
                  : nullptr;
-    check(c && c->name == "X" && c->parent == b && b->parent == call,
-          "local class definition and parents");
+    CHECK(c && c->name == "X" && c->parent == b && b->parent == call);
   }
   {
     auto r = parser.parse(R"WREN(var s = """inline text"""
@@ -305,8 +280,7 @@ class T is Factory.make { Object } {}
                           cursiv::kNoCancel);
     auto v = as<ast::StringExpr>(value(r));
     auto t = text(v);
-    check(v && v->raw && t && t->value == "inline text",
-          "inline raw string value");
+    CHECK(v && v->raw && t && t->value == "inline text");
   }
   {
     auto r = parser.parse(R"WREN(var s = "first
@@ -314,8 +288,7 @@ second"
 )WREN",
                           cursiv::kNoCancel);
     auto t = text(as<ast::StringExpr>(value(r)));
-    check(t && t->value == "first\nsecond",
-          "literal newline in a regular string");
+    CHECK(t && t->value == "first\nsecond");
   }
   {
     auto r = parser.parse(R"WREN(var s = "%( {"a": 1}["a"] )"
@@ -333,12 +306,10 @@ second"
     auto subscript = index && index->indices.size() == 1
                          ? text(as<ast::StringExpr>(index->indices[0]))
                          : nullptr;
-    check(key && key->value == "a" && number && number->text == "1" &&
-              subscript && subscript->value == "a",
-          "map and nested string interpolation values");
-    check(entry && entry->parent == map && entry->key->parent == entry &&
-              map->parent == index && index->parent == i,
-          "interpolation map parents");
+    CHECK(key && key->value == "a" && number && number->text == "1" &&
+          subscript && subscript->value == "a");
+    CHECK(entry && entry->parent == map && entry->key->parent == entry &&
+          map->parent == index && index->parent == i);
   }
   {
     auto r = parser.parse("class F {\n foreign construct new()\n}\n",
@@ -350,9 +321,8 @@ second"
     auto ctor = c && c->members.size() == 1
                     ? as<ast::ConstructorDef>(c->members[0])
                     : nullptr;
-    check(ctor && ctor->isForeign && ctor->name == "new" && !ctor->body &&
-              ctor->params.empty() && ctor->parent == c,
-          "foreign constructor signature");
+    CHECK(ctor && ctor->isForeign && ctor->name == "new" && !ctor->body &&
+          ctor->params.empty() && ctor->parent == c);
   }
   {
     auto r = parser.parse("class C {\n f(\n a,\n b) { a + b }\n}\n",
@@ -363,9 +333,8 @@ second"
                  : nullptr;
     auto m = c && c->members.size() == 1 ? as<ast::MethodDef>(c->members[0])
                                          : nullptr;
-    check(m && m->name == "f" && m->params.size() == 2 && m->params[0] == "a" &&
-              m->params[1] == "b" && m->body && m->body->expressionBody,
-          "multiline method parameter values");
+    CHECK(m && m->name == "f" && m->params.size() == 2 && m->params[0] == "a" &&
+          m->params[1] == "b" && m->body && m->body->expressionBody);
   }
   auto validate = [&](std::string source, std::string_view code,
                       unsigned expected) {
@@ -373,16 +342,15 @@ second"
         "file:///audit.wren", "wren", 0, std::move(source)));
     d.language = &language.language;
     d.parseResult = parser.parse(d.textDocument().getText(), cursiv::kNoCancel);
-    check(d.parseResult.accepted && !d.parseRecovered(),
-          "semantic error parses without repair");
+    CHECK(d.parseResult.accepted && !d.parseRecovered());
     if (d.parseResult.value) d.parseResult.value->parent = &d;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(d, diagnostics,
-                                                          cursiv::kNoCancel);
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            d, cursiv::kNoCancel);
     unsigned count = 0;
     for (const auto& v : diagnostics)
       if (v.code && v.code->isString() && v.code->string() == code) ++count;
-    check(count == expected, "runtime diagnostic code and count");
+    CHECK(count == expected);
   };
   validate("class A {\n foreign m()\n}\n", "wren.body", 0);
   validate("class A {\n m()\n}\n", "wren.body", 1);
@@ -390,8 +358,5 @@ second"
   validate("class A {\n static construct new() {}\n}\n", "wren.constructor", 1);
   validate("class A {\n m(x, x) { x }\n}\n", "wren.parameters", 1);
   validate("1 = 2\n", "wren.assignment", 1);
-  std::printf("wren audit: %zu native forms, %u checks\n", std::size(valid),
-              checks);
-  return ok;
 }
 }  // namespace wren_audit

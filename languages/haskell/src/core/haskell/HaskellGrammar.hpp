@@ -38,13 +38,20 @@ struct Haskell : cursiv::GrammarSpec {
                  lit<"-}">> {};
   // Only the outer opener excludes pragmas; an inner `{-#` still nests.
   static constexpr auto block_comment = !lit<"{-#"> + ref<NestedComment>;
+  // A line that starts with `#!`, as a script does, is a comment.
+  struct HASHBANG : terminal<lit<"#!"> + many(cr<R"(^\r\n\f)">)> {};
   // A line with nothing but whitespace and comments does not end a logical
   // line: folded into NEWLINE, as python's port does. The indentation is read
   // where NEWLINE ends, so a comment line at any column decides nothing.
   static constexpr auto blank_line =
-      many(horizontalWhite) + many(block_comment + many(horizontalWhite)) +
-      option(comment_body) + newline;
+      (ref<HASHBANG> |
+       (many(horizontalWhite) + many(block_comment + many(horizontalWhite)) +
+        option(comment_body))) +
+      newline;
   struct NEWLINE : terminal<newline + many(blank_line)> {};
+  // A line break after the `=` or `->` of a right-hand side.
+  struct BodyGap
+      : terminal<newline + many(blank_line) + some(horizontalWhite)> {};
   struct SL_COMMENT : terminal<comment_body> {};
   struct ML_COMMENT : terminal<block_comment> {};
 
@@ -62,9 +69,9 @@ struct Haskell : cursiv::GrammarSpec {
 
   static constexpr auto conidBody = largeChar + many(idTail) + many(lit<"#">);
 
-  // A lone `_` is the wildcard, never a variable.
-  struct VARID_TOK
-      : terminal<!kw<"_"> + smallChar + many(idTail) + many(lit<"#">)> {};
+  // A lone `_` is the wildcard, never a variable. `where` ends an item.
+  struct VARID_TOK : terminal<!(kw<"_"> | kw<"where">)+smallChar +
+                              many(idTail) + many(lit<"#">)> {};
   struct CONID_TOK : terminal<conidBody> {};
   // A qualifying "A.B." prefix, one contiguous run: no
   // whitespace or comment may sit inside a qualified name.
@@ -73,6 +80,11 @@ struct Haskell : cursiv::GrammarSpec {
   // qualifying prefix.
   struct MODID_TOK : terminal<conidBody + many(lit<"."> + conidBody)> {};
 
+  static constexpr auto closingNameChar =
+      smallChar | largeChar | uc::Nd | uc::Nl | uc::No | uc::Lm | lit<"'">;
+  static constexpr auto openingToken = closingNameChar | cr<R"("([)"> |
+                                       (lit<"{"> + !lit<"-">) | lit<"⟦"> |
+                                       lit<"⦇">;
   static constexpr auto NoMoreSym = !symbolChar;
   // A `:` opens a consym, never a varsym (Haskell 2010, 2.4).
   struct VARSYM_TOK : terminal<!lit<":"> + some(symbolChar)> {};
@@ -82,7 +94,12 @@ struct Haskell : cursiv::GrammarSpec {
       lit<"->", NoMoreSym> | lit<"<-", NoMoreSym> | lit<"=>", NoMoreSym> |
       lit<"..", NoMoreSym> | lit<"=", NoMoreSym> | lit<"\\", NoMoreSym> |
       lit<"@", NoMoreSym> | lit<"~", NoMoreSym> | lit<"|", NoMoreSym>;
-  struct GeneralVarSym : rule<!ReservedOpExact + ref<VARSYM_TOK>> {};
+  // `-`, `!x` and `$x` also start an operand: `!` and `$` do after a gap, and
+  // are operators right behind one.
+  struct GeneralVarSym
+      : rule<(!ReservedOpExact + ref<VARSYM_TOK>) | lit<"-"> |
+             (gap::none + (lit<"!", openingToken> | lit<"$", openingToken>))> {
+  };
   struct GeneralConSym : rule<!lit<"::", NoMoreSym> + ref<CONSYM_TOK>> {};
 
   static constexpr auto DCOLON = lit<"::", NoMoreSym>;
@@ -171,10 +188,10 @@ struct Haskell : cursiv::GrammarSpec {
       lit<"ESC"> | lit<"FS"> | lit<"GS"> | lit<"RS"> | lit<"US"> | lit<"SP"> |
       lit<"DEL">;
   static constexpr auto charEscape = lit<"\\"> + charEscapeBody;
-  // Literal whitespace is restricted to an ordinary space. A string gap
+  // Literal whitespace is a space or a Unicode space separator. A string gap
   // consumes both backslashes and one or more white characters as one token.
   static constexpr auto literalChar =
-      (!horizontalWhite + cr<R"(^\x00-\x1f\x7f-\x9f\\)">) | lit<" ">;
+      !(uc::Zl | uc::Zp) + cr<R"(^\x00-\x1f\x7f-\x9f\\)">;
   struct CHAR_TOK
       : terminal<lit<"'"> + (charEscape | (!lit<"'"> + literalChar)) +
                  lit<"'">> {};
@@ -204,6 +221,7 @@ struct Haskell : cursiv::GrammarSpec {
   struct Fexp;
   struct Exp10;
   struct InfixExp;
+  struct OpenInfixExp;
   struct Exp;
   struct Pat;
   struct Apat;
@@ -212,8 +230,12 @@ struct Haskell : cursiv::GrammarSpec {
   struct AType;
   struct CType;
   struct Decl_;
+  struct ViewPat;
+  struct ExpPragma;
+  struct LineDecl_;
   struct DoStmt_;
   struct CaseAlt_;
+  struct LineAlt;
   struct TypeEqn;
 
   template <auto Member, auto Item>
@@ -224,31 +246,74 @@ struct Haskell : cursiv::GrammarSpec {
   template <auto Member, auto Item>
   static constexpr auto inlineItems =
       append<Member>(Item) + many(lit<";"> + append<Member>(Item));
+  // Between two items: a `;` or a line end, or none after a layout block,
+  // which closed on its own line end -- no byte but a comment between.
+  static constexpr auto ItemSep =
+      (some(lit<";">) + many(ref<NEWLINE>)) | some(ref<NEWLINE>) | gap::none |
+      gap::is(lit<"{-"> + many(any) + lit<"-}"> + many(cr<R"( \t)">));
+  // Holds where an item with no layout block at its end is complete.
+  static constexpr auto ItemEnd =
+      &(lit<";"> | lit<"}"> | ref<NEWLINE> | dedent | eof);
   template <auto Member, auto Item>
   static constexpr auto layoutItems =
-      some(append<Member>(Item) + many(lit<";">) + many(ref<NEWLINE>));
+      append<Member>(Item) + many(ItemSep + append<Member>(Item)) +
+      many(lit<";">) + many(ref<NEWLINE>);
   struct IndentPadding : terminal<some(cr<R"( \t)">)> {};
   template <auto Body>
   static constexpr auto indented =
       some(ref<NEWLINE>) + indent + Body + dedent + option(ref<IndentPadding>);
-  template <auto Member, auto Item>
+  // `LineItem` reads the items on the line of the block's keyword.
+  template <auto Member, auto Item, auto LineItem = Item>
   static constexpr auto genericBlock =
       bracedItems<Member, Item> | indented<layoutItems<Member, Item>> |
-      inlineItems<Member, Item>;
+      inlineItems<Member, LineItem>;
   template <auto BodyPtr>
   static constexpr auto declBlock = genericBlock<BodyPtr, ref<Decl_>>;
-  template <auto BodyPtr>
+  template <auto BodyPtr, auto LineItem = ref<Decl_>>
   static constexpr auto whereDecls =
-      kw<"where"> +
-      (declBlock<BodyPtr> | &(some(ref<NEWLINE>) + !indent) | eof);
-  template <auto BodyPtr>
-  static constexpr auto stmtBlock =
-      bracedItems<BodyPtr, ref<DoStmt_>> |
-      indented<layoutItems<BodyPtr, ref<DoStmt_>>> |
-      (inlineItems<BodyPtr, ref<DoStmt_>> +
-       option(indented<layoutItems<BodyPtr, ref<DoStmt_>>>));
-  template <auto BodyPtr>
-  static constexpr auto altBlock = genericBlock<BodyPtr, ref<CaseAlt_>>;
+      kw<"where"> + (genericBlock<BodyPtr, ref<Decl_>, LineItem> |
+                     &(some(ref<NEWLINE>) + !indent) | eof);
+  // The `=` or `->` of a right-hand side and its value, which can start on a
+  // deeper line.
+  template <auto Arrow, auto Value>
+  static constexpr auto rhsBody =
+      ((&(Arrow + some(ref<NEWLINE>) + indent) + Arrow + ref<BodyGap>) |
+       Arrow) +
+      Value;
+  // The right-hand side of an equation or an alternative, on one line. A
+  // `where` with no gap before it follows a closed block: another item owns it.
+  template <auto Value, auto Guard, auto Where>
+  static constexpr auto lineSide =
+      (Value | some(Guard)) +
+      option(!gap::none + whereDecls<Where, ref<LineDecl_>>);
+  template <auto Where>
+  static constexpr auto whereLine = whereDecls<Where> + many(ref<NEWLINE>);
+  template <auto Lines, auto Where>
+  static constexpr auto indentedSide =
+      indented<Lines + option(whereLine<Where> | indented<whereLine<Where>>)>;
+  template <auto Guard>
+  static constexpr auto guardLines = some(Guard + many(ref<NEWLINE>));
+  // A right-hand side that can go on, or start, on indented lines.
+  template <auto Value, auto Guard, auto Where>
+  static constexpr auto rightSide =
+      lineSide<Value, Guard, Where>                             //
+      | ((Value | some(Guard)) + indented<whereLine<Where>>)    //
+      | (some(Guard) + indentedSide<guardLines<Guard>, Where>)  //
+      | indentedSide<guardLines<Guard> | (Value + many(ref<NEWLINE>)), Where>;
+  // The three ways to write a block. A block in braces is closed; one on the
+  // line of its keyword goes on as far as it can.
+  struct Braced {
+    template <auto Member, auto Item, auto LineItem>
+    static constexpr auto block = bracedItems<Member, Item>;
+  };
+  struct Indented {
+    template <auto Member, auto Item, auto LineItem>
+    static constexpr auto block = indented<layoutItems<Member, Item>>;
+  };
+  struct OnLine {
+    template <auto Member, auto Item, auto LineItem>
+    static constexpr auto block = inlineItems<Member, LineItem>;
+  };
 
   // NAMES AS AST
   // ============
@@ -309,8 +374,12 @@ struct Haskell : cursiv::GrammarSpec {
              (lit<"("> + option(RARROW | some(lit<",">)) + lit<")">)> {};
 
   struct AType
-      : rule<create<ast::TyBang>(assign<&ast::TyBang::marker>(TILDE) +
-                                 assign<&ast::TyBang::type>(ref<AType>))  //
+      : rule<create<ast::TyBang>(
+                 lit<"{-#"> +
+                 assign<&ast::TyBang::marker>(ikw<"UNPACK"> | ikw<"NOUNPACK">) +
+                 lit<"#-}"> + assign<&ast::TyBang::type>(ref<AType>))  //
+             | create<ast::TyBang>(assign<&ast::TyBang::marker>(TILDE) +
+                                   assign<&ast::TyBang::type>(ref<AType>))  //
              | create<ast::TyBang>(assign<&ast::TyBang::marker>(lit<"!">) +
                                    assign<&ast::TyBang::type>(ref<AType>))  //
              | create<ast::TyWildcard>(lit<"_">)                            //
@@ -349,17 +418,23 @@ struct Haskell : cursiv::GrammarSpec {
                    lit<"("> + assign<&ast::TyKindSig::type>(ref<TyVarExpr>) +
                    DCOLON + assign<&ast::TyKindSig::kind>(ref<Type_>) +
                    lit<")">)                       //
-             | (lit<"("> + ref<Type_> + lit<")">)  //
+             | (lit<"("> + ref<CType> + lit<")">)  //
              | create<ast::TyTuple>(
                    lit<"("> + append<&ast::TyTuple::items>(ref<Type_>) +
                    some(lit<","> + append<&ast::TyTuple::items>(ref<Type_>)) +
                    lit<")">)> {};
 
+  // A type operator that starts with `:`, such as `:+:`.
+  struct TyOperatorExpr
+      : rule<create<ast::TyCon>(
+            option(assign<&ast::TyCon::qualifier>(ref<QUAL_TOK>)) +
+            assign<&ast::TyCon::name>(QConSymBody))> {};
+
   struct TypeAtomOrOp
       : rule<ref<AType> |
              create<ast::TyVisibleArg>(
                  ATSIGN + assign<&ast::TyVisibleArg::type>(ref<AType>)) |
-             ref<TyOpExpr>> {};
+             ref<TyOpExpr> | ref<TyOperatorExpr>> {};
 
   struct BType
       : rule<create<ast::TyApp>(
@@ -395,13 +470,16 @@ struct Haskell : cursiv::GrammarSpec {
   // the same shape -- `Pat` and `Apat` below are `Exp`/`Aexp1` under
   // another name.
 
+  // What a field, parentheses and brackets hold.
+  static constexpr auto element = ref<Exp> | ref<ViewPat>;
+
   struct FieldBind
       : rule<create<ast::FieldBind>(
                  flag<&ast::FieldBind::isWildcard>(DOTDOT))  //
              | create<ast::FieldBind>(
                    option(assign<&ast::FieldBind::qualifier>(ref<QUAL_TOK>)) +
                    assign<&ast::FieldBind::name>(ref<VarIdTerm>) +
-                   option(EQSIGN + assign<&ast::FieldBind::value>(ref<Exp>)))> {
+                   option(EQSIGN + assign<&ast::FieldBind::value>(element)))> {
   };
 
   struct CompQual
@@ -430,22 +508,44 @@ struct Haskell : cursiv::GrammarSpec {
   static constexpr auto guardListImpl =
       some(append<GuardsPtr>(ref<CompQual>), lit<",">);
 
-  struct GuardedExpr
-      : rule<PIPE + guardListImpl<&ast::GuardedExpr::guards> + RARROW +
-             assign<&ast::GuardedExpr::value>(ref<Exp>)> {};
+  struct CompBranch : rule<create<ast::CompBranch>(
+                          PIPE + guardListImpl<&ast::CompBranch::quals>)> {};
+  static constexpr auto compTail =
+      PIPE + guardListImpl<&ast::ListCompExpr::quals> +
+      many(append<&ast::ListCompExpr::parallel>(ref<CompBranch>)) + lit<"]">;
 
+  struct GuardedExpr
+      : rule<PIPE + guardListImpl<&ast::GuardedExpr::guards> +
+             rhsBody<RARROW, assign<&ast::GuardedExpr::value>(ref<Exp>)>> {};
+
+  static constexpr auto altBody =
+      rhsBody<RARROW, assign<&ast::CaseAlt::body>(ref<Exp>)>;
+  static constexpr auto altGuard =
+      append<&ast::CaseAlt::guards>(ref<GuardedExpr>);
   struct CaseAlt_
       : rule<create<ast::CaseAlt>(
             assign<&ast::CaseAlt::pattern>(ref<Pat>) +
-            ((RARROW + assign<&ast::CaseAlt::body>(ref<Exp>))  //
-             | some(append<&ast::CaseAlt::guards>(ref<GuardedExpr>))) +
-            option(whereDecls<&ast::CaseAlt::whereDecls>))> {};
+            rightSide<altBody, altGuard, &ast::CaseAlt::whereDecls>)> {};
+  // A guard with `->` on a deeper line. After an alternative or a multiway `if`
+  // that starts inside a line, only the column tells whose guard it is.
+  static constexpr auto deeperGuard = some(ref<NEWLINE>) + indent + PIPE +
+                                      some(ref<CompQual>, lit<",">) + RARROW;
+  // An alternative on the line of `of`. The same holds for a `where`.
+  struct LineAlt
+      : rule<create<ast::CaseAlt>(
+            assign<&ast::CaseAlt::pattern>(ref<Pat>) +
+            lineSide<altBody, altGuard, &ast::CaseAlt::whereDecls> +
+            !deeperGuard + !(some(ref<NEWLINE>) + indent + kw<"where">))> {};
 
   struct DoStmt_
       : rule<create<ast::DoStmt>(kw<"let"> +
                                  declBlock<&ast::DoStmt::letDecls>)  //
-             | create<ast::DoStmt>(kw<"rec"> +
-                                   stmtBlock<&ast::DoStmt::recStmts>)  //
+             | create<ast::DoStmt>(
+                   kw<"rec"> +
+                   (genericBlock<&ast::DoStmt::recStmts, ref<DoStmt_>> |
+                    (inlineItems<&ast::DoStmt::recStmts, ref<DoStmt_>> +
+                     indented<layoutItems<&ast::DoStmt::recStmts,
+                                          ref<DoStmt_>>>)))  //
              | create<ast::DoStmt>(assign<&ast::DoStmt::bindPattern>(ref<Pat>) +
                                    LARROW +
                                    assign<&ast::DoStmt::value>(ref<Exp>))  //
@@ -458,11 +558,6 @@ struct Haskell : cursiv::GrammarSpec {
   struct QuasiPayload : terminal<as<quasi_body>(through(lit<"|">, lit<"|]">))> {
   };
 
-  static constexpr auto closingNameChar =
-      smallChar | largeChar | uc::Nd | uc::Nl | uc::No | uc::Lm | lit<"'">;
-  static constexpr auto openingToken = closingNameChar | cr<R"("([)"> |
-                                       (lit<"{"> + !lit<"-">) | lit<"⟦"> |
-                                       lit<"⦇">;
   struct AsName
       : terminal<!kw<"_"> + smallChar + option(many(idTail) + closingNameChar) +
                  &lit<"@", openingToken>> {};
@@ -482,106 +577,125 @@ struct Haskell : cursiv::GrammarSpec {
                 layoutItems<&ast::LetExpr::decls, ref<Decl_>>)+letContinuation +
                many(ref<NEWLINE>)>;
 
+  template <class Block>
+  static constexpr auto blockExp =
+      create<ast::LambdaCaseExpr>(
+          BACKSLASH + kw<"case"> +
+          Block::template block<&ast::LambdaCaseExpr::alts, ref<CaseAlt_>,
+                                ref<LineAlt>>)  //
+      |
+      create<ast::CaseExpr>(
+          kw<"case"> + assign<&ast::CaseExpr::scrutinee>(ref<Exp>) + kw<"of"> +
+          Block::template block<&ast::CaseExpr::alts, ref<CaseAlt_>,
+                                ref<LineAlt>>)  //
+      | create<ast::DoExpr>((kw<"do"> | flag<&ast::DoExpr::isMdo>(kw<"mdo">)) +
+                            Block::template block<&ast::DoExpr::stmts,
+                                                  ref<DoStmt_>, ref<DoStmt_>>);
+
+  struct ViewPat : rule<create<ast::ViewPat>(
+                       assign<&ast::ViewPat::view>(ref<InfixExp>) + RARROW +
+                       assign<&ast::ViewPat::pattern>(element))> {};
+  struct MissingExpr : rule<create<ast::MissingExpr>> {};
+  // A place in a tuple.
+  static constexpr auto slot = element | ref<MissingExpr>;
+
+  struct NameQuote
+      : rule<create<ast::NameQuote>(
+            assign<&ast::NameQuote::marker>(lit<"''"> | lit<"'">) +
+            option(assign<&ast::NameQuote::qualifier>(ref<QUAL_TOK>)) +
+            assign<&ast::NameQuote::name>(ref<VarIdTerm> | ref<CONID_TOK> |
+                                          ref<ParenOpName> |
+                                          ref<BuiltinTypeName>))> {};
+
   struct Aexp
-      : rule<create<ast::AsPat>(assign<&ast::AsPat::binder>(ref<AsBinder>) +
-                                ATSIGN +
-                                assign<&ast::AsPat::pattern>(ref<Aexp>))  //
-             | ref<VarExpr>                                               //
-             | ref<ConExpr>                                               //
-             | ref<FloatLit>                                              //
-             | ref<IntLit>                                                //
-             | ref<CharLit>                                               //
-             | ref<StringLit>                                             //
-             | create<ast::WildcardPat>(lit<"_">)                         //
-             | create<ast::LazyPat>(
-                   TILDE + assign<&ast::LazyPat::pattern>(ref<Aexp>))  //
-             | create<ast::BangPat>(
-                   lit<"!"> + assign<&ast::BangPat::pattern>(ref<Aexp>))  //
-             | create<ast::Lambda>(
-                   BACKSLASH + some(append<&ast::Lambda::params>(ref<Apat>)) +
-                   RARROW + assign<&ast::Lambda::body>(ref<Exp>))  //
-             | create<ast::LetExpr>(kw<"let"> + letDecls)          //
-             | create<ast::LambdaCaseExpr>(
-                   BACKSLASH + kw<"case"> +
-                   altBlock<&ast::LambdaCaseExpr::alts>)  //
-             | create<ast::IfExpr>(
-                   kw<"if"> + assign<&ast::IfExpr::cond>(ref<Exp>) +
-                   many(lit<";">) + kw<"then"> +
-                   assign<&ast::IfExpr::thenBranch>(ref<Exp>) + many(lit<";">) +
-                   kw<"else"> + assign<&ast::IfExpr::elseBranch>(ref<Exp>))  //
-             | create<ast::MultiIfExpr>(
-                   kw<"if"> + option(lit<"{">) +
-                   some(append<&ast::MultiIfExpr::arms>(ref<GuardedExpr>)) +
-                   option(lit<"}">))  //
-             | create<ast::CaseExpr>(
-                   kw<"case"> + assign<&ast::CaseExpr::scrutinee>(ref<Exp>) +
-                   kw<"of"> + altBlock<&ast::CaseExpr::alts>)  //
-             |
-             create<ast::DoExpr>(kw<"do"> + stmtBlock<&ast::DoExpr::stmts>)  //
-             | create<ast::DoExpr>(flag<&ast::DoExpr::isMdo>(kw<"mdo">) +
-                                   stmtBlock<&ast::DoExpr::stmts>)  //
-             | create<ast::TupleExpr>(lit<"("> + lit<")">)          //
-             | (lit<"("> + ref<Exp> + lit<")">)                     //
-             | create<ast::TupleExpr>(
-                   lit<"("> + append<&ast::TupleExpr::items>(ref<Exp>) +
-                   some(lit<","> + append<&ast::TupleExpr::items>(ref<Exp>)) +
-                   lit<")">)                                         //
-             | create<ast::UnboxedTupleExpr>(lit<"(#"> + lit<"#)">)  //
-             | create<ast::UnboxedTupleExpr>(
-                   lit<"(#"> + append<&ast::UnboxedTupleExpr::items>(ref<Exp>) +
-                   some(lit<","> +
-                        append<&ast::UnboxedTupleExpr::items>(ref<Exp>)) +
-                   lit<"#)">)  //
-             | create<ast::LeftSection>(
-                   lit<"("> + assign<&ast::LeftSection::op>(Qop) +
-                   assign<&ast::LeftSection::operand>(ref<InfixExp>) +
-                   lit<")">)  //
-             |
-             create<ast::RightSection>(
-                 lit<"("> + assign<&ast::RightSection::operand>(ref<InfixExp>) +
-                 assign<&ast::RightSection::op>(Qop) + lit<")">)  //
-             | ref<ParenVarOp>                                    //
-             | ref<ParenConOp>                                    //
-             | create<ast::ListExpr>(lit<"["> + lit<"]">)         //
-             |
-             create<ast::ListCompExpr>(
-                 lit<"["> + assign<&ast::ListCompExpr::body>(ref<Exp>) + PIPE +
-                 guardListImpl<&ast::ListCompExpr::quals> + lit<"]">)  //
-             | create<ast::ArithSeqExpr>(
-                   lit<"["> + assign<&ast::ArithSeqExpr::from>(ref<Exp>) +
-                   lit<","> + assign<&ast::ArithSeqExpr::thenExpr>(ref<Exp>) +
-                   DOTDOT + option(assign<&ast::ArithSeqExpr::to>(ref<Exp>)) +
-                   lit<"]">)  //
-             | create<ast::ArithSeqExpr>(
-                   lit<"["> + assign<&ast::ArithSeqExpr::from>(ref<Exp>) +
-                   DOTDOT + option(assign<&ast::ArithSeqExpr::to>(ref<Exp>)) +
-                   lit<"]">)  //
-             | create<ast::ListExpr>(
-                   lit<"["> +
-                   some(append<&ast::ListExpr::items>(ref<Exp>), lit<",">) +
-                   lit<"]">)  //
-             | create<ast::Splice>(flag<&ast::Splice::isTyped>(lit<"$$">) +
-                                   assign<&ast::Splice::value>(ref<Aexp>))  //
-             | create<ast::Splice>(lit<"$"> +
-                                   assign<&ast::Splice::value>(ref<Aexp>))  //
-             | create<ast::Quote>(flag<&ast::Quote::isTyped>(lit<"[||">) +
-                                  assign<&ast::Quote::exprBody>(ref<Exp>) +
-                                  lit<"||]">)  //
-             | create<ast::Quote>(lit<"[|"> +
-                                  assign<&ast::Quote::exprBody>(ref<Exp>) +
-                                  lit<"|]">)  //
-             | create<ast::Quote>(lit<"[t|"> +
-                                  assign<&ast::Quote::typeBody>(ref<Type_>) +
-                                  lit<"|]">)  //
-             | create<ast::Quote>(flag<&ast::Quote::isPat>(lit<"[p|">) +
-                                  assign<&ast::Quote::exprBody>(ref<InfixExp>) +
-                                  lit<"|]">)  //
-             |
-             create<ast::Quote>(lit<"[d|"> + declBlock<&ast::Quote::declBody> +
-                                lit<"|]">)  //
-             | create<ast::QuasiQuote>(
-                   assign<&ast::QuasiQuote::quoter>(ref<QuasiName>) +
-                   assign<&ast::QuasiQuote::body>(ref<QuasiPayload>))> {};
+      : rule<
+            create<ast::AsPat>(assign<&ast::AsPat::binder>(ref<AsBinder>) +
+                               ATSIGN +
+                               assign<&ast::AsPat::pattern>(ref<Aexp>))  //
+            | ref<VarExpr>                                               //
+            | ref<ConExpr>                                               //
+            | ref<FloatLit>                                              //
+            | ref<IntLit>                                                //
+            | ref<CharLit>                                               //
+            | ref<StringLit>                                             //
+            | create<ast::WildcardPat>(lit<"_">)                         //
+            |
+            create<ast::LazyPat>(TILDE + gap::none +
+                                 assign<&ast::LazyPat::pattern>(ref<Aexp>))  //
+            |
+            create<ast::BangPat>(lit<"!", openingToken> +
+                                 assign<&ast::BangPat::pattern>(ref<Aexp>))  //
+            | create<ast::MultiIfExpr>(
+                  kw<"if"> + lit<"{"> +
+                  some(append<&ast::MultiIfExpr::arms>(ref<GuardedExpr>)) +
+                  lit<"}">)                                //
+            | blockExp<Braced>                             //
+            | create<ast::TupleExpr>(lit<"("> + lit<")">)  //
+            | (lit<"("> + element + lit<")">)              //
+            | create<ast::TupleExpr>(
+                  lit<"("> + append<&ast::TupleExpr::items>(slot) +
+                  some(lit<","> + append<&ast::TupleExpr::items>(slot)) +
+                  lit<")">)                                         //
+            | create<ast::UnboxedTupleExpr>(lit<"(#"> + lit<"#)">)  //
+            | create<ast::UnboxedTupleExpr>(
+                  lit<"(#"> + append<&ast::UnboxedTupleExpr::items>(slot) +
+                  some(lit<","> + append<&ast::UnboxedTupleExpr::items>(slot)) +
+                  lit<"#)">)  //
+            | create<ast::LeftSection>(lit<"("> +
+                                       assign<&ast::LeftSection::op>(Qop) +
+                                       assign<&ast::LeftSection::operand>(
+                                           ref<InfixExp> | ref<OpenInfixExp>) +
+                                       lit<")">)  //
+            |
+            create<ast::RightSection>(
+                lit<"("> + assign<&ast::RightSection::operand>(ref<InfixExp>) +
+                assign<&ast::RightSection::op>(Qop) + lit<")">)  //
+            | ref<ParenVarOp>                                    //
+            | ref<ParenConOp>                                    //
+            | create<ast::ListExpr>(lit<"["> + lit<"]">)         //
+            | create<ast::ListCompExpr>(
+                  lit<"["> + assign<&ast::ListCompExpr::body>(ref<Exp>) +
+                  compTail)  //
+            // `[x|x <- xs]`, whose start also opens a quasi-quote.
+            | create<ast::ListCompExpr>(
+                  assign<&ast::ListCompExpr::body>(create<ast::Var>(
+                      assign<&ast::Var::name>(ref<QuasiName>))) +
+                  compTail)  //
+            | create<ast::ArithSeqExpr>(
+                  lit<"["> + assign<&ast::ArithSeqExpr::from>(ref<Exp>) +
+                  lit<","> + assign<&ast::ArithSeqExpr::thenExpr>(ref<Exp>) +
+                  DOTDOT + option(assign<&ast::ArithSeqExpr::to>(ref<Exp>)) +
+                  lit<"]">)  //
+            |
+            create<ast::ArithSeqExpr>(
+                lit<"["> + assign<&ast::ArithSeqExpr::from>(ref<Exp>) + DOTDOT +
+                option(assign<&ast::ArithSeqExpr::to>(ref<Exp>)) + lit<"]">)  //
+            | create<ast::ListExpr>(
+                  lit<"["> +
+                  some(append<&ast::ListExpr::items>(element), lit<",">) +
+                  lit<"]">)  //
+            | create<ast::Splice>((
+                  flag<&ast::Splice::isTyped>(lit<"$$", openingToken>) |
+                  lit<"$",
+                      openingToken>)+assign<&ast::Splice::value>(ref<Aexp>))  //
+            | create<ast::Quote>(flag<&ast::Quote::isTyped>(lit<"[||">) +
+                                 assign<&ast::Quote::exprBody>(ref<Exp>) +
+                                 lit<"||]">)  //
+            | create<ast::Quote>(lit<"[|"> +
+                                 assign<&ast::Quote::exprBody>(ref<Exp>) +
+                                 lit<"|]">)  //
+            | create<ast::Quote>(lit<"[t|"> +
+                                 assign<&ast::Quote::typeBody>(ref<Type_>) +
+                                 lit<"|]">)  //
+            | create<ast::Quote>(flag<&ast::Quote::isPat>(lit<"[p|">) +
+                                 assign<&ast::Quote::exprBody>(ref<InfixExp>) +
+                                 lit<"|]">)  //
+            | create<ast::Quote>(lit<"[d|"> + declBlock<&ast::Quote::declBody> +
+                                 lit<"|]">)  //
+            | create<ast::QuasiQuote>(
+                  assign<&ast::QuasiQuote::quoter>(ref<QuasiName>) +
+                  assign<&ast::QuasiQuote::body>(ref<QuasiPayload>))  //
+            | ref<NameQuote>> {};
 
   // Record construction/update chains onto any atom.
   struct Aexp1
@@ -593,36 +707,83 @@ struct Haskell : cursiv::GrammarSpec {
                                             ref<FieldBind>))) +
                  lit<"}">))> {};
 
-  struct Fexp : rule<ref<Aexp1> +
-                     many(nest<ast::TypeApp, &ast::TypeApp::func>(
-                              ATSIGN + assign<&ast::TypeApp::arg>(ref<AType>)) |
-                          nest<ast::App, &ast::App::func>(
-                              assign<&ast::App::arg>(ref<Aexp1>)))> {};
+  // An expression that takes all that can follow it: no argument, operator or
+  // type comes after it.
+  struct OpenExp
+      : rule<create<ast::Lambda>(
+                 BACKSLASH + some(append<&ast::Lambda::params>(ref<Apat>)) +
+                 RARROW + assign<&ast::Lambda::body>(ref<Exp>))  //
+             | create<ast::LetExpr>(kw<"let"> + letDecls)        //
+             | create<ast::IfExpr>(
+                   kw<"if"> + assign<&ast::IfExpr::cond>(ref<Exp>) +
+                   many(lit<";">) + kw<"then"> +
+                   assign<&ast::IfExpr::thenBranch>(ref<Exp>) + many(lit<";">) +
+                   kw<"else"> + assign<&ast::IfExpr::elseBranch>(ref<Exp>))  //
+             | create<ast::MultiIfExpr>(
+                   kw<"if"> +
+                   some(append<&ast::MultiIfExpr::arms>(ref<GuardedExpr>)) +
+                   !deeperGuard)  //
+             | blockExp<OnLine>> {};
+  // One that ends with an indented block: an operator may follow, on a line of
+  // its own, but no argument.
+  struct IndentedExp
+      : rule<blockExp<Indented> |
+             create<ast::DoExpr>(
+                 (kw<"do"> | flag<&ast::DoExpr::isMdo>(kw<"mdo">)) +
+                 inlineItems<&ast::DoExpr::stmts, ref<DoStmt_>> +
+                 indented<layoutItems<&ast::DoExpr::stmts, ref<DoStmt_>>>)> {};
 
-  struct Exp10
-      : rule<create<ast::NegApp>(lit<"-"> +
-                                 assign<&ast::NegApp::operand>(ref<Fexp>))  //
-             | ref<Fexp>> {};
+  // Atoms and their arguments. `Last` is what the last argument may also be.
+  struct Applied
+      : rule<ref<Aexp1> +
+             many(nest<ast::TypeApp, &ast::TypeApp::func>(
+                      ATSIGN + assign<&ast::TypeApp::arg>(ref<AType>)) |
+                  nest<ast::App, &ast::App::func>(
+                      assign<&ast::App::arg>(ref<Aexp1>)))> {};
+  template <auto Last>
+  static constexpr auto endsWith =
+      Last | (ref<Applied> +
+              nest<ast::App, &ast::App::func>(assign<&ast::App::arg>(Last)));
+  template <auto Operand>
+  static constexpr auto negated =
+      Operand |
+      create<ast::NegApp>(lit<"-"> + assign<&ast::NegApp::operand>(Operand));
+  struct Fexp : rule<ref<Applied> | endsWith<ref<IndentedExp>>> {};
+  struct OpenFexp : rule<endsWith<ref<OpenExp>>> {};
+  struct Exp10 : rule<negated<ref<Fexp>>> {};
+  struct OpenExp10 : rule<negated<ref<OpenFexp>>> {};
 
   // An operator starting a further line continues the chain -- unlike a
   // decl boundary, `Qop` is never mistakable for the start of one, so no
   // bracket is needed here.
+  static constexpr auto operands = append<&ast::OpChain::operands>(ref<Exp10>);
   struct InfixExp
       : rule<create<ast::OpChain>(
                  assign<&ast::OpChain::first>(ref<Exp10>) +
-                 some(append<&ast::OpChain::ops>(Qop) +
-                      append<&ast::OpChain::operands>(ref<Exp10>)))  //
+                 some(append<&ast::OpChain::ops>(Qop) + operands))  //
              | ref<Exp10>> {};
+  // `Last`, alone or as the last operand of a chain.
+  template <auto Last>
+  static constexpr auto chainTo =
+      create<ast::OpChain>(assign<&ast::OpChain::first>(ref<Exp10>) +
+                           many(append<&ast::OpChain::ops>(Qop) + operands) +
+                           append<&ast::OpChain::ops>(Qop) +
+                           append<&ast::OpChain::operands>(Last))  //
+      | Last;
+  struct OpenInfixExp : rule<chainTo<ref<OpenExp10>>> {};
 
-  struct Exp : rule<create<ast::TypeSig>(
-                        assign<&ast::TypeSig::value>(ref<InfixExp>) + DCOLON +
-                        assign<&ast::TypeSig::type>(ref<CType>))  //
+  struct Exp : rule<create<ast::PragmaExpr>(
+                        assign<&ast::PragmaExpr::pragma>(ref<ExpPragma>) +
+                        assign<&ast::PragmaExpr::value>(ref<Exp>))  //
+                    | create<ast::TypeSig>(
+                          assign<&ast::TypeSig::value>(ref<InfixExp>) + DCOLON +
+                          assign<&ast::TypeSig::type>(ref<CType>))  //
                     | create<ast::ArrowCmd>(
                           assign<&ast::ArrowCmd::left>(ref<InfixExp>) +
                           assign<&ast::ArrowCmd::op>(lit<"-<<"> | lit<"-<"> |
                                                      lit<">>-"> | lit<">-">) +
                           assign<&ast::ArrowCmd::right>(ref<Exp>))  //
-                    | ref<InfixExp>> {};
+                    | ref<InfixExp> | ref<OpenInfixExp>> {};
 
   struct Pat : rule<ref<Exp>> {};
   struct Apat : rule<ref<Aexp1>> {};
@@ -632,22 +793,38 @@ struct Haskell : cursiv::GrammarSpec {
 
   struct GuardedRhsOne
       : rule<create<ast::GuardedRhs>(
-            PIPE + guardListImpl<&ast::GuardedRhs::guards> + EQSIGN +
-            assign<&ast::GuardedRhs::value>(ref<Exp>))> {};
-  struct PlainRhs : rule<create<ast::GuardedRhs>(
-                        EQSIGN + assign<&ast::GuardedRhs::value>(ref<Exp>))> {};
+            PIPE + guardListImpl<&ast::GuardedRhs::guards> +
+            rhsBody<EQSIGN, assign<&ast::GuardedRhs::value>(ref<Exp>)>)> {};
+  struct PlainRhs
+      : rule<create<ast::GuardedRhs>(
+            rhsBody<EQSIGN, assign<&ast::GuardedRhs::value>(ref<Exp>)>)> {};
 
+  static constexpr auto equationHead =
+      assign<&ast::ValueDecl::lhs>(ref<InfixExp>) +
+      option(DCOLON + assign<&ast::ValueDecl::resultSig>(ref<CType>));
+  static constexpr auto plainRhs = append<&ast::ValueDecl::rhs>(ref<PlainRhs>);
+  static constexpr auto guardedRhs =
+      append<&ast::ValueDecl::rhs>(ref<GuardedRhsOne>);
   struct ValueDecl
       : rule<create<ast::ValueDecl>(
-            assign<&ast::ValueDecl::lhs>(ref<InfixExp>) +
-            option(DCOLON + assign<&ast::ValueDecl::resultSig>(ref<CType>)) +
-            (append<&ast::ValueDecl::rhs>(ref<PlainRhs>)  //
-             | some(append<&ast::ValueDecl::rhs>(ref<GuardedRhsOne>))) +
-            option(whereDecls<&ast::ValueDecl::whereDecls>))> {};
+            equationHead +
+            rightSide<plainRhs, guardedRhs, &ast::ValueDecl::whereDecls>)> {};
+  struct LineValueDecl
+      : rule<create<ast::ValueDecl>(
+            equationHead +
+            lineSide<plainRhs, guardedRhs, &ast::ValueDecl::whereDecls>)> {};
 
   struct TypeSigDecl
       : rule<create<ast::TypeSigDecl>(
             some(append<&ast::TypeSigDecl::names>(ref<InfixExp>), lit<",">) +
+            DCOLON + assign<&ast::TypeSigDecl::type>(ref<CType>))> {};
+
+  struct PatSynSig
+      : rule<create<ast::TypeSigDecl>(
+            flag<&ast::TypeSigDecl::isPattern>(kw<"pattern">) +
+            some(append<&ast::TypeSigDecl::names>(ref<ConExpr> |
+                                                  ref<ParenConOp>),
+                 lit<",">) +
             DCOLON + assign<&ast::TypeSigDecl::type>(ref<CType>))> {};
 
   struct FixityDecl
@@ -683,23 +860,34 @@ struct Haskell : cursiv::GrammarSpec {
                  append<&ast::LanguagePragmaDecl::extensions>(ref<CONID_TOK>)) +
             many(ref<NEWLINE>) + lit<"#-}">)> {};
 
-  struct UnknownPragma
-      : rule<genericPragmaBody<ref<VARID_TOK> | ref<CONID_TOK>>> {};
-
   struct OptionsPragma
       : rule<genericPragmaBody<ikw<"OPTIONS_GHC"> | ikw<"OPTIONS">>> {};
-  struct DeprecatedPragma : rule<genericPragmaBody<ikw<"DEPRECATED">>> {};
-  struct WarningPragma : rule<genericPragmaBody<ikw<"WARNING">>> {};
-  struct RulesPragma : rule<genericPragmaBody<ikw<"RULES">>> {};
-  struct AnnPragma : rule<genericPragmaBody<ikw<"ANN">>> {};
-  struct InlinePragma
-      : rule<genericPragmaBody<ikw<"INLINE"> | ikw<"NOINLINE">>> {};
-  struct SpecialisePragma
-      : rule<genericPragmaBody<ikw<"SPECIALISE_INLINE"> | ikw<"SPECIALISE">>> {
-  };
-  struct SccPragma : rule<genericPragmaBody<ikw<"SCC">>> {};
-  struct MinimalPragma : rule<genericPragmaBody<ikw<"MINIMAL">>> {};
-  struct CompletePragma : rule<genericPragmaBody<ikw<"COMPLETE">>> {};
+  static constexpr auto DeclPragmaName =
+      ikw<"INLINE"> | ikw<"NOINLINE"> | ikw<"SPECIALISE_INLINE"> |
+      ikw<"SPECIALISE"> | ikw<"SCC"> | ikw<"MINIMAL"> | ikw<"COMPLETE">;
+  static constexpr auto TopPragmaName =
+      ikw<"DEPRECATED"> | ikw<"WARNING"> | ikw<"RULES"> | ikw<"ANN">;
+  struct DeclPragma : rule<genericPragmaBody<DeclPragmaName>> {};
+  struct TopPragma : rule<genericPragmaBody<TopPragmaName>> {};
+  struct UnknownPragma
+      : rule<genericPragmaBody<ref<VARID_TOK> | ref<CONID_TOK>>> {};
+  // The other names GHC knows, which never stand before an expression.
+  static constexpr auto PlacedPragmaName =
+      ikw<"INLINABLE"> | ikw<"INLINEABLE"> | ikw<"NOTINLINE"> | ikw<"OPAQUE"> |
+      ikw<"SPECIALIZE"> | ikw<"UNPACK"> | ikw<"NOUNPACK"> | ikw<"SOURCE"> |
+      ikw<"CTYPE"> | ikw<"OVERLAPPABLE"> | ikw<"OVERLAPPING"> |
+      ikw<"OVERLAPS"> | ikw<"INCOHERENT">;
+  // The name of an unknown pragma, not of a declaration such as INLINE.
+  struct OTHER_PRAGMA_TOK
+      : terminal<!(kw<"_"> | DeclPragmaName | TopPragmaName |
+                   PlacedPragmaName) +
+                 (smallChar | largeChar) + many(idTail) + many(lit<"#">)> {};
+  // A cost centre or an unknown pragma, before an expression.
+  struct ExpPragma
+      : rule<genericPragmaBody<ikw<"SCC"> | ref<OTHER_PRAGMA_TOK>>> {};
+
+  struct HeaderPragma : rule<ref<LanguagePragma> | ref<OptionsPragma> |
+                             genericPragmaBody<ref<OTHER_PRAGMA_TOK>>> {};
   struct CapiCtype : rule<lit<"{-#"> + ikw<"CTYPE"> + ref<STRING_TOK> +
                           option(ref<STRING_TOK>) + lit<"#-}">> {};
 
@@ -881,17 +1069,20 @@ struct Haskell : cursiv::GrammarSpec {
 
   // A NESTED declaration: everything a `where`/`let`/class/instance body
   // may hold. Top-level declarations (below) add module-only forms.
-  struct Decl_ : rule<ref<TypeSigDecl>         //
-                      | ref<FixityDecl>        //
-                      | ref<PatSynDecl>        //
-                      | ref<LanguagePragma>    //
-                      | ref<OptionsPragma>     //
-                      | ref<InlinePragma>      //
-                      | ref<SpecialisePragma>  //
-                      | ref<SccPragma>         //
-                      | ref<MinimalPragma>     //
-                      | ref<CompletePragma>    //
-                      | ref<UnknownPragma> | ref<ValueDecl>> {};
+  static constexpr auto OtherDecl = ref<TypeSigDecl> | ref<FixityDecl> |
+                                    ref<PatSynDecl> | ref<PatSynSig> |
+                                    ref<LanguagePragma> | ref<OptionsPragma> |
+                                    ref<DeclPragma> | ref<UnknownPragma>;
+  struct Decl_ : rule<OtherDecl | ref<ValueDecl>> {};
+  // A declaration that ends on its line.
+  struct LineDecl_ : rule<OtherDecl | ref<LineValueDecl>> {};
+
+  // A splice written bare at the top level, such as `makeLenses ''T`.
+  struct SpliceDecl
+      : rule<create<ast::SpliceDecl>(
+            (assign<&ast::SpliceDecl::value>(ref<InfixExp>) + ItemEnd) |
+            assign<&ast::SpliceDecl::value>(
+                chainTo<endsWith<ref<IndentedExp>>> | ref<OpenInfixExp>))> {};
 
   struct TopDecl_ : rule<ref<ClassDecl>             //
                          | ref<StandaloneKindSig>   //
@@ -902,28 +1093,31 @@ struct Haskell : cursiv::GrammarSpec {
                          | ref<RoleDecl>            //
                          | ref<DefaultDecl>         //
                          | ref<ForeignDecl>         //
-                         | ref<DeprecatedPragma>    //
-                         | ref<WarningPragma>       //
-                         | ref<RulesPragma>         //
-                         | ref<AnnPragma>           //
+                         | ref<TopPragma>           //
+                         | ref<SpliceDecl>          //
                          | ref<Decl_>> {};
 
   // IMPORTS / EXPORTS / MODULE
   // ==========================
 
+  static constexpr auto ConName = ref<CONID_TOK> | ref<ParenOpName>;
+  static constexpr auto EntityName = ref<VarIdTerm> | ConName;
+
   struct ImportItem
       : rule<create<ast::ImportItem>(
-            assign<&ast::ImportItem::name>(ref<VarIdTerm> | ref<CONID_TOK> |
-                                           ref<ParenOpName>) +
-            option((lit<"("> + flag<&ast::ImportItem::wildcard>(DOTDOT) +
-                    lit<")">)  //
-                   | (lit<"("> +
-                      option(append<&ast::ImportItem::subNames>(
-                                 ref<VarIdTerm> | ref<CONID_TOK>) +
-                             many(lit<","> +
-                                  append<&ast::ImportItem::subNames>(
-                                      ref<VarIdTerm> | ref<CONID_TOK>))) +
-                      lit<")">)))> {};
+                 assign<&ast::ImportItem::nameSpace>(kw<"pattern">) +
+                 assign<&ast::ImportItem::name>(ConName))  //
+             | create<ast::ImportItem>(
+                   assign<&ast::ImportItem::name>(kw<"pattern">))  //
+             | create<ast::ImportItem>(
+                   ((assign<&ast::ImportItem::nameSpace>(kw<"type">) +
+                     assign<&ast::ImportItem::name>(ConName)) |
+                    assign<&ast::ImportItem::name>(EntityName)) +
+                   option(lit<"("> +
+                          (flag<&ast::ImportItem::wildcard>(DOTDOT) |
+                           many(append<&ast::ImportItem::subNames>(EntityName),
+                                lit<",">)) +
+                          lit<")">))> {};
 
   struct ImportDecl
       : rule<create<ast::ImportDecl>(
@@ -948,44 +1142,46 @@ struct Haskell : cursiv::GrammarSpec {
                                               ref<ImportItem>))) +
                    option(lit<",">) + lit<")">))> {};
 
+  static constexpr auto ExportConBody =
+      (option(ref<QUAL_TOK>) + ref<CONID_TOK>) |
+      (lit<"("> + option(ref<QUAL_TOK>) + (ref<GeneralVarSym> | QConSymBody) +
+       lit<")">);
+  struct ExportCon : rule<ExportConBody> {};
   struct ExportName
-      : rule<(option(ref<QUAL_TOK>) + (ref<VarIdTerm> | ref<CONID_TOK>)) |
-             (lit<"("> + option(ref<QUAL_TOK>) +
-              (ref<GeneralVarSym> | QConSymBody) + lit<")">)> {};
+      : rule<(option(ref<QUAL_TOK>) + ref<VarIdTerm>) | ExportConBody> {};
 
+  static constexpr auto subName =
+      append<&ast::ExportItem::subNames>(EntityName);
   struct ExportItem
       : rule<create<ast::ExportItem>(
                  flag<&ast::ExportItem::isModule>(kw<"module">) +
                  assign<&ast::ExportItem::name>(ref<MODID_TOK>))  //
-             |
-             create<ast::ExportItem>(
-                 assign<&ast::ExportItem::name>(ref<ExportName>) +
-                 option((lit<"("> + flag<&ast::ExportItem::wildcard>(DOTDOT) +
-                         lit<")">)  //
-                        | (lit<"("> +
-                           option(append<&ast::ExportItem::subNames>(
-                                      ref<VarIdTerm> | ref<CONID_TOK>) +
-                                  many(lit<","> +
-                                       append<&ast::ExportItem::subNames>(
-                                           ref<VarIdTerm> | ref<CONID_TOK>))) +
-                           lit<")">)))> {};
+             | create<ast::ExportItem>(
+                   assign<&ast::ExportItem::nameSpace>(kw<"pattern">) +
+                   assign<&ast::ExportItem::name>(ref<ExportCon>))  //
+             | create<ast::ExportItem>(
+                   assign<&ast::ExportItem::name>(kw<"pattern">))  //
+             | create<ast::ExportItem>(
+                   ((assign<&ast::ExportItem::nameSpace>(kw<"type">) +
+                     assign<&ast::ExportItem::name>(ref<ExportCon>)) |
+                    assign<&ast::ExportItem::name>(ref<ExportName>)) +
+                   option(lit<"("> +
+                          (many(subName, lit<",">) |
+                           (many(subName + lit<",">) +
+                            flag<&ast::ExportItem::wildcard>(DOTDOT) +
+                            many(lit<","> + subName))) +
+                          lit<")">))> {};
 
   static constexpr auto ModuleExports =
       flag<&ast::Module::hasExports>(lit<"(">) +
       option(some(append<&ast::Module::exports>(ref<ExportItem>), lit<",">)) +
       option(lit<",">) + lit<")">;
 
-  // Between two declarations: a `;` or a newline, or none after a layout
-  // block, which closed on its own newline -- no byte but a comment between.
-  static constexpr auto DeclSep =
-      (some(lit<";">) + many(ref<NEWLINE>)) | some(ref<NEWLINE>) | gap::none |
-      gap::is(lit<"{-"> + many(any) + lit<"-}"> + many(cr<R"( \t)">));
-
   static constexpr auto ModuleItem =
       append<&ast::Module::imports>(ref<ImportDecl>) |
       append<&ast::Module::decls>(ref<TopDecl_>);
   static constexpr auto ModuleItems =
-      many(lit<";">) + option(ModuleItem + many(DeclSep + ModuleItem) +
+      many(lit<";">) + option(ModuleItem + many(ItemSep + ModuleItem) +
                               many(lit<";">) + many(ref<NEWLINE>));
 
   // Header pragmas precede the module's layout block.
@@ -993,16 +1189,25 @@ struct Haskell : cursiv::GrammarSpec {
       : terminal<eol + many(blank_line) + some(horizontalWhite) +
                  &(lit<"{-#"> | lit<"{", !lit<"-">> | kw<"module">)> {};
   static constexpr auto header_newline = ref<HeaderGap> | ref<NEWLINE>;
+  struct ModuleWarning
+      : rule<genericPragmaBody<ikw<"DEPRECATED"> | ikw<"WARNING">>> {};
+  // The header ends with `module ... where`, or where no pragma of its own
+  // follows.
+  static constexpr auto HeaderEnd =
+      (kw<"module"> + assign<&ast::Module::name>(ref<MODID_TOK>) +
+       option(assign<&ast::Module::warning>(ref<ModuleWarning>)) +
+       option(ModuleExports) + kw<"where"> + many(ref<NEWLINE>)) |
+      !ref<HeaderPragma>;
   struct Module
       : rule<create<ast::Module>(
+            option(gap::none + assign<&ast::Module::hashbang>(ref<HASHBANG>)) +
             option(header_newline) +
-            many(append<&ast::Module::pragmas>(ref<LanguagePragma> |
-                                               ref<OptionsPragma> |
-                                               ref<UnknownPragma>) +
-                 many(lit<";">) + many(header_newline)) +
-            option(kw<"module"> + assign<&ast::Module::name>(ref<MODID_TOK>) +
-                   option(ModuleExports) + kw<"where"> + many(ref<NEWLINE>)) +
+            many(append<&ast::Module::pragmas>(ref<HeaderPragma>) +
+                 many(lit<";">) + (some(header_newline) | !lit<";">)) +
+            HeaderEnd +
             ((lit<"{"> + ModuleItems + lit<"}"> + many(ref<NEWLINE>)) |
+             (indent + lit<"{"> + ModuleItems + lit<"}"> + many(ref<NEWLINE>) +
+              dedent) |
              (indent + ModuleItems + dedent) | ModuleItems))> {};
 
   using entry = Module;

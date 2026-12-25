@@ -1,6 +1,7 @@
-#include <cstdio>
 
 #include "audit_regressions.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
@@ -12,8 +13,6 @@
 // field values come back out of one document's AST.
 
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <memory>
 #include <string>
 #include <vector>
@@ -28,26 +27,15 @@ namespace {
 
 namespace fs = std::filesystem;
 
-int fail(const std::string& what) {
-  std::fprintf(stderr, "promql: %s\n", what.c_str());
-  return 1;
-}
-
 const cursiv::Parser& engine() {
   static const std::unique_ptr<cursiv::Parser> p =
       promql::generated::Promql::createParser();
   return *p;
 }
 
-std::string read_file(const fs::path& path) {
-  std::ifstream file(path);
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
-}
-
 }  // namespace
 
-static int audit_regression() {
+static void audit_regression() {
   const auto language = cursiv::createLanguage<promql::PromqlCoreServices,
                                                promql::PromqlSharedCoreServices,
                                                promql::install_core_module>();
@@ -78,12 +66,7 @@ static int audit_regression() {
         "'a\\\"b'",
         "http_requests_total @ timestamp(metric_name{label=\"value\"})"}) {
     const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
-    if (r.accepted && !r.cst().recovered() && r.diagnostics.empty()) {
-      std::fprintf(stderr,
-                   "promql: native-invalid lexical/list form accepted: %s\n",
-                   source);
-      return 1;
-    }
+    CHECK(!r.accepted || r.cst().recovered() || !r.diagnostics.empty());
   }
   for (const auto source : {"{}",
                             "{job=\"\"}",
@@ -112,15 +95,10 @@ static int audit_regression() {
                             "1+up[5m]",
                             "\"a\"+\"b\"",
                             "up[5m/0]",
-                            "up+on(a)group_left(a)up"})
-    if (cursiv::test::validationHelper(language.language, source)
-            .diagnostics.empty()) {
-      std::fprintf(
-          stderr,
-          "promql: native-invalid semantic form needs a diagnostic: %s\n",
-          source);
-      return 1;
-    }
+                            "up+on(a)group_left(a)up"}) {
+    CHECK(!cursiv::test::validationHelper(language.language, source)
+               .diagnostics.empty());
+  }
   for (const auto source : {"up{job=\"x\",}",  "up{\"a:b\"=\"x\"}",
                             "{job!=\"\"}",     "{\"metric name\"}",
                             "1==bool 1",       "rate(up[5m])",
@@ -134,103 +112,96 @@ static int audit_regression() {
                             "range",           "up + fill",
                             "sum by(on)(up)",  "up{on=\"x\"}",
                             "sum by()(up)",    "up+on()up",
-                            "sum by(a:b)(up)", "`raw\ntext`"})
-    if (!cursiv::test::validationHelper(language.language, source)
-             .diagnostics.empty()) {
-      std::fprintf(stderr, "promql: native-valid control diagnosed: %s\n",
-                   source);
-      return 1;
-    }
+                            "sum by(a:b)(up)", "`raw\ntext`"}) {
+    CHECK(cursiv::test::validationHelper(language.language, source)
+              .diagnostics.empty());
+  }
   {
-    const auto r = language.language.parser->parse("1e-999", cursiv::kNoCancel);
+    const auto r =
+        cursiv::test::expectCleanParse(*language.language.parser, "1e-999");
     const auto* p = r.valueAs<promql::ast::Query>();
     const auto* n =
         p ? cursiv::ast_cast<promql::ast::NumberLit>(p->expression) : nullptr;
-    if (!n || n->value != 0 || !r.diagnostics.empty()) return 1;
+    REQUIRE(n);
+    CHECK(n->value == 0);
   }
   {
-    const auto r =
-        language.language.parser->parse("foo @ 123 + bar", cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        r.value == nullptr)
-      return 1;
+    const auto r = cursiv::test::expectCleanParse(*language.language.parser,
+                                                  "foo @ 123 + bar");
+
     const auto* q = r.valueAs<promql::ast::Query>();
     const auto* bin =
         q ? cursiv::ast_cast<promql::ast::BinaryExpr>(q->expression) : nullptr;
-    if (!bin || !cursiv::ast_cast<promql::ast::Timestamped>(bin->left))
-      return 1;
+    REQUIRE(bin);
+    CHECK(cursiv::ast_cast<promql::ast::Timestamped>(bin->left));
   }
   for (const char* text : {"foo @ 123 ^ bar", "foo ^ bar @ 123"}) {
-    const auto r = language.language.parser->parse(text, cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty()) return 1;
-    const auto* query = r.valueAs<promql::ast::Query>();
-    const auto* power =
-        query ? cursiv::ast_cast<promql::ast::BinaryExpr>(query->expression)
-              : nullptr;
-    if (!power || power->op != promql::ast::Operator::pow) return 1;
-    const bool left = std::string_view(text).starts_with("foo @");
-    if (!cursiv::ast_cast<promql::ast::Timestamped>(left ? power->left
-                                                         : power->right))
-      return 1;
-  }
-  {
     const auto r =
-        language.language.parser->parse("foo @ 123 ^ -2", cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty()) return 1;
+        cursiv::test::expectCleanParse(*language.language.parser, text, text);
+
     const auto* query = r.valueAs<promql::ast::Query>();
     const auto* power =
         query ? cursiv::ast_cast<promql::ast::BinaryExpr>(query->expression)
               : nullptr;
-    if (!power || !cursiv::ast_cast<promql::ast::Timestamped>(power->left) ||
-        !cursiv::ast_cast<promql::ast::UnaryExpr>(power->right))
-      return 1;
+    REQUIRE(power);
+    CHECK(power->op == promql::ast::Operator::pow);
+    const bool left = std::string_view(text).starts_with("foo @");
+    CHECK(cursiv::ast_cast<promql::ast::Timestamped>(left ? power->left
+                                                          : power->right));
   }
   {
-    const auto r = language.language.parser->parse("foo @ start() offset 5m",
-                                                   cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        r.value == nullptr)
-      return 1;
+    const auto r = cursiv::test::expectCleanParse(*language.language.parser,
+                                                  "foo @ 123 ^ -2");
+
+    const auto* query = r.valueAs<promql::ast::Query>();
+    const auto* power =
+        query ? cursiv::ast_cast<promql::ast::BinaryExpr>(query->expression)
+              : nullptr;
+    REQUIRE(power);
+    REQUIRE(cursiv::ast_cast<promql::ast::Timestamped>(power->left));
+    CHECK(cursiv::ast_cast<promql::ast::UnaryExpr>(power->right));
+  }
+  {
+    cursiv::test::expectCleanParse(*language.language.parser,
+                                   "foo @ start() offset 5m");
   }
   {
     auto doc = language.shared->documentFactory->fromString(
         "sum(foo) @ 1", "file:///audit.promql", cursiv::kNoCancel);
-    if (!doc->parseResult.accepted || doc->parseResult.cst().recovered() ||
-        !doc->parseResult.diagnostics.empty())
-      return 1;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(*doc, diagnostics,
-                                                          cursiv::kNoCancel);
-    if (diagnostics.empty()) return 1;
+    REQUIRE(doc->parseResult.accepted);
+    REQUIRE(!doc->parseResult.cst().recovered());
+    CHECK(doc->parseResult.diagnostics.empty());
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            *doc, cursiv::kNoCancel);
+    CHECK(!diagnostics.empty());
   }
   {
     auto doc = language.shared->documentFactory->fromString(
         "foo @ timestamp(bar)", "file:///audit.promql", cursiv::kNoCancel);
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(*doc, diagnostics,
-                                                          cursiv::kNoCancel);
-    if (diagnostics.empty()) return 1;
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            *doc, cursiv::kNoCancel);
+    CHECK(!diagnostics.empty());
   }
   for (const char* text : {"foo[up]", "foo offset up"}) {
     auto doc = language.shared->documentFactory->fromString(
         text, "file:///duration.promql", cursiv::kNoCancel);
-    if (!doc->parseResult.accepted || doc->parseResult.cst().recovered() ||
-        !doc->parseResult.diagnostics.empty())
-      return 1;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(*doc, diagnostics,
-                                                          cursiv::kNoCancel);
-    if (diagnostics.empty()) return 1;
+    REQUIRE(doc->parseResult.accepted);
+    REQUIRE(!doc->parseResult.cst().recovered());
+    CHECK(doc->parseResult.diagnostics.empty());
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            *doc, cursiv::kNoCancel);
+    CHECK(!diagnostics.empty());
   }
-  return 0;
 }
 
-int main() {
-  if (!promql_audit::run(engine())) return 1;
-  if (audit_regression()) {
-    std::fputs("audit regression failed\n", stderr);
-    return 1;
-  }
+namespace {
+
+void the_examples_parse() {
+  promql_audit::run(engine());
+  audit_regression();
   std::vector<fs::path> docs;
   // CURSIV_TEST_DIR holds documents written for this port, exercising
   // constructs the upstream corpus never reaches; CURSIV_EXAMPLE_DIR is the
@@ -240,37 +211,31 @@ int main() {
          fs::recursive_directory_iterator(dir))
       if (entry.is_regular_file() && entry.path().extension() == ".promql")
         docs.push_back(entry.path());
-  if (docs.empty()) return fail("no example documents found");
+  REQUIRE(!docs.empty());
 
   fs::path readback_doc;
   for (const fs::path& doc : docs) {
-    const std::string text = read_file(doc);
-    const cursiv::ParseResult result = engine().parse(text, cursiv::kNoCancel);
+    const std::string text = cursiv::test::readFile(doc.string());
+    CHECK(!text.empty());
     // This historical example is native-invalid: @ accepts a numeric
     // timestamp or start()/end(), never an arbitrary function expression.
     // Keep the original input as a negative regression rather than asking
     // the grammar to repair it into a different query.
     if (doc.filename() == "at_modifier_expression.promql") {
-      if (result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty())
-        return fail(doc.string() + ": native-invalid @ expression accepted");
+      const cursiv::ParseResult result =
+          engine().parse(text, cursiv::kNoCancel);
+      REQUIRE(!result.accepted || result.cst().recovered() ||
+              !result.diagnostics.empty());
       continue;
     }
-    if (!result.accepted) return fail(doc.string() + ": the parse was refused");
-    if (result.cst().recovered())
-      return fail(doc.string() + ": the parse needed repair");
-    if (!result.diagnostics.empty())
-      return fail(doc.string() + ": the parse left diagnostics");
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<promql::ast::Query>)
-      return fail(doc.string() + ": the parse built no query");
+    const cursiv::ParseResult result =
+        cursiv::test::expectCleanParse(engine(), text, doc.string());
+    const auto* const root = result.valueAs<promql::ast::Query>();
+    REQUIRE(root != nullptr);
     if (doc.filename() == "vector_match_operation.promql") readback_doc = doc;
   }
 
-  if (readback_doc.empty())
-    return fail(
-        "vector_match_operation.promql was not found among the examples");
+  REQUIRE(!readback_doc.empty());
 
   // Read real field values out of one document's AST: a converter or a
   // grouping that silently misfires would still leave `recovered()` false
@@ -278,68 +243,67 @@ int main() {
   //
   //   max by (very, second)(foo_metric{very=~'important', something='else'})
   //     > 0 AND ON(host,project)(metric_name) > 0
-  const std::string text = read_file(readback_doc);
+  const std::string text = cursiv::test::readFile(readback_doc.string());
   const cursiv::ParseResult result = engine().parse(text, cursiv::kNoCancel);
   const auto& query = *static_cast<const promql::ast::Query*>(result.value);
 
-  if (query.expression == nullptr ||
-      query.expression->type != &cursiv::kAstTypeTag<promql::ast::BinaryExpr>)
-    return fail("vector_match_operation: expected a binary expression");
+  REQUIRE(query.expression != nullptr);
+  REQUIRE(query.expression->type ==
+          &cursiv::kAstTypeTag<promql::ast::BinaryExpr>);
   const auto& top =
       *static_cast<const promql::ast::BinaryExpr*>(query.expression);
-  if (top.op != promql::ast::Operator::logical_and)
-    return fail("vector_match_operation: expected AND at the top");
-  if (top.matching == nullptr || top.matching->ignoring ||
-      top.matching->labels.size() != 2 || top.matching->labels[0] != "host" ||
-      top.matching->labels[1] != "project")
-    return fail("vector_match_operation: wrong ON(...) matching clause");
+  CHECK(top.op == promql::ast::Operator::logical_and);
+  REQUIRE(top.matching != nullptr);
+  REQUIRE(!top.matching->ignoring);
+  REQUIRE(top.matching->labels.size() == 2);
+  CHECK(top.matching->labels[0] == "host");
+  CHECK(top.matching->labels[1] == "project");
 
-  if (top.left == nullptr ||
-      top.left->type != &cursiv::kAstTypeTag<promql::ast::BinaryExpr>)
-    return fail("vector_match_operation: expected a comparison on the left");
+  REQUIRE(top.left != nullptr);
+  REQUIRE(top.left->type == &cursiv::kAstTypeTag<promql::ast::BinaryExpr>);
   const auto& leftCompare =
       *static_cast<const promql::ast::BinaryExpr*>(top.left);
-  if (leftCompare.op != promql::ast::Operator::gt)
-    return fail("vector_match_operation: expected > on the left");
-  if (leftCompare.left == nullptr ||
-      leftCompare.left->type !=
-          &cursiv::kAstTypeTag<promql::ast::AggregationExpr>)
-    return fail("vector_match_operation: expected an aggregation");
+  CHECK(leftCompare.op == promql::ast::Operator::gt);
+  REQUIRE(leftCompare.left != nullptr);
+  REQUIRE(leftCompare.left->type ==
+          &cursiv::kAstTypeTag<promql::ast::AggregationExpr>);
   const auto& agg =
       *static_cast<const promql::ast::AggregationExpr*>(leftCompare.left);
-  if (agg.op != "max" || !agg.hasGrouping || agg.without ||
-      agg.groupBy.size() != 2 || agg.groupBy[0] != "very" ||
-      agg.groupBy[1] != "second")
-    return fail("vector_match_operation: wrong aggregation clause");
-  if (agg.args.size() != 1 ||
-      agg.args[0]->type != &cursiv::kAstTypeTag<promql::ast::Selector>)
-    return fail("vector_match_operation: wrong aggregation argument");
+  CHECK(agg.op == "max");
+  REQUIRE(agg.hasGrouping);
+  REQUIRE(!agg.without);
+  REQUIRE(agg.groupBy.size() == 2);
+  CHECK(agg.groupBy[0] == "very");
+  CHECK(agg.groupBy[1] == "second");
+  REQUIRE(agg.args.size() == 1);
+  REQUIRE(agg.args[0]->type == &cursiv::kAstTypeTag<promql::ast::Selector>);
   const auto& sel = *static_cast<const promql::ast::Selector*>(agg.args[0]);
-  if (sel.metric != "foo_metric" || sel.matchers.size() != 2)
-    return fail("vector_match_operation: wrong selector");
-  if (sel.matchers[0]->name != "very" ||
-      sel.matchers[0]->op != promql::ast::Operator::re ||
-      sel.matchers[0]->value != "important")
-    return fail("vector_match_operation: wrong first label matcher");
-  if (sel.matchers[1]->name != "something" ||
-      sel.matchers[1]->op != promql::ast::Operator::eq ||
-      sel.matchers[1]->value != "else")
-    return fail("vector_match_operation: wrong second label matcher");
+  CHECK(sel.metric == "foo_metric");
+  REQUIRE(sel.matchers.size() == 2);
+  CHECK(sel.matchers[0]->name == "very");
+  CHECK(sel.matchers[0]->op == promql::ast::Operator::re);
+  CHECK(sel.matchers[0]->value == "important");
+  CHECK(sel.matchers[1]->name == "something");
+  CHECK(sel.matchers[1]->op == promql::ast::Operator::eq);
+  CHECK(sel.matchers[1]->value == "else");
 
-  if (top.right == nullptr ||
-      top.right->type != &cursiv::kAstTypeTag<promql::ast::BinaryExpr>)
-    return fail("vector_match_operation: expected a comparison on the right");
+  REQUIRE(top.right != nullptr);
+  REQUIRE(top.right->type == &cursiv::kAstTypeTag<promql::ast::BinaryExpr>);
   const auto& rightCompare =
       *static_cast<const promql::ast::BinaryExpr*>(top.right);
-  if (rightCompare.op != promql::ast::Operator::gt ||
-      rightCompare.left == nullptr ||
-      rightCompare.left->type != &cursiv::kAstTypeTag<promql::ast::Selector>)
-    return fail("vector_match_operation: wrong right-hand comparison");
+  CHECK(rightCompare.op == promql::ast::Operator::gt);
+  REQUIRE(rightCompare.left != nullptr);
+  REQUIRE(rightCompare.left->type ==
+          &cursiv::kAstTypeTag<promql::ast::Selector>);
   const auto& rightSel =
       *static_cast<const promql::ast::Selector*>(rightCompare.left);
-  if (rightSel.metric != "metric_name")
-    return fail("vector_match_operation: wrong right-hand metric name");
+  CHECK(rightSel.metric == "metric_name");
+}
 
-  std::printf("promql: %zu documents parse clean\n", docs.size());
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("promql_grammar_test");
 }

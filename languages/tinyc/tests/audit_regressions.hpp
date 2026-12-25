@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
@@ -18,9 +19,9 @@ inline void run() {
   const std::string text =
       "{if(a)if(b)c;else d; do e=e+1;while(e<3); {;{}} "
       "a=b=9223372036854775808;}";
-  const auto parsed = language.language.parser->parse(text, cursiv::kNoCancel);
-  CHECK(parsed.accepted && !parsed.cst().recovered() &&
-        parsed.diagnostics.empty());
+  const auto parsed =
+      cursiv::test::expectCleanParse(*language.language.parser, text);
+
   const auto* program = cursiv::ast_cast<ast::Program>(parsed.value);
   const auto* block =
       program && program->statements.size() == 1
@@ -63,9 +64,8 @@ inline void run() {
   }
   {
     const auto zeros =
-        language.language.parser->parse("0000001;", cursiv::kNoCancel);
-    CHECK(zeros.accepted && !zeros.cst().recovered() &&
-          zeros.diagnostics.empty());
+        cursiv::test::expectCleanParse(*language.language.parser, "0000001;");
+
     const auto* root = cursiv::ast_cast<ast::Program>(zeros.value);
     const auto* s = root && root->statements.size() == 1
                         ? cursiv::ast_cast<ast::ExprStmt>(root->statements[0])
@@ -75,9 +75,8 @@ inline void run() {
   }
   {
     const auto comparison =
-        language.language.parser->parse("a+b<c-d;", cursiv::kNoCancel);
-    CHECK(comparison.accepted && !comparison.cst().recovered() &&
-          comparison.diagnostics.empty());
+        cursiv::test::expectCleanParse(*language.language.parser, "a+b<c-d;");
+
     const auto* root = comparison.valueAs<ast::Program>();
     const auto* statement =
         root && root->statements.size() == 1
@@ -114,9 +113,9 @@ inline void run() {
     CHECK(document.parseResult.accepted &&
           !document.parseResult.cst().recovered() &&
           document.parseResult.diagnostics.empty());
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document, diagnostics,
-                                                          cursiv::kNoCancel);
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            document, cursiv::kNoCancel);
     bool found = false;
     for (const auto& d : diagnostics)
       if (d.code && d.code->string() == item.code) {

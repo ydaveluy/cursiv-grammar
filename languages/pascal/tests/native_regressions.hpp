@@ -1,8 +1,9 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -14,7 +15,7 @@ template <class T>
 const T* as(const cursiv::AstNode* n) {
   return cursiv::ast_cast<T>(n);
 }
-inline bool run(const pascal::PascalCoreServices& services) {
+inline void run(const pascal::PascalCoreServices& services) {
   namespace ast = pascal::ast;
   const auto& parser = *services.parser;
   struct Case {
@@ -258,10 +259,10 @@ program demo; procedure p(procedure f); begin f; end; procedure q; begin end; be
   };
   for (const auto& c : cases) {
     const std::string text = c.text;
-    const auto r = parser.parse(text, cursiv::kNoCancel);
+    const auto r = cursiv::test::expectCleanParse(parser, text);
     bool parents = r.value != nullptr;
     std::unordered_set<const cursiv::AstNode*> seen;
-    const auto walk = [&](auto&& self, const cursiv::AstNode& n) -> void {
+    const auto walk = [&](auto&& self, const cursiv::AstNode& n) {
       if (!seen.insert(&n).second) {
         parents = false;
         return;
@@ -275,21 +276,11 @@ program demo; procedure p(procedure f); begin f; end; procedure q; begin end; be
     if (r.value) walk(walk, *r.value);
     parents &= seen.size() == r.nodes().size();
     const auto validation = cursiv::test::validationHelper(services, text);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        !parents || !validation.diagnostics.empty()) {
-      std::fprintf(stderr, "pascal: native case failed: %s\n", c.name);
-      for (const auto& d : validation.diagnostics)
-        std::fprintf(stderr, "%s\n", d.message.c_str());
-      return false;
-    }
+
+    REQUIRE(parents);
+    CHECK(validation.diagnostics.empty());
   }
-  bool ok = true;
-  const auto check = [&](bool yes, const char* what) {
-    if (!yes) {
-      std::fprintf(stderr, "pascal: AST: %s\n", what);
-      ok = false;
-    }
-  };
+
   const auto block = [](const cursiv::ParseResult& r) {
     const auto* p = as<ast::Program>(r.value);
     return p ? as<ast::CompoundStmt>(p->block->body) : nullptr;
@@ -307,40 +298,32 @@ program demo; procedure p(procedure f); begin f; end; procedure q; begin end; be
        {"program if; begin end.", "program p; var BeGiN:integer; begin end.",
         "program p; const while=1; begin end."}) {
     const auto result = parser.parse(invalid, cursiv::kNoCancel);
-    check(!result.accepted || result.cst().recovered() ||
-              !result.diagnostics.empty(),
-          "reserved words cannot be ordinary names");
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
   {
-    const auto result = parser.parse(
-        "program p; var ifx,&if:integer; begin ifx:=1; &if:=ifx; end.",
-        cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        parser, "program p; var ifx,&if:integer; begin ifx:=1; &if:=ifx; end.");
     const auto* program = as<ast::Program>(result.value);
     const auto* decl = program && !program->block->decls.empty()
                            ? as<ast::VarDecl>(program->block->decls[0])
                            : nullptr;
-    check(result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty() && decl && decl->names.size() == 2 &&
-              decl->names[0] == "ifx" && decl->names[1] == "if",
-          "word boundaries and escaped reserved names retain values");
+    CHECK(decl && decl->names.size() == 2 && decl->names[0] == "ifx" &&
+          decl->names[1] == "if");
   }
   {
-    const auto result =
-        parser.parse("program p; begin writeln(+2 ** 3 ** 2,-2 ** 2); end.",
-                     cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        parser, "program p; begin writeln(+2 ** 3 ** 2,-2 ** 2); end.");
     const auto* power = as<ast::BinaryExpr>(argument(result));
     const auto* first = power ? as<ast::BinaryExpr>(power->left) : nullptr;
     const auto* positive = first ? as<ast::UnaryExpr>(first->left) : nullptr;
     const auto* negative = as<ast::UnaryExpr>(argument(result, 1));
     const auto* negativePower =
         negative ? as<ast::BinaryExpr>(negative->operand) : nullptr;
-    check(result.accepted && !result.cst().recovered() && power &&
-              power->op == "**" && first && first->op == "**" && positive &&
-              positive->op == "+" && positive->parent == first && negative &&
-              negative->op == "-" && negativePower &&
-              negativePower->op == "**" && negativePower->parent == negative,
-          "FPC power associates left, unary plus is a factor and minus wraps "
-          "power");
+    CHECK(power && power->op == "**" && first && first->op == "**" &&
+          positive && positive->op == "+" && positive->parent == first &&
+          negative && negative->op == "-" && negativePower &&
+          negativePower->op == "**" && negativePower->parent == negative);
   }
   {
     const std::string text =
@@ -350,19 +333,16 @@ program demo; procedure p(procedure f); begin f; end; procedure q; begin end; be
     const char* integers[] = {"$FF", "%101", "&17", "18446744073709551615"};
     for (std::size_t i = 0; i < 4; ++i) {
       const auto* n = as<ast::NumberLit>(argument(r, i));
-      check(n && n->spelling == integers[i],
-            "integer spelling and full unsigned range");
+      CHECK(n && n->spelling == integers[i]);
     }
     const auto* real = as<ast::NumberLit>(argument(r, 4));
-    check(real && real->spelling == "1.25E+02",
-          "real spelling retains exponent and precision");
+    CHECK(real && real->spelling == "1.25E+02");
   }
   {
     const std::string text = "program p; begin writeln('A'#13#10#$42'Z'); end.";
     const auto r = parser.parse(text, cursiv::kNoCancel);
     const auto* s = as<ast::StringLit>(argument(r));
-    check(s && s->spelling == "'A'#13#10#$42'Z'",
-          "adjacent quoted segments and character codes are lossless");
+    CHECK(s && s->spelling == "'A'#13#10#$42'Z'");
   }
   {
     const std::string text = "program p; const n=1+2*3; begin end.";
@@ -371,9 +351,8 @@ program demo; procedure p(procedure f); begin f; end; procedure q; begin end; be
     const auto* c = p ? as<ast::ConstDecl>(p->block->decls[0]) : nullptr;
     const auto* add = c ? as<ast::BinaryExpr>(c->value) : nullptr;
     const auto* mul = add ? as<ast::BinaryExpr>(add->right) : nullptr;
-    check(c && c->name == "n" && add && add->op == "+" && mul &&
-              mul->op == "*" && mul->parent == add,
-          "constant-expression precedence and parents");
+    CHECK(c && c->name == "n" && add && add->op == "+" && mul &&
+          mul->op == "*" && mul->parent == add);
   }
   {
     const std::string text = "program p; begin System.Writeln(); end.";
@@ -383,9 +362,8 @@ program demo; procedure p(procedure f); begin f; end; procedure q; begin end; be
     const auto* c = s ? as<ast::CallExpr>(s->value) : nullptr;
     const auto* f = c ? as<ast::FieldExpr>(c->callee) : nullptr;
     const auto* n = f ? as<ast::NameExpr>(f->object) : nullptr;
-    check(c && c->args.empty() && f && f->field == "Writeln" && n &&
-              n->name == "System" && f->parent == c && n->parent == f,
-          "qualified empty calls own the callee expression");
+    CHECK(c && c->args.empty() && f && f->field == "Writeln" && n &&
+          n->name == "System" && f->parent == c && n->parent == f);
   }
   {
     const std::string text = "program p; begin p:=@r.a; end.";
@@ -393,8 +371,7 @@ program demo; procedure p(procedure f); begin f; end; procedure q; begin end; be
     const auto* b = block(r);
     const auto* a = b ? as<ast::AssignStmt>(b->statements[0]) : nullptr;
     const auto* u = a ? as<ast::UnaryExpr>(a->value) : nullptr;
-    check(u && u->op == "@" && as<ast::FieldExpr>(u->operand),
-          "address-of wraps the full variable designator");
+    CHECK(u && u->op == "@" && as<ast::FieldExpr>(u->operand));
   }
   {
     const std::string text =
@@ -409,11 +386,10 @@ program demo; procedure p(procedure f); begin f; end; procedure q; begin end; be
     const auto* definition = u && u->implementationDecls.size() == 1
                                  ? as<ast::FuncDecl>(u->implementationDecls[0])
                                  : nullptr;
-    check(u && u->name.size() == 1 && u->name[0] == "u" && signature &&
-              !signature->body && definition && definition->body &&
-              !u->initialization.empty() && !u->finalization.empty() &&
-              signature->parent == u && definition->parent == u,
-          "unit sections and routine signatures retain distinct ownership");
+    CHECK(u && u->name.size() == 1 && u->name[0] == "u" && signature &&
+          !signature->body && definition && definition->body &&
+          !u->initialization.empty() && !u->finalization.empty() &&
+          signature->parent == u && definition->parent == u);
   }
   {
     const std::string text =
@@ -423,9 +399,8 @@ program demo; procedure p(procedure f); begin f; end; procedure q; begin end; be
     const auto* a = x ? as<ast::BinaryExpr>(x->left) : nullptr;
     const auto* s = a ? as<ast::BinaryExpr>(a->left) : nullptr;
     const auto* n = x ? as<ast::BinaryExpr>(x->right) : nullptr;
-    check(x && x->op == "xor" && a && a->op == "+" && s && s->op == "shl" &&
-              n && n->op == "and",
-          "native bit-operator precedence (Free Pascal prints 4)");
+    CHECK(x && x->op == "xor" && a && a->op == "+" && s && s->op == "shl" &&
+          n && n->op == "and");
   }
   {
     const std::string text =
@@ -446,22 +421,39 @@ program demo; procedure p(procedure f); begin f; end; procedure q; begin end; be
                           ? as<ast::CallExpr>(c->args[1]->value)
                           : nullptr;
     const auto* name = chr ? as<ast::NameExpr>(chr->callee) : nullptr;
-    check(v && v->names.size() == 1 && v->names[0] == "begin" && t &&
-              t->name == "true" && name && name->name == "chr",
-          "escaped names and predefined identifiers stay ordinary names");
+    CHECK(v && v->names.size() == 1 && v->names[0] == "begin" && t &&
+          t->name == "true" && name && name->name == "chr");
+  }
+  // A comment holds others of its kind. One that is not closed after the
+  // program is read as a comment up to the end of the text.
+  {
+    const std::string text =
+        "program p; begin f(1{}, 2{a{b}c{{d}}e}(**)(*(*b*){*)); g end.";
+    const auto r = cursiv::test::expectCleanParse(parser, text, text);
+    const auto* call = as<ast::ExprStmt>(block(r)->statements[0]);
+    const auto* c = call ? as<ast::CallExpr>(call->value) : nullptr;
+    CHECK(c && c->args.size() == 2 && block(r)->statements.size() == 2);
+    std::string hidden;
+    for (cursiv::NodeId id = 0; id < r.cst().size(); ++id)
+      if (r.cst()[id].isHidden()) hidden += std::string(r.cst().text(id)) + "|";
+    CHECK(hidden == "{}|{a{b}c{{d}}e}|(**)|(*(*b*){*)|");
+  }
+  for (const std::string comment : {"{a", "(*a", "{a{b}c", "(*a(*b*)c"}) {
+    const std::string program = "program p; begin end.";
+    const std::string text = program + comment;
+    const auto r = parser.parse(text, cursiv::kNoCancel);
+    CHECK(r.diagnostics.size() == 1 &&
+          r.diagnostics[0].kind == cursiv::DiagnosticKind::Replaced &&
+          r.diagnostics[0].begin == program.size() &&
+          r.diagnostics[0].end == text.size());
   }
   for (const char* text :
        {"program p; begin writeln('a\nb'); end.",
         "program p; begin writeln(#1114112); end.",
         "program p; begin 1:=2; end.", "program p; begin 1+2; end."}) {
-    const auto r = parser.parse(text, cursiv::kNoCancel);
+    cursiv::test::expectCleanParse(parser, text, text);
     const auto validation = cursiv::test::validationHelper(services, text);
-    check(r.accepted && !r.cst().recovered() && !validation.diagnostics.empty(),
-          "invalid source reaches runtime validation");
+    CHECK(!validation.diagnostics.empty());
   }
-  std::printf(
-      "pascal: %zu native syntax cases, AST values and complete ownership\n",
-      std::size(cases));
-  return ok;
 }
 }  // namespace native_regressions

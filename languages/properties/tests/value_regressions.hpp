@@ -1,9 +1,10 @@
 #pragma once
-#include <cstdio>
 #include <map>
 #include <string>
 #include <string_view>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "properties/ast.hpp"
 namespace value_regressions {
@@ -14,8 +15,7 @@ struct Case {
   std::size_t count;
   bool invalid;
 };
-inline int run(const auto& language) {
-  int failures = 0;
+inline void run(const auto& language) {
   const Case cases[] = {
       {"empty", "", {}, 0, false},
       {"bare", "bare\n", {{"bare", ""}}, 1, false},
@@ -143,19 +143,16 @@ inline int run(const auto& language) {
       {"OpenJDK eof-only_space.properties", " \t\f", {}, 0, false},
   };
   for (const auto& c : cases) {
-    const auto r = language.language.parser->parse(c.source, cursiv::kNoCancel);
+    const auto r = cursiv::test::expectCleanParse(*language.language.parser,
+                                                  c.source, c.name);
     const auto* doc = r.template valueAs<properties::ast::Document>();
-    bool good =
-        r.accepted && !r.cst().recovered() && r.diagnostics.empty() && doc;
+    CHECK(doc != nullptr);
     std::map<std::string, std::string> values;
     std::size_t entries = 0;
     if (doc)
       for (const auto& row : doc->rows) {
         std::visit(
-            [&](const auto* node) {
-              good = good && node && node->parent == doc;
-            },
-            row);
+            [&](const auto* node) { CHECK(node && node->parent == doc); }, row);
         if (const auto* entry = std::get_if<properties::ast::Entry*>(&row);
             entry && *entry) {
           ++entries;
@@ -163,28 +160,24 @@ inline int run(const auto& language) {
               std::string((*entry)->value.value_or(""));
         }
       }
-    good = good && entries == c.count && (c.invalid || values == c.values);
+    CHECK(entries == c.count);
+    CHECK(c.invalid || values == c.values);
     const auto validation = cursiv::test::validationHelper(
         language.language, std::string(c.source));
     std::size_t errors = 0, warnings = 0;
     for (const auto& diagnostic : validation.diagnostics) {
       errors += diagnostic.severity == cursiv::DiagnosticSeverity::Error;
       warnings += diagnostic.severity == cursiv::DiagnosticSeverity::Warning;
-      if (diagnostic.severity == cursiv::DiagnosticSeverity::Error)
-        good = good && diagnostic.range.begin == c.source.find("\\u") &&
-               diagnostic.range.end > diagnostic.range.begin;
+      if (diagnostic.severity == cursiv::DiagnosticSeverity::Error) {
+        CHECK(diagnostic.range.begin == c.source.find("\\u"));
+        CHECK(diagnostic.range.end > diagnostic.range.begin);
+      }
     }
-    good = good && errors == (c.invalid ? 1u : 0u) &&
-           warnings == (std::string_view(c.name).find("duplicate") !=
-                                std::string_view::npos
-                            ? 1u
-                            : 0u);
-    if (!good) {
-      std::fprintf(stderr, "properties exact values/parents/runtime: %s\n",
-                   c.name);
-      ++failures;
-    }
+    CHECK(errors == (c.invalid ? 1u : 0u));
+    CHECK(warnings ==
+          (std::string_view(c.name).find("duplicate") != std::string_view::npos
+               ? 1u
+               : 0u));
   }
-  return failures;
 }
 }  // namespace value_regressions

@@ -4,8 +4,7 @@
 cursiv_generate_language(ID bcpl
     GRAMMAR    bcpl/BcplGrammar.hpp
     NAMESPACE  bcpl::Bcpl
-    EXTENSIONS .bcpl
-    OUT        bcpl/generated)
+    EXTENSIONS .bcpl)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

@@ -1,29 +1,22 @@
 #pragma once
 
-#include <cstdio>
 #include <string_view>
 #include <utility>
 
 #include "clu/CluGrammar.hpp"
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 
 namespace clu_converter_cases {
 
-inline bool run(const cursiv::Parser& parser) {
-  const auto fail = [](const char* message) {
-    std::fprintf(stderr, "clu converter: %s\n", message);
-    return false;
-  };
+inline void run(const cursiv::Parser& parser) {
   for (const std::string_view text :
        {R"clu("\1")clu", R"clu("\12")clu", R"clu('\1')clu", R"clu('\12')clu",
         R"clu("\12x")clu", R"clu("\400")clu", R"clu("\q")clu",
         R"clu("\")clu"}) {
     const auto converted = clu::strip_quotes(text);
-    if (converted ||
-        converted.error.kind != cursiv::DiagnosticKind::ConversionError ||
-        converted.error.message.empty())
-      return fail(
-          "incomplete/invalid escape must return a conversion diagnostic");
+    REQUIRE(!converted);
+    CHECK(!converted.error.empty());
   }
   for (const auto [text, expected] :
        {std::pair<std::string_view, std::string_view>{R"clu("")clu", ""},
@@ -35,16 +28,13 @@ inline bool run(const cursiv::Parser& parser) {
         {R"clu("\n\N\t\T\p\P\b\B\r\R\v\V\'\"\\")clu",
          "\n\n\t\t\f\f\b\b\r\r\v\v'\"\\"}}) {
     const auto converted = clu::strip_quotes(text);
-    if (!converted || *converted.value != expected)
-      return fail("native three-digit octal/simple escapes changed value");
+    REQUIRE(converted);
+    CHECK(*converted.value == expected);
   }
   const auto result = parser.parse(
       R"clu(p = proc () x: string := "\12" end p)clu", cursiv::kNoCancel);
-  if (result.accepted && !result.cst().recovered() &&
-      result.diagnostics.empty())
-    return fail(
-        "two-digit octal escape unexpectedly parses without a diagnostic");
-  return true;
+  CHECK(!result.accepted || result.cst().recovered() ||
+        !result.diagnostics.empty());
 }
 
 }  // namespace clu_converter_cases

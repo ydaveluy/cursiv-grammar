@@ -1,8 +1,3 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 # The grammar itself: every document under example/ parses clean.
 add_executable(bencoding_grammar_test grammar_test.cpp)
 target_link_libraries(bencoding_grammar_test PRIVATE bencodingCore cursiv::test cursiv::lsp)
@@ -18,5 +13,6 @@ if(TARGET bencoding_cli)
 endif()
 
 add_executable(bencoding_reference_table_test reference_table_test.cpp)
-target_link_libraries(bencoding_reference_table_test PRIVATE bencodingCore)
+target_link_libraries(bencoding_reference_table_test
+    PRIVATE bencodingCore cursiv::test)
 add_test(NAME bencoding_reference_table_test COMMAND bencoding_reference_table_test)

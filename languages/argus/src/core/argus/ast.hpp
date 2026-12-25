@@ -327,13 +327,9 @@ struct AssignStatement : cursiv::Extends<Statement> {
   Expression* collector = nullptr;
 };
 
-// A postfix chain already ends in a `.name` selection on its own, so a
-// dedicated field-assignment shape would be redundant with this one and is
-// folded in; `index` is a bounded, single, optional trailing expression
-// (not a repeated postfix) for a bracket-free indexed assignment.
+// `a.b := e` and `a[i] := e`: the target is the whole postfix chain.
 struct IndexAssignStatement : cursiv::Extends<Statement> {
   Expression* target = nullptr;
-  Expression* index = nullptr;
   Expression* value = nullptr;
 };
 

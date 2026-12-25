@@ -283,6 +283,9 @@ struct Tnsnames : cursiv::GrammarSpec {
           as<true>(ikw<"YES"> | ikw<"ON">) |
           as<false>(ikw<"NO"> | ikw<"OFF">)) +
       lit<")">;
+  static constexpr auto DHsParam =
+      lit<"("> + ikw<"HS"> + lit<"="> +
+      append<&ast::Description::hsValues>(as<true>(ikw<"OK">)) + lit<")">;
   static constexpr auto DSduParam =
       lit<"("> + ikw<"SDU"> + lit<"="> +
       append<&ast::Description::sdus>(ref<IntegerValue>) + lit<")">;
@@ -317,7 +320,7 @@ struct Tnsnames : cursiv::GrammarSpec {
       many(DEnableParam | DFailoverParam | DLoadBalanceParam | DSduParam |
            DRecvBufParam | DSendBufParam | DSourceRouteParam |
            DServiceTypeParam | DSecurityParam | DConnTimeoutParam |
-           DRetryCountParam | DRetryDelayParam | DTctParam);
+           DRetryCountParam | DRetryDelayParam | DTctParam | DHsParam);
 
   static constexpr auto DescriptionAddresses =
       assign<&ast::Description::addressList>(ref<AddressList>) |

@@ -2,13 +2,12 @@
 // workspace would build one, then read a few field values back out of one
 // document to catch a converter that silently yields the wrong value.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -16,11 +15,6 @@
 #include "flatbuffers/ast.hpp"
 
 namespace {
-
-int fail(const std::string& what) {
-  std::fprintf(stderr, "flatbuffers: %s\n", what.c_str());
-  return 1;
-}
 
 const flatbuffers::ast::TypeDecl* find_type(
     const flatbuffers::ast::Schema& schema, std::string_view name) {
@@ -51,7 +45,7 @@ const flatbuffers::ast::Field* find_field(const flatbuffers::ast::TypeDecl& td,
   return nullptr;
 }
 
-int schema_regressions(const cursiv::Parser& parser) {
+void schema_regressions(const cursiv::Parser& parser) {
   namespace ast = flatbuffers::ast;
   const std::string source = "\xef\xbb\xbf" + std::string(R"fbs(
 attribute custom;
@@ -70,26 +64,27 @@ namespace;
 root_type N.Request;
 { "n":1 }
 )fbs");
-  const auto result = parser.parse(source, cursiv::kNoCancel);
-  if (!result.accepted || result.cst().recovered() ||
-      !result.diagnostics.empty())
-    return fail("schema regressions did not parse clean");
+  const auto result = cursiv::test::expectCleanParse(parser, source);
+
   const auto* schema = result.valueAs<ast::Schema>();
-  if (schema == nullptr) return fail("schema regressions built no schema");
+  REQUIRE(schema != nullptr);
   const auto* defaults = find_type(*schema, "Defaults");
   const auto* flags = find_enum(*schema, "Flags");
   const auto* empty = find_enum(*schema, "Empty");
-  if (defaults == nullptr || defaults->fields.size() != 4 ||
-      defaults->metadata.size() != 1 ||
-      defaults->metadata[0]->value != "A\nB😀C" ||
-      defaults->fields[0]->defaultValue != "0x1.8p+2" ||
-      defaults->fields[1]->defaultValue != "-INFINITY" ||
-      defaults->fields[2]->defaultValue != "cos(0)" ||
-      defaults->fields[3]->defaultValue != "A B" || flags == nullptr ||
-      flags->values.size() != 2 || flags->values[0]->metadata.size() != 1 ||
-      flags->values[0]->metadata[0]->value != "enum" || empty == nullptr ||
-      !empty->values.empty())
-    return fail("schema regression values were lost");
+  REQUIRE(defaults != nullptr);
+  REQUIRE(defaults->fields.size() == 4);
+  REQUIRE(defaults->metadata.size() == 1);
+  CHECK(defaults->metadata[0]->value == "A\nB😀C");
+  CHECK(defaults->fields[0]->defaultValue == "0x1.8p+2");
+  CHECK(defaults->fields[1]->defaultValue == "-INFINITY");
+  CHECK(defaults->fields[2]->defaultValue == "cos(0)");
+  CHECK(defaults->fields[3]->defaultValue == "A B");
+  REQUIRE(flags != nullptr);
+  REQUIRE(flags->values.size() == 2);
+  REQUIRE(flags->values[0]->metadata.size() == 1);
+  CHECK(flags->values[0]->metadata[0]->value == "enum");
+  REQUIRE(empty != nullptr);
+  CHECK(empty->values.empty());
   bool payload = false, service = false, root = false, reset = false,
        json = false;
   for (const auto* node : result.nodes()) {
@@ -111,26 +106,16 @@ root_type N.Request;
     if (const auto* kv = cursiv::ast_cast<ast::KeyValue>(node))
       json = kv->name == "n" && std::get<std::string>(kv->value) == "1";
   }
-  return payload && service && root && reset && json
-             ? 0
-             : fail("schema regression nodes were lost");
+  CHECK(payload && service && root && reset && json);
 }
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   {
     const auto audit_language =
         cursiv::createLanguage<flatbuffers::FlatbuffersCoreServices,
                                flatbuffers::FlatbuffersSharedCoreServices,
                                flatbuffers::install_core_module>();
-    const auto audit_result =
-        audit_language.language.parser->parse("{}", cursiv::kNoCancel);
-    if (!audit_result.accepted || audit_result.cst().recovered() ||
-        !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
-      std::fprintf(stderr, "audit regression: clean parse expected\n");
-      return 1;
-    }
+    cursiv::test::expectCleanParse(*audit_language.language.parser, "{}");
   }
 
   namespace fs = std::filesystem;
@@ -140,7 +125,7 @@ int main() {
          fs::recursive_directory_iterator(dir))
       if (entry.is_regular_file() && entry.path().extension() == ".fbs")
         files.push_back(entry.path());
-  if (files.empty()) return fail("no example files found");
+  REQUIRE(!files.empty());
 
   const auto language =
       cursiv::createLanguage<flatbuffers::FlatbuffersCoreServices,
@@ -153,56 +138,43 @@ int main() {
         "enum Missing { A }"}) {
     const auto parsed =
         language.language.parser->parse(source, cursiv::kNoCancel);
-    if (parsed.accepted && !parsed.cst().recovered() &&
-        parsed.diagnostics.empty())
-      return fail(
-          "invalid native string escape/control or missing enum base accepted");
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
   }
   {
-    const auto parsed = language.language.parser->parse(
-        R"(attribute "\uD83D\uDE00\xC3\xA9";)", cursiv::kNoCancel);
+    const auto parsed = cursiv::test::expectCleanParse(
+        *language.language.parser, R"(attribute "\uD83D\uDE00\xC3\xA9";)");
     const flatbuffers::ast::Attribute* value = nullptr;
     for (const auto* node : parsed.nodes())
       if (const auto* a = cursiv::ast_cast<flatbuffers::ast::Attribute>(node))
         value = a;
-    if (!parsed.accepted || parsed.cst().recovered() ||
-        !parsed.diagnostics.empty() || !value || value->name != "😀é")
-      return fail("native paired Unicode/UTF-8 byte escapes lost their value");
+
+    REQUIRE(value);
+    CHECK(value->name == "😀é");
   }
 
-  if (schema_regressions(*language.language.parser)) return 1;
+  schema_regressions(*language.language.parser);
 
   for (const fs::path& path : files) {
-    std::ifstream file(path);
-    if (!file) return fail(path.string() + ": not readable");
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+    const std::string text = cursiv::test::readFile(path.string());
+    CHECK(!text.empty());
 
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail(path.string() + ": the parse needed repair");
-    if (!result.diagnostics.empty())
-      return fail(path.string() + ": the parse left diagnostics");
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, path.filename().string());
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<flatbuffers::ast::Schema>)
-      return fail(path.string() + ": the parse built no schema");
+    const auto* const root = result.valueAs<flatbuffers::ast::Schema>();
+    CHECK(root != nullptr);
   }
 
   // Read real field values back out of monster.fbs: a converter that
   // silently yields the wrong value passes every structural check above.
   {
-    std::ifstream file(fs::path(CURSIV_EXAMPLE_DIR) / "monster.fbs");
-    if (!file) return fail("monster.fbs: not readable");
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+    const std::string text = cursiv::test::readFile(
+        (fs::path(CURSIV_EXAMPLE_DIR) / "monster.fbs").string());
+    CHECK(!text.empty());
 
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered() || !result.diagnostics.empty())
-      return fail("monster.fbs: did not parse clean");
+        cursiv::test::expectCleanParse(*language.language.parser, text);
 
     const auto& schema =
         *static_cast<const flatbuffers::ast::Schema*>(result.value);
@@ -212,51 +184,58 @@ int main() {
       if (decl->type != &cursiv::kAstTypeTag<flatbuffers::ast::Namespace>)
         continue;
       const auto& ns = *static_cast<const flatbuffers::ast::Namespace*>(decl);
-      if (ns.path != "MyGame.Sample")
-        return fail("monster.fbs: namespace path misread");
+      CHECK(ns.path == "MyGame.Sample");
       sawNamespace = true;
     }
-    if (!sawNamespace) return fail("monster.fbs: no namespace declaration");
+    REQUIRE(sawNamespace);
 
     const flatbuffers::ast::EnumDecl* const color = find_enum(schema, "Color");
-    if (color == nullptr || color->baseType == nullptr ||
-        color->baseType->name != "byte" || color->values.size() != 3)
-      return fail("monster.fbs: enum Color misread");
-    if (color->values[0]->name != "Red" || color->values[0]->value != "0")
-      return fail("monster.fbs: enum value Red misread");
-    if (color->values[1]->name != "Green" ||
-        color->values[1]->value.has_value())
-      return fail("monster.fbs: enum value Green misread");
-    if (color->values[2]->name != "Blue" || color->values[2]->value != "2")
-      return fail("monster.fbs: enum value Blue misread");
+    REQUIRE(color != nullptr);
+    REQUIRE(color->baseType != nullptr);
+    CHECK(color->baseType->name == "byte");
+    REQUIRE(color->values.size() == 3);
+    CHECK(color->values[0]->name == "Red");
+    CHECK(color->values[0]->value == "0");
+    CHECK(color->values[1]->name == "Green");
+    REQUIRE(!color->values[1]->value.has_value());
+    CHECK(color->values[2]->name == "Blue");
+    CHECK(color->values[2]->value == "2");
 
     const flatbuffers::ast::TypeDecl* const monster =
         find_type(schema, "Monster");
-    if (monster == nullptr || monster->isStruct)
-      return fail("monster.fbs: table Monster misread");
+    REQUIRE(monster != nullptr);
+    REQUIRE(!monster->isStruct);
 
     const flatbuffers::ast::Field* const friendly =
         find_field(*monster, "friendly");
-    if (friendly == nullptr || friendly->type == nullptr ||
-        friendly->type->name != "bool" || friendly->defaultValue != "false" ||
-        friendly->metadata.size() != 1 ||
-        friendly->metadata[0]->name != "deprecated" ||
-        friendly->metadata[0]->value.has_value())
-      return fail("monster.fbs: field friendly misread");
+    REQUIRE(friendly != nullptr);
+    REQUIRE(friendly->type != nullptr);
+    CHECK(friendly->type->name == "bool");
+    CHECK(friendly->defaultValue == "false");
+    REQUIRE(friendly->metadata.size() == 1);
+    CHECK(friendly->metadata[0]->name == "deprecated");
+    REQUIRE(!friendly->metadata[0]->value.has_value());
 
     const flatbuffers::ast::Field* const color_f =
         find_field(*monster, "color");
-    if (color_f == nullptr || color_f->type == nullptr ||
-        color_f->type->name != "Color" || color_f->defaultValue != "Blue")
-      return fail("monster.fbs: field color misread");
+    REQUIRE(color_f != nullptr);
+    REQUIRE(color_f->type != nullptr);
+    CHECK(color_f->type->name == "Color");
+    CHECK(color_f->defaultValue == "Blue");
 
     const flatbuffers::ast::Field* const inv =
         find_field(*monster, "inventory");
-    if (inv == nullptr || inv->type == nullptr ||
-        inv->type->element == nullptr || inv->type->element->name != "ubyte")
-      return fail("monster.fbs: field inventory misread");
+    REQUIRE(inv != nullptr);
+    REQUIRE(inv->type != nullptr);
+    REQUIRE(inv->type->element != nullptr);
+    CHECK(inv->type->element->name == "ubyte");
   }
+}
 
-  std::printf("flatbuffers: %zu example(s) parse clean\n", files.size());
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("flatbuffers_grammar_test");
 }

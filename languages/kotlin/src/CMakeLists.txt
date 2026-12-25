@@ -4,8 +4,7 @@
 cursiv_generate_language(ID kotlin
     GRAMMAR    kotlin/KotlinGrammar.hpp
     NAMESPACE  kotlin::Kotlin
-    EXTENSIONS .kt
-    OUT        kotlin/generated)
+    EXTENSIONS .kt)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

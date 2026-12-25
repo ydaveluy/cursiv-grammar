@@ -1,63 +1,49 @@
 // The grammar end to end: every document of example/ parses clean -- no
 // repair, and a Database at the root.
 
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include "metamath/CoreServices.hpp"
 #include "metamath/ast.hpp"
 #include "modern_cases.hpp"
 
 namespace {
 
-int fail(const char* file, const char* what) {
-  std::fprintf(stderr, "metamath: %s: %s\n", file, what);
-  return 1;
-}
-
-std::string read(const char* path) {
-  std::ifstream in(path);
-  return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-}
-
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<metamath::MetamathCoreServices,
                              metamath::MetamathSharedCoreServices,
                              metamath::install_core_module>();
 
-  if (!metamath_audit::modern_cases(language)) return 1;
+  metamath_audit::modern_cases(language);
 
   const char* const files[] = {
       CURSIV_EXAMPLE_DIR "/example1.mm",
       CURSIV_EXAMPLE_DIR "/example2.mm",
+      CURSIV_EXAMPLE_DIR "/miu.mm",
       CURSIV_TEST_DIR "/demo.mm",
   };
 
   for (const char* const path : files) {
-    const std::string text = read(path);
-    if (text.empty()) return fail(path, "the document is not readable");
+    const std::string text = cursiv::test::readFile(path);
+    REQUIRE(!text.empty());
 
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail(path, "the document does not parse");
-    if (!result.diagnostics.empty())
-      return fail(path, "the document carries a diagnostic");
+        cursiv::test::expectCleanParse(*language.language.parser, text, path);
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<metamath::ast::Database>)
-      return fail(path, "the parse built no database");
+    const auto* const root = result.valueAs<metamath::ast::Database>();
+    CHECK(root != nullptr);
   }
+}
 
-  std::puts("metamath: every example parses");
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("metamath_grammar_test");
 }

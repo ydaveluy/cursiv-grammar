@@ -4,8 +4,7 @@
 cursiv_generate_language(ID xpath
     GRAMMAR    xpath/XpathGrammar.hpp
     NAMESPACE  xpath::Xpath
-    EXTENSIONS .xpath
-    OUT        xpath/generated)
+    EXTENSIONS .xpath)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

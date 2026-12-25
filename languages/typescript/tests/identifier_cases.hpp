@@ -1,11 +1,10 @@
 #pragma once
 
-#include <cstdio>
-#include <iterator>
 #include <string>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
@@ -13,7 +12,7 @@
 #include "typescript/ast.hpp"
 
 namespace typescript_identifier_cases {
-inline bool run(const typescript::TypeScriptCoreServices& services) {
+inline void run(const typescript::TypeScriptCoreServices& services) {
   struct Case {
     const char* name;
     const char* source;
@@ -46,31 +45,18 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
       {"type-digit", "type T=\\u0030;", false, ""},
       {"type-keyword", "type T=\\u0069f;", true, "\\u0069f"},
   };
-  bool ok = true;
+
   for (const auto& test : cases) {
     const auto parsed = services.parser->parse(test.source, cursiv::kNoCancel);
     const bool clean = parsed.accepted && !parsed.cst().recovered() &&
                        parsed.diagnostics.empty() && parsed.value;
     const auto validation =
         cursiv::test::validationHelper(services, std::string(test.source));
-    const auto check = [&](bool passed, const char* message) {
-      if (!passed) {
-        std::fprintf(stderr, "typescript identifier %s: %s; source=%s\n",
-                     test.name, message, test.source);
-        ok = false;
-      }
-    };
-    check((clean && validation.diagnostics.empty()) == test.accepted,
-          "native identifier character/position verdict");
+
+    CHECK((clean && validation.diagnostics.empty()) == test.accepted);
     if (!test.accepted) continue;
-    if (!clean) {
-      for (const auto& diagnostic : parsed.diagnostics)
-        std::fprintf(stderr, "kind=%u bytes=%u..%u %s\n",
-                     unsigned(diagnostic.kind), diagnostic.begin,
-                     diagnostic.end, diagnostic.message.c_str());
-      continue;
-    }
-    check(parsed.cst().text() == test.source, "source text retained");
+    if (!clean) continue;
+    CHECK(parsed.cst().text() == test.source);
     bool rawSeen = false;
     for (const auto* node : parsed.nodes()) {
       if (const auto* n = cursiv::ast_cast<typescript::ast::Ident>(node))
@@ -78,30 +64,25 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
       if (const auto* n = cursiv::ast_cast<typescript::ast::TypeRef>(node))
         rawSeen |= n->name == test.raw;
     }
-    check(rawSeen, "typed name retains its exact escaped spelling");
+    CHECK(rawSeen);
     std::unordered_set<const cursiv::AstNode*> seen;
     std::vector<const cursiv::AstNode*> work = {parsed.value};
     while (!work.empty()) {
       const auto* node = work.back();
       work.pop_back();
       if (!seen.insert(node).second) {
-        check(false, "unique ownership");
+        CHECK(!"unique ownership");
         continue;
       }
       services.astReflection->visitProperties(*node, [&](auto, auto,
                                                          const auto& child) {
-        check(child.parent == node && node->cstNodeId < parsed.cst().size() &&
-                  child.cstNodeId < parsed.cst().size() &&
-                  parsed.cst().contains(node->cstNodeId, child.cstNodeId),
-              "parent and CST containment");
+        CHECK(child.parent == node && node->cstNodeId < parsed.cst().size() &&
+              child.cstNodeId < parsed.cst().size() &&
+              parsed.cst().contains(node->cstNodeId, child.cstNodeId));
         work.push_back(&child);
       });
     }
-    check(seen.size() == parsed.nodes().size() && !parsed.value->parent,
-          "all allocations reachable once");
+    CHECK(seen.size() == parsed.nodes().size() && !parsed.value->parent);
   }
-  std::printf("typescript identifier: %zu native character controls\n",
-              std::size(cases));
-  return ok;
 }
 }  // namespace typescript_identifier_cases

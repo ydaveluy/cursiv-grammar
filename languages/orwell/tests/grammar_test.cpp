@@ -2,12 +2,12 @@
 // holds what each one declares -- application patterns, guarded equations,
 // the operator text a binary term carries.
 
-#include <cstdio>
 #include <memory>
 #include <string>
 #include <string_view>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
@@ -50,11 +50,17 @@ cursiv::ParseResult build(std::string_view text) {
 void corpus() {
   const std::string dir = std::string(CURSIV_EXAMPLE_DIR) + "/example/";
 
+  {
+    const std::string text = cursiv::test::readFile(dir + "library.orwell");
+    CHECK(!text.empty());
+    cursiv::test::expectCleanParse(engine(), text, "library.orwell");
+  }
+
   // example1: `power x n =1`
   {
-    const cursiv::ParseResult r =
-        build(cursiv::test::readFile(dir + "example1.orwell"));
-    CHECK(!r.cst().recovered() && r.diagnostics.empty());
+    const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+        engine(), cursiv::test::readFile(dir + "example1.orwell"));
+
     ast::Program* const p = r.valueAs<ast::Program>();
     CHECK(p != nullptr && p->decls.size() == 1);
     ast::Def* const def = p != nullptr ? as<ast::Def>(p->decls[0]) : nullptr;
@@ -76,9 +82,9 @@ void corpus() {
 
   // example2: `power x n =1, if n=0`
   {
-    const cursiv::ParseResult r =
-        build(cursiv::test::readFile(dir + "example2.orwell"));
-    CHECK(!r.cst().recovered() && r.diagnostics.empty());
+    const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+        engine(), cursiv::test::readFile(dir + "example2.orwell"));
+
     ast::Program* const p = r.valueAs<ast::Program>();
     ast::Def* const def =
         p != nullptr && !p->decls.empty() ? as<ast::Def>(p->decls[0]) : nullptr;
@@ -100,9 +106,9 @@ void corpus() {
 
   // example3: `roots a b c = [(-b+r)/(2*a),(-b-r)/(2*a)], if d>0`
   {
-    const cursiv::ParseResult r =
-        build(cursiv::test::readFile(dir + "example3.orwell"));
-    CHECK(!r.cst().recovered() && r.diagnostics.empty());
+    const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+        engine(), cursiv::test::readFile(dir + "example3.orwell"));
+
     ast::Program* const p = r.valueAs<ast::Program>();
     ast::Def* const def =
         p != nullptr && !p->decls.empty() ? as<ast::Def>(p->decls[0]) : nullptr;
@@ -144,11 +150,9 @@ small=1.0e-3
 char='a'
 text="A\065\n"
 )OW";
-  const auto r = engine().parse(source, cursiv::kNoCancel);
+  const auto r = cursiv::test::expectCleanParse(engine(), source);
   auto* program = r.valueAs<ast::Program>();
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty() &&
-        program && program->decls.size() == 7);
-  if (!program || program->decls.size() != 7) return;
+  REQUIRE(program && program->decls.size() == 7);
   auto* first = as<ast::SynDecl>(program->decls[0]);
   auto* lhs = first ? as<ast::TyLhs1>(first->lhs) : nullptr;
   CHECK(lhs && lhs->primary && lhs->primary->tyname == "Int" &&
@@ -170,6 +174,48 @@ text="A\065\n"
   CHECK(number && number->value == 0.001 && character &&
         character->value == "a");
   CHECK(text && text->value == "AA\n");
+
+  // A declaration starts a line of its own: `= n` and `< 0` go on with the
+  // term before them.
+  const auto lines = cursiv::test::expectCleanParse(
+      engine(),
+      "perfect n = sum (factors n) = n\nsign n = 1, if n < 0\n = 2, otherwise\n"
+      "z = a where a = 1\nb = 2\n");
+  program = lines.valueAs<ast::Program>();
+  REQUIRE(program && program->decls.size() == 3);
+  auto* perfect = as<ast::BinaryTerm>(value(0));
+  CHECK(perfect && perfect->op == "=" && as<ast::Apply>(perfect->left));
+  const auto rhs = [&](std::size_t index) -> ast::Rhs* {
+    auto* def = as<ast::Def>(program->decls[index]);
+    return def ? def->clauses[0]->rhs : nullptr;
+  };
+  CHECK(rhs(1) && rhs(1)->guards.size() == 1 &&
+        as<ast::BinaryTerm>(rhs(1)->guards[0]->condition) && rhs(1)->otherwise);
+  CHECK(rhs(2) && rhs(2)->whereDecls.size() == 2);
+  CHECK(
+      engine().parse("x = 1 y :: num\n", cursiv::kNoCancel).cst().recovered());
+
+  // An operator may hold a punctuation, and is never one by itself.
+  const auto spelled = cursiv::test::expectCleanParse(
+      engine(), "%left 5 =+ ::= $or\nx =+ y = x ..- y\nt :== C | a |+ b\n");
+  program = spelled.valueAs<ast::Program>();
+  REQUIRE(program && program->decls.size() == 3);
+  auto* fixity = as<ast::OpDecl>(program->decls[0]);
+  REQUIRE(fixity && fixity->ops.size() == 3);
+  CHECK(fixity->ops[0] == "=+" && fixity->ops[1] == "::=" &&
+        fixity->ops[2] == "$or");
+  auto* def = as<ast::Def>(program->decls[1]);
+  REQUIRE(def && def->clauses.size() == 1);
+  auto* pattern = as<ast::PatBinary>(def->clauses[0]->pat);
+  auto* body = as<ast::BinaryTerm>(def->clauses[0]->rhs->simple);
+  CHECK(pattern && pattern->op == "=+" && body && body->op == "..-");
+  auto* type = as<ast::ConDecl>(program->decls[2]);
+  REQUIRE(type && type->constructs.size() == 2);
+  auto* infix = as<ast::ConBinary>(type->constructs[1]);
+  CHECK(as<ast::ConApply>(type->constructs[0]) && infix && infix->op == "|+");
+  for (const char* wrong : {"%left 5 ==\n", "x | y = 1\n", "x = a ; b\n",
+                            "x = a <- b\n", "x = (..)\n", "t :== a :: b\n"})
+    CHECK(engine().parse(wrong, cursiv::kNoCancel).cst().recovered());
 }
 
 void own_coverage() {
@@ -178,16 +224,11 @@ void own_coverage() {
        {"types.orwell", "fixity.orwell", "patterns.orwell", "guards.orwell",
         "multiclause.orwell", "comprehensions.orwell", "sections.orwell",
         "literals.orwell"}) {
-    const cursiv::ParseResult r = build(cursiv::test::readFile(dir + name));
-    if (r.cst().recovered() || !r.diagnostics.empty()) {
-      std::printf("FAIL %s: did not parse clean\n", name);
-      ++failures;
-    }
+    const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+        engine(), cursiv::test::readFile(dir + name));
+
     ast::Program* const p = r.valueAs<ast::Program>();
-    if (p == nullptr || p->decls.empty()) {
-      std::printf("FAIL %s: built no declarations\n", name);
-      ++failures;
-    }
+    CHECK(p != nullptr && !p->decls.empty());
   }
 
   // The `%else` clause read back: the marker sets `hasElse`, the first
@@ -205,6 +246,7 @@ void own_coverage() {
 }  // namespace
 
 int main() {
+  cursiv::test::countExpectations();
   corpus();
   own_coverage();
   native_manual_cases();

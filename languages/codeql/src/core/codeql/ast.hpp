@@ -11,8 +11,23 @@
 namespace codeql::ast {
 
 struct TopLevel : cursiv::Extends<cursiv::AstNode> {};
-struct Formula : cursiv::Extends<cursiv::AstNode> {};
-struct Expr : cursiv::Extends<cursiv::AstNode> {};
+struct Formula : cursiv::VirtualExtends<cursiv::AstNode> {};
+struct Expr : cursiv::VirtualExtends<cursiv::AstNode> {};
+
+// What a call holds, as a formula and as an expression.
+struct Call : cursiv::VirtualExtends<cursiv::AstNode> {
+  string_view name;
+  optional<string_view> closure;
+  vector<Expr*> args;
+};
+
+struct PredicateCall : cursiv::Extends<Call> {
+  string_view modulePath;
+};
+
+struct MethodCall : cursiv::Extends<Call> {
+  Expr* receiver = nullptr;
+};
 
 struct Annotation : cursiv::Extends<cursiv::AstNode> {
   string_view name;
@@ -82,19 +97,9 @@ struct InRangeFormula : cursiv::Extends<Formula> {
   Expr* range = nullptr;
 };
 
-struct CallFormula : cursiv::Extends<Formula> {
-  string_view modulePath;
-  string_view name;
-  optional<string_view> closure;
-  vector<Expr*> args;
-};
+struct CallFormula : cursiv::Extends<Formula, PredicateCall> {};
 
-struct MethodCallFormula : cursiv::Extends<Formula> {
-  Expr* receiver = nullptr;
-  string_view name;
-  optional<string_view> closure;
-  vector<Expr*> args;
-};
+struct MethodCallFormula : cursiv::Extends<Formula, MethodCall> {};
 
 // ---- expressions ----
 
@@ -182,57 +187,46 @@ struct PragmaExpr : cursiv::Extends<Expr> {
   Expr* operand = nullptr;
 };
 
-struct CallExpr : cursiv::Extends<Expr> {
-  string_view modulePath;
-  string_view name;
-  optional<string_view> closure;
-  vector<Expr*> args;
-};
+struct CallExpr : cursiv::Extends<Expr, PredicateCall> {};
 
 struct PostfixCastExpr : cursiv::Extends<Expr> {
   Expr* operand = nullptr;
   string_view type;
 };
 
-struct MethodCallExpr : cursiv::Extends<Expr> {
-  Expr* receiver = nullptr;
-  string_view name;
-  optional<string_view> closure;
-  vector<Expr*> args;
-};
+struct MethodCallExpr : cursiv::Extends<Expr, MethodCall> {};
 
 // ---- top-level entities ----
 
-struct ImportDecl : cursiv::Extends<TopLevel> {
+struct Declaration : cursiv::Extends<TopLevel> {
   vector<Annotation*> annotations;
+};
+
+struct ImportDecl : cursiv::Extends<Declaration> {
   string_view modulePath;
   optional<string_view> alias;
 };
 
-struct PredicateSignature : cursiv::Extends<TopLevel> {
-  vector<Annotation*> annotations;
+struct PredicateSignature : cursiv::Extends<Declaration> {
   optional<string_view> resultType;
   string_view name;
   vector<Param*> params;
 };
 
-struct DefaultPredicate : cursiv::Extends<TopLevel> {
-  vector<Annotation*> annotations;
+struct DefaultPredicate : cursiv::Extends<Declaration> {
   optional<string_view> resultType;
   string_view name;
   vector<Param*> params;
   Formula* body = nullptr;
 };
 
-struct TypeSignature : cursiv::Extends<TopLevel> {
-  vector<Annotation*> annotations;
+struct TypeSignature : cursiv::Extends<Declaration> {
   string_view name;
   vector<string_view> extends_;
   vector<PredicateSignature*> members;
 };
 
-struct ModuleSignature : cursiv::Extends<TopLevel> {
-  vector<Annotation*> annotations;
+struct ModuleSignature : cursiv::Extends<Declaration> {
   string_view name;
   vector<Param*> params;
   vector<TopLevel*> body;
@@ -244,8 +238,7 @@ struct AliasBody : cursiv::Extends<cursiv::AstNode> {
   vector<Expr*> args;
 };
 
-struct Predicate : cursiv::Extends<TopLevel> {
-  vector<Annotation*> annotations;
+struct Predicate : cursiv::Extends<Declaration> {
   optional<string_view> resultType;
   string_view name;
   vector<Param*> params;
@@ -259,15 +252,16 @@ struct DtBranch : cursiv::Extends<cursiv::AstNode> {
   optional<Formula*> restriction;
 };
 
-struct Datatype : cursiv::Extends<TopLevel> {
-  vector<Annotation*> annotations;
+struct Datatype : cursiv::Extends<Declaration> {
   string_view name;
   vector<DtBranch*> branches;
 };
 
-struct TypeUnion : cursiv::Extends<TopLevel> {
-  vector<Annotation*> annotations;
+struct ClassDecl : cursiv::Extends<Declaration> {
   string_view name;
+};
+
+struct TypeUnion : cursiv::Extends<ClassDecl> {
   vector<string_view> branches;
 };
 
@@ -283,36 +277,32 @@ struct CharacteristicPredicate : cursiv::Extends<cursiv::AstNode> {
   Formula* body = nullptr;
 };
 
-struct Class_ : cursiv::Extends<TopLevel> {
-  vector<Annotation*> annotations;
-  string_view name;
+struct Class_ : cursiv::Extends<ClassDecl> {
   vector<string_view> extends_;
   vector<string_view> instanceof_;
   vector<variant<CharacteristicPredicate*, Predicate*, Field*>> members;
 };
 
-struct Module : cursiv::Extends<TopLevel> {
-  vector<Annotation*> annotations;
+struct Module : cursiv::Extends<Declaration> {
   string_view name;
   vector<Param*> params;
   vector<string_view> implements_;
   vector<TopLevel*> body;
 };
 
-struct AliasPredicate : cursiv::Extends<TopLevel> {
-  vector<Annotation*> annotations;
+// `module;`: the annotated declaration of the file's own module.
+struct FileModule : cursiv::Extends<Declaration> {};
+
+struct AliasPredicate : cursiv::Extends<Declaration> {
   string_view name;
   string_view target;
 };
 
-struct AliasClass : cursiv::Extends<TopLevel> {
-  vector<Annotation*> annotations;
-  string_view name;
+struct AliasClass : cursiv::Extends<ClassDecl> {
   string_view type;
 };
 
-struct AliasModule : cursiv::Extends<TopLevel> {
-  vector<Annotation*> annotations;
+struct AliasModule : cursiv::Extends<Declaration> {
   string_view name;
   string_view moduleExpr;
 };

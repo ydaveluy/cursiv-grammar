@@ -3,23 +3,17 @@
 # finds it populated and the ports share one engine.
 cmake_minimum_required(VERSION 3.30)
 project(cursiv_grammars LANGUAGES CXX)
+# An optimized build, unless the configure names another type.
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
 
 include(FetchContent)
-if(CURSIV_SOURCE_DIR)
-  FetchContent_Declare(cursiv SOURCE_DIR ${CURSIV_SOURCE_DIR})
-else()
-  FetchContent_Declare(cursiv
-      GIT_REPOSITORY https://github.com/ydaveluy/cursiv.git
-      GIT_TAG        main
-      FIND_PACKAGE_ARGS CONFIG)
-endif()
+FetchContent_Declare(cursiv
+    GIT_REPOSITORY https://github.com/ydaveluy/cursiv.git
+    GIT_TAG        main
+    FIND_PACKAGE_ARGS CONFIG)
 FetchContent_MakeAvailable(cursiv)
-
-# WebAssembly (WASI) builds run their tests with Node.js.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI" AND CURSIV_NODE)
-  set(CMAKE_CROSSCOMPILING_EMULATOR ${CURSIV_NODE} --no-warnings
-      "${cursiv_SOURCE_DIR}/tools/wasi-run.mjs")
-endif()
 
 find_program(CURSIV_GRAMMARS_CCACHE ccache)
 if(CURSIV_GRAMMARS_CCACHE AND NOT CMAKE_CXX_COMPILER_LAUNCHER)

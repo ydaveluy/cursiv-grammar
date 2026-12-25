@@ -223,16 +223,19 @@ struct Wat : cursiv::GrammarSpec {
                                     kw<"try"> | kw<"try_table"> | kw<"end"> |
                                     kw<"else"> | kw<"catch"> | kw<"catch_all"> |
                                     kw<"delegate">)+ref<OPCODE>)> {};
-  static constexpr auto Immediate =
+  static constexpr auto ImmediateToken =
       literalExpr | ref<VAR> | ref<OFFSET_EQ_NAT> | ref<ALIGN_EQ_NAT> |
-      ref<STRING_> | ImmediateWord | ref<VALUE_TYPE> | ref<RefType>;
+      ref<STRING_> | ImmediateWord | ref<VALUE_TYPE>;
+  static constexpr auto Immediate = ImmediateToken | ref<RefType>;
   struct Clause
       : rule<flag<&ast::Instr::folded>(lit<"(">) +
              assign<&ast::Instr::op>(kw<"type"> | kw<"param"> | kw<"result"> |
                                      kw<"memory"> | kw<"table">) +
              many(addArg(Immediate | ref<ValueType>)) + lit<")">> {};
+  // An instruction takes every immediate that follows it.
   static constexpr auto PlainInstr = assign<&ast::Instr::op>(ref<PlainOpcode>) +
-                                     many(addArg(Immediate | ref<Clause>));
+                                     many(addArg(Immediate | ref<Clause>)) +
+                                     !ImmediateToken;
   struct FlatMarker
       : rule<(assign<&ast::Instr::op>(kw<"else">) +
               option(assign<&ast::Instr::label>(ref<VAR>)) +
@@ -255,7 +258,7 @@ struct Wat : cursiv::GrammarSpec {
       : rule<flag<&ast::Instr::folded>(lit<"(">) +
              ((assign<&ast::Instr::op>(kw<"block"> | kw<"loop"> | kw<"if"> |
                                        kw<"try"> | kw<"try_table">) +
-               option(assign<&ast::Instr::label>(ref<VAR>))) |
+               (assign<&ast::Instr::label>(ref<VAR>) | !ref<VAR>)) |
               assign<&ast::Instr::op>(ref<ExprOpcode>)) +
              many(addArg(Immediate | ref<Instr>)) + lit<")">> {};
   struct ANNOTATION : terminal<lit<"@"> + cr<"a-z"> + many(cr<"a-z0-9_.">)> {};

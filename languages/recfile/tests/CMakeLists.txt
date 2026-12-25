@@ -1,11 +1,6 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 # The grammar itself: every example parses clean into a Document.
 add_executable(recfile_grammar_test grammar_test.cpp)
-target_link_libraries(recfile_grammar_test PRIVATE recfileCore)
+target_link_libraries(recfile_grammar_test PRIVATE recfileCore cursiv::test)
 target_compile_definitions(recfile_grammar_test PRIVATE
     CURSIV_EXAMPLE_DIR="${PROJECT_SOURCE_DIR}/example"
     CURSIV_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}")

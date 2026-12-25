@@ -1,9 +1,6 @@
-// The smoke test of the language: every document under tests/ (this port's
-// corpus -- the upstream language has no examples/ directory at all) parses
-// clean, and one of them is read back for real field values.
+// The smoke test of the language: every document under tests/ and the example
+// parse clean, and one of them is read back for real field values.
 
-#include <cstdio>
-#include <fstream>
 #include <iterator>
 #include <string>
 #include <string_view>
@@ -11,34 +8,48 @@
 
 #include "argus/CoreServices.hpp"
 #include "argus/ast.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 
 namespace {
 
-int fail(const char* what) {
-  std::fprintf(stderr, "argus: %s\n", what);
-  return 1;
-}
-
-std::string read_file(const char* path) {
-  std::ifstream file(path);
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
-}
-
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language = cursiv::createLanguage<argus::ArgusCoreServices,
                                                argus::ArgusSharedCoreServices,
                                                argus::install_core_module>();
 
+  // An escape ends at its own letter: the closing quote after `\n` closes.
+  {
+    const auto r =
+        cursiv::test::expectCleanParse(*language.language.parser, R"arg(
+E = equates
+  Line = "\n" || "\^M\!a\&@"
+  Ctl = '\^G'
+end E
+)arg");
+    const auto* m = cursiv::ast_cast<argus::ast::Module>(r.value);
+    const auto* eq =
+        m ? cursiv::ast_cast<argus::ast::Equates_>(m->unit) : nullptr;
+    REQUIRE(eq != nullptr && eq->equates.size() == 2);
+    const auto* line =
+        std::get_if<argus::ast::Expression*>(&eq->equates[0]->value);
+    const auto* concat =
+        line ? cursiv::ast_cast<argus::ast::BinaryExpr>(*line) : nullptr;
+    REQUIRE(concat != nullptr && concat->op == argus::ast::Operator::concat);
+    const auto* left = cursiv::ast_cast<argus::ast::StringLit>(concat->left);
+    const auto* right = cursiv::ast_cast<argus::ast::StringLit>(concat->right);
+    CHECK(left != nullptr && left->value == R"("\n")");
+    CHECK(right != nullptr && right->value == R"("\^M\!a\&@")");
+  }
+
   // MIT Argus Reference Manual (1987), sections 6.2 and 9.16: exponent
   // association and lexical forms missing from the former narrow terminals.
   {
-    const auto r = language.language.parser->parse(R"arg(
+    const auto r =
+        cursiv::test::expectCleanParse(*language.language.parser, R"arg(
 E = equates
   Power = 2 ** 3 ** 4
   A = .0314E+2
@@ -49,68 +60,60 @@ E = equates
   Octal = \177
   Hex = \#FF
 end E
-)arg",
-                                                   cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty())
-      return fail("native literal forms do not parse clean");
+)arg");
+
     const auto* m = cursiv::ast_cast<argus::ast::Module>(r.value);
     const auto* eq =
         m ? cursiv::ast_cast<argus::ast::Equates_>(m->unit) : nullptr;
-    if (eq == nullptr || eq->equates.size() != 8)
-      return fail("native literal forms lost equates");
+    REQUIRE(eq != nullptr);
+    REQUIRE(eq->equates.size() == 8);
     const auto* powerExpr =
         std::get_if<argus::ast::Expression*>(&eq->equates[0]->value);
     const auto* power =
         powerExpr ? cursiv::ast_cast<argus::ast::BinaryExpr>(*powerExpr)
                   : nullptr;
-    if (power == nullptr || power->op != argus::ast::Operator::power ||
-        cursiv::ast_cast<argus::ast::BinaryExpr>(power->right) == nullptr ||
-        cursiv::ast_cast<argus::ast::BinaryExpr>(power->left) != nullptr)
-      return fail("native power must associate right");
+    REQUIRE(power != nullptr);
+    CHECK(power->op == argus::ast::Operator::power);
+    REQUIRE(cursiv::ast_cast<argus::ast::BinaryExpr>(power->right) != nullptr);
+    REQUIRE(cursiv::ast_cast<argus::ast::BinaryExpr>(power->left) == nullptr);
     for (std::size_t i = 1; i <= 3; ++i) {
       const auto* value =
           std::get_if<argus::ast::Expression*>(&eq->equates[i]->value);
-      if (value == nullptr ||
-          cursiv::ast_cast<argus::ast::RealLit>(*value) == nullptr)
-        return fail("native real literals lost their AST classification");
+      REQUIRE(value != nullptr);
+      CHECK(cursiv::ast_cast<argus::ast::RealLit>(*value) != nullptr);
     }
     for (std::size_t i = 6; i <= 7; ++i) {
       const auto* value =
           std::get_if<argus::ast::Expression*>(&eq->equates[i]->value);
-      if (value == nullptr ||
-          cursiv::ast_cast<argus::ast::IntLit>(*value) == nullptr)
-        return fail("native based integers lost their AST classification");
+      REQUIRE(value != nullptr);
+      CHECK(cursiv::ast_cast<argus::ast::IntLit>(*value) != nullptr);
     }
-    const auto upper = language.language.parser->parse(
+    cursiv::test::expectCleanParse(
+        *language.language.parser,
         "_Identity = PROC (_value: INT) RETURNS(INT) "
-        "RETURN _value END _Identity",
-        cursiv::kNoCancel);
-    if (!upper.accepted || upper.cst().recovered() ||
-        !upper.diagnostics.empty())
-      return fail(
-          "native keywords are case-insensitive and names may start with "
-          "underscore");
-    const auto bindings = language.language.parser->parse(
-        "P = proc(xs: sequence[int with {copy: copier}]) end P",
-        cursiv::kNoCancel);
-    if (!bindings.accepted || bindings.cst().recovered() ||
-        !bindings.diagnostics.empty())
-      return fail("native braced operation bindings do not parse clean");
+        "RETURN _value END _Identity");
+
+    const auto bindings = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "P = proc(xs: sequence[int with {copy: copier}]) end P");
+
     bool foundBinding = false;
-    for (const auto* node : bindings.nodes())
-      if (const auto* actual = cursiv::ast_cast<argus::ast::TypeActual>(node))
+    for (const auto* node : bindings.nodes()) {
+      if (const auto* actual = cursiv::ast_cast<argus::ast::TypeActual>(node)) {
         if (actual->bindings.size() == 1 &&
             actual->bindings[0]->names.size() == 1 &&
             actual->bindings[0]->names[0] == "copy")
           foundBinding = true;
-    if (!foundBinding)
-      return fail("native braced operation bindings lost their AST");
+      }
+    }
+    CHECK(foundBinding);
   }
 
   // Appendix I groups parameters, exception payloads and returned values
   // with explicit delimiters; preserve their individual members.
   {
-    const auto r = language.language.parser->parse(R"arg(
+    const auto r =
+        cursiv::test::expectCleanParse(*language.language.parser, R"arg(
 Allowed = {t | t has copy: proctype(t) returns(t)}
 P = proc [t: type](xs: atomic array[int], f: proctype())
     returns(int, int) signals(oops(int, string))
@@ -134,10 +137,8 @@ P = proc [t: type](xs: atomic array[int], f: proctype())
   end
   return(1, 2)
 end P
-)arg",
-                                                   cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty())
-      return fail("native declaration and statement delimiters failed");
+)arg");
+
     bool own = false, index = false, bind = false, formals = false,
          signals = false, returned = false, signalled = false, yielded = false,
          exited = false, tag = false, atomicTag = false, handled = false,
@@ -174,17 +175,20 @@ end P
       if (const auto* set = cursiv::ast_cast<argus::ast::TypeSet>(node))
         typeSet |= set->binder == "t" && set->elements.size() == 1;
     }
-    if (!own || !index || !bind || !formals || !signals || !returned ||
-        !signalled || !yielded || !exited || !tag || !atomicTag || !handled ||
-        !others || !typeSet) {
-      std::fprintf(stderr,
-                   "argus native fields: own=%d index=%d bind=%d formals=%d "
-                   "signals=%d return=%d signal=%d yield=%d exit=%d tag=%d "
-                   "atomicTag=%d when=%d others=%d typeSet=%d\n",
-                   own, index, bind, formals, signals, returned, signalled,
-                   yielded, exited, tag, atomicTag, handled, others, typeSet);
-      return fail("native declaration/statement fields were not preserved");
-    }
+    REQUIRE(own);
+    REQUIRE(index);
+    REQUIRE(bind);
+    REQUIRE(formals);
+    REQUIRE(signals);
+    REQUIRE(returned);
+    REQUIRE(signalled);
+    REQUIRE(yielded);
+    REQUIRE(exited);
+    REQUIRE(tag);
+    REQUIRE(atomicTag);
+    REQUIRE(handled);
+    REQUIRE(others);
+    CHECK(typeSet);
   }
 
   const char* const docs[] = {
@@ -195,28 +199,23 @@ end P
       CURSIV_TEST_DIR "/cluster.arg",          //
       CURSIV_TEST_DIR "/iterator.arg",         //
       CURSIV_TEST_DIR "/equates_generic.arg",  //
+      CURSIV_EXAMPLE_DIR "/mailer.arg",
   };
 
   // The texts must outlive every read of the parsed trees below: every
   // string_view in a CST/AST points into them.
   std::string texts[std::size(docs)];
   for (std::size_t i = 0; i < std::size(docs); ++i)
-    texts[i] = read_file(docs[i]);
+    texts[i] = cursiv::test::readFile(docs[i]);
 
   for (std::size_t i = 0; i < std::size(docs); ++i) {
-    if (texts[i].empty()) return fail("a document is not readable");
+    REQUIRE(!texts[i].empty());
 
     const cursiv::ParseResult result =
-        language.language.parser->parse(texts[i], cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail("a document does not parse clean");
-    if (!result.diagnostics.empty())
-      return fail("a document carries an unexpected diagnostic");
+        cursiv::test::expectCleanParse(*language.language.parser, texts[i]);
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<argus::ast::Module>)
-      return fail("the parse built no module");
+    const auto* const root = result.valueAs<argus::ast::Module>();
+    CHECK(root != nullptr);
   }
 
   // Read real field values back out of statements.arg: a converter that
@@ -225,32 +224,33 @@ end P
   const cursiv::ParseResult result =
       language.language.parser->parse(texts[0], cursiv::kNoCancel);
   const auto& module = *static_cast<const argus::ast::Module*>(result.value);
-  if (module.unit == nullptr ||
-      module.unit->type != &cursiv::kAstTypeTag<argus::ast::Procedure>)
-    return fail("statements.arg's unit is not the Demo procedure");
+  REQUIRE(module.unit != nullptr);
+  REQUIRE(module.unit->type == &cursiv::kAstTypeTag<argus::ast::Procedure>);
 
   const auto& demo = *static_cast<const argus::ast::Procedure*>(module.unit);
-  if (demo.name != "Demo" || demo.endName != "Demo")
-    return fail("the procedure's name/endName were not read back correctly");
-  if (demo.args.size() != 1 || demo.args[0]->names.size() != 2 ||
-      demo.args[0]->names[0] != "a" || demo.args[0]->names[1] != "b")
-    return fail("the procedure's argument names were not read back correctly");
-  if (demo.returns == nullptr || demo.returns->types.size() != 1)
-    return fail("the procedure's returns clause was not read back correctly");
-  if (demo.signals == nullptr || demo.signals->exceptions.size() != 1 ||
-      demo.signals->exceptions[0]->name != "oops")
-    return fail("the procedure's signals clause was not read back correctly");
+  CHECK(demo.name == "Demo");
+  CHECK(demo.endName == "Demo");
+  REQUIRE(demo.args.size() == 1);
+  REQUIRE(demo.args[0]->names.size() == 2);
+  CHECK(demo.args[0]->names[0] == "a");
+  CHECK(demo.args[0]->names[1] == "b");
+  REQUIRE(demo.returns != nullptr);
+  REQUIRE(demo.returns->types.size() == 1);
+  REQUIRE(demo.signals != nullptr);
+  REQUIRE(demo.signals->exceptions.size() == 1);
+  CHECK(demo.signals->exceptions[0]->name == "oops");
 
   // The first statement is `x: int` -- a declaration with no initializer.
-  if (demo.body == nullptr || demo.body->statements.empty() ||
-      demo.body->statements[0]->type !=
-          &cursiv::kAstTypeTag<argus::ast::DeclStatement>)
-    return fail("the first statement is not the expected declaration");
+  REQUIRE(demo.body != nullptr);
+  REQUIRE(!demo.body->statements.empty());
+  REQUIRE(demo.body->statements[0]->type ==
+          &cursiv::kAstTypeTag<argus::ast::DeclStatement>);
   const auto& firstDecl =
       *static_cast<const argus::ast::DeclStatement*>(demo.body->statements[0]);
-  if (firstDecl.decls.size() != 1 || firstDecl.decls[0]->names.size() != 1 ||
-      firstDecl.decls[0]->names[0] != "x" || !firstDecl.initExprs.empty())
-    return fail("the first declaration's fields were not read back correctly");
+  REQUIRE(firstDecl.decls.size() == 1);
+  REQUIRE(firstDecl.decls[0]->names.size() == 1);
+  CHECK(firstDecl.decls[0]->names[0] == "x");
+  CHECK(firstDecl.initExprs.empty());
 
   // Precedence: `||` shares a level with `+`/`-`, `cand` with `&`, `cor`
   // with `|` (Argus Reference Manual §9.16, Table 9-2) -- not tiers of
@@ -264,8 +264,7 @@ end P
         *static_cast<const argus::ast::Module*>(exprResult.value);
     const auto* const equates =
         cursiv::ast_cast<argus::ast::Equates_>(exprModule.unit);
-    if (equates == nullptr)
-      return fail("expressions.arg's unit is not an equates definition");
+    REQUIRE(equates != nullptr);
 
     auto find = [&](std::string_view name) -> const argus::ast::Expression* {
       for (const argus::ast::Equate* const e : equates->equates) {
@@ -282,51 +281,89 @@ end P
       return top != nullptr && top->op == rootOp &&
              cursiv::ast_cast<argus::ast::BinaryExpr>(top->left) != nullptr;
     };
-    if (!foldsLeft("E42", argus::ast::Operator::concat))
-      return fail("E42 '1+2||3': '+' and '||' should be one level");
-    if (!foldsLeft("E43", argus::ast::Operator::add))
-      return fail("E43 '1||2+3': '||' and '+' should be one level");
-    if (!foldsLeft("E44", argus::ast::Operator::cand))
-      return fail(
-          "E44 'true&false cand true': '&' and 'cand' should be one level");
-    if (!foldsLeft("E45", argus::ast::Operator::and_))
-      return fail(
-          "E45 'true cand false&true': 'cand' and '&' should be one level");
-    if (!foldsLeft("E46", argus::ast::Operator::cor))
-      return fail(
-          "E46 'true|false cor true': '|' and 'cor' should be one level");
-    if (!foldsLeft("E47", argus::ast::Operator::or_))
-      return fail(
-          "E47 'true cor false|true': 'cor' and '|' should be one level");
+    REQUIRE(foldsLeft("E42", argus::ast::Operator::concat));
+    REQUIRE(foldsLeft("E43", argus::ast::Operator::add));
+    REQUIRE(foldsLeft("E44", argus::ast::Operator::cand));
+    REQUIRE(foldsLeft("E45", argus::ast::Operator::and_));
+    REQUIRE(foldsLeft("E46", argus::ast::Operator::cor));
+    CHECK(foldsLeft("E47", argus::ast::Operator::or_));
   }
 
-  // Catch-all: `IndexAssignStatement`'s target is any `PostfixExpr` with an
-  // optional index, so an unindexed target (`x := 5`) is also a complete
-  // `AssignStatement`. Each must take its own reading.
+  // `x := 5` assigns a variable; `x[1] := 5` and `x.a := 5` store an element.
   {
     auto first_stmt_type =
         [&](const std::string& src) -> const cursiv::AstTypeTag* {
       const std::string text =
           "P = proc ()\n  x: int\n  " + src + "\n  end P\n";
       const cursiv::ParseResult r =
-          language.language.parser->parse(text, cursiv::kNoCancel);
-      if (r.cst().recovered() || !r.diagnostics.empty()) return nullptr;
-      const auto& m = *static_cast<const argus::ast::Module*>(r.value);
-      const auto* const proc = cursiv::ast_cast<argus::ast::Procedure>(m.unit);
+          cursiv::test::expectCleanParse(*language.language.parser, text, src);
+      const auto* const m = r.valueAs<argus::ast::Module>();
+      if (m == nullptr) return nullptr;
+      const auto* const proc = cursiv::ast_cast<argus::ast::Procedure>(m->unit);
       if (proc == nullptr || proc->body == nullptr ||
           proc->body->statements.size() < 2)
         return nullptr;
       return proc->body->statements[1]->type;
     };
-    if (first_stmt_type("x := 5") !=
-        &cursiv::kAstTypeTag<argus::ast::AssignStatement>)
-      return fail(
-          "'x := 5' should read as AssignStatement, not IndexAssignStatement");
-    if (first_stmt_type("x[1] := 5") !=
-        &cursiv::kAstTypeTag<argus::ast::IndexAssignStatement>)
-      return fail("'x[1] := 5' should read as IndexAssignStatement");
+    REQUIRE(first_stmt_type("x := 5") ==
+            &cursiv::kAstTypeTag<argus::ast::AssignStatement>);
+    for (const auto* const store : {"x[1] := 5", "x.a := 5", "self.a := 5"})
+      CHECK(first_stmt_type(store) ==
+            &cursiv::kAstTypeTag<argus::ast::IndexAssignStatement>);
+
+    // A type name, `self` and the result of a call are no variables, and the
+    // words that open a definition are no values.
+    for (const auto* const body :
+         {"int := 5", "self := 5", "f(1) := 5", "x i := 5", "x = creator"}) {
+      const std::string text = "P = proc() " + std::string(body) + " end P";
+      const auto refused =
+          language.language.parser->parse(text, cursiv::kNoCancel);
+      CHECK(refused.cst().recovered() || !refused.diagnostics.empty());
+    }
   }
 
-  std::puts("argus: every document parses, field values read back correctly");
-  return 0;
+  // A statement ends where the next name starts, and `T$g(2)` calls `T$g`.
+  {
+    const cursiv::ParseResult calls = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "P = proc() f(1) x := T$g(2) a.b[3] := T$h[int](4) end P");
+    const auto* const module = calls.valueAs<argus::ast::Module>();
+    const auto* const proc =
+        cursiv::ast_cast<argus::ast::Procedure>(module->unit);
+    REQUIRE(proc != nullptr && proc->body->statements.size() == 3);
+    CHECK(
+        cursiv::ast_cast<argus::ast::CallStatement>(proc->body->statements[0]));
+
+    const auto* const assign = cursiv::ast_cast<argus::ast::AssignStatement>(
+        proc->body->statements[1]);
+    REQUIRE(assign != nullptr);
+    const auto* const call =
+        cursiv::ast_cast<argus::ast::Call>(assign->valueCall);
+    REQUIRE(call != nullptr && call->args.size() == 1);
+    const auto* const g =
+        cursiv::ast_cast<argus::ast::DollarExpr>(call->callee);
+    CHECK(g != nullptr && g->name == "g" && g->actualParms.empty());
+
+    const auto* const store =
+        cursiv::ast_cast<argus::ast::IndexAssignStatement>(
+            proc->body->statements[2]);
+    REQUIRE(store != nullptr);
+    const auto* const element =
+        cursiv::ast_cast<argus::ast::IndexExpr>(store->target);
+    REQUIRE(element != nullptr);
+    CHECK(cursiv::ast_cast<argus::ast::Selection>(element->target));
+    const auto* const value = cursiv::ast_cast<argus::ast::Call>(store->value);
+    REQUIRE(value != nullptr);
+    const auto* const h =
+        cursiv::ast_cast<argus::ast::DollarExpr>(value->callee);
+    CHECK(h != nullptr && h->name == "h" && h->actualParms.size() == 1);
+  }
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("argus_grammar_test");
 }

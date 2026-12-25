@@ -1,9 +1,10 @@
 #pragma once
-#include <cstdio>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
-inline int rego_native_followup(const rego::RegoCoreServices& services) {
+inline void rego_native_followup(const rego::RegoCoreServices& services) {
   for (const auto source :
        {"package audit\np := data.default\n",
         "package audit\ndefault.foo := 1\n",
@@ -14,12 +15,9 @@ inline int rego_native_followup(const rego::RegoCoreServices& services) {
         "package audit\ndefault p := [x | x:=1]\n",
         "package a[\"b\"]\nimport data[\"a\"] as b\np:=true\n",
         "package audit\nif := 1\ncontains := 2\nin := 3\nevery := 4\n"}) {
-    const auto r = services.parser->parse(source, cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        !cursiv::test::validationHelper(services, source).diagnostics.empty()) {
-      std::fprintf(stderr, "rego native-valid control failed: %s\n", source);
-      return 1;
-    }
+    cursiv::test::expectCleanParse(*services.parser, source, source);
+
+    CHECK(cursiv::test::validationHelper(services, source).diagnostics.empty());
   }
   for (const auto source :
        {"package audit\np := package.foo\n", "package audit\np := true.x\n",
@@ -34,11 +32,8 @@ inline int rego_native_followup(const rego::RegoCoreServices& services) {
         "package audit\np:=f()(2)\n",
         "package audit\np contains x if {x:=1} else:=2\n",
         "package audit\np:=[x | ]\n"})
-    if (cursiv::test::validationHelper(services, source).diagnostics.empty()) {
-      std::fprintf(stderr, "rego native-invalid form undiagnosed: %s\n",
-                   source);
-      return 1;
-    }
+    CHECK(
+        !cursiv::test::validationHelper(services, source).diagnostics.empty());
   const std::string source = "package audit\np if {}\n";
   const auto r = services.parser->parse(source, cursiv::kNoCancel);
   const auto* d = r.valueAs<rego::ast::Document>();
@@ -51,11 +46,8 @@ inline int rego_native_followup(const rego::RegoCoreServices& services) {
   const auto* lit = q && q->literals.size() == 1
                         ? cursiv::ast_cast<rego::ast::Literal>(q->literals[0])
                         : nullptr;
-  if (!lit || !lit->expr ||
-      !cursiv::ast_cast<rego::ast::ObjectLit>(lit->expr->first) ||
-      r.cst().text() != source) {
-    std::fprintf(stderr, "rego: if {} lost its native empty-object literal\n");
-    return 1;
-  }
-  return 0;
+  REQUIRE(lit);
+  REQUIRE(lit->expr);
+  REQUIRE(cursiv::ast_cast<rego::ast::ObjectLit>(lit->expr->first));
+  CHECK(r.cst().text() == source);
 }

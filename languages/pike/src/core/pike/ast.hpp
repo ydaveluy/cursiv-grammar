@@ -193,6 +193,17 @@ struct TargetLValue : cursiv::Extends<LValue> {
   Expr* target;
 };
 
+// `[a, int b]`: the targets that take an array apart.
+struct ArrayLValue : cursiv::Extends<LValue> {
+  vector<LValue*> items;
+};
+
+// The last item of an array pattern: `...`, `... x`, or `int... x`, which
+// declares `x` as an array of the type written.
+struct RestLValue : cursiv::Extends<LValue> {
+  LValue* target;
+};
+
 enum class AssignOp : std::uint8_t {
   Assign,
   Add,
@@ -364,16 +375,15 @@ struct Inheritance : cursiv::Extends<Definition> {
   string_view alias;  // set by `: identifier`
 };
 
-struct FunctionDeclaration : cursiv::Extends<Definition> {
+struct Function : cursiv::Extends<Definition> {
   Type* returnType;
   string_view name;
   vector<Argument*> args;
 };
 
-struct FunctionDefinition : cursiv::Extends<Definition> {
-  Type* returnType;
-  string_view name;
-  vector<Argument*> args;
+struct FunctionDeclaration : cursiv::Extends<Function> {};
+
+struct FunctionDefinition : cursiv::Extends<Function> {
   Block* body;
 };
 
@@ -419,6 +429,7 @@ struct LocalDeclaration : cursiv::Extends<Statement> {
 };
 
 struct Program : cursiv::Extends<cursiv::AstNode> {
+  optional<string_view> hashbang;  // the `#!` line of a script
   vector<Definition*> definitions;
 };
 

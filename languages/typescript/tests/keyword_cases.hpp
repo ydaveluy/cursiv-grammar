@@ -1,17 +1,11 @@
 #pragma once
+#include "cursiv/Check.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "yield_cases.hpp"
 
 namespace typescript_keyword_cases {
 namespace a = typescript::ast;
-inline bool run(const typescript::TypeScriptCoreServices& services) {
-  bool ok = true;
-  const auto check = [&](bool value, const char* name, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "typescript keyword %s: %s\n", name, message);
-      ok = false;
-    }
-  };
+inline void run(const typescript::TypeScriptCoreServices& services) {
   struct Case {
     const char* name;
     const char* source;
@@ -79,28 +73,15 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
       reserved += diagnostic.code &&
                   *diagnostic.code ==
                       std::string_view("typescript.reserved-identifier");
-      check(!diagnostic.message.starts_with(
-                "An error occurred during validation:"),
-            test.name, "validation is total");
+      CHECK(!diagnostic.message.starts_with(
+          "An error occurred during validation:"));
     }
     // A local typed check deliberately reports these native parser errors
     // after AST construction. Syntax rejections remain valid native negatives.
-    check((clean && reserved == 0) == test.nativeAccepted, test.name,
-          "native effective acceptance (parser versus local-validation stage "
-          "qualified)");
-    if (clean)
-      check(reserved == (test.nativeAccepted ? 0u : 1u), test.name,
-            "one reserved-name diagnostic, none on native "
-            "property/contextual/type-name controls");
-    if (!clean) {
-      if (test.nativeAccepted)
-        for (const auto& q : parsed.diagnostics)
-          std::fprintf(stderr, "kind%u element%u bytes%u..%u\n",
-                       unsigned(q.kind), q.element, q.begin, q.end);
-      continue;
-    }
-    check(parsed.cst().text() == test.source, test.name,
-          "whole source unchanged");
+    CHECK((clean && reserved == 0) == test.nativeAccepted);
+    if (clean) CHECK(reserved == (test.nativeAccepted ? 0u : 1u));
+    if (!clean) continue;
+    CHECK(parsed.cst().text() == test.source);
     bool rawSeen = false;
     const auto field = [&](std::string_view value) {
       rawSeen |= value == test.raw;
@@ -145,32 +126,25 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
       else if (const auto* n = cursiv::ast_cast<a::TypeRef>(node))
         field(n->name);
     }
-    check(rawSeen, test.name,
-          "typed AST preserves the exact escaped source spelling rather than "
-          "replacing it with decoded text");
+    CHECK(rawSeen);
     std::unordered_set<const cursiv::AstNode*> seen;
     std::vector<const cursiv::AstNode*> work = {parsed.value};
     while (!work.empty()) {
       const auto* node = work.back();
       work.pop_back();
       if (!seen.insert(node).second) {
-        check(false, test.name, "unique typed ownership");
+        CHECK(!"unique typed ownership");
         continue;
       }
       services.astReflection->visitProperties(*node, [&](auto, auto,
                                                          const auto& child) {
-        check(child.parent == node && node->cstNodeId < parsed.cst().size() &&
-                  child.cstNodeId < parsed.cst().size() &&
-                  parsed.cst().contains(node->cstNodeId, child.cstNodeId),
-              test.name, "every parent and CST containment");
+        CHECK(child.parent == node && node->cstNodeId < parsed.cst().size() &&
+              child.cstNodeId < parsed.cst().size() &&
+              parsed.cst().contains(node->cstNodeId, child.cstNodeId));
         work.push_back(&child);
       });
     }
-    check(seen.size() == parsed.nodes().size() && !parsed.value->parent,
-          test.name, "all allocations reachable once");
+    CHECK(seen.size() == parsed.nodes().size() && !parsed.value->parent);
   }
-  std::printf("typescript keyword: %zu native/typed-validation controls\n",
-              std::size(cases));
-  return ok;
 }
 }  // namespace typescript_keyword_cases

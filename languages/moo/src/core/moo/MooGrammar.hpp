@@ -75,7 +75,9 @@ struct Moo : cursiv::GrammarSpec {
 
   struct POW : terminal<as<ast::Operator::power>(lit<"^">)> {};
 
-  static constexpr auto Name = ref<WORD> | ref<SYSNAME> | ikw<"do">;
+  // The name of a variable, a property or a verb.
+  static constexpr auto Identifier = ref<WORD> | ikw<"do">;
+  static constexpr auto Name = Identifier | ref<SYSNAME>;
   static constexpr auto ClientName = ref<CLIENT_WORD> | ref<CLIENT_SYSNAME>;
   static constexpr auto ClientNameOrString = ClientName | ref<STRINGLITERAL>;
   static constexpr auto ClientObject = ClientNameOrString | ref<OBJREF>;
@@ -111,15 +113,23 @@ struct Moo : cursiv::GrammarSpec {
 
   // Native '?' and '|' are one non-associative level below &&/||.
   // Parenthesized expressions restart this level through Atom.
-  struct Expression
+  struct Conditional
       : rule<
             ref<BinaryExprRule> +
             option(nest<ast::ConditionalExpr, &ast::ConditionalExpr::condition>(
                 lit<"?"> +
-                assign<&ast::ConditionalExpr::consequent>(ref<BinaryExprRule>) +
+                assign<&ast::ConditionalExpr::consequent>(ref<Expression>) +
                 lit<"|"> +
                 assign<&ast::ConditionalExpr::alternate>(
                     ref<BinaryExprRule>)))> {};
+
+  // Assignment is an expression too: `f(name = value)`. A statement that
+  // assigns is an AssignStmt, so no expression statement starts this way.
+  struct AssignExpr
+      : rule<create<ast::AssignExpr> +
+             assign<&ast::AssignExpr::target>(ref<PropertyChain>) + lit<"="> +
+             assign<&ast::AssignExpr::value>(ref<Expression>)> {};
+  struct Expression : rule<ref<AssignExpr> | ref<Conditional>> {};
 
   struct SignedAtom
       : rule<create<ast::UnaryExpr>(
@@ -149,106 +159,135 @@ struct Moo : cursiv::GrammarSpec {
              lit<"("> +
              many(append<&ast::FuncCall::args>(ref<Expression>), lit<",">) +
              lit<")">> {};
+  // `:name(args)`, or `:(expression)(args)` for a computed verb name.
+  static constexpr auto VerbSelector =
+      lit<":"> +
+      (assign<&ast::VerbCall::verb>(Identifier) |
+       (lit<"("> + assign<&ast::VerbCall::verbExpr>(ref<Expression>) +
+        lit<")">)) +
+      lit<"("> + many(append<&ast::VerbCall::args>(ref<Expression>), lit<",">) +
+      lit<")">;
   struct VerbCall
       : rule<create<ast::VerbCall> +
-             assign<&ast::VerbCall::target>(ref<VerbTarget>) + lit<":"> +
-             assign<&ast::VerbCall::verb>(Name) +
-             option(
-                 lit<"("> +
-                 many(append<&ast::VerbCall::args>(ref<Expression>), lit<",">) +
-                 lit<")">)> {};
+             assign<&ast::VerbCall::target>(ref<VerbTarget>) + VerbSelector> {};
 
-  struct Atom
-      : rule<ref<StringLit> | ref<ErrorLit> | ref<FuncCall> | ref<VerbCall> |
-             ref<PropertyChain> | ref<IntLit> | ref<RealLit> | ref<List> |
-             ref<ObjRef> | (lit<"("> + ref<Expression> + lit<")">)> {};
+  // `[index]` or `[from..to]`.
+  struct Index
+      : rule<ref<Expression> +
+             option(nest<ast::RangeIndex, &ast::RangeIndex::from>(
+                 lit<".."> + assign<&ast::RangeIndex::to>(ref<Expression>)))> {
+  };
+  // `.(expression)`: a computed property name.
+  struct DynamicName
+      : rule<lit<"("> + assign<&ast::DynamicName::name>(ref<Expression>) +
+             lit<")">> {};
 
   template <auto NameShape>
   static constexpr auto PropertyStep =
       (lit<"."> + append<&ast::Property::path>(NameShape)) |
       (lit<"["> + append<&ast::Property::path>(ref<Expression>) + lit<"]">);
-  template <auto NameShape, bool BareLiteral>
+  static constexpr auto ProgramPropertyStep =
+      (lit<"."> + append<&ast::Property::path>(Identifier | ref<DynamicName>)) |
+      (lit<"["> + append<&ast::Property::path>(ref<Index>) + lit<"]">);
+  template <auto Step, bool BareLiteral>
   static constexpr auto LiteralPropertyTail = [] {
     if constexpr (BareLiteral)
-      return many(PropertyStep<NameShape>);
+      return many(Step);
     else
-      return some(PropertyStep<NameShape>);
+      return some(Step);
   }();
-  template <auto NameShape, bool BareLiteral>
+  template <auto NameShape, auto Step, bool BareLiteral>
   static constexpr auto PropertyBody =
       create<ast::Property> +
-      ((assign<&ast::Property::base>(NameShape) +
-        many(PropertyStep<NameShape>)) |
+      ((assign<&ast::Property::base>(NameShape) + many(Step)) |
        (flag<&ast::Property::stringBase>(
             assign<&ast::Property::base>(ref<STRINGLITERAL>)) +
-        LiteralPropertyTail<NameShape, BareLiteral>) |
+        LiteralPropertyTail<Step, BareLiteral>) |
        (flag<&ast::Property::objectBase>(
             assign<&ast::Property::base>(ref<OBJREF>)) +
-        LiteralPropertyTail<NameShape, BareLiteral>));
-  struct PropertyChain : rule<PropertyBody<Name, false>> {};
-  struct VerbTarget : rule<PropertyBody<Name, true>> {};
-  struct ClientPropertyChain : rule<PropertyBody<ClientName, true>> {};
+        LiteralPropertyTail<Step, BareLiteral>));
+  struct PropertyChain : rule<PropertyBody<Name, ProgramPropertyStep, false>> {
+  };
+  struct VerbTarget : rule<PropertyBody<Name, ProgramPropertyStep, true>> {};
+  struct ClientPropertyChain
+      : rule<PropertyBody<ClientName, PropertyStep<ClientName>, true>> {};
+
+  // Properties, indexes and further verb calls of a call, list or group.
+  static constexpr auto value_steps =
+      nest<ast::Property, &ast::Property::object>(some(ProgramPropertyStep));
+  struct CallChain
+      : rule<(ref<VerbCall> | ref<FuncCall> | ref<List> |
+              (lit<"("> + ref<Expression> + lit<")">)) +
+             option(value_steps) +
+             many(nest<ast::VerbCall, &ast::VerbCall::target>(VerbSelector) +
+                  option(value_steps))> {};
+
+  struct Atom
+      : rule<ref<StringLit> | ref<ErrorLit> | ref<CallChain> |
+             ref<PropertyChain> | ref<IntLit> | ref<RealLit> | ref<ObjRef>> {};
 
   struct Condition : rule<lit<"("> + ref<Expression> + lit<")">> {};
 
+  // A `;` alone is an empty statement: it builds nothing.
+  template <auto Body>
+  static constexpr auto statements =
+      many(append<Body>(ref<Statement>) | lit<";">);
+
   struct ElseIfClause
       : rule<ikw<"elseif"> + assign<&ast::ElseIfClause::cond>(ref<Condition>) +
-             many(append<&ast::ElseIfClause::body>(ref<Statement>))> {};
-  struct IfStmt
-      : rule<create<ast::IfStmt> + ikw<"if"> +
-             assign<&ast::IfStmt::cond>(ref<Condition>) +
-             many(append<&ast::IfStmt::thenBody>(ref<Statement>)) +
-             many(append<&ast::IfStmt::elseIfs>(ref<ElseIfClause>)) +
-             option(flag<&ast::IfStmt::hasElse>(ikw<"else">) +
-                    many(append<&ast::IfStmt::elseBody>(ref<Statement>))) +
-             ikw<"endif"> + option(lit<";">)> {};
+             statements<&ast::ElseIfClause::body>> {};
+  struct IfStmt : rule<create<ast::IfStmt> + ikw<"if"> +
+                       assign<&ast::IfStmt::cond>(ref<Condition>) +
+                       statements<&ast::IfStmt::thenBody> +
+                       many(append<&ast::IfStmt::elseIfs>(ref<ElseIfClause>)) +
+                       option(flag<&ast::IfStmt::hasElse>(ikw<"else">) +
+                              statements<&ast::IfStmt::elseBody>) +
+                       ikw<"endif">> {};
 
   struct WhileStmt : rule<create<ast::WhileStmt> + ikw<"while"> +
                           option(assign<&ast::WhileStmt::name>(ref<WORD>)) +
                           assign<&ast::WhileStmt::cond>(ref<Condition>) +
-                          many(append<&ast::WhileStmt::body>(ref<Statement>)) +
-                          ikw<"endwhile"> + option(lit<";">)> {};
+                          statements<&ast::WhileStmt::body> + ikw<"endwhile">> {
+  };
 
   struct DoStmt
-      : rule<create<ast::DoStmt> + ikw<"do"> +
-             many(append<&ast::DoStmt::body>(ref<Statement>)) + ikw<"while"> +
-             assign<&ast::DoStmt::cond>(ref<Condition>)> {};
+      : rule<create<ast::DoStmt> + ikw<"do"> + statements<&ast::DoStmt::body> +
+             ikw<"while"> + assign<&ast::DoStmt::cond>(ref<Condition>)> {};
 
   struct ForkStmt
       : rule<ikw<"fork"> + option(assign<&ast::ForkStmt::name>(ref<WORD>)) +
              lit<"("> + assign<&ast::ForkStmt::delay>(ref<Expression>) +
-             lit<")"> + many(append<&ast::ForkStmt::body>(ref<Statement>)) +
-             ikw<"endfork">> {};
+             lit<")"> + statements<&ast::ForkStmt::body> + ikw<"endfork">> {};
 
   struct ForStmt
       : rule<create<ast::ForStmt> + ikw<"for"> +
-             assign<&ast::ForStmt::var>(Name) + ikw<"in"> +
+             assign<&ast::ForStmt::var>(Identifier) + ikw<"in"> +
              ((lit<"["> + assign<&ast::ForStmt::from>(ref<Expression>) +
                lit<".."> + assign<&ast::ForStmt::to>(ref<Expression>) +
                lit<"]">) |
-              assign<&ast::ForStmt::iterable>(ref<Expression>)) +
-             many(append<&ast::ForStmt::body>(ref<Statement>)) +
-             ikw<"endfor">> {};
+              // Parentheses hold the whole list: the body follows them.
+              assign<&ast::ForStmt::iterable>(ref<Condition> |
+                                              (!lit<"("> + ref<Expression>))) +
+             statements<&ast::ForStmt::body> + ikw<"endfor">> {};
 
   struct ExceptClause
-      : rule<
-            ikw<"except"> +
-            option(assign<&ast::ExceptClause::variable>(ref<WORD>)) + lit<"("> +
-            (flag<&ast::ExceptClause::any>(ikw<"ANY">) |
-             some(append<&ast::ExceptClause::codes>(ref<Expression>),
-                  lit<",">)) +
-            lit<")"> + many(append<&ast::ExceptClause::body>(ref<Statement>))> {
-  };
+      : rule<ikw<"except"> +
+             option(assign<&ast::ExceptClause::variable>(ref<WORD>)) +
+             lit<"("> +
+             (flag<&ast::ExceptClause::any>(ikw<"ANY">) |
+              some(append<&ast::ExceptClause::codes>(ref<Expression>),
+                   lit<",">)) +
+             lit<")"> + statements<&ast::ExceptClause::body>> {};
   struct TryStmt
       : rule<create<ast::TryStmt> + ikw<"try"> +
-             many(append<&ast::TryStmt::body>(ref<Statement>)) +
+             statements<&ast::TryStmt::body> +
              (some(append<&ast::TryStmt::clauses>(ref<ExceptClause>)) |
               (flag<&ast::TryStmt::hasFinally>(ikw<"finally">) +
-               many(append<&ast::TryStmt::cleanup>(ref<Statement>))) |
+               statements<&ast::TryStmt::cleanup>) |
               // Keep the imported pedagogical unparenthesized handler form.
               (ikw<"except"> +
                assign<&ast::TryStmt::except>(ref<ClientPropertyChain>) +
-               many(append<&ast::TryStmt::handler>(ref<Statement>)))) +
+               statements<&ast::TryStmt::handler>)) +
              ikw<"endtry">> {};
   struct LoopControlStmt
       : rule<(flag<&ast::LoopControlStmt::continue_>(ikw<"continue">) |
@@ -256,20 +295,36 @@ struct Moo : cursiv::GrammarSpec {
                                               name>(ref<WORD>)) +
              lit<";">> {};
 
+  // The targets of a scattering assignment: `name`, `?name = default` and
+  // `@rest`.
+  struct ScatterItem
+      : rule<create<ast::ScatterItem> +
+             ((flag<&ast::ScatterItem::optional>(lit<"?">) +
+               assign<&ast::ScatterItem::name>(Identifier) +
+               option(lit<"="> +
+                      assign<&ast::ScatterItem::fallback>(ref<Expression>))) |
+              (option(flag<&ast::ScatterItem::rest>(lit<"@">)) +
+               assign<&ast::ScatterItem::name>(Identifier)))> {};
+  struct Scatter
+      : rule<lit<"{"> +
+             some(append<&ast::Scatter::items>(ref<ScatterItem>), lit<",">) +
+             lit<"}">> {};
+
   struct AssignStmt
       : rule<create<ast::AssignStmt> +
-             assign<&ast::AssignStmt::target>(ref<PropertyChain>) + lit<"="> +
-             assign<&ast::AssignStmt::value>(ref<Expression>) + lit<";">> {};
+             assign<&ast::AssignStmt::target>(ref<PropertyChain> |
+                                              ref<Scatter>) +
+             lit<"="> + assign<&ast::AssignStmt::value>(ref<Expression>) +
+             lit<";">> {};
 
   struct ReturnCmd
       : rule<create<ast::ReturnCommand> + ikw<"return"> +
              option(assign<&ast::ReturnCommand::value>(ref<Expression>))> {};
 
-  struct CommandStmt
-      : rule<create<ast::CommandStmt> +
-             assign<&ast::CommandStmt::command>(ref<VerbCall> | ref<ReturnCmd> |
-                                                ref<FuncCall>) +
-             lit<";">> {};
+  struct CommandStmt : rule<create<ast::CommandStmt> +
+                            assign<&ast::CommandStmt::command>(
+                                ref<ReturnCmd> | ref<Conditional>) +
+                            lit<";">> {};
 
   struct Statement
       : rule<ref<IfStmt> | ref<WhileStmt> | ref<DoStmt> | ref<ForStmt> |
@@ -280,8 +335,7 @@ struct Moo : cursiv::GrammarSpec {
       : rule<create<ast::ProgramDecl> + ikw<"@program"> +
              assign<&ast::ProgramDecl::object>(ClientObject) + lit<":"> +
              assign<&ast::ProgramDecl::verb>(ClientName) +
-             many(append<&ast::ProgramDecl::body>(ref<Statement>)) + lit<".">> {
-  };
+             statements<&ast::ProgramDecl::body> + lit<".">> {};
 
   struct VerbDecl
       : rule<create<ast::VerbDecl> + ikw<"@verb"> +
@@ -346,11 +400,16 @@ struct Moo : cursiv::GrammarSpec {
       : rule<create<ast::EditDecl> + ikw<"@edit"> +
              assign<&ast::EditDecl::target>(ref<ClientPropertyChain>)> {};
 
+  // `object:verb`, a verb named by a command and not called.
+  struct VerbRef : rule<create<ast::VerbCall> +
+                        assign<&ast::VerbCall::target>(ref<VerbTarget>) +
+                        lit<":"> + assign<&ast::VerbCall::verb>(Identifier)> {};
   struct AddAliasDecl
       : rule<create<ast::AddAliasDecl> + ikw<"@addalias"> +
              some(append<&ast::AddAliasDecl::names>(ClientName), lit<",">) +
-             ikw<"to"> + assign<&ast::AddAliasDecl::target>(ref<Expression>)> {
-  };
+             ikw<"to"> +
+             assign<&ast::AddAliasDecl::target>(ref<Expression> |
+                                                ref<VerbRef>)> {};
 
   struct Declaration
       : rule<ref<ProgramDecl> | ref<VerbDecl> | ref<PropertyDecl> |

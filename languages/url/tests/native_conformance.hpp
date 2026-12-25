@@ -3,6 +3,8 @@
 // dependency.
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
@@ -40,16 +42,12 @@ inline J project(const url::ast::Url* n) {
                    {"query", n->hasQuery ? J(query) : J(nullptr)},
                    {"fragment", n->hasFragment ? J(n->frag) : J(nullptr)}};
 }
-inline bool run() {
+inline void run() {
   auto language =
       cursiv::createLanguage<url::UrlCoreServices, url::UrlSharedCoreServices,
                              url::install_core_module>();
   auto factory = url::generated::Url::createParser();
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) std::fprintf(stderr, "native URI: %s\n", message);
-    ok &= value;
-  };
+
   struct Case {
     std::string_view text, expected;
   };
@@ -100,19 +98,16 @@ inline bool run() {
        R"json({"authority":"host","fragment":"","path":"/","query":"","scheme":"http"})json"},
   };
   for (const auto& c : cases) {
-    const auto r = language.language.parser->parse(c.text, cursiv::kNoCancel);
+    const auto r = cursiv::test::expectCleanParse(*language.language.parser,
+                                                  c.text, c.text);
     const auto f = factory->parse(c.text, cursiv::kNoCancel);
     const auto* n = r.valueAs<url::ast::Url>();
-    check(r.accepted && !r.cst().recovered() && r.diagnostics.empty() && n,
-          "native positive parses");
+    CHECK(n);
     if (!n) continue;
-    const auto expected = c.expected;
-    check(project(n).toJsonString({.pretty = false}) == expected,
-          "native five-component projection");
-    check(project(f.valueAs<url::ast::Url>()).toJsonString({.pretty = false}) ==
-                  expected &&
-              f.accepted && !f.cst().recovered(),
-          "generated factory agrees");
+    const auto expected = cursiv::JsonValue::parse(c.expected);
+    CHECK(project(n) == expected);
+    CHECK(project(f.valueAs<url::ast::Url>()) == expected && f.accepted &&
+          !f.cst().recovered());
     const auto components = project(n);
     std::string raw;
     if (!n->scheme.empty()) {
@@ -137,24 +132,21 @@ inline bool run() {
       raw += '#';
       raw += n->frag;
     }
-    check(raw == c.text && r.cst().text() == c.text,
-          "raw delimiters and empty components roundtrip");
+    CHECK(raw == c.text && r.cst().text() == c.text);
     std::unordered_set<const cursiv::AstNode*> seen;
     auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
-      check(seen.insert(&node).second, "unique AST ownership");
+      CHECK(seen.insert(&node).second);
       language.language.astReflection->visitProperties(
           node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-            check(child.parent == &node &&
-                      r.cst().contains(node.cstNodeId, child.cstNodeId),
-                  "parent/CST containment");
+            CHECK(child.parent == &node &&
+                  r.cst().contains(node.cstNodeId, child.cstNodeId));
             self(self, child);
           });
     };
     walk(walk, *n);
-    check(seen.size() == r.nodes().size(), "all nodes reachable");
-    check(cursiv::test::validationHelper(language.language, std::string(c.text))
-              .diagnostics.empty(),
-          "valid repeated and empty query keys have no warnings");
+    CHECK(seen.size() == r.nodes().size());
+    CHECK(cursiv::test::validationHelper(language.language, std::string(c.text))
+              .diagnostics.empty());
   }
   struct Invalid {
     std::string_view text, code;
@@ -178,14 +170,12 @@ inline bool run() {
         Invalid{"http://host/#a#b", "url.fragment", 13, 16}}) {
     const auto v =
         cursiv::test::validationHelper(language.language, std::string(c.text));
-    check(v.diagnostics.size() == 1 && v.diagnostics[0].code &&
-              v.diagnostics[0].code->isString() &&
-              v.diagnostics[0].code->string() == c.code &&
-              v.diagnostics[0].severity == cursiv::DiagnosticSeverity::Error &&
-              v.diagnostics[0].range.begin == c.begin &&
-              v.diagnostics[0].range.end == c.end,
-          "native rejection has precise runtime diagnostic");
+    CHECK(v.diagnostics.size() == 1 && v.diagnostics[0].code &&
+          v.diagnostics[0].code->isString() &&
+          v.diagnostics[0].code->string() == c.code &&
+          v.diagnostics[0].severity == cursiv::DiagnosticSeverity::Error &&
+          v.diagnostics[0].range.begin == c.begin &&
+          v.diagnostics[0].range.end == c.end);
   }
-  return ok;
 }
 }  // namespace native_conformance

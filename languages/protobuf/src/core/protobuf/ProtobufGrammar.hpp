@@ -187,13 +187,16 @@ struct Protobuf : cursiv::GrammarSpec {
       ref<FIXED32_KW> | ref<FIXED64_KW> | ref<SFIXED32_KW> | ref<SFIXED64_KW> |
       ref<BOOL_KW> | ref<STRING_KW> | ref<BYTES_KW>;
   static constexpr auto bool_kw = ref<TRUE_KW> | ref<FALSE_KW>;
-  static constexpr auto other_kw =
+  // The words that begin a statement or a label of a message.
+  static constexpr auto message_kw =
+      ref<MESSAGE_KW> | ref<ENUM_KW> | ref<EXTENSIONS_KW> | ref<RESERVED_KW> |
+      ref<EXTEND_KW> | ref<OPTION_KW> | ref<ONEOF_KW> | ref<GROUP_KW> |
+      ref<OPTIONAL_KW> | ref<REQUIRED_KW> | ref<REPEATED_KW>;
+  static constexpr auto plain_kw =
       ref<SYNTAX_KW> | ref<IMPORT_KW> | ref<WEAK_KW> | ref<PUBLIC_KW> |
-      ref<PACKAGE_KW> | ref<OPTION_KW> | ref<OPTIONAL_KW> | ref<REQUIRED_KW> |
-      ref<REPEATED_KW> | ref<ONEOF_KW> | ref<MAP_KW> | ref<GROUP_KW> |
-      ref<EXTENSIONS_KW> | ref<RESERVED_KW> | ref<TO_KW> | ref<MAX_KW> |
-      ref<ENUM_KW> | ref<MESSAGE_KW> | ref<SERVICE_KW> | ref<EXTEND_KW> |
-      ref<RPC_KW> | ref<STREAM_KW> | ref<RETURNS_KW>;
+      ref<PACKAGE_KW> | ref<MAP_KW> | ref<TO_KW> | ref<MAX_KW> |
+      ref<SERVICE_KW> | ref<RPC_KW> | ref<STREAM_KW> | ref<RETURNS_KW>;
+  static constexpr auto other_kw = message_kw | plain_kw;
   static constexpr auto ident_kw = scalar_kw | bool_kw | other_kw;
 
   struct Ident : rule<ref<ID> | ident_kw> {};
@@ -206,9 +209,12 @@ struct Protobuf : cursiv::GrammarSpec {
   // A bare identifier that names a message or an enum type is one shape in
   // the grammar either way: its head
   // leaves the scalar keywords out, so the choice in type_expr does not fork.
-  struct TypeName
-      : rule<(lit<"."> + some(ref<Ident>, lit<".">)) |
-             ((ref<ID> | bool_kw | other_kw) + many(lit<"."> + ref<Ident>))> {};
+  template <auto Head>
+  static constexpr auto type_name = (lit<"."> + some(ref<Ident>, lit<".">)) |
+                                    (Head + many(lit<"."> + ref<Ident>));
+  struct TypeName : rule<type_name<ref<ID> | bool_kw | other_kw>> {};
+  // Without a label, a word that begins a statement of a message is no type.
+  struct UnlabelledTypeName : rule<type_name<ref<ID> | bool_kw | plain_kw>> {};
   struct QualifiedTypeName
       : rule<option(lit<".">) + some(ref<Ident>, lit<".">)> {};
 
@@ -322,20 +328,18 @@ struct Protobuf : cursiv::GrammarSpec {
 
   static constexpr auto field_label =
       assign<&ast::Field::label>(ref<FieldLabel>);
-  static constexpr auto field_body = assign<&ast::Field::type>(type_expr) +
-                                     assign<&ast::Field::name>(ref<Ident>) +
+  static constexpr auto field_type = assign<&ast::Field::type>(type_expr);
+  static constexpr auto field_body = assign<&ast::Field::name>(ref<Ident>) +
                                      lit<"="> +
                                      assign<&ast::Field::number>(ref<IntLit>) +
                                      option(field_options) + lit<";">;
   // A label word at the head is consumed as a label, never retried as a type.
-  struct Field : rule<(field_label | !ref<FieldLabel>)+field_body> {};
+  struct Field
+      : rule<(field_label | !ref<FieldLabel>)+field_type + field_body> {};
 
-  static constexpr auto message_statement_kw =
-      ref<MESSAGE_KW> | ref<ENUM_KW> | ref<EXTENSIONS_KW> | ref<RESERVED_KW> |
-      ref<EXTEND_KW> | ref<OPTION_KW> | ref<ONEOF_KW>;
-  // These words dispatch message statements only before an unlabelled field.
   struct MessageField
-      : rule<(field_label | !(ref<FieldLabel> | message_statement_kw)) +
+      : rule<((field_label + field_type) |
+              assign<&ast::Field::type>(scalar_kw | ref<UnlabelledTypeName>)) +
              field_body> {};
 
   struct OneofField
@@ -358,7 +362,7 @@ struct Protobuf : cursiv::GrammarSpec {
              lit<"}">> {};
 
   struct MapField
-      : rule<kw<"map"> + lit<"<"> +
+      : rule<ref<MAP_KW> + lit<"<"> +
              assign<&ast::MapField::keyType>(key_type_kw) + lit<","> +
              assign<&ast::MapField::valueType>(type_expr) + lit<">"> +
              assign<&ast::MapField::name>(ref<Ident>) + lit<"="> +

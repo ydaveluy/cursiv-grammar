@@ -4,8 +4,7 @@
 cursiv_generate_language(ID stl
     GRAMMAR    stl/StlGrammar.hpp
     NAMESPACE  stl::Stl
-    EXTENSIONS .stl
-    OUT        stl/generated)
+    EXTENSIONS .stl)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

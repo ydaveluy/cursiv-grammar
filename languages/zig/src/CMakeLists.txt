@@ -4,8 +4,7 @@
 cursiv_generate_language(ID zig
     GRAMMAR    zig/ZigGrammar.hpp
     NAMESPACE  zig::Zig
-    EXTENSIONS .zig
-    OUT        zig/generated)
+    EXTENSIONS .zig)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

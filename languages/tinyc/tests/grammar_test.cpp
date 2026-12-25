@@ -2,72 +2,51 @@
 // The smoke test of the language: parse every file in example/, and check each
 // tree.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include "tinyc/CoreServices.hpp"
 #include "tinyc/ast.hpp"
 
 namespace {
 
-void fail(const std::filesystem::path& file, const char* what) {
-  std::fprintf(stderr, "tinyc: %s: %s\n", file.string().c_str(), what);
-}
-
-}  // namespace
-
-int main() {
-  audit_regressions::run();
+void the_examples_parse() {
   const auto language = cursiv::createLanguage<tinyc::TinycCoreServices,
                                                tinyc::TinycSharedCoreServices,
                                                tinyc::install_core_module>();
 
   int total = 0;
-  int failures = 0;
-  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
+
+  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR}) {
     for (const auto& entry : std::filesystem::directory_iterator(dir)) {
       if (!entry.is_regular_file() || entry.path().extension() != ".tinyc")
         continue;
       ++total;
       const std::filesystem::path path = entry.path();
-      std::ifstream file(path);
-      if (!file) {
-        fail(path, "not readable");
-        ++failures;
-        continue;
-      }
-      const std::string text((std::istreambuf_iterator<char>(file)),
-                             std::istreambuf_iterator<char>());
 
-      // `recovered()` is set when the parser had to repair the input to keep
-      // going: a clean document leaves it false.
-      const cursiv::ParseResult result =
-          language.language.parser->parse(text, cursiv::kNoCancel);
-      if (result.cst().recovered()) {
-        fail(path, "the parse was recovered");
-        ++failures;
-        continue;
-      }
+      const std::string text = cursiv::test::readFile(path.string());
+      CHECK(!text.empty());
 
-      const cursiv::AstNode* const root = result.value;
-      if (root == nullptr ||
-          root->type != &cursiv::kAstTypeTag<tinyc::ast::Program>) {
-        fail(path, "the parse built no Program");
-        ++failures;
-      }
+      const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+          *language.language.parser, text, path.filename().string());
+
+      const auto* const root = result.valueAs<tinyc::ast::Program>();
+      CHECK(root != nullptr);
     }
-
-  if (total == 0) {
-    std::fprintf(stderr, "tinyc: no example files found\n");
-    return 1;
   }
-  if (failures > 0) return 1;
-  std::printf("tinyc: %d example(s) parse\n", total);
+
+  CHECK(total != 0);
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  audit_regressions::run();
+  the_examples_parse();
   return cursiv::test::report("tinyc_grammar_test");
 }

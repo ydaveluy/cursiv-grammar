@@ -1,0 +1,99 @@
+<program> ::= <program heading> <semicolon> <block> <period>
+<program heading> ::= program <identifier> [left paren <identifier list> right paren]
+
+<block> ::= [<constant part>] [<type part>] [<variable part>] {<routine declaration>} <compound statement>
+
+<constant part> ::= const <constant definition> <semicolon> {<constant definition> <semicolon>}
+<constant definition> ::= <identifier> equals <constant>
+<constant> ::= [<sign>] (<unsigned number> | <constant identifier>) | <character string> | nil
+<sign> ::= plus | minus
+<constant identifier> ::= <identifier>
+
+<type part> ::= type <type definition> <semicolon> {<type definition> <semicolon>}
+<type definition> ::= <identifier> equals <type denoter>
+<type denoter> ::= <type identifier> | <new type>
+<new type> ::= <ordinal type> | <structured type> | <pointer type>
+<type identifier> ::= integer | real | boolean | char | <identifier>
+<ordinal type> ::= <enumerated type> | <subrange type>
+<enumerated type> ::= left paren <identifier list> right paren
+<subrange type> ::= <constant> range <constant>
+<structured type> ::= [packed] (<array type> | <record type> | <set type> | <file type>)
+<array type> ::= array left bracket <index type> {comma <index type>} right bracket of <type denoter>
+<index type> ::= <ordinal type> | <type identifier>
+<record type> ::= record [<field list>] end
+<field list> ::= <fixed part> [<semicolon> <variant part>] [<semicolon>] | <variant part> [<semicolon>]
+<fixed part> ::= <record section> {<semicolon> <record section>}
+<record section> ::= <identifier list> colon <type denoter>
+<variant part> ::= case [<identifier> colon] <type identifier> of <variant> {<semicolon> <variant>}
+<variant> ::= <case constant list> colon left paren [<field list>] right paren
+<set type> ::= set of <index type>
+<file type> ::= file of <type denoter>
+<pointer type> ::= caret <type identifier>
+
+<variable part> ::= var <variable declaration> <semicolon> {<variable declaration> <semicolon>}
+<variable declaration> ::= <identifier list> colon <type denoter>
+<identifier list> ::= <identifier> {comma <identifier>}
+
+<routine declaration> ::= (<procedure heading> | <function heading>) <semicolon> (<block> | forward) <semicolon>
+<procedure heading> ::= procedure <identifier> [<formal parameters>]
+<function heading> ::= function <identifier> [<formal parameters>] colon <type identifier>
+<formal parameters> ::= left paren <parameter section> {<semicolon> <parameter section>} right paren
+<parameter section> ::= [var] <identifier list> colon <type identifier> | <procedure heading> | <function heading>
+
+<compound statement> ::= begin <statement sequence> end
+<statement sequence> ::= <statement> {<semicolon> <statement>}
+<statement> ::= [<label> colon] (<simple statement> | <structured statement>)
+<simple statement> ::= [<assignment statement> | <procedure statement> | <goto statement>]
+<assignment statement> ::= (<variable access> | <function identifier>) becomes <expression>
+<procedure statement> ::= <procedure identifier> [<actual parameters>]
+<goto statement> ::= goto <label>
+<label> ::= <digit sequence>
+<structured statement> ::= <compound statement> | <conditional statement> | <repetitive statement> | <with statement>
+
+<conditional statement> ::= <if statement> | <case statement>
+<if statement> ::= if <expression> then <statement> [else <statement>]
+<case statement> ::= case <expression> of <case element> {<semicolon> <case element>} [<semicolon>] end
+<case element> ::= <case constant list> colon <statement>
+<case constant list> ::= <constant> {comma <constant>}
+
+<repetitive statement> ::= <repeat statement> | <while statement> | <for statement>
+<repeat statement> ::= repeat <statement sequence> until <expression>
+<while statement> ::= while <expression> do <statement>
+<for statement> ::= for <identifier> becomes <expression> (to | downto) <expression> do <statement>
+<with statement> ::= with <variable access> {comma <variable access>} do <statement>
+
+<expression> ::= <simple expression> [<relational operator> <simple expression>]
+<simple expression> ::= [<sign>] <term> {<adding operator> <term>}
+<term> ::= <factor> {<multiplying operator> <factor>}
+<factor> ::= <variable access> | <unsigned constant> | <function designator> | <set constructor> | left paren <expression> right paren | not <factor>
+<relational operator> ::= equals | not equals | less | greater | less or equal | greater or equal | in
+<adding operator> ::= plus | minus | or
+<multiplying operator> ::= times | divide | div | mod | and
+
+<unsigned constant> ::= <unsigned number> | <character string> | <constant identifier> | nil
+<function designator> ::= <function identifier> [<actual parameters>]
+<set constructor> ::= left bracket [<member> {comma <member>}] right bracket
+<member> ::= <expression> [range <expression>]
+<actual parameters> ::= left paren <actual parameter> {comma <actual parameter>} right paren
+<actual parameter> ::= <expression> [colon <expression> [colon <expression>]]
+
+<variable access> ::= <identifier> {<selector>}
+<selector> ::= left bracket <expression> {comma <expression>} right bracket | period <identifier> | caret
+<function identifier> ::= <identifier>
+<procedure identifier> ::= <identifier> | read | readln | write | writeln | new | dispose
+
+<identifier> ::= <letter> {<letter> | <digit>}
+<unsigned number> ::= <unsigned integer> | <unsigned real>
+<unsigned integer> ::= <digit sequence>
+<unsigned real> ::= <digit sequence> period <digit sequence> [e <scale factor>] | <digit sequence> e <scale factor>
+<scale factor> ::= [<sign>] <digit sequence>
+<digit sequence> ::= <digit> {<digit>}
+<character string> ::= quote <string element> {<string element>} quote
+<string element> ::= quote image | <any character>
+<any character> ::= <letter> | <digit> | space | <special symbol>
+<special symbol> ::= plus | minus | times | divide | equals | less | greater | period | comma | colon | semicolon | caret
+<semicolon> ::= semicolon mark
+<period> ::= full stop
+
+<letter> ::= a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w | x | y | z
+<digit> ::= zero | one | two | three | four | five | six | seven | eight | nine

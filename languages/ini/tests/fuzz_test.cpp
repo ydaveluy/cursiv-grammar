@@ -1,13 +1,16 @@
-#include <cstdio>
 #include <random>
 #include <string>
 #include <string_view>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "ini/CoreServices.hpp"
 
-int main() {
+namespace {
+
+void the_examples_parse() {
   auto language =
       cursiv::createLanguage<ini::IniCoreServices, ini::IniSharedCoreServices,
                              ini::install_core_module>();
@@ -26,28 +29,35 @@ int main() {
     source += "  another=line" + eol + "flag" + eol + "empty=";
     if (random() % 2) source += eol;
     const auto parsed =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* doc = parsed.valueAs<ini::ast::Document>();
-    if (!doc || !parsed.accepted || parsed.cst().recovered() ||
-        !parsed.diagnostics.empty())
-      return 1;
+    REQUIRE(doc);
+
     std::string rebuilt;
     for (const auto* line : doc->lines) {
       rebuilt += ini::source_text(*line);
       rebuilt += line->ending;
     }
     const auto result = language.language.reader->read(*doc);
-    if (rebuilt != source || !result.issues.empty() ||
-        result.sections.size() != 2 || result.sections[0].entries.size() != 1 ||
-        result.sections[1].entries.size() != 3)
-      return 1;
+    CHECK(rebuilt == source);
+    CHECK(result.issues.empty());
+    REQUIRE(result.sections.size() == 2);
+    REQUIRE(result.sections[0].entries.size() == 1);
+    REQUIRE(result.sections[1].entries.size() == 3);
     const auto& options = result.sections[1].entries;
-    if (result.sections[0].entries[0].value != value ||
-        options[0].value !=
-            std::string(value) + "\ncontinuation\nanother=line" ||
-        options[1].hasValue || !options[2].hasValue ||
-        !options[2].value.empty())
-      return 1;
+    CHECK(result.sections[0].entries[0].value == value);
+    CHECK(options[0].value ==
+          std::string(value) + "\ncontinuation\nanother=line");
+    REQUIRE(!options[1].hasValue);
+    REQUIRE(options[2].hasValue);
+    CHECK(options[2].value.empty());
   }
-  std::puts("ini: 400 generated documents preserve text and grouped values");
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("ini_fuzz_test");
 }

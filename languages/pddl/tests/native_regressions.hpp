@@ -2,13 +2,13 @@
 
 #include <cmath>
 #include <cstdint>
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <type_traits>
 #include <unordered_set>
 #include <variant>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
@@ -217,12 +217,6 @@ inline J dump(const cursiv::AstNode* n) {
   return "unknown-node";
 }
 
-inline int failed(std::string_view name, const char* what) {
-  std::fprintf(stderr, "pddl native %.*s: %s\n", int(name.size()), name.data(),
-               what);
-  return 1;
-}
-
 inline const ast::ActionDef* action(const ast::Document& doc) {
   const auto* domain = std::get_if<ast::Domain*>(&doc.content);
   if (!domain || !*domain || (*domain)->structures.empty()) return nullptr;
@@ -237,7 +231,7 @@ inline std::string_view atom(const ast::Effect* node) {
   return node && node->head ? node->head->predicate : std::string_view{};
 }
 
-inline const char* typed_checks(const NativeCase& c, const ast::Document& doc) {
+inline void typed_checks(const NativeCase& c, const ast::Document& doc) {
   const auto* a = action(doc);
   if (!c.exactNumber.empty()) {
     const auto* p = std::get_if<ast::Problem*>(&doc.content);
@@ -245,100 +239,121 @@ inline const char* typed_checks(const NativeCase& c, const ast::Document& doc) {
         a && a->effect && a->effect->value  ? a->effect->value->number
         : p && *p && (*p)->init.size() == 1 ? (*p)->init[0]->value
                                             : std::string_view{};
-    if (number != c.exactNumber)
-      return "numeric spelling or large-integer precision lost";
+    CHECK(number == c.exactNumber);
   }
   if (c.name == "legacy-binary" || c.name == "legacy-nary") {
     const auto* n = a && a->effect ? a->effect->value : nullptr;
     const std::size_t count = c.name == "legacy-binary" ? 2 : 3;
-    if (!n || n->arith != ast::ArithOp::Add || n->operands.size() != count ||
-        n->operands[0]->number != "1" || n->operands[1]->number != "2" ||
-        (count == 3 && n->operands[2]->number != "3"))
-      return "legacy fluent addition arity or operand order";
+    REQUIRE(n);
+    CHECK(n->arith == ast::ArithOp::Add);
+    REQUIRE(n->operands.size() == count);
+    CHECK(n->operands[0]->number == "1");
+    CHECK(n->operands[1]->number == "2");
+    if (count == 3) CHECK(n->operands[2]->number == "3");
   }
   if (c.name == "numeric-8" || c.name == "legacy-unary-minus") {
     const auto* n = a && a->effect ? a->effect->value : nullptr;
-    if (!n || n->arith != ast::ArithOp::Sub || n->operands.size() != 1 ||
-        n->operands[0]->number != "5")
-      return "unary minus";
+    REQUIRE(n);
+    CHECK(n->arith == ast::ArithOp::Sub);
+    REQUIRE(n->operands.size() == 1);
+    CHECK(n->operands[0]->number == "5");
   }
   if (c.name == "metric-41") {
     const auto* p = std::get_if<ast::Problem*>(&doc.content);
     const auto* n = p && *p ? (*p)->metricExpr : nullptr;
-    if (!n || n->arith != ast::ArithOp::Sub || n->operands.size() != 1 ||
-        n->operands[0]->number != "5")
-      return "unary metric minus";
+    REQUIRE(n);
+    CHECK(n->arith == ast::ArithOp::Sub);
+    REQUIRE(n->operands.size() == 1);
+    CHECK(n->operands[0]->number == "5");
   }
   if (c.name == "oneof-24" || c.name == "oneof-25" || c.name == "oneof-27" ||
       c.name == "bad-oneof" || c.name == "missing-oneof-requirement") {
     const std::size_t count = c.name == "oneof-25"    ? 1
                               : c.name == "bad-oneof" ? 0
                                                       : 2;
-    if (!a || !a->effect || !a->effect->isOneOf ||
-        a->effect->operands.size() != count)
-      return "oneof kind/arity";
-    if (c.name == "oneof-25" && atom(a->effect->operands[0]) != "p")
-      return "oneof single branch lost";
+    REQUIRE(a);
+    REQUIRE(a->effect);
+    CHECK(a->effect->isOneOf);
+    REQUIRE(a->effect->operands.size() == count);
+    if (c.name == "oneof-25") CHECK(atom(a->effect->operands[0]) == "p");
   }
   if (c.name == "oneof-26") {
     const auto* n = a ? a->effect : nullptr;
-    if (!n || n->isOneOf || n->operands.size() != 2 ||
-        atom(n->operands[0]) != "p" || !n->operands[1]->isOneOf ||
-        n->operands[1]->operands.size() != 2 ||
-        atom(n->operands[1]->operands[0]) != "q" ||
-        atom(n->operands[1]->operands[1]) != "p" ||
-        !n->operands[1]->operands[1]->negated)
-      return "nested oneof";
+    REQUIRE(n);
+    CHECK(!n->isOneOf);
+    REQUIRE(n->operands.size() == 2);
+    CHECK(atom(n->operands[0]) == "p");
+    CHECK(n->operands[1]->isOneOf);
+    REQUIRE(n->operands[1]->operands.size() == 2);
+    CHECK(atom(n->operands[1]->operands[0]) == "q");
+    REQUIRE(atom(n->operands[1]->operands[1]) == "p");
+    CHECK(n->operands[1]->operands[1]->negated);
   }
   if (c.name == "nested-and") {
     const auto* n = a ? a->precondition : nullptr;
-    if (!n || n->isOr || n->operands.size() != 2 || atom(n->operands[0]) != "p")
-      return "outer and/order lost";
+    REQUIRE(n);
+    CHECK(!n->isOr);
+    REQUIRE(n->operands.size() == 2);
+    CHECK(atom(n->operands[0]) == "p");
     const auto* inner = n->operands[1];
-    if (!inner || inner->isOr || inner->operands.size() != 2 ||
-        atom(inner->operands[0]) != "q" || atom(inner->operands[1]) != "p")
-      return "nested and flattened or repeated predicate lost";
+    REQUIRE(inner);
+    CHECK(!inner->isOr);
+    REQUIRE(inner->operands.size() == 2);
+    CHECK(atom(inner->operands[0]) == "q");
+    CHECK(atom(inner->operands[1]) == "p");
   }
   if (c.name == "repeated-effects") {
     const auto* n = a ? a->effect : nullptr;
-    if (!n || n->isOneOf || n->operands.size() != 3 ||
-        atom(n->operands[0]) != "p" || atom(n->operands[1]) != "q" ||
-        atom(n->operands[2]) != "p")
-      return "effect repetition/order lost";
+    REQUIRE(n);
+    CHECK(!n->isOneOf);
+    REQUIRE(n->operands.size() == 3);
+    CHECK(atom(n->operands[0]) == "p");
+    CHECK(atom(n->operands[1]) == "q");
+    CHECK(atom(n->operands[2]) == "p");
   }
   if (c.name == "empty-explicit") {
-    if (!a || !a->hasPrecondition || !a->hasEffect || a->precondition ||
-        a->effect)
-      return "explicit empty clause presence";
+    REQUIRE(a);
+    CHECK(a->hasPrecondition);
+    CHECK(a->hasEffect);
+    CHECK(!a->precondition);
+    CHECK(!a->effect);
   }
   if (c.name == "empty-and") {
-    if (!a || !a->hasPrecondition || !a->hasEffect || !a->precondition ||
-        !a->effect || a->precondition->isOr ||
-        !a->precondition->operands.empty() || a->effect->isOneOf ||
-        !a->effect->operands.empty())
-      return "empty and nodes lost";
+    REQUIRE(a);
+    CHECK(a->hasPrecondition);
+    CHECK(a->hasEffect);
+    REQUIRE(a->precondition);
+    REQUIRE(a->effect);
+    CHECK(!a->precondition->isOr);
+    CHECK(a->precondition->operands.empty());
+    CHECK(!a->effect->isOneOf);
+    CHECK(a->effect->operands.empty());
   }
   if (c.name == "oracle-missing-precondition") {
-    if (!a || a->hasPrecondition || a->precondition || !a->hasEffect ||
-        !a->effect)
-      return "absent precondition confused with explicit empty";
+    REQUIRE(a);
+    CHECK(!a->hasPrecondition);
+    CHECK(!a->precondition);
+    CHECK(a->hasEffect);
+    CHECK(a->effect);
   }
   if (c.name == "oracle-missing-effect") {
-    if (!a || a->hasEffect || a->effect || !a->hasPrecondition ||
-        !a->precondition)
-      return "absent effect confused with explicit empty";
+    REQUIRE(a);
+    CHECK(!a->hasEffect);
+    CHECK(!a->effect);
+    CHECK(a->hasPrecondition);
+    CHECK(a->precondition);
   }
   if (c.name == "problem-values") {
     const auto* p = std::get_if<ast::Problem*>(&doc.content);
-    if (!p || !*p || (*p)->init.size() != 3 ||
-        (*p)->init[2]->value != "9007199254740993")
-      return "numeric init precision lost";
+    REQUIRE(p);
+    REQUIRE(*p);
+    REQUIRE((*p)->init.size() == 3);
+    CHECK((*p)->init[2]->value == "9007199254740993");
   }
-  return nullptr;
 }
 }  // namespace pddl_native_regression_detail
 
-inline int native_regressions() {
+inline void native_regressions() {
   using namespace pddl_native_regression_detail;
   const auto language = cursiv::createLanguage<pddl::PddlCoreServices,
                                                pddl::PddlSharedCoreServices,
@@ -350,14 +365,12 @@ inline int native_regressions() {
     const std::string source(c.source);
     const auto result =
         language.language.parser->parse(source, cursiv::kNoCancel);
-    if (c.requireClean && (!result.accepted || result.cst().recovered() ||
-                           !result.diagnostics.empty()))
-      return failed(c.name, "expected clean parse");
-    if (result.cst().text() != source)
-      return failed(c.name, "CST source changed");
+    REQUIRE(!c.requireClean || (result.accepted && !result.cst().recovered() &&
+                                result.diagnostics.empty()));
+    CHECK(result.cst().text() == source);
     const auto* doc = result.valueAs<ast::Document>();
-    if (c.requireClean && !doc) return failed(c.name, "missing Document");
-    bool owned = !result.value || !result.value->parent;
+    REQUIRE(!c.requireClean || doc);
+    if (result.value) CHECK(!result.value->parent);
     std::unordered_set<const cursiv::AstNode*> seen;
     const auto captured = [&](std::string_view text) {
       if (text.empty()) return true;
@@ -366,62 +379,61 @@ inline int native_regressions() {
       return at >= base && at - base <= source.size() &&
              text.size() <= source.size() - (at - base);
     };
-    const auto walk = [&](auto&& self, const cursiv::AstNode& n) -> void {
-      if (!seen.insert(&n).second || n.cstNodeId >= result.cst().size()) {
-        owned = false;
-        return;
-      }
+    const auto walk = [&](auto&& self, const cursiv::AstNode& n) {
+      REQUIRE(seen.insert(&n).second);
+      REQUIRE(n.cstNodeId < result.cst().size());
       const auto& span = result.cst()[n.cstNodeId];
-      owned &= span.begin <= span.end && span.end <= source.size();
-      if (const auto* x = cursiv::ast_cast<ast::Expr>(&n))
-        owned &= captured(x->number) && captured(x->variable) &&
-                 captured(x->violatedName);
-      if (const auto* x = cursiv::ast_cast<ast::InitElement>(&n))
-        owned &= captured(x->timestamp) && captured(x->value);
-      if (const auto* x = cursiv::ast_cast<ast::Constraint>(&n))
-        owned &= captured(x->num1) && captured(x->num2);
+      CHECK(span.begin <= span.end);
+      CHECK(span.end <= source.size());
+      if (const auto* x = cursiv::ast_cast<ast::Expr>(&n)) {
+        CHECK(captured(x->number));
+        CHECK(captured(x->variable));
+        CHECK(captured(x->violatedName));
+      }
+      if (const auto* x = cursiv::ast_cast<ast::InitElement>(&n)) {
+        CHECK(captured(x->timestamp));
+        CHECK(captured(x->value));
+      }
+      if (const auto* x = cursiv::ast_cast<ast::Constraint>(&n)) {
+        CHECK(captured(x->num1));
+        CHECK(captured(x->num2));
+      }
       language.language.astReflection->visitProperties(
           n, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-            owned &= child.parent == &n &&
-                     result.cst().contains(n.cstNodeId, child.cstNodeId);
+            CHECK(child.parent == &n);
+            CHECK(result.cst().contains(n.cstNodeId, child.cstNodeId));
             self(self, child);
           });
     };
     if (result.value) walk(walk, *result.value);
-    if (!owned || seen.size() != result.nodes().size())
-      return failed(c.name, "AST ownership, capture or span");
+    REQUIRE(seen.size() == result.nodes().size());
     const auto second = factory->parse(source, cursiv::kNoCancel);
-    if (second.accepted != result.accepted ||
-        second.cst().recovered() != result.cst().recovered() ||
-        second.diagnostics.size() != result.diagnostics.size() ||
-        second.cst().text() != source ||
-        dump(second.value).toJsonString() != dump(result.value).toJsonString())
-      return failed(c.name, "generated factory differs");
-    if (doc)
-      if (const char* error = typed_checks(c, *doc))
-        return failed(c.name, error);
+    CHECK(second.accepted == result.accepted);
+    CHECK(second.cst().recovered() == result.cst().recovered());
+    REQUIRE(second.diagnostics.size() == result.diagnostics.size());
+    CHECK(second.cst().text() == source);
+    CHECK(dump(second.value) == dump(result.value));
+    if (doc) typed_checks(c, *doc);
     const auto validation =
         cursiv::test::validationHelper(language.language, source);
-    for (const auto& d : validation.diagnostics)
-      if (d.range.begin > d.range.end || d.range.end > source.size())
-        return failed(c.name, "diagnostic outside source");
+    for (const auto& d : validation.diagnostics) {
+      REQUIRE(d.range.begin <= d.range.end);
+      CHECK(d.range.end <= source.size());
+    }
     if (!c.diagnostic.empty()) {
       ++runtimeNegative;
-      if (validation.diagnostics.size() != 1)
-        return failed(c.name, "unexpected runtime diagnostic count");
+      REQUIRE(validation.diagnostics.size() == 1);
       const auto& d = validation.diagnostics[0];
-      if (!d.code || !d.code->isString() || d.code->string() != c.diagnostic ||
-          d.range.begin != c.diagnosticBegin ||
-          d.range.end != c.diagnosticBegin + c.diagnosticLength ||
-          d.range.begin == d.range.end)
-        return failed(c.name, "runtime code or exact operator/oneof span");
-    } else if (c.requireClean && !validation.diagnostics.empty()) {
-      return failed(c.name, "false runtime diagnostic");
-    }
+      REQUIRE(d.code);
+      REQUIRE(d.code->isString());
+      CHECK(d.code->string() == c.diagnostic);
+      CHECK(d.range.begin == c.diagnosticBegin);
+      CHECK(d.range.end == c.diagnosticBegin + c.diagnosticLength);
+      REQUIRE(d.range.begin != d.range.end);
+    } else
+      REQUIRE(!c.requireClean || validation.diagnostics.empty());
     nativePositive += c.nativePositive;
   }
-  if (nativePositive != 59 || runtimeNegative != 9)
-    return failed("corpus", "native/runtime denominators changed");
-  std::puts("pddl native: 71 inputs, 59 native positives, 9 runtime controls");
-  return 0;
+  CHECK(nativePositive == 59);
+  CHECK(runtimeNegative == 9);
 }

@@ -1,11 +1,10 @@
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <unordered_set>
 
 #include "NativeCases.hpp"
 #include "NativeView.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -21,43 +20,38 @@ std::string_view line_body(std::string_view text) {
   return text;
 }
 
-int main() {
+namespace {
+
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<lrc::LrcCoreServices, lrc::LrcSharedCoreServices,
                              lrc::install_core_module>();
   unsigned equal = 0, different = 0;
   for (const auto& c : nativeCases) {
-    const auto fail = [&](const char* what) {
-      std::fprintf(stderr, "%s: %s\n", std::string(c.name).c_str(), what);
-      return 1;
-    };
-    std::ifstream file(
-        std::string(CURSIV_TEST_DIR) + "/native-cases/" + std::string(c.file),
-        std::ios::binary);
-    const std::string source((std::istreambuf_iterator<char>(file)), {});
+    const std::string source = cursiv::test::readFile(
+        std::string(CURSIV_TEST_DIR) + "/native-cases/" + std::string(c.file));
     const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* doc = cursiv::ast_cast<lrc::ast::Document>(result.value);
-    if (!doc || !result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || result.cst().text() != source)
-      return fail("parse/source");
+    REQUIRE(doc);
+
+    CHECK(result.cst().text() == source);
     if (!c.native.empty()) {
-      const auto view = lyric_view(*doc).toJsonString({.pretty = false});
+      const auto view = lyric_view(*doc);
+      const auto expected = cursiv::JsonValue::parse(c.native);
       if (c.readerDifference) {
         ++different;
-        if (view == c.native)
-          return fail("reader difference unexpectedly disappeared");
+        REQUIRE(view != expected);
         const auto* line = doc->lines.size() == 1
                                ? cursiv::ast_cast<lrc::ast::Line>(doc->lines[0])
                                : nullptr;
-        if (!line || line->timestamps.size() != 1 ||
-            line->timestamps[0]->minutes != "000" ||
-            lrc::milliseconds(*line->timestamps[0]) != 1000)
-          return fail("permissive raw minute spelling");
+        REQUIRE(line);
+        REQUIRE(line->timestamps.size() == 1);
+        CHECK(line->timestamps[0]->minutes == "000");
+        CHECK(lrc::milliseconds(*line->timestamps[0]) == 1000);
       } else {
         ++equal;
-        if (view != c.native)
-          return fail("native metadata, sorted times and lyric text");
+        CHECK(view == expected);
       }
     }
     for (const auto* row : doc->lines) {
@@ -68,41 +62,37 @@ int main() {
                               std::string(time->seconds);
           if (time->fraction) stamp += "." + std::string(*time->fraction);
           stamp += ']';
-          if (stamp != result.cst().text(time->cstNodeId))
-            return fail("raw timestamp digits/delimiters");
+          CHECK(stamp == result.cst().text(time->cstNodeId));
           spelling += stamp;
-          if (c.name == "minute-overflow" &&
-              (time->minutes.size() != 45 ||
-               time->minutes.find_first_not_of('9') != time->minutes.npos))
-            return fail("raw minute overflow");
+          CHECK(c.name != "minute-overflow" ||
+                (time->minutes.size() == 45 &&
+                 time->minutes.find_first_not_of('9') == time->minutes.npos));
         }
         spelling += line->text;
       } else if (const auto* meta = cursiv::ast_cast<lrc::ast::Metadata>(row)) {
         spelling = "[" + std::string(meta->key) + ":" +
                    std::string(meta->value) + "]" + std::string(meta->tail);
-        if (c.name == "overflow-offset" && meta->key == "offset" &&
-            meta->value.size() != 400)
-          return fail("raw offset overflow");
+        REQUIRE(c.name != "overflow-offset" || meta->key != "offset" ||
+                meta->value.size() == 400);
       } else if (const auto* raw = cursiv::ast_cast<lrc::ast::RawLine>(row))
         spelling = raw->text;
-      else
-        return fail("row kind");
-      if (spelling != line_body(result.cst().text(row->cstNodeId)))
-        return fail("raw row contents and order");
+      else {
+        CHECK(!"row kind");
+        return;
+      }
+      CHECK(spelling == line_body(result.cst().text(row->cstNodeId)));
     }
     const auto validation =
         cursiv::test::validationHelper(language.language, source);
-    if (validation.diagnostics.size() != (c.error.empty() ? 0u : 1u))
-      return fail("runtime count");
-    if (!c.error.empty() &&
-        (validation.diagnostics[0].code != c.error ||
-         validation.diagnostics[0].range.begin >=
-             validation.diagnostics[0].range.end ||
-         validation.diagnostics[0].range.end > source.size()))
-      return fail("runtime code/range");
+    REQUIRE(validation.diagnostics.size() == (c.error.empty() ? 0u : 1u));
+    REQUIRE(c.error.empty() ||
+            (validation.diagnostics[0].code == c.error &&
+             validation.diagnostics[0].range.begin <
+                 validation.diagnostics[0].range.end &&
+             validation.diagnostics[0].range.end <= source.size()));
     bool owned = doc->parent == nullptr;
     std::unordered_set<const cursiv::AstNode*> seen;
-    auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         owned = false;
         return;
@@ -115,12 +105,17 @@ int main() {
           });
     };
     walk(walk, *doc);
-    if (!owned || seen.size() != result.nodes().size())
-      return fail("ownership");
+    REQUIRE(owned);
+    CHECK(seen.size() == result.nodes().size());
   }
-  std::printf(
-      "lrc: %zu files, %u equal native objects, %u preserved reader "
-      "difference\n",
-      std::size(nativeCases), equal, different);
-  return equal == 36 && different == 1 ? 0 : 1;
+
+  CHECK(equal == 36 && different == 1);
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("lrc_native_test");
 }

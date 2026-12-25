@@ -1,9 +1,10 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -76,7 +77,7 @@ inline bool wellOwned(const typescript::TypeScriptCoreServices& services,
                       const cursiv::ParseResult& result) {
   bool valid = result.value != nullptr;
   std::unordered_set<const cursiv::AstNode*> seen;
-  const auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+  const auto walk = [&](auto&& self, const cursiv::AstNode& node) {
     if (!seen.insert(&node).second) {
       valid = false;
       return;
@@ -90,7 +91,7 @@ inline bool wellOwned(const typescript::TypeScriptCoreServices& services,
   if (result.value) walk(walk, *result.value);
   return valid && seen.size() == result.nodes().size();
 }
-inline bool run(const typescript::TypeScriptCoreServices& services) {
+inline void run(const typescript::TypeScriptCoreServices& services) {
   struct Case {
     const char* expression;
     const char* expected;
@@ -133,11 +134,12 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
       {"a as number<<b+c*d", "(<< (as a number) (+ b (* c d)))"},
       {"a as number<b+c", "(< (as a number) (+ b c))"},
   };
-  bool ok = true;
+
   for (const auto& item : cases) {
     const std::string source =
         std::string("const value = ") + item.expression + ";";
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, source);
     const auto* program = cursiv::ast_cast<ast::Program>(result.value);
     const auto* declaration =
         program && program->body.size() == 1
@@ -147,14 +149,8 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
         declaration && declaration->declarations.size() == 1
             ? declaration->declarations[0]->init
             : nullptr;
-    const bool owned = wellOwned(services, result);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !owned ||
-        tree(expression) != item.expected) {
-      std::fprintf(stderr, "assertion precedence: %s => %s; expected %s\n",
-                   item.expression, tree(expression).c_str(), item.expected);
-      ok = false;
-    }
+    CHECK(wellOwned(services, result));
+    CHECK(tree(expression) == item.expected);
   }
   const Case memberCases[] = {
       {"type Point={x:number;y:number};", "x:number|y:number"},
@@ -170,10 +166,10 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
        "x:number|y:number"}};
   for (const auto& item : memberCases) {
     const std::string source = item.expression;
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, source, source);
+    CHECK(wellOwned(services, result));
     std::string members;
-    bool valid = result.accepted && !result.cst().recovered() &&
-                 result.diagnostics.empty() && wellOwned(services, result);
     for (const auto* node : result.nodes()) {
       if (const auto* member = cursiv::ast_cast<ast::TypeMember>(node)) {
         const auto* key = cursiv::ast_cast<ast::Ident>(member->key);
@@ -181,9 +177,14 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
         if (!members.empty()) members += "|";
         members += member->isCall ? "()" : key ? std::string(key->name) : "?";
         members += ":" + (type ? std::string(type->name) : "?");
-        valid &= !member->isMethod && !member->isConstruct &&
-                 !member->isIndex && !member->isGetter && !member->isSetter &&
-                 !member->optional && !member->readonly_ && !member->computed;
+        CHECK(!member->isMethod);
+        CHECK(!member->isConstruct);
+        CHECK(!member->isIndex);
+        CHECK(!member->isGetter);
+        CHECK(!member->isSetter);
+        CHECK(!member->optional);
+        CHECK(!member->readonly_);
+        CHECK(!member->computed);
         if (member->isCall) {
           const auto* param =
               member->params.size() == 1 ? member->params[0] : nullptr;
@@ -193,18 +194,14 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
               param
                   ? cursiv::ast_cast<ast::PredefinedType>(param->typeAnnotation)
                   : nullptr;
-          valid &= name && name->name == "x" && annotation &&
-                   annotation->name == "number";
+          CHECK(name && name->name == "x");
+          CHECK(annotation && annotation->name == "number");
         } else {
-          valid &= member->params.empty();
+          CHECK(member->params.empty());
         }
       }
     }
-    if (!valid || members != item.expected) {
-      std::fprintf(stderr, "type members: %s => %s; expected %s\n",
-                   item.expression, members.c_str(), item.expected);
-      ok = false;
-    }
+    CHECK(members == item.expected);
   }
   struct RuntimeCase {
     const char* source;
@@ -228,23 +225,19 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
   };
   for (const auto& item : runtimeCases) {
     const std::string source = item.source;
-    const auto parsed = services.parser->parse(source, cursiv::kNoCancel);
+    const auto parsed =
+        cursiv::test::expectCleanParse(*services.parser, source);
     const auto validation = cursiv::test::validationHelper(services, source);
     bool diagnosed = false;
-    bool range = true;
     for (const auto& diagnostic : validation.diagnostics) {
       if (diagnostic.code &&
           *diagnostic.code == "typescript.type-member-separator") {
         diagnosed = true;
-        range &= diagnostic.range.begin == source.find("y:string");
+        CHECK(diagnostic.range.begin == source.find("y:string"));
       }
     }
-    if (!parsed.accepted || parsed.cst().recovered() ||
-        !parsed.diagnostics.empty() || !wellOwned(services, parsed) ||
-        diagnosed != item.invalid || !range) {
-      std::fprintf(stderr, "type member validation: %s\n", item.source);
-      ok = false;
-    }
+    CHECK(wellOwned(services, parsed));
+    CHECK(diagnosed == item.invalid);
   }
   const Case templateCases[] = {
       {"const z=``;", "E[0:]()"},
@@ -266,7 +259,8 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
   };
   for (const auto& item : templateCases) {
     const std::string source = item.expression;
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, source);
     const auto* program = cursiv::ast_cast<ast::Program>(result.value);
     const cursiv::AstNode* value = nullptr;
     if (program && program->body.size() == 1) {
@@ -278,14 +272,8 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
           declaration && declaration->declarations.size() == 1)
         value = declaration->declarations[0]->init;
     }
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !wellOwned(services, result) ||
-        templateTree(value) != item.expected) {
-      std::fprintf(stderr, "template fields: %s => %s; expected %s\n",
-                   item.expression, templateTree(value).c_str(), item.expected);
-      ok = false;
-    }
+    CHECK(wellOwned(services, result));
+    CHECK(templateTree(value) == item.expected);
   }
-  return ok;
 }
 }  // namespace assertion_precedence

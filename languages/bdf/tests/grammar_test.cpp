@@ -1,60 +1,38 @@
 // The smoke test of the language: every document under example/ parses clean
 // and builds the tree it declares.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 
 #include "bdf/CoreServices.hpp"
 #include "bdf/ast.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/DocumentFactory.hpp"
 
 namespace {
 
-int fail(const char* path, const char* what) {
-  std::fprintf(stderr, "bdf: %s: %s\n", path, what);
-  return 1;
-}
-
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<bdf::BdfCoreServices, bdf::BdfSharedCoreServices,
                              bdf::install_core_module>();
 
-  int failures = 0;
   for (const auto& entry :
        std::filesystem::directory_iterator(CURSIV_EXAMPLE_DIR)) {
     if (!entry.is_regular_file()) continue;
     const std::string path = entry.path().string();
 
-    std::ifstream file(entry.path());
-    if (!file) {
-      failures += fail(path.c_str(), "not readable");
-      continue;
-    }
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+    const std::string text = cursiv::test::readFile(entry.path().string());
+    CHECK(!text.empty());
 
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered() || !result.diagnostics.empty()) {
-      failures += fail(path.c_str(), "the document does not parse clean");
-      continue;
-    }
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, entry.path().filename().string());
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr || root->type != &cursiv::kAstTypeTag<bdf::ast::Font>) {
-      failures += fail(path.c_str(), "the parse built no font");
-      continue;
-    }
+    const auto* const root = result.valueAs<bdf::ast::Font>();
+    CHECK(root != nullptr);
   }
 
   {
@@ -69,9 +47,10 @@ int main() {
         source, "file:///vertical.bdf", cursiv::kNoCancel);
     const auto& result = document->parseResult;
     const auto* font = result.valueAs<bdf::ast::Font>();
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !font)
-      return fail("native-vertical", "BDF 2.2 vertical metrics need repair");
+    REQUIRE(result.accepted);
+    REQUIRE(!result.cst().recovered());
+    CHECK(result.diagnostics.empty());
+    REQUIRE(font);
     bool global_width = false, glyph_width = false;
     for (const auto& part : font->parts) {
       if (const auto* line = std::get_if<bdf::ast::Directive*>(&part))
@@ -79,17 +58,19 @@ int main() {
                         (*line)->arguments.size() == 2 &&
                         (*line)->arguments[1] == "-1000.25";
       if (const auto* glyph = std::get_if<bdf::ast::Char*>(&part))
-        for (const auto& glyph_part : (*glyph)->parts)
+        for (const auto& glyph_part : (*glyph)->parts) {
           if (const auto* line = std::get_if<bdf::ast::Directive*>(&glyph_part))
             glyph_width |= (*line)->keyword == "SWIDTH1" &&
                            (*line)->arguments.size() == 2 &&
                            (*line)->arguments[1] == "-999.5";
+        }
     }
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(
-        *document, diagnostics, cursiv::kNoCancel);
-    if (!global_width || !glyph_width || !diagnostics.empty())
-      return fail("native-vertical", "native numeric metrics or AST were lost");
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            *document, cursiv::kNoCancel);
+    REQUIRE(global_width);
+    REQUIRE(glyph_width);
+    CHECK(diagnostics.empty());
   }
 
   {
@@ -98,21 +79,22 @@ int main() {
         "METRICSSET 1\nCHARS 1\nSTARTCHAR a\nENCODING 65\nBBX 8 1 0 0\n"
         "BITMAP\n80\nENDCHAR\nENDFONT\n",
         "file:///missing-metrics.bdf", cursiv::kNoCancel);
-    if (!document->parseResult.accepted ||
-        document->parseResult.cst().recovered())
-      return fail("native-metrics", "invalid glyph must retain its AST");
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(
-        *document, diagnostics, cursiv::kNoCancel);
+    REQUIRE(document->parseResult.accepted);
+    REQUIRE(!document->parseResult.cst().recovered());
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            *document, cursiv::kNoCancel);
     std::size_t missing = 0;
     for (const auto& diagnostic : diagnostics)
       missing += diagnostic.code && *diagnostic.code == "bdf.required-metric";
-    if (missing != 3)
-      return fail("native-metrics",
-                  "vertical inherited metrics were not checked");
+    CHECK(missing == 3);
   }
+}
 
-  if (failures != 0) return 1;
-  std::puts("bdf: every example parses");
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("bdf_grammar_test");
 }

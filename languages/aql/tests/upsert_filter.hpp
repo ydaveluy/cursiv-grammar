@@ -1,49 +1,42 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <unordered_set>
 
 #include "aql/ast.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 
 namespace aql_upsert {
 namespace ast = aql::ast;
-inline bool fail(const char* message, std::string_view source) {
-  std::fprintf(stderr, "aql UPSERT: %s\n%.*s\n", message,
-               static_cast<int>(source.size()), source.data());
-  return false;
-}
-inline bool parents(const cursiv::AstReflection& reflection,
+
+inline void parents(const cursiv::AstReflection& reflection,
                     const cursiv::ParseResult& parsed) {
-  if (!parsed.value || parsed.value->parent) return false;
-  bool valid = true;
+  REQUIRE(parsed.value);
+  REQUIRE(!parsed.value->parent);
   std::unordered_set<const cursiv::AstNode*> seen;
-  const auto visit = [&](auto&& self, const cursiv::AstNode& node) -> void {
-    if (!seen.insert(&node).second) {
-      valid = false;
-      return;
-    }
+  const auto visit = [&](auto&& self, const cursiv::AstNode& node) {
+    REQUIRE(seen.insert(&node).second);
     reflection.visitProperties(
         node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-          valid &= child.parent == &node &&
-                   parsed.cst().contains(node.cstNodeId, child.cstNodeId);
+          CHECK(child.parent == &node);
+          CHECK(parsed.cst().contains(node.cstNodeId, child.cstNodeId));
           self(self, child);
         });
   };
   visit(visit, *parsed.value);
-  return valid && seen.size() == parsed.nodes().size();
+  CHECK(seen.size() == parsed.nodes().size());
 }
-inline bool run(const cursiv::Parser& parser,
+inline void run(const cursiv::Parser& parser,
                 const cursiv::AstReflection& reflection) {
   const std::string source =
       "UPSERT FILTER CURRENT.name == @name INSERT {name:@name} "
       "UPDATE {hits:OLD.hits+1} IN users OPTIONS {keepNull:false} RETURN NEW";
-  const auto parsed = parser.parse(source, cursiv::kNoCancel);
-  if (!parsed.accepted || parsed.cst().recovered() ||
-      !parsed.diagnostics.empty() || !parents(reflection, parsed))
-    return fail("native FILTER UPSERT or ownership", source);
+  const auto parsed = cursiv::test::expectCleanParse(parser, source);
+
+  parents(reflection, parsed);
   const auto* query =
       cursiv::ast_cast<ast::DataModificationQuery>(parsed.value);
   const auto* upsert = query ? query->upsert_ : nullptr;
@@ -62,16 +55,27 @@ inline bool run(const cursiv::Parser& parser,
       modify && modify->pairs.size() == 1
           ? cursiv::ast_cast<ast::BinaryExpr>(modify->pairs[0]->value)
           : nullptr;
-  if (!query || !upsert || !upsert->isFilter || !upsert->isUpdate ||
-      !comparison || comparison->op != ast::BinOp::eq || !field ||
-      field->field != "name" || !parameter || parameter->name != "@name" ||
-      !insert || insert->pairs.size() != 1 || insert->pairs[0]->key != "name" ||
-      !sum || sum->op != ast::BinOp::add || !upsert->target ||
-      upsert->target->name != "users" || !upsert->options ||
-      !upsert->options->value || upsert->options->value->pairs.size() != 1 ||
-      !query->return_)
-    return fail("search mode/operator, shared tails or AST values lost",
-                source);
+  REQUIRE(query);
+  REQUIRE(upsert);
+  REQUIRE(upsert->isFilter);
+  REQUIRE(upsert->isUpdate);
+  REQUIRE(comparison);
+  CHECK(comparison->op == ast::BinOp::eq);
+  REQUIRE(field);
+  CHECK(field->field == "name");
+  REQUIRE(parameter);
+  CHECK(parameter->name == "@name");
+  REQUIRE(insert);
+  REQUIRE(insert->pairs.size() == 1);
+  CHECK(insert->pairs[0]->key == "name");
+  REQUIRE(sum);
+  CHECK(sum->op == ast::BinOp::add);
+  REQUIRE(upsert->target);
+  CHECK(upsert->target->name == "users");
+  REQUIRE(upsert->options);
+  REQUIRE(upsert->options->value);
+  REQUIRE(upsert->options->value->pairs.size() == 1);
+  REQUIRE(query->return_);
 
   struct Positive {
     const char* source;
@@ -93,20 +97,21 @@ inline bool run(const cursiv::Parser& parser,
             true, false, false},
         Positive{"upsert filter @predicate insert {} update {} in users", true,
                  true, true}}) {
-    const auto result = parser.parse(test.source, cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !parents(reflection, result))
-      return fail("native search variant", test.source);
+    const auto result =
+        cursiv::test::expectCleanParse(parser, test.source, test.source);
+
+    parents(reflection, result);
     const auto* q = cursiv::ast_cast<ast::DataModificationQuery>(result.value);
     const auto* op = q ? q->upsert_ : nullptr;
-    if (!op || op->isFilter != test.filter || op->isUpdate != test.update ||
-        (cursiv::ast_cast<ast::BindParamRef>(op->search) != nullptr) !=
-            test.bind ||
-        (cursiv::ast_cast<ast::CollectionRef>(op->search) != nullptr) !=
-            test.collection ||
-        (!test.filter && !test.bind && !test.collection &&
-         !cursiv::ast_cast<ast::ObjectLit>(op->search)))
-      return fail("search/update mode retained", test.source);
+    REQUIRE(op);
+    CHECK(op->isFilter == test.filter);
+    CHECK(op->isUpdate == test.update);
+    REQUIRE((cursiv::ast_cast<ast::BindParamRef>(op->search) != nullptr) ==
+            test.bind);
+    REQUIRE((cursiv::ast_cast<ast::CollectionRef>(op->search) != nullptr) ==
+            test.collection);
+    CHECK(test.filter || test.bind || test.collection ||
+          cursiv::ast_cast<ast::ObjectLit>(op->search));
   }
   for (const char* text : {"UPSERT 1 INSERT {} UPDATE {} IN users",
                            "UPSERT true INSERT {} UPDATE {} IN users",
@@ -117,10 +122,8 @@ inline bool run(const cursiv::Parser& parser,
                            "UPSERT FILTER INSERT {} UPDATE {} IN users",
                            "UPSERT FILTER CURRENT.x == 1 UPDATE {} IN users"}) {
     const auto result = parser.parse(text, cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty())
-      return fail("invalid native UPSERT accepted clean", text);
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
-  return true;
 }
 }  // namespace aql_upsert

@@ -181,6 +181,7 @@ struct Aspectj : cursiv::GrammarSpec {
   struct MethodDeclaration;
   struct ConstructorDeclaration;
   struct CompactConstructorDeclaration;
+  struct MemberDeclaration;
   struct ClassBodyDeclaration;
   struct RecordBodyDeclaration;
   struct ClassDeclaration;
@@ -491,15 +492,6 @@ struct Aspectj : cursiv::GrammarSpec {
                  assign<&ast::ClassLit::type>(ref<TypeTypeOrVoid>) + lit<"."> +
                  kw<"class">) |
              ref<ExplicitGenericInvocation> |
-             create<ast::CallExpr>(
-                 assign<&ast::CallExpr::callee>(
-                     create<ast::ThisExpr>(kw<"this">) |
-                     create<ast::SuperExpr>(kw<"super">) |
-                     create<ast::Ident>(
-                         assign<&ast::Ident::name>(ref<Identifier>))) +
-                 lit<"("> +
-                 many(append<&ast::CallExpr::args>(ref<Expression>), lit<",">) +
-                 lit<")">) |
              create<ast::ThisExpr>(kw<"this">) |
              create<ast::SuperExpr>(kw<"super">) |
              create<ast::Ident>(assign<&ast::Ident::name>(ref<Identifier>)) |
@@ -925,19 +917,20 @@ struct Aspectj : cursiv::GrammarSpec {
 
   // -- members ----
 
+  static constexpr auto Modifiers =
+      many(append<&ast::Declaration::annotations>(ref<AnnotationUse>) |
+           append<&ast::Declaration::modifiers>(ModifierKw));
+
   struct FieldDeclaration
       : rule<create<ast::FieldDecl>(
-            many(append<&ast::FieldDecl::annotations>(ref<AnnotationUse>) |
-                 append<&ast::FieldDecl::modifiers>(ModifierKw)) +
-            assign<&ast::FieldDecl::type>(ref<TypeType>) +
+            Modifiers + assign<&ast::FieldDecl::type>(ref<TypeType>) +
             some(append<&ast::FieldDecl::declarators>(ref<VariableDeclarator>),
                  lit<",">) +
             lit<";">)> {};
 
   struct MethodDeclaration
       : rule<create<ast::MethodDecl>(
-            many(append<&ast::MethodDecl::annotations>(ref<AnnotationUse>) |
-                 append<&ast::MethodDecl::modifiers>(ModifierKw)) +
+            Modifiers +
             option(
                 lit<"<"> +
                 some(append<&ast::MethodDecl::typeParams>(ref<TypeParameter>),
@@ -958,9 +951,7 @@ struct Aspectj : cursiv::GrammarSpec {
 
   struct ConstructorDeclaration
       : rule<create<ast::ConstructorDecl>(
-            many(
-                append<&ast::ConstructorDecl::annotations>(ref<AnnotationUse>) |
-                append<&ast::ConstructorDecl::modifiers>(ModifierKw)) +
+            Modifiers +
             option(lit<"<"> +
                    some(append<&ast::ConstructorDecl::typeParams>(
                             ref<TypeParameter>),
@@ -981,11 +972,11 @@ struct Aspectj : cursiv::GrammarSpec {
 
   struct CompactConstructorDeclaration
       : rule<create<ast::CompactConstructorDecl>(
-            many(append<&ast::CompactConstructorDecl::modifiers>(ModifierKw)) +
+            Modifiers +
             assign<&ast::CompactConstructorDecl::name>(ref<Identifier>) +
             assign<&ast::CompactConstructorDecl::body>(ref<Block>))> {};
 
-  struct ClassBodyDeclaration
+  struct MemberDeclaration
       : rule<create<ast::InitBlock>(
                  flag<&ast::InitBlock::isStatic>(kw<"static">) +
                  assign<&ast::InitBlock::body>(ref<Block>)) |
@@ -994,7 +985,10 @@ struct Aspectj : cursiv::GrammarSpec {
              ref<FieldDeclaration> | ref<ConstructorDeclaration> |
              ref<InterfaceDeclaration> | ref<AnnotationTypeDeclaration> |
              ref<ClassDeclaration> | ref<EnumDeclaration> |
-             ref<AspectDeclaration> | ref<PointcutDeclaration>> {};
+             ref<AspectDeclaration>> {};
+
+  struct ClassBodyDeclaration
+      : rule<ref<MemberDeclaration> | ref<PointcutDeclaration>> {};
 
   struct RecordBodyDeclaration
       : rule<ref<CompactConstructorDeclaration> | ref<ClassBodyDeclaration>> {};
@@ -1003,9 +997,8 @@ struct Aspectj : cursiv::GrammarSpec {
 
   struct ClassDeclaration
       : rule<create<ast::ClassDecl>(
-            many(append<&ast::ClassDecl::annotations>(ref<AnnotationUse>) |
-                 append<&ast::ClassDecl::modifiers>(ModifierKw)) +
-            kw<"class"> + assign<&ast::ClassDecl::name>(ref<Identifier>) +
+            Modifiers + kw<"class"> +
+            assign<&ast::ClassDecl::name>(ref<Identifier>) +
             option(lit<"<"> +
                    some(append<&ast::ClassDecl::typeParams>(ref<TypeParameter>),
                         lit<",">) +
@@ -1025,9 +1018,7 @@ struct Aspectj : cursiv::GrammarSpec {
 
   struct InterfaceDeclaration
       : rule<create<ast::InterfaceDecl>(
-            many(append<&ast::InterfaceDecl::annotations>(ref<AnnotationUse>) |
-                 append<&ast::InterfaceDecl::modifiers>(ModifierKw)) +
-            kw<"interface"> +
+            Modifiers + kw<"interface"> +
             assign<&ast::InterfaceDecl::name>(ref<Identifier>) +
             option(lit<"<"> +
                    some(append<&ast::InterfaceDecl::typeParams>(
@@ -1063,9 +1054,8 @@ struct Aspectj : cursiv::GrammarSpec {
 
   struct EnumDeclaration
       : rule<create<ast::EnumDecl>(
-            many(append<&ast::EnumDecl::annotations>(ref<AnnotationUse>) |
-                 append<&ast::EnumDecl::modifiers>(ModifierKw)) +
-            kw<"enum"> + assign<&ast::EnumDecl::name>(ref<Identifier>) +
+            Modifiers + kw<"enum"> +
+            assign<&ast::EnumDecl::name>(ref<Identifier>) +
             option(kw<"implements"> +
                    some(append<&ast::EnumDecl::interfaces>(ref<ClassType>),
                         lit<",">)) +
@@ -1090,9 +1080,8 @@ struct Aspectj : cursiv::GrammarSpec {
 
   struct RecordDeclaration
       : rule<create<ast::RecordDecl>(
-            many(append<&ast::RecordDecl::annotations>(ref<AnnotationUse>) |
-                 append<&ast::RecordDecl::modifiers>(ModifierKw)) +
-            kw<"record"> + assign<&ast::RecordDecl::name>(ref<Identifier>) +
+            Modifiers + kw<"record"> +
+            assign<&ast::RecordDecl::name>(ref<Identifier>) +
             option(
                 lit<"<"> +
                 some(append<&ast::RecordDecl::typeParams>(ref<TypeParameter>),
@@ -1113,10 +1102,7 @@ struct Aspectj : cursiv::GrammarSpec {
 
   struct AnnotationTypeElementDeclaration
       : rule<create<ast::AnnotationTypeElement>(
-                 many(append<&ast::AnnotationTypeElement::annotations>(
-                          ref<AnnotationUse>) |
-                      append<&ast::AnnotationTypeElement::modifiers>(
-                          ModifierKw)) +
+                 Modifiers +
                  assign<&ast::AnnotationTypeElement::type>(ref<TypeType>) +
                  assign<&ast::AnnotationTypeElement::name>(ref<Identifier>) +
                  lit<"("> + lit<")"> +
@@ -1125,21 +1111,16 @@ struct Aspectj : cursiv::GrammarSpec {
                             ref<AnnotationValue>)) +
                  lit<";">) |
              create<ast::FieldDecl>(
-                 many(append<&ast::FieldDecl::annotations>(ref<AnnotationUse>) |
-                      append<&ast::FieldDecl::modifiers>(ModifierKw)) +
-                 assign<&ast::FieldDecl::type>(ref<TypeType>) +
+                 Modifiers + assign<&ast::FieldDecl::type>(ref<TypeType>) +
                  some(append<&ast::FieldDecl::declarators>(
                           ref<VariableDeclarator>),
                       lit<",">) +
                  lit<";">) |
-             ref<ClassBodyDeclaration>> {};
+             ref<MemberDeclaration>> {};
 
   struct AnnotationTypeDeclaration
       : rule<create<ast::AnnotationTypeDecl>(
-            many(append<&ast::AnnotationTypeDecl::annotations>(
-                     ref<AnnotationUse>) |
-                 append<&ast::AnnotationTypeDecl::modifiers>(ModifierKw)) +
-            lit<"@"> + kw<"interface"> +
+            Modifiers + lit<"@"> + kw<"interface"> +
             assign<&ast::AnnotationTypeDecl::name>(ref<Identifier>) + lit<"{"> +
             many(append<&ast::AnnotationTypeDecl::members>(
                      ref<AnnotationTypeElementDeclaration>) |
@@ -1187,8 +1168,7 @@ struct Aspectj : cursiv::GrammarSpec {
 
   struct AspectDeclaration
       : rule<create<ast::AspectDecl>(
-            many(append<&ast::AspectDecl::annotations>(ref<AnnotationUse>) |
-                 append<&ast::AspectDecl::modifiers>(ModifierKw)) +
+            Modifiers +
             option(flag<&ast::AspectDecl::privileged>(
                 kw<"privileged"> +
                 many(append<&ast::AspectDecl::annotations>(ref<AnnotationUse>) |
@@ -1214,9 +1194,14 @@ struct Aspectj : cursiv::GrammarSpec {
           many(lit<","> + append<&ast::Advice::params>(ref<FormalParameter>))) +
       lit<")">;
 
+  // The only modifier of advice is `strictfp`; annotations may stand around it
+  // and belong to the advice, not to the return type of `around`.
   struct Advice
       : rule<create<ast::Advice>(
-            option(flag<&ast::Advice::strictfp_>(kw<"strictfp">)) +
+            many(append<&ast::Advice::annotations>(ref<AnnotationUse>)) +
+            option(
+                flag<&ast::Advice::strictfp_>(kw<"strictfp">) +
+                many(append<&ast::Advice::annotations>(ref<AnnotationUse>))) +
             ((assign<&ast::Advice::kind>(kw<"before">) + AdviceParams) |
              (assign<&ast::Advice::kind>(kw<"after">) + AdviceParams +
               option((flag<&ast::Advice::returning>(kw<"returning">) +
@@ -1229,7 +1214,7 @@ struct Aspectj : cursiv::GrammarSpec {
                              option(assign<&ast::Advice::boundParam>(
                                  ref<FormalParameter>)) +
                              lit<")">)))) |
-             ((assign<&ast::Advice::returnType>(ref<TypeType>) |
+             ((assign<&ast::Advice::returnType>(!lit<"@"> + ref<TypeType>) |
                kw<"void">)+assign<&ast::Advice::kind>(kw<"around">) +
               AdviceParams)) +
             option(kw<"throws"> +
@@ -1240,9 +1225,8 @@ struct Aspectj : cursiv::GrammarSpec {
 
   struct PointcutDeclaration
       : rule<create<ast::PointcutDecl>(
-            many(append<&ast::PointcutDecl::modifiers>(ModifierKw)) +
-            kw<"pointcut"> + assign<&ast::PointcutDecl::name>(ref<Identifier>) +
-            lit<"("> +
+            Modifiers + kw<"pointcut"> +
+            assign<&ast::PointcutDecl::name>(ref<Identifier>) + lit<"("> +
             option(append<&ast::PointcutDecl::params>(ref<FormalParameter>) +
                    many(lit<","> + append<&ast::PointcutDecl::params>(
                                        ref<FormalParameter>))) +
@@ -1255,7 +1239,7 @@ struct Aspectj : cursiv::GrammarSpec {
 
   struct InterTypeMethodDecl
       : rule<create<ast::InterTypeMethodDecl>(
-            many(append<&ast::InterTypeMethodDecl::modifiers>(ModifierKw)) +
+            Modifiers +
             (assign<&ast::InterTypeMethodDecl::returnType>(ref<TypeType>) |
              kw<"void">)+assign<&ast::InterTypeMethodDecl::
                                     targetType>(ref<TypeType>) +
@@ -1278,8 +1262,7 @@ struct Aspectj : cursiv::GrammarSpec {
 
   struct InterTypeConstructorDecl
       : rule<create<ast::InterTypeConstructorDecl>(
-            many(
-                append<&ast::InterTypeConstructorDecl::modifiers>(ModifierKw)) +
+            Modifiers +
             assign<&ast::InterTypeConstructorDecl::targetType>(ref<TypeType>) +
             lit<"."> + kw<"new"> + lit<"("> +
             option(
@@ -1298,7 +1281,7 @@ struct Aspectj : cursiv::GrammarSpec {
 
   struct InterTypeFieldDecl
       : rule<create<ast::InterTypeFieldDecl>(
-            many(append<&ast::InterTypeFieldDecl::modifiers>(ModifierKw)) +
+            Modifiers +
             (assign<&ast::InterTypeFieldDecl::fieldType>(ref<TypeType>) |
              kw<"void">)+assign<&ast::InterTypeFieldDecl::
                                     targetType>(ref<TypeType>) +
@@ -1365,19 +1348,25 @@ struct Aspectj : cursiv::GrammarSpec {
 
   // -- type patterns ----
 
-  // A dotted/wildcarded type name: `com.foo.*`, `com..*`, `int`. The first
-  // segment anchors it so a bare `.`/`..` cannot also read as one (kept
-  // disjoint from FormalsItem's own dotdot marker).
-  struct DottedNamePattern
-      : rule<((ref<ID> | lit<"*"> | PrimitiveKw) +
-              many(ref<ID> | lit<"*"> | lit<"."> | lit<".."> | PrimitiveKw)) |
-             kw<"void">> {};
+  // The parts of a name touch: `set*`, `*Point`. A space ends it.
+  static constexpr auto NamePart = ref<ID> | lit<"*"> | PrimitiveKw;
+  static constexpr auto NamePattern =
+      NamePart + many(gap::none + NamePart) + !(gap::none + NamePart);
+  struct SimpleNamePattern : rule<NamePattern> {};
+
+  static constexpr auto Dots = lit<".."> | (lit<"."> + option(lit<".">));
+  // A dotted/wildcarded type name: `com.foo.*`, `com..*`, `int`. The next name
+  // touches the dot before it.
+  struct DottedNamePattern : rule<(some(NamePattern, Dots + gap::none) +
+                                   !(Dots + !gap::none + !lit<".">)) |
+                                  kw<"void">> {};
 
   struct SimpleTypePattern
       : rule<create<ast::SimpleTypePattern>(
             assign<&ast::SimpleTypePattern::name>(ref<DottedNamePattern>) +
             option(flag<&ast::SimpleTypePattern::plus>(lit<"+">)) +
-            assign<&ast::SimpleTypePattern::arrayDims>(ref<ArrayDims>))> {};
+            assign<&ast::SimpleTypePattern::arrayDims>(ref<ArrayDims>) +
+            option(flag<&ast::SimpleTypePattern::varargs>(lit<"...">)))> {};
 
   struct AnnotationPatternClause
       : rule<create<ast::AnnotationPatternClause>(
@@ -1410,8 +1399,6 @@ struct Aspectj : cursiv::GrammarSpec {
             option(flag<&ast::ModifierPatternClause::negated>(lit<"!">)) +
             assign<&ast::ModifierPatternClause::modifier>(ModifierKw))> {};
 
-  struct SimpleNamePattern : rule<some(ref<ID> | lit<"*">)> {};
-
   struct FieldPattern
       : rule<create<ast::FieldPattern>(
             many(append<&ast::FieldPattern::annotations>(
@@ -1419,10 +1406,11 @@ struct Aspectj : cursiv::GrammarSpec {
             many(append<&ast::FieldPattern::modifiers>(
                 ref<ModifierPatternClause>)) +
             assign<&ast::FieldPattern::type>(ref<TypePattern>) +
-            option(
-                assign<&ast::FieldPattern::declaringType>(ref<TypePattern>) +
-                assign<&ast::FieldPattern::dotOrDotDot>(lit<"."> | lit<"..">)) +
-            assign<&ast::FieldPattern::name>(ref<SimpleNamePattern>))> {};
+            ((option(
+                  assign<&ast::FieldPattern::declaringType>(ref<TypePattern>) +
+                  assign<&ast::FieldPattern::dotOrDotDot>(Dots)) +
+              assign<&ast::FieldPattern::name>(ref<SimpleNamePattern>)) |
+             (assign<&ast::FieldPattern::name>(lit<"*">) + lit<"+">)))> {};
 
   struct FormalsItem
       : rule<create<ast::FormalsItem>(
@@ -1444,8 +1432,7 @@ struct Aspectj : cursiv::GrammarSpec {
             assign<&ast::MethodPattern::returnType>(ref<TypePattern>) +
             option(
                 assign<&ast::MethodPattern::declaringType>(ref<TypePattern>) +
-                assign<&ast::MethodPattern::dotOrDotDot>(lit<"."> |
-                                                         lit<"..">)) +
+                assign<&ast::MethodPattern::dotOrDotDot>(Dots)) +
             assign<&ast::MethodPattern::name>(ref<SimpleNamePattern>) +
             lit<"("> +
             option(append<&ast::MethodPattern::params>(ref<FormalsItem>) +
@@ -1464,8 +1451,7 @@ struct Aspectj : cursiv::GrammarSpec {
                 ref<ModifierPatternClause>)) +
             option(assign<&ast::ConstructorPattern::declaringType>(
                        ref<TypePattern>) +
-                   assign<&ast::ConstructorPattern::dotOrDotDot>(lit<"."> |
-                                                                 lit<"..">)) +
+                   assign<&ast::ConstructorPattern::dotOrDotDot>(Dots)) +
             kw<"new"> + lit<"("> +
             option(append<&ast::ConstructorPattern::params>(ref<FormalsItem>) +
                    many(lit<","> + append<&ast::ConstructorPattern::params>(
@@ -1574,7 +1560,15 @@ struct Aspectj : cursiv::GrammarSpec {
                      lit<",">) +
                 lit<")">)> {};
 
-  struct PointcutUnary : rule<ref<PointcutPrimitive> | ref<ReferencePointcut> |
+  // These words begin a primitive pointcut, never the name of another.
+  static constexpr auto PrimitivePointcutKw =
+      kw<"call"> | kw<"execution"> | kw<"withincode"> | kw<"initialization"> |
+      kw<"preinitialization"> | kw<"staticinitialization"> | kw<"handler"> |
+      kw<"within"> | kw<"get"> | kw<"set"> | kw<"adviceexecution"> |
+      kw<"cflow"> | kw<"cflowbelow">;
+
+  struct PointcutUnary : rule<ref<PointcutPrimitive> |
+                              (!PrimitivePointcutKw + ref<ReferencePointcut>) |
                               create<ast::NotPointcut>(
                                   lit<"!"> + assign<&ast::NotPointcut::operand>(
                                                  ref<PointcutUnary>)) |

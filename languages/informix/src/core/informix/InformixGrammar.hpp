@@ -1297,6 +1297,10 @@ struct Informix : cursiv::GrammarSpec {
   struct ExecuteStmtR
       : rule<create<ast::ExecuteStmt>(
             ikw<"EXECUTE"> + assign<&ast::ExecuteStmt::name>(Name) +
+            option(ikw<"INTO"> +
+                   append<&ast::ExecuteStmt::intoVars>(ref<ComponentRef>) +
+                   many(lit<","> + append<&ast::ExecuteStmt::intoVars>(
+                                       ref<ComponentRef>))) +
             option(ikw<"USING"> +
                    append<&ast::ExecuteStmt::usingVars>(ref<ComponentRef>) +
                    many(lit<","> + append<&ast::ExecuteStmt::usingVars>(

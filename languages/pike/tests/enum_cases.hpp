@@ -1,11 +1,11 @@
 #pragma once
 
-#include <cstdio>
-#include <iterator>
 #include <string_view>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "pike/ast.hpp"
 
@@ -16,44 +16,28 @@ const T* as(const cursiv::AstNode* node) {
   return cursiv::ast_cast<T>(node);
 }
 
-inline bool run(const auto& language) {
-  bool ok = true;
-  const auto check = [&](bool pass, const char* reason, std::string_view name) {
-    if (!pass) {
-      std::fprintf(stderr, "pike enum: %s; case=%.*s\n", reason,
-                   int(name.size()), name.data());
-      ok = false;
-    }
-  };
-  const auto wholeTree = [&](const auto& result, std::string_view name) {
+inline void run(const auto& language) {
+  const auto wholeTree = [&](const auto& result) {
     std::unordered_set<const cursiv::AstNode*> seen;
     bool owned = result.value && !result.value->parent;
-    const auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    const auto walk = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         owned = false;
         return;
       }
       language.astReflection->visitProperties(
-          node, [&](std::string_view member, std::uint32_t index,
-                    cursiv::AstNode& child) {
+          node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
             const bool contained =
                 node.cstNodeId < result.cst().size() &&
                 child.cstNodeId < result.cst().size() &&
                 result.cst().contains(node.cstNodeId, child.cstNodeId);
-            if (child.parent != &node || !contained)
-              std::fprintf(
-                  stderr,
-                  "pike enum %.*s: member=%.*s index=%u parent=%d CST=%d\n",
-                  int(name.size()), name.data(), int(member.size()),
-                  member.data(), unsigned(index), child.parent == &node,
-                  contained);
+
             owned &= child.parent == &node && contained;
             self(self, child);
           });
     };
     if (result.value) walk(walk, *result.value);
-    check(owned && seen.size() == result.nodes().size(),
-          "complete unique AST ownership and CST containment", name);
+    CHECK(owned && seen.size() == result.nodes().size());
   };
   struct Case {
     const char* name;
@@ -94,21 +78,12 @@ inline bool run(const auto& language) {
     const bool clean = result.accepted && !result.cst().recovered() &&
                        result.diagnostics.empty() && result.value;
     const std::string_view name(test.name);
-    check(clean == test.clean, "native enum syntax verdict", name);
-    if (clean != test.clean) {
-      std::fprintf(stderr,
-                   "  accepted=%d recovered=%d diagnostics=%zu source=%s\n",
-                   result.accepted, result.cst().recovered(),
-                   result.diagnostics.size(), test.source);
-      for (const auto& diagnostic : result.diagnostics)
-        std::fprintf(stderr, "  kind=%u bytes=%u..%u %s\n",
-                     unsigned(diagnostic.kind), diagnostic.begin,
-                     diagnostic.end, diagnostic.message.c_str());
-    }
+    CHECK(clean == test.clean);
+
     if (!clean || !test.clean) continue;
-    check(result.cst().text() == test.source, "whole source text retained",
-          name);
-    wholeTree(result, name);
+    CHECK(result.cst().text() == test.source);
+    wholeTree(result);
+
     std::vector<const a::EnumExpr*> enums;
     std::vector<const a::EnumDefinition*> definitions;
     std::vector<const a::NamedType*> namedTypes;
@@ -119,50 +94,40 @@ inline bool run(const auto& language) {
       if (const auto* value = as<a::NamedType>(node))
         namedTypes.push_back(value);
     }
-    check(enums.size() == 1, "one shared type-valued enum payload", name);
+    CHECK(enums.size() == 1);
     if (enums.size() != 1) continue;
     const auto* value = enums[0];
     const bool expression =
         name == "constant-expression" || name == "parenthesized-expression" ||
         name == "local-constant" || name == "local-expression";
-    check(
-        definitions.size() == (expression ? 0u : 1u),
-        "declarations wrap the payload, expression contexts keep it as an Expr",
-        name);
+    CHECK(definitions.size() == (expression ? 0u : 1u));
     if (!definitions.empty()) {
       const auto* def = definitions[0];
-      check(def->value == value && value->parent == def,
-            "definition owns its reusable enum expression", name);
-      if (name == "qualified-type")
-        check(def->modifiers.size() == 1 &&
-                  def->modifiers[0] == a::Modifier::Public,
-              "declaration modifier retained on Definition", name);
-      else
-        check(def->modifiers.empty(), "absent modifiers remain empty", name);
+      CHECK(def->value == value && value->parent == def);
+      if (name == "qualified-type") {
+        CHECK(def->modifiers.size() == 1 &&
+              def->modifiers[0] == a::Modifier::Public);
+      } else
+        CHECK(def->modifiers.empty());
     } else
-      check(!as<a::EnumDefinition>(value->parent),
-            "no declaration wrapper in expression", name);
+      CHECK(!as<a::EnumDefinition>(value->parent));
     const bool anonymous =
         name == "anonymous-semicolons" || name == "constant-expression" ||
         name == "parenthesized-expression" || name == "local-constant";
-    check(value->name == (anonymous         ? ""
-                          : name == "empty" ? "Empty"
-                                            : "E"),
-          "explicit or anonymous enum name retained", name);
+    CHECK(value->name == (anonymous ? "" : name == "empty" ? "Empty" : "E"));
     const std::size_t count = name == "empty" || name == "only-holes" ? 0u
                               : name == "arithmetic" || name == "signed-shift"
                                   ? 3u
                                   : 2u;
-    check(value->entries.size() == count,
-          "empty comma slots create no phantom members", name);
+    CHECK(value->entries.size() == count);
     if (value->entries.size() == count) {
-      for (std::size_t i = 0; i < count; ++i)
-        check(value->entries[i] &&
-                  value->entries[i]->name == (i == 0   ? "A"
-                                              : i == 1 ? "B"
-                                                       : "C") &&
-                  value->entries[i]->parent == value,
-              "member names, source order and owners", name);
+      for (std::size_t i = 0; i < count; ++i) {
+        CHECK(value->entries[i] &&
+              value->entries[i]->name == (i == 0   ? "A"
+                                          : i == 1 ? "B"
+                                                   : "C") &&
+              value->entries[i]->parent == value);
+      }
       const auto number = [&](const a::Expr* expr, std::string_view spelling) {
         const auto* n = as<a::NumberLit>(expr);
         return n && n->value == spelling;
@@ -171,46 +136,32 @@ inline bool run(const auto& language) {
         const auto* sum = as<a::BinaryExpr>(value->entries[1]->value);
         const auto* first =
             sum ? as<a::ConstantIdentifier>(sum->left) : nullptr;
-        check(number(value->entries[0]->value, "1") && sum &&
-                  sum->op == a::BinOp::Add && first &&
-                  first->parts.size() == 1 && first->parts[0] == "A" &&
-                  number(sum->right, "2") && !value->entries[2]->value,
-              "explicit constant expressions retained without synthesizing "
-              "implicit values",
-              name);
+        CHECK(number(value->entries[0]->value, "1") && sum &&
+              sum->op == a::BinOp::Add && first && first->parts.size() == 1 &&
+              first->parts[0] == "A" && number(sum->right, "2") &&
+              !value->entries[2]->value);
       } else if (name == "signed-shift") {
         const auto* minus = as<a::UnaryExpr>(value->entries[0]->value);
         const auto* shift = as<a::BinaryExpr>(value->entries[2]->value);
-        check(
-            minus && minus->op == "-" && number(minus->operand, "2") &&
-                !value->entries[1]->value && shift &&
-                shift->op == a::BinOp::ShiftLeft && number(shift->left, "1") &&
-                number(shift->right, "4"),
-            "signed, implicit and shifted members keep their expression trees",
-            name);
+        CHECK(minus && minus->op == "-" && number(minus->operand, "2") &&
+              !value->entries[1]->value && shift &&
+              shift->op == a::BinOp::ShiftLeft && number(shift->left, "1") &&
+              number(shift->right, "4"));
       } else if (name == "string-values") {
         const auto* first = as<a::StringLit>(value->entries[0]->value);
         const auto* second = as<a::StringLit>(value->entries[1]->value);
-        check(first && second && first->pieces.size() == 1 &&
-                  second->pieces.size() == 1 && first->pieces[0] == "\"a\"" &&
-                  second->pieces[0] == "\"b\"",
-              "non-integer explicit constant expressions are not narrowed to "
-              "numbers",
-              name);
+        CHECK(first && second && first->pieces.size() == 1 &&
+              second->pieces.size() == 1 && first->pieces[0] == "\"a\"" &&
+              second->pieces[0] == "\"b\"");
       } else if (name == "float-values") {
         const auto* first = as<a::FloatLit>(value->entries[0]->value);
         const auto* second = as<a::FloatLit>(value->entries[1]->value);
-        check(first && second && first->value == 1.5 && second->value == 2.5,
-              "float constant expressions retained", name);
+        CHECK(first && second && first->value == 1.5 && second->value == 2.5);
       } else if (name == "constant-expression" || name == "local-constant") {
-        check(number(value->entries[0]->value, "1") &&
-                  number(value->entries[1]->value, "2"),
-              "constant-expression enum entries own their explicit values",
-              name);
+        CHECK(number(value->entries[0]->value, "1") &&
+              number(value->entries[1]->value, "2"));
       } else {
-        for (const auto* entry : value->entries)
-          check(!entry->value, "implicit members have no invented initializer",
-                name);
+        for (const auto* entry : value->entries) CHECK(!entry->value);
       }
     }
     const std::size_t expectedNames =
@@ -219,20 +170,16 @@ inline bool run(const auto& language) {
             ? 1u
         : name == "named-function-type" ? 2u
                                         : 0u;
-    check(namedTypes.size() == expectedNames,
-          "named enum type positions retained", name);
+    CHECK(namedTypes.size() == expectedNames);
     for (const auto* type : namedTypes) {
       const auto* id = type->name;
-      check(id && id->parent == type && !type->pointer,
-            "named type owns its existing ConstantIdentifier node", name);
+      CHECK(id && id->parent == type && !type->pointer);
       if (!id) continue;
       if (name == "qualified-type")
-        check(
-            id->parts.size() == 2 && id->parts[0] == "C" && id->parts[1] == "E",
-            "qualified enum type path retained", name);
+        CHECK(id->parts.size() == 2 && id->parts[0] == "C" &&
+              id->parts[1] == "E");
       else
-        check(id->parts.size() == 1 && id->parts[0] == "E",
-              "enum type name retained", name);
+        CHECK(id->parts.size() == 1 && id->parts[0] == "E");
     }
     if (name == "local-expression") {
       bool found = false;
@@ -242,33 +189,21 @@ inline bool run(const auto& language) {
             statement ? as<a::CommaExpr>(statement->expr) : nullptr;
         found |= comma && comma->items.size() == 1 && comma->items[0] == value;
       }
-      check(found, "local enum uses the native expression-statement route",
-            name);
+      CHECK(found);
     }
   }
   // Primary grammar cast/type distinction: an ordinary parenthesized name
   // must not turn into a named-type cast when identifier_type is introduced.
-  const auto parentheses =
-      language.parser->parse("int f(int x){return (x)+1;}", cursiv::kNoCancel);
-  const bool clean = parentheses.accepted && !parentheses.cst().recovered() &&
-                     parentheses.diagnostics.empty() && parentheses.value;
-  check(clean, "parenthesized expression control parses",
-        "parentheses-control");
-  if (clean) {
-    const a::BinaryExpr* sum = nullptr;
-    unsigned casts = 0;
-    for (const auto* node : parentheses.nodes()) {
-      if (const auto* n = as<a::BinaryExpr>(node)) sum = n;
-      casts += as<a::CastExpr>(node) != nullptr;
-    }
-    check(sum && sum->op == a::BinOp::Add && as<a::ParenExpr>(sum->left) &&
-              casts == 0,
-          "parenthesized name remains the left operand of addition",
-          "parentheses-control");
-    wholeTree(parentheses, "parentheses-control");
+  const auto parentheses = cursiv::test::expectCleanParse(
+      *language.parser, "int f(int x){return (x)+1;}", "parentheses-control");
+  const a::BinaryExpr* sum = nullptr;
+  unsigned casts = 0;
+  for (const auto* node : parentheses.nodes()) {
+    if (const auto* n = as<a::BinaryExpr>(node)) sum = n;
+    casts += as<a::CastExpr>(node) != nullptr;
   }
-  std::printf("pike enum: %zu native controls and one primary AST control\n",
-              std::size(cases));
-  return ok;
+  CHECK(sum && sum->op == a::BinOp::Add && as<a::ParenExpr>(sum->left));
+  CHECK(casts == 0);
+  wholeTree(parentheses);
 }
 }  // namespace pike_enum

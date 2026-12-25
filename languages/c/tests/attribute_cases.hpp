@@ -1,9 +1,9 @@
 #pragma once
-#include <cstdio>
 #include <string_view>
 #include <vector>
 
 #include "c/ast.hpp"
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 namespace c_attribute_cases {
 namespace ast = c::ast;
@@ -102,105 +102,101 @@ inline const Case cases[] = {
     {"unclosed-string", "[[v::one(\"x)]] int n;", false,
      owner_is<ast::Declaration>, ast::AttributeKind::Standard, "v::one", 0},
 };
-inline bool run(const cursiv::Parser& parser) {
-  bool good = true;
+inline void run(const cursiv::Parser& parser) {
   for (const auto& c : cases) {
     const auto parsed = parser.parse(c.source, cursiv::kNoCancel);
     const bool clean = parsed.accepted && !parsed.cst().recovered() &&
                        parsed.diagnostics.empty();
-    bool ok = clean == c.positive;
-    if (clean && c.positive) {
-      ok &= parsed.cst().text() == c.source;
-      for (const auto* n : parsed.nodes())
-        if (!n || (n != parsed.value && !n->parent)) ok = false;
-      unsigned seen = 0;
-      const ast::AttributeGroup* arguments = nullptr;
-      const ast::AttributeSpecifier* chosen = nullptr;
-      for (const auto* n : parsed.nodes()) {
-        const auto* spec = cursiv::ast_cast<ast::AttributeSpecifier>(n);
-        if (!spec || spec->kind != c.kind || !c.owner(spec->parent)) continue;
-        if (*c.name) {
-          for (const auto* a : spec->attributes) {
-            if (a && a->name == c.name) {
-              ++seen;
-              chosen = spec;
-              arguments = a->arguments;
-              ok &= a->parent == spec;
-            }
+    CHECK(clean == c.positive);
+    if (!clean || !c.positive) continue;
+    CHECK(parsed.cst().text() == c.source);
+    for (const auto* n : parsed.nodes()) {
+      CHECK(n);
+      CHECK(!n || n == parsed.value || n->parent);
+    }
+    unsigned seen = 0;
+    const ast::AttributeGroup* arguments = nullptr;
+    const ast::AttributeSpecifier* chosen = nullptr;
+    for (const auto* n : parsed.nodes()) {
+      const auto* spec = cursiv::ast_cast<ast::AttributeSpecifier>(n);
+      if (!spec || spec->kind != c.kind || !c.owner(spec->parent)) continue;
+      if (*c.name) {
+        for (const auto* a : spec->attributes) {
+          if (a && a->name == c.name) {
+            ++seen;
+            chosen = spec;
+            arguments = a->arguments;
+            CHECK(a->parent == spec);
+          }
+        }
+      } else {
+        ++seen;
+        chosen = spec;
+        arguments = spec->arguments;
+      }
+    }
+    CHECK(seen == 1);
+    if (!*c.name && c.kind == ast::AttributeKind::Standard) {
+      CHECK(chosen);
+      CHECK(!chosen || chosen->attributes.empty());
+    }
+    if (*c.name && c.argument == 0) CHECK(arguments == nullptr);
+    if (c.argument == 1 || c.argument == 2 || c.argument >= 5)
+      CHECK(arguments != nullptr);
+    if (arguments) {
+      if (c.argument == 2) CHECK(arguments->tokens.empty());
+      std::vector<const ast::AttributeToken*> work{arguments};
+      std::vector<std::string_view> atoms;
+      unsigned groups = 0;
+      while (!work.empty()) {
+        const auto* token = work.back();
+        work.pop_back();
+        if (const auto* group = cursiv::ast_cast<ast::AttributeGroup>(token)) {
+          ++groups;
+          const bool paren = group->opening == "(" && group->closing == ")";
+          const bool square =
+              (group->opening == "[" || group->opening == "<:") &&
+              (group->closing == "]" || group->closing == ":>");
+          const bool brace =
+              (group->opening == "{" || group->opening == "<%") &&
+              (group->closing == "}" || group->closing == "%>");
+          CHECK(paren || square || brace);
+          for (std::size_t i = group->tokens.size(); i-- > 0;) {
+            CHECK(group->tokens[i]);
+            if (!group->tokens[i]) continue;
+            CHECK(group->tokens[i]->parent == group);
+            work.push_back(group->tokens[i]);
           }
         } else {
-          ++seen;
-          chosen = spec;
-          arguments = spec->arguments;
+          const auto* atom = cursiv::ast_cast<ast::AttributeAtom>(token);
+          CHECK(atom);
+          if (atom) atoms.push_back(atom->text);
         }
       }
-      ok &= seen == 1;
-      if (!*c.name && c.kind == ast::AttributeKind::Standard)
-        ok &= chosen && chosen->attributes.empty();
-      if (*c.name && c.argument == 0) ok &= arguments == nullptr;
-      if (c.argument == 1 || c.argument == 2 || c.argument >= 5)
-        ok &= arguments != nullptr;
-      if (arguments) {
-        if (c.argument == 2) ok &= arguments->tokens.empty();
-        std::vector<const ast::AttributeToken*> work{arguments};
-        std::vector<std::string_view> atoms;
-        unsigned groups = 0;
-        while (!work.empty()) {
-          const auto* token = work.back();
-          work.pop_back();
-          if (const auto* group =
-                  cursiv::ast_cast<ast::AttributeGroup>(token)) {
-            ++groups;
-            const bool paren = group->opening == "(" && group->closing == ")";
-            const bool square =
-                (group->opening == "[" || group->opening == "<:") &&
-                (group->closing == "]" || group->closing == ":>");
-            const bool brace =
-                (group->opening == "{" || group->opening == "<%") &&
-                (group->closing == "}" || group->closing == "%>");
-            ok &= paren || square || brace;
-            for (std::size_t i = group->tokens.size(); i-- > 0;) {
-              ok &= group->tokens[i] && group->tokens[i]->parent == group;
-              if (group->tokens[i]) work.push_back(group->tokens[i]);
-            }
-          } else if (const auto* atom =
-                         cursiv::ast_cast<ast::AttributeAtom>(token))
-            atoms.push_back(atom->text);
-          else
-            ok = false;
-        }
-        if (c.argument == 5) {
-          ok &= atoms.size() == 8 && atoms[0] == "a" && atoms[1] == "b" &&
-                atoms[2] == "," && atoms[3] == "1" && atoms[4] == "," &&
-                atoms[5] == "2" && atoms[6] == "," && atoms[7] == "\")]}\"";
-          // The quoted token retains its exact contents (without inserting
-          // spaces).
-        }
-        if (c.argument == 6)
-          ok &= groups == 129 && atoms.size() == 1 && atoms[0] == "x";
-        if (c.argument == 7) {
-          const std::vector<std::string_view> expected{
-              "a", ">>",  "1", ",", "b", "<<=", "2", ",",
-              "x", "->*", "p", ",", "a", "+=",  "b"};
-          ok &= atoms == expected;
-        }
-        if (c.argument == 8)
-          ok &= atoms.size() == 1 && atoms[0] == "R\"tag()]} /*)tag\"";
+      if (c.argument == 5) {
+        const std::vector<std::string_view> expected{"a", "b", ",", "1",
+                                                     ",", "2", ",", "\")]}\""};
+        // The quoted token retains its exact contents (without inserting
+        // spaces).
+        CHECK(atoms == expected);
       }
-    }
-    if (!ok) {
-      std::fprintf(stderr,
-                   "attribute owner/token case %s: expected clean=%d, "
-                   "actual=%d, recovered=%d, diagnostics=%zu\n%s\n",
-                   c.id, c.positive, clean, parsed.cst().recovered(),
-                   parsed.diagnostics.size(), c.source);
-      for (const auto& d : parsed.diagnostics)
-        std::fprintf(stderr, "diag kind=%u bytes=%u..%u\n", unsigned(d.kind),
-                     unsigned(d.begin), unsigned(d.end));
-      good = false;
+      if (c.argument == 6) {
+        const std::vector<std::string_view> expected{"x"};
+        CHECK(groups == 129);
+        CHECK(atoms == expected);
+      }
+      if (c.argument == 7) {
+        const std::vector<std::string_view> expected{
+            "a", ">>",  "1", ",", "b", "<<=", "2", ",",
+            "x", "->*", "p", ",", "a", "+=",  "b"};
+        CHECK(atoms == expected);
+      }
+      if (c.argument == 8) {
+        const std::vector<std::string_view> expected{"R\"tag()]} /*)tag\""};
+        CHECK(atoms == expected);
+      }
     }
   }
-  return good;
 }
 
 }  // namespace c_attribute_cases

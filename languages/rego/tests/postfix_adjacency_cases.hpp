@@ -1,16 +1,17 @@
 #pragma once
 
-#include <cstdio>
 #include <string_view>
 #include <unordered_set>
 #include <utility>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/workspace/Document.hpp"
 
 namespace postfix_adjacency_cases {
-inline bool run(const rego::RegoCoreServices& services) {
+inline void run(const rego::RegoCoreServices& services) {
   struct Case {
     const char* id;
     const char* source;
@@ -99,78 +100,35 @@ inline bool run(const rego::RegoCoreServices& services) {
     const auto& r = v.document->parseResult;
     const bool clean =
         r.accepted && !r.cst().recovered() && v.diagnostics.empty();
-    if (clean != test.valid) {
-      std::fprintf(stderr,
-                   "rego postfix: %s expected=%d accepted=%d recovered=%d "
-                   "diagnostics=%zu source=%s\n",
-                   test.id, test.valid, r.accepted, r.cst().recovered(),
-                   v.diagnostics.size(), test.source);
-      for (const auto& e : v.diagnostics)
-        std::fprintf(stderr, "  %s\n", e.message.c_str());
-      return false;
-    }
+    CHECK(clean == test.valid);
     if (!clean) continue;
     const auto* root = r.valueAs<rego::ast::Document>();
-    if (!root || root->parent != v.document.get()) {
-      std::fprintf(stderr,
-                   "rego postfix: %s root/Document parent lost source=%s\n",
-                   test.id, test.source);
-      return false;
-    }
+    REQUIRE(root);
+    CHECK(root->parent == v.document.get());
     bool owned = true;
     std::unordered_set<const cursiv::AstNode*> seen;
-    const auto describe = [&](const char* role, const cursiv::AstNode& node) {
-      const auto type = services.astReflection->getTypeMetaData(node.type).name;
-      std::fprintf(
-          stderr, "rego postfix: %s %s type=%.*s node=%p parent=%p cst=%u",
-          test.id, role, int(type.size()), type.data(),
-          static_cast<const void*>(&node),
-          static_cast<const void*>(node.parent), unsigned(node.cstNodeId));
-      if (node.cstNodeId < r.cst().size()) {
-        const auto& cst = r.cst()[node.cstNodeId];
-        const auto text = r.cst().text(node.cstNodeId);
-        std::fprintf(stderr, " bytes=%u..%u text=%.*s", cst.begin, cst.end,
-                     int(text.size() > 160 ? 160 : text.size()), text.data());
-      }
-      std::fputc('\n', stderr);
-    };
-    const auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+
+    const auto walk = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
-        describe("duplicate", node);
         owned = false;
         return;
       }
       services.astReflection->visitProperties(
-          node, [&](std::string_view member, std::uint32_t index,
-                    cursiv::AstNode& child) {
+          node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
             const bool parent = child.parent == &node;
             const bool contained =
                 node.cstNodeId < r.cst().size() &&
                 child.cstNodeId < r.cst().size() &&
                 r.cst().contains(node.cstNodeId, child.cstNodeId);
-            if (!parent || !contained) {
-              std::fprintf(stderr,
-                           "rego postfix: %s member=%.*s index=%u parent=%d "
-                           "CST=%d source=%s\n",
-                           test.id, int(member.size()), member.data(), index,
-                           parent, contained, test.source);
-              describe("owner", node);
-              describe("child", child);
-            }
+
             owned &= parent && contained;
             self(self, child);
           });
     };
     walk(walk, *root);
-    for (const auto* node : r.nodes())
-      if (!seen.contains(node)) describe("unreachable arena node", *node);
-    if (!owned || seen.size() != r.nodes().size()) {
-      std::fprintf(
-          stderr,
-          "rego postfix: %s ownership=%d seen=%zu nodes=%zu source=%s\n",
-          test.id, owned, seen.size(), r.nodes().size(), test.source);
-      return false;
-    }
+
+    REQUIRE(owned);
+    REQUIRE(seen.size() == r.nodes().size());
     if (std::string_view(test.id) == "function-spaced-body") {
       const auto* rule =
           root->statements.size() == 2
@@ -180,15 +138,13 @@ inline bool run(const rego::RegoCoreServices& services) {
           rule && rule->params.size() == 1
               ? cursiv::ast_cast<rego::ast::Ref>(rule->params[0])
               : nullptr;
-      if (!rule || rule->name != "f" || !parameter || parameter->name != "x" ||
-          rule->bodies.size() != 1 || !rule->bodies[0]->hasIf ||
-          !rule->hasParams) {
-        std::fprintf(stderr,
-                     "rego postfix: %s genuine spaced function "
-                     "head/body/parameter lost\n",
-                     test.id);
-        return false;
-      }
+      REQUIRE(rule);
+      CHECK(rule->name == "f");
+      REQUIRE(parameter);
+      CHECK(parameter->name == "x");
+      REQUIRE(rule->bodies.size() == 1);
+      REQUIRE(rule->bodies[0]->hasIf);
+      REQUIRE(rule->hasParams);
     }
     if (std::string_view(test.id) == "head-call-after-dot-gap" ||
         std::string_view(test.id) == "head-path-call-space-body") {
@@ -209,19 +165,16 @@ inline bool run(const rego::RegoCoreServices& services) {
           third && first
               ? cursiv::ast_cast<rego::ast::Rule>(root->statements[3])
               : nullptr;
-      if (!first || first->name != "f" || first->hasParams ||
-          first->parts.size() != 1 || !literal || !literal->expr ||
-          literal->expr->rest.size() != 1 ||
-          literal->expr->rest[0]->op != ":=" ||
-          (third &&
-           (!later || later->name != "if" || later->bodies.size() != 1))) {
-        std::fprintf(stderr,
-                     "rego postfix: %s native V0 statement segmentation lost "
-                     "statements=%zu first=%d query=%d third=%d\n",
-                     test.id, root->statements.size(), first != nullptr,
-                     query != nullptr, later != nullptr);
-        return false;
-      }
+      REQUIRE(first);
+      CHECK(first->name == "f");
+      REQUIRE(!first->hasParams);
+      REQUIRE(first->parts.size() == 1);
+      REQUIRE(literal);
+      REQUIRE(literal->expr);
+      REQUIRE(literal->expr->rest.size() == 1);
+      CHECK(literal->expr->rest[0]->op == ":=");
+      REQUIRE(!third ||
+              (later && later->name == "if" && later->bodies.size() == 1));
     }
     if (std::string_view(test.id) == "empty-call-value" ||
         std::string_view(test.id) == "spaced-empty-body" ||
@@ -231,12 +184,9 @@ inline bool run(const rego::RegoCoreServices& services) {
           root->statements.size() == 2
               ? cursiv::ast_cast<rego::ast::Rule>(root->statements[1])
               : nullptr;
-      if (!rule || !rule->hasParams || !rule->params.empty()) {
-        std::fprintf(stderr,
-                     "rego postfix: %s empty argument-list presence lost\n",
-                     test.id);
-        return false;
-      }
+      REQUIRE(rule);
+      REQUIRE(rule->hasParams);
+      CHECK(rule->params.empty());
     }
   }
   for (const auto& c :
@@ -249,17 +199,13 @@ inline bool run(const rego::RegoCoreServices& services) {
     bool found = false;
     for (const auto& d : v.diagnostics)
       found |= d.code && d.code->isString() && d.code->string() == c.second;
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        !found) {
-      std::fprintf(stderr,
-                   "rego postfix: expected-code=%s found=%d accepted=%d "
-                   "recovered=%d source=%s\n",
-                   c.second, found, r.accepted, r.cst().recovered(), c.first);
-      return false;
-    }
+    REQUIRE(r.accepted);
+    REQUIRE(!r.cst().recovered());
+    CHECK(r.diagnostics.empty());
+    CHECK(found);
   }
-  const auto r = services.parser->parse(
-      "package audit\np := f(data[ 0 ].x).y\n", cursiv::kNoCancel);
+  const auto r = cursiv::test::expectCleanParse(
+      *services.parser, "package audit\np := f(data[ 0 ].x).y\n");
   const auto* root = r.valueAs<rego::ast::Document>();
   const auto* rule =
       root && root->statements.size() == 2
@@ -284,19 +230,8 @@ inline bool run(const rego::RegoCoreServices& services) {
   const auto* x = member && member->parts.size() == 1
                       ? std::get_if<std::string_view>(&member->parts[0])
                       : nullptr;
-  const bool okay = r.accepted && !r.cst().recovered() &&
-                    r.diagnostics.empty() && root && !root->parent && rule &&
-                    rule->name == "p" && target && target->name == "f" &&
-                    index && index->parts.size() == 1 && y && *y == "y" && x &&
-                    *x == "x";
-  if (!okay)
-    std::fprintf(
-        stderr,
-        "rego postfix: call/index/member AST readback failed accepted=%d "
-        "recovered=%d rule=%d outer=%d call=%d target=%d member=%d index=%d\n",
-        r.accepted, r.cst().recovered(), rule != nullptr, outer != nullptr,
-        call != nullptr, target != nullptr, member != nullptr,
-        index != nullptr);
-  return okay;
+  CHECK(root && !root->parent && rule && rule->name == "p" && target &&
+        target->name == "f" && index && index->parts.size() == 1 && y &&
+        *y == "y" && x && *x == "x");
 }
 }  // namespace postfix_adjacency_cases

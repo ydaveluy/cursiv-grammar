@@ -1,10 +1,11 @@
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "cmake/CoreServices.hpp"
 #include "cmake/ast.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -40,7 +41,10 @@ struct Case {
   std::vector<std::string_view> arguments;
 };
 }  // namespace
-int main() {
+
+namespace {
+
+void the_examples_parse() {
   const auto language = cursiv::createLanguage<cmake::CmakeCoreServices,
                                                cmake::CmakeSharedCoreServices,
                                                cmake::install_core_module>();
@@ -127,27 +131,21 @@ int main() {
       {"bom", "﻿function(probe)\nendfunction()\nprobe(a)\n", {"a"}},
   };
   for (const auto& c : cases) {
-    const auto result =
-        language.language.parser->parse(c.text, cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, c.text, c.name);
     const auto* file = result.valueAs<cmake::ast::File>();
+    REQUIRE(file);
     const cmake::ast::CommandInvocation* probe = nullptr;
-    if (file)
-      for (const auto* cmd : file->commands)
-        if (cmd && cmd->name == "probe") probe = cmd;
+    for (const auto* cmd : file->commands)
+      if (cmd && cmd->name == "probe") probe = cmd;
+    REQUIRE(probe);
+    CHECK(probe->parent == file);
     std::vector<std::string_view> args;
-    bool ok = result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty() && file && probe &&
-              probe->parent == file;
-    if (probe)
-      for (const auto* arg : probe->arguments) ok &= collect(arg, probe, args);
+    for (const auto* arg : probe->arguments) CHECK(collect(arg, probe, args));
     const auto validation =
         cursiv::test::validationHelper(language.language, c.text);
-    if (!ok || args != c.arguments || !validation.diagnostics.empty()) {
-      std::fprintf(stderr, "cmake: native argument regression: %s\n", c.name);
-      for (const auto& d : validation.diagnostics)
-        std::fprintf(stderr, "%s\n", d.message.c_str());
-      return 1;
-    }
+    CHECK(args == c.arguments);
+    CHECK(validation.diagnostics.empty());
   }
   for (const std::string_view text : {" \xEF\xBB\xBF"
                                       "message(ok)",
@@ -155,11 +153,8 @@ int main() {
                                       "message(ok)"}) {
     const auto parsed =
         language.language.parser->parse(text, cursiv::kNoCancel);
-    if (parsed.accepted && !parsed.cst().recovered() &&
-        parsed.diagnostics.empty()) {
-      std::fputs("cmake: misplaced byte-order mark accepted\n", stderr);
-      return 1;
-    }
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
   }
   struct Invalid {
     const char* text;
@@ -187,21 +182,21 @@ int main() {
            Invalid{"function(probe)\nendfunction()\nif(TRUE)\nprobe(a)\n",
                    "Missing endif"},
        }) {
-    const auto parse =
-        language.language.parser->parse(c.text, cursiv::kNoCancel);
-    if (!parse.accepted || parse.cst().recovered() ||
-        !parse.diagnostics.empty())
-      return 1;
+    cursiv::test::expectCleanParse(*language.language.parser, c.text, c.text);
+
     const auto result =
         cursiv::test::validationHelper(language.language, c.text);
     bool found = false;
     for (const auto& diagnostic : result.diagnostics)
       if (diagnostic.message.find(c.message) != std::string::npos) found = true;
-    if (!found) {
-      std::fprintf(stderr, "cmake: missing runtime error: %s\n", c.message);
-      return 1;
-    }
+    CHECK(found);
   }
-  std::printf("cmake: %zu native argument cases and 10 runtime diagnostics\n",
-              cases.size());
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("cmake_native_regressions");
 }

@@ -3,10 +3,7 @@
 // structural check alone would miss a converter that silently returns the
 // wrong value.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
@@ -21,49 +18,25 @@
 
 namespace {
 
-int fail(const std::string& what) {
-  std::fprintf(stderr, "acme: %s\n", what.c_str());
-  return 1;
-}
-
-const acme::ast::CompUnit* parseClean(const cursiv::Parser& parser,
-                                      const std::string& text,
-                                      cursiv::ParseResult& out) {
-  out = parser.parse(text, cursiv::kNoCancel);
-  if (out.cst().recovered() || !out.diagnostics.empty()) return nullptr;
-  const cursiv::AstNode* const root = out.value;
-  if (root == nullptr ||
-      root->type != &cursiv::kAstTypeTag<acme::ast::CompUnit>)
-    return nullptr;
-  return static_cast<const acme::ast::CompUnit*>(root);
-}
-
 // SabPerformanceFamily.acme: one family, a Record property type nested
 // inside another, a component with a named-type property.
-int checkReadback(const cursiv::Parser& parser) {
+void checkReadback(const cursiv::Parser& parser) {
   const std::string path =
       std::string(CURSIV_EXAMPLE_DIR) + "/SabPerformanceFamily.acme";
-  std::ifstream file(path);
-  if (!file) return fail("SabPerformanceFamily.acme is not readable");
-  const std::string text((std::istreambuf_iterator<char>(file)),
-                         std::istreambuf_iterator<char>());
 
-  cursiv::ParseResult result;
-  const acme::ast::CompUnit* const unit = parseClean(parser, text, result);
-  if (unit == nullptr)
-    return fail("SabPerformanceFamily.acme does not parse clean");
-  if (unit->decls.size() != 1) return fail("expected one top-level decl");
+  const std::string text = cursiv::test::readFile(path);
+  CHECK(!text.empty());
 
-  if (unit->decls[0]->type != &cursiv::kAstTypeTag<acme::ast::FamilyDecl>)
-    return fail("the top-level decl is not a family");
+  const auto result = cursiv::test::expectCleanParse(parser, text, path);
+  const auto* const unit = result.valueAs<acme::ast::CompUnit>();
+  REQUIRE(unit != nullptr);
+  REQUIRE(unit->decls.size() == 1);
+
+  REQUIRE(unit->decls[0]->type == &cursiv::kAstTypeTag<acme::ast::FamilyDecl>);
   const auto& family =
       *static_cast<const acme::ast::FamilyDecl*>(unit->decls[0]);
-  if (family.name != "PerformanceFamily")
-    return fail("the family name was not read back correctly");
-  if (family.members.size() != 3)
-    return fail(
-        "expected three members (two property types, one component "
-        "type)");
+  CHECK(family.name == "PerformanceFamily");
+  REQUIRE(family.members.size() == 3);
 
   const acme::ast::PropertyTypeDecl* normalDist = nullptr;
   const acme::ast::ComponentTypeDecl* performingComponent = nullptr;
@@ -76,44 +49,34 @@ int checkReadback(const cursiv::Parser& parser) {
       performingComponent = static_cast<acme::ast::ComponentTypeDecl*>(member);
     }
   }
-  if (normalDist == nullptr) return fail("NormalDistribution was not found");
-  if (performingComponent == nullptr)
-    return fail("PerformingComponent was not found");
+  REQUIRE(normalDist != nullptr);
+  REQUIRE(performingComponent != nullptr);
 
-  if (normalDist->type->type != &cursiv::kAstTypeTag<acme::ast::PropTypeRecord>)
-    return fail("NormalDistribution's type is not a record");
+  REQUIRE(normalDist->type->type ==
+          &cursiv::kAstTypeTag<acme::ast::PropTypeRecord>);
   const auto& record =
       *static_cast<const acme::ast::PropTypeRecord*>(normalDist->type);
-  if (record.fields.size() != 2) return fail("expected two record fields");
-  if (record.fields[0]->name != "mean" || record.fields[1]->name != "stddev")
-    return fail("record field names were not read back correctly");
+  REQUIRE(record.fields.size() == 2);
+  CHECK(record.fields[0]->name == "mean");
+  CHECK(record.fields[1]->name == "stddev");
   for (const acme::ast::PropTypeField* const field : record.fields) {
-    if (field->type->type != &cursiv::kAstTypeTag<acme::ast::PropTypeSimple>)
-      return fail("a record field's type is not the simple `float` spelling");
+    REQUIRE(field->type->type ==
+            &cursiv::kAstTypeTag<acme::ast::PropTypeSimple>);
     const auto& simple =
         *static_cast<const acme::ast::PropTypeSimple*>(field->type);
-    if (simple.kind != "float")
-      return fail("a record field's type was not read back as `float`");
+    CHECK(simple.kind == "float");
   }
 
-  if (performingComponent->members.size() != 1)
-    return fail("PerformingComponent should declare one property");
+  REQUIRE(performingComponent->members.size() == 1);
   const auto& latency = *static_cast<const acme::ast::PropertyDecl*>(
       performingComponent->members[0]);
-  if (latency.name != "latency")
-    return fail("the property name is not `latency`");
-  if (latency.type->type != &cursiv::kAstTypeTag<acme::ast::PropTypeRef>)
-    return fail("latency's type is not a named reference");
-  if (static_cast<const acme::ast::PropTypeRef*>(latency.type)->name !=
-      "Performance")
-    return fail("latency's type was not read back as `Performance`");
-
-  return 0;
+  CHECK(latency.name == "latency");
+  REQUIRE(latency.type->type == &cursiv::kAstTypeTag<acme::ast::PropTypeRef>);
+  CHECK(static_cast<const acme::ast::PropTypeRef*>(latency.type)->name ==
+        "Performance");
 }
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language = cursiv::createLanguage<acme::AcmeCoreServices,
                                                acme::AcmeSharedCoreServices,
                                                acme::install_core_module>();
@@ -124,21 +87,19 @@ int main() {
                                   cursiv::test::readFile(file.path().string()),
                                   file.path().filename().string());
   {
-    const auto result = language.language.parser->parse(
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
         "System Native = { Property scale : Float = 6.023e23; "
         "Property enabled : Boolean = true; "
-        "Representation R = { System Inner = {}; }; };",
-        cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty())
-      return fail("CMU native property/representation example did not parse");
+        "Representation R = { System Inner = {}; }; };");
+
     const auto* unit = result.valueAs<acme::ast::CompUnit>();
     const auto* system =
         unit && unit->decls.size() == 1
             ? cursiv::ast_cast<acme::ast::SystemDecl>(unit->decls[0])
             : nullptr;
-    if (!system || system->members.size() != 3)
-      return fail("native System members were lost");
+    REQUIRE(system);
+    REQUIRE(system->members.size() == 3);
     const auto* scale =
         cursiv::ast_cast<acme::ast::PropertyDecl>(system->members[0]);
     const auto* value = scale ? std::get_if<double>(&scale->value) : nullptr;
@@ -149,26 +110,77 @@ int main() {
                 : nullptr;
     const auto* representation =
         cursiv::ast_cast<acme::ast::RepresentationDecl>(system->members[2]);
-    if (!value || *value != 6.023e23 || !type || type->kind != "Boolean" ||
-        !representation || representation->label != "R" ||
-        !representation->system || representation->system->name != "Inner")
-      return fail("native property or representation has the wrong AST");
+    REQUIRE(value);
+    CHECK(*value == 6.023e23);
+    REQUIRE(type);
+    CHECK(type->kind == "Boolean");
+    REQUIRE(representation);
+    CHECK(representation->label == "R");
+    REQUIRE(representation->system);
+    CHECK(representation->system->name == "Inner");
+  }
+  // A closing brace takes one `;`, and the body of a quantifier or of a set
+  // builder every operator after it.
+  {
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "system S = { component c = { port p = {}; };; component d = {} "
+        "invariant forall x in s | a == b and c -> d; "
+        "invariant (forall x in s | a) -> {select y in t | b or c} and e; };");
+    const auto* unit = result.valueAs<acme::ast::CompUnit>();
+    const auto* system =
+        unit && unit->decls.size() == 1
+            ? cursiv::ast_cast<acme::ast::SystemDecl>(unit->decls[0])
+            : nullptr;
+    REQUIRE(system);
+    REQUIRE(system->members.size() == 5);
+    const auto* component =
+        cursiv::ast_cast<acme::ast::ComponentDecl>(system->members[0]);
+    REQUIRE(component);
+    CHECK(component->members.size() == 1);
+    CHECK(cursiv::ast_cast<acme::ast::ComponentDecl>(system->members[2]));
+    std::vector<const acme::ast::DRExpr*> rules;
+    for (const std::size_t i : {1, 3, 4}) {
+      const auto* rule =
+          cursiv::ast_cast<acme::ast::DesignRuleDecl>(system->members[i]);
+      REQUIRE(rule);
+      rules.push_back(rule->expr);
+    }
+    CHECK(rules[0] == nullptr);
+    const auto* all = cursiv::ast_cast<acme::ast::DRQuantified>(rules[1]);
+    REQUIRE(all);
+    const auto* body = cursiv::ast_cast<acme::ast::DRBinary>(all->body);
+    REQUIRE(body);
+    CHECK(body->op == acme::ast::DROp::implies);
+    const auto* implies = cursiv::ast_cast<acme::ast::DRBinary>(rules[2]);
+    REQUIRE(implies);
+    REQUIRE(implies->op == acme::ast::DROp::implies);
+    CHECK(cursiv::ast_cast<acme::ast::DRQuantified>(implies->left));
+    const auto* both = cursiv::ast_cast<acme::ast::DRBinary>(implies->right);
+    REQUIRE(both);
+    CHECK(both->op == acme::ast::DROp::logical_and);
+    const auto* set = cursiv::ast_cast<acme::ast::DRSetBuilder>(both->left);
+    REQUIRE(set);
+    const auto* either = cursiv::ast_cast<acme::ast::DRBinary>(set->body);
+    REQUIRE(either);
+    CHECK(either->op == acme::ast::DROp::logical_or);
   }
   {
-    const auto result = language.language.parser->parse(
-        "family F = { final public component type C; }", cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty())
-      return 1;
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "family F = { final public component type C; }");
+
     const acme::ast::ComponentTypeDecl* declaration = nullptr;
-    for (const auto* node : result.nodes())
+    for (const auto* node : result.nodes()) {
       if (const auto* value =
               cursiv::ast_cast<acme::ast::ComponentTypeDecl>(node))
         declaration = value;
-    if (!declaration || declaration->modifiers.size() != 2) return 1;
+    }
+    REQUIRE(declaration);
+    REQUIRE(declaration->modifiers.size() == 2);
     const auto invalid = cursiv::test::validationHelper(
         language.language, "family F = { PUBLIC public component type C; }");
-    if (invalid.diagnostics.size() != 1) return 1;
+    CHECK(invalid.diagnostics.size() == 1);
   }
 
   const cursiv::Parser& parser = *language.language.parser;
@@ -179,23 +191,23 @@ int main() {
          std::filesystem::directory_iterator(dir))
       if (entry.is_regular_file() && entry.path().extension() == ".acme")
         examples.push_back(entry.path().string());
-  if (examples.empty()) return fail("no .acme document found under example/");
+  REQUIRE(!examples.empty());
 
   for (const std::string& path : examples) {
-    std::ifstream file(path);
-    if (!file) return fail(path + " is not readable");
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+    const std::string text = cursiv::test::readFile(path);
+    CHECK(!text.empty());
 
-    cursiv::ParseResult result;
-    if (parseClean(parser, text, result) == nullptr)
-      return fail(path +
-                  " does not parse clean (recovered, a diagnostic, "
-                  "or the wrong root type)");
+    const auto result = cursiv::test::expectCleanParse(parser, text, path);
+    CHECK(result.valueAs<acme::ast::CompUnit>() != nullptr);
   }
 
-  if (const int rc = checkReadback(parser); rc != 0) return rc;
+  checkReadback(parser);
+}
 
-  std::printf("acme: %zu examples parse clean\n", examples.size());
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("acme_grammar_test");
 }

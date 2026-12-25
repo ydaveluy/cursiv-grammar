@@ -11,6 +11,7 @@
 #include "amazonstateslanguageintrinsicfunctions/ast.hpp"
 #include "amazonstateslanguageintrinsicfunctions/generated/AmazonStatesLanguageIntrinsicFunctions/Module.hpp"
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -56,8 +57,9 @@ void every_example_parses_clean() {
   };
   for (const char* name : files) {
     const std::string text = read_example(name);
-    const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
-    CHECK(r.accepted && !r.cst().recovered());
+    const cursiv::ParseResult r =
+        cursiv::test::expectCleanParse(engine(), text);
+
     CHECK(r.valueAs<ast::FuncCall>() != nullptr);
   }
 }
@@ -67,11 +69,9 @@ void format_reads_its_string_and_two_paths() {
       read_example("intrinsic_states_format.asl-intrinsic");
   const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   const ast::FuncCall* const call = r.valueAs<ast::FuncCall>();
-  CHECK(call != nullptr);
-  if (call == nullptr) return;
+  REQUIRE(call != nullptr);
   CHECK(call->function == ast::Function::format);
-  CHECK(call->args.size() == 3);
-  if (call->args.size() != 3) return;
+  REQUIRE(call->args.size() == 3);
   CHECK(call->args[0]->type == &cursiv::kAstTypeTag<ast::StringArg>);
   CHECK(call->args[1]->type == &cursiv::kAstTypeTag<ast::JsonPathArg>);
 }
@@ -84,8 +84,7 @@ void json_merge_carries_its_bool_flag() {
   CHECK(call != nullptr);
   if (call == nullptr || call->args.size() != 3) return;
   const ast::Arg* const last = call->args[2];
-  CHECK(last->type == &cursiv::kAstTypeTag<ast::BoolArg>);
-  if (last->type != &cursiv::kAstTypeTag<ast::BoolArg>) return;
+  REQUIRE(last->type == &cursiv::kAstTypeTag<ast::BoolArg>);
   CHECK(static_cast<const ast::BoolArg*>(last)->value == false);
 }
 
@@ -94,11 +93,9 @@ void nested_calls_carry_a_context_path_and_a_negative_int() {
       read_example("intrinsic_states_nested_calls.asl-intrinsic");
   const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   const ast::FuncCall* const call = r.valueAs<ast::FuncCall>();
-  CHECK(call != nullptr);
-  if (call == nullptr) return;
+  REQUIRE(call != nullptr);
   CHECK(call->function == ast::Function::array_get_item);
-  CHECK(call->args.size() == 2);
-  if (call->args.size() != 2) return;
+  REQUIRE(call->args.size() == 2);
   CHECK(call->args[0]->type == &cursiv::kAstTypeTag<ast::FuncCall>);
 }
 
@@ -106,18 +103,17 @@ void nested_brackets_and_string_split_and_math_add_parse() {
   const std::string text = read_example("custom_bracket_paths.asl-intrinsic");
   const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   const ast::FuncCall* const call = r.valueAs<ast::FuncCall>();
-  CHECK(call != nullptr);
-  if (call == nullptr) return;
+  REQUIRE(call != nullptr);
   CHECK(call->function == ast::Function::array_contains);
   CHECK(call->args.size() == 2);
 }
 
 void native_null_and_quoted_path_members() {
-  const auto r = engine().parse(
+  const auto r = cursiv::test::expectCleanParse(
+      engine(),
       "States.Array(null, $[0][1], $.rows[0][1], $['a]b'], $[\"a[b\"],\r\n"
-      "$$.items[0][1], $data[0][1])",
-      cursiv::kNoCancel);
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+      "$$.items[0][1], $data[0][1])");
+
   const auto* call = r.valueAs<ast::FuncCall>();
   CHECK(call != nullptr);
   if (call == nullptr || call->args.size() != 7) {
@@ -138,16 +134,21 @@ void native_null_and_quoted_path_members() {
   CHECK(variable != nullptr && variable->expression == "$data[0][1]");
 }
 
-}  // namespace
-
-int main() {
+void the_sample_parses() {
   const auto language = cursiv::createLanguage<
       amazonstateslanguageintrinsicfunctions::
           AmazonStatesLanguageIntrinsicFunctionsCoreServices,
       amazonstateslanguageintrinsicfunctions::
           AmazonStatesLanguageIntrinsicFunctionsSharedCoreServices,
       amazonstateslanguageintrinsicfunctions::install_core_module>();
-  if (native_regressions::run(language)) return 1;
+  native_regressions::run(language);
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_sample_parses();
   every_example_parses_clean();
   format_reads_its_string_and_two_paths();
   json_merge_carries_its_bool_flag();

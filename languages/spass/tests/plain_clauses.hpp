@@ -1,8 +1,9 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "spass/ast.hpp"
 
 inline std::string plain_problem(std::string_view clause,
@@ -18,7 +19,7 @@ inline std::string plain_problem(std::string_view clause,
          std::string(clause) + ",test).\nend_of_list.\nend_problem.\n";
 }
 
-inline int check_plain_clauses(const auto& language) {
+inline void check_plain_clauses(const auto& language) {
   const auto with_includes = [](std::string_view includes) {
     auto source = plain_problem("|| ->");
     source.insert(source.find("end_problem."), includes);
@@ -28,22 +29,28 @@ inline int check_plain_clauses(const auto& language) {
       "list_of_includes.\ninclude('some/path.dfg').\n"
       "include('file with spaces.dfg',[label_1,123]).\nend_of_list.\n");
   {
-    const auto parsed =
-        language.language.parser->parse(include_source, cursiv::kNoCancel);
+    const auto parsed = cursiv::test::expectCleanParse(
+        *language.language.parser, include_source);
     const auto* root = parsed.template valueAs<spass::ast::Problem>();
-    if (!parsed.accepted || parsed.cst().recovered() ||
-        !parsed.diagnostics.empty() || parsed.cst().text() != include_source ||
-        !root || root->name != "plain" || !root->description ||
-        !root->logicalPart || root->includes.size() != 2)
-      return 1;
+
+    CHECK(parsed.cst().text() == include_source);
+    REQUIRE(root);
+    CHECK(root->name == "plain");
+    REQUIRE(root->description);
+    REQUIRE(root->logicalPart);
+    REQUIRE(root->includes.size() == 2);
     const auto* first = root->includes[0];
     const auto* second = root->includes[1];
-    if (first->filename != "some/path.dfg" || first->hasSelection ||
-        !first->selection.empty() || first->parent != root ||
-        second->filename != "file with spaces.dfg" || !second->hasSelection ||
-        second->parent != root || second->selection.size() != 2 ||
-        second->selection[0] != "label_1" || second->selection[1] != "123")
-      return 1;
+    CHECK(first->filename == "some/path.dfg");
+    REQUIRE(!first->hasSelection);
+    CHECK(first->selection.empty());
+    CHECK(first->parent == root);
+    CHECK(second->filename == "file with spaces.dfg");
+    REQUIRE(second->hasSelection);
+    CHECK(second->parent == root);
+    REQUIRE(second->selection.size() == 2);
+    CHECK(second->selection[0] == "label_1");
+    CHECK(second->selection[1] == "123");
   }
   for (const char* includes :
        {"list_of_includes. include('f',[]). end_of_list.\n",
@@ -54,9 +61,8 @@ inline int check_plain_clauses(const auto& language) {
     const std::string source = with_includes(includes);
     const auto parsed =
         language.language.parser->parse(source, cursiv::kNoCancel);
-    if (parsed.accepted && !parsed.cst().recovered() &&
-        parsed.diagnostics.empty())
-      return 1;
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
   }
   for (const char* body :
        {"|| ->", "p(X) || ->", "|| p(X) ->", "|| -> p(X)",
@@ -64,26 +70,33 @@ inline int check_plain_clauses(const auto& language) {
         "true || false -> equal(a,a)"}) {
     const std::string source = plain_problem(body);
     const auto parsed =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* root = parsed.template valueAs<spass::ast::Problem>();
-    if (!parsed.accepted || parsed.cst().recovered() ||
-        !parsed.diagnostics.empty() || parsed.cst().text() != source || !root ||
-        !root->logicalPart || root->logicalPart->clauseLists.size() != 1)
-      return 1;
+
+    CHECK(parsed.cst().text() == source);
+    REQUIRE(root);
+    REQUIRE(root->logicalPart);
+    REQUIRE(root->logicalPart->clauseLists.size() == 1);
     const auto* list = root->logicalPart->clauseLists[0];
     const auto* entry = list->clauses.size() == 1 ? list->clauses[0] : nullptr;
     const auto* clause = entry && entry->clause ? *entry->clause : nullptr;
-    if (!clause || !clause->plain || clause->isDnf || list->isDnf ||
-        clause->vars || !clause->literals.empty() || clause->parent != entry)
-      return 1;
+    REQUIRE(clause);
+    REQUIRE(clause->plain);
+    REQUIRE(!clause->isDnf);
+    REQUIRE(!list->isDnf);
+    REQUIRE(!clause->vars);
+    CHECK(clause->literals.empty());
+    CHECK(clause->parent == entry);
     for (const auto* node : parsed.nodes())
-      if (node != parsed.value && !node->parent) return 1;
-    for (const auto* item : clause->antecedent)
-      if (!item || item->parent != clause) return 1;
+      CHECK(node == parsed.value || node->parent);
+    for (const auto* item : clause->antecedent) {
+      REQUIRE(item);
+      CHECK(item->parent == clause);
+    }
     if (std::string_view(body).starts_with("not")) {
-      if (clause->constraints.size() != 1 || clause->antecedent.size() != 1 ||
-          clause->succedent.size() != 2)
-        return 1;
+      REQUIRE(clause->constraints.size() == 1);
+      REQUIRE(clause->antecedent.size() == 1);
+      REQUIRE(clause->succedent.size() == 2);
       const auto* negation =
           cursiv::ast_cast<spass::ast::AppTerm>(clause->constraints[0]);
       const auto* first =
@@ -92,10 +105,14 @@ inline int check_plain_clauses(const auto& language) {
           first && first->args.size() == 1
               ? cursiv::ast_cast<spass::ast::AppTerm>(first->args[0])
               : nullptr;
-      if (!negation || negation->symbol != "not" ||
-          negation->args.size() != 1 || !first || first->symbol != "p" ||
-          !function || function->symbol != "f" || function->parent != first)
-        return 1;
+      REQUIRE(negation);
+      CHECK(negation->symbol == "not");
+      REQUIRE(negation->args.size() == 1);
+      REQUIRE(first);
+      CHECK(first->symbol == "p");
+      REQUIRE(function);
+      CHECK(function->symbol == "f");
+      CHECK(function->parent == first);
     }
   }
   for (const char* body :
@@ -105,28 +122,19 @@ inline int check_plain_clauses(const auto& language) {
     const std::string source = plain_problem(body);
     const auto parsed =
         language.language.parser->parse(source, cursiv::kNoCancel);
-    if (parsed.accepted && !parsed.cst().recovered() &&
-        parsed.diagnostics.empty()) {
-      std::fprintf(stderr, "spass malformed plain clause: %s\n", body);
-      return 1;
-    }
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
   }
   for (const auto& source :
        {plain_problem("|| ->", "dnf"), plain_problem("or(p(a))", "dnf"),
         plain_problem("and(p(a))", "cnf")}) {
     const auto parsed =
         language.language.parser->parse(source, cursiv::kNoCancel);
-    if (parsed.accepted && !parsed.cst().recovered() &&
-        parsed.diagnostics.empty())
-      return 1;
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
   }
   for (const auto& source :
        {plain_problem("and(p(a))", "dnf"), plain_problem("or(p(a))", "cnf")}) {
-    const auto parsed =
-        language.language.parser->parse(source, cursiv::kNoCancel);
-    if (!parsed.accepted || parsed.cst().recovered() ||
-        !parsed.diagnostics.empty())
-      return 1;
+    cursiv::test::expectCleanParse(*language.language.parser, source, source);
   }
-  return 0;
 }

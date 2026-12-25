@@ -1,6 +1,7 @@
 
-#include <cstdio>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "python/CoreServices.hpp"
@@ -8,8 +9,6 @@
 // The smoke test of the language: every file in example/ parses clean and
 // builds a Module.
 
-#include <fstream>
-#include <iterator>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -20,11 +19,6 @@
 #include "cursiv/syntax-tree/AstNode.hpp"
 
 namespace {
-
-int fail(const std::string& path, const char* what) {
-  std::fprintf(stderr, "python: %s: %s\n", path.c_str(), what);
-  return 1;
-}
 
 std::vector<std::string> split(const std::string& s, char sep) {
   std::vector<std::string> parts;
@@ -37,7 +31,7 @@ std::vector<std::string> split(const std::string& s, char sep) {
 
 }  // namespace
 
-static int audit_regression() {
+static void audit_regression() {
   const auto language = cursiv::createLanguage<python::PythonCoreServices,
                                                python::PythonSharedCoreServices,
                                                python::install_core_module>();
@@ -67,11 +61,7 @@ static int audit_regression() {
                              "  x=1\n",
                              "x=1\n  y=2\n"}) {
     const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
-    if (r.accepted && !r.cst().recovered() && r.diagnostics.empty()) {
-      std::fprintf(stderr, "python: native-invalid syntax accepted: %s\n",
-                   source);
-      return 1;
-    }
+    CHECK(!r.accepted || r.cst().recovered() || !r.diagnostics.empty());
   }
   for (const auto* source : {"def f(a=1,b): pass\n",
                              "def f(a=1,/,b): pass\n",
@@ -106,14 +96,10 @@ static int audit_regression() {
                              "match x:\n case [a]|[b]: pass\n",
                              "match x:\n case [a, a]: pass\n",
                              "match x:\n case {'a': P(a), **a}: pass\n",
-                             "match x:\n case [x] as x: pass\n"})
-    if (cursiv::test::validationHelper(language.language, source)
-            .diagnostics.empty()) {
-      std::fprintf(stderr,
-                   "python: native-invalid static form undiagnosed: %s\n",
-                   source);
-      return 1;
-    }
+                             "match x:\n case [x] as x: pass\n"}) {
+    CHECK(!cursiv::test::validationHelper(language.language, source)
+               .diagnostics.empty());
+  }
   for (const auto* source :
        {"x=(1\n+2)\n", "x=1+\\\n2\n", "def f(**kw,): pass\n",
         "x=lambda **kw,:kw\n", "def f(*,a,b=1,**kw,): pass\n",
@@ -123,13 +109,10 @@ static int audit_regression() {
         "match x:\n case [*a,[*b]]: pass\n", "match x:\n case (1,*_): pass\n",
         "match x:\n case [a,b]|P(x=b,y=a): pass\n",
         "match x:\n case ([a]|P(a), [b] as whole): pass\n",
-        "match x:\n case [a]|[𝑎]: pass\n", "\n\n# a\n  # b\n\n\t# c\nx=1\n"})
-    if (!cursiv::test::validationHelper(language.language, source)
-             .diagnostics.empty()) {
-      std::fprintf(stderr, "python: native-valid control diagnosed: %s\n",
-                   source);
-      return 1;
-    }
+        "match x:\n case [a]|[𝑎]: pass\n", "\n\n# a\n  # b\n\n\t# c\nx=1\n"}) {
+    CHECK(cursiv::test::validationHelper(language.language, source)
+              .diagnostics.empty());
+  }
   // A `#` that starts a chunk of an f-string or t-string is text; inside a
   // replacement field it still starts a comment.
   for (const auto* source :
@@ -137,11 +120,7 @@ static int audit_regression() {
         "x=f'{a}#{b}'\n", "x=f'{a:#x}'\n", "x=f'{a!r:#}'\n", "x=f'{a:{b}#}'\n",
         "x=f'''{a # c\n}'''\n", "x=f'''{ a # c\n!r # d\n:>4}'''\n",
         "x=f'{ a = !r : } '\n"}) {
-    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty()) {
-      std::fprintf(stderr, "python: f-string refused: %s\n", source);
-      return 1;
-    }
+    cursiv::test::expectCleanParse(*language.language.parser, source, source);
   }
   // A line that starts inside an interpolated string does not end a block.
   for (const auto* source :
@@ -153,16 +132,15 @@ static int audit_regression() {
         "if 1:\n    x = t\"\"\"{b}\n\"\"\"\n    y = 1\nz = 1\n",
         "if 1:\n    x = rf'''a\n{b:{c}}\n{d!r}'''\n    y = 1\nz = 1\n",
         "if 1:\n    x = Rt\"\"\"\n\"\"\"\n    y = 1\nz = 1\n"}) {
-    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto r = cursiv::test::expectCleanParse(*language.language.parser,
+                                                  source, source);
     const auto* m = r.valueAs<python::ast::Module>();
     const auto* block = m && m->body.size() == 2
                             ? cursiv::ast_cast<python::ast::IfStmt>(m->body[0])
                             : nullptr;
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        !block || block->body.size() != 2) {
-      std::fprintf(stderr, "python: block left inside a string: %s\n", source);
-      return 1;
-    }
+
+    REQUIRE(block);
+    CHECK(block->body.size() == 2);
   }
   {
     const auto r =
@@ -170,76 +148,120 @@ static int audit_regression() {
     const python::ast::IStr* str = nullptr;
     for (const auto* node : r.nodes())
       if (const auto* p = cursiv::ast_cast<python::ast::IStr>(node)) str = p;
-    if (!str || str->parts.size() != 3) return 1;
+    REQUIRE(str);
+    REQUIRE(str->parts.size() == 3);
     const auto* head = std::get_if<std::string_view>(&str->parts[0]);
     const auto* field = std::get_if<python::ast::ReplField*>(&str->parts[1]);
     const auto* tail = std::get_if<std::string_view>(&str->parts[2]);
-    if (!head || *head != "# " || !tail || *tail != " #" || !field ||
-        (*field)->formatSpec.size() != 1)
-      return 1;
+    REQUIRE(head);
+    CHECK(*head == "# ");
+    REQUIRE(tail);
+    CHECK(*tail == " #");
+    REQUIRE(field);
+    REQUIRE((*field)->formatSpec.size() == 1);
     const auto* spec = std::get_if<std::string_view>(&(*field)->formatSpec[0]);
-    if (!spec || *spec != "#x") return 1;
+    REQUIRE(spec);
+    CHECK(*spec == "#x");
   }
   {
-    const auto r = language.language.parser->parse(
-        "def f(a, /, b=1, *args: *tuple[int, ...], c, d=2, **kw,): pass\n",
-        cursiv::kNoCancel);
+    const auto r = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "def f(a, /, b=1, *args: *tuple[int, ...], c, d=2, **kw,): pass\n");
     const auto* m = r.valueAs<python::ast::Module>();
     const auto* f = m && m->body.size() == 1
                         ? cursiv::ast_cast<python::ast::FunctionDef>(m->body[0])
                         : nullptr;
     const auto* p = f ? f->params : nullptr;
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() || !p ||
-        p->posonly.size() != 1 || p->posonly[0]->name != "a" ||
-        p->args.size() != 1 || p->args[0]->name != "b" || !p->vararg ||
-        p->vararg->name != "args" ||
-        !cursiv::ast_cast<python::ast::StarredExpr>(p->vararg->annotation) ||
-        p->kwonly.size() != 2 || p->kwonly[0]->name != "c" ||
-        p->kwonly[1]->name != "d" || !p->kwarg || p->kwarg->name != "kw")
-      return 1;
+
+    REQUIRE(p);
+    REQUIRE(p->posonly.size() == 1);
+    CHECK(p->posonly[0]->name == "a");
+    REQUIRE(p->args.size() == 1);
+    CHECK(p->args[0]->name == "b");
+    REQUIRE(p->vararg);
+    CHECK(p->vararg->name == "args");
+    REQUIRE(cursiv::ast_cast<python::ast::StarredExpr>(p->vararg->annotation));
+    REQUIRE(p->kwonly.size() == 2);
+    CHECK(p->kwonly[0]->name == "c");
+    CHECK(p->kwonly[1]->name == "d");
+    REQUIRE(p->kwarg);
+    CHECK(p->kwarg->name == "kw");
+  }
+  // Only a `/` of the list itself makes the parameters before it positional.
+  {
+    struct Case {
+      std::string_view source;
+      std::size_t posonly, args;
+    };
+    for (const auto& [source, posonly, args] :
+         {Case{"def f(a, b): pass\n", 0, 2},
+          Case{"def f(a, b, /): pass\n", 2, 0},
+          Case{"def f(a, b=(1, 2), /, c=3): pass\n", 2, 1},
+          Case{"def f(a, b=(1 / 2), c=')/'): pass\n", 0, 3},
+          Case{"def f(a, # )\n b, # /)\n /, c): pass\n", 2, 1},
+          Case{"def f(a, # /)\n b=\")\"): pass\n", 0, 2},
+          Case{"x = (lambda a, b: a) / 2\n", 0, 2},
+          Case{"x = lambda a, b: a / b\n", 0, 2},
+          Case{"x = lambda a, b, /, c: a / b\n", 2, 1}}) {
+      const auto r = cursiv::test::expectCleanParse(*language.language.parser,
+                                                    source, source);
+      const python::ast::Params* params = nullptr;
+      for (const auto* node : r.nodes())
+        if (const auto* p = cursiv::ast_cast<python::ast::Params>(node))
+          params = p;
+
+      REQUIRE(params);
+      CHECK(params->posonly.size() == posonly);
+      CHECK(params->args.size() == args);
+    }
   }
   {
-    const auto r = language.language.parser->parse(
-        "match x:\n case [a,*_]: pass\n", cursiv::kNoCancel);
+    const auto r = cursiv::test::expectCleanParse(
+        *language.language.parser, "match x:\n case [a,*_]: pass\n");
     const python::ast::MatchStar* star = nullptr;
     for (const auto* node : r.nodes())
       if (const auto* p = cursiv::ast_cast<python::ast::MatchStar>(node))
         star = p;
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() || !star ||
-        !star->name.empty())
-      return 1;
+
+    REQUIRE(star);
+    CHECK(star->name.empty());
   }
   {
-    const auto r =
-        language.language.parser->parse("x=f\"{a:=1}\"\n", cursiv::kNoCancel);
+    const auto r = cursiv::test::expectCleanParse(*language.language.parser,
+                                                  "x=f\"{a:=1}\"\n");
     const python::ast::ReplField* field = nullptr;
     for (const auto* node : r.nodes())
       if (const auto* p = cursiv::ast_cast<python::ast::ReplField>(node))
         field = p;
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        !field || !cursiv::ast_cast<python::ast::Name>(field->value) ||
-        field->formatSpec.size() != 1)
-      return 1;
+
+    REQUIRE(field);
+    REQUIRE(cursiv::ast_cast<python::ast::Name>(field->value));
+    REQUIRE(field->formatSpec.size() == 1);
     const auto* format = std::get_if<std::string_view>(&field->formatSpec[0]);
-    if (!format || *format != "=1") return 1;
+    REQUIRE(format);
+    CHECK(*format == "=1");
   }
   {
-    const auto r =
-        language.language.parser->parse("x = f\"{a=}\"\n", cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        r.value == nullptr)
-      return 1;
+    const auto r = cursiv::test::expectCleanParse(*language.language.parser,
+                                                  "x = f\"{a=}\"\n");
+
     const auto* mod = r.valueAs<python::ast::Module>();
-    if (!mod || mod->body.empty()) return 1;
+    REQUIRE(mod);
+    REQUIRE(!mod->body.empty());
     const auto* as = cursiv::ast_cast<python::ast::AssignStmt>(mod->body[0]);
     const auto* strs =
         as ? cursiv::ast_cast<python::ast::Strings>(as->value) : nullptr;
-    if (!strs || strs->pieces.empty()) return 1;
+    REQUIRE(strs);
+    REQUIRE(!strs->pieces.empty());
     const auto* const* str = std::get_if<python::ast::IStr*>(&strs->pieces[0]);
-    if (!str || !*str || (*str)->parts.empty()) return 1;
+    REQUIRE(str);
+    REQUIRE(*str);
+    REQUIRE(!(*str)->parts.empty());
     const auto* const* f =
         std::get_if<python::ast::ReplField*>(&(*str)->parts[0]);
-    if (!f || !*f || !(*f)->debug) return 1;
+    REQUIRE(f);
+    REQUIRE(*f);
+    CHECK((*f)->debug);
   }
   {
     const std::string text = R"py(
@@ -258,10 +280,8 @@ match value:
     case {"a": x, **rest,}: pass
 )py";
     const auto result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !result.value)
-      return 1;
+        cursiv::test::expectCleanParse(*language.language.parser, text);
+
     unsigned escaped = 0, strings = 0, raw = 0, named = 0, formats = 0,
              bases = 0, defaults = 0, mappings = 0;
     for (const auto* node : result.nodes()) {
@@ -306,18 +326,20 @@ match value:
               cursiv::ast_cast<python::ast::MatchMapping>(node))
         mappings += mapping->items.size() == 1;
     }
-    if (escaped != 1 || strings != 2 || raw != 2 || named != 1 ||
-        formats != 1 || bases != 1 || defaults != 1 || mappings != 2)
-      return 1;
+    CHECK(escaped == 1);
+    CHECK(strings == 2);
+    CHECK(raw == 2);
+    CHECK(named == 1);
+    CHECK(formats == 1);
+    CHECK(bases == 1);
+    CHECK(defaults == 1);
+    CHECK(mappings == 2);
   }
-  return 0;
 }
 
-int main() {
-  if (audit_regression()) {
-    std::fputs("audit regression failed\n", stderr);
-    return 1;
-  }
+namespace {
+
+void the_examples_parse() {
   const auto language = cursiv::createLanguage<python::PythonCoreServices,
                                                python::PythonSharedCoreServices,
                                                python::install_core_module>();
@@ -327,23 +349,22 @@ int main() {
   paths.insert(paths.end(), testPaths.begin(), testPaths.end());
 
   for (const std::string& path : paths) {
-    std::ifstream file(path);
-    if (!file) return fail(path, "the sample document is not readable");
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+    const std::string text = cursiv::test::readFile(path);
+    CHECK(!text.empty());
 
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail(path, "the sample does not parse");
+        cursiv::test::expectCleanParse(*language.language.parser, text, path);
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<python::ast::Module>)
-      return fail(path, "the parse built no Module");
-
-    std::printf("python: %s parses\n", path.c_str());
+    const auto* const root = result.valueAs<python::ast::Module>();
+    CHECK(root != nullptr);
   }
+}
 
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  audit_regression();
+  the_examples_parse();
+  return cursiv::test::report("python_grammar_test");
 }

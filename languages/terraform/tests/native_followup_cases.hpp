@@ -1,9 +1,10 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
@@ -11,15 +12,9 @@
 #include "terraform/ast.hpp"
 namespace terraform_native_followup {
 template <class Language>
-bool run(const Language& language) {
+void run(const Language& language) {
   namespace a = terraform::ast;
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "terraform native: %s\n", message);
-      ok = false;
-    }
-  };
+
   const auto valid =
       cursiv::test::validationHelper(language.language, R"hcl(locals {
   value = f(xs...)
@@ -32,10 +27,8 @@ TAG-name
 }
 )hcl");
   const auto& r = valid.document->parseResult;
-  check(r.accepted && !r.cst().recovered() && r.diagnostics.empty() &&
-            valid.diagnostics.empty(),
-        "native multiline body, expansion, legacy index and padded heredoc "
-        "delimiter validate clean");
+  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty() &&
+        valid.diagnostics.empty());
   bool call = false, index = false, heredoc = false;
   for (const auto* node : r.nodes()) {
     if (const auto* p = cursiv::ast_cast<a::FuncCall>(node))
@@ -46,12 +39,11 @@ TAG-name
     if (const auto* p = cursiv::ast_cast<a::HeredocLit>(node))
       heredoc |= p->text.find("TAG-name \t") != std::string_view::npos;
   }
-  check(call && index && heredoc,
-        "native source values and expansion/index AST preserved");
+  CHECK(call && index && heredoc);
   if (r.value && !r.cst().recovered()) {
     std::unordered_set<const cursiv::AstNode*> seen;
     bool owned = true;
-    auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         owned = false;
         return;
@@ -64,7 +56,7 @@ TAG-name
           });
     };
     walk(walk, *r.value);
-    check(owned && seen.size() == r.nodes().size(), "complete AST ownership");
+    CHECK(owned && seen.size() == r.nodes().size());
   }
   struct Invalid {
     const char* source;
@@ -84,41 +76,34 @@ TAG-name
     const auto v = cursiv::test::validationHelper(language.language, c.source);
     bool code = false;
     for (const auto& d : v.diagnostics) code |= d.code == c.code;
-    check(v.document->parseResult.accepted &&
-              !v.document->parseResult.cst().recovered() && code,
-          c.code);
+    CHECK(v.document->parseResult.accepted &&
+          !v.document->parseResult.cst().recovered() && code);
   }
   // A string may begin like a comment.
   for (const std::string_view body : {"#ff0000", "//host"}) {
     const std::string source = "a=\"" + std::string(body) + "\"";
     const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     bool kept = false;
     for (const auto* node : result.nodes())
       if (const auto* p = cursiv::ast_cast<a::TemplateText>(node))
         kept = p->raw == body;
-    check(result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty() && kept,
-          source.c_str());
+    CHECK(kept);
   }
   for (const auto source :
        {"a=1 # comment\nb=2", "single {a=1}", "empty {}", "a={x=1\ny=2}",
         "a={(for)=1}", "a =\t1\r\nb = 2\r\n", "a=\"${\r\n1}\"", "a={\"#k\"=1}",
         "a=\"${ /* c */ x}\"", "a=\"%{ /* c */ if x}y%{endif}\""}) {
     const auto v = cursiv::test::validationHelper(language.language, source);
-    check(v.document->parseResult.accepted &&
-              !v.document->parseResult.cst().recovered() &&
-              v.diagnostics.empty(),
-          source);
+    CHECK(v.document->parseResult.accepted &&
+          !v.document->parseResult.cst().recovered() && v.diagnostics.empty());
   }
   for (const auto bad : {"a=f(xs...,)", "a=rows.0.5", "a=rows.1e2", "a=[for,x]",
                          "a={for=1}", "a=<<!BAD\nx\n!BAD\n", "a =\r1\n",
                          "a=\"${\r1}\"", "a=\"%{\rif true}x%{endif}\""}) {
     const auto result = language.language.parser->parse(bad, cursiv::kNoCancel);
-    check(!result.accepted || result.cst().recovered() ||
-              !result.diagnostics.empty(),
-          bad);
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
-  return ok;
 }
 }  // namespace terraform_native_followup

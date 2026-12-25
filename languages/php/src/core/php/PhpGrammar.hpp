@@ -248,9 +248,10 @@ struct Php : cursiv::GrammarSpec {
             tight((lit<"b\""> | lit<"B\""> | lit<"\"">)+many(StringPiece) +
                   lit<"\"">))> {};
 
-  struct String : rule<create<ast::StringLit>(assign<&ast::StringLit::text>(
-                      ref<SINGLE_STRING> | ref<HEREDOC_BODY> |
-                      ref<HEREDOC_BODY_QUOTED> | ref<NOWDOC_BODY>))> {};
+  struct Heredoc
+      : rule<create<ast::StringLit>(assign<&ast::StringLit::text>(
+            ref<HEREDOC_BODY> | ref<HEREDOC_BODY_QUOTED> | ref<NOWDOC_BODY>))> {
+  };
 
   struct Arg : rule<(option(assign<&ast::Arg::name>(ref<ID>) + lit<":">) +
                      ((flag<&ast::Arg::spread>(lit<"...">) +
@@ -286,7 +287,7 @@ struct Php : cursiv::GrammarSpec {
                       lit<"}">))> {};
 
   struct ChainOrigin
-      : rule<ref<KeyedVariable> | ref<ArrayExpr> | ref<DoubleQuoted> |
+      : rule<ref<VariableBase> | ref<ArrayExpr> | ref<DoubleQuoted> |
              create<ast::NameExpr>(
                  flag<&ast::NameExpr::isStatic>(ikw<"static">)) |
              create<ast::NameExpr>(assign<&ast::NameExpr::name>(ref<Name>)) |
@@ -328,7 +329,7 @@ struct Php : cursiv::GrammarSpec {
   struct ScalarExpr
       : rule<create<ast::BoolLit>(assign<&ast::BoolLit::value>(
                  as<true>(ikw<"true">) | as<false>(ikw<"false">))) |
-             create<ast::NullLit>(ikw<"null">) | NumberLit | ref<String>> {};
+             create<ast::NullLit>(ikw<"null">) | NumberLit | ref<Heredoc>> {};
 
   struct ArrayItem
       : rule<(flag<&ast::ArrayItem::byRef>(lit<"&">) +
@@ -342,8 +343,8 @@ struct Php : cursiv::GrammarSpec {
               assign<&ast::ArrayItem::value>(ref<Expression>))> {};
 
   static constexpr auto ArrayItems =
-      option(some(append<&ast::ArrayExpr::items>(ref<ArrayItem>), lit<",">) +
-             option(lit<",">));
+      many(append<&ast::ArrayExpr::items>(ref<ArrayItem>) + lit<",">) +
+      option(append<&ast::ArrayExpr::items>(ref<ArrayItem>));
 
   struct ArrayExpr : rule<create<ast::ArrayExpr>(
                          (ikw<"array"> + lit<"("> + ArrayItems + lit<")">) |
@@ -408,9 +409,26 @@ struct Php : cursiv::GrammarSpec {
       many(append<&ast::ArrayExpr::items>(ref<ListSlot>) + lit<",">) +
       option(append<&ast::ArrayExpr::items>(ref<ListItem>));
 
-  struct ListPattern : rule<create<ast::ArrayExpr>(
-                           (ikw<"list"> + lit<"("> + ListItems + lit<")">) |
-                           (lit<"["> + ListItems + lit<"]">))> {};
+  // The empty slot of `[, $b] = $c`.
+  struct SkippedSlot : rule<create<ast::ArrayItem>(&lit<",">)> {};
+  struct NestedList
+      : rule<create<ast::ArrayItem>(
+            (assign<&ast::ArrayItem::key>(ref<Expression>) + lit<"=>"> +
+             assign<&ast::ArrayItem::value>(ref<ListPattern>)) |
+            assign<&ast::ArrayItem::value>(ref<ListPattern>))> {};
+
+  // `[$a, $b] = $c` stores into an ArrayExpr. Only a list that skips a slot,
+  // or holds such a list or a `list(...)`, is not one.
+  struct ListPattern
+      : rule<create<ast::ArrayExpr>(
+            (ikw<"list"> + lit<"("> + ListItems + lit<")">) |
+            (lit<"["> +
+             many(append<&ast::ArrayExpr::items>(ref<ArrayItem>) + lit<",">) +
+             ((append<&ast::ArrayExpr::items>(ref<SkippedSlot>) + lit<","> +
+               ListItems) |
+              (append<&ast::ArrayExpr::items>(ref<NestedList>) +
+               option(lit<","> + ListItems))) +
+             lit<"]">))> {};
 
   struct AnonClassTail
       : rule<create<ast::ClassDecl>(
@@ -423,7 +441,11 @@ struct Php : cursiv::GrammarSpec {
             many(append<&ast::ClassDecl::members>(ref<ClassMember>)) +
             lit<"}">)> {};
 
-  static constexpr auto NewArgs = ArgsInto<&ast::NewExpr::args>;
+  // The arguments that follow are always those of `new`, never of a call.
+  static constexpr auto NewArgs = option(commit(
+      lit<"(">, option(some(append<&ast::NewExpr::args>(ref<Arg>), lit<",">) +
+                       option(lit<",">)) +
+                    lit<")">));
 
   struct NewTarget
       : rule<(ref<KeyedVariable> |
@@ -443,15 +465,14 @@ struct Php : cursiv::GrammarSpec {
   struct NewExpr
       : rule<create<ast::NewExpr>(
             ikw<"new"> +
-            ((flag<&ast::NewExpr::isStatic>(ikw<"static">) + option(NewArgs)) |
+            ((flag<&ast::NewExpr::isStatic>(ikw<"static">) + NewArgs) |
              (many(append<&ast::NewExpr::anonymousAttributes>(
                   ref<AttributeGroup>)) +
               many(append<&ast::NewExpr::anonymousModifiers>(
                   ikw<"readonly"> | ikw<"final"> | ikw<"abstract">)) +
-              ikw<"class"> + option(NewArgs) +
+              ikw<"class"> + NewArgs +
               assign<&ast::NewExpr::anonClass>(ref<AnonClassTail>)) |
-             (assign<&ast::NewExpr::target>(ref<NewTarget>) +
-              option(NewArgs))))> {};
+             (assign<&ast::NewExpr::target>(ref<NewTarget>) + NewArgs)))> {};
 
   struct UnaryLevel;
   struct AssignLevel;
@@ -562,12 +583,13 @@ struct Php : cursiv::GrammarSpec {
                      left(lit<"&", !cr<"&=">>), left(lit<"^">),
                      left(lit<"|", !cr<"|=">>), left(lit<"&&">),
                      left(lit<"||">), right(lit<"??">))> {};
+  static constexpr auto AssignEqual = lit<"=", !cr<"=>">>;
   static constexpr auto AssignOp =
       lit<"+="> | lit<"-="> | lit<"*="> | lit<"**="> | lit<"/="> | lit<".="> |
       lit<"%="> | lit<"&="> | lit<"|="> | lit<"^="> | lit<"<<="> | lit<">>="> |
       lit<"?"
           "?="> |
-      lit<"=", !cr<"=>">>;
+      AssignEqual;
 
   struct ConditionalElse : rule<ref<Assignment> | ref<CoalesceLevel>> {};
   // Full ternaries are non-associative in PHP8. Short ?: chains remain
@@ -594,7 +616,7 @@ struct Php : cursiv::GrammarSpec {
   struct Assignment
       : rule<create<ast::AssignExpr>(
                  assign<&ast::AssignExpr::target>(ref<Assignable>) +
-                 assign<&ast::AssignExpr::op>(lit<"=">) +
+                 assign<&ast::AssignExpr::op>(AssignEqual) +
                  flag<&ast::AssignExpr::byRef>(lit<"&">) +
                  assign<&ast::AssignExpr::value>(ref<ChainExpr>))  //
              | create<ast::AssignExpr>(

@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -22,9 +23,8 @@ const cursiv::Parser& engine() {
   return *parser;
 }
 cursiv::ParseResult build(std::string_view text) {
-  auto result = engine().parse(text, cursiv::kNoCancel);
-  CHECK(result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty());
+  auto result = cursiv::test::expectCleanParse(engine(), text);
+
   return result;
 }
 std::string load(const char* dir, const char* name) {
@@ -49,8 +49,9 @@ const ast::TextBlock* text(const ast::Message* message) {
   return cursiv::ast_cast<ast::TextBlock>(block(message, "4"));
 }
 void every_example_parses() {
-  for (const char* name : {"test1.swiftfin", "test2.swiftfin",
-                           "complex1.swiftfin", "complex2.swiftfin"}) {
+  for (const char* name :
+       {"test1.swiftfin", "test2.swiftfin", "complex1.swiftfin",
+        "complex2.swiftfin", "statement_mt940.swiftfin"}) {
     const auto source = load(CURSIV_EXAMPLE_DIR, name);
     const auto result = build(source);
     CHECK(cursiv::ast_cast<ast::Document>(result.value) != nullptr);
@@ -58,8 +59,7 @@ void every_example_parses() {
   const auto source = load(CURSIV_TEST_DIR, "minimal.swiftfin");
   const auto result = build(source);
   const auto* doc = cursiv::ast_cast<ast::Document>(result.value);
-  CHECK(doc && doc->messages.size() == 1);
-  if (!doc || doc->messages.size() != 1) return;
+  REQUIRE(doc && doc->messages.size() == 1);
   const auto* message = doc->messages[0];
   CHECK(header(message, "1") == "F01AAAABBCCDDD");
   CHECK(!block(message, "2") && !block(message, "3") && !block(message, "4") &&
@@ -69,8 +69,7 @@ void map_and_text_fields() {
   const auto source = load(CURSIV_EXAMPLE_DIR, "test1.swiftfin");
   const auto result = build(source);
   const auto* doc = cursiv::ast_cast<ast::Document>(result.value);
-  CHECK(doc && doc->messages.size() == 1);
-  if (!doc || doc->messages.size() != 1) return;
+  REQUIRE(doc && doc->messages.size() == 1);
   const auto* message = doc->messages[0];
   CHECK(header(message, "1") == "AAA" && header(message, "2") == "BBB");
   const auto& user = entries(message, "3");
@@ -97,18 +96,18 @@ void two_messages_both_block4_forms() {
   const auto source = load(CURSIV_EXAMPLE_DIR, "complex1.swiftfin");
   const auto result = build(source);
   const auto* doc = cursiv::ast_cast<ast::Document>(result.value);
-  CHECK(doc && doc->messages.size() == 2);
-  if (!doc || doc->messages.size() != 2) return;
+  REQUIRE(doc && doc->messages.size() == 2);
   const auto* first = text(doc->messages[0]);
   CHECK(first && !first->fields.empty() &&
         entries(doc->messages[0], "4").empty());
   bool found = false;
-  if (first)
+  if (first) {
     for (const auto* field : first->fields)
       if (field->tag == "70E") {
         found = true;
         CHECK(std::count(field->value.begin(), field->value.end(), '\n') == 1);
       }
+  }
   CHECK(found);
   const auto* second = doc->messages[1];
   CHECK(header(second, "1") == "F21" && header(second, "2") == "AAA");
@@ -130,13 +129,32 @@ void subfield_colon_is_one_line() {
       doc && doc->messages.size() == 1 ? text(doc->messages[0]) : nullptr;
   CHECK(body && !body->fields.empty());
   bool found = false;
-  if (body)
+  if (body) {
     for (const auto* field : body->fields)
       if (field->tag == "20") {
         found = true;
         CHECK(field->value == "55094429070-0713");
       }
+  }
   CHECK(found);
+}
+// `{1:` opens a message, any other block goes to the message before it. Only
+// the first message may lack its basic header.
+void blocks_of_messages() {
+  for (const auto& [source, expected] :
+       {std::pair{"", ""}, std::pair{" \n", ""}, std::pair{"{1:A}", "/1"},
+        std::pair{"{1:A}{1:B}\n{1:C}", "/1/1/1"}, std::pair{"{5:}", "/5"},
+        std::pair{"\n{2:B} {4:-}\n{1:A}{4:{K:}}\n{5:}\n", "/24/145"}}) {
+    const auto result = build(source);
+    const auto* doc = cursiv::ast_cast<ast::Document>(result.value);
+    REQUIRE(doc);
+    std::string ids;
+    for (const auto* message : doc->messages) {
+      ids += '/';
+      for (const auto* item : message->blocks) ids += item->id;
+    }
+    CHECK(ids == expected);
+  }
 }
 void native_regressions() {
   const std::string basic = "{1:F01BANKBEBBAXXX2222123456}";
@@ -186,10 +204,12 @@ void native_regressions() {
 }
 }  // namespace
 int main() {
+  cursiv::test::countExpectations();
   every_example_parses();
   map_and_text_fields();
   two_messages_both_block4_forms();
   subfield_colon_is_one_line();
+  blocks_of_messages();
   native_regressions();
   return cursiv::test::report("swiftfin_grammar_test");
 }

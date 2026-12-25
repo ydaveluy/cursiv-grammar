@@ -395,8 +395,7 @@ struct Pf : cursiv::GrammarSpec {
                     append<&ast::FromSpec::hosts>(ref<Host>)) +
                lit<"}">) |
               (assign<&ast::FromSpec::kind>(kw<"route">) +
-               assign<&ast::FromSpec::routeName>(ref<STRING> |
-                                                 ref<QUOTED_STRING>))) +
+               assign<&ast::FromSpec::routeName>(ref<STRING>))) +
              option(kw<"port"> + assign<&ast::FromSpec::port>(ref<OpSpec>)) +
              fromspecOs> {};
 
@@ -409,8 +408,7 @@ struct Pf : cursiv::GrammarSpec {
                many(option(lit<",">) + append<&ast::ToSpec::hosts>(ref<Host>)) +
                lit<"}">) |
               (assign<&ast::ToSpec::kind>(kw<"route">) +
-               assign<&ast::ToSpec::routeName>(ref<STRING> |
-                                               ref<QUOTED_STRING>))) +
+               assign<&ast::ToSpec::routeName>(ref<STRING>))) +
              option(kw<"port"> + assign<&ast::ToSpec::port>(ref<OpSpec>))> {};
 
   struct Hosts : rule<flag<&ast::Hosts::all>(kw<"all">) |
@@ -561,8 +559,7 @@ struct Pf : cursiv::GrammarSpec {
   // --- anchor_rule / anchor_close / load_anchor ---
   struct AnchorRule
       : rule<kw<"anchor"> +
-             option(assign<&ast::AnchorRule::name>(ref<STRING> |
-                                                   ref<QUOTED_STRING>)) +
+             option(assign<&ast::AnchorRule::name>(ref<STRING>)) +
              option(assign<&ast::AnchorRule::direction>(kw<"in"> | kw<"out">)) +
              option(flag<&ast::AnchorRule::quick>(kw<"quick">)) +
              option(kw<"on"> + assign<&ast::AnchorRule::onIf>(ref<IfSpec>)) +

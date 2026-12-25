@@ -3,12 +3,12 @@
 // read back to catch a converter that silently yields the wrong number, and
 // GOSUB/GOTO resolve through the same document pipeline the linker uses.
 
-#include <cstdio>
 #include <memory>
 #include <span>
 #include <string>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -64,15 +64,14 @@ struct World {
 // diagnostic, or a root that is not a Program.
 void every_example_builds_clean(const World& world) {
   static constexpr const char* kFiles[] = {
-      "bottom.robotwars",  "bottomkiller.robotwars", "dragon.robotwars",
-      "george.robotwars",  "mover.robotwars",        "random.robotwars",
-      "scanner.robotwars", "target.robotwars",       "test.robotwars",
+      "bottom.robotwars", "bottomkiller.robotwars", "dragon.robotwars",
+      "george.robotwars", "hunter.robotwars",       "mover.robotwars",
+      "random.robotwars", "scanner.robotwars",      "target.robotwars",
+      "test.robotwars",
   };
   for (const char* name : kFiles) {
     const std::shared_ptr<cursiv::Document> document = world.build(name);
-    for (const cursiv::Diagnostic& d : document->diagnostics)
-      std::fprintf(stderr, "FAIL %s: %s\n", name,
-                   std::string(d.message).c_str());
+
     CHECK(document->diagnostics.empty());
     CHECK(!document->parseResult.cst().recovered());
     CHECK(document->parseResult.value != nullptr &&
@@ -90,11 +89,9 @@ void field_values_of_bottom(const World& world) {
   CHECK(document->diagnostics.empty());
 
   const auto* program = document->parseResult.valueAs<ast::Program>();
-  CHECK(program != nullptr);
-  if (program == nullptr) return;
+  REQUIRE(program != nullptr);
 
-  CHECK(program->items.size() == 22);
-  if (program->items.size() != 22) return;
+  REQUIRE(program->items.size() == 22);
 
   const auto* label = as<ast::Label>(program->items[2]);
   CHECK(label != nullptr && label->name == "BOTTOM");
@@ -164,8 +161,7 @@ void field_values_of_unary(const World& world) {
   CHECK(!document->parseResult.cst().recovered());
 
   const auto* program = document->parseResult.valueAs<ast::Program>();
-  CHECK(program != nullptr);
-  if (program == nullptr) return;
+  REQUIRE(program != nullptr);
 
   static constexpr ast::Operation kOps[] = {
       ast::Operation::multiply, ast::Operation::divide, ast::Operation::add,
@@ -184,14 +180,12 @@ void field_values_of_unary(const World& world) {
 }
 
 void native_manual_cases(const World& world) {
-  const auto result = world.language.language.parser->parse(
-      "START ;label comment\na to b ;This stores a in b\n* 5 + 3 to a\n",
-      cursiv::kNoCancel);
-  CHECK(result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty());
+  const auto result = cursiv::test::expectCleanParse(
+      *world.language.language.parser,
+      "START ;label comment\na to b ;This stores a in b\n* 5 + 3 to a\n");
+
   const auto* program = result.valueAs<ast::Program>();
-  CHECK(program && program->items.size() == 5);
-  if (!program || program->items.size() != 5) return;
+  REQUIRE(program && program->items.size() == 5);
   const auto* label = as<ast::Label>(program->items[0]);
   const auto* comment1 = as<ast::Comment>(program->items[1]);
   const auto* comment2 = as<ast::Comment>(program->items[3]);
@@ -235,10 +229,9 @@ void comments_before_controlled_instruction(const World& world) {
   for (const std::string source :
        {"IF A=1\n;first\n2 TO B\n", "IF A=1 ;first\n\n;second\n2 TO B\n",
         "IF A=1, ;first\n2 TO B ;after\n", "IF A=1.\n;first\n2 TO B\n"}) {
-    const auto parsed =
-        world.language.language.parser->parse(source, cursiv::kNoCancel);
-    CHECK(parsed.accepted && parsed.diagnostics.empty() &&
-          !parsed.cst().recovered() && parsed.cst().text() == source);
+    const auto parsed = cursiv::test::expectCleanParse(
+        *world.language.language.parser, source, source);
+    CHECK(parsed.cst().text() == source);
     const auto* program = parsed.valueAs<ast::Program>();
     CHECK(program && !program->items.empty());
     if (!program || program->items.empty()) continue;
@@ -268,10 +261,9 @@ void comments_before_controlled_instruction(const World& world) {
   }
   for (const std::string prefix : {"< 1", "> 1", "=", "#"}) {
     const std::string source = prefix + " ;guard\n;body\n2 TO A\n";
-    const auto parsed =
-        world.language.language.parser->parse(source, cursiv::kNoCancel);
-    CHECK(parsed.accepted && parsed.diagnostics.empty() &&
-          !parsed.cst().recovered() && parsed.cst().text() == source);
+    const auto parsed = cursiv::test::expectCleanParse(
+        *world.language.language.parser, source, source);
+    CHECK(parsed.cst().text() == source);
     const auto* program = parsed.valueAs<ast::Program>();
     const auto* guard = program && program->items.size() == 1
                             ? as<ast::AccumStatement>(program->items[0])
@@ -286,10 +278,9 @@ void comments_before_controlled_instruction(const World& world) {
   }
   {
     const std::string source = "IF A=1\n;outer\nIF B=2\n;inner\n3 TO C\n";
-    const auto parsed =
-        world.language.language.parser->parse(source, cursiv::kNoCancel);
-    CHECK(parsed.accepted && parsed.diagnostics.empty() &&
-          !parsed.cst().recovered());
+    const auto parsed = cursiv::test::expectCleanParse(
+        *world.language.language.parser, source, source);
+
     const auto* program = parsed.valueAs<ast::Program>();
     const auto* outer = program && program->items.size() == 1
                             ? as<ast::IfStatement>(program->items[0])
@@ -309,9 +300,7 @@ void comments_before_controlled_instruction(const World& world) {
   }
 }
 
-}  // namespace
-
-int main() {
+void the_sample_parses() {
   const World world;
 
   every_example_builds_clean(world);
@@ -320,6 +309,12 @@ int main() {
   native_manual_cases(world);
   native_constraints(world);
   comments_before_controlled_instruction(world);
+}
 
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_sample_parses();
   return cursiv::test::report("robotwars_grammar_test");
 }

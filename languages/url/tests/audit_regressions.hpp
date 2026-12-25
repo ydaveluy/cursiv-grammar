@@ -1,7 +1,8 @@
 #pragma once
-#include <cstdio>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "url/ast.hpp"
 #include "url/generated/Url/Module.hpp"
@@ -10,27 +11,19 @@ template <class T>
 T* as(cursiv::AstNode* p) {
   return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T*>(p) : nullptr;
 }
-inline bool run() {
+inline void run() {
   auto parser = url::generated::Url::createParser();
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "audit regression: %s\n", message);
-      ok = false;
-    }
-  };
+
   namespace ast = url::ast;
   for (auto text :
        {"mailto:john@example.org", "urn:isbn:0451450523",
         "https://[::1]/a_b;v=1?x=hello%20world#frag", "file:///etc/fstab"}) {
-    auto r = parser->parse(text, cursiv::kNoCancel);
-    check(r.accepted && !r.cst().recovered(), text);
+    cursiv::test::expectCleanParse(*parser, text, text);
   }
   auto r = parser->parse("file:///etc/fstab", cursiv::kNoCancel);
   auto* u = as<ast::Url>(r.value);
-  check(u && u->hasAuthority && !u->host && u->path && u->path->absolute &&
-            u->path->segments.size() == 2 && u->path->segments[0] == "etc",
-        "empty file authority does not consume a path component");
+  CHECK(u && u->hasAuthority && !u->host && u->path && u->path->absolute &&
+        u->path->segments.size() == 2 && u->path->segments[0] == "etc");
   struct Case {
     std::string_view source, scheme, path;
     const char* port;
@@ -76,15 +69,14 @@ inline bool run() {
       {"http://x/", "http", "/", nullptr, true, false, "", "", false},
   };
   for (const auto& c : cases) {
-    const auto result = parser->parse(c.source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*parser, c.source, c.source);
     const auto* value = result.valueAs<ast::Url>();
-    check(result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty() && value,
-          "native URI reference must parse clean");
+    CHECK(value);
     if (!value) continue;
     std::string path;
     if (value->path) {
-      check(value->path->parent == value, "path parent");
+      CHECK(value->path->parent == value);
       if (value->path->absolute) path += '/';
       for (std::size_t i = 0; i < value->path->segments.size(); ++i) {
         if (i) path += '/';
@@ -92,19 +84,16 @@ inline bool run() {
       }
       if (value->path->trailingSlash) path += '/';
     }
-    check(value->scheme == c.scheme && path == c.path &&
-              value->hasAuthority == c.authority,
-          "URI components preserve empty segments");
-    check(c.port ? value->port() && *value->port() == c.port : !value->port(),
-          "port spelling, including empty and large ports");
-    if (value->host) check(value->host->parent == value, "host parent");
-    check(bool(value->login) == c.login, "empty userinfo remains present");
-    if (value->login)
-      check(value->login->parent == value && value->login->user() == c.user &&
-                value->login->password().value_or("") == c.password &&
-                value->login->password().has_value() == c.hasPassword,
-            "userinfo values");
+    CHECK(value->scheme == c.scheme && path == c.path &&
+          value->hasAuthority == c.authority);
+    CHECK(c.port ? value->port() && *value->port() == c.port : !value->port());
+    if (value->host) CHECK(value->host->parent == value);
+    CHECK(bool(value->login) == c.login);
+    if (value->login) {
+      CHECK(value->login->parent == value && value->login->user() == c.user &&
+            value->login->password().value_or("") == c.password &&
+            value->login->password().has_value() == c.hasPassword);
+    }
   }
-  return ok;
 }
 }  // namespace audit_regressions

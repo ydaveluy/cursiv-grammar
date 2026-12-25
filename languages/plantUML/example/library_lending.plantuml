@@ -1,0 +1,261 @@
+@startuml library
+' Domain model of a public library's lending service.
+
+/' The catalogue describes works, the collection holds
+   the physical copies that can be lent. '/
+
+package catalogue {
+  abstract class Work {
+    # title : String
+    # language : Language
+    # published : Year
+    + {abstract} describe() : String
+  }
+
+  class Book {
+    - isbn : Isbn
+    - pages : int
+    + describe() : String
+  }
+
+  class Film {
+    - director : String
+    - running : Duration
+    + describe() : String
+  }
+
+  class Periodical {
+    - issn : String
+    - issue : int
+  }
+
+  class Author <<person>> {
+    - name : String
+    - born : Year
+    + works() : List<Work>
+  }
+
+  enum Language {
+    ENGLISH
+    FRENCH
+    GERMAN
+    SPANISH
+  }
+
+  Work <|-- Book
+  Work <|-- Film
+  Work <|-- Periodical
+  Author "1..*" -- "0..*" Work : wrote >
+  Work ..> Language
+}
+
+package collection {
+  class Copy {
+    - barcode : String
+    - condition : Condition
+    - shelf : Shelf
+    + isAvailable() : boolean
+    + markDamaged(reason : String) : void
+  }
+
+  class Shelf {
+    - floor : int
+    - code : String
+  }
+
+  enum Condition {
+    NEW
+    GOOD
+    WORN
+    DAMAGED
+  }
+
+  class Branch {
+    - name : String
+    - opens : Time
+    - closes : Time
+    + find(isbn : Isbn) : List<Copy>
+  }
+
+  Branch "1" *-- "many" Shelf
+  Shelf "1" o-- "0..*" Copy
+  Copy -> Condition
+}
+
+package lending {
+  interface Notifier <<service>> {
+    + remind(member : Member, loan : Loan) : void
+    + announce(member : Member, hold : Hold) : void
+  }
+
+  class MailNotifier
+  class TextNotifier
+
+  class Member {
+    - number : int
+    - joined : Date
+    - blocked : boolean
+    + borrow(copy : Copy) : Loan
+    + reserve(work : Work) : Hold
+    + balance() : Money
+  }
+
+  class Loan {
+    - start : Date
+    - due : Date
+    - returned : Date
+    - renewals : int
+    + renew() : boolean
+    + overdueDays(today : Date) : int
+  }
+
+  class Hold {
+    - placed : Date
+    - expires : Date
+  }
+
+  class Fine {
+    - amount : Money
+    - paid : boolean
+  }
+
+  class LendingPolicy {
+    + maxLoans(member : Member) : int
+    + period(work : Work) : Duration
+    + dailyFine : Money
+  }
+
+  Notifier <|.. MailNotifier
+  Notifier <|.. TextNotifier
+  Member "1" -- "0..*" Loan
+  Member "1" -- "0..*" Hold
+  Loan "1" --> "0..1" Fine : may cause
+  Loan ..> LendingPolicy : uses
+  Notifier <.. Loan
+}
+
+class Isbn <<value>> {
+  - digits : String
+  + valid() : boolean
+}
+
+class Money <<value>> {
+  - cents : long
+  - currency : String
+  + add(other : Money) : Money
+}
+
+Book *-- Isbn
+Copy "0..*" --> "1" Work : copy of
+Loan "0..*" -up-> "1" Copy
+Hold "0..*" -left-> "1" Work : waits for
+Fine --> Money
+LendingPolicy o.. Money
+
+namespace web.api {
+  /' The counter and the self-service kiosk
+     call the same services. '/
+
+  interface LendingService {
+    + borrow(member : int, barcode : String) : LoanView
+    + giveBack(barcode : String) : Receipt
+    + renew(loan : long) : LoanView
+  }
+
+  interface CatalogueService {
+    + search(query : Query) : Page<WorkView>
+    + details(id : long) : WorkView
+  }
+
+  class LoanController {
+    - service : LendingService
+    + post(request : LoanRequest) : Response
+    + delete(id : long) : Response
+  }
+
+  class SearchController {
+    - service : CatalogueService
+    + get(query : String, page : int) : Response
+  }
+
+  class LoanRequest <<dto>> {
+    + member : int
+    + barcode : String
+  }
+
+  class LoanView <<dto>> {
+    + title : String
+    + due : Date
+    + renewable : boolean
+  }
+
+  class Receipt <<dto>> {
+    + returned : Date
+    + fine : Money
+  }
+
+  class Query <<dto>> {
+    + text : String
+    + language : Language
+    + onlyAvailable : boolean
+  }
+
+  class LendingError {
+    + code : int
+    + message : String
+  }
+
+  exception LimitReached
+  exception CopyOnHold
+  LendingError <|-- LimitReached
+  LendingError <|-- CopyOnHold
+
+  LoanController --> LendingService : delegates
+  SearchController --> CatalogueService : delegates
+  LoanController ..> LoanRequest : reads
+  LendingService ..> LoanView : returns
+  LendingService ..> Receipt : returns
+  LendingService ..> LendingError : throws
+  CatalogueService ..> Query
+}
+
+package persistence {
+  interface Repository <<generic>> {
+    + byId(id : long) : Optional<T>
+    + save(value : T) : T
+    + remove(value : T) : void
+  }
+
+  class MemberRepository
+  class LoanRepository {
+    + openLoans(member : Member) : List<Loan>
+    + overdue(today : Date) : Stream<Loan>
+  }
+  class WorkRepository
+
+  Repository <|.. MemberRepository
+  Repository <|.. LoanRepository
+  Repository <|.. WorkRepository
+}
+
+MemberRepository "1" o-- "*" Member
+LoanRepository "1" o-- "*" Loan
+WorkRepository "1" o-- "*" Work
+
+note bottom of LendingPolicy : Read once at start-up from the branch settings.
+
+(Member, Branch) .. Registration
+class Registration {
+  - since : Date
+  - card : String
+}
+
+note top of Work
+  A work is what a reader asks for;
+  a copy is what leaves the building.
+end note
+
+note right of Loan : A loan is renewed at most twice.
+
+note on link : checked every night
+@enduml

@@ -196,19 +196,20 @@ struct Pcre : cursiv::GrammarSpec {
       : terminal<as<backref_number>(
             lit<"\\"> + ((cr<"1-7"> + !Digit) | (cr<"89"> + many(Digit))))> {};
 
-  static constexpr auto CountShape =
-      lit<"{"> + Space +
+  static constexpr auto CountTail =
+      Space +
       ((some(Digit) + Space + option(lit<","> + Space + many(Digit) + Space)) |
        (lit<","> + Space + some(Digit) + Space)) +
       lit<"}">;
+  // A brace that opens no count such as `{2,4}`.
+  static constexpr auto LiteralBrace = lit<"{", !CountTail>;
   struct LiteralAtom
       : rule<assign<&ast::Literal::text>(ref<EscapeLiteralTerm> |
-                                         ref<PlainCharTerm>) |
-             (!CountShape + assign<&ast::Literal::text>(lit<"{">))> {};
+                                         ref<PlainCharTerm> | LiteralBrace)> {};
   struct ExtendedLiteralAtom
       : rule<assign<&ast::Literal::text>(ref<EscapeLiteralTerm> |
-                                         ref<ExtendedPlainCharTerm>) |
-             (!CountShape + assign<&ast::Literal::text>(lit<"{">))> {};
+                                         ref<ExtendedPlainCharTerm> |
+                                         LiteralBrace)> {};
 
   static constexpr auto TypeEscape =
       cr<"CdDhHNRsSvVwWX"> |
@@ -227,14 +228,22 @@ struct Pcre : cursiv::GrammarSpec {
                               (cr<"1-7"> + repeat<0, 2>(cr<"0-7">)) |
                               cr<"^QECdDhHNRsSvVwWX">)> {};
   struct ClassPlainTerm : terminal<cr<R"(^\\\]\[-)">> {};
-  struct ClassDashTerm : terminal<lit<"-">> {};
+  // After a literal, a dash and another literal always make a range. The dash
+  // can still be an atom before a set such as `\d` or `[:alpha:]` and at the
+  // end of the class.
+  static constexpr auto AfterLoneDash =
+      lit<"]"> | lit<"[:"> | (lit<"\\"> + (cr<"CdDhHNpPQERsSvVwWX"> | eof)) |
+      eof;
+  struct RangeDashTerm : terminal<lit<"-"> + !AfterLoneDash> {};
+  struct LoneDashTerm : terminal<lit<"-"> + &AfterLoneDash> {};
+  static constexpr auto ClassDash = ref<RangeDashTerm> | ref<LoneDashTerm>;
   struct PosixNameTerm : terminal<some(cr<"a-zA-Z_">)> {};
   static constexpr auto PosixTail = some(cr<"a-zA-Z_">) + lit<":]">;
   struct PosixOpenTerm : terminal<lit<"[:"> + &PosixTail> {};
   struct PosixNegOpenTerm : terminal<lit<"[:^"> + &PosixTail> {};
   struct ClassLiteral : rule<assign<&ast::Literal::text>(
                             ref<ClassEscapeTerm> | ref<ClassPlainTerm> |
-                            ref<ClassDashTerm> | lit<"[">)> {};
+                            ClassDash | lit<"[">)> {};
   struct PosixCharacterClass
       : rule<create<ast::PosixCharacterClass> +
              (flag<&ast::PosixCharacterClass::negate>(ref<PosixNegOpenTerm>) |
@@ -242,8 +251,10 @@ struct Pcre : cursiv::GrammarSpec {
                                              name>(ref<PosixNameTerm>) +
              lit<":]">> {};
   static constexpr auto ClassRangeTail =
-      option(nest<ast::CharacterClassRange, &ast::CharacterClassRange::from>(
-          lit<"-"> + assign<&ast::CharacterClassRange::to>(ref<ClassLiteral>)));
+      nest<ast::CharacterClassRange, &ast::CharacterClassRange::from>(
+          ClassDash +
+          assign<&ast::CharacterClassRange::to>(ref<ClassLiteral>)) |
+      !ref<RangeDashTerm>;
   struct ClassAtom : rule<(ref<ClassLiteral> + ClassRangeTail) |
                           ref<ClassType> | ref<PosixCharacterClass>> {};
   struct BracketLiteral : rule<assign<&ast::Literal::text>(lit<"]">)> {};
@@ -274,10 +285,10 @@ struct Pcre : cursiv::GrammarSpec {
   struct ExtendedClassLiteral
       : rule<assign<&ast::Literal::text>(ref<ClassEscapeTerm> |
                                          ref<ExtendedClassPlainTerm> |
-                                         ref<ClassDashTerm> | lit<"[">)> {};
+                                         ClassDash | lit<"[">)> {};
   static constexpr auto ExtendedClassRangeTail =
       option(nest<ast::CharacterClassRange, &ast::CharacterClassRange::from>(
-          ExtendedPadding + lit<"-"> + ExtendedPadding +
+          ExtendedPadding + ClassDash + ExtendedPadding +
           assign<&ast::CharacterClassRange::to>(ref<ExtendedClassLiteral>)));
   struct ExtendedClassAtom
       : rule<(ref<ExtendedClassLiteral> + ExtendedClassRangeTail) |
@@ -496,7 +507,9 @@ struct Pcre : cursiv::GrammarSpec {
            as<ast::GroupKind::non_atomic_lookbehind>(
                lit<"naplb:"> | lit<"non_atomic_positive_lookbehind:">) |
            as<ast::GroupKind::atomic>(lit<"atomic:">))) |
+      assign<&ast::Group::kind>(as<ast::GroupKind::non_capturing>(lit<"(?:">)) |
       lit<"(">;
+  // A group that changes the options of its own body: `(?i:a)`.
   template <unsigned From, unsigned To>
   static constexpr auto ScopedGroupHead =
       lit<"(?", option_mode<From, To, lit<":">>> +

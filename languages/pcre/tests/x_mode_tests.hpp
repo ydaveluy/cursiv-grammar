@@ -1,10 +1,11 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "pcre/ast.hpp"
@@ -12,19 +13,20 @@
 
 namespace pcre_x_modes {
 template <class Language>
-bool run(const Language& language) {
+void run(const Language& language) {
   namespace ast = pcre::ast;
   const auto& parser = *language.language.parser;
-  bool ok = true;
+
   for (const auto& test : cases) {
-    const auto parsed = parser.parse(test.source, cursiv::kNoCancel);
+    const auto parsed =
+        cursiv::test::expectCleanParse(parser, test.source, test.source);
     const auto* root = parsed.template valueAs<ast::Pcre>();
     std::string literals;
     unsigned options = 0, groups = 0, classes = 0, quantified = 0;
     bool parents = true;
     std::unordered_set<const cursiv::AstNode*> seen;
     const auto walk = [&](auto&& self, const cursiv::AstNode* node,
-                          const cursiv::AstNode* parent) -> void {
+                          const cursiv::AstNode* parent) {
       if (!node || !seen.insert(node).second) {
         parents = false;
         return;
@@ -70,49 +72,24 @@ bool run(const Language& language) {
       }
     };
     if (root) walk(walk, root, nullptr);
-    const bool valid = parsed.accepted && !parsed.cst().recovered() &&
-                       parsed.diagnostics.empty() &&
-                       parsed.cst().text() == test.source && root &&
-                       root->pattern &&
-                       root->pattern->branches.size() == test.rootBranches &&
-                       literals == test.literals && options == test.options &&
-                       groups == test.groups && classes == test.classes &&
-                       quantified == test.quantified && parents &&
-                       seen.size() == parsed.nodes().size();
-    if (!valid) {
-      ok = false;
-      std::fprintf(
-          stderr,
-          "pcre modes [%.*s]: accepted=%d recovered=%d diagnostics=%zu "
-          "literals=[%s] options=%u groups=%u classes=%u quantified=%u "
-          "parents=%d nodes=%zu/%zu\n",
-          int(test.name.size()), test.name.data(), parsed.accepted,
-          parsed.cst().recovered(), parsed.diagnostics.size(), literals.c_str(),
-          options, groups, classes, quantified, parents, seen.size(),
-          parsed.nodes().size());
-      for (const auto& diagnostic : parsed.diagnostics)
-        std::fprintf(stderr,
-                     "pcre modes diagnostic: kind=%u element=%u bytes=%u..%u\n",
-                     unsigned(diagnostic.kind), unsigned(diagnostic.element),
-                     unsigned(diagnostic.begin), unsigned(diagnostic.end));
-    }
+    CHECK(parsed.cst().text() == test.source && root && root->pattern &&
+          root->pattern->branches.size() == test.rootBranches &&
+          literals == test.literals && options == test.options &&
+          groups == test.groups && classes == test.classes &&
+          quantified == test.quantified && parents &&
+          seen.size() == parsed.nodes().size());
   }
   for (const auto& test : invalid) {
     const auto result = parser.parse(test.source, cursiv::kNoCancel);
     const auto checked = cursiv::test::validationHelper(
         language.language, std::string(test.source));
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty() && checked.diagnostics.empty()) {
-      std::fprintf(stderr,
-                   "pcre modes [%.*s]: native-invalid input remained valid\n",
-                   int(test.name.size()), test.name.data());
-      ok = false;
-    }
+    CHECK((!result.accepted || result.cst().recovered() ||
+           !result.diagnostics.empty() || !checked.diagnostics.empty()));
   }
   // Scoped flag captures and standalone spelling must survive mode selection.
   {
-    const auto result =
-        parser.parse("(?x)(?xx-i:a b)(?-xx:c d)(?^xx:e f)", cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        parser, "(?x)(?xx-i:a b)(?-xx:c d)(?^xx:e f)");
     const auto* root = result.template valueAs<ast::Pcre>();
     const auto* seq =
         root && root->pattern && root->pattern->branches.size() == 1
@@ -127,15 +104,11 @@ bool run(const Language& language) {
     const auto* third = seq && seq->items.size() == 4
                             ? cursiv::ast_cast<ast::Group>(seq->items[3])
                             : nullptr;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !first ||
-        first->kind != ast::GroupKind::non_capturing || first->resetFlags ||
-        first->onFlags != "xx" || first->offFlags != "i" || !second ||
-        second->onFlags != "" || second->offFlags != "xx" || !third ||
-        !third->resetFlags || third->onFlags != "xx" || third->offFlags != "") {
-      std::fprintf(stderr, "pcre modes: scoped raw flags/reset/type lost\n");
-      ok = false;
-    }
+    CHECK(first && first->kind == ast::GroupKind::non_capturing &&
+          !first->resetFlags && first->onFlags == "xx" &&
+          first->offFlags == "i" && second && second->onFlags == "" &&
+          second->offFlags == "xx" && third && third->resetFlags &&
+          third->onFlags == "xx" && third->offFlags == "");
   }
   {
     const auto result =
@@ -155,15 +128,7 @@ bool run(const Language& language) {
         retained &=
             setting && setting->text == spellings[i] && setting->parent == seq;
       }
-    if (!retained) {
-      std::fprintf(stderr, "pcre modes: standalone option spelling lost\n");
-      ok = false;
-    }
+    CHECK(retained);
   }
-  if (ok)
-    std::puts(
-        "pcre modes:42 source/AST/ownership forms,6 invalid neighbours and raw "
-        "flag controls pass");
-  return ok;
 }
 }  // namespace pcre_x_modes

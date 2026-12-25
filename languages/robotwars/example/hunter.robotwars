@@ -1,0 +1,204 @@
+;    ROBOT  'HUNTER'
+;
+; PATROLS THE EDGES OF THE ARENA, SWEEPS THE RADAR AROUND,
+; FIRES ON ANYTHING IT SEES AND RUNS WHEN IT IS DAMAGED.
+;
+; REGISTERS
+;   A  CURRENT RADAR ANGLE
+;   B  RANGE OF THE LAST TARGET
+;   C  SIDE OF THE ARENA WE ARE ON
+;   D  DAMAGE AT THE LAST LOOK
+;   E  SWEEP STEP
+;   F  MISSES IN A ROW
+;   H  WANTED X POSITION
+;   V  WANTED Y POSITION
+
+START
+   0 TO A TO B TO F
+   1 TO C
+   7 TO E
+   DAMAGE TO D
+   30 TO H
+   30 TO V
+
+MAIN
+   GOSUB DRIVE
+   GOSUB SCAN
+   GOSUB HEALTH
+   IF F > 20 GOSUB NEXTSIDE
+   IF DAMAGE < 50 GOSUB CENTER
+   IF B > 0 GOSUB LEAD
+   GOSUB WALLS
+   GOTO MAIN
+
+; ------------------------------------------------------------
+; DRIVE TOWARDS THE WANTED POINT
+; ------------------------------------------------------------
+DRIVE
+   H - X * 2 TO SPEEDX
+   V - Y * 2 TO SPEEDY
+   IF SPEEDX > 100 100 TO SPEEDX
+   IF SPEEDX < -100 -100 TO SPEEDX
+   IF SPEEDY > 100 100 TO SPEEDY
+   IF SPEEDY < -100 -100 TO SPEEDY
+   ENDSUB
+
+; ------------------------------------------------------------
+; SWEEP THE RADAR AND FIRE
+; ------------------------------------------------------------
+SCAN
+   A + E TO A
+   IF A > 359 A - 360 TO A
+   IF A < 0 A + 360 TO A
+   A TO RADAR
+   IF RADAR < 0 GOSUB FIRE
+   IF RADAR > 0 F + 1 TO F
+   ENDSUB
+
+FIRE
+   0 - RADAR TO B
+   0 TO F
+   A TO AIM
+   IF B > 20, B TO SHOT
+   IF B < 21 21 TO SHOT
+AGAIN
+   ; LOOK ONCE MORE BEFORE MOVING ON
+   A TO RADAR
+   IF RADAR > 0 GOTO LOST
+   0 - RADAR TO B
+   B TO SHOT
+   GOTO AGAIN
+LOST
+   ; THE TARGET MOVED, TRY BOTH SIDES
+   A - 5 TO A TO RADAR
+   IF RADAR < 0 GOTO AGAIN
+   A + 10 TO A TO RADAR
+   IF RADAR < 0 GOTO AGAIN
+   A - 5 TO A
+   E * -1 TO E
+   ENDSUB
+
+; ------------------------------------------------------------
+; MOVE AWAY WHEN HIT
+; ------------------------------------------------------------
+HEALTH
+   IF DAMAGE = D ENDSUB
+   DAMAGE TO D
+   IF D < 30 GOTO PANIC
+   GOSUB NEXTSIDE
+   ENDSUB
+
+PANIC
+   RANDOM TO INDEX
+   256 TO RANDOM
+   RANDOM + 1 TO H
+   RANDOM + 1 TO V
+   GOSUB DRIVE
+   INDEX TO RANDOM
+   ENDSUB
+
+; ------------------------------------------------------------
+; GO ROUND THE ARENA, ONE CORNER AT A TIME
+; ------------------------------------------------------------
+NEXTSIDE
+   0 TO F
+   C + 1 TO C
+   IF C > 4 1 TO C
+   IF C = 1 GOSUB CORNERA
+   IF C = 2 GOSUB CORNERB
+   IF C = 3 GOSUB CORNERC
+   IF C = 4 GOSUB CORNERD
+   ENDSUB
+
+CORNERA
+   30 TO H
+   30 TO V
+   45 TO A
+   ENDSUB
+
+CORNERB
+   226 TO H
+   30 TO V
+   135 TO A
+   ENDSUB
+
+CORNERC
+   226 TO H
+   226 TO V
+   225 TO A
+   ENDSUB
+
+CORNERD
+   30 TO H
+   226 TO V
+   315 TO A
+   ENDSUB
+
+; ------------------------------------------------------------
+; KEEP A SHORT HISTORY IN THE DATA REGISTERS
+; ------------------------------------------------------------
+RECORD
+   INDEX + 1 TO INDEX
+   IF INDEX > 8 1 TO INDEX
+   B / 2 * 2 TO DATA
+   > 100 0 TO DATA
+   = 7 TO E
+   # -7 TO E
+   ENDSUB
+
+; ------------------------------------------------------------
+; AIM AHEAD OF A MOVING TARGET
+;   G  RANGE SEEN THE TIME BEFORE
+;   I  HOW FAST THE RANGE CHANGES
+;   J  CORRECTION OF THE ANGLE
+; ------------------------------------------------------------
+LEAD
+   A TO RADAR
+   IF RADAR > 0 GOTO NOLEAD
+   0 - RADAR - G TO I
+   0 - RADAR TO G
+   I / 4 TO J
+   IF J > 6 6 TO J
+   IF J < -6 -6 TO J
+   A + J TO AIM
+   G + I TO SHOT
+   ENDSUB
+NOLEAD
+   0 TO B TO G
+   ENDSUB
+
+; ------------------------------------------------------------
+; STAY AWAY FROM THE WALLS
+; ------------------------------------------------------------
+WALLS
+   IF X < 10 40 TO H
+   IF X > 246 216 TO H
+   IF Y < 10 40 TO V
+   IF Y > 246 216 TO V
+   IF X < 4 0 TO SPEEDX
+   IF Y < 4 0 TO SPEEDY
+   ENDSUB
+
+; ------------------------------------------------------------
+; LAST STAND IN THE MIDDLE, SPINNING AND FIRING
+; ------------------------------------------------------------
+CENTER
+   128 TO H
+   128 TO V
+   GOSUB DRIVE
+   X - 128 * 2 TO K
+   IF K > 20 ENDSUB
+   IF K < -20 ENDSUB
+   0 TO SPEEDX TO SPEEDY
+SPIN
+   A + 13 TO A
+   IF A > 359 A - 360 TO A
+   A TO AIM
+   A TO RADAR
+   IF RADAR < 0, 0 - RADAR TO SHOT
+   IF DAMAGE # D GOTO LEAVE
+   GOTO SPIN
+LEAVE
+   DAMAGE TO D
+   0 TO F
+   ENDSUB

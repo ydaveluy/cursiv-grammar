@@ -669,6 +669,9 @@ struct Python : cursiv::GrammarSpec {
                             option(lit<"="> + assign<&ast::Param::defaultValue>(
                                                   ref<Expression>))> {};
 
+  // The rest of a parameter list, up to its `)`, when it holds no `/`.
+  struct NO_SLASH : terminal<many(cr<"^/()'\"#">) + lit<")">> {};
+
   // Separators belong to nonempty sections. A bare * requires at least one
   // keyword-only parameter; a final comma is legal after any complete list.
   template <class Item>
@@ -693,7 +696,8 @@ struct Python : cursiv::GrammarSpec {
 
   template <class Item>
   static constexpr auto ParamsOf =
-      option(((some(append<&ast::Params::posonly>(ref<Item>), lit<",">) +
+      option(((some(append<&ast::Params::posonly>(ref<Item>) + !ref<NO_SLASH>,
+                    lit<",">) +
                lit<","> + lit<"/"> + option(lit<","> + RegularParams<Item>)) |
               RegularParams<Item>)+option(lit<",">));
 

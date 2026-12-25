@@ -1,10 +1,7 @@
-// The cayenne conformance suite: every document under tests/ must parse
-// without recovery and root an Expr.
+// The cayenne conformance suite: every document under tests/ and example/
+// must parse without recovery and root an Expr.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 
 #include "cayenne/CoreServices.hpp"
@@ -19,41 +16,24 @@ namespace {
 
 namespace fs = std::filesystem;
 
-bool check(const fs::path& file) {
-  std::ifstream stream(file);
-  if (!stream) {
-    std::fprintf(stderr, "cayenne: %s: not readable\n", file.string().c_str());
-    return false;
-  }
-  const std::string text((std::istreambuf_iterator<char>(stream)),
-                         std::istreambuf_iterator<char>());
+void check(const fs::path& file) {
+  const std::string text = cursiv::test::readFile(file.string());
+  CHECK(!text.empty());
 
   const auto language =
       cursiv::createLanguage<cayenne::CayenneCoreServices,
                              cayenne::CayenneSharedCoreServices,
                              cayenne::install_core_module>();
 
-  const cursiv::ParseResult result =
-      language.language.parser->parse(text, cursiv::kNoCancel);
-  if (result.cst().recovered()) {
-    std::fprintf(stderr, "cayenne: %s: does not parse clean\n",
-                 file.string().c_str());
-    return false;
-  }
+  const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+      *language.language.parser, text, file.filename().string());
 
   const cursiv::AstNode* const root = result.value;
-  if (root == nullptr ||
-      !root->type->derivesFrom(&cursiv::kAstTypeTag<cayenne::ast::Expr>)) {
-    std::fprintf(stderr, "cayenne: %s: did not build an Expr\n",
-                 file.string().c_str());
-    return false;
-  }
-  return true;
+  REQUIRE(root != nullptr);
+  CHECK(root->type->derivesFrom(&cursiv::kAstTypeTag<cayenne::ast::Expr>));
 }
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   {
     const auto language =
         cursiv::createLanguage<cayenne::CayenneCoreServices,
@@ -67,23 +47,24 @@ int main() {
           cursiv::test::readFile(file.path().string()),
           file.path().filename().string());
   }
-  bool ok = true;
+
   int count = 0;
-  for (const fs::directory_entry& entry :
-       fs::directory_iterator(CURSIV_TEST_DIR)) {
-    if (!entry.is_regular_file() || entry.path().extension() != ".cayenne")
-      continue;
-    ++count;
-    ok &= check(entry.path());
+  for (const char* dir : {CURSIV_TEST_DIR, CURSIV_EXAMPLE_DIR}) {
+    for (const fs::directory_entry& entry : fs::directory_iterator(dir)) {
+      if (!entry.is_regular_file() || entry.path().extension() != ".cayenne")
+        continue;
+      ++count;
+      check(entry.path());
+    }
   }
 
-  if (count == 0) {
-    std::fprintf(stderr, "cayenne: no examples found under %s\n",
-                 CURSIV_TEST_DIR);
-    return 1;
-  }
-  if (!ok) return 1;
+  CHECK(count != 0);
+}
 
-  std::printf("cayenne: %d examples parse clean\n", count);
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("cayenne_grammar_test");
 }

@@ -4,8 +4,7 @@
 cursiv_generate_language(ID pegen
     GRAMMAR    pegen/PegenGrammar.hpp
     NAMESPACE  pegen::Pegen
-    EXTENSIONS .gram
-    OUT        pegen/generated)
+    EXTENSIONS .gram)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

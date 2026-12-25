@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/Document.hpp"
 #include "pdn/CoreServices.hpp"
@@ -15,9 +16,8 @@ inline void pdn_regressions(const pdn::PdnCoreServices& services) {
   const std::string source =
       "[A \"a\\\"b\\\\c\"]\n1... e2:f3:h5(!?) (1. 32-28 (1. 31-26)) "
       "$001 { raw\ncomment } /W:Wk50:B1,2/ 0-2\n[A \"second\"]\n1. 1-10 1-1";
-  const auto result = services.parser->parse(source, cursiv::kNoCancel);
-  CHECK(result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty());
+  const auto result = cursiv::test::expectCleanParse(*services.parser, source);
+
   const auto* root = cursiv::ast_cast<ast::Document>(result.value);
   CHECK(root && root->games.size() == 2);
   if (root && root->games.size() == 2) {
@@ -72,9 +72,8 @@ inline void pdn_regressions(const pdn::PdnCoreServices& services) {
         cursiv::TextDocument::create("memory:pdn", "pdn", 0, text));
     document.language = &services;
     document.parseResult = services.parser->parse(text, cursiv::kNoCancel);
-    std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(document, diagnostics,
-                                                 cursiv::kNoCancel);
+    const auto diagnostics = services.documentValidator->validateDocument(
+        document, cursiv::kNoCancel);
     CHECK(document.parseResult.accepted &&
           !document.parseResult.cst().recovered() &&
           document.parseResult.diagnostics.empty());

@@ -1,7 +1,8 @@
 #pragma once
-#include <cstdio>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "snobol/ast.hpp"
 #include "snobol/generated/Snobol/Module.hpp"
@@ -10,30 +11,23 @@ template <class T>
 T* as(cursiv::AstNode* p) {
   return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T*>(p) : nullptr;
 }
-inline bool run() {
+inline void run() {
   auto parser = snobol::generated::Snobol::createParser();
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "audit regression: %s\n", message);
-      ok = false;
-    }
-  };
+
   namespace ast = snobol::ast;
-  auto r = parser->parse(" X = replace('abc','a','b','extra')\nEND\n",
-                         cursiv::kNoCancel);
-  check(r.accepted && !r.cst().recovered(),
-        "builtin arguments are a runtime concern");
+  auto r = cursiv::test::expectCleanParse(
+      *parser, " X = replace('abc','a','b','extra')\nEND\n");
+
   auto* d = as<ast::Program>(r.value);
   auto* st = d && !d->lines.empty() ? as<ast::Statement>(d->lines[0]) : nullptr;
   auto* c = st && !st->replacement.empty()
                 ? as<ast::FunctionCall>(st->replacement[0])
                 : nullptr;
-  check(c && c->fn == ast::Builtin::replace && c->args.size() == 4,
-        "all call arguments retained");
+  CHECK(c && c->fn == ast::Builtin::replace && c->args.size() == 4);
   for (const char* source : {" X = 2^3^4\nEND\n", " X = 2**3**4\nEND\n",
                              " X = 2!3!4\nEND\n", " X = 8/2*2\nEND\n"}) {
-    const auto power_result = parser->parse(source, cursiv::kNoCancel);
+    const auto power_result =
+        cursiv::test::expectCleanParse(*parser, source, source);
     const auto* root = power_result.valueAs<ast::Program>();
     const auto* statement =
         root && !root->lines.empty()
@@ -45,27 +39,66 @@ inline bool run() {
             : nullptr;
     const auto* right =
         outer ? cursiv::ast_cast<ast::BinaryExpr>(outer->right) : nullptr;
-    check(power_result.accepted && !power_result.cst().recovered() &&
-              power_result.diagnostics.empty() && outer && right,
-          "native exponent aliases associate right; multiplication binds above "
-          "division");
-    if (outer && right)
-      check((outer->op == ast::Operator::pow &&
+    CHECK(outer && right);
+    if (outer && right) {
+      CHECK((outer->op == ast::Operator::pow &&
              right->op == ast::Operator::pow) ||
-                (outer->op == ast::Operator::divide &&
-                 right->op == ast::Operator::multiply),
-            "native SNOBOL arithmetic tree");
+            (outer->op == ast::Operator::divide &&
+             right->op == ast::Operator::multiply));
+    }
   }
-  const auto branches = parser->parse(
+  // Subscripts are glued to their element, between `[]` or `<>`.
+  for (const char* source :
+       {" A[1,I + 1] = B[I ',' J]\nEND\n", " A<1,I + 1> = B<I ',' J>\nEND\n"}) {
+    const auto parsed = cursiv::test::expectCleanParse(*parser, source, source);
+    const auto* root = parsed.valueAs<ast::Program>();
+    const auto* statement =
+        root && !root->lines.empty()
+            ? cursiv::ast_cast<ast::Statement>(root->lines[0])
+            : nullptr;
+    REQUIRE(statement && statement->subject &&
+            statement->subject->subscript.size() == 2 &&
+            statement->replacement.size() == 1);
+    const auto& subscript = statement->subject->subscript;
+    REQUIRE(subscript[0]->value.size() == 1 && subscript[1]->value.size() == 1);
+    const auto* first =
+        cursiv::ast_cast<ast::IntegerLiteral>(subscript[0]->value[0]);
+    CHECK(first && first->value == 1);
+    CHECK(cursiv::ast_cast<ast::BinaryExpr>(subscript[1]->value[0]));
+    const auto* element =
+        cursiv::ast_cast<ast::Subject>(statement->replacement[0]);
+    CHECK(element && element->name == "B" && element->subscript.size() == 1 &&
+          element->subscript[0]->value.size() == 3);
+  }
+  {
+    const std::string source =
+        " X = A[1][2] SORT(A)[1,] (B)[2]\n X = A [1]\nEND\n";
+    const auto parsed = cursiv::test::expectCleanParse(*parser, source, source);
+    const auto* root = parsed.valueAs<ast::Program>();
+    REQUIRE(root && root->lines.size() == 3);
+    const auto* chained = cursiv::ast_cast<ast::Statement>(root->lines[0]);
+    const auto* apart = cursiv::ast_cast<ast::Statement>(root->lines[1]);
+    REQUIRE(chained && chained->replacement.size() == 3 && apart &&
+            apart->replacement.size() == 2);
+    const auto* item = cursiv::ast_cast<ast::Subject>(chained->replacement[0]);
+    REQUIRE(item && item->element && item->subscript.size() == 1);
+    const auto* array = cursiv::ast_cast<ast::Subject>(item->element);
+    CHECK(array && array->name == "A" && array->subscript.size() == 1);
+    const auto* call = cursiv::ast_cast<ast::Subject>(chained->replacement[1]);
+    CHECK(call && cursiv::ast_cast<ast::FunctionCall>(call->element) &&
+          call->subscript.size() == 2 && call->subscript[1]->value.empty());
+    const auto* name = cursiv::ast_cast<ast::Subject>(apart->replacement[0]);
+    CHECK(name && name->subscript.empty());
+  }
+  CHECK(!parser->parse(" X = A <1>\nEND\n", cursiv::kNoCancel)
+             .diagnostics.empty());
+  const auto branches = cursiv::test::expectCleanParse(
+      *parser,
       " X_1.A = REPLACE('abc','a','b') :S(YES)F(NO)\n"
-      " &TRIM =\n :f(NO)s(YES)\nend\n",
-      cursiv::kNoCancel);
-  check(branches.accepted && !branches.cst().recovered() &&
-            branches.diagnostics.empty(),
-        "native names, builtin case folding, null replacement and both "
-        "conditional gotos");
+      " &TRIM =\n :f(NO)s(YES)\nend\n");
+
   const auto* root = branches.valueAs<ast::Program>();
-  check(root && root->lines.size() == 4, "four native statement lines");
+  CHECK(root && root->lines.size() == 4);
   if (root && root->lines.size() == 4) {
     const auto* first = cursiv::ast_cast<ast::Statement>(root->lines[0]);
     const auto* second = cursiv::ast_cast<ast::Statement>(root->lines[1]);
@@ -74,22 +107,16 @@ inline bool run() {
         first && first->replacement.size() == 1
             ? cursiv::ast_cast<ast::FunctionCall>(first->replacement[0])
             : nullptr;
-    check(first && first->subject && first->subject->name == "X_1.A" &&
-              first->hasReplacement && call &&
-              call->fn == ast::Builtin::replace,
-          "names and case-insensitive builtin map to the existing enum");
+    CHECK(first && first->subject && first->subject->name == "X_1.A" &&
+          first->hasReplacement && call && call->fn == ast::Builtin::replace);
     const auto* transfer = first ? first->transfer : nullptr;
-    check(transfer && transfer->mode == "S" && transfer->label == "YES" &&
-              transfer->next && transfer->next->mode == "F" &&
-              transfer->next->label == "NO",
-          "both branch targets retained in source order");
-    check(second && second->subject && second->subject->keyword &&
-              second->hasReplacement && second->replacement.empty(),
-          "keyword access and explicit null replacement stay distinct");
-    check(jump && jump->transfer && jump->transfer->mode == "f" &&
-              jump->transfer->next && jump->transfer->next->mode == "s",
-          "reverse conditional branch order and spelling");
+    CHECK(transfer && transfer->mode == "S" && transfer->label == "YES" &&
+          transfer->next && transfer->next->mode == "F" &&
+          transfer->next->label == "NO");
+    CHECK(second && second->subject && second->subject->keyword &&
+          second->hasReplacement && second->replacement.empty());
+    CHECK(jump && jump->transfer && jump->transfer->mode == "f" &&
+          jump->transfer->next && jump->transfer->next->mode == "s");
   }
-  return ok;
 }
 }  // namespace audit_regressions

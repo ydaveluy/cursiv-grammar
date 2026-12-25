@@ -59,7 +59,7 @@ struct Yini : cursiv::GrammarSpec {
 
   static constexpr auto gap = many(ref<NL> | ref<INLINE_COMMENT>);
   static constexpr auto line_end =
-      option(ref<INLINE_COMMENT>) + (some(ref<NL>) | eof);
+      option(ref<INLINE_COMMENT>) + (ref<NL> | eof);
   struct String : rule<assign<&ast::String::literal>(ref<STRING>)> {};
   struct Number : rule<assign<&ast::Number::literal>(ref<NUMBER>)> {};
   static constexpr auto scalar = ref<String> | ref<Number> | ref<BOOLEAN> |
@@ -102,7 +102,7 @@ struct Yini : cursiv::GrammarSpec {
                               ref<STRING> | ref<KEY> | ref<NUMBER>)) +
                           line_end> {};
   struct Comment : rule<assign<&ast::Comment::literal>(ref<LINE_COMMENT>) +
-                        option(ref<NL>)> {};
+                        (ref<NL> | eof)> {};
   struct Shebang
       : rule<assign<&ast::Shebang::literal>(ref<SHEBANG>) + line_end> {};
   struct End : rule<assign<&ast::End::literal>(ref<END>) + line_end> {};

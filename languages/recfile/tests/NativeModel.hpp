@@ -44,10 +44,11 @@ inline J model_sets(const J::Array& input) {
       continue;
     }
     bool desc = false;
-    for (const auto& f : i.object().at("entries").array())
+    for (const auto& f : i.object().at("entries").array()) {
       if (f.object().at("kind").string() == "field" &&
           f.object().at("name").string() == "%rec")
         desc = true;
+    }
     if (desc) {
       if (descriptor.isNull() && records == 0) {
         descriptor = i.object().at("entries");

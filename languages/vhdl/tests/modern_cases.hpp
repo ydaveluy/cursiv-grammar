@@ -1,28 +1,19 @@
 #pragma once
-#include <cstdio>
-#include <iterator>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/Document.hpp"
 #include "vhdl/ast.hpp"
 namespace vhdl_audit {
 template <class Language>
-bool modern_cases(const Language& language) {
+void modern_cases(const Language& language) {
   namespace ast = vhdl::ast;
   const auto& parser = *language.language.parser;
-  bool ok = true;
-  unsigned checks = 0;
-  auto check = [&](bool condition, const char* message) {
-    ++checks;
-    if (!condition) {
-      std::fprintf(stderr, "vhdl audit: %s\n", message);
-      ok = false;
-    }
-  };
+
   struct Case {
     std::string_view name, source;
   };
@@ -223,24 +214,18 @@ bool modern_cases(const Language& language) {
         "file:///native.vhd", "vhdl", 0, std::string(entry.source)));
     d.language = &language.language;
     d.parseResult = parser.parse(d.textDocument().getText(), cursiv::kNoCancel);
-    const bool clean = d.parseResult.accepted && !d.parseRecovered() &&
-                       d.parseResult.diagnostics.empty();
-    if (!clean)
-      std::fprintf(stderr, "vhdl native form: %.*s\n", int(entry.name.size()),
-                   entry.name.data());
-    check(clean, "native-positive form parses without repair");
+    CHECK(d.parseResult.accepted && !d.parseRecovered() &&
+          d.parseResult.diagnostics.empty());
     if (d.parseResult.value) d.parseResult.value->parent = &d;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(d, diagnostics,
-                                                          cursiv::kNoCancel);
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            d, cursiv::kNoCancel);
     unsigned count = 0;
     for (const auto& x : diagnostics)
       if (x.code && x.code->isString() && x.code->string().starts_with("vhdl."))
         ++count;
-    if (count)
-      std::fprintf(stderr, "vhdl native validation: %.*s\n",
-                   int(entry.name.size()), entry.name.data());
-    check(count == 0, "native syntax has no added validator errors");
+
+    CHECK(count == 0);
   }
   auto unit = [&](const cursiv::ParseResult& r,
                   std::size_t index = 0) -> const ast::Item* {
@@ -272,12 +257,10 @@ bool modern_cases(const Language& language) {
                      cursiv::kNoCancel);
     auto b = cursiv::ast_cast<ast::BinaryExpr>(value(r));
     auto left = b ? cursiv::ast_cast<ast::BinaryExpr>(b->left) : nullptr;
-    check(b && b->op == "**" && literal(b->right, "2") && left &&
-              literal(left->left, "2") && literal(left->right, "3"),
-          "exponentiation matches native left grouping and value64");
-    check(left && left->parent == b && left->left->parent == left &&
-              b->right->parent == b,
-          "power operand parents");
+    CHECK(b && b->op == "**" && literal(b->right, "2") && left &&
+          literal(left->left, "2") && literal(left->right, "3"));
+    CHECK(left && left->parent == b && left->left->parent == left &&
+          b->right->parent == b);
   }
   {
     auto r =
@@ -286,12 +269,10 @@ bool modern_cases(const Language& language) {
     auto add = cursiv::ast_cast<ast::BinaryExpr>(value(r));
     auto neg = add ? cursiv::ast_cast<ast::UnaryExpr>(add->left) : nullptr;
     auto mul = neg ? cursiv::ast_cast<ast::BinaryExpr>(neg->operand) : nullptr;
-    check(add && add->op == "+" && neg && neg->op == "-" && mul &&
-              mul->op == "*" && literal(mul->left, "2") &&
-              literal(mul->right, "3"),
-          "sign wraps a complete term before addition");
-    check(neg && neg->parent == add && mul && mul->parent == neg,
-          "signed term parents");
+    CHECK(add && add->op == "+" && neg && neg->op == "-" && mul &&
+          mul->op == "*" && literal(mul->left, "2") &&
+          literal(mul->right, "3"));
+    CHECK(neg && neg->parent == add && mul && mul->parent == neg);
   }
   {
     auto r = parser.parse(
@@ -300,12 +281,10 @@ bool modern_cases(const Language& language) {
     auto l = cursiv::ast_cast<ast::Literal>(value(r));
     auto u = l ? cursiv::ast_cast<ast::SelectedName>(l->unit) : nullptr;
     auto pfx = u ? cursiv::ast_cast<ast::SelectedName>(u->prefix) : nullptr;
-    check(l && l->text == "5" && u && u->suffix == "ns" && pfx &&
-              pfx->suffix == "pkg" && named(pfx->prefix, "work"),
-          "physical literal keeps complete selected unit");
-    check(u && u->parent == l && pfx && pfx->parent == u &&
-              pfx->prefix->parent == pfx,
-          "physical unit parents");
+    CHECK(l && l->text == "5" && u && u->suffix == "ns" && pfx &&
+          pfx->suffix == "pkg" && named(pfx->prefix, "work"));
+    CHECK(u && u->parent == l && pfx && pfx->parent == u &&
+          pfx->prefix->parent == pfx);
   }
   for (std::string_view text :
        {"B\"\"", "8SX\"F\"", "16D\"255\"", "B\"10XZ-\""}) {
@@ -314,23 +293,20 @@ bool modern_cases(const Language& language) {
         "; end package p;";
     auto r = parser.parse(source, cursiv::kNoCancel);
     auto l = cursiv::ast_cast<ast::Literal>(value(r));
-    check(l && l->text == text && !l->unit,
-          "bit string retains length base sign and graphic spelling");
+    CHECK(l && l->text == text && !l->unit);
   }
   {
     auto r =
         parser.parse("package p is constant x:integer:='a'; end package p;",
                      cursiv::kNoCancel);
     auto l = cursiv::ast_cast<ast::Literal>(value(r));
-    check(l && l->text == "'a'" && !l->unit,
-          "character is a literal rather than an identifier");
+    CHECK(l && l->text == "'a'" && !l->unit);
   }
   {
     auto r = parser.parse(
         "package p is constant x:integer:=\"one \"\"two\"\"\"; end package p;",
         cursiv::kNoCancel);
-    check(literal(value(r), "\"one \"\"two\"\"\""),
-          "string retains doubled quote spelling");
+    CHECK(literal(value(r), "\"one \"\"two\"\"\""));
   }
   {
     auto r = parser.parse(
@@ -342,12 +318,10 @@ bool modern_cases(const Language& language) {
                  ? cursiv::ast_cast<ast::AliasDecl>(p->decls[0])
                  : nullptr;
     auto s = a ? a->signature : nullptr;
-    check(a && named(a->target, "foo") && s && s->params.size() == 3 &&
-              named(s->params[2], "integer") && named(s->returnType, "integer"),
-          "alias signature retains every parameter");
-    check(a && a->parent == p && s && s->parent == a &&
-              s->params[0]->parent == s && s->returnType->parent == s,
-          "signature parents");
+    CHECK(a && named(a->target, "foo") && s && s->params.size() == 3 &&
+          named(s->params[2], "integer") && named(s->returnType, "integer"));
+    CHECK(a && a->parent == p && s && s->parent == a &&
+          s->params[0]->parent == s && s->returnType->parent == s);
   }
   {
     auto r = parser.parse(
@@ -357,13 +331,11 @@ bool modern_cases(const Language& language) {
     auto a = cursiv::ast_cast<ast::AttributeName>(value(r));
     auto s = a ? a->signature : nullptr;
     auto arg = a ? cursiv::ast_cast<ast::Literal>(a->arg) : nullptr;
-    check(a && a->designator == "delayed" && named(a->prefix, "f") && s &&
-              s->params.size() == 3 && arg && arg->text == "1" &&
-              named(arg->unit, "ns"),
-          "attribute signature and argument retained");
-    check(a && a->prefix->parent == a && s && s->parent == a && arg &&
-              arg->parent == a && arg->unit->parent == arg,
-          "attribute signature parents");
+    CHECK(a && a->designator == "delayed" && named(a->prefix, "f") && s &&
+          s->params.size() == 3 && arg && arg->text == "1" &&
+          named(arg->unit, "ns"));
+    CHECK(a && a->prefix->parent == a && s && s->parent == a && arg &&
+          arg->parent == a && arg->unit->parent == arg);
   }
   {
     auto r = parser.parse(
@@ -375,11 +347,9 @@ bool modern_cases(const Language& language) {
                  ? cursiv::ast_cast<ast::AttributeSpec>(p->decls[0])
                  : nullptr;
     auto e = a && a->entities.size() == 1 ? a->entities[0] : nullptr;
-    check(a && a->designator == "mine" && e && e->name == "f" && e->signature &&
-              e->signature->params.size() == 3,
-          "attribute entity designator retains its signature");
-    check(e && e->parent == a && e->signature && e->signature->parent == e,
-          "entity designator parents");
+    CHECK(a && a->designator == "mine" && e && e->name == "f" && e->signature &&
+          e->signature->params.size() == 3);
+    CHECK(e && e->parent == a && e->signature && e->signature->parent == e);
   }
   {
     auto r = parser.parse(
@@ -389,13 +359,11 @@ bool modern_cases(const Language& language) {
     auto x = cursiv::ast_cast<ast::ExternalName>(value(r));
     auto s = x ? cursiv::ast_cast<ast::SelectedName>(x->path) : nullptr;
     auto c = s ? cursiv::ast_cast<ast::CallName>(s->prefix) : nullptr;
-    check(x && x->kind == "signal" && x->root == "." && s && s->suffix == "s" &&
-              c && c->args.size() == 1 && literal(c->args[0]->actual, "2") &&
-              x->subtype && named(x->subtype->typeMark, "bit"),
-          "external name retains root indexed path and subtype");
-    check(x && s && s->parent == x && c && c->parent == s &&
-              c->args[0]->parent == c && x->subtype && x->subtype->parent == x,
-          "external name parents");
+    CHECK(x && x->kind == "signal" && x->root == "." && s && s->suffix == "s" &&
+          c && c->args.size() == 1 && literal(c->args[0]->actual, "2") &&
+          x->subtype && named(x->subtype->typeMark, "bit"));
+    CHECK(x && s && s->parent == x && c && c->parent == s &&
+          c->args[0]->parent == c && x->subtype && x->subtype->parent == x);
   }
   {
     auto r = parser.parse(
@@ -403,8 +371,7 @@ bool modern_cases(const Language& language) {
         "package p;",
         cursiv::kNoCancel);
     auto x = cursiv::ast_cast<ast::ExternalName>(value(r));
-    check(x && x->kind == "variable" && x->root == "^.^.",
-          "external relative root retained");
+    CHECK(x && x->kind == "variable" && x->root == "^.^.");
   }
   {
     auto r = parser.parse(
@@ -412,8 +379,7 @@ bool modern_cases(const Language& language) {
         "end package p;",
         cursiv::kNoCancel);
     auto x = cursiv::ast_cast<ast::ExternalName>(value(r));
-    check(x && x->kind == "constant" && x->root == "@work.",
-          "external package root retained");
+    CHECK(x && x->kind == "constant" && x->root == "@work.");
   }
   {
     auto r = parser.parse(
@@ -425,20 +391,17 @@ bool modern_cases(const Language& language) {
     auto g = a && a->statements.size() == 1
                  ? cursiv::ast_cast<ast::GenerateStmt>(a->statements[0])
                  : nullptr;
-    check(
-        g && g->label == "g" && g->endLabel == "g" && g->branches.size() == 3 &&
-            g->branches[0]->label == "first" &&
-            named(g->branches[0]->condition, "x") && g->branches[0]->body &&
-            g->branches[0]->body->endName == "first" &&
-            g->branches[1]->label == "second" &&
-            g->branches[2]->label == "third" && !g->branches[2]->condition &&
-            g->branches[2]->body->endName == "third",
-        "generate alternatives retain labels conditions body endings and else");
-    check(g && g->parent == a && g->branches.size() == 3 &&
-              g->branches[0]->parent == g &&
-              g->branches[0]->body->parent == g->branches[0] &&
-              g->branches[0]->condition->parent == g->branches[0],
-          "generate branch parents");
+    CHECK(g && g->label == "g" && g->endLabel == "g" &&
+          g->branches.size() == 3 && g->branches[0]->label == "first" &&
+          named(g->branches[0]->condition, "x") && g->branches[0]->body &&
+          g->branches[0]->body->endName == "first" &&
+          g->branches[1]->label == "second" &&
+          g->branches[2]->label == "third" && !g->branches[2]->condition &&
+          g->branches[2]->body->endName == "third");
+    CHECK(g && g->parent == a && g->branches.size() == 3 &&
+          g->branches[0]->parent == g &&
+          g->branches[0]->body->parent == g->branches[0] &&
+          g->branches[0]->condition->parent == g->branches[0]);
   }
   {
     auto r = parser.parse(
@@ -456,14 +419,11 @@ bool modern_cases(const Language& language) {
     auto last = g && g->caseAlts.size() == 2
                     ? cursiv::ast_cast<ast::CaseGenAlt>(g->caseAlts[1])
                     : nullptr;
-    check(first && first->label == "first" && first->choices.size() == 1 &&
-              literal(first->choices[0], "0") && last &&
-              last->label == "rest" && last->choices.size() == 1 &&
-              named(last->choices[0], "others"),
-          "case generate alternatives retain labels and choices");
-    check(first && first->parent == g && first->body &&
-              first->body->parent == first,
-          "case generate parents");
+    CHECK(first && first->label == "first" && first->choices.size() == 1 &&
+          literal(first->choices[0], "0") && last && last->label == "rest" &&
+          last->choices.size() == 1 && named(last->choices[0], "others"));
+    CHECK(first && first->parent == g && first->body &&
+          first->body->parent == first);
   }
   {
     auto r = parser.parse(
@@ -475,11 +435,9 @@ bool modern_cases(const Language& language) {
                  ? cursiv::ast_cast<ast::ComponentInst>(a->statements[0])
                  : nullptr;
     auto name = c ? cursiv::ast_cast<ast::SelectedName>(c->name) : nullptr;
-    check(c && c->kind == "entity" && c->archId == "rtl" && name &&
-              named(name->prefix, "work") && name->suffix == "foo",
-          "architecture selection is distinct from a function call");
-    check(c && c->parent == a && name && name->parent == c,
-          "entity instantiation parents");
+    CHECK(c && c->kind == "entity" && c->archId == "rtl" && name &&
+          named(name->prefix, "work") && name->suffix == "foo");
+    CHECK(c && c->parent == a && name && name->parent == c);
   }
   auto validate = [&](std::string source, std::string_view code,
                       unsigned expected) {
@@ -487,21 +445,20 @@ bool modern_cases(const Language& language) {
                                                     0, std::move(source)));
     d.language = &language.language;
     d.parseResult = parser.parse(d.textDocument().getText(), cursiv::kNoCancel);
-    check(d.parseResult.accepted && !d.parseRecovered(),
-          "semantic fixture parses without repair");
+    CHECK(d.parseResult.accepted && !d.parseRecovered());
     if (d.parseResult.value) d.parseResult.value->parent = &d;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(d, diagnostics,
-                                                          cursiv::kNoCancel);
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            d, cursiv::kNoCancel);
     unsigned count = 0;
-    for (const auto& x : diagnostics)
+    for (const auto& x : diagnostics) {
       if (x.code && x.code->isString() && x.code->string() == code) {
         ++count;
         if (code == "vhdl.closing-name")
-          check(x.range.begin == d.textDocument().getText().find("second"),
-                "closing name diagnostic selects inherited field");
+          CHECK(x.range.begin == d.textDocument().getText().find("second"));
       }
-    check(count == expected, "runtime diagnostic code and count");
+    }
+    CHECK(count == expected);
   };
   validate("entity first is end entity second;", "vhdl.closing-name", 1);
   validate("entity Demo is end entity dEMo;", "vhdl.closing-name", 0);
@@ -534,8 +491,5 @@ bool modern_cases(const Language& language) {
   validate("", "vhdl.design-file", 1);
   validate("entity e is end; architecture a of e is begin s<=force 1; end;",
            "vhdl.concurrent-force", 1);
-  std::printf("vhdl audit: %zu native syntax forms, %u checks\n",
-              std::size(valid), checks);
-  return ok;
 }
 }  // namespace vhdl_audit

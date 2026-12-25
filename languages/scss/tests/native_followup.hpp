@@ -1,8 +1,9 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/DocumentFactory.hpp"
@@ -15,19 +16,13 @@ const T* as(const cursiv::AstNode* node) {
              ? static_cast<const T*>(node)
              : nullptr;
 }
-inline bool run(const auto& services) {
-  bool ok = true;
-  const auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "scss native: %s\n", message);
-      ok = false;
-    }
-  };
+inline void run(const auto& services) {
   {
-    const auto parsed = services.language.parser->parse(
+    const auto parsed = cursiv::test::expectCleanParse(
+        *services.language.parser,
         "$flags: 1, 2, 3 !default !global !default; "
-        "@media (width: 1px) or (height: 2px) or (color: red) { .x { a: b; } }",
-        cursiv::kNoCancel);
+        "@media (width: 1px) or (height: 2px) or (color: red) { .x { a: b; } "
+        "}");
     const ast::VariableDeclaration* variable = nullptr;
     const ast::ListValue* list = nullptr;
     const ast::MediaQuery* media = nullptr;
@@ -37,40 +32,32 @@ inline bool run(const auto& services) {
       if (const auto* n = cursiv::ast_cast<ast::ListValue>(node)) list = n;
       if (const auto* n = cursiv::ast_cast<ast::MediaQuery>(node)) media = n;
     }
-    check(parsed.accepted && !parsed.cst().recovered() &&
-              parsed.diagnostics.empty() && variable && variable->isDefault() &&
-              variable->isGlobal() && variable->modifiers.size() == 3 &&
-              variable->modifiers[2] == ast::VariableModifier::isDefault &&
-              list && list->items.size() == 3 && list->separators.size() == 2 &&
-              list->commaSeparated() && media && media->joinedByOr &&
-              media->expressions.size() == 3,
-          "repeated modifiers, commas and media conditions retain every "
-          "occurrence");
+    CHECK(variable && variable->isDefault() && variable->isGlobal() &&
+          variable->modifiers.size() == 3 &&
+          variable->modifiers[2] == ast::VariableModifier::isDefault && list &&
+          list->items.size() == 3 && list->separators.size() == 2 &&
+          list->commaSeparated() && media && media->joinedByOr &&
+          media->expressions.size() == 3);
   }
   const std::string source =
       "$x: 1 !global !default; $y: 2 !default !global; "
       ".a { first: url(https://exemple.fr/café.svg); empty: url(); "
       "missing: null; remainder: 10 % 3; equality: null == null; }";
   const auto result =
-      services.language.parser->parse(source, cursiv::kNoCancel);
-  check(result.accepted && !result.cst().recovered() &&
-            result.diagnostics.empty(),
-        "native URL/null/modulo/variable-flag forms parse clean");
+      cursiv::test::expectCleanParse(*services.language.parser, source);
+
   const auto* sheet = result.template valueAs<ast::Stylesheet>();
-  check(sheet && sheet->statements.size() == 3,
-        "two variables and one ruleset retained");
+  CHECK(sheet && sheet->statements.size() == 3);
   const auto* rule = sheet && sheet->statements.size() == 3
                          ? as<ast::Ruleset>(sheet->statements[2])
                          : nullptr;
   if (sheet && sheet->statements.size() == 3) {
     for (std::size_t i = 0; i < 2; ++i) {
       const auto* variable = as<ast::VariableDeclaration>(sheet->statements[i]);
-      check(variable && variable->isDefault() && variable->isGlobal(),
-            "default/global flags are independent and order-insensitive");
+      CHECK(variable && variable->isDefault() && variable->isGlobal());
     }
   }
-  check(rule && rule->body && rule->body->statements.size() == 5,
-        "all five declaration values retained");
+  CHECK(rule && rule->body && rule->body->statements.size() == 5);
   if (rule && rule->body && rule->body->statements.size() == 5) {
     const auto value = [&](std::size_t i) -> const ast::ComponentValue* {
       const auto* property =
@@ -82,28 +69,23 @@ inline bool run(const auto& services) {
     const auto* empty = as<ast::UrlRef>(value(1));
     const auto* modulo = as<ast::BinaryExpr>(value(3));
     const auto* equality = as<ast::BinaryExpr>(value(4));
-    check(url && url->value == "https://exemple.fr/café.svg" && empty &&
-              empty->value.empty(),
-          "Unicode and empty URL payloads preserved");
-    check(as<ast::NullLit>(value(2)) && modulo &&
-              modulo->op == ast::Op::modulo && equality &&
-              equality->op == ast::Op::eq && as<ast::NullLit>(equality->left) &&
-              as<ast::NullLit>(equality->right),
-          "null node identity and modulo/equality operators retained");
+    CHECK(url && url->value == "https://exemple.fr/café.svg" && empty &&
+          empty->value.empty());
+    CHECK(as<ast::NullLit>(value(2)) && modulo &&
+          modulo->op == ast::Op::modulo && equality &&
+          equality->op == ast::Op::eq && as<ast::NullLit>(equality->left) &&
+          as<ast::NullLit>(equality->right));
   }
   {
-    const auto value = services.language.parser->parse(
+    const auto value = cursiv::test::expectCleanParse(
+        *services.language.parser,
         ".a{raw:url(/*comment*/); quoted:url(/*lead*/\"a\"/*tail*/); "
-        "spaced:url (foo); bare:calc url rgba format repeat if}",
-        cursiv::kNoCancel);
+        "spaced:url (foo); bare:calc url rgba format repeat if}");
     const auto* root = value.template valueAs<ast::Stylesheet>();
     const auto* rule = root && root->statements.size() == 1
                            ? as<ast::Ruleset>(root->statements[0])
                            : nullptr;
-    check(value.accepted && !value.cst().recovered() &&
-              value.diagnostics.empty() && rule && rule->body &&
-              rule->body->statements.size() == 4,
-          "URL comment modes, spaced noncall and ordinary call-head words");
+    CHECK(rule && rule->body && rule->body->statements.size() == 4);
     if (rule && rule->body && rule->body->statements.size() == 4) {
       const auto* raw = as<ast::PropertyDeclaration>(rule->body->statements[0]);
       const auto* quoted =
@@ -116,29 +98,27 @@ inline bool run(const auto& services) {
       const auto* quotedUrl = quoted && quoted->value.size() == 1
                                   ? as<ast::UrlRef>(quoted->value[0])
                                   : nullptr;
-      check(rawUrl && rawUrl->value == "/*comment*/" && quotedUrl &&
-                quotedUrl->value == "a",
-            "raw URL comment preserved, quoted argument trivia excluded");
-      check(spaced && spaced->value.size() == 2 &&
-                as<ast::IdentValue>(spaced->value[0]) &&
-                as<ast::ParenGroup>(spaced->value[1]),
-            "space before parenthesis remains a list, not a URL call");
+      CHECK(rawUrl && rawUrl->value == "/*comment*/" && quotedUrl &&
+            quotedUrl->value == "a");
+      CHECK(spaced && spaced->value.size() == 2 &&
+            as<ast::IdentValue>(spaced->value[0]) &&
+            as<ast::ParenGroup>(spaced->value[1]));
     }
   }
   {
     auto document = services.shared->documentFactory->fromString(
         "m.$x:1 !global;", "memory:scss/global.scss", cursiv::kNoCancel);
-    std::vector<cursiv::Diagnostic> diagnostics;
-    services.language.documentValidator->validateDocument(
-        *document, diagnostics, cursiv::kNoCancel);
+    const auto diagnostics =
+        services.language.documentValidator->validateDocument(
+            *document, cursiv::kNoCancel);
     bool found = false;
     for (const auto& diagnostic : diagnostics)
       found |= diagnostic.code && *diagnostic.code == "scss.variable.global";
-    check(found, "native !global restriction on namespaced variables");
+    CHECK(found);
   }
   {
-    const auto result = services.language.parser->parse(
-        "@warn 1 + 2; @error (1, 2);", cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *services.language.parser, "@warn 1 + 2; @error (1, 2);");
     const auto* root = result.template valueAs<ast::Stylesheet>();
     const auto* warn = root && root->statements.size() == 2
                            ? as<ast::WarnDeclaration>(root->statements[0])
@@ -146,11 +126,8 @@ inline bool run(const auto& services) {
     const auto* error = root && root->statements.size() == 2
                             ? as<ast::ErrorDeclaration>(root->statements[1])
                             : nullptr;
-    check(result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty() && warn &&
-              as<ast::BinaryExpr>(warn->message) && error &&
-              as<ast::ListValue>(error->message),
-          "@warn/@error retain native expression payloads in their typed AST");
+    CHECK(warn && as<ast::BinaryExpr>(warn->message) && error &&
+          as<ast::ListValue>(error->message));
   }
   {
     struct ForwardCase {
@@ -177,76 +154,56 @@ inline bool run(const auto& services) {
           ForwardCase{"@forward \"mod\" with ($tone: red blue, $gap: (1px, "
                       "2px), $map: (small: 1px, big: 2px),);",
                       "", ast::ForwardVisibility::all, 0, 0, 3}}) {
-      const auto result =
-          services.language.parser->parse(probe.source, cursiv::kNoCancel);
+      const auto result = cursiv::test::expectCleanParse(
+          *services.language.parser, probe.source);
       const auto* sheet = result.template valueAs<ast::Stylesheet>();
       const auto* forward =
           sheet && sheet->statements.size() == 1
               ? as<ast::ImportDeclaration>(sheet->statements[0])
               : nullptr;
       const auto* path = forward ? as<ast::StringLit>(forward->path) : nullptr;
-      const bool retained =
-          result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty() && result.cst().text() == probe.source &&
-          forward && forward->kind == ast::ImportKind::forward && path &&
-          path->value == "mod" && forward->hasAs == (*probe.prefix != '\0') &&
-          !forward->asModule && forward->asName == probe.prefix &&
-          forward->forwardVisibility == probe.visibility &&
-          forward->forwardedNames.size() == probe.names &&
-          forward->forwardedVariables.size() == probe.variables &&
-          forward->hasWith == (probe.configured != 0) &&
-          forward->withArgs.size() == probe.configured &&
-          forward->morePaths.empty() && forward->modifiers.empty() &&
-          forward->media.empty();
-      check(retained,
-            "@forward prefix/filter/configuration retain typed fields");
-      if (!retained) {
-        std::fprintf(stderr, "  @forward source=%s\n", probe.source);
-        for (const auto& d : result.diagnostics)
-          std::fprintf(stderr, "  kind=%d begin=%zu end=%zu element=%u\n",
-                       int(d.kind), std::size_t(d.begin), std::size_t(d.end),
-                       unsigned(d.element));
-        continue;
+      REQUIRE(result.cst().text() == probe.source && forward &&
+              forward->kind == ast::ImportKind::forward && path &&
+              path->value == "mod" &&
+              forward->hasAs == (*probe.prefix != '\0') && !forward->asModule &&
+              forward->asName == probe.prefix &&
+              forward->forwardVisibility == probe.visibility &&
+              forward->forwardedNames.size() == probe.names &&
+              forward->forwardedVariables.size() == probe.variables &&
+              forward->hasWith == (probe.configured != 0) &&
+              forward->withArgs.size() == probe.configured &&
+              forward->morePaths.empty() && forward->modifiers.empty() &&
+              forward->media.empty());
+      CHECK(path->parent == forward);
+      for (const auto* parameter : forward->withArgs) {
+        CHECK(parameter && parameter->parent == forward && parameter->value &&
+              parameter->value->parent == parameter &&
+              parameter->defaultValue &&
+              parameter->defaultValue->parent == parameter);
       }
-      check(path->parent == forward, "forward URL belongs to its declaration");
-      for (const auto* parameter : forward->withArgs)
-        check(parameter && parameter->parent == forward && parameter->value &&
-                  parameter->value->parent == parameter &&
-                  parameter->defaultValue &&
-                  parameter->defaultValue->parent == parameter,
-              "every configured variable and value retains its owner");
       if (probe.variables) {
-        check(forward->forwardedVariables[0] ==
-                  (probe.configured ? "ui-tone" : "tone"),
-              "forwarded variable name excludes dollar and retains prefix "
-              "spelling");
-        check(
-            forward->forwardedNames[0] ==
-                (probe.configured                                   ? "ui-mix"
-                 : probe.visibility == ast::ForwardVisibility::show ? "mix"
-                                                                    : "helper"),
-            "forwarded function/mixin name retained separately");
-        if (probe.names == 2)
-          check(forward->forwardedNames[1] == "fun",
-                "second forwarded name retained");
+        CHECK(forward->forwardedVariables[0] ==
+              (probe.configured ? "ui-tone" : "tone"));
+        CHECK(forward->forwardedNames[0] ==
+              (probe.configured                                   ? "ui-mix"
+               : probe.visibility == ast::ForwardVisibility::show ? "mix"
+                                                                  : "helper"));
+        if (probe.names == 2) CHECK(forward->forwardedNames[1] == "fun");
       }
       if (probe.configured) {
         const auto* first = forward->withArgs[0];
         const auto* variable =
             first ? as<ast::VariableRef>(first->value) : nullptr;
-        check(first && first->parent == forward && variable &&
-                  variable->name == "tone" && variable->parent == first &&
-                  first->defaultValue && !first->isRest &&
-                  first->prio == (probe.configured == 2 ? ast::Prio::default_
-                                                        : ast::Prio::none),
-              "@forward configuration preserves variable, value, owner and "
-              "default guard");
+        CHECK(first && first->parent == forward && variable &&
+              variable->name == "tone" && variable->parent == first &&
+              first->defaultValue && !first->isRest &&
+              first->prio == (probe.configured == 2 ? ast::Prio::default_
+                                                    : ast::Prio::none));
         const auto* second = forward->withArgs[1];
         const auto* secondName =
             second ? as<ast::VariableRef>(second->value) : nullptr;
-        check(second && secondName && secondName->name == "gap" &&
-                  second->defaultValue && second->prio == ast::Prio::none,
-              "configuration comma separates two variable assignments");
+        CHECK(second && secondName && secondName->name == "gap" &&
+              second->defaultValue && second->prio == ast::Prio::none);
         if (probe.configured == 3) {
           const auto* spaceList =
               first ? as<ast::ListValue>(first->defaultValue) : nullptr;
@@ -255,12 +212,10 @@ inline bool run(const auto& services) {
           const auto* third = forward->withArgs[2];
           const auto* map =
               third ? as<ast::MapValue>(third->defaultValue) : nullptr;
-          check(
-              spaceList && spaceList->items.size() == 2 &&
-                  !spaceList->commaSeparated() && commaList &&
-                  commaList->items.size() == 2 && commaList->commaSeparated() &&
-                  map && map->entries.size() == 2,
-              "configuration retains space lists and nested comma lists/maps");
+          CHECK(spaceList && spaceList->items.size() == 2 &&
+                !spaceList->commaSeparated() && commaList &&
+                commaList->items.size() == 2 && commaList->commaSeparated() &&
+                map && map->entries.size() == 2);
         }
       }
     }
@@ -278,23 +233,16 @@ inline bool run(const auto& services) {
           "@forward \"mod\" with ($tone: red !DEFAULT);"}) {
       const auto result =
           services.language.parser->parse(source, cursiv::kNoCancel);
-      const bool rejected = !result.accepted || result.cst().recovered() ||
-                            !result.diagnostics.empty();
-      check(rejected,
-            "malformed known @forward must not fall through to an unknown "
-            "at-rule");
-      if (!rejected)
-        std::fprintf(stderr, "  accepted malformed @forward=%s\n", source);
+      CHECK(!result.accepted || result.cst().recovered() ||
+            !result.diagnostics.empty());
     }
-    const auto unknown = services.language.parser->parse("@forwarded \"mod\";",
-                                                         cursiv::kNoCancel);
+    const auto unknown = cursiv::test::expectCleanParse(
+        *services.language.parser, "@forwarded \"mod\";");
     const auto* root = unknown.template valueAs<ast::Stylesheet>();
     const auto* at = root && root->statements.size() == 1
                          ? as<ast::AtStatementDeclaration>(root->statements[0])
                          : nullptr;
-    check(unknown.accepted && !unknown.cst().recovered() &&
-              unknown.diagnostics.empty() && at && at->name == "forwarded",
-          "unknown longer at-rule name remains available");
+    CHECK(at && at->name == "forwarded");
   }
   {
     enum class ValueKind { important, list, conditional, conditionalImportant };
@@ -328,8 +276,8 @@ inline bool run(const auto& services) {
           ConfigurationCase{
               "@forward \"mod\" with ($tone: red !important !default);",
               ValueKind::list, ast::Prio::default_, ast::Prio::none}}) {
-      const auto result =
-          services.language.parser->parse(probe.source, cursiv::kNoCancel);
+      const auto result = cursiv::test::expectCleanParse(
+          *services.language.parser, probe.source);
       const auto* sheet = result.template valueAs<ast::Stylesheet>();
       const auto* forward =
           sheet && sheet->statements.size() == 1
@@ -340,22 +288,12 @@ inline bool run(const auto& services) {
                                   : nullptr;
       const auto* variable =
           parameter ? as<ast::VariableRef>(parameter->value) : nullptr;
-      const bool retained =
-          result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty() && forward &&
-          forward->kind == ast::ImportKind::forward && forward->hasWith &&
-          parameter && parameter->prio == probe.guard &&
-          parameter->parent == forward && variable &&
-          variable->name == "tone" && variable->parent == parameter &&
-          parameter->defaultValue &&
-          parameter->defaultValue->parent == parameter;
-      check(retained,
-            "configuration guard belongs to Parameter, important belongs to "
-            "its value");
-      if (!retained) {
-        std::fprintf(stderr, "  configuration flag source=%s\n", probe.source);
-        continue;
-      }
+      REQUIRE(forward && forward->kind == ast::ImportKind::forward &&
+              forward->hasWith && parameter && parameter->prio == probe.guard &&
+              parameter->parent == forward && variable &&
+              variable->name == "tone" && variable->parent == parameter &&
+              parameter->defaultValue &&
+              parameter->defaultValue->parent == parameter);
       if (probe.value == ValueKind::conditional ||
           probe.value == ValueKind::conditionalImportant) {
         const bool hasImportant =
@@ -377,48 +315,11 @@ inline bool run(const auto& services) {
                       value->parent == list && important &&
                       !important->isDefault && important->parent == list
                 : value && value->parent == parameter;
-        const bool conditionalRetained =
-            shapeRetained && value->prio == probe.ifPriority &&
-            value->condition && value->thenValue && value->elseValue &&
-            value->condition->parent == value &&
-            value->thenValue->parent == value &&
-            value->elseValue->parent == value;
-        if (!conditionalRetained) {
-          std::fprintf(stderr,
-                       "  conditional source=%s parameterPrio=%u "
-                       "valueParent=%d if=%d ifPrio=%d "
-                       "list=%d comma=%d items=%zu\n",
-                       probe.source, unsigned(parameter->prio),
-                       parameter->defaultValue->parent == parameter,
-                       value != nullptr, value ? int(value->prio) : -1,
-                       list != nullptr,
-                       list ? bool(list->commaSeparated()) : false,
-                       list ? list->items.size() : 0);
-          if (list)
-            for (std::size_t i = 0; i < list->items.size(); ++i) {
-              const auto* item = list->items[i];
-              const auto* conditional = as<ast::IfExpr>(item);
-              const auto* important = as<ast::PrioValue>(item);
-              const bool childrenOwned =
-                  conditional && conditional->condition &&
-                  conditional->thenValue && conditional->elseValue &&
-                  conditional->condition->parent == conditional &&
-                  conditional->thenValue->parent == conditional &&
-                  conditional->elseValue->parent == conditional;
-              std::fprintf(stderr,
-                           "    item=%zu parentIsList=%d if=%d ifPrio=%d "
-                           "ifChildrenOwned=%d "
-                           "prioValue=%d isDefault=%d\n",
-                           i, item && item->parent == list,
-                           conditional != nullptr,
-                           conditional ? int(conditional->prio) : -1,
-                           childrenOwned, important != nullptr,
-                           important ? bool(important->isDefault) : false);
-            }
-        }
-        check(conditionalRetained,
-              "if expression keeps value priority without stealing an external "
-              "default guard");
+        CHECK(shapeRetained && value->prio == probe.ifPriority &&
+              value->condition && value->thenValue && value->elseValue &&
+              value->condition->parent == value &&
+              value->thenValue->parent == value &&
+              value->elseValue->parent == value);
       } else {
         const auto* list = as<ast::ListValue>(parameter->defaultValue);
         const auto* important =
@@ -430,37 +331,32 @@ inline bool run(const auto& services) {
         const auto* red = list && list->items.size() == 2
                               ? as<ast::IdentValue>(list->items[0])
                               : nullptr;
-        check(important && !important->isDefault &&
-                  (probe.value == ValueKind::important ||
-                   (list && !list->commaSeparated() && red &&
-                    red->name == "red" && red->parent == list &&
-                    important->parent == list)),
-              "important is a standalone or space-list value node");
+        CHECK(important && !important->isDefault &&
+              (probe.value == ValueKind::important ||
+               (list && !list->commaSeparated() && red && red->name == "red" &&
+                red->parent == list && important->parent == list)));
       }
     }
-    const auto result = services.language.parser->parse(
+    const auto result = cursiv::test::expectCleanParse(
+        *services.language.parser,
         "$v: if(true, red, blue) !default; $w: if(false, red, blue) !default "
-        "!global;",
-        cursiv::kNoCancel);
+        "!global;");
     const auto* sheet = result.template valueAs<ast::Stylesheet>();
-    check(result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty() && sheet &&
-              sheet->statements.size() == 2,
-          "variable if-expression defaults parse clean");
-    if (sheet && sheet->statements.size() == 2)
+    CHECK(sheet && sheet->statements.size() == 2);
+    if (sheet && sheet->statements.size() == 2) {
       for (std::size_t i = 0; i < 2; ++i) {
         const auto* variable =
             as<ast::VariableDeclaration>(sheet->statements[i]);
         const auto* value =
             variable ? as<ast::IfExpr>(variable->value) : nullptr;
-        check(variable && variable->isDefault() &&
-                  variable->isGlobal() == (i == 1) && value &&
-                  value->prio == ast::Prio::none && value->parent == variable,
-              "variable declaration owns default/global after if expression");
+        CHECK(variable && variable->isDefault() &&
+              variable->isGlobal() == (i == 1) && value &&
+              value->prio == ast::Prio::none && value->parent == variable);
       }
-    const auto imports = services.language.parser->parse(
-        "@use \"mod\" as ns with ($tone: red); @import \"print.css\" screen;",
-        cursiv::kNoCancel);
+    }
+    const auto imports = cursiv::test::expectCleanParse(
+        *services.language.parser,
+        "@use \"mod\" as ns with ($tone: red); @import \"print.css\" screen;");
     const auto* imported = imports.template valueAs<ast::Stylesheet>();
     const auto* use = imported && imported->statements.size() == 2
                           ? as<ast::ImportDeclaration>(imported->statements[0])
@@ -468,23 +364,57 @@ inline bool run(const auto& services) {
     const auto* css = imported && imported->statements.size() == 2
                           ? as<ast::ImportDeclaration>(imported->statements[1])
                           : nullptr;
-    check(imports.accepted && !imports.cst().recovered() &&
-              imports.diagnostics.empty() && use &&
-              use->kind == ast::ImportKind::use && use->hasAs &&
-              use->asName == "ns" && use->hasWith &&
-              use->withArgs.size() == 1 && use->forwardedNames.empty() &&
-              use->forwardedVariables.empty() && css &&
-              css->kind == ast::ImportKind::import_ && css->media.size() == 1 &&
-              css->forwardedNames.empty() && css->forwardedVariables.empty(),
-          "forward-only value changes preserve use/import dispatch and fields");
+    CHECK(use && use->kind == ast::ImportKind::use && use->hasAs &&
+          use->asName == "ns" && use->hasWith && use->withArgs.size() == 1 &&
+          use->forwardedNames.empty() && use->forwardedVariables.empty() &&
+          css && css->kind == ast::ImportKind::import_ &&
+          css->media.size() == 1 && css->forwardedNames.empty() &&
+          css->forwardedVariables.empty());
   }
-  const auto pseudo = services.language.parser->parse(
-      "a:null:hover{v:1} a:url(foo):hover{v:1}", cursiv::kNoCancel);
+  const auto pseudo = cursiv::test::expectCleanParse(
+      *services.language.parser, "a:null:hover{v:1} a:url(foo):hover{v:1}");
   const auto* p = pseudo.template valueAs<ast::Stylesheet>();
-  check(pseudo.accepted && !pseudo.cst().recovered() && p &&
-            p->statements.size() == 2 && as<ast::Ruleset>(p->statements[0]) &&
-            as<ast::Ruleset>(p->statements[1]),
-        "null/url remain legal pseudo-selector names");
-  return ok;
+  CHECK(p && p->statements.size() == 2 && as<ast::Ruleset>(p->statements[0]) &&
+        as<ast::Ruleset>(p->statements[1]));
+  {
+    const auto parsed = cursiv::test::expectCleanParse(
+        *services.language.parser,
+        "$w:hover; $m: (a b: c d, e: f); $v: g(b, c d, $x: e f); "
+        ".x:hover::before { a:hover; b: hover { c: d; } }");
+    const auto* tree = parsed.template valueAs<ast::Stylesheet>();
+    REQUIRE(tree && tree->statements.size() == 4);
+    const auto value = [&](std::size_t i) {
+      const auto* variable = as<ast::VariableDeclaration>(tree->statements[i]);
+      return variable ? variable->value : nullptr;
+    };
+    const auto spaced = [](const ast::ComponentValue* node) {
+      const auto* list = as<ast::ListValue>(node);
+      return list && list->items.size() == 2 && !list->commaSeparated();
+    };
+    CHECK(as<ast::IdentValue>(value(0)));
+    const auto* map = as<ast::MapValue>(value(1));
+    CHECK(map && map->entries.size() == 2 && spaced(map->entries[0]->key) &&
+          spaced(map->entries[0]->value) &&
+          as<ast::IdentValue>(map->entries[1]->value));
+    const auto* call = as<ast::FunctionCall>(value(2));
+    CHECK(call && call->args.size() == 3 &&
+          as<ast::IdentValue>(call->args[0]->value) &&
+          spaced(call->args[1]->value) && spaced(call->args[2]->defaultValue));
+    const auto* style = as<ast::Ruleset>(tree->statements[3]);
+    REQUIRE(style && style->body && style->body->statements.size() == 2);
+    const auto& items = style->selectors->selectors[0]->sequences[0]->items;
+    const auto* before =
+        items.size() == 3 ? as<ast::PseudoSelector>(items[2]) : nullptr;
+    CHECK(before && before->isElement && before->name == "before");
+    const auto* flat = as<ast::PropertyDeclaration>(style->body->statements[0]);
+    const auto* nested =
+        as<ast::PropertyDeclaration>(style->body->statements[1]);
+    CHECK(flat && flat->value.size() == 1 && !flat->nestedBlock);
+    CHECK(nested && nested->value.size() == 1 && nested->nestedBlock &&
+          nested->nestedBlock->statements.size() == 1);
+  }
+  // A comma ends the value of a map entry: what follows needs its own `:`.
+  CHECK(!services.language.parser->parse("$m: (a: b, c);", cursiv::kNoCancel)
+             .diagnostics.empty());
 }
 }  // namespace native_followup

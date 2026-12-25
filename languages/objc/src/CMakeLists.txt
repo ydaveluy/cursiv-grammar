@@ -4,12 +4,7 @@
 cursiv_generate_language(ID objc
     GRAMMAR    objc/ObjcGrammar.hpp
     NAMESPACE  objc::Objc
-    EXTENSIONS .m
-    OUT        objc/generated)
-
-# The AST bindings exceed GCC's default constexpr evaluation budget.
-target_compile_options(objcGenerated PRIVATE
-    $<$<CXX_COMPILER_ID:GNU>:-fconstexpr-ops-limit=2147483647>)
+    EXTENSIONS .m)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

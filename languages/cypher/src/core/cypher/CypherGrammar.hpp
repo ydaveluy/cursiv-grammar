@@ -288,9 +288,10 @@ struct Cypher : cursiv::GrammarSpec {
   // their identifier role here, spelled once. `filter`/`extract` carry no
   // keyword role anywhere in this grammar, so the plain ID token already
   // covers them; no separate terminal is needed.
-  struct Symbol : rule<as<std::string_view>(ref<ESC_LITERAL> | ref<ID> |
-                                            ref<COUNT> | ref<ANY> | ref<NONE> |
-                                            ref<SINGLE> | ref<END>)> {};
+  struct Symbol : rule<as<std::string_view>(
+                      ref<ESC_LITERAL> | ref<ID> | ref<COUNT> | ref<ANY> |
+                      ref<NONE> | ref<SINGLE> | ref<END> | ikw<"shortestPath"> |
+                      ikw<"allShortestPaths">)> {};
 
   // A name is the text it spells, though some reserved words convert.
   struct Name : rule<as<std::string_view>(ref<Symbol> | ReservedWord)> {};
@@ -435,9 +436,8 @@ struct Cypher : cursiv::GrammarSpec {
 
   template <auto All, auto Pattern>
   static constexpr auto shortest_path =
-      ((flag<All>(&ikw<"allShortestPaths"> + ref<Symbol>)) |
-       (&ikw<"shortestPath"> + ref<Symbol>)) +
-      lit<"("> + assign<Pattern>(ref<PatternElem>) + lit<")">;
+      (flag<All>(ikw<"allShortestPaths">) | ikw<"shortestPath">)+lit<"("> +
+      assign<Pattern>(ref<PatternElem>) + lit<")">;
   struct ShortestPattern : rule<shortest_path<&ast::ShortestPattern::all,
                                               &ast::ShortestPattern::inner>> {};
   struct ShortestPathExpr
@@ -667,19 +667,19 @@ struct Cypher : cursiv::GrammarSpec {
       : rule<option(assign<&ast::YieldItem::name>(ref<Symbol>) + ref<AS>) +
              assign<&ast::YieldItem::alias>(ref<Symbol>)> {};
 
+  static constexpr auto CallName =
+      ref<CALL> + assign<&ast::ProcedureCall::name>(ref<InvocationName>);
+  static constexpr auto CallArguments =
+      lit<"("> +
+      option(
+          some(append<&ast::ProcedureCall::args>(ref<Expression>), lit<",">)) +
+      lit<")">;
+  static constexpr auto YieldItems =
+      some(append<&ast::ProcedureCall::yieldItems>(ref<YieldItem>), lit<",">) +
+      option(ref<WHERE> + assign<&ast::ProcedureCall::where_>(ref<Expression>));
   struct QueryCallClause
-      : rule<ref<CALL> +
-             assign<&ast::QueryCallClause::name>(ref<InvocationName>) +
-             lit<"("> +
-             option(some(append<&ast::QueryCallClause::args>(ref<Expression>),
-                         lit<",">)) +
-             lit<")"> +
-             option(
-                 ref<YIELD> +
-                 some(append<&ast::QueryCallClause::yieldItems>(ref<YieldItem>),
-                      lit<",">) +
-                 option(ref<WHERE> + assign<&ast::QueryCallClause::where_>(
-                                         ref<Expression>)))> {};
+      : rule<create<ast::QueryCallClause>(CallName + CallArguments +
+                                          option(ref<YIELD> + YieldItems))> {};
 
   struct CreateClause
       : rule<ref<CREATE> + assign<&ast::CreateClause::pattern>(ref<Pattern>)> {
@@ -780,15 +780,16 @@ struct Cypher : cursiv::GrammarSpec {
       | append<&ast::QueryPart::statements>(ref<QueryCallClause>) |
       append<&ast::QueryPart::statements>(ref<LoadCsvClause>);
 
-  struct WithPart : rule<create<ast::QueryPart> + many(Reading) +
-                         many(updating<&ast::QueryPart::statements>) +
-                         assign<&ast::QueryPart::with>(ref<WithClause>)> {};
+  static constexpr auto Updates = some(updating<&ast::QueryPart::statements>);
 
-  struct FinalPart
-      : rule<create<ast::QueryPart> + many(Reading) +
-             (assign<&ast::QueryPart::ret>(ref<ReturnClause>)  //
-              | (some(updating<&ast::QueryPart::statements>) +
-                 option(assign<&ast::QueryPart::ret>(ref<ReturnClause>))))> {};
+  struct WithPart
+      : rule<create<ast::QueryPart> + many(Reading) + option(Updates) +
+             assign<&ast::QueryPart::with>(ref<WithClause>)> {};
+
+  struct FinalPart : rule<create<ast::QueryPart> + many(Reading) +
+                          ((option(Updates) +
+                            assign<&ast::QueryPart::ret>(ref<ReturnClause>)) |
+                           Updates)> {};
 
   struct SingleQuery
       : rule<create<ast::SingleQuery> +
@@ -807,21 +808,11 @@ struct Cypher : cursiv::GrammarSpec {
              many(append<&ast::RegularQuery::unions>(ref<UnionClause>))> {};
 
   struct StandaloneCall
-      : rule<create<ast::StandaloneCall> + ref<CALL> +
-             assign<&ast::StandaloneCall::name>(ref<InvocationName>) +
-             option(lit<"("> +
-                    option(some(
-                        append<&ast::StandaloneCall::args>(ref<Expression>),
-                        lit<",">)) +
-                    lit<")">) +
-             option(ref<YIELD> +
-                    (flag<&ast::StandaloneCall::yieldAll>(lit<"*">)  //
-                     |
-                     (some(append<&ast::StandaloneCall::yieldItems>(
-                               ref<YieldItem>),
-                           lit<",">) +
-                      option(ref<WHERE> + assign<&ast::StandaloneCall::where_>(
-                                              ref<Expression>)))))> {};
+      : rule<create<ast::StandaloneCall>(
+            CallName + option(CallArguments) +
+            option(ref<YIELD> +
+                   (flag<&ast::StandaloneCall::yieldAll>(lit<"*">) |
+                    YieldItems)))> {};
 
   struct BulkImportQuery
       : rule<ikw<"USING"> + ikw<"PERIODIC"> + ikw<"COMMIT"> +

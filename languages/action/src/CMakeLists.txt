@@ -4,8 +4,7 @@
 cursiv_generate_language(ID action
     GRAMMAR    action/ActionGrammar.hpp
     NAMESPACE  action::Action
-    EXTENSIONS .act
-    OUT        action/generated)
+    EXTENSIONS .act)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

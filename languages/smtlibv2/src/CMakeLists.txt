@@ -4,8 +4,7 @@
 cursiv_generate_language(ID smtlibv2
     GRAMMAR    smtlibv2/Smtlibv2Grammar.hpp
     NAMESPACE  smtlibv2::Smtlibv2
-    EXTENSIONS .smt2
-    OUT        smtlibv2/generated)
+    EXTENSIONS .smt2)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

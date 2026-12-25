@@ -1,9 +1,9 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <string_view>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "typescript/CoreServices.hpp"
@@ -11,14 +11,7 @@
 
 namespace typescript_yield_context_cases {
 namespace a = typescript::ast;
-inline bool run(const typescript::TypeScriptCoreServices& services) {
-  bool ok = true;
-  const auto check = [&](bool value, const char* name, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "typescript yield-context %s: %s\n", name, message);
-      ok = false;
-    }
-  };
+inline void run(const typescript::TypeScriptCoreServices& services) {
   struct Case {
     const char* name;
     const char* source;
@@ -57,12 +50,9 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
     const auto parsed = services.parser->parse(test.source, cursiv::kNoCancel);
     const bool clean = parsed.accepted && !parsed.cst().recovered() &&
                        parsed.diagnostics.empty() && parsed.value;
-    check(clean == test.syntax, test.name,
-          "native syntax verdict (except explicitly separate Await validation "
-          "stage)");
+    CHECK(clean == test.syntax);
     if (!clean) continue;
-    check(parsed.cst().text() == test.source, test.name,
-          "complete source preserved");
+    CHECK(parsed.cst().text() == test.source);
     const auto validation =
         cursiv::test::validationHelper(services, std::string(test.source));
     bool contextual = false;
@@ -70,8 +60,7 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
       contextual |=
           diagnostic.code &&
           *diagnostic.code == std::string_view("typescript.contextual-name");
-    check(contextual == test.validationOnly, test.name,
-          "local Await restriction; property/export names unaffected");
+    CHECK(contextual == test.validationOnly);
     const std::string_view name(test.name);
     bool field = false;
     for (const auto* node : parsed.nodes()) {
@@ -91,9 +80,7 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
       if (cursiv::ast_cast<a::DebuggerStmt>(node))
         field |= name == "generator-debugger";
     }
-    check(field, test.name,
-          "native accepted binding, label or export field retained");
+    CHECK(field);
   }
-  return ok;
 }
 }  // namespace typescript_yield_context_cases

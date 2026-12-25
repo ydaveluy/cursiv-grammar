@@ -1,8 +1,10 @@
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ExpectDiagnosticOptions.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -75,7 +77,11 @@ J project(const html::ast::ElementContent& item, const cursiv::AstNode* parent,
       item);
 }
 }  // namespace
-int main() {
+
+namespace {
+
+// namespace
+void the_examples_parse() {
   const auto language = cursiv::createLanguage<html::HtmlCoreServices,
                                                html::HtmlSharedCoreServices,
                                                html::install_core_module>();
@@ -119,6 +125,9 @@ int main() {
       {"literal-less-than", "<p>a < b <3 c</p>",
        "[{\"attrs\":[],\"children\":[{\"kind\":\"text\",\"text\":\"a < b <3 "
        "c\"}],\"kind\":\"element\",\"name\":\"p\"}]"},
+      {"less-than-before-end-tag", "<pre><</pre>",
+       "[{\"attrs\":[],\"children\":[{\"kind\":\"text\",\"text\":\"<\"}],"
+       "\"kind\":\"element\",\"name\":\"pre\"}]"},
       {"space-text", "<pre> \n \t </pre> \n <b>x</b>",
        "[{\"attrs\":[],\"children\":[{\"kind\":\"text\",\"text\":\" \\n \\t "
        "\"}],\"kind\":\"element\",\"name\":\"pre\"},{\"kind\":\"text\","
@@ -374,39 +383,77 @@ int main() {
        "\"attrs\":[],\"children\":[{\"kind\":\"text\",\"text\":\"b\"}],"
        "\"kind\":\"element\",\"name\":\"search\"}],\"kind\":\"element\","
        "\"name\":\"div\"}]"},
+      {"tag-names",
+       "<title><p</title><p>a<DIV>b<br></DIV><pre-x>c<title-x>d</title-x></pre"
+       "-x><textarea><div",
+       "[{\"attrs\":[],\"children\":[{\"kind\":\"text\",\"text\":\"<p\"}],\"ki"
+       "nd\":\"element\",\"name\":\"title\"},{\"attrs\":[],\"children\":[{\"ki"
+       "nd\":\"text\",\"text\":\"a\"}],\"kind\":\"element\",\"name\":\"p\"},{"
+       "\"attrs\":[],\"children\":[{\"kind\":\"text\",\"text\":\"b\"},{\"attrs"
+       "\":[],\"children\":[],\"kind\":\"element\",\"name\":\"br\"}],\"kind\":"
+       "\"element\",\"name\":\"div\"},{\"attrs\":[],\"children\":[{\"kind\":\""
+       "text\",\"text\":\"c\"},{\"attrs\":[],\"children\":[{\"kind\":\"text\","
+       "\"text\":\"d\"}],\"kind\":\"element\",\"name\":\"title-x\"}],\"kind\":"
+       "\"element\",\"name\":\"pre-x\"},{\"attrs\":[],\"children\":[{\"kind\":"
+       "\"text\",\"text\":\"<div\"}],\"kind\":\"element\",\"name\":\"textarea"
+       "\"}]"},
+      {"markup-in-raw-text",
+       "<title><!--</title>--><textarea><![CDATA[</textarea>]]><xmp><?php "
+       "\"</xmp>\" ?><title><style></title><title></style></title>",
+       "[{\"attrs\":[],\"children\":[{\"kind\":\"text\",\"text\":\"<!--\"}],"
+       "\"kind\":\"element\",\"name\":\"title\"},{\"kind\":\"text\",\"text\":"
+       "\"-->\"},{\"attrs\":[],\"children\":[{\"kind\":\"text\",\"text\":\"<!["
+       "CDATA[\"}],\"kind\":\"element\",\"name\":\"textarea\"},{\"kind\":"
+       "\"text\",\"text\":\"]]>\"},{\"attrs\":[],\"children\":[{\"kind\":"
+       "\"text\",\"text\":\"<?php "
+       "\\\"\"}],\"kind\":\"element\",\"name\":\"xmp\"},{\"kind\":\"text\","
+       "\"text\":\"\\\" "
+       "?>\"},{\"attrs\":[],\"children\":[{\"kind\":\"text\",\"text\":\"<style>"
+       "\"}],\"kind\":\"element\",\"name\":\"title\"},{\"attrs\":[],"
+       "\"children\":[{\"kind\":\"text\",\"text\":\"</"
+       "style>\"}],\"kind\":\"element\",\"name\":\"title\"}]"},
+      {"less-than-in-raw-text", "<title><</title><p><textarea><",
+       "[{\"attrs\":[],\"children\":[{\"kind\":\"text\",\"text\":\"<\"}],"
+       "\"kind\":\"element\",\"name\":\"title\"},{\"attrs\":[],\"children\":[{"
+       "\"attrs\":[],\"children\":[{\"kind\":\"text\",\"text\":\"<\"}],"
+       "\"kind\":\"element\",\"name\":\"textarea\"}],\"kind\":\"element\","
+       "\"name\":\"p\"}]"},
   };
   for (const auto& c : cases) {
-    const auto result =
-        language.language.parser->parse(c.text, cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, c.text, c.text);
     const auto* doc = result.valueAs<html::ast::Document>();
     J::Array children;
     bool parents = doc != nullptr;
     if (doc)
       for (const auto& item : doc->content)
         children.push_back(project(item, doc, parents));
-    const auto actual = J(std::move(children)).toJsonString({.pretty = false});
+    const auto actual = J(std::move(children));
     const auto validation =
         cursiv::test::validationHelper(language.language, c.text);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !parents || actual != c.expected ||
-        !validation.diagnostics.empty()) {
-      std::fprintf(stderr,
-                   "html: native regression: %s\nactual: %s\nexpected: %s\n",
-                   c.name, actual.c_str(), c.expected);
-      for (const auto& d : validation.diagnostics)
-        std::fprintf(stderr, "%s\n", d.message.c_str());
-      return 1;
-    }
+
+    REQUIRE(parents);
+    CHECK(actual == J::parse(c.expected));
+    CHECK(validation.diagnostics.empty());
   }
   for (const char* text : {"<書籍>x</書籍>", "<div A=x a=y></div>",
                            "<div a=a`b></div>", "<div a\"b=x></div>"}) {
-    const auto parse = language.language.parser->parse(text, cursiv::kNoCancel);
-    if (!parse.accepted || parse.cst().recovered() ||
-        !parse.diagnostics.empty())
-      return 1;
+    cursiv::test::expectCleanParse(*language.language.parser, text, text);
+
     const auto result = cursiv::test::validationHelper(language.language, text);
-    if (result.diagnostics.size() != 1) return 1;
+    CHECK(result.diagnostics.size() == 1);
   }
-  std::printf("html: %zu native source-tree cases and 4 runtime diagnostics\n",
-              cases.size());
+  // `<style>` is the text of the title: `</style>` closes nothing.
+  cursiv::test::expectIssue(
+      cursiv::test::validationHelper(language.language,
+                                     "<title><style></title></style>"),
+      {.offset = 22, .length = 8});
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("html_native_regressions");
 }

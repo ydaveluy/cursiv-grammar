@@ -1,12 +1,12 @@
 #pragma once
 
 #include <algorithm>
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "typescript/CoreServices.hpp"
@@ -46,14 +46,7 @@ inline std::string expression(const a::Expr* node) {
   return "?";
 }
 
-inline bool run(const typescript::TypeScriptCoreServices& services) {
-  bool ok = true;
-  const auto check = [&](bool value, const char* name, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "typescript yield %s: %s\n", name, message);
-      ok = false;
-    }
-  };
+inline void run(const typescript::TypeScriptCoreServices& services) {
   struct Argument {
     const char* value;
     bool delegate;
@@ -188,14 +181,10 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
     const auto parsed = services.parser->parse(test.source, cursiv::kNoCancel);
     const bool clean = parsed.accepted && !parsed.cst().recovered() &&
                        parsed.diagnostics.empty() && parsed.value;
-    check(clean == test.parses, test.name, "native syntax verdict");
-    if (clean != test.parses)
-      for (const auto& d : parsed.diagnostics)
-        std::fprintf(stderr, "  kind=%u element=%u bytes=%u..%u\n",
-                     unsigned(d.kind), d.element, d.begin, d.end);
+    CHECK(clean == test.parses);
+
     if (!clean) continue;
-    check(parsed.cst().text() == test.source, test.name,
-          "complete source preserved");
+    CHECK(parsed.cst().text() == test.source);
     std::vector<const a::YieldExpr*> yields;
     std::size_t calls = 0, binaries = 0, tags = 0;
     for (const auto* node : parsed.nodes()) {
@@ -205,47 +194,40 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
         binaries += namedYield(n->left);
       if (const auto* n = as<a::TemplateLit>(node)) tags += namedYield(n->tag);
     }
-    check(yields.size() == test.yields && calls == test.calls &&
-              binaries == test.binaries && tags == test.tags,
-          test.name,
-          "Yield versus ordinary call/binary/template AST classification");
+    CHECK(yields.size() == test.yields && calls == test.calls &&
+          binaries == test.binaries && tags == test.tags);
     // Allocation order need not be source order. The outer yield starts first.
     std::ranges::sort(yields, [&](const auto* left, const auto* right) {
       return parsed.cst()[left->cstNodeId].begin <
              parsed.cst()[right->cstNodeId].begin;
     });
-    if (yields.size() == test.arguments)
+    if (yields.size() == test.arguments) {
       for (std::size_t i = 0; i < yields.size(); ++i) {
         const auto* node = yields[i];
         const auto& wanted = arguments[test.start + i];
-        check(expression(node->argument) == wanted.value &&
-                  node->delegate == wanted.delegate,
-              test.name,
-              "precise yield operand tree/value and delegation flag");
-        if (node->argument)
-          check(node->argument->parent == node, test.name,
-                "yield operand has its direct owner");
+        CHECK(expression(node->argument) == wanted.value &&
+              node->delegate == wanted.delegate);
+        if (node->argument) CHECK(node->argument->parent == node);
       }
+    }
     std::unordered_set<const cursiv::AstNode*> seen;
     std::vector<const cursiv::AstNode*> work = {parsed.value};
     while (!work.empty()) {
       const auto* node = work.back();
       work.pop_back();
       if (!seen.insert(node).second) {
-        check(false, test.name, "unique AST owner");
+        CHECK(!"unique AST owner");
         continue;
       }
       services.astReflection->visitProperties(*node, [&](auto, auto,
                                                          const auto& child) {
-        check(child.parent == node && node->cstNodeId < parsed.cst().size() &&
-                  child.cstNodeId < parsed.cst().size() &&
-                  parsed.cst().contains(node->cstNodeId, child.cstNodeId),
-              test.name, "every typed child owner and CST containment");
+        CHECK(child.parent == node && node->cstNodeId < parsed.cst().size() &&
+              child.cstNodeId < parsed.cst().size() &&
+              parsed.cst().contains(node->cstNodeId, child.cstNodeId));
         work.push_back(&child);
       });
     }
-    check(seen.size() == parsed.nodes().size() && !parsed.value->parent,
-          test.name, "all allocated nodes reachable exactly once");
+    CHECK(seen.size() == parsed.nodes().size() && !parsed.value->parent);
     const std::string_view name(test.name);
     const char* expected = name == "assignment-rhs" ? "(= x (yield 1))"
                            : name == "assignment-chain"
@@ -258,22 +240,15 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
       for (const auto* node : parsed.nodes())
         if (const auto* assignment = as<a::AssignExpr>(node))
           found |= expression(assignment) == expected;
-      check(found, test.name,
-            "right-associative assignment retains yield at the native operand "
-            "level");
+      CHECK(found);
     }
     if (name == "conditional-arms") {
       bool found = false;
       for (const auto* node : parsed.nodes())
         if (const auto* conditional = as<a::ConditionalExpr>(node))
           found |= expression(conditional) == "(? a (yield 1) (yield* items))";
-      check(
-          found, test.name,
-          "both conditional branches retain their distinct yield expressions");
+      CHECK(found);
     }
   }
-  std::printf("typescript yield: %zu native syntax/AST cases\n",
-              std::size(cases));
-  return ok;
 }
 }  // namespace typescript_yield_cases

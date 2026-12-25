@@ -1,7 +1,4 @@
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -11,6 +8,7 @@
 #include "alloy/ast.hpp"
 #include "audit_regressions.hpp"
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
@@ -19,11 +17,6 @@
 namespace {
 
 namespace ast = alloy::ast;
-
-int fail(const std::string& what) {
-  std::fprintf(stderr, "alloy: %s\n", what.c_str());
-  return 1;
-}
 
 const cursiv::Parser& engine() {
   static const auto language =
@@ -82,8 +75,7 @@ ast::UnaryExpr* un(ast::Expr* e, ast::UnaryOp op) {
 void dot_binds_tighter_than_box_join() {
   ExpressionProbes probes;
   ast::BoxJoinExpr* box = as<ast::BoxJoinExpr>(probes.parse("a.b[c]"));
-  CHECK(box != nullptr && box->args.size() == 1);
-  if (box == nullptr || box->args.size() != 1) return;
+  REQUIRE(box != nullptr && box->args.size() == 1);
   CHECK(name_is(box->args[0], "c"));
   ast::BinaryExpr* join = bin(box->callee, ast::BinOp::join);
   CHECK(join != nullptr && name_is(join->left, "a") &&
@@ -93,24 +85,19 @@ void long_chain() {
   ExpressionProbes probes;
   ast::BinaryExpr* ov =
       bin(probes.parse("~a.b[c]<:d->e&f++g"), ast::BinOp::override_);
-  CHECK(ov != nullptr);
-  if (ov == nullptr) return;
+  REQUIRE(ov != nullptr);
   CHECK(name_is(ov->right, "g"));
   ast::BinaryExpr* isect = bin(ov->left, ast::BinOp::intersect);
-  CHECK(isect != nullptr && name_is(isect->right, "f"));
-  if (isect == nullptr) return;
+  REQUIRE(isect != nullptr && name_is(isect->right, "f"));
   ast::ArrowExpr* arrow = as<ast::ArrowExpr>(isect->left);
-  CHECK(arrow != nullptr && name_is(arrow->right, "e"));
-  if (arrow == nullptr) return;
+  REQUIRE(arrow != nullptr && name_is(arrow->right, "e"));
   ast::BinaryExpr* restrict_ = bin(arrow->left, ast::BinOp::domain_restrict);
-  CHECK(restrict_ != nullptr && name_is(restrict_->right, "d"));
-  if (restrict_ == nullptr) return;
+  REQUIRE(restrict_ != nullptr && name_is(restrict_->right, "d"));
   ast::BoxJoinExpr* box = as<ast::BoxJoinExpr>(restrict_->left);
-  CHECK(box != nullptr && box->args.size() == 1 && name_is(box->args[0], "c"));
-  if (box == nullptr) return;
+  REQUIRE(box != nullptr && box->args.size() == 1 &&
+          name_is(box->args[0], "c"));
   ast::BinaryExpr* join = bin(box->callee, ast::BinOp::join);
-  CHECK(join != nullptr && name_is(join->right, "b"));
-  if (join == nullptr) return;
+  REQUIRE(join != nullptr && name_is(join->right, "b"));
   ast::UnaryExpr* transpose = un(join->left, ast::UnaryOp::transpose);
   CHECK(transpose != nullptr && name_is(transpose->operand, "a"));
 }
@@ -223,6 +210,52 @@ void iff_and_or_tiers() {
           name_is(and_->right, "c"));
   }
 }
+void bodies_take_every_operator() {
+  ExpressionProbes probes;
+  const auto* bar =
+      as<ast::QuantExpr>(probes.parse("all x: A | x.f != b && c => d else e"));
+  CHECK(bar && bar->body && bar->body->exprs.size() == 1);
+  const auto* choice = bar && bar->body && bar->body->exprs.size() == 1
+                           ? as<ast::IfExpr>(bar->body->exprs[0])
+                           : nullptr;
+  CHECK(choice && name_is(choice->then, "d") && name_is(choice->else_, "e"));
+  const auto* both = choice ? bin(choice->cond, ast::BinOp::and_) : nullptr;
+  const auto* differs = both ? as<ast::CompareExpr>(both->left) : nullptr;
+  CHECK(differs && differs->op == ast::CompareOp::neq &&
+        bin(differs->left, ast::BinOp::join) && name_is(differs->right, "b"));
+
+  const auto* let = as<ast::LetExpr>(probes.parse("let y = a | y !=< b or c"));
+  CHECK(let && let->body && let->body->exprs.size() == 1 &&
+        bin(let->body->exprs[0], ast::BinOp::or_));
+
+  // Braces close the body: what follows takes the whole quantifier.
+  const auto* braces =
+      bin(probes.parse("all x: A { b } && c"), ast::BinOp::and_);
+  CHECK(braces && as<ast::QuantExpr>(braces->left) &&
+        name_is(braces->right, "c"));
+
+  for (const char* spelled : {"a != b", "a ! = b", "a not = b"}) {
+    const auto* compare = as<ast::CompareExpr>(probes.parse(spelled));
+    CHECK(compare && compare->op == ast::CompareOp::neq);
+  }
+}
+void signature_facts() {
+  const auto facts = cursiv::test::expectCleanParse(
+      engine(), "sig A {} { b } sig C {} run { b } for 3");
+  const auto* root = facts.valueAs<ast::Module>();
+  CHECK(root && root->paragraphs.size() == 3);
+  if (root && root->paragraphs.size() == 3) {
+    const auto* with = as<ast::SigDecl>(root->paragraphs[0]);
+    const auto* without = as<ast::SigDecl>(root->paragraphs[1]);
+    CHECK(with && with->facts && with->facts->exprs.size() == 1);
+    CHECK(without && !without->facts);
+  }
+
+  // The block holds the facts, so no command starts with it.
+  const auto command =
+      engine().parse("sig A {} { b } for 3", cursiv::kNoCancel);
+  CHECK(command.cst().recovered() || !command.diagnostics.empty());
+}
 void reserved_words_are_not_names() {
   ExpressionProbes probes;
   ast::BinaryExpr* and_ =
@@ -235,31 +268,23 @@ void reserved_words_are_not_names() {
         bin(implies->then, ast::BinOp::join));
 }
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language = cursiv::createLanguage<alloy::AlloyCoreServices,
                                                alloy::AlloySharedCoreServices,
                                                alloy::install_core_module>();
   for (const char* source : {"sigÉ {}", "sig$Name {}", "sig\"Name {}"}) {
     const auto result = engine().parse(source, cursiv::kNoCancel);
     for (const auto* node : result.nodes())
-      if (cursiv::ast_cast<ast::SigDecl>(node))
-        return fail("keyword split the beginning of a native identifier");
+      CHECK(!cursiv::ast_cast<ast::SigDecl>(node));
     // The permissive command grammar preserves malformed top-level names;
     // its runtime validator must reject them as missing run/check.
     const auto validation =
         cursiv::test::validationHelper(language.language, source);
-    if (validation.diagnostics.empty())
-      return fail("an identifier at paragraph position was not diagnosed");
+    CHECK(!validation.diagnostics.empty());
   }
   {
-    const auto result = engine().parse("sig É {} sig $Name {} sig A\"Name {}",
-                                       cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty())
-      return fail(
-          "native identifier characters were rejected after a keyword gap");
+    cursiv::test::expectCleanParse(engine(),
+                                   "sig É {} sig $Name {} sig A\"Name {}");
   }
   audit_regressions::run();
   const std::filesystem::path dir =
@@ -270,29 +295,25 @@ int main() {
     for (const auto& entry : std::filesystem::directory_iterator(d))
       if (entry.is_regular_file() && entry.path().extension() == ".als")
         files.push_back(entry.path());
-  if (files.empty()) return fail("no example document found");
+  REQUIRE(!files.empty());
 
-  int parsed = 0;
   for (const std::filesystem::path& file : files) {
-    std::ifstream in(file);
-    if (!in) return fail(file.string() + ": not readable");
-    const std::string text((std::istreambuf_iterator<char>(in)),
-                           std::istreambuf_iterator<char>());
+    const std::string text = cursiv::test::readFile(file.string());
+    CHECK(!text.empty());
 
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered() || !result.diagnostics.empty())
-      return fail(file.string() + ": does not parse clean");
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, file.filename().string());
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<alloy::ast::Module>)
-      return fail(file.string() + ": built no Module");
-
-    ++parsed;
+    const auto* const root = result.valueAs<alloy::ast::Module>();
+    CHECK(root != nullptr);
   }
-  std::printf("alloy: %d example document(s) parse\n", parsed);
+}
 
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
   dot_binds_tighter_than_box_join();
   long_chain();
   cardinality_tier();
@@ -302,7 +323,8 @@ int main() {
   general_negation_tier();
   implication_tier();
   iff_and_or_tiers();
+  bodies_take_every_operator();
+  signature_facts();
   reserved_words_are_not_names();
-
   return cursiv::test::report("alloy_grammar_test");
 }

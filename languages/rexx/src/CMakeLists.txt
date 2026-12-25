@@ -4,8 +4,7 @@
 cursiv_generate_language(ID rexx
     GRAMMAR    rexx/RexxGrammar.hpp
     NAMESPACE  rexx::Rexx
-    EXTENSIONS .rex
-    OUT        rexx/generated)
+    EXTENSIONS .rex)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

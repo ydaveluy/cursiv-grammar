@@ -11,6 +11,7 @@
 #include <variant>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
 #include "wkt/Numbers.hpp"
@@ -41,14 +42,9 @@ ast::Document* document(cursiv::ParseResult& r) {
 
 void check_clean(const fs::path& path) {
   const std::string text = cursiv::test::readFile(path.string());
-  cursiv::ParseResult r = parse(text);
-  CHECK(r.accepted);
-  CHECK(!r.cst().recovered());
-  if (!r.diagnostics.empty())
-    std::printf("FAIL %s: unexpected diagnostic '%s'\n",
-                path.filename().string().c_str(),
-                r.diagnostics[0].message.c_str());
-  CHECK(r.diagnostics.empty());
+  cursiv::ParseResult r =
+      cursiv::test::expectCleanParse(engine(), text, path.filename().string());
+
   CHECK(document(r) != nullptr);
 }
 
@@ -86,8 +82,7 @@ void point_ordinates_read_back() {
   {
     cursiv::ParseResult r = parse("POINT (1 2)");
     ast::Document* d = document(r);
-    CHECK(d != nullptr && d->geometries.size() == 1);
-    if (d == nullptr || d->geometries.size() != 1) return;
+    REQUIRE(d != nullptr && d->geometries.size() == 1);
     auto* g = static_cast<ast::PointGeom*>(d->geometries[0]);
     CHECK(g->dim == ast::Dim::none);
     CHECK(g->value != nullptr && g->value->ordinates.size() == 2 &&
@@ -96,8 +91,7 @@ void point_ordinates_read_back() {
   {
     cursiv::ParseResult r = parse("POINT ZM (1 2 3 4)");
     ast::Document* d = document(r);
-    CHECK(d != nullptr && d->geometries.size() == 1);
-    if (d == nullptr || d->geometries.size() != 1) return;
+    REQUIRE(d != nullptr && d->geometries.size() == 1);
     auto* g = static_cast<ast::PointGeom*>(d->geometries[0]);
     CHECK(g->dim == ast::Dim::zm);
     CHECK(g->value != nullptr && g->value->ordinates.size() == 4 &&
@@ -106,24 +100,21 @@ void point_ordinates_read_back() {
   {
     cursiv::ParseResult r = parse("POINT Z EMPTY");
     ast::Document* d = document(r);
-    CHECK(d != nullptr && d->geometries.size() == 1);
-    if (d == nullptr || d->geometries.size() != 1) return;
+    REQUIRE(d != nullptr && d->geometries.size() == 1);
     auto* g = static_cast<ast::PointGeom*>(d->geometries[0]);
     CHECK(g->dim == ast::Dim::z && g->value == nullptr);
   }
   {
     cursiv::ParseResult r = parse("LINESTRING EMPTY");
     ast::Document* d = document(r);
-    CHECK(d != nullptr && d->geometries.size() == 1);
-    if (d == nullptr || d->geometries.size() != 1) return;
+    REQUIRE(d != nullptr && d->geometries.size() == 1);
     auto* g = static_cast<ast::LineStringGeom*>(d->geometries[0]);
     CHECK(g->points.empty());
   }
   {
     cursiv::ParseResult r = parse("POINT (Inf -Inf)");
     ast::Document* d = document(r);
-    CHECK(d != nullptr && d->geometries.size() == 1);
-    if (d == nullptr || d->geometries.size() != 1) return;
+    REQUIRE(d != nullptr && d->geometries.size() == 1);
     auto* g = static_cast<ast::PointGeom*>(d->geometries[0]);
     CHECK(g->value != nullptr &&
           *wkt::ordinate_value(g->value->ordinates[0]) == INFINITY &&
@@ -132,8 +123,7 @@ void point_ordinates_read_back() {
   {
     cursiv::ParseResult r = parse("LINESTRING (1 NaN, NaN 2)");
     ast::Document* d = document(r);
-    CHECK(d != nullptr && d->geometries.size() == 1);
-    if (d == nullptr || d->geometries.size() != 1) return;
+    REQUIRE(d != nullptr && d->geometries.size() == 1);
     auto* g = static_cast<ast::LineStringGeom*>(d->geometries[0]);
     CHECK(g->points.size() == 2 &&
           std::isnan(*wkt::ordinate_value(g->points[0]->ordinates[1])) &&
@@ -151,8 +141,7 @@ void clothoid_two_forms_read_back() {
         "REFERENCEDIRECTIONS (VECTOR (1 0), VECTOR (0 1))), SCALEFACTOR "
         "100, STARTDISTANCE 0, ENDDISTANCE 50)");
     ast::Document* d = document(r);
-    CHECK(d != nullptr && d->geometries.size() == 1);
-    if (d == nullptr || d->geometries.size() != 1) return;
+    REQUIRE(d != nullptr && d->geometries.size() == 1);
     auto* g = static_cast<ast::ClothoidGeom*>(d->geometries[0]);
     CHECK(g->referenceLocation != nullptr);
     CHECK(g->scaleFactor.has_value() && *g->scaleFactor == 100);
@@ -162,8 +151,7 @@ void clothoid_two_forms_read_back() {
   {
     cursiv::ParseResult r = parse("CLOTHOID (0, 0.005, 80)");
     ast::Document* d = document(r);
-    CHECK(d != nullptr && d->geometries.size() == 1);
-    if (d == nullptr || d->geometries.size() != 1) return;
+    REQUIRE(d != nullptr && d->geometries.size() == 1);
     auto* g = static_cast<ast::ClothoidGeom*>(d->geometries[0]);
     CHECK(g->referenceLocation == nullptr && !g->scaleFactor.has_value());
     CHECK(g->startKappa.has_value() && *g->startKappa == 0);
@@ -180,8 +168,7 @@ void spiral_type_text_read_back() {
       "SPIRALCURVE (REFERENCELOCATION AFFINEPLACEMENT EMPTY, LENGTH 1, "
       "STARTCURVATURE 0, ENDCURVATURE 0, SPIRALTYPE POINT)");
   ast::Document* d = document(r);
-  CHECK(d != nullptr && d->geometries.size() == 1);
-  if (d == nullptr || d->geometries.size() != 1) return;
+  REQUIRE(d != nullptr && d->geometries.size() == 1);
   auto* g = static_cast<ast::SpiralCurveGeom*>(d->geometries[0]);
   CHECK(g->spiralType == "POINT");
 
@@ -189,8 +176,7 @@ void spiral_type_text_read_back() {
       "SPIRALCURVE (REFERENCELOCATION AFFINEPLACEMENT EMPTY, LENGTH 1, "
       "STARTCURVATURE 0, ENDCURVATURE 0, SPIRALTYPE trailing-space   )");
   ast::Document* d2 = document(r2);
-  CHECK(d2 != nullptr && d2->geometries.size() == 1);
-  if (d2 == nullptr || d2->geometries.size() != 1) return;
+  REQUIRE(d2 != nullptr && d2->geometries.size() == 1);
   auto* g2 = static_cast<ast::SpiralCurveGeom*>(d2->geometries[0]);
   CHECK(g2->spiralType == "trailing-space");
 }
@@ -202,12 +188,10 @@ void tin_element_read_back() {
       "TIN (PATCHES ((0 0, 1 0, 0 1)) ELEMENTS (BREAKLINE ID 7 TAG "
       "\"ridge line\" LINESTRING (0 0, 1 1)))");
   ast::Document* d = document(r);
-  CHECK(d != nullptr && d->geometries.size() == 1);
-  if (d == nullptr || d->geometries.size() != 1) return;
+  REQUIRE(d != nullptr && d->geometries.size() == 1);
   auto* tin = static_cast<ast::TinGeom*>(d->geometries[0]);
   CHECK(tin->patchTriangles.size() == 1);
-  CHECK(tin->elements.size() == 1);
-  if (tin->elements.size() != 1) return;
+  REQUIRE(tin->elements.size() == 1);
   const ast::TinElement& el = *tin->elements[0];
   CHECK(el.kind == ast::TinElementKind::breakline);
   CHECK(el.id.has_value() && *el.id == 7);
@@ -221,13 +205,11 @@ void tin_element_read_back() {
 void real_corpus_document_read_back() {
   const std::string text = cursiv::test::readFile(
       (fs::path(CURSIV_EXAMPLE_DIR) / "example" / "example2.wkt").string());
-  cursiv::ParseResult r = parse(text);
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+  cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), text);
+
   ast::Document* d = document(r);
-  CHECK(d != nullptr);
-  if (d == nullptr) return;
-  CHECK(d->geometries.size() == 39);
-  if (d->geometries.size() != 39) return;
+  REQUIRE(d != nullptr);
+  REQUIRE(d->geometries.size() == 39);
 
   auto* first = static_cast<ast::PointGeom*>(d->geometries[0]);  // POINT (1 2)
   CHECK(first->value != nullptr && first->value->ordinates.size() == 2 &&
@@ -236,8 +218,7 @@ void real_corpus_document_read_back() {
   // COMPOUNDCURVE ((0 0, 100 0), CLOTHOID (0, 0.005, 48),
   //   CIRCULARSTRING (147.93 1.92, 200 50, 150 100), CLOTHOID (0.005, 0, 42))
   auto* last = static_cast<ast::CompoundCurveGeom*>(d->geometries[38]);
-  CHECK(last->members.size() == 4);
-  if (last->members.size() != 4) return;
+  REQUIRE(last->members.size() == 4);
   auto* seg0 = std::get_if<ast::PointList*>(&last->members[0]);
   CHECK(seg0 != nullptr && *seg0 != nullptr && (*seg0)->points.size() == 2);
   auto* seg1 = std::get_if<ast::Geometry*>(&last->members[1]);
@@ -253,8 +234,9 @@ void real_corpus_document_read_back() {
 }  // namespace
 
 int main() {
-  CHECK(native_regressions());
-  if (!audit_regressions::run()) return 1;
+  cursiv::test::countExpectations();
+  native_regressions();
+  audit_regressions::run();
   corpus_parses_clean();
   coverage_parses_clean();
   point_ordinates_read_back();

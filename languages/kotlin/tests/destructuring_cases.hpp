@@ -1,38 +1,31 @@
 #pragma once
 
-#include <cstdio>
 #include <initializer_list>
 #include <string_view>
 #include <type_traits>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "kotlin/ast.hpp"
 
 namespace kotlin_destructuring {
 
-inline bool run(const auto& language) {
+inline void run(const auto& language) {
   namespace a = kotlin::ast;
   using Kind = a::DestructuringKind;
   struct Entry {
     std::string_view name, type, valOrVar, source;
     unsigned annotations = 0;
   };
-  bool ok = true;
-  unsigned positives = 0;
-  auto check = [&](bool value, const char* reason, std::string_view source) {
-    if (!value) {
-      std::fprintf(stderr, "kotlin destructuring: %s; source=%.*s\n", reason,
-                   int(source.size()), source.data());
-      ok = false;
-    }
-  };
+
   auto owned = [&](const cursiv::ParseResult& result) {
     if (!result.value) return false;
     bool valid = true;
     std::unordered_set<const cursiv::AstNode*> seen;
-    auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         valid = false;
         return;
@@ -51,7 +44,8 @@ inline bool run(const auto& language) {
                                  std::initializer_list<Entry> entries,
                                  bool isVar = false,
                                  std::string_view loopPrefix = {}) {
-    const auto result = language.parser->parse(source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*language.parser, source, source);
     const Owner* owner = nullptr;
     unsigned owners = 0;
     for (const auto* node : result.nodes())
@@ -60,40 +54,39 @@ inline bool run(const auto& language) {
         owner = value;
         ++owners;
       }
-    bool correct = result.accepted && !result.cst().recovered() &&
-                   result.diagnostics.empty() && owner && owners == 1 &&
-                   owner->declarators.size() == entries.size();
+    CHECK(owners == 1);
+    CHECK(owner && owner->declarators.size() == entries.size());
     if constexpr (std::is_same_v<Owner, a::PropertyDecl>)
-      correct &= owner && owner->isVar == isVar;
+      CHECK(owner && owner->isVar == isVar);
     if constexpr (std::is_same_v<Owner, a::ForExpr>)
-      correct &= owner && owner->valOrVar == loopPrefix;
+      CHECK(owner && owner->valOrVar == loopPrefix);
     if (owner && owner->declarators.size() == entries.size()) {
       unsigned i = 0;
       for (const auto& expected : entries) {
         const auto* entry = owner->declarators[i++];
-        const auto* type =
-            entry ? cursiv::ast_cast<a::UserType>(entry->type) : nullptr;
-        correct &=
-            entry && entry->parent == owner && entry->name == expected.name &&
-            entry->valOrVar == expected.valOrVar &&
-            entry->sourceName == expected.source && entry->modifiers.empty() &&
-            entry->annotations.size() == expected.annotations;
-        if (expected.type.empty())
-          correct &= entry && !entry->type;
-        else
-          correct &= type && type->segments.size() == 1 &&
-                     type->segments[0]->name == expected.type &&
-                     type->parent == entry;
-        if (entry)
-          for (const auto* annotation : entry->annotations)
-            correct &= annotation && annotation->name == "A" &&
-                       annotation->parent == entry;
+        CHECK(entry != nullptr);
+        if (!entry) continue;
+        const auto* type = cursiv::ast_cast<a::UserType>(entry->type);
+        CHECK(entry->parent == owner);
+        CHECK(entry->name == expected.name);
+        CHECK(entry->valOrVar == expected.valOrVar);
+        CHECK(entry->sourceName == expected.source);
+        CHECK(entry->modifiers.empty());
+        CHECK(entry->annotations.size() == expected.annotations);
+        if (expected.type.empty()) {
+          CHECK(!entry->type);
+        } else {
+          CHECK(type && type->segments.size() == 1 &&
+                type->segments[0]->name == expected.type);
+          CHECK(type && type->parent == entry);
+        }
+        for (const auto* annotation : entry->annotations) {
+          CHECK(annotation && annotation->name == "A");
+          CHECK(annotation && annotation->parent == entry);
+        }
       }
     }
-    check(correct, "form, ordered names, types, entry mutability and renaming",
-          source);
-    check(owned(result), "complete unique AST/CST ownership", source);
-    ++positives;
+    CHECK(owned(result));
   };
   verify.template operator()<a::PropertyDecl>(
       "fun f(){ val (a: Int = aa, b,) = source }", Kind::named,
@@ -142,7 +135,6 @@ inline bool run(const auto& language) {
   verify.template operator()<a::PropertyDecl>(
       "fun f(){ val (a,b) = source }", Kind::named,
       {{"a", "", "", ""}, {"b", "", "", ""}});
-  unsigned negatives = 0;
   for (const std::string_view source :
        {"fun f(){ val [a = aa, b] = source }",
         "fun f(){ [val a = aa, val b] = source }",
@@ -158,17 +150,9 @@ inline bool run(const auto& language) {
         "fun f(){ val (a = member.x,b) = source }",
         "fun f(){ val (a = 1,b) = source }"}) {
     const auto result = language.parser->parse(source, cursiv::kNoCancel);
-    check(!result.accepted || result.cst().recovered() ||
-              !result.diagnostics.empty(),
-          "invalid rename, mixed mode, var parameter or empty list rejected",
-          source);
-    ++negatives;
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
-  std::printf(
-      "kotlin destructuring: %u positives, %u negatives, fields and complete "
-      "ownership\n",
-      positives, negatives);
-  return ok;
 }
 
 }  // namespace kotlin_destructuring

@@ -1,29 +1,23 @@
 #pragma once
-#include <cstdio>
 #include <iterator>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/Document.hpp"
 #include "pcre/ast.hpp"
 namespace pcre_audit {
 template <class Language>
-bool modern_cases(const Language& language) {
+void modern_cases(const Language& language) {
   namespace ast = pcre::ast;
   const auto& parser = *language.language.parser;
-  bool ok = true;
-  unsigned checks = 0;
-  auto check = [&](bool condition, const char* message) {
-    ++checks;
-    if (!condition) {
-      std::fprintf(stderr, "pcre audit: %s\n", message);
-      ok = false;
-    }
-  };
+
   struct Case {
     std::string_view name, source;
   };
@@ -84,17 +78,13 @@ bool modern_cases(const Language& language) {
       {"notempty-option.pcre", R"PC((*NOTEMPTY)a)PC"},
   };
   for (const auto& entry : valid) {
-    auto result = parser.parse(entry.source, cursiv::kNoCancel);
-    const bool clean = result.accepted && !result.cst().recovered() &&
-                       result.diagnostics.empty();
-    if (!clean)
-      std::fprintf(stderr, "pcre native form: %.*s\n", int(entry.name.size()),
-                   entry.name.data());
-    check(clean, "native form parses without repair");
+    auto result =
+        cursiv::test::expectCleanParse(parser, entry.source, entry.source);
+
     std::unordered_set<const cursiv::AstNode*> reachable;
     bool parents = true;
     auto walk = [&](auto&& self, const cursiv::AstNode* node,
-                    const cursiv::AstNode* parent) -> void {
+                    const cursiv::AstNode* parent) {
       if (!node || !reachable.insert(node).second) {
         parents = false;
         return;
@@ -127,14 +117,11 @@ bool modern_cases(const Language& language) {
       }
     };
     walk(walk, result.value, nullptr);
-    check(parents && reachable.size() == result.nodes().size(),
-          "every captured node is reachable once with its exact field parent");
+    CHECK(parents && reachable.size() == result.nodes().size());
   }
   auto parse = [&](std::string_view source) {
-    auto result = parser.parse(source, cursiv::kNoCancel);
-    check(result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty(),
-          "content fixture parses cleanly");
+    auto result = cursiv::test::expectCleanParse(parser, source);
+
     return result;
   };
   auto sequence =
@@ -157,23 +144,19 @@ bool modern_cases(const Language& language) {
     auto result = parse(R"PC(\pLx\PLy)PC");
     auto first = cursiv::ast_cast<ast::CharacterType>(item(result, 0));
     auto third = cursiv::ast_cast<ast::CharacterType>(item(result, 2));
-    check(
-        sequence(result) && sequence(result)->items.size() == 4 && first &&
-            first->text == "\\pL" && third && third->text == "\\PL" &&
-            literal(item(result, 1), "x") && literal(item(result, 3), "y"),
-        "short properties consume one letter and preserve following literals");
+    CHECK(sequence(result) && sequence(result)->items.size() == 4 && first &&
+          first->text == "\\pL" && third && third->text == "\\PL" &&
+          literal(item(result, 1), "x") && literal(item(result, 3), "y"));
   }
   {
     auto result = parse(R"PC(\Qab\E+)PC");
     auto repeat = cursiv::ast_cast<ast::Quantified>(item(result, 1));
-    check(sequence(result) && sequence(result)->items.size() == 2 &&
-              literal(item(result, 0), "a") && repeat &&
-              literal(repeat->operand, "b") &&
-              repeat->kind == ast::QuantifierKind::plus,
-          "quoted quantifier belongs to the final quoted character");
-    check(repeat && repeat->operand->parent == repeat &&
-              repeat->parent == sequence(result),
-          "quoted quantifier exact parents");
+    CHECK(sequence(result) && sequence(result)->items.size() == 2 &&
+          literal(item(result, 0), "a") && repeat &&
+          literal(repeat->operand, "b") &&
+          repeat->kind == ast::QuantifierKind::plus);
+    CHECK(repeat && repeat->operand->parent == repeat &&
+          repeat->parent == sequence(result));
   }
   {
     auto result = parse(R"PC([\Qab\E-z])PC");
@@ -181,29 +164,80 @@ bool modern_cases(const Language& language) {
     auto range = cls && cls->atoms.size() == 2
                      ? cursiv::ast_cast<ast::CharacterClassRange>(cls->atoms[1])
                      : nullptr;
-    check(cls && cls->atoms.size() == 2 && literal(cls->atoms[0], "a") &&
-              range && literal(range->from, "b") && literal(range->to, "z"),
-          "quoted class range uses the last quoted character");
-    check(range && range->parent == cls && range->from->parent == range &&
-              range->to->parent == range,
-          "quoted class range exact parents");
+    CHECK(cls && cls->atoms.size() == 2 && literal(cls->atoms[0], "a") &&
+          range && literal(range->from, "b") && literal(range->to, "z"));
+    CHECK(range && range->parent == cls && range->from->parent == range &&
+          range->to->parent == range);
+  }
+  // A dash makes a range before a literal and is a literal everywhere else.
+  for (auto [source, from, to, atoms] :
+       {std::tuple{R"PC([a-z-])PC", "a", "z", 2U},
+        {R"PC([a--b])PC", "a", "-", 2U},
+        {R"PC([]-a-z])PC", "]", "a", 3U},
+        {R"PC([--\]])PC", "-", "\\]", 1U},
+        {R"PC([a-\N{U+7a}])PC", "a", "\\N{U+7a}", 1U}}) {
+    auto result = parse(source);
+    auto cls = cursiv::ast_cast<ast::CharacterClass>(item(result, 0));
+    auto range = cls && cls->atoms.size() == atoms
+                     ? cursiv::ast_cast<ast::CharacterClassRange>(cls->atoms[0])
+                     : nullptr;
+    CHECK(range && literal(range->from, from) && literal(range->to, to));
+  }
+  // A set after a dash is never the start of a range end.
+  for (auto source :
+       {R"PC([a-z-[:alpha:])PC", R"PC([a--[:alpha:])PC", R"PC([a-z-\p{x]})PC"})
+    CHECK(!parser.parse(source, cursiv::kNoCancel).diagnostics.empty());
+  for (auto source :
+       {R"PC([a-])PC", R"PC([a-\pL])PC", R"PC([a-[:alpha:]])PC",
+        R"PC([a-[:^alpha:]])PC", R"PC([a-\N])PC", R"PC([a-\E])PC"}) {
+    auto result = parse(source);
+    auto cls = cursiv::ast_cast<ast::CharacterClass>(item(result, 0));
+    CHECK(cls && cls->atoms.size() >= 2 && literal(cls->atoms[0], "a") &&
+          literal(cls->atoms[1], "-"));
+  }
+  {
+    auto result = parse(R"PC((?:a)(?i:b)(?^:c)(d))PC");
+    for (std::size_t i = 0; i != 4; ++i) {
+      auto group = cursiv::ast_cast<ast::Group>(item(result, i));
+      CHECK(group &&
+            group->kind == (i == 3 ? ast::GroupKind::capturing
+                                   : ast::GroupKind::non_capturing) &&
+            group->onFlags == (i == 1 ? "i" : "") &&
+            group->resetFlags == (i == 2) && group->body->branches.size() == 1);
+    }
+  }
+  // A brace is a literal where it opens no count.
+  for (auto source :
+       {R"PC(a{})PC", R"PC(a{,}?)PC", R"PC(a{2,x})PC", R"PC((?x: a { ))PC"}) {
+    auto result = parse(source);
+    auto group = cursiv::ast_cast<ast::Group>(item(result, 0));
+    auto items = group ? group->body->branches[0] : sequence(result);
+    CHECK(items && items->items.size() >= 2 && literal(items->items[0], "a") &&
+          literal(items->items[1], "{"));
+  }
+  for (auto [source, from, to] : {std::tuple{"a{2}", 2, 0},
+                                  {"a{ 2 , }", 2, 0},
+                                  {"a{,3}+", 0, 3},
+                                  {"a{2,3}", 2, 3}}) {
+    auto result = parse(source);
+    auto count = cursiv::ast_cast<ast::Quantified>(item(result, 0));
+    CHECK(count && literal(count->operand, "a") &&
+          count->kind == ast::QuantifierKind::range && count->from == from &&
+          count->to.value_or(0) == to);
   }
   for (auto source : {"a(?#note)+", "a+(?#note)?", "a(?#first)(?#second)+"}) {
     auto result = parse(source);
     auto repeat = cursiv::ast_cast<ast::Quantified>(item(result, 0));
-    check(sequence(result) && sequence(result)->items.size() == 1 && repeat &&
-              literal(repeat->operand, "a") &&
-              repeat->kind == ast::QuantifierKind::plus,
-          "comments preserve the repeat operand");
+    CHECK(sequence(result) && sequence(result)->items.size() == 1 && repeat &&
+          literal(repeat->operand, "a") &&
+          repeat->kind == ast::QuantifierKind::plus);
     auto note = repeat && !repeat->annotations.empty()
                     ? cursiv::ast_cast<ast::Comment>(repeat->annotations[0])
                     : nullptr;
-    check(note && note->parent == repeat &&
-              (note->text == "note" || note->text == "first"),
-          "comments remain owned source nodes");
+    CHECK(note && note->parent == repeat &&
+          (note->text == "note" || note->text == "first"));
     if (std::string_view(source) == "a+(?#note)?")
-      check(repeat && repeat->mode == ast::QuantifierMode::lazy,
-            "comment before lazy suffix preserves mode");
+      CHECK(repeat && repeat->mode == ast::QuantifierMode::lazy);
   }
   {
     auto result = parse(R"PC(a\Q\E+)PC");
@@ -212,32 +246,27 @@ bool modern_cases(const Language& language) {
         repeat && repeat->annotations.size() == 1
             ? cursiv::ast_cast<ast::QuoteBoundary>(repeat->annotations[0])
             : nullptr;
-    check(repeat && literal(repeat->operand, "a") && boundary &&
-              boundary->text == "\\Q\\E" && boundary->parent == repeat,
-          "empty quote does not become the repeated operand");
+    CHECK(repeat && literal(repeat->operand, "a") && boundary &&
+          boundary->text == "\\Q\\E" && boundary->parent == repeat);
   }
   {
     auto result = parse(R"PC(\x4\x{4}\o{7}\x{ 41 }\o{ 101 })PC");
     constexpr std::string_view spellings[] = {"\\x4", "\\x{4}", "\\o{7}",
                                               "\\x{ 41 }", "\\o{ 101 }"};
-    check(sequence(result) &&
-              sequence(result)->items.size() == std::size(spellings),
-          "character codes are single literal atoms");
+    CHECK(sequence(result) &&
+          sequence(result)->items.size() == std::size(spellings));
     for (std::size_t i = 0; i < std::size(spellings); ++i)
-      check(literal(item(result, i), spellings[i]),
-            "character code retains full spelling");
+      CHECK(literal(item(result, i), spellings[i]));
   }
   {
     auto result = parse("a{,2}b{ 1,\t2 }?");
     auto first = cursiv::ast_cast<ast::Quantified>(item(result, 0));
     auto second = cursiv::ast_cast<ast::Quantified>(item(result, 1));
-    check(first && first->from == 0 && first->hasComma && first->to == 2 &&
-              literal(first->operand, "a"),
-          "omitted repeat minimum is zero");
-    check(second && second->from == 1 && second->to == 2 && second->hasComma &&
-              second->mode == ast::QuantifierMode::lazy &&
-              literal(second->operand, "b"),
-          "spaces and tab in repeat bounds preserve values and mode");
+    CHECK(first && first->from == 0 && first->hasComma && first->to == 2 &&
+          literal(first->operand, "a"));
+    CHECK(second && second->from == 1 && second->to == 2 && second->hasComma &&
+          second->mode == ast::QuantifierMode::lazy &&
+          literal(second->operand, "b"));
   }
   {
     auto result = parse("(?-i:Ab)(?^:c)(?n)(?<name>d)");
@@ -245,17 +274,14 @@ bool modern_cases(const Language& language) {
     auto second = cursiv::ast_cast<ast::Group>(item(result, 1));
     auto option = cursiv::ast_cast<ast::OptionSetting>(item(result, 2));
     auto named = cursiv::ast_cast<ast::Group>(item(result, 3));
-    check(first && first->kind == ast::GroupKind::non_capturing &&
-              first->onFlags.empty() && first->offFlags == "i" &&
-              !first->resetFlags,
-          "scoped unset-only flags");
-    check(second && second->resetFlags &&
-              second->kind == ast::GroupKind::non_capturing &&
-              second->onFlags.empty() && second->offFlags.empty(),
-          "scoped reset flags");
-    check(option && option->text == "n" && named && named->name == "name" &&
-              named->kind == ast::GroupKind::named_angle,
-          "no-auto-capture option and named source group remain distinct");
+    CHECK(first && first->kind == ast::GroupKind::non_capturing &&
+          first->onFlags.empty() && first->offFlags == "i" &&
+          !first->resetFlags);
+    CHECK(second && second->resetFlags &&
+          second->kind == ast::GroupKind::non_capturing &&
+          second->onFlags.empty() && second->offFlags.empty());
+    CHECK(option && option->text == "n" && named && named->name == "name" &&
+          named->kind == ast::GroupKind::named_angle);
   }
   {
     auto result = parse(R"PC((a)\1\g-1\11[\1])PC");
@@ -263,14 +289,10 @@ bool modern_cases(const Language& language) {
     auto relative = cursiv::ast_cast<ast::Backreference>(item(result, 2));
     auto ambiguous = cursiv::ast_cast<ast::NumericEscape>(item(result, 3));
     auto cls = cursiv::ast_cast<ast::CharacterClass>(item(result, 4));
-    check(numeric && numeric->number == 1 && numeric->sign.empty(),
-          "bare single digit is a backreference");
-    check(relative && relative->number == 1 && relative->sign == "-",
-          "unbraced relative backreference fields");
-    check(ambiguous && ambiguous->text == "\\11",
-          "ambiguous legacy numeric syntax is not mislabeled as a literal");
-    check(cls && cls->atoms.size() == 1 && literal(cls->atoms[0], "\\1"),
-          "numeric escape inside a class stays a character");
+    CHECK(numeric && numeric->number == 1 && numeric->sign.empty());
+    CHECK(relative && relative->number == 1 && relative->sign == "-");
+    CHECK(ambiguous && ambiguous->text == "\\11");
+    CHECK(cls && cls->atoms.size() == 1 && literal(cls->atoms[0], "\\1"));
   }
   {
     auto result = parse("a(?C'hello''world')(?C{a}}b)c})(?C'')(?C7)(?C)b");
@@ -279,16 +301,12 @@ bool modern_cases(const Language& language) {
     auto empty = cursiv::ast_cast<ast::Callout>(item(result, 3));
     auto number = cursiv::ast_cast<ast::Callout>(item(result, 4));
     auto absent = cursiv::ast_cast<ast::Callout>(item(result, 5));
-    check(a && a->stringArgument && a->text == "hello'world" && !a->number,
-          "quoted callout matches the native enumerated value");
-    check(b && b->stringArgument && b->text == "a}b)c",
-          "brace callout matches the native enumerated value");
-    check(
-        empty && empty->stringArgument && empty->text.empty() && !empty->number,
-        "empty string callout stays distinct from absent argument");
-    check(number && number->number == 7 && !number->stringArgument && absent &&
-              !absent->number && !absent->stringArgument,
-          "number and implicit-zero callout source fields");
+    CHECK(a && a->stringArgument && a->text == "hello'world" && !a->number);
+    CHECK(b && b->stringArgument && b->text == "a}b)c");
+    CHECK(empty && empty->stringArgument && empty->text.empty() &&
+          !empty->number);
+    CHECK(number && number->number == 7 && !number->stringArgument && absent &&
+          !absent->number && !absent->stringArgument);
   }
   {
     auto result =
@@ -298,47 +316,40 @@ bool modern_cases(const Language& language) {
     auto nonatomic = cursiv::ast_cast<ast::Group>(item(result, 2));
     auto behind = cursiv::ast_cast<ast::Group>(item(result, 3));
     auto atomic = cursiv::ast_cast<ast::Group>(item(result, 4));
-    check(mark && mark->verb == "MARK" && mark->hasName &&
-              mark->name == "hello-world text",
-          "MARK name is unrestricted source text");
-    check(ahead && ahead->kind == ast::GroupKind::lookahead && nonatomic &&
-              nonatomic->kind == ast::GroupKind::non_atomic_lookahead &&
-              behind && behind->kind == ast::GroupKind::non_atomic_lookbehind &&
-              atomic && atomic->kind == ast::GroupKind::atomic,
-          "short and long group aliases preserve group kinds");
+    CHECK(mark && mark->verb == "MARK" && mark->hasName &&
+          mark->name == "hello-world text");
+    CHECK(ahead && ahead->kind == ast::GroupKind::lookahead && nonatomic &&
+          nonatomic->kind == ast::GroupKind::non_atomic_lookahead && behind &&
+          behind->kind == ast::GroupKind::non_atomic_lookbehind && atomic &&
+          atomic->kind == ast::GroupKind::atomic);
   }
   {
     auto result = parse("(a)?(?(1)|b)(?(DEFINE))");
     auto condition = cursiv::ast_cast<ast::ConditionalPattern>(item(result, 1));
     auto define = cursiv::ast_cast<ast::ConditionalPattern>(item(result, 2));
-    check(condition && condition->conditionText == "1" &&
-              condition->thenBranch && condition->thenBranch->items.empty() &&
-              condition->elseBranch &&
-              condition->elseBranch->items.size() == 1 &&
-              literal(condition->elseBranch->items[0], "b"),
-          "conditional empty branch is a real empty sequence");
-    check(define && define->conditionText == "DEFINE" && define->thenBranch &&
-              define->thenBranch->items.empty() && !define->elseBranch,
-          "empty DEFINE preserves condition and branch presence");
+    CHECK(condition && condition->conditionText == "1" &&
+          condition->thenBranch && condition->thenBranch->items.empty() &&
+          condition->elseBranch && condition->elseBranch->items.size() == 1 &&
+          literal(condition->elseBranch->items[0], "b"));
+    CHECK(define && define->conditionText == "DEFINE" && define->thenBranch &&
+          define->thenBranch->items.empty() && !define->elseBranch);
   }
   {
     auto result = parse(R"PC((a)\g<1>\g'1'\g<-1>\g'-1')PC");
     for (std::size_t i = 1; i <= 4; ++i) {
       const auto* call =
           cursiv::ast_cast<ast::SubroutineReference>(item(result, i));
-      check(call && call->number == 1 && call->name.empty() &&
-                call->sign == (i <= 2 ? "" : "-") &&
-                call->parent == sequence(result),
-            "Oniguruma numeric subroutines keep number, sign and parent");
+      CHECK(call && call->number == 1 && call->name.empty() &&
+            call->sign == (i <= 2 ? "" : "-") &&
+            call->parent == sequence(result));
     }
   }
   {
     auto result = parse(R"PC((?<x>a)\g{ x }\k{ x })PC");
     for (std::size_t i = 1; i <= 2; ++i) {
       const auto* call = cursiv::ast_cast<ast::Backreference>(item(result, i));
-      check(call && call->name == "x" && !call->number &&
-                call->parent == sequence(result),
-            "braced named backreferences allow native horizontal padding");
+      CHECK(call && call->name == "x" && !call->number &&
+            call->parent == sequence(result));
     }
   }
   auto validate = [&](std::string source, std::string_view code,
@@ -348,24 +359,24 @@ bool modern_cases(const Language& language) {
     document.language = &language.language;
     document.parseResult =
         parser.parse(document.textDocument().getText(), cursiv::kNoCancel);
-    check(document.parseResult.accepted && !document.parseRecovered(),
-          "invalid form reaches AST validation");
+    CHECK(document.parseResult.accepted && !document.parseRecovered());
     if (document.parseResult.value)
       document.parseResult.value->parent = &document;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document, diagnostics,
-                                                          cursiv::kNoCancel);
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            document, cursiv::kNoCancel);
     unsigned count = 0;
-    for (const auto& diagnostic : diagnostics)
+    for (const auto& diagnostic : diagnostics) {
       if (diagnostic.code && diagnostic.code->isString() &&
           diagnostic.code->string() == code) {
         ++count;
-        if (!fragment.empty())
-          check(diagnostic.range.begin ==
-                    document.textDocument().getText().find(fragment),
-                "runtime diagnostic selects the offending field");
+        if (!fragment.empty()) {
+          CHECK(diagnostic.range.begin ==
+                document.textDocument().getText().find(fragment));
+        }
       }
-    check(count == 1, "runtime diagnostic code and count");
+    }
+    CHECK(count == 1);
   };
   validate("a{4,2}", "pcre.repeat-order", "2");
   validate("a{65536}", "pcre.repeat-limit", "65536");
@@ -385,8 +396,5 @@ bool modern_cases(const Language& language) {
   validate("(*UTF)(?<١>a)", "pcre.group-name", "١");
   validate("[\\R]", "pcre.class-escape", "\\R");
   validate("a(?i)+", "pcre.repeat-target", "(?i)");
-  std::printf("pcre audit: %zu checked native forms, %u checks\n",
-              std::size(valid), checks);
-  return ok;
 }
 }  // namespace pcre_audit

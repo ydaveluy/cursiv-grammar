@@ -19,18 +19,12 @@ inline J coordinate(std::string_view raw) {
 }
 inline J feature_view(const gff3::ast::Feature& f) {
   J::Object attributes;
-  if (f.attributesMissing) attributes.emplace(".", J::Array{});
+  if (f.attributesMissing) attributes["."] = J::Array{};
   for (auto* a : f.attributes) {
-    J::Array values;
+    auto& values = attributes[a->key];
+    if (!values.isArray()) values = J::Array{};
     if (!(a->values.size() == 1 && a->values[0].empty()))
-      for (auto raw : a->values) values.emplace_back(unquote(raw));
-    auto key = std::string(a->key);
-    if (auto it = attributes.find(key); it != attributes.end()) {
-      auto arr = it->second.array();
-      arr.insert(arr.end(), values.begin(), values.end());
-      it->second = J(std::move(arr));
-    } else
-      attributes.emplace(key, J(std::move(values)));
+      for (auto raw : a->values) values.array().emplace_back(unquote(raw));
   }
   J::Array extra;
   for (auto x : f.extra) extra.emplace_back(x);
@@ -47,9 +41,10 @@ inline J feature_view(const gff3::ast::Feature& f) {
 }
 inline J features_view(const gff3::ast::Document& doc) {
   J::Array fs;
-  for (const auto& line : doc.lines)
+  for (const auto& line : doc.lines) {
     if (const auto* f = std::get_if<gff3::ast::Feature*>(&line); f && *f)
       fs.push_back(feature_view(**f));
+  }
   return fs;
 }
 
@@ -67,10 +62,11 @@ inline J fasta_view(const gff3::ast::Document& doc) {
 
 inline J directives_view(const gff3::ast::Document& doc) {
   J::Array ds;
-  for (const auto& line : doc.lines)
+  for (const auto& line : doc.lines) {
     if (auto* c = std::get_if<gff3::ast::CommentLine*>(&line);
         c && *c && (*c)->text.starts_with("##"))
       ds.emplace_back((*c)->text.substr(2));
+  }
   return ds;
 }
 

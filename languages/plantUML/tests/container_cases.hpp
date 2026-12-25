@@ -1,24 +1,17 @@
 #pragma once
 
-#include <cstdio>
 #include <string_view>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/utils/Cancellation.hpp"
 #include "plantuml/ast.hpp"
 
 namespace plantuml_containers {
-inline bool run(const auto& language) {
+inline void run(const auto& language) {
   namespace a = plantuml::ast;
-  bool ok = true;
-  auto check = [&](bool value, const char* reason, std::string_view name) {
-    if (!value) {
-      std::fprintf(stderr, "plantuml container: %s; case=%.*s\n", reason,
-                   int(name.size()), name.data());
-      ok = false;
-    }
-  };
+
   struct Case {
     const char* name;
     const char* source;
@@ -126,7 +119,7 @@ inline bool run(const auto& language) {
     const auto result = language.parser->parse(c.source, cursiv::kNoCancel);
     const bool clean = result.accepted && !result.cst().recovered() &&
                        result.diagnostics.empty();
-    check(clean == c.clean, "native named-container syntax boundary", c.name);
+    CHECK(clean == c.clean);
     if (!clean || !c.clean) continue;
     const auto* doc = cursiv::ast_cast<a::Document>(result.value);
     const auto* first =
@@ -148,18 +141,16 @@ inline bool run(const auto& language) {
             ? 0u
         : name == "implicit-outer-close" ? 1u
                                          : c.containers;
-    check(doc && doc->hasRootClose == rootClose && containers == c.containers &&
-              closed == expectedClosed,
-          "explicit container and root closing flags", c.name);
-    check((!c.containers && !first) ||
-              (first && first->kind == c.kind && first->name == c.id &&
-               first->displayName == c.display &&
-               first->stereotype == c.stereotype && first->color == c.color &&
-               first->elements.size() == c.children),
-          "container kind, names, decoration and child list retained", c.name);
+    CHECK(doc && doc->hasRootClose == rootClose && containers == c.containers &&
+          closed == expectedClosed);
+    CHECK((!c.containers && !first) ||
+          (first && first->kind == c.kind && first->name == c.id &&
+           first->displayName == c.display &&
+           first->stereotype == c.stereotype && first->color == c.color &&
+           first->elements.size() == c.children));
     std::unordered_set<const cursiv::AstNode*> seen;
     bool owned = result.value && !result.value->parent;
-    auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         owned = false;
         return;
@@ -172,14 +163,12 @@ inline bool run(const auto& language) {
           });
     };
     if (result.value) walk(walk, *result.value);
-    check(owned && seen.size() == result.nodes().size(),
-          "complete unique AST/CST ownership", c.name);
+    CHECK(owned && seen.size() == result.nodes().size());
     if (name == "root-close-after-class") {
       const auto* cls = doc && doc->elements.size() == 1
                             ? cursiv::ast_cast<a::ClassDecl>(doc->elements[0])
                             : nullptr;
-      check(cls && cls->name == "A", "root close preserves the existing class",
-            c.name);
+      CHECK(cls && cls->name == "A");
     }
     if (!first) continue;
     if (name == "nested" || name == "mixed" ||
@@ -191,14 +180,11 @@ inline bool run(const auto& language) {
       const auto* cls = child && child->elements.size() == 1
                             ? cursiv::ast_cast<a::ClassDecl>(child->elements[0])
                             : nullptr;
-      check(child && child->name == "Q" &&
-                child->kind == (name == "mixed" ? "namespace" : "package") &&
-                cls && cls->name == "A",
-            "recursive container hierarchy retained", c.name);
+      CHECK(child && child->name == "Q" &&
+            child->kind == (name == "mixed" ? "namespace" : "package") && cls &&
+            cls->name == "A");
       if (name == "implicit-outer-close")
-        check(!first->hasClosingBrace && child && child->hasClosingBrace,
-              "explicit inner close and implicit outer close remain distinct",
-              c.name);
+        CHECK(!first->hasClosingBrace && child && child->hasClosingBrace);
     } else if (name == "closed-followed-by-class") {
       const auto* child =
           first->elements.size() == 1
@@ -208,9 +194,8 @@ inline bool run(const auto& language) {
           doc->elements.size() == 2
               ? cursiv::ast_cast<a::ClassDecl>(doc->elements[1])
               : nullptr;
-      check(
-          child && child->name == "A" && outside && outside->name == "Outside",
-          "explicit close restores the document scope", c.name);
+      CHECK(child && child->name == "A" && outside &&
+            outside->name == "Outside");
     } else if (name == "elements") {
       const auto* cls = first->elements.size() == 4
                             ? cursiv::ast_cast<a::ClassDecl>(first->elements[0])
@@ -229,20 +214,14 @@ inline bool run(const auto& language) {
           doc->elements.size() == 2
               ? cursiv::ast_cast<a::ClassDecl>(doc->elements[1])
               : nullptr;
-      check(cls && cls->name == "A" && cls->body && en && en->name == "E" &&
-                en->body && note && note->target == "A" &&
-                note->text == " text" && link && link->left == "A" &&
-                link->right == "B" && link->op == "-->" && outside &&
-                outside->name == "Outside",
-            "structured children retain source order and parent scope", c.name);
+      CHECK(cls && cls->name == "A" && cls->body && en && en->name == "E" &&
+            en->body && note && note->target == "A" && note->text == " text" &&
+            link && link->left == "A" && link->right == "B" &&
+            link->op == "-->" && outside && outside->name == "Outside");
     } else if (c.children == 1) {
       const auto* cls = cursiv::ast_cast<a::ClassDecl>(first->elements[0]);
-      check(cls && cls->name == "A", "class child retained", c.name);
+      CHECK(cls && cls->name == "A");
     }
   }
-  std::puts(
-      "plantuml container: 24 valid, 10 invalid CLASS forms; recursive AST and "
-      "CST ownership");
-  return ok;
 }
 }  // namespace plantuml_containers

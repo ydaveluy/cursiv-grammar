@@ -1,12 +1,13 @@
 #include "yara/Integer.hpp"
 #pragma once
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <type_traits>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/Document.hpp"
@@ -14,18 +15,10 @@
 
 namespace yara_audit {
 template <class Language>
-bool modern_cases(const Language& language) {
+void modern_cases(const Language& language) {
   namespace a = yara::ast;
   const auto& parser = *language.language.parser;
-  bool ok = true;
-  unsigned checks = 0;
-  auto check = [&](bool value, const char* message) {
-    ++checks;
-    if (!value) {
-      std::fprintf(stderr, "yara audit: %s\n", message);
-      ok = false;
-    }
-  };
+
   struct Case {
     std::string_view name, source;
   };
@@ -105,27 +98,21 @@ rule r {condition: included})YR"},
     document.language = &language.language;
     document.parseResult =
         parser.parse(document.textDocument().getText(), cursiv::kNoCancel);
-    check(document.parseResult.accepted && !document.parseRecovered(),
-          "runtime fixture parses without repair");
+    CHECK(document.parseResult.accepted && !document.parseRecovered());
     if (document.parseResult.value)
       document.parseResult.value->parent = &document;
-    std::vector<cursiv::Diagnostic> result;
-    language.language.documentValidator->validateDocument(document, result,
-                                                          cursiv::kNoCancel);
+    auto result = language.language.documentValidator->validateDocument(
+        document, cursiv::kNoCancel);
     return result;
   };
   for (const auto& entry : valid) {
-    auto parsed = parser.parse(entry.source, cursiv::kNoCancel);
-    const bool clean = parsed.accepted && !parsed.cst().recovered() &&
-                       parsed.diagnostics.empty();
-    if (!clean)
-      std::fprintf(stderr, "yara native form: %.*s\n", int(entry.name.size()),
-                   entry.name.data());
-    check(clean, "native-compiled form parses cleanly");
+    auto parsed =
+        cursiv::test::expectCleanParse(parser, entry.source, entry.name);
+
     std::unordered_set<const cursiv::AstNode*> reachable;
     bool parents = true;
     auto walk = [&](auto&& self, const cursiv::AstNode* node,
-                    const cursiv::AstNode* parent) -> void {
+                    const cursiv::AstNode* parent) {
       if (!node || !reachable.insert(node).second) {
         parents = false;
         return;
@@ -203,14 +190,10 @@ rule r {condition: included})YR"},
       }
     };
     walk(walk, parsed.value, nullptr);
-    check(parents && reachable.size() == parsed.nodes().size(),
-          "every captured node is reachable with its exact field parent");
+    CHECK(parents && reachable.size() == parsed.nodes().size());
     auto errors = diagnostics(entry.source);
-    if (!errors.empty())
-      std::fprintf(stderr, "yara native diagnostics: %.*s\n",
-                   int(entry.name.size()), entry.name.data());
-    check(errors.empty(),
-          "native-positive source has no local validation error");
+
+    CHECK(errors.empty());
   }
   auto parse = [&](std::string_view name) {
     for (const auto& entry : valid)
@@ -233,29 +216,25 @@ rule r {condition: included})YR"},
     auto result = parse("meta-precision");
     auto rr = rule(result);
     auto r = rr ? *rr : nullptr;
-    check(r && r->isPrivate() && r->isGlobal() && r->name == "meta_rule" &&
-              r->tags.size() == 2 && r->tags[0] == "first" &&
-              r->tags[1] == "second",
-          "rule flags, identifier and ordered tags");
-    check(
-        r && r->meta.size() == 8 &&
-            yara::integerValue(
-                std::get<a::IntegerLiteral*>(r->meta[0]->value)->text) ==
-                9007199254740993LL &&
-            yara::integerValue(
-                std::get<a::IntegerLiteral*>(r->meta[1]->value)->text) ==
-                INT64_MAX &&
-            yara::integerValue(
-                std::get<a::IntegerLiteral*>(r->meta[2]->value)->text) == -17 &&
-            yara::integerValue(
-                std::get<a::IntegerLiteral*>(r->meta[3]->value)->text) == 15 &&
-            yara::integerValue(
-                std::get<a::IntegerLiteral*>(r->meta[4]->value)->text) == 2048,
-        "metadata retains exact signed integers, octal and size units");
-    check(r && std::get<bool>(r->meta[5]->value) &&
-              !std::get<bool>(r->meta[6]->value) &&
-              std::get<std::string>(r->meta[7]->value) == "a\nB\\\"",
-          "metadata boolean types and decoded string bytes");
+    CHECK(r && r->isPrivate() && r->isGlobal() && r->name == "meta_rule" &&
+          r->tags.size() == 2 && r->tags[0] == "first" &&
+          r->tags[1] == "second");
+    CHECK(r && r->meta.size() == 8 &&
+          yara::integerValue(
+              std::get<a::IntegerLiteral*>(r->meta[0]->value)->text) ==
+              9007199254740993LL &&
+          yara::integerValue(
+              std::get<a::IntegerLiteral*>(r->meta[1]->value)->text) ==
+              INT64_MAX &&
+          yara::integerValue(
+              std::get<a::IntegerLiteral*>(r->meta[2]->value)->text) == -17 &&
+          yara::integerValue(
+              std::get<a::IntegerLiteral*>(r->meta[3]->value)->text) == 15 &&
+          yara::integerValue(
+              std::get<a::IntegerLiteral*>(r->meta[4]->value)->text) == 2048);
+    CHECK(r && std::get<bool>(r->meta[5]->value) &&
+          !std::get<bool>(r->meta[6]->value) &&
+          std::get<std::string>(r->meta[7]->value) == "a\nB\\\"");
   }
   {
     auto result = parse("decoded-string");
@@ -264,8 +243,7 @@ rule r {condition: included})YR"},
     auto text = r && r->strings.size() == 1
                     ? std::get_if<std::string>(&r->strings[0]->value)
                     : nullptr;
-    check(text && *text == std::string_view("a\0b\n\t\r\\\"", 8),
-          "text pattern retains decoded NUL and every following byte");
+    CHECK(text && *text == std::string_view("a\0b\n\t\r\\\"", 8));
   }
   {
     auto result = parse("include-backslash");
@@ -273,8 +251,8 @@ rule r {condition: included})YR"},
     auto inc = doc && doc->declarations.size() == 2
                    ? std::get_if<a::IncludeDecl*>(&doc->declarations[0])
                    : nullptr;
-    check(inc && *inc && (*inc)->path == R"(dir\native.yar)" && rule(result, 1),
-          "include path is raw and declarations remain in source order");
+    CHECK(inc && *inc && (*inc)->path == R"(dir\native.yar)" &&
+          rule(result, 1));
   }
   {
     auto result = parse("builtin-multiply");
@@ -282,10 +260,9 @@ rule r {condition: included})YR"},
     auto r = rr ? *rr : nullptr;
     auto eq = r ? cursiv::ast_cast<a::BinaryExpr>(r->condition) : nullptr;
     auto mul = eq ? cursiv::ast_cast<a::BinaryExpr>(eq->left) : nullptr;
-    check(eq && eq->op == "==" && mul && mul->op == "*" &&
-              literal(mul->left, "filesize") && literal(mul->right, "2") &&
-              literal(eq->right, "0"),
-          "asterisk is an operator adjacent to an identifier");
+    CHECK(eq && eq->op == "==" && mul && mul->op == "*" &&
+          literal(mul->left, "filesize") && literal(mul->right, "2") &&
+          literal(eq->right, "0"));
   }
   {
     auto result = parse("at-and");
@@ -295,34 +272,30 @@ rule r {condition: included})YR"},
         r ? cursiv::ast_cast<a::BinaryExpr>(r->condition) : nullptr;
     auto at =
         conjunction ? cursiv::ast_cast<a::AtExpr>(conjunction->left) : nullptr;
-    check(conjunction && conjunction->op == "and" && at &&
-              literal(at->subject, "$a") && literal(at->offset, "0") &&
-              literal(conjunction->right, "true"),
-          "at binds its arithmetic offset before logical and");
+    CHECK(conjunction && conjunction->op == "and" && at &&
+          literal(at->subject, "$a") && literal(at->offset, "0") &&
+          literal(conjunction->right, "true"));
   }
   {
     auto result = parse("percentage");
     auto rr = rule(result);
     auto r = rr ? *rr : nullptr;
     auto of = r ? cursiv::ast_cast<a::OfExpr>(r->condition) : nullptr;
-    check(of && of->percentage && literal(of->quantifier, "50") && !of->them &&
-              of->set.size() == 2 && of->set[0] == "$a" && of->set[1] == "$b",
-          "percentage flag, quantifier and ordered string set");
+    CHECK(of && of->percentage && literal(of->quantifier, "50") && !of->them &&
+          of->set.size() == 2 && of->set[0] == "$a" && of->set[1] == "$b");
   }
   {
     auto result = parse("rule-set-list");
     auto rr = rule(result, 2);
     auto r = rr ? *rr : nullptr;
     auto of = r ? cursiv::ast_cast<a::OfExpr>(r->condition) : nullptr;
-    check(of && literal(of->quantifier, "any") && of->set.size() == 2 &&
-              of->set[0] == "aa" && of->set[1] == "bb",
-          "rule sets retain every identifier");
+    CHECK(of && literal(of->quantifier, "any") && of->set.size() == 2 &&
+          of->set[0] == "aa" && of->set[1] == "bb");
     auto wildcard = parse("rule-set-wild");
     rr = rule(wildcard, 2);
     r = rr ? *rr : nullptr;
     of = r ? cursiv::ast_cast<a::OfExpr>(r->condition) : nullptr;
-    check(of && of->set.size() == 1 && of->set[0] == "a*",
-          "rule wildcard spelling");
+    CHECK(of && of->set.size() == 1 && of->set[0] == "a*");
   }
   {
     auto result = parse("for-text-enumeration");
@@ -330,11 +303,10 @@ rule r {condition: included})YR"},
     auto r = rr ? *rr : nullptr;
     auto loop = r ? cursiv::ast_cast<a::ForExpr>(r->condition) : nullptr;
     auto set = loop ? cursiv::ast_cast<a::SetExpr>(loop->iterable) : nullptr;
-    check(loop && literal(loop->quantifier, "any") && loop->vars.size() == 1 &&
-              loop->vars[0] == "s" && set && set->items.size() == 2 &&
-              literal(set->items[0], "a", true) &&
-              literal(set->items[1], "b", true),
-          "iterator keeps typed string expressions and variable");
+    CHECK(loop && literal(loop->quantifier, "any") && loop->vars.size() == 1 &&
+          loop->vars[0] == "s" && set && set->items.size() == 2 &&
+          literal(set->items[0], "a", true) &&
+          literal(set->items[1], "b", true));
   }
   {
     auto result = parse("cli-valid");
@@ -348,12 +320,10 @@ rule r {condition: included})YR"},
     auto addition = set && set->items.size() == 2
                         ? cursiv::ast_cast<a::BinaryExpr>(set->items[1])
                         : nullptr;
-    check(conjunction && conjunction->op == "and" && loop &&
-              literal(loop->quantifier, "all") && loop->vars.size() == 1 &&
-              loop->vars[0] == "i" && addition && addition->op == "+" &&
-              literal(addition->left, "2") && literal(addition->right, "1"),
-          "for is an expression and enumeration items retain arithmetic "
-          "structure");
+    CHECK(conjunction && conjunction->op == "and" && loop &&
+          literal(loop->quantifier, "all") && loop->vars.size() == 1 &&
+          loop->vars[0] == "i" && addition && addition->op == "+" &&
+          literal(addition->left, "2") && literal(addition->right, "1"));
     auto hex = r && r->strings.size() == 2
                    ? std::get_if<a::HexPattern*>(&r->strings[0]->value)
                    : nullptr;
@@ -369,23 +339,20 @@ rule r {condition: included})YR"},
     auto nested = branch && branch->items.size() == 3
                       ? std::get_if<a::Alt*>(&branch->items[2])
                       : nullptr;
-    check(jump && *jump && (*jump)->lo == "1" && (*jump)->hi == "2" &&
-              (*jump)->ranged && nested && *nested &&
-              (*nested)->branches.size() == 2 &&
-              std::get<std::string_view>((*nested)->branches[0]->items[0]) ==
-                  "03" &&
-              std::get<std::string_view>((*nested)->branches[1]->items[0]) ==
-                  "04",
-          "nested hex alternatives and jumps retain branch contents");
+    CHECK(jump && *jump && (*jump)->lo == "1" && (*jump)->hi == "2" &&
+          (*jump)->ranged && nested && *nested &&
+          (*nested)->branches.size() == 2 &&
+          std::get<std::string_view>((*nested)->branches[0]->items[0]) ==
+              "03" &&
+          std::get<std::string_view>((*nested)->branches[1]->items[0]) == "04");
     auto modifier =
         r && r->strings.size() == 2 && r->strings[1]->modifiers.size() == 1
             ? r->strings[1]->modifiers[0]
             : nullptr;
-    check(modifier && modifier->kind == "xor" && modifier->hasArg &&
-              modifier->lo && yara::integerValue(*modifier->lo) == 1 &&
-              modifier->hi && yara::integerValue(*modifier->hi) == 2 &&
-              modifier->ranged,
-          "xor argument presence and numeric bounds");
+    CHECK(modifier && modifier->kind == "xor" && modifier->hasArg &&
+          modifier->lo && yara::integerValue(*modifier->lo) == 1 &&
+          modifier->hi && yara::integerValue(*modifier->hi) == 2 &&
+          modifier->ranged);
   }
   {
     auto result = parse("xor-range");
@@ -395,10 +362,9 @@ rule r {condition: included})YR"},
         r && r->strings.size() == 1 && r->strings[0]->modifiers.size() == 2
             ? r->strings[0]->modifiers[0]
             : nullptr;
-    check(modifier && modifier->lo && yara::integerValue(*modifier->lo) == 1 &&
-              modifier->hi && yara::integerValue(*modifier->hi) == 3 &&
-              modifier->ranged,
-          "xor hexadecimal and octal argument values");
+    CHECK(modifier && modifier->lo && yara::integerValue(*modifier->lo) == 1 &&
+          modifier->hi && yara::integerValue(*modifier->hi) == 3 &&
+          modifier->ranged);
   }
   {
     auto result = parse("base64-custom");
@@ -408,11 +374,10 @@ rule r {condition: included})YR"},
         r && r->strings.size() == 1 && r->strings[0]->modifiers.size() == 1
             ? r->strings[0]->modifiers[0]
             : nullptr;
-    check(modifier && modifier->hasArg && modifier->kind == "base64" &&
-              modifier->arg ==
-                  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstu"
-                  "vwxyz0123456789+/",
-          "base64 alphabet content and explicit argument presence");
+    CHECK(modifier && modifier->hasArg && modifier->kind == "base64" &&
+          modifier->arg ==
+              "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstu"
+              "vwxyz0123456789+/");
   }
   {
     auto result = parse("regex-condition");
@@ -421,19 +386,16 @@ rule r {condition: included})YR"},
     auto binary = r ? cursiv::ast_cast<a::BinaryExpr>(r->condition) : nullptr;
     auto regex =
         binary ? cursiv::ast_cast<a::RegexLit>(binary->right) : nullptr;
-    check(
-        binary && binary->op == "matches" &&
-            literal(binary->left, "a/b", true) && regex &&
-            regex->text == R"(/a\/b/is)",
-        "matches operands preserve decoded text and regex spelling with flags");
+    CHECK(binary && binary->op == "matches" &&
+          literal(binary->left, "a/b", true) && regex &&
+          regex->text == R"(/a\/b/is)");
     auto escaped = parse("regex-backslash");
     rr = rule(escaped);
     r = rr ? *rr : nullptr;
     auto pattern = r && r->strings.size() == 1
                        ? std::get_if<a::RegexLit*>(&r->strings[0]->value)
                        : nullptr;
-    check(pattern && *pattern && (*pattern)->text == R"(/a\\/)",
-          "regex scanner respects an escaped backslash before closing slash");
+    CHECK(pattern && *pattern && (*pattern)->text == R"(/a\\/)");
   }
   struct Invalid {
     std::string_view source, code, selected;
@@ -466,26 +428,21 @@ rule r {condition: included})YR"},
   for (const auto& entry : invalid) {
     auto errors = diagnostics(entry.source);
     unsigned count = 0;
-    for (const auto& error : errors)
+    for (const auto& error : errors) {
       if (error.code && error.code->isString() &&
           error.code->string() == entry.code) {
         ++count;
         if (!entry.selected.empty())
-          check(error.range.begin == entry.source.find(entry.selected),
-                "runtime diagnostic selects the invalid field");
+          CHECK(error.range.begin == entry.source.find(entry.selected));
         if (entry.code == "yara.percentage" || entry.code == "yara.escape" ||
-            entry.code == "yara.hex-negation")
-          check(error.range.end - error.range.begin ==
-                    (entry.code == "yara.escape" ? 2 : 3),
-                "runtime diagnostic has the exact invalid spelling length");
+            entry.code == "yara.hex-negation") {
+          CHECK(error.range.end - error.range.begin ==
+                (entry.code == "yara.escape" ? 2 : 3));
+        }
       }
-    if (count != 1)
-      std::fprintf(stderr, "yara missing diagnostic: %.*s\n",
-                   int(entry.code.size()), entry.code.data());
-    check(count == 1, "native-invalid form has its precise runtime diagnostic");
+    }
+
+    CHECK(count == 1);
   }
-  std::printf("yara audit: %zu native-positive forms, %u checks\n",
-              std::size(valid), checks);
-  return ok;
 }
 }  // namespace yara_audit

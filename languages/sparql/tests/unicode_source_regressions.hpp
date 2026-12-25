@@ -1,13 +1,13 @@
 #pragma once
 
 #include <cstdint>
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 #include <utility>
 #include <variant>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 
@@ -15,7 +15,7 @@ namespace sparql_uchar_tests {
 namespace ast = sparql::ast;
 
 template <class Services>
-bool run(const Services& services) {
+void run(const Services& services) {
   const auto read = [&](std::string_view source) {
     return cursiv::parseDocumentText(services, "file:///uchar.rq", source,
                                      cursiv::kNoCancel);
@@ -67,7 +67,7 @@ bool run(const Services& services) {
     if (query) {
       okay &= !query->parent;
       std::unordered_set<const cursiv::AstNode*> seen;
-      const auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+      const auto walk = [&](auto&& self, const cursiv::AstNode& node) {
         if (!seen.insert(&node).second ||
             node.cstNodeId >= parsed.cst().size()) {
           okay = false;
@@ -85,13 +85,7 @@ bool run(const Services& services) {
       walk(walk, *query);
       okay &= seen.size() == parsed.nodes().size();
     }
-    if (!okay) {
-      std::fprintf(
-          stderr,
-          "sparql UCHAR: %s: positive parse/translation/ownership failed\n%s\n",
-          c.id, c.source);
-      return false;
-    }
+    CHECK(okay);
   }
   struct Negative {
     const char* id;
@@ -114,12 +108,8 @@ bool run(const Services& services) {
   };
   for (const auto& c : negatives) {
     const auto parsed = read(c.source);
-    if (parsed.accepted && !parsed.cst().recovered() &&
-        parsed.diagnostics.empty()) {
-      std::fprintf(stderr, "sparql UCHAR: %s: invalid form accepted\n%s\n",
-                   c.id, c.source);
-      return false;
-    }
+    REQUIRE(!parsed.accepted || parsed.cst().recovered() ||
+            !parsed.diagnostics.empty());
     if (std::string_view(c.id) == "out-of-range" ||
         std::string_view(c.id) == "surrogate") {
       const std::string_view source(c.source);
@@ -129,12 +119,7 @@ bool run(const Services& services) {
       for (const auto& d : parsed.diagnostics)
         mapped |= d.kind == cursiv::DiagnosticKind::ConversionError &&
                   d.begin == at && d.end == at + width;
-      if (!mapped) {
-        std::fprintf(stderr,
-                     "sparql UCHAR: %s: scalar diagnostic lost source range\n",
-                     c.id);
-        return false;
-      }
+      REQUIRE(mapped);
     }
   }
   {
@@ -146,16 +131,17 @@ bool run(const Services& services) {
     const auto* var = form && *form && (*form)->vars.size() == 1
                           ? cursiv::ast_cast<ast::Var>((*form)->vars[0])
                           : nullptr;
-    if (!var || var->name != "a" || var->parent != *form ||
-        parsed.cst().text(var->cstNodeId) != R"rq(?\u0061)rq")
-      return false;
+    REQUIRE(var);
+    CHECK(var->name == "a");
+    CHECK(var->parent == *form);
+    CHECK(parsed.cst().text(var->cstNodeId) == R"rq(?\u0061)rq");
     bool keyword_range = false;
     parsed.cst().visitLeaves([&](const cursiv::CstLeaf& leaf) {
       if (leaf.begin == 0 &&
           leaf.end == std::string_view(R"rq(SEL\u0045CT)rq").size())
         keyword_range = true;
     });
-    if (!keyword_range) return false;
+    CHECK(keyword_range);
   }
   for (const auto& sample :
        {std::pair{R"rq(ASK { <urn:s> <urn:p> "A\u0042\U0001F600" })rq",
@@ -177,9 +163,9 @@ bool run(const Services& services) {
         property && property->objects.size() == 1
             ? cursiv::ast_cast<ast::StringLit>(property->objects[0])
             : nullptr;
-    if (!value || value->value != sample.second || value->parent != property)
-      return false;
+    REQUIRE(value);
+    CHECK(value->value == sample.second);
+    CHECK(value->parent == property);
   }
-  return true;
 }
 }  // namespace sparql_uchar_tests

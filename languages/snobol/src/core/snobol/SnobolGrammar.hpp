@@ -11,8 +11,11 @@ namespace snobol {
 
 struct Snobol : cursiv::GrammarSpec {
   static constexpr auto word_boundary = cr<"0-9a-zA-Z._">;
-  struct WS : terminal<some(cr<R"( \t)">)> {};
-  struct EOL : terminal<some(cr<R"(\r\n)">)> {};
+  static constexpr auto LineEnd = lit<"\r\n"> | cr<R"(\r\n)">;
+  // A line that starts with `+` or `.` goes on with the line before.
+  struct WS : terminal<some(cr<R"( \t)"> | (LineEnd + cr<"+.">))> {};
+  // A statement ends at the end of its line or at `;`.
+  struct EOL : terminal<LineEnd | lit<";">> {};
   struct COMMENT : terminal<lit<"*"> + many(cr<R"(^\r\n)">)> {};
 
   struct END_KW : terminal<ikw<"END">> {};
@@ -34,14 +37,26 @@ struct Snobol : cursiv::GrammarSpec {
 
   struct Expression;
 
+  struct Subscript
+      : rule<create<ast::Subscript> +
+             many(append<&ast::Subscript::value>(ref<Expression>))> {};
+  static constexpr auto subscriptList =
+      some(append<&ast::Subject::subscript>(ref<Subscript>), lit<",">);
+  // `[1,2]` or `<1,2>`, glued to the element it selects from.
+  static constexpr auto subscripts =
+      gap::none + ((lit<"["> + subscriptList + lit<"]">) |
+                   (lit<"<"> + subscriptList + lit<">">));
+  // More subscripts select from the element read so far.
+  static constexpr auto items =
+      many(nest<ast::Subject, &ast::Subject::element>(subscripts));
+
+  static constexpr auto subjectName =
+      option(flag<&ast::Subject::keyword>(lit<"&">)) +
+      assign<&ast::Subject::name>(ref<STRING>);
+  // A name with its first subscripts.
+  struct Element : rule<create<ast::Subject>(subjectName + subscripts)> {};
   struct Subject
-      : rule<create<ast::Subject>(
-            option(flag<&ast::Subject::keyword>(lit<"&">)) +
-            assign<&ast::Subject::name>(ref<STRING>) +
-            option(
-                lit<"["> +
-                some(append<&ast::Subject::subscript>(ref<STRING>), lit<",">) +
-                lit<"]">))> {};
+      : rule<(ref<Element> + items) | create<ast::Subject>(subjectName)> {};
 
   struct StringLit
       : rule<create<ast::StringLiteral>(assign<&ast::StringLiteral::value>(
@@ -84,13 +99,13 @@ struct Snobol : cursiv::GrammarSpec {
              | create<ast::IntegerLiteral>(
                    assign<&ast::IntegerLiteral::value>(ref<INTEGER>))  //
              | ref<Subject>                                            //
-             | ref<Command>                                            //
+             | (ref<Command> + items)                                  //
              | create<ast::ListExpr>(
                    lit<"["> +
                    some(append<&ast::ListExpr::items>(ref<Expression>),
                         lit<",">) +
                    lit<"]">)  //
-             | (lit<"("> + ref<Expression> + lit<")">)> {};
+             | (lit<"("> + ref<Expression> + lit<")"> + items)> {};
 
   // SNOBOL4 gives multiplication higher precedence than division.
   struct Expression
@@ -136,7 +151,9 @@ struct Snobol : cursiv::GrammarSpec {
       : rule<create<ast::GotoLine>(
             lit<":"> + assign<&ast::GotoLine::transfer>(ref<Transfer>))> {};
 
-  struct CommentLine : rule<assign<&ast::CommentLine::text>(ref<COMMENT>)> {};
+  // `*` starts a comment at the start of a line or right after `;`.
+  struct CommentLine
+      : rule<gap::none + assign<&ast::CommentLine::text>(ref<COMMENT>)> {};
 
   struct EndLine : rule<create<ast::EndLine> + ref<END_KW>> {};
 

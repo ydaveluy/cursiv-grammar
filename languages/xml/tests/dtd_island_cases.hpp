@@ -1,11 +1,11 @@
 #pragma once
-#include <cstdio>
 #include <string_view>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "xml/ast.hpp"
 namespace xml_dtd_islands {
-inline bool run(const cursiv::Parser& parser) {
+inline void run(const cursiv::Parser& parser) {
   struct Case {
     const char* id;
     const char* source;
@@ -35,26 +35,20 @@ inline bool run(const cursiv::Parser& parser) {
     const auto result = parser.parse(test.source, cursiv::kNoCancel);
     const bool clean = result.accepted && !result.cst().recovered() &&
                        result.diagnostics.empty();
-    if (clean != test.valid) {
-      std::fprintf(stderr, "xml DTD island: %s expected=%d clean=%d: %s\n",
-                   test.id, test.valid, clean, test.source);
-      return false;
-    }
+    CHECK(clean == test.valid);
     if (!test.valid) continue;
     const auto* document = cursiv::ast_cast<xml::ast::Document>(result.value);
     const std::string_view source(test.source);
     const auto rootAt = source.rfind("<a/>");
-    if (!document || document->doctypes.size() != 1 ||
-        document->doctypes[0] != source.substr(0, rootAt) || !document->root ||
-        document->root->name != "a" || !document->root->children.empty() ||
-        document->root->parent != document ||
-        !result.cst().contains(document->cstNodeId,
-                               document->root->cstNodeId)) {
-      std::fprintf(stderr, "xml DTD island: %s raw DTD/root/ownership lost\n",
-                   test.id);
-      return false;
-    }
+    REQUIRE(document);
+    REQUIRE(document->doctypes.size() == 1);
+    CHECK(document->doctypes[0] == source.substr(0, rootAt));
+    REQUIRE(document->root);
+    CHECK(document->root->name == "a");
+    CHECK(document->root->children.empty());
+    CHECK(document->root->parent == document);
+    CHECK(
+        result.cst().contains(document->cstNodeId, document->root->cstNodeId));
   }
-  return true;
 }
 }  // namespace xml_dtd_islands

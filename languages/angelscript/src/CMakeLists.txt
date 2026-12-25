@@ -4,8 +4,7 @@
 cursiv_generate_language(ID angelscript
     GRAMMAR    angelscript/AngelscriptGrammar.hpp
     NAMESPACE  angelscript::Angelscript
-    EXTENSIONS .as
-    OUT        angelscript/generated)
+    EXTENSIONS .as)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

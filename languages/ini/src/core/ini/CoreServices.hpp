@@ -19,14 +19,6 @@ struct IniCoreServices : cursiv::CoreServicesFor<IniSharedCoreServices> {
   std::unique_ptr<const IniReader> reader;
 
   using CoreServicesFor::CoreServicesFor;
-
-  // Lists the services after the default ones, so that a missing required
-  // service is reported by name. Add a line for each service you add.
-  void visitServices(cursiv::FunctionRef<void(const cursiv::ServiceSlot&)>
-                         yield) const override {
-    cursiv::CoreServices::visitServices(yield);
-    yield({"reader", true, reader != nullptr});
-  }
 };
 
 // Installs the services of this language; see CoreModule.cpp.

@@ -62,9 +62,17 @@ void ElixirValidator::checkList(const ast::ListExpr& node,
                                 cursiv::ValidationAcceptor& accept) const {
   checkOrder(node, node.items, node.keywords, accept);
 }
+void ElixirValidator::checkTuple(const ast::TupleExpr& node,
+                                 cursiv::ValidationAcceptor& accept) const {
+  checkOrder(node, node.items, node.keywords, accept);
+  if (node.items.empty() && !node.keywords.empty())
+    accept.error(node, "A tuple cannot start with a keyword option",
+                 "elixir.keyword-tuple");
+}
 void ElixirValidator::checkMap(const ast::MapExpr& node,
                                cursiv::ValidationAcceptor& accept) const {
   checkOrder(node, node.entries, node.keywords, accept);
+  checkOrder(node, node.items, node.keywords, accept);
 }
 void register_validation_checks(ElixirCoreServices& services) {
   services.validator = std::make_unique<const ElixirValidator>(services);
@@ -72,7 +80,8 @@ void register_validation_checks(ElixirCoreServices& services) {
       &ElixirValidator::checkMultiString, &ElixirValidator::checkMultiCharlist,
       &ElixirValidator::checkSigil, &ElixirValidator::checkRange,
       &ElixirValidator::checkCall, &ElixirValidator::checkList,
-      &ElixirValidator::checkMap>(*services.validator);
+      &ElixirValidator::checkTuple, &ElixirValidator::checkMap>(
+      *services.validator);
 }
 
 }  // namespace elixir

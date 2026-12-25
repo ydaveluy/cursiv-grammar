@@ -36,6 +36,8 @@ struct PlantUML : cursiv::GrammarSpec {
                           lit<"<<"> + many(cr<R"(^\r\n>)">) + lit<">>">)> {};
   struct ASSOC_DETAIL
       : terminal<as<unquote>(lit<"\""> + many(cr<R"(^\r\n")">) + lit<"\"">)> {};
+  struct QUOTED_TEXT
+      : terminal<as<unquote>(lit<"\""> + some(cr<R"(^\r\n")">) + lit<"\"">)> {};
   struct AFTER_COLON
       : terminal<as<drop_colon>(lit<":"> + many(cr<R"(^\r\n)">))> {};
 
@@ -121,25 +123,34 @@ struct PlantUML : cursiv::GrammarSpec {
       : terminal<eol +
                  many(!(note_end + (eol | eof)) + many(cr<R"(^\r\n)">) + eol) +
                  note_end> {};
+  static constexpr auto note_gap = !gap::line + !gap::none;
+  // `note "text" as name`, alone on its line.
+  static constexpr auto quoted_note =
+      tight(kw<"note"> + some(horizontal) +
+            assign<&ast::NoteDecl::text>(ref<QUOTED_TEXT>)) +
+      note_gap + kw<"as"> + note_gap +
+      assign<&ast::NoteDecl::name>(ref<IDENT>) +
+      option(note_gap + assign<&ast::NoteDecl::stereotype>(ref<STEREOTYPE>)) +
+      option(note_gap + assign<&ast::NoteDecl::color>(ref<NoteColor>)) +
+      (gap::line | eof);
+  static constexpr auto anchored_note =
+      kw<"note"> +
+      option(some(horizontal) +
+             assign<&ast::NoteDecl::position>(kw<"left"> | kw<"right"> |
+                                              kw<"top"> | kw<"bottom">)) +
+      option(some(horizontal) + kw<"of"> + some(horizontal) +
+             assign<&ast::NoteDecl::target>(ref<IDENT> | ref<ASSOC_DETAIL>)) +
+      option(some(horizontal) + kw<"as"> + some(horizontal) +
+             assign<&ast::NoteDecl::name>(ref<IDENT>)) +
+      option(some(horizontal) +
+             (flag<&ast::NoteDecl::onLink>(kw<"on"> + some(horizontal) +
+                                           kw<"link">) |
+              assign<&ast::NoteDecl::stereotype>(ref<STEREOTYPE>))) +
+      option(some(horizontal) + assign<&ast::NoteDecl::color>(ref<NoteColor>)) +
+      many(horizontal) +
+      assign<&ast::NoteDecl::text>(ref<AFTER_COLON> | ref<NoteBlock>);
   struct NoteDecl
-      : rule<create<ast::NoteDecl>(
-            kw<"note"> +
-            tight(option(some(horizontal) + assign<&ast::NoteDecl::position>(
-                                                kw<"left"> | kw<"right"> |
-                                                kw<"top"> | kw<"bottom">)) +
-                  option(some(horizontal) + kw<"of"> + some(horizontal) +
-                         assign<&ast::NoteDecl::target>(ref<IDENT> |
-                                                        ref<ASSOC_DETAIL>)) +
-                  option(some(horizontal) + kw<"as"> + some(horizontal) +
-                         assign<&ast::NoteDecl::name>(ref<IDENT>)) +
-                  option(some(horizontal) +
-                         flag<&ast::NoteDecl::onLink>(
-                             kw<"on"> + some(horizontal) + kw<"link">)) +
-                  option(some(horizontal) +
-                         assign<&ast::NoteDecl::color>(ref<NoteColor>)) +
-                  many(horizontal) +
-                  assign<&ast::NoteDecl::text>(ref<AFTER_COLON> |
-                                               ref<NoteBlock>)))> {};
+      : rule<create<ast::NoteDecl>(quoted_note | tight(anchored_note))> {};
 
   struct Association
       : rule<assign<&ast::Association::left>(ref<IDENT> | ref<ASSOC_DETAIL>) +
@@ -173,8 +184,6 @@ struct PlantUML : cursiv::GrammarSpec {
   struct PACKAGE_ID : terminal<some(uc::L | uc::Nd | cr<"_.$">)> {};
   struct NAMESPACE_ID : terminal<(uc::L | uc::Nd | cr<"_">)+many(
                             uc::L | uc::Nd | cr<R"(-_.:\\/)">)> {};
-  struct CONTAINER_TITLE
-      : terminal<as<unquote>(lit<"\""> + some(cr<R"(^\r\n")">) + lit<"\"">)> {};
   static constexpr auto container_stereotype = option(
       !gap::line + assign<&ast::ContainerDecl::stereotype>(ref<STEREOTYPE>));
   static constexpr auto container_color =
@@ -196,16 +205,16 @@ struct PlantUML : cursiv::GrammarSpec {
       !gap::line + lit<"{"> + !gap::line +
       flag<&ast::ContainerDecl::hasClosingBrace>(lit<"}">);
   static constexpr auto package_name =
-      (assign<&ast::ContainerDecl::displayName>(ref<CONTAINER_TITLE>) +
-       !gap::line + kw<"as"> + !gap::line +
+      (assign<&ast::ContainerDecl::displayName>(ref<QUOTED_TEXT>) + !gap::line +
+       kw<"as"> + !gap::line +
        assign<&ast::ContainerDecl::name>(ref<PACKAGE_ID>)) |
       (assign<&ast::ContainerDecl::name>(ref<PACKAGE_ID>) +
        option(!gap::line + kw<"as"> + !gap::line +
-              assign<&ast::ContainerDecl::displayName>(ref<CONTAINER_TITLE>))) |
-      assign<&ast::ContainerDecl::name>(ref<CONTAINER_TITLE>);
+              assign<&ast::ContainerDecl::displayName>(ref<QUOTED_TEXT>))) |
+      assign<&ast::ContainerDecl::name>(ref<QUOTED_TEXT>);
   static constexpr auto namespace_name =
-      (assign<&ast::ContainerDecl::displayName>(ref<CONTAINER_TITLE>) +
-       !gap::line + kw<"as"> + !gap::line +
+      (assign<&ast::ContainerDecl::displayName>(ref<QUOTED_TEXT>) + !gap::line +
+       kw<"as"> + !gap::line +
        assign<&ast::ContainerDecl::name>(ref<NAMESPACE_ID>)) |
       assign<&ast::ContainerDecl::name>(ref<NAMESPACE_ID>);
   struct PackageDecl

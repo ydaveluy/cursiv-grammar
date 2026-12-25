@@ -4,8 +4,7 @@
 cursiv_generate_language(ID vb6
     GRAMMAR    vb6/Vb6Grammar.hpp
     NAMESPACE  vb6::Vb6
-    EXTENSIONS .bas .cls .frm
-    OUT        vb6/generated)
+    EXTENSIONS .bas .cls .frm)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

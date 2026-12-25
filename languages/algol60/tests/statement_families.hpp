@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cstdio>
 #include <initializer_list>
 #include <string_view>
 #include <unordered_set>
@@ -8,47 +7,29 @@
 
 #include "algol60/ast.hpp"
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 
 namespace algol60_tests {
 namespace ast = algol60::ast;
 
-inline bool clean(const cursiv::ParseResult& parsed, std::string_view source) {
-  const bool ok = parsed.accepted && !parsed.cst().recovered() &&
-                  parsed.diagnostics.empty();
-  if (!ok) {
-    std::fprintf(stderr,
-                 "algol60 statement source: %.*s\naccepted=%d recovered=%d "
-                 "diagnostics=%zu\n",
-                 static_cast<int>(source.size()), source.data(),
-                 parsed.accepted, parsed.cst().recovered(),
-                 parsed.diagnostics.size());
-    for (const auto& diagnostic : parsed.diagnostics)
-      std::fprintf(stderr, "kind=%d begin=%u end=%u\n",
-                   static_cast<int>(diagnostic.kind), diagnostic.begin,
-                   diagnostic.end);
-  }
-  return ok;
-}
-
-inline bool parents(const auto& language, const cursiv::ParseResult& parsed) {
-  if (!parsed.value || parsed.value->parent) return false;
-  bool valid = true;
+inline void parents(const auto& language, const cursiv::ParseResult& parsed) {
+  REQUIRE(parsed.value);
+  REQUIRE(!parsed.value->parent);
   std::unordered_set<const cursiv::AstNode*> seen;
-  const auto visit = [&](auto&& self, const cursiv::AstNode& node) -> void {
-    if (!seen.insert(&node).second) {
-      valid = false;
-      return;
-    }
+  const auto visit = [&](auto&& self, const cursiv::AstNode& node) {
+    const bool unvisited = seen.insert(&node).second;
+    CHECK(unvisited);
+    if (!unvisited) return;
     language.astReflection->visitProperties(
         node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-          valid &= child.parent == &node &&
-                   parsed.cst().contains(node.cstNodeId, child.cstNodeId);
+          CHECK(child.parent == &node);
+          CHECK(parsed.cst().contains(node.cstNodeId, child.cstNodeId));
           self(self, child);
         });
   };
   visit(visit, *parsed.value);
-  return valid && seen.size() == parsed.nodes().size();
+  CHECK(seen.size() == parsed.nodes().size());
 }
 
 inline const ast::Stmt* first(const ast::Block* block) {
@@ -65,9 +46,9 @@ inline void statementFamilies(const auto& language) {
       {"begin integer x; end", 1},
       {"begin L:; M: N: end", 2}};
   for (const auto& [source, count] : emptyCases) {
-    const auto parsed = language.parser->parse(source, cursiv::kNoCancel);
-    CHECK(clean(parsed, source));
-    CHECK(parents(language, parsed));
+    const auto parsed =
+        cursiv::test::expectCleanParse(*language.parser, source, source);
+    parents(language, parsed);
     const auto* block = cursiv::ast_cast<ast::Block>(parsed.value);
     CHECK(block && block->statements.size() == count);
     if (!block) continue;
@@ -84,9 +65,9 @@ inline void statementFamilies(const auto& language) {
   }
   {
     const char* source = "begin if true then L: P: x:=1 else 12: begin end end";
-    const auto parsed = language.parser->parse(source, cursiv::kNoCancel);
-    CHECK(clean(parsed, source));
-    CHECK(parents(language, parsed));
+    const auto parsed =
+        cursiv::test::expectCleanParse(*language.parser, source, source);
+    parents(language, parsed);
     const auto* branch = cursiv::ast_cast<ast::IfStmt>(
         first(cursiv::ast_cast<ast::Block>(parsed.value)));
     const auto* yes =
@@ -104,9 +85,9 @@ inline void statementFamilies(const auto& language) {
   }
   {
     const char* source = "begin for i:=1 do L: if true then P:q else E: end";
-    const auto parsed = language.parser->parse(source, cursiv::kNoCancel);
-    CHECK(clean(parsed, source));
-    CHECK(parents(language, parsed));
+    const auto parsed =
+        cursiv::test::expectCleanParse(*language.parser, source, source);
+    parents(language, parsed);
     const auto* loop = cursiv::ast_cast<ast::ForStmt>(
         first(cursiv::ast_cast<ast::Block>(parsed.value)));
     const auto* body =
@@ -127,9 +108,9 @@ inline void statementFamilies(const auto& language) {
   }
   {
     const char* source = "begin if true then Loop: for i:=1 do B:p end";
-    const auto parsed = language.parser->parse(source, cursiv::kNoCancel);
-    CHECK(clean(parsed, source));
-    CHECK(parents(language, parsed));
+    const auto parsed =
+        cursiv::test::expectCleanParse(*language.parser, source, source);
+    parents(language, parsed);
     const auto* branch = cursiv::ast_cast<ast::IfStmt>(
         first(cursiv::ast_cast<ast::Block>(parsed.value)));
     const auto* label =
@@ -146,9 +127,9 @@ inline void statementFamilies(const auto& language) {
   }
   {
     const char* source = "begin procedure p; P: for i:=1 do K:; p end";
-    const auto parsed = language.parser->parse(source, cursiv::kNoCancel);
-    CHECK(clean(parsed, source));
-    CHECK(parents(language, parsed));
+    const auto parsed =
+        cursiv::test::expectCleanParse(*language.parser, source, source);
+    parents(language, parsed);
     const auto* block = cursiv::ast_cast<ast::Block>(parsed.value);
     const auto* proc = block && block->decls.size() == 1
                            ? cursiv::ast_cast<ast::ProcDecl>(block->decls[0])
@@ -166,9 +147,9 @@ inline void statementFamilies(const auto& language) {
   for (const char* source :
        {"begin if true then end", "begin if true then else end",
         "begin for i:=1 do end", "begin procedure p; ; p end"}) {
-    const auto parsed = language.parser->parse(source, cursiv::kNoCancel);
-    CHECK(clean(parsed, source));
-    CHECK(parents(language, parsed));
+    const auto parsed =
+        cursiv::test::expectCleanParse(*language.parser, source, source);
+    parents(language, parsed);
     const auto* block = cursiv::ast_cast<ast::Block>(parsed.value);
     if (const auto* branch = cursiv::ast_cast<ast::IfStmt>(first(block))) {
       CHECK(cursiv::ast_cast<ast::EmptyStmt>(branch->then_branch));
@@ -199,9 +180,9 @@ inline void statementFamilies(const auto& language) {
       {"begin p(\"end else; comment\"); begin end more text end", 2},
       {"begin if true then begin end arbitrary / text else Label:p end", 1}};
   for (const auto& [source, count] : comments) {
-    const auto parsed = language.parser->parse(source, cursiv::kNoCancel);
-    CHECK(clean(parsed, source));
-    CHECK(parents(language, parsed));
+    const auto parsed =
+        cursiv::test::expectCleanParse(*language.parser, source, source);
+    parents(language, parsed);
     const auto* block = cursiv::ast_cast<ast::Block>(parsed.value);
     CHECK(block && block->statements.size() == count);
     if (std::string_view(source).find("else Label") != std::string_view::npos) {
@@ -220,9 +201,9 @@ inline void statementFamilies(const auto& language) {
       {"begin if true then begin if false then p else q end else r end", true},
       {"begin if true then for i:=1 do if false then p else q end", false}};
   for (const auto& [source, outerElse] : nestedConditionals) {
-    const auto parsed = language.parser->parse(source, cursiv::kNoCancel);
-    CHECK(clean(parsed, source));
-    CHECK(parents(language, parsed));
+    const auto parsed =
+        cursiv::test::expectCleanParse(*language.parser, source, source);
+    parents(language, parsed);
     const auto* branch = cursiv::ast_cast<ast::IfStmt>(
         first(cursiv::ast_cast<ast::Block>(parsed.value)));
     CHECK(branch && branch->hasElse == outerElse);
@@ -245,11 +226,8 @@ inline void statementFamilies(const auto& language) {
         "begin if true then L: for i:=1 do p else q end",
         "begin if true then L: end else q", "begin L:: end"}) {
     const auto parsed = language.parser->parse(source, cursiv::kNoCancel);
-    const bool rejected = !parsed.accepted || parsed.cst().recovered() ||
-                          !parsed.diagnostics.empty();
-    if (!rejected)
-      std::fprintf(stderr, "algol60 invalid statement accepted: %s\n", source);
-    CHECK(rejected);
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
   }
 }
 }  // namespace algol60_tests

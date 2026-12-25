@@ -2,11 +2,11 @@
 // are names everywhere to the grammar, and the validator refuses them where
 // the code is strict -- a prologue, a class body, a module.
 
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/services/SharedCoreServices.hpp"
 #include "cursiv/validation/Diagnostic.hpp"
@@ -17,8 +17,6 @@
 #include "javascript/CoreServices.hpp"
 
 namespace {
-
-int failures = 0;
 
 // The error diagnostics a document ends the build with: the parse's and the
 // validator's alike.
@@ -43,16 +41,10 @@ std::size_t errors(std::string_view text) {
 
 void expect(std::string_view text, std::size_t want) {
   const std::size_t got = errors(text);
-  if (got != want) {
-    ++failures;
-    std::printf("FAIL %zu error(s), wanted %zu: %s\n", got, want,
-                std::string(text).c_str());
-  }
+  CHECK(got == want);
 }
 
-}  // namespace
-
-int main() {
+void the_sample_parses() {
   // Sloppy code: the words are names, the octal a number.
   expect("var let = 0;\n", 0);
   expect("let foo = 123;\nvar let = 123;\nvar async = 456;\n", 0);
@@ -75,7 +67,12 @@ int main() {
   expect("class C { static() {} }\n", 0);
   expect("function s() { \"use strict\"; }\nfunction n() { var let = 0; }\n",
          0);
-  if (failures == 0)
-    std::printf("javascript: strict mode judged after the parse\n");
-  return failures == 0 ? 0 : 1;
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_sample_parses();
+  return cursiv::test::report("javascript_strict_test");
 }

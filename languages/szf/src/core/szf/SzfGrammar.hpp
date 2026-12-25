@@ -32,12 +32,14 @@ struct Szf : cursiv::GrammarSpec {
   };
   static constexpr auto next_opcode =
       identifier + many(raw_identifier) + lit<"=">;
-  static constexpr auto value_end =
-      cr<R"(\r\n)"> | lit<"<"> | comment |
-      (hws + (eof | cr<R"(\r\n)"> | comment | lit<"<"> | define_start |
-              include_start | next_opcode));
+  // Blanks belong to a value, except before one of these.
+  static constexpr auto after_value = eof | cr<R"(\r\n<)"> | comment |
+                                      define_start | include_start |
+                                      next_opcode;
   struct VALUE
-      : terminal<as<after_equals>(through(lit<"=">, &(value_end | eof)))> {};
+      : terminal<as<after_equals>(
+            lit<"="> + many(cr<R"(^ \t\r\n</)"> | (!comment + lit<"/">) |
+                            (!(hws + after_value) + hws)))> {};
   struct BASE64
       : terminal<as<after_equals>(through(lit<"=">, &(cr<"<#"> | eof)))> {};
   struct DEFINITION_VALUE : terminal<some(!comment + cr<R"(^ \t\r\n)">)> {};

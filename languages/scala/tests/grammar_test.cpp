@@ -1,5 +1,6 @@
-#include <cstdio>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "modern_cases.hpp"
@@ -12,11 +13,11 @@
 
 #include <cstddef>
 #include <filesystem>
-#include <fstream>
 #include <initializer_list>
-#include <iterator>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
@@ -25,11 +26,6 @@
 namespace {
 
 namespace ast = scala::ast;
-
-int fail(const std::string& what) {
-  std::fprintf(stderr, "scala: %s\n", what.c_str());
-  return 1;
-}
 
 template <class T>
 T* as(const cursiv::AstReflection& reflection, cursiv::AstNode* n) {
@@ -44,14 +40,13 @@ struct Parsed {
   cursiv::ParseResult result;
   Parsed(const cursiv::Parser& parser, std::string source)
       : text(std::move(source)),
-        result(parser.parse(text, cursiv::kNoCancel)) {}
+        result(cursiv::test::expectCleanParse(parser, text, text)) {}
   Parsed(Parsed&&) = delete;
 };
 
-// The members of `object T { ... }`, or null when the parse needed repair.
+// The members of `object T { ... }`, or null.
 ast::ClassTemplate* object_body(const Parsed& p,
                                 const cursiv::AstReflection& reflection) {
-  if (!p.result.accepted || p.result.cst().recovered()) return nullptr;
   ast::CompilationUnit* const u = p.result.valueAs<ast::CompilationUnit>();
   if (u == nullptr || u->items.size() != 1) return nullptr;
   ast::ObjectDef* const obj = as<ast::ObjectDef>(reflection, u->items[0]);
@@ -88,8 +83,8 @@ struct Grouping {
 // SLS §6.12.3: the first character selects the class, the last one the
 // associativity. §1.2: an operator ending a line takes the next line as its
 // operand; a name opening a line or following a `;` starts a new statement.
-int check_precedence(const cursiv::Parser& parser,
-                     const cursiv::AstReflection& reflection) {
+void check_precedence(const cursiv::Parser& parser,
+                      const cursiv::AstReflection& reflection) {
   for (const Grouping& g : {Grouping{"a + b * c", "+", true, "*"},
                             Grouping{"a * b + c", "+", false, "*"},
                             Grouping{"a :: b :: c", "::", true, "::"},
@@ -106,32 +101,32 @@ int check_precedence(const cursiv::Parser& parser,
             ? nullptr
             : as<ast::InfixExpr>(reflection,
                                  g.nestedRight ? top->right : top->left);
-    if (nested == nullptr || top->op != g.op || nested->op != g.nested)
-      return fail(std::string(g.expr) + " does not group as the language does");
+    REQUIRE(nested != nullptr);
+    CHECK(top->op == g.op);
+    CHECK(nested->op == g.nested);
   }
 
   const Parsed trailing(parser, "object T { val x = a +\n }");
   ast::PostfixExpr* const postfix =
       as<ast::PostfixExpr>(reflection, value_of(trailing, reflection));
-  if (postfix == nullptr || postfix->postfixOp != "+")
-    return fail("a + at the end of a block does not read as postfix");
+  REQUIRE(postfix != nullptr);
+  CHECK(postfix->postfixOp == "+");
 
   const Parsed twoLines(parser, "object T {\n  val x = a\n  b\n}");
   ast::ClassTemplate* const body = object_body(twoLines, reflection);
-  if (body == nullptr || body->members.size() != 2)
-    return fail("a name opening a line is read as a postfix operator");
+  REQUIRE(body != nullptr);
+  REQUIRE(body->members.size() == 2);
 
   const Parsed inBlock(parser,
                        "object T {\n  def f = {\n    g(x)\n    done\n  }\n}");
   ast::Block* const block = def_block(inBlock, reflection);
-  if (block == nullptr || statement_count(*block) != 2)
-    return fail(
-        "a name opening a line of a block is read as a postfix operator");
+  REQUIRE(block != nullptr);
+  CHECK(statement_count(*block) == 2);
 
   const Parsed semis(parser, "object T { def f = { var q = 1; q = 2; q } }");
   ast::Block* const semiBlock = def_block(semis, reflection);
-  if (semiBlock == nullptr || statement_count(*semiBlock) != 3)
-    return fail("a name after a ; is read as a postfix operator");
+  REQUIRE(semiBlock != nullptr);
+  CHECK(statement_count(*semiBlock) == 3);
 
   const Parsed forSemi(
       parser, "object T { val x = for { x <- xs; y = x - 1 } yield y }");
@@ -140,12 +135,10 @@ int check_precedence(const cursiv::Parser& parser,
   ast::Generator* const gen = loop == nullptr || loop->enumerators.size() != 1
                                   ? nullptr
                                   : loop->enumerators[0];
-  if (gen == nullptr || as<ast::PathExpr>(reflection, gen->source) == nullptr ||
-      gen->refinements.size() != 1 ||
-      as<ast::ValueDef>(reflection, gen->refinements[0]) == nullptr)
-    return fail(
-        "a value definition after a ; in an enumerator is read as an "
-        "assignment to a postfix operation");
+  REQUIRE(gen != nullptr);
+  REQUIRE(as<ast::PathExpr>(reflection, gen->source) != nullptr);
+  REQUIRE(gen->refinements.size() == 1);
+  REQUIRE(as<ast::ValueDef>(reflection, gen->refinements[0]) != nullptr);
 
   // SLS 6.23: a function literal opening a block takes the rest of it.
   const Parsed lambda(
@@ -157,18 +150,18 @@ int check_precedence(const cursiv::Parser& parser,
                                    : as<ast::Lambda>(reflection, call->args[0]);
   ast::Block* const literalBody =
       literal == nullptr ? nullptr : as<ast::Block>(reflection, literal->body);
-  if (as<ast::PathExpr>(reflection, call == nullptr ? nullptr : call->callee) ==
-          nullptr ||
-      literalBody == nullptr || statement_count(*literalBody) != 2)
-    return fail("a function literal's body stops before the end of its block");
+  REQUIRE(as<ast::PathExpr>(
+              reflection, call == nullptr ? nullptr : call->callee) != nullptr);
+  REQUIRE(literalBody != nullptr);
+  CHECK(statement_count(*literalBody) == 2);
 
   const Parsed cases(parser, "object T { val x = xs.map { case 1 => 2 } }");
   ast::CallExpr* const mapped =
       as<ast::CallExpr>(reflection, value_of(cases, reflection));
-  if (mapped == nullptr || mapped->args.size() != 1 ||
-      as<ast::PathExpr>(reflection, mapped->callee) == nullptr ||
-      as<ast::MatchBlock>(reflection, mapped->args[0]) == nullptr)
-    return fail("a block argument is not the call's argument");
+  REQUIRE(mapped != nullptr);
+  REQUIRE(mapped->args.size() == 1);
+  REQUIRE(as<ast::PathExpr>(reflection, mapped->callee) != nullptr);
+  REQUIRE(as<ast::MatchBlock>(reflection, mapped->args[0]) != nullptr);
 
   const Parsed applied(parser, "object T { val x: Map[Int, String] = y }");
   ast::ClassTemplate* const typed = object_body(applied, reflection);
@@ -179,8 +172,8 @@ int check_precedence(const cursiv::Parser& parser,
   ast::AppliedType* const map =
       typedDef == nullptr ? nullptr
                           : as<ast::AppliedType>(reflection, typedDef->type);
-  if (map == nullptr || map->args.size() != 2)
-    return fail("a type's arguments are lost");
+  REQUIRE(map != nullptr);
+  REQUIRE(map->args.size() == 2);
 
   // SLS §1.1: `type` is reserved, so `a.type` is a singleton type.
   const Parsed singleton(parser, "object T { val x: a.type = a }");
@@ -193,9 +186,9 @@ int check_precedence(const cursiv::Parser& parser,
       singletonDef == nullptr
           ? nullptr
           : as<ast::NamedType>(reflection, singletonDef->type);
-  if (single == nullptr || !single->isSingleton ||
-      !single->path->segments.empty())
-    return fail("a.type is not a singleton type");
+  REQUIRE(single != nullptr);
+  REQUIRE(single->isSingleton);
+  CHECK(single->path->segments.empty());
 
   const Parsed macro(parser, "object T { def f: Int = macro Impl.f }");
   ast::ClassTemplate* const macroBody = object_body(macro, reflection);
@@ -203,25 +196,133 @@ int check_precedence(const cursiv::Parser& parser,
       macroBody == nullptr || macroBody->members.size() != 1
           ? nullptr
           : as<ast::DefDef>(reflection, macroBody->members[0]);
-  if (macroDef == nullptr || !macroDef->isMacro ||
-      as<ast::PathExpr>(reflection, macroDef->value) == nullptr)
-    return fail("a macro definition is not read as one");
+  REQUIRE(macroDef != nullptr);
+  REQUIRE(macroDef->isMacro);
+  CHECK(as<ast::PathExpr>(reflection, macroDef->value) != nullptr);
 
-  return 0;
+  // Every definition and declaration keeps its annotations and modifiers.
+  const Parsed prefixed(parser,
+                        "object T {\n"
+                        "  @a private[b] val x: A\n"
+                        "  @a private[b] val x = y\n"
+                        "  @a private[b] def f(x: A): A\n"
+                        "  @a private[b] def f(x: A): A = x\n"
+                        "  @a private[b] def this(x: A) = this()\n"
+                        "  @a private[b] type X\n"
+                        "  @a private[b] type X = A\n"
+                        "  @a private[b] class C\n"
+                        "  @a private[b] trait D\n"
+                        "  @a private[b] object O\n}");
+  ast::ClassTemplate* const prefixedBody = object_body(prefixed, reflection);
+  REQUIRE(prefixedBody != nullptr);
+  REQUIRE(prefixedBody->members.size() == 10);
+  for (ast::Item* const member : prefixedBody->members) {
+    ast::Declaration* const declaration =
+        as<ast::Declaration>(reflection, member);
+    REQUIRE(declaration != nullptr);
+    CHECK(declaration->annotations.size() == 1);
+    CHECK(declaration->modifiers ==
+          std::vector<std::string_view>{"private", "b"});
+  }
+  CHECK(as<ast::DefDcl>(reflection, prefixedBody->members[2]) != nullptr);
+  CHECK(as<ast::DefDef>(reflection, prefixedBody->members[3]) != nullptr);
+
+  // A comment line may stand before the brace of a method body or of the
+  // refinement of its result type.
+  const Parsed commented(parser,
+                         "object T {\n"
+                         "  def f(implicit x: A)\n  // c\n  { x }\n"
+                         "  def f(y: B)(implicit x: A)\n  /* c */\n  { x }\n"
+                         "  def f: A\n  // c\n  { type X } = x\n}");
+  ast::ClassTemplate* const commentedBody = object_body(commented, reflection);
+  REQUIRE(commentedBody != nullptr);
+  REQUIRE(commentedBody->members.size() == 3);
+  for (const std::size_t i : {0, 1}) {
+    ast::DefDef* const def =
+        as<ast::DefDef>(reflection, commentedBody->members[i]);
+    REQUIRE(def != nullptr);
+    CHECK(def->body != nullptr);
+  }
+  ast::DefDef* const refined =
+      as<ast::DefDef>(reflection, commentedBody->members[2]);
+  REQUIRE(refined != nullptr);
+  CHECK(as<ast::RefinedType>(reflection, refined->returnType) != nullptr);
+  CHECK(refined->value != nullptr);
+
+  // What follows a path decides what the path names. Alone in a pattern, only
+  // a name that starts in lower case is a variable.
+  const Parsed paths(parser,
+                     "object T {\n  import a.b, c.d._, e.{f => g}, h._i\n"
+                     "  val x = T.this.a.b(1).c\n  val y = new A.b(1).c\n"
+                     "  val z = v match { case a => 1; case B => 2; "
+                     "case `b` => 3; case a.b => 4; case a.B(c) => 5 }\n}");
+  ast::ClassTemplate* const users = object_body(paths, reflection);
+  REQUIRE(users != nullptr);
+  REQUIRE(users->members.size() == 4);
+  ast::Import* const imports = as<ast::Import>(reflection, users->members[0]);
+  REQUIRE(imports != nullptr);
+  REQUIRE(imports->clauses.size() == 4);
+  CHECK(imports->clauses[0]->path->root == "a");
+  CHECK(imports->clauses[0]->path->segments ==
+        std::vector<std::string_view>{"b"});
+  CHECK(!imports->clauses[0]->wildcard);
+  CHECK(imports->clauses[1]->path->segments ==
+        std::vector<std::string_view>{"d"});
+  CHECK(imports->clauses[1]->wildcard);
+  CHECK(imports->clauses[2]->path->segments.empty());
+  CHECK(imports->clauses[2]->selectors.size() == 1);
+  CHECK(imports->clauses[3]->path->segments ==
+        std::vector<std::string_view>{"_i"});
+  CHECK(!imports->clauses[3]->wildcard);
+
+  ast::MemberExpr* const member = as<ast::MemberExpr>(
+      reflection, as<ast::PatDef>(reflection, users->members[1])->value);
+  REQUIRE(member != nullptr);
+  CHECK(member->field == "c");
+  ast::CallExpr* const called = as<ast::CallExpr>(reflection, member->object);
+  REQUIRE(called != nullptr);
+  ast::PathExpr* const callee = as<ast::PathExpr>(reflection, called->callee);
+  REQUIRE(callee != nullptr);
+  CHECK(callee->path->root == "T");
+  CHECK(callee->path->hasThis);
+  CHECK(callee->path->segments == std::vector<std::string_view>{"a", "b"});
+
+  ast::MemberExpr* const made = as<ast::MemberExpr>(
+      reflection, as<ast::PatDef>(reflection, users->members[2])->value);
+  REQUIRE(made != nullptr);
+  ast::NewExpr* const created = as<ast::NewExpr>(reflection, made->object);
+  REQUIRE(created != nullptr);
+  ast::NamedType* const parent =
+      as<ast::NamedType>(reflection, created->classTemplate->firstParent);
+  REQUIRE(parent != nullptr);
+  CHECK(parent->path->root == "A");
+  CHECK(parent->path->segments == std::vector<std::string_view>{"b"});
+
+  ast::MatchExpr* const match = as<ast::MatchExpr>(
+      reflection, as<ast::PatDef>(reflection, users->members[3])->value);
+  REQUIRE(match != nullptr);
+  REQUIRE(match->cases.size() == 5);
+  ast::VarPattern* const variable =
+      as<ast::VarPattern>(reflection, match->cases[0]->pattern);
+  REQUIRE(variable != nullptr);
+  CHECK(variable->name == "a");
+  for (std::size_t i = 1; i != 4; ++i)
+    CHECK(as<ast::StablePattern>(reflection, match->cases[i]->pattern) !=
+          nullptr);
+  CHECK(as<ast::ExtractorPattern>(reflection, match->cases[4]->pattern) !=
+        nullptr);
 }
 
 }  // namespace
 
-static int audit_regression() {
+static void audit_regression() {
   const auto language = cursiv::createLanguage<scala::ScalaCoreServices,
                                                scala::ScalaSharedCoreServices,
                                                scala::install_core_module>();
   {
-    const auto r = language.language.parser->parse("object X { val a = 0xA }",
-                                                   cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        r.value == nullptr)
-      return 1;
+    const auto r = cursiv::test::expectCleanParse(*language.language.parser,
+                                                  "object X { val a = 0xA }");
+
     const auto* unit = r.valueAs<scala::ast::CompilationUnit>();
     const auto* object =
         unit && unit->items.size() == 1
@@ -234,14 +335,13 @@ static int audit_regression() {
                           : nullptr;
     const auto* integer =
         def ? cursiv::ast_cast<scala::ast::IntLit>(def->value) : nullptr;
-    if (!integer || integer->text != "0xA") return 1;
+    REQUIRE(integer);
+    CHECK(integer->text == "0xA");
   }
   {
-    const auto r = language.language.parser->parse("object X { val a = 12e3 }",
-                                                   cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        r.value == nullptr)
-      return 1;
+    const auto r = cursiv::test::expectCleanParse(*language.language.parser,
+                                                  "object X { val a = 12e3 }");
+
     const auto* unit = r.valueAs<scala::ast::CompilationUnit>();
     const auto* object =
         unit && unit->items.size() == 1
@@ -254,13 +354,14 @@ static int audit_regression() {
                           : nullptr;
     const auto* number =
         def ? cursiv::ast_cast<scala::ast::FloatLit>(def->value) : nullptr;
-    if (!number || number->text != "12e3") return 1;
+    REQUIRE(number);
+    CHECK(number->text == "12e3");
   }
   {
-    const auto r = language.language.parser->parse(
-        "object X { val y = x match { case a :: b :: c => 1 } }",
-        cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty()) return 1;
+    const auto r = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "object X { val y = x match { case a :: b :: c => 1 } }");
+
     const auto* unit = r.valueAs<scala::ast::CompilationUnit>();
     const auto* object =
         unit && unit->items.size() == 1
@@ -280,58 +381,53 @@ static int audit_regression() {
     const auto* second =
         first ? cursiv::ast_cast<scala::ast::InfixPattern>(first->right)
               : nullptr;
-    if (!first || first->op != "::" || !second || second->op != "::" ||
-        cursiv::ast_cast<scala::ast::InfixPattern>(first->left))
-      return 1;
+    REQUIRE(first);
+    CHECK(first->op == "::");
+    REQUIRE(second);
+    CHECK(second->op == "::");
+    CHECK(!cursiv::ast_cast<scala::ast::InfixPattern>(first->left));
   }
-  return 0;
 }
 
-int main() {
-  if (audit_regression()) {
-    std::fputs("audit regression failed\n", stderr);
-    return 1;
-  }
+namespace {
+
+void the_examples_parse() {
   const auto language = cursiv::createLanguage<scala::ScalaCoreServices,
                                                scala::ScalaSharedCoreServices,
                                                scala::install_core_module>();
 
-  if (!scala_audit::native_followup(*language.language.parser) ||
-      !scala_audit::modern_cases(language.language))
-    return 1;
-  if (!scala_unicode_source::run(language.language, *language.shared)) return 1;
+  scala_audit::native_followup(*language.language.parser);
+  scala_audit::modern_cases(language.language);
+  scala_unicode_source::run(language.language, *language.shared);
 
   int documents = 0;
-  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
+  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR}) {
     for (const auto& entry : std::filesystem::directory_iterator(dir)) {
       if (!entry.is_regular_file() || entry.path().extension() != ".scala")
         continue;
       ++documents;
 
-      std::ifstream file(entry.path());
-      if (!file) return fail(entry.path().string() + ": not readable");
-      const std::string text((std::istreambuf_iterator<char>(file)),
-                             std::istreambuf_iterator<char>());
+      const std::string text = cursiv::test::readFile(entry.path().string());
+      CHECK(!text.empty());
 
-      const cursiv::ParseResult result =
-          language.language.parser->parse(text, cursiv::kNoCancel);
-      if (result.cst().recovered())
-        return fail(entry.path().string() + ": the document does not parse");
+      const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+          *language.language.parser, text, entry.path().filename().string());
 
-      const cursiv::AstNode* const root = result.value;
-      if (root == nullptr ||
-          root->type != &cursiv::kAstTypeTag<scala::ast::CompilationUnit>)
-        return fail(entry.path().string() +
-                    ": the parse built no compilation unit");
+      const auto* const root = result.valueAs<scala::ast::CompilationUnit>();
+      CHECK(root != nullptr);
     }
+  }
 
-  if (documents == 0) return fail("no .scala document found under example/");
+  REQUIRE(documents != 0);
 
-  if (const int precedence = check_precedence(*language.language.parser,
-                                              *language.language.astReflection);
-      precedence != 0)
-    return precedence;
+  check_precedence(*language.language.parser, *language.language.astReflection);
+}
 
-  std::printf("scala: %d document(s) parse clean\n", documents);
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  audit_regression();
+  the_examples_parse();
+  return cursiv::test::report("scala_grammar_test");
 }

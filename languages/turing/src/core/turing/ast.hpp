@@ -112,6 +112,10 @@ struct SubrangeType : cursiv::Extends<TypeSpec> {
   Expr* low;
   Expr* high;
 };
+// `low .. *`: the upper bound is counted from the init list.
+struct OpenRangeType : cursiv::Extends<TypeSpec> {
+  Expr* low;
+};
 struct EnumType : cursiv::Extends<TypeSpec> {
   vector<string_view> names;
 };
@@ -176,6 +180,8 @@ struct VarDecl : cursiv::Extends<Decl> {
 
 struct AssignStmt : cursiv::Extends<Stmt> {
   Expr* target;
+  boolean compound;  // `target op= value`
+  BinOp op;          // the operator of the compound form
   Expr* value;
 };
 struct CallStmt : cursiv::Extends<Stmt> {
@@ -244,6 +250,7 @@ struct GetItem : cursiv::Extends<cursiv::AstNode> {
   Expr* target;
   Expr* width;
   boolean skipToEnd;
+  boolean wholeLine;  // `name : *`
 };
 struct GetStmt : cursiv::Extends<Stmt> {
   Expr* stream;

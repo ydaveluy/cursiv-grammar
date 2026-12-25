@@ -305,9 +305,10 @@ struct Vb6 : cursiv::GrammarSpec {
 
   template <auto Member>
   static constexpr auto ParenArgsInto =
-      (lit<"("> + lit<")">) |
-      (lit<"("> + append<Member>(ArgSlotBody) +
-       many(append<Member>(SeparatedArgBody)) + lit<")">);
+      lit<"("> +
+      option(!lit<")"> + append<Member>(ArgSlotBody) +
+             many(append<Member>(SeparatedArgBody))) +
+      lit<")">;
 
   template <auto Member>
   static constexpr auto BareArgsInto =
@@ -1204,7 +1205,7 @@ struct Vb6 : cursiv::GrammarSpec {
 
   struct ModuleConfig : rule<create<ast::BeginBlock>(
                             ikw<"BEGIN"> +
-                            some(Eos + append<&ast::BeginBlock::entries>(
+                            many(Eos + append<&ast::BeginBlock::entries>(
                                            ref<ModuleConfigElement>)) +
                             Eos + ikw<"END">)> {};
 
@@ -1253,12 +1254,13 @@ struct Vb6 : cursiv::GrammarSpec {
 
   // -- Module -----------------------------------------------------------
 
+  // `Class` behind the version marks a class file and calls nothing.
   struct ModuleRule
       : rule<create<ast::Module>(
             BlankLines +
             option(ikw<"VERSION"> +
                    assign<&ast::Module::version>(ref<DOUBLELITERAL>) +
-                   option(flag<&ast::Module::isClass>(ikw<"CLASS">)) +
+                   ((!ikw<"CLASS">) | flag<&ast::Module::isClass>(ikw<"CLASS">)) +
                    BlankLines) +
             many(ikw<"OBJECT"> + lit<"="> +
                  append<&ast::Module::objects>(ref<ObjectAssign>) +
@@ -1267,9 +1269,10 @@ struct Vb6 : cursiv::GrammarSpec {
                    BlankLines) +
             option(assign<&ast::Module::config>(ref<ModuleConfig>) +
                    BlankLines) +
-            many(append<&ast::Module::body>(ref<StatementRule>),
-                 SepInto<&ast::Module::body>) +
-            option(SepInto<&ast::Module::body>) + BlankLines)> {};
+            (SepInto<&ast::Module::body> |
+             (many(append<&ast::Module::body>(ref<StatementRule>) +
+                   SepInto<&ast::Module::body>) +
+              option(append<&ast::Module::body>(ref<StatementRule>)))))> {};
 
   using entry = ModuleRule;
   using ignored = list<WS, LINE_CONTINUATION>;

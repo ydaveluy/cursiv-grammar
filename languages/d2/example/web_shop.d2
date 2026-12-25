@@ -1,0 +1,229 @@
+# Architecture of a small web shop
+direction: right
+
+vars: {
+  region: eu-west
+  primary: navy
+  accent: "orange"
+  replicas: 3
+}
+
+classes: {
+  service: {
+    shape: rectangle
+    style: {
+      border-radius: 8
+      stroke: ${primary}
+      fill: "honeydew"
+    }
+  }
+  store: {
+    shape: cylinder
+    style.fill: "lemonchiffon"
+  }
+  async: {
+    style: {
+      stroke: ${accent}
+      stroke-dash: 4
+      animated: true
+    }
+  }
+}
+
+title: |md
+  # Web shop
+  Requests enter on the left. **Dashed** arrows are asynchronous.
+| {near: top-center}
+
+customer: Customer {shape: person}
+staff: Warehouse staff {shape: person}
+
+cdn: CDN {shape: cloud}
+
+edge: Edge (${region}) {
+  balancer: Load balancer {shape: hexagon}
+  gateway: API gateway {
+    class: service
+    tooltip: "Authentication, rate limits and routing"
+  }
+  balancer -> gateway: HTTPS
+}
+
+shop: Shop services {
+  style.stroke-width: 2
+
+  catalog: Catalog {class: service}
+  cart: Cart {class: service}
+  checkout: Checkout {
+    class: service
+    style.multiple: true
+    label: "Checkout x${replicas}"
+  }
+  payments: Payments {class: service}
+  shipping: Shipping {class: service}
+  mailer: Mailer {class: service}
+
+  cart -> catalog: prices
+  checkout -> cart: read
+  checkout -> payments: charge
+}
+
+data: Data {
+  catalog_db: Catalog DB {class: store}
+  orders_db: Orders DB {class: store}
+  sessions: Session cache {
+    class: store
+    style.opacity: 0.8
+  }
+  events: Event bus {shape: queue}
+}
+
+customer -> cdn: browse
+cdn -> edge.balancer: cache miss
+edge.gateway -> shop.catalog: /products
+edge.gateway -> shop.cart: /cart
+edge.gateway -> shop.checkout: /checkout
+
+shop.catalog -> data.catalog_db
+shop.cart -> data.sessions: "get / set"
+shop.checkout -> data.orders_db: insert order
+shop.payments -> data.orders_db: "update status"
+
+shop.checkout -> data.events: order.created {class: async}
+data.events -> shop.shipping: order.created {class: async}
+data.events -> shop.mailer: order.* {class: async}
+shop.shipping -> staff: picking list
+shop.mailer -> customer: confirmation {
+  class: async
+  source-arrowhead.shape: diamond
+  target-arrowhead: {
+    shape: triangle
+    label: 1
+  }
+}
+
+bank: Bank API {
+  shape: cloud
+  style.stroke: red
+}
+shop.payments <-> bank: authorize
+
+data.orders_db -- data.catalog_db: "same cluster"
+
+orders: orders {
+  shape: sql_table
+  id: int {constraint: primary_key}
+  customer_id: int {constraint: foreign_key}
+  status: "varchar(16)"
+  total_cents: int
+  created_at: timestamp
+}
+
+lines: order_lines {
+  shape: sql_table
+  order_id: int {constraint: foreign_key}
+  product_id: int {constraint: foreign_key}
+  quantity: int
+}
+
+lines.order_id -> orders.id
+
+Order: {
+  shape: class
+  +id: string
+  -lines: "Line[]"
+  #status: Status
+  +total(): Money
+  +cancel(reason string): void
+}
+
+flow: Checkout sequence {
+  shape: sequence_diagram
+  c: Customer
+  g: Gateway
+  k: Checkout
+  p: Payments
+
+  c -> g: POST /checkout
+  g -> k: create order
+  k -> p: charge card
+  p -> k: approved
+  k."reserve stock"
+  k -> g: "201 Created"
+  g -> c: order number
+}
+
+(customer -> *)[*].style.stroke: ${primary}
+*.style.font-size: 18
+
+legend: {
+  near: bottom-right
+  a -> b: synchronous
+  c -> d: asynchronous {class: async}
+}
+
+# Deployment view, one board per environment
+deploy: Deployment {
+  direction: down
+
+  repo: Git repository {shape: page}
+  ci: CI pipeline {
+    build -> test -> package: on success
+    test -> report: always
+  }
+  registry: Image registry {class: store}
+
+  staging: Staging {
+    style.fill: transparent
+    app: "app x1"
+    db: "database (copy)" {class: store}
+    app -> db
+  }
+  production: Production {
+    style.double-border: true
+    app: "app x${replicas}" {style.multiple: true}
+    db: database {class: store}
+    replica: read replica {class: store}
+    app -> db: writes
+    app -> replica: reads
+    db -> replica: stream {class: async}
+  }
+
+  repo -> ci.build: push
+  ci.package -> registry
+  registry -> staging.app: deploy
+  registry -> production.app: "deploy (after approval)" {
+    style.stroke-width: 3
+  }
+}
+
+# Notes for whoever is on call
+runbook: ||md
+  ## On call
+
+  1. Check the **gateway** error rate.
+  2. If payments fail, look at the bank's status page.
+  3. Orders are never lost: the event bus keeps them for seven days.
+
+  | Symptom       | First thing to check |
+  |---------------|----------------------|
+  | slow catalog  | cache hit ratio      |
+  | missing mails | mailer queue         |
+|| {near: bottom-center}
+
+snippet: |go
+  func Total(lines []Line) (sum int) {
+      for _, l := range lines {
+          sum += l.Quantity * l.PriceCents
+      }
+      return
+  }
+|
+
+runbook.style.opacity: 0.9
+shop.*.style.shadow: true
+data.*.style: {
+  stroke-width: 2
+  bold: false
+}
+edge.gateway.link: https://example.org/docs/gateway

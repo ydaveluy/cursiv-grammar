@@ -4,8 +4,7 @@
 cursiv_generate_language(ID hypertalk
     GRAMMAR    hypertalk/HypertalkGrammar.hpp
     NAMESPACE  hypertalk::Hypertalk
-    EXTENSIONS .hypertalk
-    OUT        hypertalk/generated)
+    EXTENSIONS .hypertalk)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

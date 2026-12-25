@@ -1,15 +1,15 @@
 #pragma once
-#include <fstream>
 #include <sstream>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "native_projection.hpp"
 namespace native_regressions {
-inline int run(const auto& language) {
-  int failures = 0;
+inline void run(const auto& language) {
   struct Case {
     const char* file;
     const char* fields;
@@ -88,16 +88,16 @@ inline int run(const auto& language) {
            R"WLN([{"prefix":"","groups":[{"separator":"","symbols":["1","R"]}],"trailing":"","title":null}])WLN"},
   };
   for (const auto& test : cases) {
-    std::ifstream file(std::string(CURSIV_TEST_DIR) + "/native/" + test.file);
-    const std::string source((std::istreambuf_iterator<char>(file)), {});
+    const std::string source = cursiv::test::readFile(
+        std::string(CURSIV_TEST_DIR) + "/native/" + test.file);
     const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* root = cursiv::ast_cast<wln::ast::Document>(result.value);
     std::ostringstream actual;
     Projection(actual).records(root);
     bool parents = root && root->parent == nullptr;
     std::unordered_set<const cursiv::AstNode*> seen;
-    const auto visit = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    const auto visit = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         parents = false;
         return;
@@ -111,30 +111,22 @@ inline int run(const auto& language) {
     };
     if (root) visit(visit, *root);
     parents &= seen.size() == result.nodes().size();
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || actual.str() != test.fields ||
-        !parents ||
-        !cursiv::test::validationHelper(language.language, source)
-             .diagnostics.empty()) {
-      std::fprintf(stderr, "wln: wrong source fields: %s\n", test.file);
-      ++failures;
-    }
+    CHECK(actual.str() == test.fields && parents &&
+          cursiv::test::validationHelper(language.language, source)
+              .diagnostics.empty());
   }
   for (const auto& test :
        {std::pair{"R  AR", "wln.separator-space"},
         std::pair{"R ", "wln.trailing-space"},
         std::pair{"0", "wln.chain-length"}, std::pair{"abc", "wln.symbol"}}) {
-    const auto result =
-        language.language.parser->parse(test.first, cursiv::kNoCancel);
+    cursiv::test::expectCleanParse(*language.language.parser, test.first,
+                                   test.first);
     const auto validation =
         cursiv::test::validationHelper(language.language, test.first);
     bool found = false;
     for (const auto& d : validation.diagnostics)
       found |= d.code && d.code->isString() && d.code->string() == test.second;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !found)
-      ++failures;
+    CHECK(found);
   }
-  return failures;
 }
 }  // namespace native_regressions

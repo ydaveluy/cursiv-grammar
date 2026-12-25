@@ -160,6 +160,9 @@ struct AttribSelector : cursiv::Extends<cursiv::AstNode> {
   string_view modifier;
 };
 
+// `&`, the elements of the rule around.
+struct NestingSelector : cursiv::Extends<cursiv::AstNode> {};
+
 struct Selector;
 
 // `args` is empty for a plain `:name`; non-empty means `:name(...)` --
@@ -170,8 +173,8 @@ struct PseudoSelector : cursiv::Extends<cursiv::AstNode> {
   vector<ComponentValue*> args;
 };
 
-using SelectorItem =
-    std::variant<IdSelector*, ClassSelector*, AttribSelector*, PseudoSelector*>;
+using SelectorItem = std::variant<IdSelector*, ClassSelector*, AttribSelector*,
+                                  PseudoSelector*, NestingSelector*>;
 
 // `combinator` names the relation to the PRECEDING sequence (meaningless on
 // a selector's first sequence) -- defaulted to `descendant`, the relation a
@@ -193,6 +196,7 @@ struct SelectorGroup : cursiv::Extends<cursiv::AstNode> {
 struct Ruleset : cursiv::Extends<Statement> {
   SelectorGroup* selectors = nullptr;
   vector<Declaration*> declarations;
+  vector<Statement*> statements;  // nested rules and at-rules
 };
 
 // A prelude that is not a selector at all: empty, or opening with a value

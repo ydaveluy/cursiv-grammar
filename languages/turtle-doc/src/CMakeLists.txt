@@ -4,8 +4,7 @@
 cursiv_generate_language(ID turtledoc
     GRAMMAR    turtledoc/TurtleDocGrammar.hpp
     NAMESPACE  turtledoc::TurtleDoc
-    EXTENSIONS .ttl
-    OUT        turtledoc/generated)
+    EXTENSIONS .ttl)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

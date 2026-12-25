@@ -1,11 +1,10 @@
 // The smoke test of the language: every example parses clean, and the tree
 // holds what it declares.
 
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -15,11 +14,6 @@
 
 namespace {
 
-int fail(const char* what) {
-  std::fprintf(stderr, "icon: %s\n", what);
-  return 1;
-}
-
 struct Doc {
   const char* path;
   bool wantsDiagnostic;
@@ -27,64 +21,52 @@ struct Doc {
 
 const Doc kDocs[] = {
     {CURSIV_EXAMPLE_DIR "/hello.icn", false},
+    {CURSIV_EXAMPLE_DIR "/lists.icn", false},
+    {CURSIV_EXAMPLE_DIR "/post.icn", false},
     {CURSIV_TEST_DIR "/features.icn", false},
 };
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   {
     const auto audit_language =
         cursiv::createLanguage<icon::IconCoreServices,
                                icon::IconSharedCoreServices,
                                icon::install_core_module>();
-    const auto audit_result = audit_language.language.parser->parse(
-        "procedure main()\nwrite()\nend\n", cursiv::kNoCancel);
-    if (!audit_result.accepted || audit_result.cst().recovered() ||
-        !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
-      std::fprintf(stderr, "audit regression: clean parse expected\n");
-      return 1;
-    }
+    cursiv::test::expectCleanParse(*audit_language.language.parser,
+                                   "procedure main()\nwrite()\nend\n");
   }
 
   const auto language = cursiv::createLanguage<icon::IconCoreServices,
                                                icon::IconSharedCoreServices,
                                                icon::install_core_module>();
 
-  if (!icon_native_followup::run(language.language)) return 1;
+  icon_native_followup::run(language.language);
 
   for (const Doc& doc : kDocs) {
-    std::ifstream file(doc.path);
-    if (!file) return fail("an example is not readable");
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+    const std::string text = cursiv::test::readFile(doc.path);
+    CHECK(!text.empty());
 
     const cursiv::ParseResult result =
         language.language.parser->parse(text, cursiv::kNoCancel);
     const bool clean = !result.cst().recovered() && result.diagnostics.empty();
-    if (clean == doc.wantsDiagnostic)
-      return fail("an example did not parse as expected");
+    REQUIRE(clean != doc.wantsDiagnostic);
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<icon::ast::Program>)
-      return fail("the parse built no program");
+    const auto* const root = result.valueAs<icon::ast::Program>();
+    REQUIRE(root != nullptr);
 
-    const auto& program = *static_cast<const icon::ast::Program*>(root);
-    if (program.declarations.empty())
-      return fail("the program holds no declaration");
+    const auto& program = *root;
+    CHECK(!program.declarations.empty());
   }
 
   // Read a few field values back: a converter that silently refuses is only
   // visible here, not in a structural check.
-  std::ifstream file(CURSIV_TEST_DIR "/features.icn");
-  if (!file) return fail("features.icn is not readable");
-  const std::string text((std::istreambuf_iterator<char>(file)),
-                         std::istreambuf_iterator<char>());
+
+  const std::string text =
+      cursiv::test::readFile(CURSIV_TEST_DIR "/features.icn");
+  CHECK(!text.empty());
   const cursiv::ParseResult result =
-      language.language.parser->parse(text, cursiv::kNoCancel);
-  if (result.cst().recovered() || !result.diagnostics.empty())
-    return fail("features.icn does not parse clean");
+      cursiv::test::expectCleanParse(*language.language.parser, text);
+
   const auto& program = *static_cast<const icon::ast::Program*>(result.value);
 
   const icon::ast::LinkDeclaration* link = nullptr;
@@ -104,18 +86,26 @@ int main() {
       if (proc->name == "demo") demo = proc;
     }
   }
-  if (link == nullptr || link->files.size() != 2 || link->files[0] != "util" ||
-      link->files[1] != "extra")
-    return fail("link_declaration lost a file name");
-  if (record == nullptr || record->name != "point" ||
-      record->fields.size() != 2 || record->fields[0] != "x" ||
-      record->fields[1] != "y")
-    return fail("record_declaration lost a field");
-  if (demo == nullptr || demo->params.size() != 3 || !demo->params[2]->vararg)
-    return fail("procedure_declaration lost its vararg parameter");
-  if (demo->locals.size() != 2 || demo->locals[1]->isStatic == false)
-    return fail("procedure_declaration lost a local specification");
+  REQUIRE(link != nullptr);
+  REQUIRE(link->files.size() == 2);
+  CHECK(link->files[0] == "util");
+  CHECK(link->files[1] == "extra");
+  REQUIRE(record != nullptr);
+  CHECK(record->name == "point");
+  REQUIRE(record->fields.size() == 2);
+  CHECK(record->fields[0] == "x");
+  CHECK(record->fields[1] == "y");
+  REQUIRE(demo != nullptr);
+  REQUIRE(demo->params.size() == 3);
+  REQUIRE(demo->params[2]->vararg);
+  REQUIRE(demo->locals.size() == 2);
+  CHECK(demo->locals[1]->isStatic != false);
+}
 
-  std::puts("icon: every example parses");
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("icon_grammar_test");
 }

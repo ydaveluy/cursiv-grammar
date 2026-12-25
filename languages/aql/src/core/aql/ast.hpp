@@ -36,8 +36,7 @@ struct BindParamRef : cursiv::Extends<Expr> {
   string_view name;  // "@name", '@' kept
 };
 
-// `@@name`, valid where a FOR's source may be a collection rather than an
-// expression.
+// `@@name`: a collection given as a parameter.
 struct CollectionRef : cursiv::Extends<Expr> {
   string_view name;
 };
@@ -164,6 +163,7 @@ struct LetList : cursiv::Extends<cursiv::AstNode> {
 struct Collection : cursiv::Extends<cursiv::AstNode> {
   string name;
   string_view bindParam;
+  string_view direction;  // of a traversal's edge collection, or empty
 };
 
 struct Options : cursiv::Extends<cursiv::AstNode> {
@@ -175,10 +175,27 @@ struct Search : cursiv::Extends<cursiv::AstNode> {
   Options* options;
 };
 
+// `[depth] OUTBOUND|INBOUND|ANY start (GRAPH g | collections) [PRUNE [var =]
+// p] options?`, the graph source of a FOR.
+struct Traversal : cursiv::Extends<cursiv::AstNode> {
+  Expr* depth;            // a number or a `min..max` range, or null
+  string_view direction;  // OUTBOUND | INBOUND | ANY, as written
+  Expr* target;
+  Expr* graph;                      // GRAPH form
+  vector<Collection*> collections;  // collection-list form
+  string pruneVar;
+  Expr* prune;
+  Options* options;
+};
+
+// `source` is set for a loop over values, `traversal` for one over a graph.
 struct ForIn : cursiv::Extends<cursiv::AstNode> {
   LetList* letBefore;
-  string var;
-  Expr* source;  // an expression, or a CollectionRef (`@@name`)
+  string var;  // the vertex in a traversal
+  string e;    // the edge variable, or empty
+  string p;    // the path variable, or empty
+  Expr* source;
+  Traversal* traversal;
   Search* search;
   Options* options;
   LetList* letAfter;
@@ -255,26 +272,6 @@ struct ReturnExpr : cursiv::Extends<cursiv::AstNode> {
 struct SimpleQuery : cursiv::Extends<Query> {
   vector<Collection*> with_;
   vector<ForOp*> forOps;
-  ReturnExpr* return_;
-};
-
-// `FOR v[, e[, p]] IN [from..to] OUTBOUND|INBOUND|ANY start (GRAPH g |
-// collections) [PRUNE [var =] p] options? filter* return`.
-struct TraversalQuery : cursiv::Extends<Query> {
-  vector<Collection*> with_;
-  string v;
-  string e;
-  string p;
-  optional<float64> rangeFrom;
-  optional<float64> rangeTo;
-  string_view direction;  // OUTBOUND | INBOUND | ANY, as written
-  Expr* target;
-  Expr* graph;                      // GRAPH form
-  vector<Collection*> collections;  // collection-list form
-  string pruneVar;
-  Expr* prune;
-  vector<Filter*> filters;
-  Options* options;
   ReturnExpr* return_;
 };
 

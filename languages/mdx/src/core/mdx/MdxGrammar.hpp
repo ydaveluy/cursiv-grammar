@@ -254,6 +254,10 @@ struct Mdx : cursiv::GrammarSpec {
       option(ref<DIMENSION>) + ref<PROPERTIES> +
       some(append<&ast::AxisSpec::dimProps>(ref<Name>), ref<COMMA>);
 
+  // The name or the number of an axis alone, as in `ON ROWS` or `ON 0`.
+  static constexpr auto axis_name =
+      (ref<ID> | ref<AXIS_NUMBER>)+&(ref<COMMA> | ref<FROM>);
+
   struct AxisSpecRule
       : rule<create<ast::AxisSpec>(
             option(flag<&ast::AxisSpec::nonEmpty>(ref<NON>) + ref<EMPTY>) +
@@ -264,12 +268,15 @@ struct Mdx : cursiv::GrammarSpec {
             ((flag<&ast::AxisSpec::axisFunction>(ikw<"AXIS">) + ref<LPAREN> +
               ((assign<&ast::AxisSpec::axisName>(ref<AXIS_NUMBER>) +
                 &ref<RPAREN>) |
-               assign<&ast::AxisSpec::axisExpression>(ref<Expression>)) +
+               (!(ref<AXIS_NUMBER> + ref<RPAREN>) +
+                assign<&ast::AxisSpec::axisExpression>(ref<Expression>))) +
               ref<RPAREN>) |
              (!ikw<"AXIS"> +
               ((assign<&ast::AxisSpec::axisName>(ref<ID> | ref<AXIS_NUMBER>) +
                 &(ref<COMMA> | ref<FROM>)) |
-               assign<&ast::AxisSpec::axisExpression>(ref<Expression>)))))> {};
+               (!axis_name +
+                assign<&ast::AxisSpec::axisExpression>(ref<Expression>))))))> {
+  };
 
   struct CellProperty
       : rule<create<ast::CellProperty>(assign<&ast::CellProperty::name>(

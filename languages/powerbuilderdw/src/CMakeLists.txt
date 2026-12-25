@@ -4,8 +4,7 @@
 cursiv_generate_language(ID powerbuilderdw
     GRAMMAR    powerbuilderdw/PowerbuilderdwGrammar.hpp
     NAMESPACE  powerbuilderdw::Powerbuilderdw
-    EXTENSIONS .srd
-    OUT        powerbuilderdw/generated)
+    EXTENSIONS .srd)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

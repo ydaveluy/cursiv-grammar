@@ -209,7 +209,7 @@ struct Powerquery : cursiv::GrammarSpec {
       : terminal<kw<"anynonnull"> | kw<"any"> | kw<"datetimezone"> |
                  kw<"datetime"> | kw<"date"> | kw<"duration"> | kw<"binary"> |
                  kw<"list"> | kw<"logical"> | kw<"none"> | kw<"number"> |
-                 kw<"record"> | kw<"text"> | kw<"type">> {};
+                 kw<"record"> | kw<"text"> | kw<"time"> | kw<"type">> {};
 
   struct Expression;
 

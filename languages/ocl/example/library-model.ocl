@@ -1,0 +1,179 @@
+-- Constraints of a public library model: members, books, copies, loans,
+-- reservations and fines.
+
+/* ------------------------------------------------------------------
+   Catalogue
+   ------------------------------------------------------------------ */
+
+context Book inv: self.title <> '' and self.title.size() <= 200
+
+context Book inv:
+    self.isbn.size() = 13 and self.isbn.substring(1, 3) = '978'
+
+context Book inv: Book.allInstances()->isUnique(isbn)
+
+context Book inv:
+    self.authors->notEmpty() and self.authors->isUnique(name)
+
+context Book inv:
+    self.publicationYear >= 1450 and self.publicationYear <= 2100
+
+context Book::available: Boolean
+    derive: self.copies->exists(c : Copy | c.status = CopyStatus::OnShelf)
+
+context Book::copyCount: Integer
+    init: 0
+    derive: self.copies->size()
+
+context Author inv:
+    self.books->forAll(b : Book | b.publicationYear > self.birthYear)
+
+context Copy inv:
+    Copy.allInstances()->forAll(c1, c2 : Copy |
+        c1 <> c2 implies c1.barcode <> c2.barcode)
+
+context Copy inv:
+    self.status = CopyStatus::Lent implies
+        self.loans->select(l | l.returnDate = null)->size() = 1
+
+context Copy inv:
+    self.status <> CopyStatus::Lent implies
+        self.loans->forAll(l | l.returnDate <> null)
+
+context Shelf inv:
+    self.copies->size() <= self.capacity and self.capacity > 0
+
+context Shelf inv:
+    self.copies->collect(c | c.book.subject)->asSet()->size() <= 3
+
+/* ------------------------------------------------------------------
+   Members
+   ------------------------------------------------------------------ */
+
+context Member inv: self.age >= 0 and self.age < 130
+
+context Member inv:
+    self.loans->select(l | l.returnDate = null)->size() <= self.loanLimit
+
+context Member::loanLimit: Integer
+    derive:
+        if self.kind = MemberKind::Staff then 20
+        else if self.age < 14 then 5
+        else if self.kind = MemberKind::Student then 12
+        else 8 endif endif endif
+
+context Member::outstandingFines: Real
+    derive: self.fines->select(f | not f.paid)->collect(f | f.amount)->sum()
+
+context Member inv:
+    self.outstandingFines > 25.0 implies self.blocked
+
+context Member inv:
+    self.age < 14 implies self.guardian <> null and self.guardian.age >= 18
+
+context Member inv:
+    self.reservations->select(r | r.active)->isUnique(r : Reservation | r.book)
+
+context Member inv:
+    let open : Set(Loan) = self.loans->select(l | l.returnDate = null),
+        late : Set(Loan) = open->select(l | l.dueDate < self.library.today)
+    in late->size() > 2 implies self.blocked
+
+context Member inv:
+    self.loans->sortedBy(startDate)->last().copy.book.minimumAge <= self.age
+
+context Member inv:
+    Member.allInstances()->select(m | m.email = self.email)->size() = 1
+
+/* ------------------------------------------------------------------
+   Loans and reservations
+   ------------------------------------------------------------------ */
+
+context Loan inv: self.startDate < self.dueDate
+
+context Loan inv:
+    self.returnDate <> null implies self.returnDate >= self.startDate
+
+context Loan inv:
+    self.renewals >= 0 and self.renewals <= 3
+
+context Loan::duration: Integer
+    derive: self.dueDate - self.startDate
+
+context Loan::overdueDays: Integer
+    derive:
+        let last : Integer =
+            if self.returnDate = null then self.member.library.today
+            else self.returnDate endif
+        in if last > self.dueDate then last - self.dueDate else 0 endif
+
+context Loan inv:
+    self.copy.book.reference implies self.duration <= 1
+
+context Reservation inv:
+    self.active implies not self.book.available
+
+context Reservation inv:
+    self.member.loans->forAll(l |
+        l.returnDate = null implies l.copy.book <> self.book)
+
+context Reservation::position: Integer
+    derive:
+        self.book.reservations
+            ->select(r | r.active and r.createdOn < self.createdOn)
+            ->size() + 1
+
+/* ------------------------------------------------------------------
+   Fines
+   ------------------------------------------------------------------ */
+
+context Fine inv: self.amount > 0.0 and self.amount <= 100.0
+
+context Fine inv: self.loan.overdueDays > 0
+
+context Fine::amount: Real
+    derive:
+        let rate : Real = if self.loan.member.age < 14 then 0.05 else 0.2 endif
+        in (self.loan.overdueDays * rate).min(100.0)
+
+context Fine inv:
+    self.paid implies self.paymentDate <> null
+
+/* ------------------------------------------------------------------
+   Library wide
+   ------------------------------------------------------------------ */
+
+context Library inv: self.members->notEmpty() implies self.staff->notEmpty()
+
+context Library inv:
+    self.branches->forAll(b | self.branches->one(o | o.name = b.name))
+
+context Library inv:
+    self.loans->iterate(l : Loan; total : Integer = 0 |
+        total + l.overdueDays) >= 0
+
+context Library inv:
+    Set{MemberKind::Adult, MemberKind::Student, MemberKind::Staff}
+        ->forAll(k | self.members->exists(m | m.kind = k))
+
+context Library inv:
+    Sequence{1..12}->forAll(month |
+        self.loans->select(l | l.startMonth = month)->size() < 10000)
+
+context Library inv:
+    self.books->select(b | b.copies->isEmpty())
+        ->excluding(null)
+        ->forAll(b | b.onOrder)
+
+context Branch inv:
+    self.openingHour >= 6 and self.closingHour <= 23
+        and self.openingHour < self.closingHour
+
+context Branch inv:
+    self.shelves->collect(s | s.copies)->flatten()->forAll(c | c.branch = self)
+
+context Branch::fillRate: Real
+    derive:
+        let used : Integer = self.shelves->collect(s | s.copies->size())->sum(),
+            room : Integer = self.shelves->collect(s | s.capacity)->sum()
+        in if room = 0 then 0.0 else used / room endif

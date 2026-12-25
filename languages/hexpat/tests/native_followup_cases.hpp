@@ -1,23 +1,17 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/Document.hpp"
 #include "hexpat/CoreServices.hpp"
 #include "hexpat/ast.hpp"
 
 namespace hexpat_native_followup {
-inline bool run(const hexpat::HexpatCoreServices& services) {
-  bool ok = true;
-  auto check = [&](bool condition, const char* message) {
-    if (!condition) {
-      std::fprintf(stderr, "hexpat native: %s\n", message);
-      ok = false;
-    }
-  };
+inline void run(const hexpat::HexpatCoreServices& services) {
   const std::string source = R"hexpat(
 namespace Audit::Inner {
   using Forward<T>;
@@ -34,17 +28,14 @@ namespace Audit::Inner {
   };
 }
 )hexpat";
-  const auto result = services.parser->parse(source, cursiv::kNoCancel);
+  const auto result = cursiv::test::expectCleanParse(*services.parser, source);
   const auto* document = result.valueAs<hexpat::ast::Document>();
-  check(result.accepted && !result.cst().recovered() &&
-            result.diagnostics.empty() && document &&
-            document->items.size() == 1,
-        "native declaration document parses clean");
+  CHECK(document && document->items.size() == 1);
   const auto* space =
       document && document->items.size() == 1
           ? cursiv::ast_cast<hexpat::ast::Namespace>(document->items[0])
           : nullptr;
-  check(space && space->name == "Audit::Inner", "qualified namespace spelling");
+  CHECK(space && space->name == "Audit::Inner");
   bool forward = false, alias = false, ref = false, placement = false;
   bool typenameofPrimitive = false, array = false, parameters = false,
        integer = false, floating = false;
@@ -75,9 +66,8 @@ namespace Audit::Inner {
                     fn->params[1]->defaultValue && fn->params[2]->isPack &&
                     fn->params[2]->name == "rest";
   }
-  check(forward && alias && ref && placement && typenameofPrimitive && array &&
-            parameters && integer && floating,
-        "declaration, literal and parameter fields survive in the AST");
+  CHECK(forward && alias && ref && placement && typenameofPrimitive && array &&
+        parameters && integer && floating);
   for (const auto& [text, code] :
        {std::pair{"fn f(u32 x = 1, u32 y) {};", "hexpat.default-order"},
         std::pair{"fn f(auto ...rest, u32 x) {};", "hexpat.parameter-pack"},
@@ -88,25 +78,20 @@ namespace Audit::Inner {
         cursiv::TextDocument::create("memory:hexpat", "hexpat", 0, text));
     checked.language = &services;
     checked.parseResult = services.parser->parse(text, cursiv::kNoCancel);
-    std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(checked, diagnostics,
-                                                 cursiv::kNoCancel);
-    check(checked.parseResult.accepted &&
-              !checked.parseResult.cst().recovered() &&
-              checked.parseResult.diagnostics.empty(),
-          "native restriction is diagnosed after structural parsing");
-    check(diagnostics.size() == 1 && diagnostics[0].code &&
-              diagnostics[0].code->isString() &&
-              diagnostics[0].code->string() == code,
-          "native restriction diagnostic");
+    const auto diagnostics = services.documentValidator->validateDocument(
+        checked, cursiv::kNoCancel);
+    CHECK(checked.parseResult.accepted &&
+          !checked.parseResult.cst().recovered() &&
+          checked.parseResult.diagnostics.empty());
+    CHECK(diagnostics.size() == 1 && diagnostics[0].code &&
+          diagnostics[0].code->isString() &&
+          diagnostics[0].code->string() == code);
   }
   for (const char* text :
        {"str s = \"\\q\";", "str s = \"a\nb\";", "char c = '\\xG0';"}) {
     const auto invalid = services.parser->parse(text, cursiv::kNoCancel);
-    check(!invalid.accepted || invalid.cst().recovered() ||
-              !invalid.diagnostics.empty(),
-          "malformed native literal must not parse clean");
+    CHECK(!invalid.accepted || invalid.cst().recovered() ||
+          !invalid.diagnostics.empty());
   }
-  return ok;
 }
 }  // namespace hexpat_native_followup

@@ -6,13 +6,12 @@
 // back field by field.
 
 #include <cstddef>
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <string_view>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -24,19 +23,6 @@ namespace {
 
 namespace fs = std::filesystem;
 
-int failures = 0;
-
-void fail(const std::string& what) {
-  std::fprintf(stderr, "vba: %s\n", what.c_str());
-  ++failures;
-}
-
-std::string read_file(const fs::path& path) {
-  std::ifstream file(path, std::ios::binary);
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
-}
-
 using Language = decltype(cursiv::createLanguage<vba::VbaCoreServices,
                                                  vba::VbaSharedCoreServices,
                                                  vba::install_core_module>());
@@ -44,22 +30,12 @@ using Language = decltype(cursiv::createLanguage<vba::VbaCoreServices,
 const vba::ast::Module* parse_module(const Language& language,
                                      const fs::path& path, std::string& text,
                                      cursiv::ParseResult* out) {
-  text = read_file(path);
-  *out = language.language.parser->parse(text, cursiv::kNoCancel);
-  if (!out->accepted || out->cst().recovered()) {
-    fail(path.string() + ": the document does not parse clean");
-    return nullptr;
-  }
-  if (!out->diagnostics.empty()) {
-    fail(path.string() + ": the document has diagnostics");
-    return nullptr;
-  }
-  const cursiv::AstNode* const root = out->value;
-  if (root == nullptr || root->type != &cursiv::kAstTypeTag<vba::ast::Module>) {
-    fail(path.string() + ": the parse built no Module");
-    return nullptr;
-  }
-  return static_cast<const vba::ast::Module*>(root);
+  text = cursiv::test::readFile(path.string());
+  *out = cursiv::test::expectCleanParse(*language.language.parser, text,
+                                        path.string());
+  const auto* const root = out->valueAs<vba::ast::Module>();
+  CHECK(root);
+  return root;
 }
 
 void corpus(const Language& language) {
@@ -86,26 +62,19 @@ void corpus(const Language& language) {
       // https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/function-statement
       // https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/sub-statement
       ++invalidCount;
-      text = read_file(path);
-      if (text.find(invalidHeader) == std::string::npos) {
-        fail(path.string() +
-             ": invalid STATIC fixture no longer has its expected header");
-        continue;
-      }
+      text = cursiv::test::readFile(path.string());
+      REQUIRE(text.find(invalidHeader) != std::string::npos);
       result = language.language.parser->parse(text, cursiv::kNoCancel);
       bool syntaxDiagnostic = false;
       for (const auto& diagnostic : result.diagnostics)
         syntaxDiagnostic |= diagnostic.isSyntax();
-      if (!syntaxDiagnostic)
-        fail(path.string() +
-             ": trailing STATIC must produce a syntax diagnostic");
+      CHECK(syntaxDiagnostic);
     } else {
       parse_module(language, path, text, &result);
     }
   }
-  if (count == 0) fail("no corpus document was found under " + dir.string());
-  if (invalidCount != 2)
-    fail("both invalid trailing-STATIC corpus fixtures must be checked");
+  CHECK(count != 0);
+  CHECK(invalidCount == 2);
 }
 
 // The constructs no upstream corpus example exercises: also
@@ -120,8 +89,7 @@ void own_examples(const Language& language) {
     cursiv::ParseResult result;
     parse_module(language, e.path(), text, &result);
   }
-  if (count == 0)
-    fail("no own-written document was found under " + dir.string());
+  CHECK(count != 0);
 }
 
 // Field-level readback: SQLHelperFunctions.bas declares four public
@@ -133,10 +101,7 @@ void field_readback(const Language& language) {
   cursiv::ParseResult result;
   const vba::ast::Module* const module =
       parse_module(language, path, text, &result);
-  if (module == nullptr) {
-    fail("field_readback: the sample itself failed to parse");
-    return;
-  }
+  REQUIRE(module != nullptr);
   const vba::ast::Attribute* attr = nullptr;
   const vba::ast::Procedure* firstProc = nullptr;
   for (vba::ast::Item* item : module->body) {
@@ -147,11 +112,9 @@ void field_readback(const Language& language) {
         item->type == &cursiv::kAstTypeTag<vba::ast::Procedure>)
       firstProc = static_cast<const vba::ast::Procedure*>(item);
   }
-  if (attr == nullptr || attr->value != "SQLHelperFunctions")
-    fail("field_readback: the module's VB_Name attribute was not read back");
-  if (firstProc == nullptr || firstProc->name != "toUnix" ||
-      firstProc->kind != "Function")
-    fail("field_readback: the first procedure was not read back as toUnix");
+  CHECK(attr != nullptr && attr->value == "SQLHelperFunctions");
+  CHECK(firstProc != nullptr && firstProc->name == "toUnix" &&
+        firstProc->kind == "Function");
   if (firstProc != nullptr) {
     bool sawAssign = false;
     for (vba::ast::Item* stmt : firstProc->body) {
@@ -171,8 +134,7 @@ void field_readback(const Language& language) {
         sawAssign = true;
       }
     }
-    if (!sawAssign)
-      fail("field_readback: toUnix's DateDiff(...) call was not read back");
+    CHECK(sawAssign);
   }
 }
 
@@ -189,29 +151,19 @@ const vba::ast::Expr* single_expr(const Language& language,
   const std::string text =
       "Attribute VB_Name = \"T\"\nSub P()\nv = " + rhs + "\nEnd Sub\n";
   const cursiv::ParseResult result =
-      language.language.parser->parse(text, cursiv::kNoCancel);
-  if (result.cst().recovered() || !result.diagnostics.empty()) {
-    fail("'" + rhs + "': does not parse clean");
-    return nullptr;
-  }
-  const auto* const module =
-      as<vba::ast::Module>(static_cast<const cursiv::AstNode*>(result.value));
-  if (module == nullptr) {
-    fail("'" + rhs + "': expected a Module");
-    return nullptr;
-  }
+      cursiv::test::expectCleanParse(*language.language.parser, text);
+
+  const auto* const module = result.valueAs<vba::ast::Module>();
+  CHECK(module != nullptr);
+  if (module == nullptr) return nullptr;
   const vba::ast::Procedure* proc = nullptr;
   for (const vba::ast::Item* item : module->body)
     if (proc == nullptr) proc = as<vba::ast::Procedure>(item);
-  if (proc == nullptr || proc->body.size() != 1) {
-    fail("'" + rhs + "': expected one statement");
-    return nullptr;
-  }
+  CHECK(proc != nullptr && proc->body.size() == 1);
+  if (proc == nullptr || proc->body.size() != 1) return nullptr;
   const auto* const assign = as<vba::ast::AssignStmt>(proc->body[0]);
-  if (assign == nullptr) {
-    fail("'" + rhs + "': expected an AssignStmt");
-    return nullptr;
-  }
+  CHECK(assign != nullptr);
+  if (assign == nullptr) return nullptr;
   return assign->value;
 }
 
@@ -231,57 +183,46 @@ const vba::ast::UnaryExpr* un(const vba::ast::Expr* e, std::string_view op) {
 // `And`; `And`/`Or`/`Xor`/`Eqv`/`Imp` each their own level.
 void precedence_probes(const Language& language) {
   const auto* const negPow = un(single_expr(language, "-2 ^ 2"), "-");
-  if (negPow == nullptr || bin(negPow->operand, "^") == nullptr)
-    fail("'-2^2': expected -(2^2)");
+  CHECK(negPow != nullptr && bin(negPow->operand, "^") != nullptr);
 
   const auto* const powNeg = bin(single_expr(language, "2 ^ -2"), "^");
-  if (powNeg == nullptr || un(powNeg->right, "-") == nullptr)
-    fail("'2^-2': expected 2^(-2)");
+  CHECK(powNeg != nullptr && un(powNeg->right, "-") != nullptr);
 
   const auto* const powChain = bin(single_expr(language, "2 ^ 3 ^ 2"), "^");
-  if (powChain == nullptr || bin(powChain->left, "^") == nullptr)
-    fail("'2^3^2': expected left-associative (2^3)^2");
+  CHECK(powChain != nullptr && bin(powChain->left, "^") != nullptr);
 
   const auto* const divInt = bin(single_expr(language, "10 / 4 \\ 2"), "\\");
-  if (divInt == nullptr || bin(divInt->left, "/") == nullptr)
-    fail("'10/4\\2': expected (10/4)\\2, / tighter than \\");
+  CHECK(divInt != nullptr && bin(divInt->left, "/") != nullptr);
 
   const auto* const intDiv = bin(single_expr(language, "10 \\ 4 / 2"), "\\");
-  if (intDiv == nullptr || bin(intDiv->right, "/") == nullptr)
-    fail("'10\\4/2': expected 10\\(4/2), / tighter than \\");
+  CHECK(intDiv != nullptr && bin(intDiv->right, "/") != nullptr);
 
   const auto* const notCmp = un(single_expr(language, "Not a = b"), "Not");
-  if (notCmp == nullptr || bin(notCmp->operand, "=") == nullptr)
-    fail("'Not a = b': expected Not (a = b)");
+  CHECK(notCmp != nullptr && bin(notCmp->operand, "=") != nullptr);
 
   const auto* const andNot = bin(single_expr(language, "a And Not b"), "And");
-  if (andNot == nullptr || un(andNot->right, "Not") == nullptr)
-    fail("'a And Not b': expected a And (Not b)");
+  CHECK(andNot != nullptr && un(andNot->right, "Not") != nullptr);
 
   const auto* const andOr = bin(single_expr(language, "a And b Or c"), "Or");
-  if (andOr == nullptr || bin(andOr->left, "And") == nullptr)
-    fail("'a And b Or c': expected (a And b) Or c");
+  CHECK(andOr != nullptr && bin(andOr->left, "And") != nullptr);
 }
 
-// Parses `lines` as a Sub's body and hands it to `check`; fails with `what`
-// when the document needs repair or `check` refuses the body.
+// Parses `lines` as a Sub's body, which must parse cleanly and satisfy `check`;
+// `what` names the failure.
 template <class Check>
 void sub_probe(const Language& language, const std::string& lines,
                const char* what, Check check) {
   const std::string text =
       "Attribute VB_Name = \"T\"\nSub P()\n" + lines + "\nEnd Sub\n";
   const cursiv::ParseResult result =
-      language.language.parser->parse(text, cursiv::kNoCancel);
-  const auto* const module =
-      result.cst().recovered() || !result.diagnostics.empty()
-          ? nullptr
-          : as<vba::ast::Module>(
-                static_cast<const cursiv::AstNode*>(result.value));
+      cursiv::test::expectCleanParse(*language.language.parser, text, what);
+  const auto* const module = result.valueAs<vba::ast::Module>();
   const vba::ast::Procedure* proc = nullptr;
   if (module != nullptr)
     for (const vba::ast::Item* item : module->body)
       if (proc == nullptr) proc = as<vba::ast::Procedure>(item);
-  if (proc == nullptr || !check(proc->body)) fail("'" + lines + "': " + what);
+  CHECK(proc);
+  if (proc) CHECK(check(proc->body));
 }
 
 using Body = decltype(vba::ast::Procedure::body);
@@ -376,15 +317,13 @@ void reserved_word_probes(const Language& language) {
             });
   for (const char* word : {"Next", "InputB", "GoTo", "GoSub"}) {
     const std::string source = std::string("Dim ") + word + " As Long\n";
-    if (language.language.parser->parse(source, cursiv::kNoCancel)
-            .diagnostics.empty())
-      fail(std::string("'Dim ") + word + "': a reserved word is a name");
+    CHECK(!language.language.parser->parse(source, cursiv::kNoCancel)
+               .diagnostics.empty());
   }
   for (const char* word : {"Int", "LenB", "CDecl", "LINEINPUT"}) {
     const std::string source = std::string("Dim ") + word + " As Long\n";
-    if (!language.language.parser->parse(source, cursiv::kNoCancel)
-             .diagnostics.empty())
-      fail(std::string("'Dim ") + word + "': a plain word is refused");
+    CHECK(language.language.parser->parse(source, cursiv::kNoCancel)
+              .diagnostics.empty());
   }
   sub_probe(language, "Randomize:\nx = 1", "`Randomize:` opens a label",
             [](const Body& body) {
@@ -435,9 +374,9 @@ void argument_list_probes(const Language& language) {
         as<vba::ast::IndexExpr>(single_expr(language, rhs));
     return index != nullptr ? static_cast<int>(index->args.size()) : -1;
   };
-  if (indexArgs("f()") != 0) fail("'f()': expected no argument");
-  if (indexArgs("f(1)") != 1) fail("'f(1)': expected one argument");
-  if (indexArgs("f(, 1)") != 2) fail("'f(, 1)': expected two arguments");
+  CHECK(indexArgs("f()") == 0);
+  CHECK(indexArgs("f(1)") == 1);
+  CHECK(indexArgs("f(, 1)") == 2);
 
   sub_probe(language, "Foo", "a bare call holds no argument",
             [](const Body& body) {
@@ -463,16 +402,13 @@ void argument_list_probes(const Language& language) {
             });
 }
 
-}  // namespace
-
-int main() {
-  if (!audit_regressions::run()) return 1;
+void the_sample_parses() {
   const auto language =
       cursiv::createLanguage<vba::VbaCoreServices, vba::VbaSharedCoreServices,
                              vba::install_core_module>();
 
-  if (!vba_native_followup::run(*language.language.parser)) return 1;
-  if (!vba_ccconst::run(language.language, *language.shared)) return 1;
+  vba_native_followup::run(*language.language.parser);
+  vba_ccconst::run(language.language, *language.shared);
   corpus(language);
   own_examples(language);
   field_readback(language);
@@ -483,11 +419,13 @@ int main() {
   type_suffix_probes(language);
   codepage_name_probes(language);
   argument_list_probes(language);
+}
 
-  if (failures != 0) {
-    std::fprintf(stderr, "vba: %d check(s) failed\n", failures);
-    return 1;
-  }
-  std::puts("vba: the corpus parses");
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  audit_regressions::run();
+  the_sample_parses();
+  return cursiv::test::report("vba_grammar_test");
 }

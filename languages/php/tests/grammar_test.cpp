@@ -1,6 +1,7 @@
 
-#include <cstdio>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -14,33 +15,20 @@
 
 #include <deque>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "cursiv/syntax-tree/AstNode.hpp"
 
-namespace {
-
-int fail(const std::string& what) {
-  std::fprintf(stderr, "php: %s\n", what.c_str());
-  return 1;
-}
-
-}  // namespace
-
-static int audit_regression() {
+static void audit_regression() {
   const auto language =
       cursiv::createLanguage<php::PhpCoreServices, php::PhpSharedCoreServices,
                              php::install_core_module>();
   {
-    const auto r = language.language.parser->parse(
-        "<?php if (true) { ?>hello<?php } ?>", cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        r.value == nullptr)
-      return 1;
+    const auto r = cursiv::test::expectCleanParse(
+        *language.language.parser, "<?php if (true) { ?>hello<?php } ?>");
+
     const auto* doc = r.valueAs<php::ast::Document>();
     const auto* phpBlock =
         doc && doc->items.size() == 1
@@ -58,14 +46,13 @@ static int audit_regression() {
         block && block->items.size() == 1
             ? cursiv::ast_cast<php::ast::InlineHtmlStmt>(block->items[0])
             : nullptr;
-    if (!html || html->text != "hello") return 1;
+    REQUIRE(html);
+    CHECK(html->text == "hello");
   }
   {
-    const auto r = language.language.parser->parse("<?php $x = $a?->b;",
-                                                   cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        r.value == nullptr)
-      return 1;
+    const auto r = cursiv::test::expectCleanParse(*language.language.parser,
+                                                  "<?php $x = $a?->b;");
+
     const auto* doc = r.valueAs<php::ast::Document>();
     const auto* block =
         doc && doc->items.size() == 1
@@ -80,14 +67,13 @@ static int audit_regression() {
     const auto* member =
         assignment ? cursiv::ast_cast<php::ast::MemberExpr>(assignment->value)
                    : nullptr;
-    if (!member || !member->nullsafe) return 1;
+    REQUIRE(member);
+    CHECK(member->nullsafe);
   }
   {
-    const auto r = language.language.parser->parse(
-        "<?php $x = $a ?? $b ? $c : $d;", cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        r.value == nullptr)
-      return 1;
+    const auto r = cursiv::test::expectCleanParse(
+        *language.language.parser, "<?php $x = $a ?? $b ? $c : $d;");
+
     const auto* doc = r.valueAs<php::ast::Document>();
     const auto* block =
         doc && doc->items.size() == 1
@@ -106,7 +92,8 @@ static int audit_regression() {
     const auto* coalesce =
         conditional ? cursiv::ast_cast<php::ast::BinaryExpr>(conditional->cond)
                     : nullptr;
-    if (!coalesce || coalesce->op != "??") return 1;
+    REQUIRE(coalesce);
+    CHECK(coalesce->op == "??");
   }
   // The PHP lexer allows [ \t]* after <<< in all three heredoc/nowdoc
   // forms. The gap belongs to the opener, not the converted string value.
@@ -119,7 +106,8 @@ static int audit_regression() {
         std::string(tag) + std::string(quote) + std::string(newline) +
         std::string(body) + (contentLine ? std::string(newline) : "") +
         std::string(tag) + ";\n";
-    const auto r = language.language.parser->parse(input, cursiv::kNoCancel);
+    const auto r =
+        cursiv::test::expectCleanParse(*language.language.parser, input);
     const auto* doc = r.valueAs<php::ast::Document>();
     const auto* block =
         doc && doc->items.size() == 1
@@ -134,63 +122,53 @@ static int audit_regression() {
     const auto* literal =
         assignment ? cursiv::ast_cast<php::ast::StringLit>(assignment->value)
                    : nullptr;
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        !literal || literal->text != body) {
-      std::fprintf(stderr,
-                   "php: heredoc value mismatch gap=%zu quote=%.*s body=%zu "
-                   "contentLine=%d\n",
-                   gap.size(), static_cast<int>(quote.size()), quote.data(),
-                   body.size(), contentLine);
-      return false;
-    }
-    return true;
+
+    REQUIRE(literal);
+    CHECK(literal->text == body);
   };
   for (const std::string_view gap :
        {"", " ", "\t", "  ", " \t", "\t\t", "\t \t  \t"})
     for (const std::string_view quote : {"", "\"", "'"})
       for (const std::string_view body :
            {"", "alpha\nbeta", "body with $name and quotes\"'"})
-        if (!heredoc_value(gap, quote, body, true)) return 1;
+        heredoc_value(gap, quote, body, true);
   // No content line is needed: the opener's newline can also start the closer.
   for (const std::string_view gap : {"", " \t"})
     for (const std::string_view quote : {"", "\"", "'"})
-      if (!heredoc_value(gap, quote, "", false)) return 1;
+      heredoc_value(gap, quote, "", false);
   // A tag prefix followed by another label byte stays inside the body.
   for (const std::string_view gap : {"", " \t"})
     for (const std::string_view quote : {"", "\"", "'"})
       for (const std::string_view body :
            {"TAGsuffix", "first\nTAGsuffix", "TAG_", "TAG9", "TAGé", "TAG€"})
-        if (!heredoc_value(gap, quote, body, true)) return 1;
+        heredoc_value(gap, quote, body, true);
   // CRLF and CR are line breaks too; internal line endings stay unchanged.
   for (const std::string_view newline : {"\r\n", "\r"})
     for (const std::string_view gap : {"", " \t"})
-      for (const std::string_view quote : {"", "\"", "'"})
-        if (!heredoc_value(gap, quote, "", false, newline) ||
-            !heredoc_value(gap, quote, "alpha" + std::string(newline) + "beta",
-                           true, newline) ||
-            !heredoc_value(gap, quote, "a\r\nb\rc\nd", true, newline))
-          return 1;
+      for (const std::string_view quote : {"", "\"", "'"}) {
+        heredoc_value(gap, quote, "", false, newline);
+        heredoc_value(gap, quote, "alpha" + std::string(newline) + "beta", true,
+                      newline);
+        heredoc_value(gap, quote, "a\r\nb\rc\nd", true, newline);
+      }
   // PHP label bytes may also be non-ASCII, including multibyte UTF-8.
   for (const std::string_view tag : {"TÉG", "标签", "€"})
-    for (const std::string_view quote : {"", "\"", "'"})
-      if (!heredoc_value(" \t", quote, "", false, "\n", tag) ||
-          !heredoc_value(" \t", quote, std::string(tag) + "suffix\nbody $name",
-                         true, "\n", tag))
-        return 1;
-  return 0;
+    for (const std::string_view quote : {"", "\"", "'"}) {
+      heredoc_value(" \t", quote, "", false, "\n", tag);
+      heredoc_value(" \t", quote, std::string(tag) + "suffix\nbody $name", true,
+                    "\n", tag);
+    }
 }
 
-int main() {
-  if (audit_regression()) {
-    std::fputs("audit regression failed\n", stderr);
-    return 1;
-  }
+namespace {
+
+void the_examples_parse() {
   namespace fs = std::filesystem;
   std::vector<fs::path> files;
   for (const fs::directory_entry& entry :
        fs::directory_iterator(CURSIV_EXAMPLE_DIR))
     if (entry.path().extension() == ".php") files.push_back(entry.path());
-  if (files.empty()) return fail("no example files found");
+  REQUIRE(!files.empty());
 
   const auto language =
       cursiv::createLanguage<php::PhpCoreServices, php::PhpSharedCoreServices,
@@ -200,9 +178,7 @@ int main() {
         "<?php $a?1:$b=2;", "<?php $a<$b && $b<$c;",
         "<?php class C {public string $x {get => 'x';}}",
         "<?php $x=new #[A] readonly class {};", "<?php clone($o,['p'=>1]);"}) {
-    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty())
-      return fail(std::string("native form rejected: ") + source);
+    cursiv::test::expectCleanParse(*language.language.parser, source, source);
   }
   for (const auto source :
        {"<?php $a<$b<$c;", "<?php $a==$b==$c;", "<?php $a<=>$b==$c;",
@@ -212,26 +188,23 @@ int main() {
         "<?php class C {public string $x {get => 'x';};}",
         "<?php class C {public string $x {get => 'x';},$y;}"}) {
     const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
-    if (r.accepted && !r.cst().recovered() && r.diagnostics.empty())
-      return fail(std::string("native-invalid form accepted: ") + source);
+    CHECK(!r.accepted || r.cst().recovered() || !r.diagnostics.empty());
   }
   for (const auto source :
        {"<?php function if(){}", "<?php class if{}", "<?php enum if{}"}) {
     const auto r = cursiv::test::validationHelper(language.language, source);
-    if (r.diagnostics.empty())
-      return fail("reserved declaration name needs a runtime diagnostic");
+    CHECK(!r.diagnostics.empty());
   }
   for (const auto source : {"<?php class C {function if(){} const match=1;}",
                             "<?php function readonly(){}"}) {
     const auto r = cursiv::test::validationHelper(language.language, source);
-    if (!r.diagnostics.empty())
-      return fail("native member/contextual function name rejected");
+    CHECK(r.diagnostics.empty());
   }
   {
-    const auto r = language.language.parser->parse(
+    const auto r = cursiv::test::expectCleanParse(
+        *language.language.parser,
         "<?php $a=&$b;$x=new #[A] readonly class "
-        "{};clone($o,['p'=>1]);$a?:$b?:$c;",
-        cursiv::kNoCancel);
+        "{};clone($o,['p'=>1]);$a?:$b?:$c;");
     bool reference = false, anonymous = false, clone = false,
          shortChain = false;
     for (const auto* node : r.nodes()) {
@@ -248,32 +221,25 @@ int main() {
         shortChain |= !n->thenValue &&
                       cursiv::ast_cast<php::ast::ConditionalExpr>(n->cond);
     }
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        !reference || !anonymous || !clone || !shortChain)
-      return fail(
-          "native reference/anonymous/clone/short-conditional AST lost");
+
+    REQUIRE(reference);
+    REQUIRE(anonymous);
+    REQUIRE(clone);
+    CHECK(shortChain);
   }
 
-  if (!port_audit_cases::run(*language.language.parser))
-    return fail("port audit regression");
-  if (!dnf_hook_cases::run(language.language))
-    return fail("DNF/property-hook regression");
+  port_audit_cases::run(*language.language.parser);
+  dnf_hook_cases::run(language.language);
 
   for (const fs::path& path : files) {
-    std::ifstream file(path);
-    if (!file) return fail(path.string() + ": not readable");
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+    const std::string text = cursiv::test::readFile(path.string());
+    CHECK(!text.empty());
 
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail(path.string() + ": the parse needed repair");
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, path.filename().string());
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<php::ast::Document>)
-      return fail(path.string() + ": the parse built no document");
+    const auto* const root = result.valueAs<php::ast::Document>();
+    CHECK(root != nullptr);
   }
 
   // PHP 7.3's indented closer: the tag's line may start with blanks, in each
@@ -283,10 +249,7 @@ int main() {
         "<?php\nfunction q($t) {\n    $sql = <<<SQL\n        SELECT *\n"
         "          FROM $t\n        SQL;\n    $raw = <<<'EOT'\n      raw\n"
         "    \tEOT;\n    return foo(<<<\"X\"\n        a\n        X, 1);\n}\n";
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered() || !result.diagnostics.empty())
-      return fail("an indented heredoc closer does not parse clean");
+    cursiv::test::expectCleanParse(*language.language.parser, text);
   }
 
   // Precedence, checked at AST level: `<=>` is a peer of
@@ -297,11 +260,9 @@ int main() {
     std::deque<cursiv::ParseResult> kept_results;
     const auto stmt_of = [&](const std::string& stmt) -> const php::ast::Item* {
       kept_sources.push_back("<?php\n" + stmt + "\n");
-      kept_results.push_back(language.language.parser->parse(
-          kept_sources.back(), cursiv::kNoCancel));
+      kept_results.push_back(cursiv::test::expectCleanParse(
+          *language.language.parser, kept_sources.back(), stmt));
       const cursiv::ParseResult& result = kept_results.back();
-      if (result.cst().recovered() || !result.diagnostics.empty())
-        return nullptr;
       const auto* const doc =
           static_cast<const php::ast::Document*>(result.value);
       if (doc == nullptr || doc->items.empty() ||
@@ -332,67 +293,61 @@ int main() {
     // Their nested AST is valid only with explicit grouping.
     {
       const auto* const eq = binary(value_of("($a <=> $b) == $c;"), "==");
-      if (eq == nullptr || binary(eq->left, "<=>") == nullptr)
-        return fail("precedence: `<=>` is not a peer of `==`");
+      REQUIRE(eq != nullptr);
+      CHECK(binary(eq->left, "<=>") != nullptr);
     }
     // `print $a = $b;` -- print's operand reaches an assignment.
     {
       const auto* const value = value_of("print $a = $b;");
-      if (value == nullptr ||
-          value->type != &cursiv::kAstTypeTag<php::ast::PrintExpr>)
-        return fail("precedence: `print` did not parse its operand");
+      REQUIRE(value != nullptr);
+      REQUIRE(value->type == &cursiv::kAstTypeTag<php::ast::PrintExpr>);
       const auto* const operand =
           static_cast<const php::ast::PrintExpr*>(value)->operand;
-      if (operand == nullptr ||
-          operand->type != &cursiv::kAstTypeTag<php::ast::AssignExpr>)
-        return fail("precedence: `print`'s operand did not reach `=`");
+      REQUIRE(operand != nullptr);
+      CHECK(operand->type == &cursiv::kAstTypeTag<php::ast::AssignExpr>);
     }
     // `-2 ** 2` is `-(2 ** 2)`: `**` binds tighter than unary minus.
     {
       const auto* const value = value_of("-2 ** 2;");
-      if (value == nullptr ||
-          value->type != &cursiv::kAstTypeTag<php::ast::UnaryExpr>)
-        return fail("precedence: `-2 ** 2` did not parse as a unary minus");
+      REQUIRE(value != nullptr);
+      REQUIRE(value->type == &cursiv::kAstTypeTag<php::ast::UnaryExpr>);
       const auto* const unary = static_cast<const php::ast::UnaryExpr*>(value);
-      if (unary->op != "-" || binary(unary->operand, "**") == nullptr)
-        return fail("precedence: `**` does not bind tighter than unary minus");
+      CHECK(unary->op == "-");
+      CHECK(binary(unary->operand, "**") != nullptr);
     }
     // `!$a instanceof B` is `!($a instanceof B)`: `!` is looser than
     // `instanceof`.
     {
       const auto* const value = value_of("!$a instanceof B;");
-      if (value == nullptr ||
-          value->type != &cursiv::kAstTypeTag<php::ast::UnaryExpr>)
-        return fail("precedence: `!$a instanceof B` did not parse as `!`");
+      REQUIRE(value != nullptr);
+      REQUIRE(value->type == &cursiv::kAstTypeTag<php::ast::UnaryExpr>);
       const auto* const unary = static_cast<const php::ast::UnaryExpr*>(value);
-      if (unary->op != "!" || unary->operand == nullptr ||
-          unary->operand->type !=
-              &cursiv::kAstTypeTag<php::ast::InstanceofExpr>)
-        return fail("precedence: `!` is not looser than `instanceof`");
+      CHECK(unary->op == "!");
+      REQUIRE(unary->operand != nullptr);
+      CHECK(unary->operand->type ==
+            &cursiv::kAstTypeTag<php::ast::InstanceofExpr>);
     }
     // `$a = $b and $c` is `($a = $b) and $c`: assignment binds tighter
     // than `and`/`xor`/`or`.
     {
       const auto* const op = binary(value_of("$a = $b and $c;"), "and");
-      if (op == nullptr || op->left == nullptr ||
-          op->left->type != &cursiv::kAstTypeTag<php::ast::AssignExpr>)
-        return fail("precedence: assignment does not bind tighter than `and`");
+      REQUIRE(op != nullptr);
+      REQUIRE(op->left != nullptr);
+      CHECK(op->left->type == &cursiv::kAstTypeTag<php::ast::AssignExpr>);
     }
     // `$a ?? include 'x.php';` -- include/require reach every operand
     // position, including `??`'s.
     {
       const auto* const op = binary(value_of("$a ?? include 'x.php';"), "??");
-      if (op == nullptr || op->right == nullptr ||
-          op->right->type != &cursiv::kAstTypeTag<php::ast::IncludeExpr>)
-        return fail("precedence: `include` did not reach `??`'s operand");
+      REQUIRE(op != nullptr);
+      REQUIRE(op->right != nullptr);
+      CHECK(op->right->type == &cursiv::kAstTypeTag<php::ast::IncludeExpr>);
     }
     {
       const auto* include = cursiv::ast_cast<php::ast::IncludeExpr>(
           value_of("include 'x.php' or die();"));
-      if (!include || !binary(include->operand, "or"))
-        return fail(
-            "precedence: include must retain the logical expression as its "
-            "operand");
+      REQUIRE(include);
+      CHECK(binary(include->operand, "or"));
     }
 
     // Destructuring stores into an `ArrayExpr`; a slot skipped between two
@@ -411,40 +366,46 @@ int main() {
     };
     {
       const auto* const list = list_of("list($a) = $c;");
-      if (list == nullptr || list->items.size() != 1 ||
-          list->items[0]->value == nullptr)
-        return fail("destructuring: `list($a) = $c` did not parse");
+      REQUIRE(list != nullptr);
+      REQUIRE(list->items.size() == 1);
+      CHECK(list->items[0]->value != nullptr);
     }
     {
       const auto* const list = list_of("[, $b] = $c;");
-      if (list == nullptr || list->items.size() != 2 ||
-          list->items[0]->value != nullptr || list->items[1]->value == nullptr)
-        return fail("destructuring: `[, $b] = $c` lost its skipped slot");
+      REQUIRE(list != nullptr);
+      REQUIRE(list->items.size() == 2);
+      REQUIRE(list->items[0]->value == nullptr);
+      CHECK(list->items[1]->value != nullptr);
     }
     {
       const auto* const list = list_of("list($a, , $c, ) = $d;");
-      if (list == nullptr || list->items.size() != 3 ||
-          list->items[1]->value != nullptr || list->items[2]->value == nullptr)
-        return fail(
-            "destructuring: `list($a, , $c, ) = $d` mis-sized its list");
+      REQUIRE(list != nullptr);
+      REQUIRE(list->items.size() == 3);
+      REQUIRE(list->items[1]->value == nullptr);
+      CHECK(list->items[2]->value != nullptr);
     }
     // `foreach ($a as $k => $v)`: the key comes first.
     {
       const php::ast::Item* const item = stmt_of("foreach ($a as $k => $v) {}");
-      if (item == nullptr ||
-          item->type != &cursiv::kAstTypeTag<php::ast::ForeachStmt>)
-        return fail("foreach: not a ForeachStmt");
+      REQUIRE(item != nullptr);
+      REQUIRE(item->type == &cursiv::kAstTypeTag<php::ast::ForeachStmt>);
       const auto* const each = static_cast<const php::ast::ForeachStmt*>(item);
       const auto name = [](const php::ast::Expr* e) -> std::string_view {
         return e != nullptr && e->type == &cursiv::kAstTypeTag<php::ast::Var>
                    ? static_cast<const php::ast::Var*>(e)->name
                    : std::string_view{};
       };
-      if (name(each->key) != "$k" || name(each->value) != "$v")
-        return fail("foreach: `$k => $v` swapped its key and its value");
+      CHECK(name(each->key) == "$k");
+      CHECK(name(each->value) == "$v");
     }
   }
+}
 
-  std::printf("php: %zu example(s) parse clean\n", files.size());
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  audit_regression();
+  the_examples_parse();
+  return cursiv::test::report("php_grammar_test");
 }

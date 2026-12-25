@@ -1,10 +1,10 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <variant>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "protobuf/ast.hpp"
 
@@ -140,72 +140,66 @@ inline constexpr Case cases[] = {
      true},
 };
 
-inline bool run(const cursiv::Parser& parser) {
+inline void run(const cursiv::Parser& parser) {
   namespace ast = protobuf::ast;
-  const auto fail = [](const char* name, const char* reason) {
-    std::fprintf(stderr, "protobuf contextual %s: %s\n", name, reason);
-    return false;
-  };
+
   for (const auto& test : cases) {
     const auto result = parser.parse(test.source, cursiv::kNoCancel);
     const bool clean = result.accepted && !result.cst().recovered() &&
                        result.diagnostics.empty();
-    if (clean != test.clean) {
-      std::fprintf(stderr,
-                   "protobuf contextual %s: accepted=%d recovered=%d "
-                   "diagnostics=%zu source=%.*s\n",
-                   test.name, result.accepted, result.cst().recovered(),
-                   result.diagnostics.size(),
-                   static_cast<int>(test.source.size()), test.source.data());
-      return fail(test.name, "native keyword dispatch differs");
-    }
+    CHECK(clean == test.clean);
     if (!clean) continue;
     const auto* document = cursiv::ast_cast<ast::Document>(result.value);
-    if (!document || document->messages.size() != 2 ||
-        document->messages[1]->name != "M")
-      return fail(test.name, "keyword-named type or containing message lost");
+    REQUIRE(document);
+    REQUIRE(document->messages.size() == 2);
+    CHECK(document->messages[1]->name == "M");
     const auto* message = document->messages[1];
     const auto name = std::string_view(test.name);
     if (name == "oneof-option-dispatch") {
-      if (message->oneofs.size() != 1) return fail(test.name, "oneof missing");
+      REQUIRE(message->oneofs.size() == 1);
       const auto* oneof = message->oneofs[0];
-      if (oneof->parent != message || !oneof->fields.empty() ||
-          !oneof->groups.empty() || oneof->options.size() != 1)
-        return fail(test.name, "option was captured as a field");
+      CHECK(oneof->parent == message);
+      CHECK(oneof->fields.empty());
+      CHECK(oneof->groups.empty());
+      REQUIRE(oneof->options.size() == 1);
       const auto* option = oneof->options[0];
       const auto* value = std::get_if<ast::NumberLiteral*>(&option->value);
-      if (option->parent != oneof || !option->name ||
-          option->name->name != "f" || option->name->parent != option ||
-          !value || !*value || (*value)->text != "1" ||
-          (*value)->parent != option)
-        return fail(test.name, "oneof option value or parent lost");
+      CHECK(option->parent == oneof);
+      REQUIRE(option->name);
+      CHECK(option->name->name == "f");
+      CHECK(option->name->parent == option);
+      REQUIRE(value);
+      REQUIRE(*value);
+      CHECK((*value)->text == "1");
+      CHECK((*value)->parent == option);
     } else if (name == "oneof-message-type") {
-      if (message->oneofs.size() != 1) return fail(test.name, "oneof missing");
+      REQUIRE(message->oneofs.size() == 1);
       const auto* oneof = message->oneofs[0];
-      if (oneof->parent != message || oneof->fields.size() != 1 ||
-          !oneof->options.empty())
-        return fail(test.name, "message remains a field type inside oneof");
+      CHECK(oneof->parent == message);
+      REQUIRE(oneof->fields.size() == 1);
+      CHECK(oneof->options.empty());
       const auto* field = oneof->fields[0];
-      if (field->type != "message" || field->name != "f" ||
-          field->number != "1" || field->parent != oneof)
-        return fail(test.name, "oneof contextual type or field parent lost");
+      CHECK(field->type == "message");
+      CHECK(field->name == "f");
+      CHECK(field->number == "1");
+      CHECK(field->parent == oneof);
     } else {
       const auto word = name.substr(0, name.find('-'));
       const std::string expectedType =
           (name.ends_with("-qualified") ? "." : "") + std::string(word);
-      if (document->messages[0]->name != word || message->fields.size() != 1)
-        return fail(test.name, "qualified or labelled keyword type lost");
+      CHECK(document->messages[0]->name == word);
+      REQUIRE(message->fields.size() == 1);
       const auto* field = message->fields[0];
       const bool labelCorrect = name.ends_with("-labelled")
                                     ? field->label == ast::FieldLabel::optional_
                                     : !field->label;
-      if (field->type != std::string_view(expectedType) || field->name != "f" ||
-          field->number != "1" || !labelCorrect || field->parent != message)
-        return fail(test.name,
-                    "type, label, field number or ownership changed");
+      CHECK(field->type == std::string_view(expectedType));
+      CHECK(field->name == "f");
+      CHECK(field->number == "1");
+      REQUIRE(labelCorrect);
+      CHECK(field->parent == message);
     }
   }
-  return true;
 }
 
 }  // namespace protobuf_keyword_context

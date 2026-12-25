@@ -4,8 +4,7 @@
 cursiv_generate_language(ID useragent
     GRAMMAR    useragent/UseragentGrammar.hpp
     NAMESPACE  useragent::Useragent
-    EXTENSIONS .useragent
-    OUT        useragent/generated)
+    EXTENSIONS .useragent)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

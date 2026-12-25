@@ -1,0 +1,123 @@
+begin_problem(LatticeOrders).
+
+list_of_descriptions.
+name({* Monotone maps between lattices *}).
+author({* example collection *}).
+version({* 1.0 *}).
+logic({* first-order with equality and sorts *}).
+status(unsatisfiable).
+description({*
+  A lattice is given by its meet and join operations. The order is defined
+  from the meet. The conjecture states that a meet-preserving map between two
+  lattices is monotone and that the image of a lower bound is a lower bound.
+*}).
+date({* 2009-05-14 *}).
+end_of_list.
+
+list_of_symbols.
+  functions[(meet,2), (join,2), (bot,0), (top,0), (f,1), (g,1),
+            (a,0), (b,0), (c,0), (compose,1)].
+  predicates[(leq,2), (mono,0), (Element,1), (Atom,1), (Bounded,1)].
+  sorts[Element, Atom].
+end_of_list.
+
+list_of_declarations.
+  function(meet, Element, Element).
+  predicate(leq, Element, Element).
+  predicate(Atom, Element).
+  subsort(Atom, Element).
+  Element(bot).
+  Element(top).
+  sort Element generated_by [bot, top, meet, join].
+end_of_list.
+
+list_of_formulae(axioms).
+
+% lattice laws
+formula(forall([X,Y], equal(meet(X,Y), meet(Y,X))), meet_commutes).
+formula(forall([X,Y], equal(join(X,Y), join(Y,X))), join_commutes).
+formula(forall([X,Y,Z], equal(meet(meet(X,Y),Z), meet(X,meet(Y,Z)))), meet_assoc).
+formula(forall([X,Y,Z], equal(join(join(X,Y),Z), join(X,join(Y,Z)))), join_assoc).
+formula(forall([X], equal(meet(X,X), X)), meet_idempotent).
+formula(forall([X], equal(join(X,X), X)), join_idempotent).
+formula(forall([X,Y], equal(meet(X,join(X,Y)), X)), absorb_meet).
+formula(forall([X,Y], equal(join(X,meet(X,Y)), X)), absorb_join).
+
+% the order
+formula(forall([X,Y], equiv(leq(X,Y), equal(meet(X,Y), X))), order_def).
+
+% bounds
+formula(forall([X], and(leq(bot,X), leq(X,top))), bounds).
+
+% atoms sit directly above the bottom element
+formula(forall([X],
+          implies(Atom(X),
+                  and(not(equal(X,bot)),
+                      forall([Y],
+                        implies(leq(Y,X), or(equal(Y,bot), equal(Y,X))))))),
+        atom_def).
+
+% f preserves meets, g preserves joins
+formula(forall([X,Y], equal(f(meet(X,Y)), meet(f(X),f(Y)))), f_meet).
+formula(forall([X,Y], equal(g(join(X,Y)), join(g(X),g(Y)))), g_join).
+
+formula(equiv(mono, forall([X,Y], implies(leq(X,Y), leq(f(X),f(Y))))), mono_def).
+
+formula(Atom(a), a_is_atom).
+formula(and(leq(c,a), leq(c,b)), c_lower_bound).
+
+formula(exists([X,Y],
+          and(not(equal(X,Y)), xor(leq(X,Y), leq(Y,X)))),
+        two_comparable).
+
+formula(forall([X],
+          nand(equal(X,bot), equal(X,top))), nontrivial).
+end_of_list.
+
+list_of_formulae(conjectures).
+formula(and(mono,
+            leq(f(c), meet(f(a), f(b))),
+            forall([X,Y],
+              implies(leq(X,Y), leq(g(X), g(Y))))),
+        goal).
+end_of_list.
+
+% some clauses obtained by hand, given to help the search
+list_of_clauses(axioms, cnf).
+  clause(forall([U,V], or(not(leq(U,V)), not(leq(V,U)), equal(U,V))), antisymmetry).
+  clause(forall([U], or(leq(U,U))), reflexivity).
+  clause(forall([U,V,W], or(not(leq(U,V)), not(leq(V,W)), leq(U,W))), transitivity).
+  clause(forall([U,V], or(leq(meet(U,V), U))), meet_lower_left).
+  clause(forall([U,V], or(leq(meet(U,V), V))), meet_lower_right).
+  clause(forall([U,V,W],
+           or(not(leq(W,U)), not(leq(W,V)), leq(W, meet(U,V)))), meet_greatest).
+  clause(forall([U,V], or(leq(U, join(U,V)))), join_upper_left).
+  clause(forall([U,V,W],
+           or(not(leq(U,W)), not(leq(V,W)), leq(join(U,V), W))), join_least).
+  clause(or(not(equal(bot, top))), distinct_bounds).
+end_of_list.
+
+list_of_proof(SPASS).
+  step(1, forall([U], or(leq(U,U))), Inp, [1]).
+  step(2, forall([U,V], or(leq(meet(U,V), U))), Inp, [2]).
+  step(3, forall([U,V], or(leq(meet(U,V), V))), Inp, [3]).
+  step(4, or(leq(c,a)), Inp, [c_lower_bound]).
+  step(5, or(leq(c,b)), Inp, [c_lower_bound]).
+  step(6, forall([U,V,W], or(not(leq(W,U)), not(leq(W,V)), leq(W, meet(U,V)))), Inp, [meet_greatest], [splitlevel:0]).
+  step(7, forall([V], or(not(leq(c,V)), leq(c, meet(a,V)))), SpR, [6, 4]).
+  step(8, or(leq(c, meet(a,b))), SpR, [7, 5], [splitlevel:0]).
+end_of_list.
+
+list_of_general_settings
+  hypothesis[c_lower_bound, a_is_atom].
+end_of_list.
+
+list_of_settings(SPASS).
+{*
+  set_flag(Auto,1).
+  set_flag(DocProof,1).
+  set_precedence(meet, join, f, g, leq).
+*}
+end_of_list.
+
+end_problem.

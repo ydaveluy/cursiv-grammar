@@ -1,8 +1,8 @@
 #pragma once
-#include <cstdio>
 #include <string_view>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
@@ -10,7 +10,7 @@
 #include "terraform/ast.hpp"
 namespace terraform_expression_layout {
 template <class Language>
-bool run(const Language& language) {
+void run(const Language& language) {
   namespace ast = terraform::ast;
   struct Case {
     const char* id;
@@ -79,53 +79,33 @@ bool run(const Language& language) {
     bool newline = false;
     for (const auto& d : v.diagnostics)
       newline |= d.code == "terraform.expression-newline";
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        (test.valid ? !v.diagnostics.empty() : !newline)) {
-      std::fprintf(stderr,
-                   "terraform expression layout: %s valid=%d newline=%d\n%s\n",
-                   test.id, test.valid, newline, test.source);
-      for (const auto& d : v.diagnostics)
-        std::fprintf(stderr, "  %s\n", d.message.c_str());
-      for (const auto& d : r.diagnostics)
-        std::fprintf(stderr, "  parse kind=%d bytes=%zu..%zu\n", int(d.kind),
-                     std::size_t(d.begin), std::size_t(d.end));
-      return false;
-    }
+    REQUIRE(r.accepted);
+    REQUIRE(!r.cst().recovered());
+    CHECK(r.diagnostics.empty());
+    CHECK(test.valid ? v.diagnostics.empty() : newline);
     std::unordered_set<const cursiv::AstNode*> seen;
-    bool owned = r.value != nullptr;
-    const auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
-      if (!seen.insert(&node).second) {
-        owned = false;
-        return;
-      }
+    CHECK(r.value);
+    const auto walk = [&](auto&& self, const cursiv::AstNode& node) {
+      const bool unseen = seen.insert(&node).second;
+      CHECK(unseen);
+      if (!unseen) return;
       language.language.astReflection->visitProperties(
           node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-            owned &= child.parent == &node &&
-                     r.cst().contains(node.cstNodeId, child.cstNodeId);
+            CHECK(child.parent == &node);
+            CHECK(r.cst().contains(node.cstNodeId, child.cstNodeId));
             self(self, child);
           });
     };
     if (r.value) walk(walk, *r.value);
-    if (!owned || seen.size() != r.nodes().size()) {
-      std::fprintf(stderr,
-                   "terraform expression layout: %s ownership=%d seen=%zu "
-                   "nodes=%zu\n%s\n",
-                   test.id, owned, seen.size(), r.nodes().size(), test.source);
-      return false;
-    }
-    for (const auto* node : r.nodes())
+    REQUIRE(seen.size() == r.nodes().size());
+    for (const auto* node : r.nodes()) {
       if (cursiv::ast_cast<ast::AnonSymbolExpr>(node)) {
         const auto marker = r.cst().text(node->cstNodeId);
-        if (marker.find('*') == marker.npos ||
-            (marker.find('[') == marker.npos &&
-             marker.find('.') == marker.npos)) {
-          std::fprintf(stderr,
-                       "terraform expression layout: %s anonymous item lost "
-                       "marker CST\n",
-                       test.id);
-          return false;
-        }
+        REQUIRE(marker.find('*') != marker.npos);
+        REQUIRE(marker.find('[') != marker.npos ||
+                marker.find('.') != marker.npos);
       }
+    }
     if (std::string_view(test.id) == "map-list-paren-context") {
       const auto* file = cursiv::ast_cast<ast::File>(r.value);
       const auto* arg = file && file->items.size() == 1
@@ -152,21 +132,11 @@ bool run(const Language& language) {
           call && call->args.size() == 1
               ? cursiv::ast_cast<ast::BinaryExpr>(call->args[0])
               : nullptr;
-      if (!sum || !callSum || sum->op != ast::Operator::add ||
-          callSum->op != ast::Operator::add) {
-        std::fprintf(
-            stderr,
-            "terraform expression layout: %s AST file=%d arg=%d paren=%d "
-            "map=%d entries=%zu list=%d items=%zu inner=%d call=%d args=%zu "
-            "sum=%d callSum=%d\n",
-            test.id, file != nullptr, arg != nullptr, paren != nullptr,
-            map != nullptr, map ? map->entries.size() : 0, list != nullptr,
-            list ? list->items.size() : 0, inner != nullptr, call != nullptr,
-            call ? call->args.size() : 0, sum != nullptr, callSum != nullptr);
-        return false;
-      }
+      REQUIRE(sum);
+      REQUIRE(callSum);
+      CHECK(sum->op == ast::Operator::add);
+      CHECK(callSum->op == ast::Operator::add);
     }
   }
-  return true;
 }
 }  // namespace terraform_expression_layout

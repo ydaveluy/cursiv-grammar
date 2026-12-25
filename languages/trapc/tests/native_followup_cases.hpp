@@ -1,14 +1,15 @@
 #pragma once
-#include <cstdio>
 #include <string_view>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "trapc/ast.hpp"
 
 namespace trapc_followup {
 template <class Language>
-bool run(const Language& language) {
+void run(const Language& language) {
   struct Case {
     const char* name;
     std::string_view source;
@@ -47,27 +48,20 @@ bool run(const Language& language) {
       {"function-pointer", R"TC(int (*f)(int);)TC", true},
       {"designators", R"TC(struct S {int n;}; struct S x={.n=3};)TC", true},
   };
-  bool ok = true;
+
   for (const auto& test : cases) {
     const auto result =
         language.language.parser->parse(test.source, cursiv::kNoCancel);
     const bool clean = result.accepted && !result.cst().recovered() &&
                        result.diagnostics.empty() && result.value;
-    if (clean != test.accepted) {
-      std::fprintf(stderr,
-                   "trapc C23 baseline: %s expected=%d accepted=%d "
-                   "recovered=%d diagnostics=%zu\n",
-                   test.name, test.accepted, result.accepted,
-                   result.cst().recovered(), result.diagnostics.size());
-      ok = false;
-    }
+    CHECK(clean == test.accepted);
   }
   constexpr std::string_view source = R"TC(enum E : unsigned int { A=1 };
 static_assert(1);
 int f(void) { static_assert(1,"yes"); double h=0x1p2; unsigned char c=u8'a'; return A; }
 )TC";
   const auto result =
-      language.language.parser->parse(source, cursiv::kNoCancel);
+      cursiv::test::expectCleanParse(*language.language.parser, source);
   namespace ast = trapc::ast;
   unsigned assertions = 0;
   bool underlying = false, hex = false, character = false;
@@ -88,42 +82,31 @@ int f(void) { static_assert(1,"yes"); double h=0x1p2; unsigned char c=u8'a'; ret
       character |= c->text == "u8'a'";
   }
   std::unordered_set<const cursiv::AstNode*> seen;
-  bool owned = true;
   auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
-    if (!seen.insert(&node).second) {
-      owned = false;
-      return;
-    }
+    const bool first = seen.insert(&node).second;
+    CHECK(first);
+    if (!first) return;
     language.language.astReflection->visitProperties(
         node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-          owned &= child.parent == &node &&
-                   result.cst().contains(node.cstNodeId, child.cstNodeId);
+          CHECK(child.parent == &node);
+          CHECK(result.cst().contains(node.cstNodeId, child.cstNodeId));
           self(self, child);
         });
   };
   if (result.value) walk(walk, *result.value);
-  if (!result.accepted || result.cst().recovered() ||
-      !result.diagnostics.empty() || assertions != 2 || !underlying || !hex ||
-      !character || !owned || seen.size() != result.nodes().size()) {
-    std::fprintf(stderr,
-                 "trapc: C23 source captures assertions=%u enum=%d hex=%d "
-                 "char=%d owned=%d\n",
-                 assertions, underlying, hex, character, owned);
-    ok = false;
-  }
+  CHECK(assertions == 2);
+  CHECK(underlying);
+  CHECK(hex);
+  CHECK(character);
+  CHECK(seen.size() == result.nodes().size());
   // The proposal's trap syntax is separate from the common-C compiler oracle.
-  const auto trap = language.language.parser->parse(
-      "int f(void) { int x=1; trap { return 1; } return x; }",
-      cursiv::kNoCancel);
+  const auto trap = cursiv::test::expectCleanParse(
+      *language.language.parser,
+      "int f(void) { int x=1; trap { return 1; } return x; }");
   bool body = false;
   for (const auto* node : trap.nodes())
     if (const auto* t = cursiv::ast_cast<ast::TrapStmt>(node))
       body |= t->body && t->body->parent == t;
-  if (!trap.accepted || trap.cst().recovered() || !trap.diagnostics.empty() ||
-      !body) {
-    std::fprintf(stderr, "trapc: proposal trap block AST\n");
-    ok = false;
-  }
-  return ok;
+  CHECK(body);
 }
 }  // namespace trapc_followup

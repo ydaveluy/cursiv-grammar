@@ -1,15 +1,15 @@
 #pragma once
-#include <cstdio>
-#include <exception>
 #include <string_view>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "velocity/ast.hpp"
 
 namespace velocity_followup {
 template <class Language>
-bool run(const Language& language) {
+void run(const Language& language) {
   struct Case {
     const char* name;
     std::string_view source;
@@ -95,31 +95,21 @@ b"))VTL",
       {"comma-leading", R"VTL(#m(,1))VTL", true},
       {"comma-trailing", R"VTL(#m(1,))VTL", false},
   };
-  bool ok = true;
   for (const auto& test : cases) {
-    try {
-      const auto result =
-          language.language.parser->parse(test.source, cursiv::kNoCancel);
-      const bool clean = result.accepted && !result.cst().recovered() &&
-                         result.diagnostics.empty() && result.value;
-      if (clean != test.accepted) {
-        std::fprintf(stderr,
-                     "velocity native: %s expected=%d accepted=%d recovered=%d "
-                     "diagnostics=%zu\n",
-                     test.name, test.accepted, result.accepted,
-                     result.cst().recovered(), result.diagnostics.size());
-        ok = false;
-      }
-    } catch (const std::exception& error) {
-      std::fprintf(stderr, "velocity native: %s threw %s\n", test.name,
-                   error.what());
-      ok = false;
+    if (test.accepted) {
+      cursiv::test::expectCleanParse(*language.language.parser, test.source,
+                                     test.name);
+      continue;
     }
+    const auto result =
+        language.language.parser->parse(test.source, cursiv::kNoCancel);
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty() || !result.value);
   }
   const std::string_view source =
       R"VTL(#set($x=${y|2}) #if(true)yes#end #stop("done") #break($foreach) #macro(m $a=1)$a#end #set($r=[-1..3]))VTL";
   const auto result =
-      language.language.parser->parse(source, cursiv::kNoCancel);
+      cursiv::test::expectCleanParse(*language.language.parser, source);
   namespace ast = velocity::ast;
   bool formal = false, macro = false, stop = false, breaker = false,
        boolean = false, range = false;
@@ -151,32 +141,26 @@ b"))VTL",
     }
   }
   std::unordered_set<const cursiv::AstNode*> seen;
-  bool owned = true;
-  auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
-    if (!seen.insert(&node).second) {
-      owned = false;
-      return;
-    }
+  auto walk = [&](auto&& self, const cursiv::AstNode& node) {
+    REQUIRE(seen.insert(&node).second);
     language.language.astReflection->visitProperties(
         node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-          owned &= child.parent == &node &&
-                   result.cst().contains(node.cstNodeId, child.cstNodeId);
+          CHECK(child.parent == &node);
+          CHECK(result.cst().contains(node.cstNodeId, child.cstNodeId));
           self(self, child);
         });
   };
   if (result.value) walk(walk, *result.value);
-  if (!result.accepted || result.cst().recovered() ||
-      !result.diagnostics.empty() || !formal || !macro || !stop || !breaker ||
-      !boolean || !range || !owned || seen.size() != result.nodes().size()) {
-    std::fprintf(stderr,
-                 "velocity native: values/ownership formal=%d macro=%d stop=%d "
-                 "break=%d bool=%d range=%d owned=%d\n",
-                 formal, macro, stop, breaker, boolean, range, owned);
-    ok = false;
-  }
+  CHECK(formal);
+  CHECK(macro);
+  CHECK(stop);
+  CHECK(breaker);
+  CHECK(boolean);
+  CHECK(range);
+  CHECK(seen.size() == result.nodes().size());
   {
-    const auto quotes = language.language.parser->parse(
-        R"VTL(#set($a='$x') #set($b="$x"))VTL", cursiv::kNoCancel);
+    const auto quotes = cursiv::test::expectCleanParse(
+        *language.language.parser, R"VTL(#set($a='$x') #set($b="$x"))VTL");
     bool single = false, doubleQuote = false;
     for (const auto* node : quotes.nodes())
       if (const auto* text = cursiv::ast_cast<ast::StringLit>(node);
@@ -184,16 +168,12 @@ b"))VTL",
         single |= !text->doubleQuoted;
         doubleQuote |= text->doubleQuoted;
       }
-    if (!quotes.accepted || quotes.cst().recovered() ||
-        !quotes.diagnostics.empty() || !single || !doubleQuote) {
-      std::fprintf(stderr,
-                   "velocity native: quote distinction lost from AST\n");
-      ok = false;
-    }
+    CHECK(single);
+    CHECK(doubleQuote);
   }
   for (const bool method : {false, true}) {
-    const auto call = language.language.parser->parse(
-        method ? "$obj.f(1,2)" : "$f(1,2)", cursiv::kNoCancel);
+    const auto call = cursiv::test::expectCleanParse(
+        *language.language.parser, method ? "$obj.f(1,2)" : "$f(1,2)");
     unsigned calls = 0;
     bool shape = !method;
     for (const auto* node : call.nodes())
@@ -202,25 +182,8 @@ b"))VTL",
         const auto* property = cursiv::ast_cast<ast::PropertyAccess>(c->object);
         shape |= property && property->name == "f" && c->args.size() == 2;
       }
-    if (!call.accepted || call.cst().recovered() || !call.diagnostics.empty() ||
-        calls != unsigned(method) || !shape) {
-      std::fprintf(
-          stderr,
-          "velocity native: bare reference vs method call AST method=%d "
-          "calls=%u shape=%d accepted=%d recovered=%d diagnostics=%zu\n",
-          method, calls, shape, call.accepted, call.cst().recovered(),
-          call.diagnostics.size());
-      for (const auto* node : call.nodes()) {
-        if (const auto* v = cursiv::ast_cast<ast::VariableRef>(node))
-          std::fprintf(stderr, "variable=%.*s\n", int(v->name.size()),
-                       v->name.data());
-        if (const auto* v = cursiv::ast_cast<ast::PropertyAccess>(node))
-          std::fprintf(stderr, "property=%.*s\n", int(v->name.size()),
-                       v->name.data());
-      }
-      ok = false;
-    }
+    CHECK(calls == unsigned(method));
+    CHECK(shape);
   }
-  return ok;
 }
 }  // namespace velocity_followup

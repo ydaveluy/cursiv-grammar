@@ -4,11 +4,10 @@
 // few are read back field by field to catch a converter that silently
 // mismaps its value.
 
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -16,17 +15,6 @@
 #include "wavefront/ast.hpp"
 
 namespace {
-
-int fail(const char* what) {
-  std::fprintf(stderr, "wavefront: %s\n", what);
-  return 1;
-}
-
-std::string read_file(const std::string& path) {
-  std::ifstream file(path);
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
-}
 
 const char* const kExamples[] = {
     ("b1_14_bezier_in_u_direction_with_b_spline_in_v_direction_with_basis_"
@@ -60,6 +48,7 @@ const char* const kExamples[] = {
     "b1_77_bezier_patch.obj",
     "b1_76_cardinal_curve_old.obj",
     "b1_77_bezier_patch_old.obj",
+    "usemtl-issue-68.obj",
 };
 
 using Language =
@@ -71,28 +60,12 @@ cursiv::ParseResult parse_clean(const Language& language,
                                 const std::string& path,
                                 const std::string& text) {
   cursiv::ParseResult result =
-      language.language.parser->parse(text, cursiv::kNoCancel);
-  if (result.cst().recovered()) {
-    std::fprintf(stderr, "wavefront: %s: does not parse clean\n", path.c_str());
-    return result;
-  }
-  if (!result.diagnostics.empty()) {
-    std::fprintf(stderr, "wavefront: %s: has diagnostics\n", path.c_str());
-    return result;
-  }
-  const cursiv::AstNode* const root = result.value;
-  if (root == nullptr ||
-      root->type != &cursiv::kAstTypeTag<wavefront::ast::Document>) {
-    std::fprintf(stderr, "wavefront: %s: built no Document\n", path.c_str());
-    return result;
-  }
+      cursiv::test::expectCleanParse(*language.language.parser, text, path);
+  CHECK(result.valueAs<wavefront::ast::Document>() != nullptr);
   return result;
 }
 
-}  // namespace
-
-int main() {
-  if (!audit_regressions::run() || !code_audit::run()) return 1;
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<wavefront::WavefrontCoreServices,
                              wavefront::WavefrontSharedCoreServices,
@@ -102,20 +75,15 @@ int main() {
        {"cstype bezier rat\n", "cstype rat bezier rat\n"}) {
     const auto parsed =
         language.language.parser->parse(source, cursiv::kNoCancel);
-    if (parsed.accepted && !parsed.cst().recovered() &&
-        parsed.diagnostics.empty())
-      return fail("rat must precede the curve/surface type");
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
   }
 
   for (const char* const name : kExamples) {
     const std::string path = std::string(CURSIV_EXAMPLE_DIR) + "/" + name;
-    const std::string text = read_file(path);
-    if (text.empty())
-      return fail((std::string(name) + ": empty or unreadable").c_str());
-    const auto parsed = parse_clean(language, name, text);
-    if (!parsed.accepted || parsed.cst().recovered() ||
-        !parsed.diagnostics.empty() || !parsed.value)
-      return 1;
+    const std::string text = cursiv::test::readFile(path);
+    REQUIRE(!text.empty());
+    parse_clean(language, name, text);
   }
 
   // features.obj covers what the corpus never uses: points, lines, object
@@ -124,11 +92,11 @@ int main() {
   // corpus leaves untried.
   {
     const std::string path = std::string(CURSIV_TEST_DIR) + "/features.obj";
-    const std::string text = read_file(path);
-    if (text.empty()) return fail("features.obj: empty or unreadable");
+    const std::string text = cursiv::test::readFile(path);
+    REQUIRE(!text.empty());
     const auto parsed = parse_clean(language, "features.obj", text);
     const auto* doc = parsed.valueAs<wavefront::ast::Document>();
-    if (doc == nullptr) return 1;
+    REQUIRE(doc != nullptr);
 
     const wavefront::ast::Statement* objectName = nullptr;
     const wavefront::ast::Statement* points = nullptr;
@@ -151,35 +119,37 @@ int main() {
       }
     }
 
-    if (objectName == nullptr ||
-        static_cast<const wavefront::ast::ObjectName*>(objectName)->name !=
-            "widget")
-      return fail("features.obj: wrong object name");
+    REQUIRE(objectName != nullptr);
+    CHECK(static_cast<const wavefront::ast::ObjectName*>(objectName)->name ==
+          "widget");
 
-    if (points == nullptr) return fail("features.obj: no points statement");
+    REQUIRE(points != nullptr);
     const auto& p = *static_cast<const wavefront::ast::Points*>(points);
-    if (p.v.size() != 3 || p.v[0]->vertex != "1" || p.v[1]->vertex != "2" ||
-        p.v[2]->vertex != "3")
-      return fail("features.obj: wrong points list");
+    REQUIRE(p.v.size() == 3);
+    CHECK(p.v[0]->vertex == "1");
+    CHECK(p.v[1]->vertex == "2");
+    CHECK(p.v[2]->vertex == "3");
 
-    if (call == nullptr) return fail("features.obj: no call statement");
+    REQUIRE(call != nullptr);
     const auto& c = *static_cast<const wavefront::ast::Call*>(call);
-    if (c.filename != "other.obj" || c.args.size() != 2 ||
-        c.args[0] != "arg1" || c.args[1] != "arg2")
-      return fail("features.obj: wrong call fields");
+    CHECK(c.filename == "other.obj");
+    REQUIRE(c.args.size() == 2);
+    CHECK(c.args[0] == "arg1");
+    CHECK(c.args[1] == "arg2");
 
-    if (csh == nullptr) return fail("features.obj: no csh statement");
+    REQUIRE(csh != nullptr);
     const auto& sh = *static_cast<const wavefront::ast::Csh*>(csh);
-    if (sh.command != "backup" || !sh.dash || sh.args.size() != 1 ||
-        sh.args[0] != "nightly")
-      return fail("features.obj: wrong csh fields");
+    CHECK(sh.command == "backup");
+    REQUIRE(sh.dash);
+    REQUIRE(sh.args.size() == 1);
+    CHECK(sh.args[0] == "nightly");
 
-    if (useMapName == nullptr || useMapOff == nullptr)
-      return fail("features.obj: expected two usemap statements");
+    REQUIRE(useMapName != nullptr);
+    REQUIRE(useMapOff != nullptr);
     const auto& umName =
         *static_cast<const wavefront::ast::UseMap*>(useMapName);
-    if (!umName.name.has_value() || *umName.name != "tiles")
-      return fail("features.obj: wrong usemap name");
+    REQUIRE(umName.name.has_value());
+    CHECK(*umName.name == "tiles");
   }
 
   // b1_20_cube.obj, read back field by field: 8 vertices then 6 faces, no
@@ -187,49 +157,48 @@ int main() {
   {
     const std::string path =
         std::string(CURSIV_EXAMPLE_DIR) + "/b1_20_cube.obj";
-    const std::string text = read_file(path);
+    const std::string text = cursiv::test::readFile(path);
     const auto parsed = parse_clean(language, "b1_20_cube.obj", text);
     const auto* doc = parsed.valueAs<wavefront::ast::Document>();
-    if (doc == nullptr) return 1;
-    if (doc->statements.size() != 14)
-      return fail("b1_20_cube.obj: expected 14 statements");
+    REQUIRE(doc != nullptr);
+    REQUIRE(doc->statements.size() == 14);
 
-    if (doc->statements[0]->type !=
-        &cursiv::kAstTypeTag<wavefront::ast::Vertex>)
-      return fail("b1_20_cube.obj: statement 0 is not a Vertex");
+    REQUIRE(doc->statements[0]->type ==
+            &cursiv::kAstTypeTag<wavefront::ast::Vertex>);
     const auto& v0 =
         *static_cast<const wavefront::ast::Vertex*>(doc->statements[0]);
-    if (v0.x != 0.0 || v0.y != 2.0 || v0.z != 2.0 || v0.w.has_value())
-      return fail("b1_20_cube.obj: wrong first vertex");
+    CHECK(v0.x == 0.0);
+    CHECK(v0.y == 2.0);
+    CHECK(v0.z == 2.0);
+    REQUIRE(!v0.w.has_value());
 
-    if (doc->statements[8]->type != &cursiv::kAstTypeTag<wavefront::ast::Faces>)
-      return fail("b1_20_cube.obj: statement 8 is not Faces");
+    REQUIRE(doc->statements[8]->type ==
+            &cursiv::kAstTypeTag<wavefront::ast::Faces>);
     const auto& f0 =
         *static_cast<const wavefront::ast::Faces*>(doc->statements[8]);
-    if (f0.v.size() != 4) return fail("b1_20_cube.obj: wrong face arity");
+    REQUIRE(f0.v.size() == 4);
     const auto* const first = f0.v[0];
-    if (first == nullptr || first->vertex != "1")
-      return fail("b1_20_cube.obj: wrong first face index");
+    REQUIRE(first != nullptr);
+    CHECK(first->vertex == "1");
   }
 
   // b1_43_cube_with_group_names.obj: group names, read back as text.
   {
     const std::string path =
         std::string(CURSIV_EXAMPLE_DIR) + "/b1_43_cube_with_group_names.obj";
-    const std::string text = read_file(path);
+    const std::string text = cursiv::test::readFile(path);
     const auto parsed =
         parse_clean(language, "b1_43_cube_with_group_names.obj", text);
     const auto* doc = parsed.valueAs<wavefront::ast::Document>();
-    if (doc == nullptr) return 1;
-    if (doc->statements.size() != 20)
-      return fail("b1_43_cube_with_group_names.obj: expected 20 statements");
-    if (doc->statements[8]->type != &cursiv::kAstTypeTag<wavefront::ast::Group>)
-      return fail(
-          "b1_43_cube_with_group_names.obj: statement 8 is not a Group");
+    REQUIRE(doc != nullptr);
+    REQUIRE(doc->statements.size() == 20);
+    REQUIRE(doc->statements[8]->type ==
+            &cursiv::kAstTypeTag<wavefront::ast::Group>);
     const auto& g =
         *static_cast<const wavefront::ast::Group*>(doc->statements[8]);
-    if (g.names.size() != 2 || g.names[0] != "front" || g.names[1] != "cube")
-      return fail("b1_43_cube_with_group_names.obj: wrong group names");
+    REQUIRE(g.names.size() == 2);
+    CHECK(g.names[0] == "front");
+    CHECK(g.names[1] == "cube");
   }
 
   // b1_31_rational_b_spline_surface.obj: `cstype rat bspline`, and a
@@ -237,26 +206,33 @@ int main() {
   {
     const std::string path = std::string(CURSIV_EXAMPLE_DIR) +
                              "/b1_31_rational_b_spline_surface.obj";
-    const std::string text = read_file(path);
+    const std::string text = cursiv::test::readFile(path);
     const auto parsed =
         parse_clean(language, "b1_31_rational_b_spline_surface.obj", text);
     const auto* doc = parsed.valueAs<wavefront::ast::Document>();
-    if (doc == nullptr) return 1;
+    REQUIRE(doc != nullptr);
 
     const auto& v1 =
         *static_cast<const wavefront::ast::Vertex*>(doc->statements[1]);
-    if (!v1.w.has_value() || *v1.w != 7.6)
-      return fail("b1_31_rational_b_spline_surface.obj: wrong vertex w");
+    REQUIRE(v1.w.has_value());
+    CHECK(*v1.w == 7.6);
 
     const wavefront::ast::CurveSurfaceType* cstype = nullptr;
     for (const wavefront::ast::Statement* const stmt : doc->statements)
       if (stmt->type == &cursiv::kAstTypeTag<wavefront::ast::CurveSurfaceType>)
         cstype = static_cast<const wavefront::ast::CurveSurfaceType*>(stmt);
-    if (cstype == nullptr || !cstype->rational ||
-        cstype->kind != wavefront::ast::CurveSurfaceKind::bspline)
-      return fail("b1_31_rational_b_spline_surface.obj: wrong cstype");
+    REQUIRE(cstype != nullptr);
+    REQUIRE(cstype->rational);
+    CHECK(cstype->kind == wavefront::ast::CurveSurfaceKind::bspline);
   }
+}
 
-  std::puts("wavefront: the corpus parses");
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  audit_regressions::run();
+  code_audit::run();
+  the_examples_parse();
+  return cursiv::test::report("wavefront_grammar_test");
 }

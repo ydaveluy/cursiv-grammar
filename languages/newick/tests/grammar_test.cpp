@@ -1,7 +1,7 @@
 
-#include <cstdio>
 
 #include "code_audit.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "newick/CoreServices.hpp"
@@ -17,7 +17,6 @@
 #include <string_view>
 
 #include "cursiv/Check.hpp"
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
 #include "cursiv/syntax-tree/CstNode.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
@@ -60,22 +59,17 @@ void refused_texts() {
 }
 
 void ast_shape() {
-  const cursiv::ParseResult r =
-      engine().parse("(A:0.1,B:0.2,(C:0.3,D:0.4)E:0.5)F;", cursiv::kNoCancel);
-  CHECK(r.accepted && !r.cst().recovered());
-  CHECK(static_cast<bool>(r) && r.diagnostics.empty());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+      engine(), "(A:0.1,B:0.2,(C:0.3,D:0.4)E:0.5)F;");
 
-  ast::Clade* const root = r.valueAs<ast::Clade>();
-  CHECK(root != nullptr);
-  if (root == nullptr) return;
-  // The entry adopts the clade: its record is the whole document, `;`
-  // included.
+  ast::Clade* const root = r.valueAs<ast::Forest>()->trees[0];
+  REQUIRE(root != nullptr);
+  // A tree adopts its clade: its record includes the `;`.
   CHECK(r.cst()[root->cstNodeId].begin == 0 &&
         r.cst()[root->cstNodeId].end == 34);
   CHECK(root->name == "F");
   CHECK(!root->length.has_value());
-  CHECK(root->children.size() == 3);
-  if (root->children.size() != 3) return;
+  REQUIRE(root->children.size() == 3);
 
   CHECK(root->children[0]->name == "A");
   CHECK(root->children[0]->length.has_value() &&
@@ -93,17 +87,29 @@ void ast_shape() {
 
 // The textbook Newick example: `(,)` is one comma, so two anonymous leaves.
 void ast_anonymous_leaves() {
-  const cursiv::ParseResult r = engine().parse("(,,(,));", cursiv::kNoCancel);
-  CHECK(r.accepted && !r.cst().recovered());
-  ast::Clade* const root = r.valueAs<ast::Clade>();
-  CHECK(root != nullptr && root->children.size() == 3);
-  if (root == nullptr || root->children.size() != 3) return;
+  const cursiv::ParseResult r =
+      cursiv::test::expectCleanParse(engine(), "(,,(,));");
+
+  ast::Clade* const root = r.valueAs<ast::Forest>()->trees[0];
+  REQUIRE(root != nullptr && root->children.size() == 3);
   CHECK(root->children[0]->name.empty() && root->children[0]->children.empty());
   CHECK(root->children[1]->name.empty());
   CHECK(root->children[2]->children.size() == 2);
   CHECK(root->children[2]->children.size() == 2 &&
         root->children[2]->children[0]->name.empty() &&
         root->children[2]->children[1]->name.empty());
+}
+
+// A file may hold several trees, one after the other.
+void ast_several_trees() {
+  const cursiv::ParseResult r =
+      cursiv::test::expectCleanParse(engine(), "(A,B)x;\n(C,(D,E))y;\n");
+
+  const auto* const forest = r.valueAs<ast::Forest>();
+  REQUIRE(forest != nullptr && forest->trees.size() == 2);
+  CHECK(forest->trees[0]->name == "x");
+  CHECK(forest->trees[1]->name == "y");
+  CHECK(forest->trees[1]->children.size() == 2);
 }
 
 void corpus() {
@@ -116,52 +122,45 @@ void corpus() {
       ++seen;
       const std::string path = entry.path().string();
       const std::string text = cursiv::test::readFile(path);
-      const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
-      if (!r.accepted || r.cst().recovered()) {
-        std::printf("FAIL %s: did not parse clean\n", path.c_str());
-        ++failures;
-        continue;
-      }
-      if (r.valueAs<ast::Clade>() == nullptr) {
-        std::printf("FAIL %s: root is not a Clade\n", path.c_str());
-        ++failures;
-      }
+      const cursiv::ParseResult r =
+          cursiv::test::expectCleanParse(engine(), text, path);
+
+      CHECK(r.valueAs<ast::Forest>() != nullptr);
     }
   }
-  CHECK(seen == 9);
+  CHECK(seen == 11);
 }
 
 }  // namespace
 
-static int audit_regression() {
+static void audit_regression() {
   const auto language = cursiv::createLanguage<newick::NewickCoreServices,
                                                newick::NewickSharedCoreServices,
                                                newick::install_core_module>();
   {
-    const auto r = language.language.parser->parse(
-        "('Homo sapiens':-1e-2,Pan_troglodytes[comment]);", cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        r.value == nullptr)
-      return 1;
-    const auto* c = r.valueAs<newick::ast::Clade>();
-    if (!c || c->children.size() != 2 ||
-        c->children[0]->name != "Homo sapiens" ||
-        c->children[1]->name != "Pan troglodytes" || !c->children[0]->length ||
-        newick::length_value(*c->children[0]->length) != -0.01)
-      return 1;
+    const auto r = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "('Homo sapiens':-1e-2,Pan_troglodytes[comment]);");
+
+    const auto* c = r.valueAs<newick::ast::Forest>()->trees[0];
+    REQUIRE(c);
+    REQUIRE(c->children.size() == 2);
+    CHECK(c->children[0]->name == "Homo sapiens");
+    CHECK(c->children[1]->name == "Pan troglodytes");
+    REQUIRE(c->children[0]->length);
+    CHECK(newick::length_value(*c->children[0]->length) == -0.01);
   }
-  return 0;
 }
 
 int main() {
-  if (audit_regression() || !code_audit::run()) {
-    std::fputs("audit regression failed\n", stderr);
-    return 1;
-  }
+  cursiv::test::countExpectations();
+  audit_regression();
+  code_audit::run();
   accepted_texts();
   refused_texts();
   ast_shape();
   ast_anonymous_leaves();
+  ast_several_trees();
   corpus();
   return cursiv::test::report("newick_grammar_test");
 }

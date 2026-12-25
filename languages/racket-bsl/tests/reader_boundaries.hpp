@@ -1,11 +1,11 @@
 #pragma once
 
-#include <cstdio>
 #include <initializer_list>
 #include <string>
 #include <string_view>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "racketbsl/ast.hpp"
 
@@ -39,6 +39,9 @@ inline void run(const auto& language) {
            {"a ;hidden b\nc", true, 2},
            {"a ;hidden\r\nb", true, 2},
            {"#t\\", false, 0},
+           {"#reader(lib \"a.ss\" \"lang\")((modname a))\n(b)", true, 2},
+           {"#reader)", false, 0},
+           {"(a #reader)", false, 0},
        }) {
     const std::string source = test.source;
     const auto parsed = language.parser->parse(source, cursiv::kNoCancel);
@@ -46,8 +49,7 @@ inline void run(const auto& language) {
     const bool valid = parsed.accepted && !parsed.cst().recovered() &&
                        parsed.diagnostics.empty() &&
                        validation.diagnostics.empty();
-    if (valid != test.valid)
-      std::fprintf(stderr, "reader boundary: %s\n", test.source);
+
     CHECK(valid == test.valid);
     if (!test.valid) continue;
     const auto* root = parsed.template valueAs<ast::Program>();
@@ -61,10 +63,10 @@ inline void run(const auto& language) {
 
   {
     const std::string source = "#<<\nbody\n\n42";
-    const auto parsed = language.parser->parse(source, cursiv::kNoCancel);
+    const auto parsed =
+        cursiv::test::expectCleanParse(*language.parser, source);
     const auto* root = parsed.template valueAs<ast::Program>();
-    CHECK(parsed.accepted && !parsed.cst().recovered() && root &&
-          root->forms.size() == 2);
+    CHECK(root && root->forms.size() == 2);
     const auto* value = root && !root->forms.empty()
                             ? cursiv::ast_cast<ast::String>(root->forms[0])
                             : nullptr;

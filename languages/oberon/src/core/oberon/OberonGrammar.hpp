@@ -78,7 +78,7 @@ struct Oberon : cursiv::GrammarSpec {
   struct IdentDef : rule<ref<IDENT> + option(lit<"*">)> {};
 
   // qualident: at most one module qualifier, kept as one span of text.
-  struct Qualident : rule<option(ref<IDENT> + lit<".">) + ref<IDENT>> {};
+  struct Qualident : rule<ref<IDENT> + option(commit(lit<".">, ref<IDENT>))> {};
 
   static constexpr auto MulOp =
       lit<"*"> | lit<"/"> | kw<"DIV"> | kw<"MOD"> | lit<"&">;
@@ -258,12 +258,15 @@ struct Oberon : cursiv::GrammarSpec {
             some(append<&ast::RecordField::names>(ref<IdentDef>), lit<",">) +
             lit<":"> + assign<&ast::RecordField::type>(ref<Type>))> {};
 
+  // A `;` may follow the last field.
   struct RecordType
       : rule<create<ast::RecordType>(
             kw<"RECORD"> +
             option(lit<"("> + assign<&ast::RecordType::base>(ref<Qualident>) +
                    lit<")">) +
-            many(append<&ast::RecordType::fields>(ref<RecordField>), lit<";">) +
+            option(some(append<&ast::RecordType::fields>(ref<RecordField>),
+                        lit<";">) +
+                   option(lit<";">)) +
             kw<"END">)> {};
 
   struct PointerType : rule<create<ast::PointerType>(

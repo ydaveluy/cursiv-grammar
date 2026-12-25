@@ -1,0 +1,194 @@
+Form 1:
+   time      height      distance
+Form 2:
+ ____.__   _______.___   _______.___
+Form 3:
+   the largest of the values is ______.____
+
+Set g=9.80665.
+Set p=3.14159265.
+Set v=42.5.
+Set a=35.
+Set r=a*p/180.
+Set h=1.8.
+
+1.1 Set t=0.
+1.2 Type form 1.
+1.3 Do part 2 for t=0(0.25)4(0.5)6.
+1.4 Type "flight finished".
+1.5 To part 3.
+
+2.1 Set x=v*cos(r)*t.
+2.2 Set y=h+v*sin(r)*t-g*t*t/2.
+2.3 Type t,y,x in form 2 if y=>0.
+2.4 Set m=max(m,y) if y>m.
+
+3.1 Set d=sqrt[(v*sin(r))*(v*sin(r))+2*g*h].
+3.2 Set f=(v*sin(r)+d)/g.
+3.3 Set R=v*cos(r)*f.
+3.4 Type f,R.
+3.5 Type m in form 3.
+
+4.1 Demand n as "how many terms".
+4.2 Stop if n<=0.
+4.3 Set s=0.
+4.4 Set k=1.
+4.5 Do part 5 for i=1(1)30.
+4.6 Type s.
+4.7 Line.
+
+5.1 Set s=s+k/(2*k-1) if i<=n.
+5.2 Set k=0-k if i<=n.
+5.3 Set s=s+0 if [i>n and s=0].
+
+6.1 Set c(i)=ip(100*fp(17*i*i+31)/7) for i=1(1)12.
+6.2 Set c(i)=ip(100*fp((c(i)+i)/9.7)) for i=1,2,3,5,7,11.
+6.3 Do part 7 for i=1(1)11.
+6.4 Do part 7 for i=1(1)11.
+6.5 Type c(1),c(2),c(3),c(4).
+6.6 Type sum(c(1),c(2),c(3)),prod(c(4),c(5)),min(c(6),c(7),c(8)).
+
+7.1 Set w=c(i).
+7.2 Set c(i)=c(i+1) if c(i)>c(i+1).
+7.3 Set c(i+1)=w if w>c(i).
+
+8.1 Set q=sum[i=1(1)20:i*i].
+8.2 Set u=prod[j=1(1)8:j].
+8.3 Set z=max[k=0(0.1)3.1:sin(k)].
+8.4 Type q,u,z.
+8.5 Type log(u),exp(1),sgn(0-q),dp(u),xp(u),ip(z),fp(z).
+8.6 Type |q-u|/(q+u).
+8.7 Page.
+
+9.1 Type "a table of squares and roots".
+9.2 Do step 9.3 for n=1,2,3,4,5,10,20,50,100.
+9.3 Type n,n*n,sqrt(n),1/n.
+9.4 Do step 9.5 if n=100 or n=0.
+9.5 Type "done".
+9.6 Done.
+
+10.1 Set p(1)=2.
+10.2 Set j=1.
+10.3 Do part 11 for n=3(2)199.
+10.4 Type j.
+10.5 Do step 10.6 for i=1(1)j.
+10.6 Type p(i).
+
+11.1 Set f=1.
+11.2 Do step 11.3 for i=1(1)j.
+11.3 Set f=0 if fp(n/p(i))=0.
+11.4 Set j=j+1 if f=1.
+11.5 Set p(j)=n if f=1 and p(j-1)!=n.
+
+12.1 Set x=1.
+12.2 Set e=1.
+12.3 Do step 12.4 for n=1(1)15.
+12.4 Set x=x*1/n.
+12.5 Set e=sum(e,x).
+12.6 Type e,exp(1),|e-exp(1)|.
+
+13.1 Set b=1000.
+13.2 Set w=0.
+13.3 Set y=0.
+13.4 Do part 14 for y=1(1)10.
+13.5 Type b,w.
+14.1 Set i=b*0.045.
+14.2 Set b=b+i.
+14.3 Set w=w+i.
+14.4 Type y,b,i in form 2 if y<=10.
+14.5 Set b=b-50 if [b>1200 or y=5].
+
+15.1 Demand a(k) for k=1(1)8.
+15.2 Set t=sum[k=1(1)8:a(k)].
+15.3 Set m=t/8.
+15.4 Set q=sum[k=1(1)8:(a(k)-m)*(a(k)-m)].
+15.5 Type m,sqrt(q/7).
+15.6 Type max(a(1),a(2),a(3),a(4)),min(a(5),a(6),a(7),a(8)).
+15.7 Line.
+15.8 To step 15.1 if m=0.
+
+16.1 Type "conversion of angles and lengths".
+16.2 Do step 16.3 for d=0(15)90.
+16.3 Type d,d*p/180,sin(d*p/180),cos(d*p/180) in form 2.
+16.4 Line.
+
+17.1 Set h=0.
+17.2 Do step 17.3 for x=1234,5678,9012.
+17.3 Set h=10000*fp((h*31+x)/10000).
+17.4 Type h,ip(h/100),xp(h),dp(h).
+
+18.1 Set x=2.
+18.2 Set y=x.
+18.3 Do step 18.4 for i=1(1)8.
+18.4 Set y=(y+x/y)/2.
+18.5 Type y,sqrt(x),y-sqrt(x).
+18.6 Done if |y*y-x|<=0.000001.
+18.7 Type "not converged yet".
+
+19.1 Set L=1000.
+19.2 Set R=0.0075.
+19.3 Set M=36.
+19.4 Set q=exp(M*log(1+R)).
+19.5 Set P=L*R*q/(q-1).
+19.6 Type "monthly payment".
+19.7 Type P,P*M,P*M-L.
+19.8 Do step 19.9 for k=1(1)36.
+19.9 Set L=L*(1+R)-P.
+
+20.1 Type max[i=1(1)10:i*(10-i)],min[i=1(1)10:(i-5)*(i-5)].
+20.2 Set c=sum[i=1(1)100:fp(i/7)].
+20.3 Type c in form 3.
+
+21.1 Type "areas and volumes".
+21.2 Do step 21.3 for r=1(1)5(5)25.
+21.3 Type r,2*p*r,p*r*r,4*p*r*r*r/3 in form 2.
+21.4 Type "heron".
+21.5 Set s=(3+4+5)/2.
+21.6 Type sqrt(s*(s-3)*(s-4)*(s-5)).
+21.7 Page.
+
+22.1 Set d=sqrt[(7-3)*(7-3)+(9-6)*(9-6)].
+22.2 Type d,ip(d),fp(d).
+22.3 Type "distance between two points".
+
+
+Set m=0.
+Do part 1.
+Do part 10.
+Do part 12.
+Do part 13.
+Do part 15.
+Do part 16.
+Do part 17.
+Do part 18.
+Do part 19.
+Do part 20.
+Do part 21.
+Do part 22.
+Type "end of the session".
+Type form 1.
+Type all values.
+Do part 4.
+Do part 6, 2 times.
+Do part 8.
+Do part 9.
+Set A(1,1)=v/g.
+Set A(1,2)=A(1,1)*A(1,1).
+Type A(1,1),A(1,2) in form 2.
+Delete A.
+Delete part 7.
+Type step 2.3.
+Type part 3.
+Type form 2.
+Type size.
+Type time.
+Type users.
+Delete all steps.
+Delete all.
+Cancel.
+Set N=12.
+Set B=(N+1)*(N-1)/[N*N].
+Set C=sqrt(B)+log(N)*sin(p/N)-cos(p/[N+1]).
+Type N,B,C.
+Type "the answer above is approximate".
+Type 1.5,.25,100,0,(2+3)*(4-1),2*3*4.

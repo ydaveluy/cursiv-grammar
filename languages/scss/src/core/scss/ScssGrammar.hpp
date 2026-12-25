@@ -117,6 +117,14 @@ struct Scss : cursiv::GrammarSpec {
                                     kw<"calc"> | kw<"rgba"> | kw<"repeat"> |
                                     kw<"url"> | kw<"format"> | kw<"if">;
 
+  // A `:` that touches a name or an interpolation may begin a pseudo-class,
+  // any other `:` only a value.
+  static constexpr auto PseudoStart =
+      IdentStart | (lit<"-"> + IdentStart) | lit<"#{">;
+  struct PSEUDO_COLON : terminal<lit<":", &PseudoStart>> {};
+  struct VALUE_COLON : terminal<lit<":", !PseudoStart>> {};
+  static constexpr auto AnyColon = ref<VALUE_COLON> | ref<PSEUDO_COLON>;
+
   // Forward declarations: the value/selector/statement families are
   // mutually recursive (a function call argument is a value, a value can be
   // a call; a block holds statements, a statement can hold a block).
@@ -143,10 +151,8 @@ struct Scss : cursiv::GrammarSpec {
 
   static constexpr auto Value = ref<Expression>;
 
-  // A value slot that may also be a bare list or a map literal: a
-  // comma-separated argument may itself be a space-separated run
-  // (`linear-gradient(to bottom right, ...)`), a variable's value, a
-  // parameter's default, a map's own key/value.
+  // A value that runs to the end of its statement: a bare list, with commas or
+  // spaces, a map literal, or one value.
   static constexpr auto ValueOrListOrMap =
       ref<MapDeclaration> | ref<ListValue> | Value;
 
@@ -353,15 +359,17 @@ struct Scss : cursiv::GrammarSpec {
 
   struct ListValue : rule<BracketList | ParenList | ref<BareListValue>> {};
 
-  // `ValueOrListOrMap`, not `NestedListItem`: a key or a value here may be a
-  // single plain value, a bare space-separated run (`border: 1px solid
-  // $color`), or a nested map/list -- and `MapEntry` is never called
-  // from inside `ListValue`'s own item loop, so its bare fallback
-  // carries no recursion risk here.
+  // A value that a comma ends, in a map or among arguments: a bare list there
+  // is separated by spaces only.
+  struct SpaceListValue
+      : rule<create<ast::ListValue>(ListItem + some(SpaceNext + ListItem))> {};
+  static constexpr auto ValueUntilComma =
+      ref<MapDeclaration> | ref<SpaceListValue> | ref<NestedListItem>;
+
   struct MapEntry
       : rule<create<ast::MapEntry>(
-            assign<&ast::MapEntry::key>(ValueOrListOrMap) + lit<":"> +
-            assign<&ast::MapEntry::value>(ValueOrListOrMap))> {};
+            assign<&ast::MapEntry::key>(ValueUntilComma) + lit<":"> +
+            assign<&ast::MapEntry::value>(ValueUntilComma))> {};
 
   struct MapDeclaration
       : rule<create<ast::MapValue>(
@@ -442,9 +450,8 @@ struct Scss : cursiv::GrammarSpec {
   // Glued to its colon: `a: b` is never a pseudo-class.
   struct PseudoSelector
       : rule<create<ast::PseudoSelector>(
-            lit<":"> +
-            option(gap::none +
-                   flag<&ast::PseudoSelector::isElement>(lit<":">)) +
+            (ref<PSEUDO_COLON> |
+             flag<&ast::PseudoSelector::isElement>(lit<"::">)) +
             gap::none +
             (assign<&ast::PseudoSelector::interp>(ref<Interpolation>) |
              (assign<&ast::PseudoSelector::name>(PseudoName) +
@@ -506,9 +513,9 @@ struct Scss : cursiv::GrammarSpec {
   // A signature or call-site argument: `$image`, `$x: 50%`, `$rest...`.
   struct Parameter
       : rule<create<ast::Parameter>(
-            assign<&ast::Parameter::value>(ValueOrListOrMap) +
+            assign<&ast::Parameter::value>(ValueUntilComma) +
             option(lit<":"> +
-                   assign<&ast::Parameter::defaultValue>(ValueOrListOrMap)) +
+                   assign<&ast::Parameter::defaultValue>(ValueUntilComma)) +
             option(flag<&ast::Parameter::isRest>(lit<"...">)) +
             option(assign<&ast::Parameter::prio>(PrioAlt)))> {};
 
@@ -665,7 +672,7 @@ struct Scss : cursiv::GrammarSpec {
              lit<".">) +
       lit<"$"> + assign<&ast::VariableDeclaration::name>(IdentLike);
   static constexpr auto SassVariableTail =
-      lit<":"> + assign<&ast::VariableDeclaration::value>(ValueOrListOrMap) +
+      AnyColon + assign<&ast::VariableDeclaration::value>(ValueOrListOrMap) +
       many(append<&ast::VariableDeclaration::modifiers>(
                as<ast::VariableModifier::isDefault>(lit<"!default">)) |
            append<&ast::VariableDeclaration::modifiers>(
@@ -684,12 +691,6 @@ struct Scss : cursiv::GrammarSpec {
               StatementEnd) |
              ref<SassVariableDeclaration>> {};
 
-  // Test the adjacent bytes in a literal guard: a rule condition would
-  // compare this prefix with a whole token such as `not` or `hover`.
-  // A glued name can start a pseudo-class and takes no nested property body.
-  static constexpr auto PseudoStart =
-      IdentStart | (lit<"-"> + IdentStart) | lit<"#{">;
-
   template <auto ValueMember>
   static constexpr auto ValueRun =
       append<ValueMember>(Value) +
@@ -697,15 +698,17 @@ struct Scss : cursiv::GrammarSpec {
            (SpaceNext + append<ValueMember>(Value))) +
       option(lit<",">);
 
+  // `a:b {` is a selector: a value that touches its colon takes no nested
+  // block.
   template <auto ValueMember, auto PrioMember, auto NestedMember>
   static constexpr auto DeclarationBody =
-      (lit<":", &PseudoStart> + ValueRun<ValueMember> +
+      (ref<PSEUDO_COLON> + ValueRun<ValueMember> +
        option(assign<PrioMember>(PrioAlt)) + StatementEnd) |
-      (lit<":", !PseudoStart> + ValueRun<ValueMember> +
-       option(assign<PrioMember>(PrioAlt)) +
-       (assign<NestedMember>(ref<NestedPropertyBlock>) | StatementEnd)) |
-      (lit<":"> + (assign<NestedMember>(ref<NestedPropertyBlock>) |
-                   (option(assign<PrioMember>(PrioAlt)) + StatementEnd)));
+      (ref<VALUE_COLON> +
+       ((ValueRun<ValueMember> + option(assign<PrioMember>(PrioAlt)) +
+         (assign<NestedMember>(ref<NestedPropertyBlock>) | StatementEnd)) |
+        assign<NestedMember>(ref<NestedPropertyBlock>) |
+        (option(assign<PrioMember>(PrioAlt)) + StatementEnd)));
 
   struct PropertyDeclaration
       : rule<assign<&ast::PropertyDeclaration::property>(IdentLike) +

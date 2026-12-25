@@ -1,15 +1,16 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <variant>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "json5/ast.hpp"
 
 namespace json5_whitespace_regressions {
-inline bool run(const cursiv::Parser& parser) {
+inline void run(const cursiv::Parser& parser) {
   // The JSON5 reference lexer accepts these outside strings and comments.
   for (const std::string_view whitespace :
        {"\t",     "\n",     "\v",     "\f",     "\r",     " ",      "\u00a0",
@@ -18,7 +19,7 @@ inline bool run(const cursiv::Parser& parser) {
         "\u202f", "\u205f", "\u3000", "\ufeff"}) {
     const auto gap = std::string(whitespace);
     const auto source = "{" + gap + "key" + gap + ":" + gap + "1" + gap + "}";
-    const auto result = parser.parse(source, cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(parser, source);
     const auto* doc = result.valueAs<json5::ast::Doc>();
     const auto* root = doc && doc->value
                            ? std::get_if<json5::ast::Value*>(&*doc->value)
@@ -31,26 +32,24 @@ inline bool run(const cursiv::Parser& parser) {
         member ? std::get_if<json5::ast::Value*>(&member->value) : nullptr;
     const auto* number =
         value ? cursiv::ast_cast<json5::ast::Number>(*value) : nullptr;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !member || member->name != "key" ||
-        !number || number->text != "1") {
-      std::fputs("json5: whitespace lost a key or value\n", stderr);
-      return false;
-    }
+
+    REQUIRE(member);
+    CHECK(member->name == "key");
+    REQUIRE(number);
+    CHECK(number->text == "1");
   }
   for (const std::string_view newline : {"\u2028", "\u2029"}) {
     const std::string source = "// comment" + std::string(newline) + "1";
-    const auto result = parser.parse(source, cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(parser, source);
     const auto* doc = result.valueAs<json5::ast::Doc>();
     const auto* root = doc && doc->value
                            ? std::get_if<json5::ast::Value*>(&*doc->value)
                            : nullptr;
     const auto* number =
         root ? cursiv::ast_cast<json5::ast::Number>(*root) : nullptr;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !number || number->text != "1")
-      return false;
+
+    REQUIRE(number);
+    CHECK(number->text == "1");
   }
-  return true;
 }
 }  // namespace json5_whitespace_regressions

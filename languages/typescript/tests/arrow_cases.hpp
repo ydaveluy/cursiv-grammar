@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cursiv/Check.hpp"
 #include "yield_cases.hpp"
 
 namespace typescript_arrow_cases {
@@ -16,14 +17,7 @@ inline std::string body(const a::Expr* node) {
     return function->isGenerator ? "generator" : "function";
   return typescript_yield_cases::expression(node);
 }
-inline bool run(const typescript::TypeScriptCoreServices& services) {
-  bool ok = true;
-  const auto check = [&](bool value, const char* name, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "typescript arrow %s: %s\n", name, message);
-      ok = false;
-    }
-  };
+inline void run(const typescript::TypeScriptCoreServices& services) {
   struct Case {
     const char* name;
     const char* source;
@@ -80,15 +74,10 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
     const auto parsed = services.parser->parse(test.source, cursiv::kNoCancel);
     const bool clean = parsed.accepted && !parsed.cst().recovered() &&
                        parsed.diagnostics.empty() && parsed.value;
-    check(clean == test.parses, test.name,
-          "native syntax or explicit later grammar restriction");
-    if (clean != test.parses)
-      for (const auto& d : parsed.diagnostics)
-        std::fprintf(stderr, "  kind=%u element=%u bytes=%u..%u\n",
-                     unsigned(d.kind), d.element, d.begin, d.end);
+    CHECK(clean == test.parses);
+
     if (!clean) continue;
-    check(parsed.cst().text() == test.source, test.name,
-          "complete source retained");
+    CHECK(parsed.cst().text() == test.source);
     std::vector<const a::ArrowFunctionExpr*> arrows;
     std::size_t yields = 0, calls = 0;
     for (const auto* node : parsed.nodes()) {
@@ -98,9 +87,7 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
       if (const auto* call = cursiv::ast_cast<a::CallExpr>(node))
         calls += typescript_yield_cases::namedYield(call->callee);
     }
-    check(arrows.size() == 1 && yields == test.yields && calls == test.calls,
-          test.name,
-          "native Arrow/Yield/call classification and context reset");
+    CHECK(arrows.size() == 1 && yields == test.yields && calls == test.calls);
     if (arrows.size() != 1) continue;
     const auto* arrow = arrows[0];
     std::string parameters;
@@ -109,21 +96,17 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
       const auto* id =
           param ? cursiv::ast_cast<a::Ident>(param->pattern) : nullptr;
       parameters += id ? std::string(id->name) : "?";
-      check(param && param->parent == arrow && param->pattern &&
-                param->pattern->parent == param,
-            test.name, "parameter pattern has its direct typed owner");
+      CHECK(param && param->parent == arrow && param->pattern &&
+            param->pattern->parent == param);
     }
-    check(parameters == test.params &&
-              arrow->typeParams.size() == (test.generic ? 1u : 0u) &&
-              !arrow->isAsync,
-          test.name, "parameter spelling/generic shape/async flag retained");
+    CHECK(parameters == test.params &&
+          arrow->typeParams.size() == (test.generic ? 1u : 0u) &&
+          !arrow->isAsync);
     if (test.generic && arrow->typeParams.size() == 1)
-      check(arrow->typeParams[0]->name == "T", test.name,
-            "generic type parameter spelling");
-    check(!arrow->block && arrow->exprBody &&
-              arrow->exprBody->parent == arrow &&
-              body(arrow->exprBody) == test.body,
-          test.name, "native concise-body tree and ownership");
+      CHECK(arrow->typeParams[0]->name == "T");
+    CHECK(!arrow->block && arrow->exprBody &&
+          arrow->exprBody->parent == arrow &&
+          body(arrow->exprBody) == test.body);
     const std::string_view name(test.name);
     bool placement = true;
     if (name == "arrow-assignment-rhs") {
@@ -147,32 +130,25 @@ inline bool run(const typescript::TypeScriptCoreServices& services) {
       const auto* parent = cursiv::ast_cast<a::YieldExpr>(arrow->parent);
       placement = parent && parent->argument == arrow;
     }
-    check(placement, test.name,
-          "Arrow stays at the native assignment/conditional/call/Yield operand "
-          "level");
+    CHECK(placement);
     std::unordered_set<const cursiv::AstNode*> seen;
     std::vector<const cursiv::AstNode*> work = {parsed.value};
     while (!work.empty()) {
       const auto* node = work.back();
       work.pop_back();
       if (!seen.insert(node).second) {
-        check(false, test.name, "unique typed owner");
+        CHECK(!"unique typed owner");
         continue;
       }
       services.astReflection->visitProperties(*node, [&](auto, auto,
                                                          const auto& child) {
-        check(child.parent == node && node->cstNodeId < parsed.cst().size() &&
-                  child.cstNodeId < parsed.cst().size() &&
-                  parsed.cst().contains(node->cstNodeId, child.cstNodeId),
-              test.name, "typed parents/CST containment");
+        CHECK(child.parent == node && node->cstNodeId < parsed.cst().size() &&
+              child.cstNodeId < parsed.cst().size() &&
+              parsed.cst().contains(node->cstNodeId, child.cstNodeId));
         work.push_back(&child);
       });
     }
-    check(seen.size() == parsed.nodes().size() && !parsed.value->parent,
-          test.name, "all allocated nodes reachable exactly once");
+    CHECK(seen.size() == parsed.nodes().size() && !parsed.value->parent);
   }
-  std::printf("typescript arrow: %zu native/context controls\n",
-              std::size(cases));
-  return ok;
 }
 }  // namespace typescript_arrow_cases

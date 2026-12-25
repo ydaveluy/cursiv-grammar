@@ -1,27 +1,20 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/Document.hpp"
 #include "elixir/ast.hpp"
 namespace elixir_audit {
 template <class Language>
-bool modern_cases(const Language& language) {
+void modern_cases(const Language& language) {
   namespace ast = elixir::ast;
   const auto& parser = *language.language.parser;
-  bool ok = true;
-  unsigned checks = 0;
-  auto check = [&](bool b, const char* message) {
-    ++checks;
-    if (!b) {
-      std::fprintf(stderr, "elixir audit: %s\n", message);
-      ok = false;
-    }
-  };
+
   struct Case {
     std::string_view name, source;
   };
@@ -268,25 +261,29 @@ end)
 )AUD"},
       {"tuple-map-key", R"AUD(%{{1,2} => 3}
 )AUD"},
+      {"continued-pipe", "a\n|> b()\n# comment\n\n|> c()\n"},
+      {"continued-union", "@type t ::\n        :a\n        | :b\n"},
+      {"continued-words", "a\nand b\nor c\nin d\nnot in e\nwhen f\n"},
+      {"continued-do", "if a\ndo\n 1\nend\n"},
+      {"continued-arrow", "fn a\n-> 1 end\n"},
+      {"continued-dot", "a\n.b\n.c()\n"},
+      {"unary-starts-line", "a\n-b\n+c\n!d\n^e\n&f/1\n<<g>>\n..."},
+      {"word-starts-line", "a\nindex\norder\ndone\nnot b\nwhenever\n"},
+      {"block-operand", "x = if a do 1 else 2 end |> f()\n"},
+      {"block-in-list", "[if a do 1 end, f b do 2 end]\n"},
+      {"call-parenthesized-operand", "f (a) && b\nf (a + 1) - 2, c\n"},
+      {"member-call-parenthesized", "a.f (b).c\n"},
+      {"tuple-keywords", "{a, b: 1, c: 2}\n"},
+      {"map-splice", "%{unquote_splicing(a)}\n%S{b | unquote(c)}\n"},
+      {"when-keywords", "@spec f(a, b) :: a when a: term, b: var\n"},
+      {"type-union-list", "@type t :: [a | b | {c, d}, ...]\n"},
+      {"type-function", "@type f :: (a :: b, c | d -> e)\n@type g :: (-> a)\n"},
+      {"operator-names", "A.@(b)\n&|>/2\n&@/1\nA.=(b, c)\n"},
+      {"upper-key", "f(A: 1)\n[A: 1]\n"},
   };
   for (auto c : valid) {
-    auto r = parser.parse(c.source, cursiv::kNoCancel);
-    const bool clean = r.accepted && !r.cst().recovered() &&
-                       r.diagnostics.empty() &&
-                       cursiv::ast_cast<ast::Block>(r.value);
-    if (!clean) {
-      std::fprintf(
-          stderr,
-          "native case: %.*s (accepted=%d recovered=%d error=%u block=%d)\n",
-          int(c.name.size()), c.name.data(), int(r.accepted),
-          int(r.cst().recovered()), unsigned(r.error),
-          int(cursiv::ast_cast<ast::Block>(r.value) != nullptr));
-      for (const auto& d : r.diagnostics)
-        std::fprintf(stderr, "  diagnostic %u at [%u,%u): %s\n",
-                     unsigned(d.kind), unsigned(d.begin), unsigned(d.end),
-                     d.message.c_str());
-    }
-    check(clean, "native-confirmed syntax");
+    auto r = cursiv::test::expectCleanParse(parser, c.source);
+    CHECK(cursiv::ast_cast<ast::Block>(r.value));
   }
   auto first = [](const cursiv::ParseResult& r) -> const ast::Expr* {
     auto b = cursiv::ast_cast<ast::Block>(r.value);
@@ -300,65 +297,95 @@ end)
     auto x = cursiv::ast_cast<ast::VarRef>(n);
     return x && x->name == s;
   };
+  // A `do` block belongs to the outermost call without parentheses, and what
+  // follows the block to the whole expression.
   {
-    auto r = parser.parse("if x = y do x end", cursiv::kNoCancel);
+    auto r = cursiv::test::expectCleanParse(parser, "x = f g y do 1 end\n|> h");
+    auto match = cursiv::ast_cast<ast::BinaryExpr>(first(r));
+    auto pipe =
+        match ? cursiv::ast_cast<ast::BinaryExpr>(match->right) : nullptr;
+    auto block =
+        pipe ? cursiv::ast_cast<ast::BlockCallExpr>(pipe->left) : nullptr;
+    auto call =
+        block ? cursiv::ast_cast<ast::CallExpr>(block->callee) : nullptr;
+    auto inner = call && call->args.size() == 1
+                     ? cursiv::ast_cast<ast::CallExpr>(call->args[0])
+                     : nullptr;
+    CHECK(match && match->op == ast::Operator::pattern_match && pipe &&
+          pipe->op == ast::Operator::pipe_op && name(pipe->right, "h") &&
+          call && name(call->callee, "f") && inner && name(inner->callee, "g"));
+  }
+  {
+    auto r = cursiv::test::expectCleanParse(parser, "f (a).b, c: 1");
+    auto call = cursiv::ast_cast<ast::CallExpr>(first(r));
+    CHECK(call && call->noParens && name(call->callee, "f") &&
+          call->args.size() == 1 &&
+          cursiv::ast_cast<ast::DotExpr>(call->args[0]) &&
+          call->options.size() == 1 && call->options[0]->key == "c");
+  }
+  {
+    auto r = cursiv::test::expectCleanParse(parser, "[a, b | c]");
+    auto list = cursiv::ast_cast<ast::ListExpr>(first(r));
+    auto tail = list && list->items.size() == 2
+                    ? cursiv::ast_cast<ast::BinaryExpr>(list->items[1])
+                    : nullptr;
+    CHECK(tail && tail->op == ast::Operator::prepend && name(tail->left, "b") &&
+          name(tail->right, "c"));
+  }
+  for (const std::string_view source :
+       {"[a\n, b]", "f(a\n, b)", "f (a, b)", "[a:1]", "f(a) b"})
+    CHECK(!parser.parse(source, cursiv::kNoCancel).diagnostics.empty());
+  {
+    auto r = cursiv::test::expectCleanParse(parser, "if x = y do x end");
     auto block = cursiv::ast_cast<ast::BlockCallExpr>(first(r));
     auto call =
         block ? cursiv::ast_cast<ast::CallExpr>(block->callee) : nullptr;
     auto match = call && call->args.size() == 1
                      ? cursiv::ast_cast<ast::BinaryExpr>(call->args[0])
                      : nullptr;
-    check(r.accepted && r.diagnostics.empty() && call &&
-              name(call->callee, "if") && match &&
-              match->op == ast::Operator::pattern_match &&
-              name(match->left, "x") && name(match->right, "y"),
-          "the match is an argument of the call that takes the do block");
+    CHECK(call && name(call->callee, "if") && match &&
+          match->op == ast::Operator::pattern_match && name(match->left, "x") &&
+          name(match->right, "y"));
   }
   {
     auto r = parser.parse("2 ** 3 ** 2", cursiv::kNoCancel);
     auto b = cursiv::ast_cast<ast::BinaryExpr>(first(r));
     auto left = b ? cursiv::ast_cast<ast::BinaryExpr>(b->left) : nullptr;
-    check(b && b->op == ast::Operator::power && left &&
-              left->op == ast::Operator::power && number(left->left, "2") &&
-              number(left->right, "3") && number(b->right, "2"),
-          "power is left associative");
-    check(left && left->parent == b && left->left->parent == left &&
-              b->right->parent == b,
-          "power parents");
+    CHECK(b && b->op == ast::Operator::power && left &&
+          left->op == ast::Operator::power && number(left->left, "2") &&
+          number(left->right, "3") && number(b->right, "2"));
+    CHECK(left && left->parent == b && left->left->parent == left &&
+          b->right->parent == b);
   }
   {
     auto r = parser.parse("-2 ** 2", cursiv::kNoCancel);
     auto b = cursiv::ast_cast<ast::BinaryExpr>(first(r));
     auto u = b ? cursiv::ast_cast<ast::UnaryExpr>(b->left) : nullptr;
-    check(b && b->op == ast::Operator::power && u && u->op == "-" &&
-              number(u->operand, "2"),
-          "unary precedence before power");
+    CHECK(b && b->op == ast::Operator::power && u && u->op == "-" &&
+          number(u->operand, "2"));
   }
   {
     auto r = parser.parse("1..10//2", cursiv::kNoCancel);
     auto step = cursiv::ast_cast<ast::BinaryExpr>(first(r));
     auto range = step ? cursiv::ast_cast<ast::BinaryExpr>(step->left) : nullptr;
-    check(step && step->op == ast::Operator::range_step && range &&
-              range->op == ast::Operator::range && number(range->left, "1") &&
-              number(range->right, "10") && number(step->right, "2"),
-          "range step values");
-    check(range && range->parent == step && range->left->parent == range &&
-              step->right->parent == step,
-          "range step parents");
+    CHECK(step && step->op == ast::Operator::range_step && range &&
+          range->op == ast::Operator::range && number(range->left, "1") &&
+          number(range->right, "10") && number(step->right, "2"));
+    CHECK(range && range->parent == step && range->left->parent == range &&
+          step->right->parent == step);
   }
   {
     auto r = parser.parse("a +\n b *\n c", cursiv::kNoCancel);
     auto add = cursiv::ast_cast<ast::BinaryExpr>(first(r));
     auto mul = add ? cursiv::ast_cast<ast::BinaryExpr>(add->right) : nullptr;
-    check(add && add->op == ast::Operator::add && name(add->left, "a") && mul &&
-              mul->op == ast::Operator::multiply && name(mul->left, "b") &&
-              name(mul->right, "c"),
-          "multiline operator values and precedence");
+    CHECK(add && add->op == ast::Operator::add && name(add->left, "a") && mul &&
+          mul->op == ast::Operator::multiply && name(mul->left, "b") &&
+          name(mul->right, "c"));
   }
   {
     auto r = parser.parse("1_000.00_5e+1_0", cursiv::kNoCancel);
     auto f = cursiv::ast_cast<ast::FloatLit>(first(r));
-    check(f && f->text == "1_000.00_5e+1_0", "complete float spelling");
+    CHECK(f && f->text == "1_000.00_5e+1_0");
   }
   {
     auto r = parser.parse("foo -1", cursiv::kNoCancel);
@@ -366,25 +393,21 @@ end)
     auto u = c && c->args.size() == 1
                  ? cursiv::ast_cast<ast::UnaryExpr>(c->args[0])
                  : nullptr;
-    check(c && c->noParens && name(c->callee, "foo") && u && u->op == "-" &&
-              number(u->operand, "1"),
-          "unspaced sign is a call argument");
-    check(u && u->parent == c && c->callee->parent == c,
-          "no-parentheses call parents");
+    CHECK(c && c->noParens && name(c->callee, "foo") && u && u->op == "-" &&
+          number(u->operand, "1"));
+    CHECK(u && u->parent == c && c->callee->parent == c);
   }
   {
     auto r = parser.parse("foo - 1", cursiv::kNoCancel);
     auto b = cursiv::ast_cast<ast::BinaryExpr>(first(r));
-    check(b && b->op == ast::Operator::subtract && name(b->left, "foo") &&
-              number(b->right, "1"),
-          "spaced sign is subtraction");
+    CHECK(b && b->op == ast::Operator::subtract && name(b->left, "foo") &&
+          number(b->right, "1"));
   }
   {
     auto r = parser.parse("1 -2", cursiv::kNoCancel);
     auto b = cursiv::ast_cast<ast::BinaryExpr>(first(r));
-    check(b && b->op == ast::Operator::subtract && number(b->left, "1") &&
-              number(b->right, "2"),
-          "a number cannot become a no-parentheses call");
+    CHECK(b && b->op == ast::Operator::subtract && number(b->left, "1") &&
+          number(b->right, "2"));
   }
   {
     auto r = parser.parse("foo [1, 2]", cursiv::kNoCancel);
@@ -392,26 +415,22 @@ end)
     auto l = c && c->args.size() == 1
                  ? cursiv::ast_cast<ast::ListExpr>(c->args[0])
                  : nullptr;
-    check(c && name(c->callee, "foo") && l && l->items.size() == 2 &&
-              number(l->items[0], "1") && number(l->items[1], "2"),
-          "space makes a list argument");
+    CHECK(c && name(c->callee, "foo") && l && l->items.size() == 2 &&
+          number(l->items[0], "1") && number(l->items[1], "2"));
     auto s = parser.parse("foo[1]", cursiv::kNoCancel);
     auto i = cursiv::ast_cast<ast::IndexExpr>(first(s));
-    check(i && name(i->target, "foo") && number(i->index, "1") &&
-              i->index->parent == i,
-          "adjacent brackets are access syntax");
+    CHECK(i && name(i->target, "foo") && number(i->index, "1") &&
+          i->index->parent == i);
   }
   {
     auto r = parser.parse("[\"some key\": 1]", cursiv::kNoCancel);
     auto l = cursiv::ast_cast<ast::ListExpr>(first(r));
     auto k = l && l->keywords.size() == 1 ? l->keywords[0] : nullptr;
     auto q = k ? k->quotedKey : nullptr;
-    check(l && l->items.empty() && q && q->texts.size() == 1 &&
-              q->texts[0] == "some key" && q->holes.empty() &&
-              number(k->value, "1"),
-          "quoted keyword key value");
-    check(k && k->parent == l && q && q->parent == k && k->value->parent == k,
-          "keyword parents");
+    CHECK(l && l->items.empty() && q && q->texts.size() == 1 &&
+          q->texts[0] == "some key" && q->holes.empty() &&
+          number(k->value, "1"));
+    CHECK(k && k->parent == l && q && q->parent == k && k->value->parent == k);
   }
   {
     auto r = parser.parse("[1, \"two\", 3, :four]", cursiv::kNoCancel);
@@ -419,9 +438,8 @@ end)
     auto t = l && l->items.size() == 4
                  ? cursiv::ast_cast<ast::StringLit>(l->items[1])
                  : nullptr;
-    check(l && l->keywords.empty() && t && t->texts.size() == 1 &&
-              t->texts[0] == "two",
-          "ordinary strings stay list elements");
+    CHECK(l && l->keywords.empty() && t && t->texts.size() == 1 &&
+          t->texts[0] == "two");
   }
   {
     auto r =
@@ -435,23 +453,20 @@ end)
     auto other = b && b->body.size() == 2
                      ? cursiv::ast_cast<ast::ClauseExpr>(b->body[1])
                      : nullptr;
-    check(call && name(call->callee, "case") && call->args.size() == 1 &&
-              name(call->args[0], "x") && one && one->params.size() == 1 &&
-              number(one->params[0], "1") && other &&
-              other->params.size() == 1 && name(other->params[0], "_"),
-          "case is a macro call with two clauses");
+    CHECK(call && name(call->callee, "case") && call->args.size() == 1 &&
+          name(call->args[0], "x") && one && one->params.size() == 1 &&
+          number(one->params[0], "1") && other && other->params.size() == 1 &&
+          name(other->params[0], "_"));
     auto a = one && one->body && one->body->body.size() == 1
                  ? cursiv::ast_cast<ast::AtomLit>(one->body->body[0])
                  : nullptr;
     auto z = other && other->body && other->body->body.size() == 1
                  ? cursiv::ast_cast<ast::AtomLit>(other->body->body[0])
                  : nullptr;
-    check(a && a->text == "one" && z && z->text == "other",
-          "clause body atom values");
-    check(other && other->parent == b && b->parent == c->block &&
-              c->block->parent == c && c->callee->parent == c &&
-              other->params[0]->parent == other && other->body->parent == other,
-          "macro and clause parents");
+    CHECK(a && a->text == "one" && z && z->text == "other");
+    CHECK(other && other->parent == b && b->parent == c->block &&
+          c->block->parent == c && c->callee->parent == c &&
+          other->params[0]->parent == other && other->body->parent == other);
   }
   {
     auto r = parser.parse("case x do\n 1 ->\n y = 2\n y + 1\n _ -> :other\nend",
@@ -467,11 +482,10 @@ end)
     auto add = clause && clause->body && clause->body->body.size() == 2
                    ? cursiv::ast_cast<ast::BinaryExpr>(clause->body->body[1])
                    : nullptr;
-    check(assign && assign->op == ast::Operator::pattern_match &&
-              name(assign->left, "y") && number(assign->right, "2") && add &&
-              add->op == ast::Operator::add && name(add->left, "y") &&
-              number(add->right, "1"),
-          "multiple expressions belong to their clause body");
+    CHECK(assign && assign->op == ast::Operator::pattern_match &&
+          name(assign->left, "y") && number(assign->right, "2") && add &&
+          add->op == ast::Operator::add && name(add->left, "y") &&
+          number(add->right, "1"));
   }
   {
     auto r = parser.parse(
@@ -480,11 +494,9 @@ end)
         cursiv::kNoCancel);
     auto c = cursiv::ast_cast<ast::BlockCallExpr>(first(r));
     auto b = c ? c->block : nullptr;
-    check(c && name(c->callee, "try") && b && b->sections.size() == 4 &&
-              b->sections[0]->kind == "rescue" &&
-              b->sections[1]->kind == "catch" &&
-              b->sections[2]->kind == "else" && b->sections[3]->kind == "after",
-          "generic try block section names and order");
+    CHECK(c && name(c->callee, "try") && b && b->sections.size() == 4 &&
+          b->sections[0]->kind == "rescue" && b->sections[1]->kind == "catch" &&
+          b->sections[2]->kind == "else" && b->sections[3]->kind == "after");
     auto catcher =
         b && b->sections.size() == 4 ? b->sections[1]->body : nullptr;
     auto clause = catcher && catcher->body.size() == 1
@@ -493,31 +505,27 @@ end)
     auto atom = clause && clause->params.size() == 2
                     ? cursiv::ast_cast<ast::AtomLit>(clause->params[0])
                     : nullptr;
-    check(atom && atom->text == "exit" && name(clause->params[1], "_"),
-          "catch clause preserves both parameters");
-    check(clause && clause->parent == catcher &&
-              catcher->parent == b->sections[1] && b->sections[1]->parent == b,
-          "section and clause parents");
+    CHECK(atom && atom->text == "exit" && name(clause->params[1], "_"));
+    CHECK(clause && clause->parent == catcher &&
+          catcher->parent == b->sections[1] && b->sections[1]->parent == b);
   }
   {
     auto r = parser.parse("for x <- [1, 2], reduce: 0 do\n acc -> acc + x\nend",
                           cursiv::kNoCancel);
     auto c = cursiv::ast_cast<ast::BlockCallExpr>(first(r));
     auto f = c ? cursiv::ast_cast<ast::CallExpr>(c->callee) : nullptr;
-    check(f && name(f->callee, "for") && f->args.size() == 1 &&
-              f->options.size() == 1 && f->options[0]->key == "reduce" &&
-              number(f->options[0]->value, "0") && c->block && c->block->body &&
-              c->block->body->body.size() == 1,
-          "do binds to the for call, outside keyword values");
+    CHECK(f && name(f->callee, "for") && f->args.size() == 1 &&
+          f->options.size() == 1 && f->options[0]->key == "reduce" &&
+          number(f->options[0]->value, "0") && c->block && c->block->body &&
+          c->block->body->body.size() == 1);
   }
   {
     auto r = parser.parse("defmodule name do\n def f(x), do: x\nend",
                           cursiv::kNoCancel);
     auto c = cursiv::ast_cast<ast::BlockCallExpr>(first(r));
     auto f = c ? cursiv::ast_cast<ast::CallExpr>(c->callee) : nullptr;
-    check(f && name(f->callee, "defmodule") && f->args.size() == 1 &&
-              name(f->args[0], "name"),
-          "dynamic module argument is a normal expression");
+    CHECK(f && name(f->callee, "defmodule") && f->args.size() == 1 &&
+          name(f->args[0], "name"));
     auto def =
         c && c->block && c->block->body && c->block->body->body.size() == 1
             ? cursiv::ast_cast<ast::CallExpr>(c->block->body->body[0])
@@ -525,19 +533,17 @@ end)
     auto head = def && def->args.size() == 1
                     ? cursiv::ast_cast<ast::CallExpr>(def->args[0])
                     : nullptr;
-    check(def && name(def->callee, "def") && head && name(head->callee, "f") &&
-              head->args.size() == 1 && name(head->args[0], "x") &&
-              def->options.size() == 1 && def->options[0]->key == "do" &&
-              name(def->options[0]->value, "x"),
-          "definition macro head and options");
+    CHECK(def && name(def->callee, "def") && head && name(head->callee, "f") &&
+          head->args.size() == 1 && name(head->args[0], "x") &&
+          def->options.size() == 1 && def->options[0]->key == "do" &&
+          name(def->options[0]->value, "x"));
   }
   {
     auto r = parser.parse("~MY2[abc]123", cursiv::kNoCancel);
     auto s = cursiv::ast_cast<ast::SigilLit>(first(r));
-    check(s && s->name == "MY2" && s->delimiter == "[" &&
-              s->modifiers == "123" && s->texts.size() == 1 &&
-              s->texts[0] == "abc" && s->holes.empty(),
-          "uppercase sigil name, delimiter, modifier and text values");
+    CHECK(s && s->name == "MY2" && s->delimiter == "[" &&
+          s->modifiers == "123" && s->texts.size() == 1 &&
+          s->texts[0] == "abc" && s->holes.empty());
   }
   {
     auto r = parser.parse("~s|a #{foo(\"|\")} b|x", cursiv::kNoCancel);
@@ -551,12 +557,10 @@ end)
     auto t = f && f->args.size() == 1
                  ? cursiv::ast_cast<ast::StringLit>(f->args[0])
                  : nullptr;
-    check(s && s->name == "s" && s->modifiers == "x" && s->texts.size() == 2 &&
-              s->texts[0] == "a " && s->texts[1] == " b" && t &&
-              t->texts.size() == 1 && t->texts[0] == "|",
-          "sigil interpolation parses nested delimiters as expressions");
-    check(t && t->parent == f && f->parent == hole && hole->parent == s,
-          "sigil interpolation parents");
+    CHECK(s && s->name == "s" && s->modifiers == "x" && s->texts.size() == 2 &&
+          s->texts[0] == "a " && s->texts[1] == " b" && t &&
+          t->texts.size() == 1 && t->texts[0] == "|");
+    CHECK(t && t->parent == f && f->parent == hole && hole->parent == s);
   }
   {
     auto r = parser.parse(":\"x#{1 + 2}\"", cursiv::kNoCancel);
@@ -567,18 +571,16 @@ end)
     auto a = h && h->body.size() == 1
                  ? cursiv::ast_cast<ast::BinaryExpr>(h->body[0])
                  : nullptr;
-    check(s && s->texts.size() == 2 && s->texts[0] == "x" &&
-              s->texts[1].empty() && a && a->op == ast::Operator::add &&
-              number(a->left, "1") && number(a->right, "2"),
-          "quoted atom interpolation values");
+    CHECK(s && s->texts.size() == 2 && s->texts[0] == "x" &&
+          s->texts[1].empty() && a && a->op == ast::Operator::add &&
+          number(a->left, "1") && number(a->right, "2"));
   }
   {
     auto r = parser.parse("not x in y", cursiv::kNoCancel);
     auto u = cursiv::ast_cast<ast::UnaryExpr>(first(r));
     auto b = u ? cursiv::ast_cast<ast::BinaryExpr>(u->operand) : nullptr;
-    check(u && u->op == "not" && b && b->op == ast::Operator::in_ &&
-              name(b->left, "x") && name(b->right, "y"),
-          "native prefix-negation membership grouping");
+    CHECK(u && u->op == "not" && b && b->op == ast::Operator::in_ &&
+          name(b->left, "x") && name(b->right, "y"));
   }
   {
     auto r = parser.parse("fn(x, acc) -> x + acc end", cursiv::kNoCancel);
@@ -587,32 +589,28 @@ end)
     auto a = c && c->body && c->body->body.size() == 1
                  ? cursiv::ast_cast<ast::BinaryExpr>(c->body->body[0])
                  : nullptr;
-    check(c && c->params.size() == 2 && name(c->params[0], "x") &&
-              name(c->params[1], "acc") && a && a->op == ast::Operator::add &&
-              name(a->left, "x") && name(a->right, "acc"),
-          "parenthesized function parameters and body");
-    check(c && c->parent == f && c->params.size() == 2 &&
-              c->params[0]->parent == c && c->params[1]->parent == c &&
-              c->body && c->body->parent == c && a && a->parent == c->body,
-          "function parameter and body parents");
+    CHECK(c && c->params.size() == 2 && name(c->params[0], "x") &&
+          name(c->params[1], "acc") && a && a->op == ast::Operator::add &&
+          name(a->left, "x") && name(a->right, "acc"));
+    CHECK(c && c->parent == f && c->params.size() == 2 &&
+          c->params[0]->parent == c && c->params[1]->parent == c && c->body &&
+          c->body->parent == c && a && a->parent == c->body);
   }
   {
     auto r = parser.parse("fn () -> 1 end", cursiv::kNoCancel);
     auto f = cursiv::ast_cast<ast::AnonFn>(first(r));
     auto c = f && f->clauses.size() == 1 ? f->clauses[0] : nullptr;
-    check(c && c->params.empty() && c->body && c->body->body.size() == 1 &&
-              number(c->body->body[0], "1"),
-          "parenthesized empty function parameters");
+    CHECK(c && c->params.empty() && c->body && c->body->body.size() == 1 &&
+          number(c->body->body[0], "1"));
   }
   {
     auto r = parser.parse("fn(x) when x > 0 -> x end", cursiv::kNoCancel);
     auto f = cursiv::ast_cast<ast::AnonFn>(first(r));
     auto c = f && f->clauses.size() == 1 ? f->clauses[0] : nullptr;
     auto g = c ? cursiv::ast_cast<ast::BinaryExpr>(c->guard) : nullptr;
-    check(c && c->params.size() == 1 && name(c->params[0], "x") && g &&
-              g->op == ast::Operator::greater && name(g->left, "x") &&
-              number(g->right, "0") && g->parent == c,
-          "parenthesized function guard values and parent");
+    CHECK(c && c->params.size() == 1 && name(c->params[0], "x") && g &&
+          g->op == ast::Operator::greater && name(g->left, "x") &&
+          number(g->right, "0") && g->parent == c);
   }
   for (std::string_view source :
        {"\"#{# comment\n 1}\"", "~s|#{# comment\n 1}|",
@@ -629,15 +627,13 @@ end)
     if (auto x = cursiv::ast_cast<ast::QuotedAtomLit>(owner);
         x && x->holes.size() == 1)
       h = cursiv::ast_cast<ast::Block>(x->holes[0]);
-    check(h && h->body.size() == 1 && number(h->body[0], "1"),
-          "leading interpolation comment retains expression value");
-    check(h && h->parent == owner && h->body.size() == 1 &&
-              h->body[0]->parent == h,
-          "leading interpolation comment retains parents");
+    CHECK(h && h->body.size() == 1 && number(h->body[0], "1"));
+    CHECK(h && h->parent == owner && h->body.size() == 1 &&
+          h->body[0]->parent == h);
   }
   for (std::string_view source : {"  \" two \"", "  ' two '", "  ~s| two |",
                                   "  ~S| two |", "  :\" two \""}) {
-    auto r = parser.parse(source, cursiv::kNoCancel);
+    auto r = cursiv::test::expectCleanParse(parser, source, source);
     const auto* owner = first(r);
     bool text = false;
     const auto inspect = [&](const auto* x) {
@@ -648,15 +644,13 @@ end)
     if (auto x = cursiv::ast_cast<ast::CharlistLit>(owner)) text = inspect(x);
     if (auto x = cursiv::ast_cast<ast::SigilLit>(owner)) text = inspect(x);
     if (auto x = cursiv::ast_cast<ast::QuotedAtomLit>(owner)) text = inspect(x);
-    check(r.accepted && !r.cst().recovered() && text,
-          "literal keeps body spaces after ambient leading trivia");
-    check(owner && owner->parent == r.value,
-          "literal parent after ambient leading trivia");
+    CHECK(text);
+    CHECK(owner && owner->parent == r.value);
   }
   for (std::string_view source :
        {"  \"\"\"\n two\n \"\"\"", "  '''\n two\n '''",
         "  ~S\"\"\"\n two\n \"\"\""}) {
-    auto r = parser.parse(source, cursiv::kNoCancel);
+    auto r = cursiv::test::expectCleanParse(parser, source, source);
     const auto* owner = first(r);
     bool text = false;
     const auto inspect = [&](const auto* x) {
@@ -668,34 +662,27 @@ end)
     if (auto x = cursiv::ast_cast<ast::MultiCharlistLit>(owner))
       text = inspect(x);
     if (auto x = cursiv::ast_cast<ast::SigilLit>(owner)) text = inspect(x);
-    check(r.accepted && !r.cst().recovered() && text,
-          "heredoc retains raw source pieces");
-    check(owner && owner->parent == r.value,
-          "heredoc parent after leading trivia");
+    CHECK(text);
+    CHECK(owner && owner->parent == r.value);
   }
   {
     auto r = parser.parse("%unquote(name){field: 1}", cursiv::kNoCancel);
     auto m = cursiv::ast_cast<ast::MapExpr>(first(r));
     auto c = m ? cursiv::ast_cast<ast::CallExpr>(m->structType) : nullptr;
-    check(c && name(c->callee, "unquote") && c->args.size() == 1 &&
-              name(c->args[0], "name") && m->keywords.size() == 1 &&
-              m->keywords[0]->key == "field" &&
-              number(m->keywords[0]->value, "1"),
-          "struct type is a call expression");
-    check(c && c->parent == m && c->args.size() == 1 &&
-              c->args[0]->parent == c && m->keywords.size() == 1 &&
-              m->keywords[0]->parent == m,
-          "struct type and field parents");
+    CHECK(c && name(c->callee, "unquote") && c->args.size() == 1 &&
+          name(c->args[0], "name") && m->keywords.size() == 1 &&
+          m->keywords[0]->key == "field" && number(m->keywords[0]->value, "1"));
+    CHECK(c && c->parent == m && c->args.size() == 1 &&
+          c->args[0]->parent == c && m->keywords.size() == 1 &&
+          m->keywords[0]->parent == m);
   }
   {
     auto r = parser.parse("%Foo{old | field: 1}", cursiv::kNoCancel);
     auto m = cursiv::ast_cast<ast::MapExpr>(first(r));
     auto a = m ? cursiv::ast_cast<ast::AliasLit>(m->structType) : nullptr;
-    check(a && a->name == "Foo" && name(m->base, "old") &&
-              m->keywords.size() == 1 && number(m->keywords[0]->value, "1"),
-          "struct update retains its type, base and field");
-    check(a && a->parent == m && m->base && m->base->parent == m,
-          "struct update parents");
+    CHECK(a && a->name == "Foo" && name(m->base, "old") &&
+          m->keywords.size() == 1 && number(m->keywords[0]->value, "1"));
+    CHECK(a && a->parent == m && m->base && m->base->parent == m);
   }
   {
     auto r = parser.parse("%Foo.Bar{field: 1}", cursiv::kNoCancel);
@@ -703,10 +690,8 @@ end)
     auto d = m ? cursiv::ast_cast<ast::DotExpr>(m->structType) : nullptr;
     auto a = d ? cursiv::ast_cast<ast::AliasLit>(d->target) : nullptr;
     auto b = d ? cursiv::ast_cast<ast::AliasLit>(d->member) : nullptr;
-    check(a && a->name == "Foo" && b && b->name == "Bar",
-          "qualified struct type values");
-    check(d && d->parent == m && a && a->parent == d && b && b->parent == d,
-          "qualified struct type parents");
+    CHECK(a && a->name == "Foo" && b && b->name == "Bar");
+    CHECK(d && d->parent == m && a && a->parent == d && b && b->parent == d);
   }
   {
     auto r = parser.parse("[\"x#{1}\": 2]", cursiv::kNoCancel);
@@ -716,20 +701,17 @@ end)
     auto h = q && q->holes.size() == 1
                  ? cursiv::ast_cast<ast::Block>(q->holes[0])
                  : nullptr;
-    check(q && q->texts.size() == 2 && q->texts[0] == "x" &&
-              q->texts[1].empty() && h && h->body.size() == 1 &&
-              number(h->body[0], "1") && number(k->value, "2"),
-          "interpolated keyword key values");
-    check(k && k->parent == l && q && q->parent == k && h && h->parent == q &&
-              h->body.size() == 1 && h->body[0]->parent == h,
-          "interpolated keyword key parents");
+    CHECK(q && q->texts.size() == 2 && q->texts[0] == "x" &&
+          q->texts[1].empty() && h && h->body.size() == 1 &&
+          number(h->body[0], "1") && number(k->value, "2"));
+    CHECK(k && k->parent == l && q && q->parent == k && h && h->parent == q &&
+          h->body.size() == 1 && h->body[0]->parent == h);
   }
   // Elixir 1.18.4 tokenizer special atoms and parser @ precedence.
   for (std::string_view source : {"loop(%{})", "loop({})", "loop(<<>>)",
                                   "Task.start_link(fn -> loop(%{}) end)"}) {
-    const auto r = parser.parse(source, cursiv::kNoCancel);
-    check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
-          "empty containers remain expressions in call arguments");
+    const auto r = cursiv::test::expectCleanParse(parser, source, source);
+
     bool empty = false;
     for (const auto* node : r.nodes()) {
       if (const auto* map = cursiv::ast_cast<ast::MapExpr>(node))
@@ -740,67 +722,56 @@ end)
       if (const auto* bits = cursiv::ast_cast<ast::BitstringExpr>(node))
         empty |= bits->items.empty();
     }
-    check(empty, "the empty container is preserved in the argument AST");
+    CHECK(empty);
   }
   for (std::string_view spelling : {"<<>>", "%{}", "%", "{}", "..//", "~~~"}) {
     const std::string source = "f(" + std::string(spelling) + ": 1)";
-    const auto r = parser.parse(source, cursiv::kNoCancel);
+    const auto r = cursiv::test::expectCleanParse(parser, source, source);
     const auto* call = cursiv::ast_cast<ast::CallExpr>(first(r));
-    check(r.accepted && !r.cst().recovered() && r.diagnostics.empty() && call &&
-              call->options.size() == 1 && call->options[0]->key == spelling &&
-              number(call->options[0]->value, "1"),
-          "operator keyword retains its spelling and value without shadowing "
-          "containers");
+    CHECK(call && call->options.size() == 1 &&
+          call->options[0]->key == spelling &&
+          number(call->options[0]->value, "1"));
   }
   for (std::string_view spelling : {"<<>>", "%{}", "%", "{}", "..//", "~~~"}) {
     const std::string source = ":" + std::string(spelling);
-    const auto r = parser.parse(source, cursiv::kNoCancel);
+    const auto r = cursiv::test::expectCleanParse(parser, source, source);
     const auto* atom = cursiv::ast_cast<ast::AtomLit>(first(r));
-    check(r.accepted && !r.cst().recovered() && r.diagnostics.empty() && atom &&
-              atom->text == spelling,
-          "native special operator atom retains its spelling");
+    CHECK(atom && atom->text == spelling);
   }
   {
-    const auto r = parser.parse("@settings.value", cursiv::kNoCancel);
+    const auto r = cursiv::test::expectCleanParse(parser, "@settings.value");
     const auto* dot = cursiv::ast_cast<ast::DotExpr>(first(r));
     const auto* attribute =
         dot ? cursiv::ast_cast<ast::AtExpr>(dot->target) : nullptr;
-    check(r.accepted && !r.cst().recovered() && r.diagnostics.empty() &&
-              attribute && name(attribute->operand, "settings") &&
-              name(dot->member, "value"),
-          "module attribute binds before a following dot");
+    CHECK(attribute && name(attribute->operand, "settings") &&
+          name(dot->member, "value"));
   }
   {
-    const auto r = parser.parse("@settings[:value]", cursiv::kNoCancel);
+    const auto r = cursiv::test::expectCleanParse(parser, "@settings[:value]");
     const auto* index = cursiv::ast_cast<ast::IndexExpr>(first(r));
     const auto* attribute =
         index ? cursiv::ast_cast<ast::AtExpr>(index->target) : nullptr;
-    check(r.accepted && !r.cst().recovered() && r.diagnostics.empty() &&
-              attribute && name(attribute->operand, "settings"),
-          "access applies to the module attribute value");
+    CHECK(attribute && name(attribute->operand, "settings"));
   }
   {
-    const auto r = parser.parse("@name()", cursiv::kNoCancel);
+    const auto r = cursiv::test::expectCleanParse(parser, "@name()");
     const auto* attribute = cursiv::ast_cast<ast::AtExpr>(first(r));
     const auto* call = attribute
                            ? cursiv::ast_cast<ast::CallExpr>(attribute->operand)
                            : nullptr;
-    check(r.accepted && !r.cst().recovered() && r.diagnostics.empty() && call &&
-              name(call->callee, "name") && call->args.empty(),
-          "the attribute keeps its own parenthesized call");
+    CHECK(call && name(call->callee, "name") && call->args.empty());
   }
   {
-    const auto r = parser.parse("@service URI.parse(x)", cursiv::kNoCancel);
+    const auto r =
+        cursiv::test::expectCleanParse(parser, "@service URI.parse(x)");
     auto attribute = cursiv::ast_cast<ast::AtExpr>(first(r));
     auto call = attribute ? cursiv::ast_cast<ast::CallExpr>(attribute->operand)
                           : nullptr;
     auto arg = call && call->args.size() == 1
                    ? cursiv::ast_cast<ast::CallExpr>(call->args[0])
                    : nullptr;
-    check(r.accepted && r.diagnostics.empty() && call &&
-              name(call->callee, "service") && arg && arg->args.size() == 1 &&
-              name(arg->args[0], "x"),
-          "the attribute argument keeps its call");
+    CHECK(call && name(call->callee, "service") && arg &&
+          arg->args.size() == 1 && name(arg->args[0], "x"));
   }
   auto validate = [&](std::string source, std::string_view code,
                       unsigned expected) {
@@ -808,29 +779,28 @@ end)
         "file:///audit.ex", "elixir", 0, std::move(source)));
     d.language = &language.language;
     d.parseResult = parser.parse(d.textDocument().getText(), cursiv::kNoCancel);
-    check(d.parseResult.accepted && !d.parseRecovered(),
-          "invalid semantic form parses without repair");
+    CHECK(d.parseResult.accepted && !d.parseRecovered());
     if (d.parseResult.value) d.parseResult.value->parent = &d;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(d, diagnostics,
-                                                          cursiv::kNoCancel);
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            d, cursiv::kNoCancel);
     unsigned count = 0;
     for (const auto& x : diagnostics)
       if (x.code && x.code->isString() && x.code->string() == code) ++count;
-    check(count == expected, "runtime diagnostic code and count");
+    CHECK(count == expected);
   };
   validate("1//2", "elixir.range-step", 1);
   validate("1..9//2", "elixir.range-step", 0);
   validate("f(foo: 1, 2)", "elixir.keyword-order", 1);
   validate("[foo: 1, 2]", "elixir.keyword-order", 1);
   validate("%{foo: 1, 2 => 3}", "elixir.keyword-order", 1);
+  validate("{1, foo: 1, 2}", "elixir.keyword-order", 1);
+  validate("{foo: 1}", "elixir.keyword-tuple", 1);
+  validate("{1, foo: 1}", "elixir.keyword-tuple", 0);
   validate("\"\"\"inline\n\"\"\"", "elixir.heredoc-header", 1);
   validate("'''inline\n'''", "elixir.heredoc-header", 1);
   validate("~S\"\"\"inline\n\"\"\"", "elixir.heredoc-header", 1);
   validate("\"\"\"\rbody\n\"\"\"", "elixir.heredoc-header", 1);
   validate("\"\"\"\nvalid\n\"\"\"", "elixir.heredoc-header", 0);
-  std::printf("elixir audit: %zu native forms, %u checks\n", std::size(valid),
-              checks);
-  return ok;
 }
 }  // namespace elixir_audit

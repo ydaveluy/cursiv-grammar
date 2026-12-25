@@ -1,10 +1,11 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 #include <variant>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -14,21 +15,10 @@
 #include "unicode_input_cases.hpp"
 namespace javacc_native_followup {
 template <class Language>
-bool run(const Language& language) {
+void run(const Language& language) {
   namespace a = javacc::ast;
-  if (!unicode_input(language)) {
-    std::fprintf(
-        stderr,
-        "javacc native: Unicode input, original CST or diagnostics mismatch\n");
-    return false;
-  }
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "javacc native: %s\n", message);
-      ok = false;
-    }
-  };
+  unicode_input(language);
+
   constexpr std::string_view source =
       R"jj(options { TOKEN_EXTENDS = "base\n\12"; LOOKAHEAD = 1; }
 PARSER_BEGIN(P)
@@ -44,16 +34,10 @@ private void S() : {} { <EOF> }
 TOKEN : { <X: ["\n"-"\r", "é", "\377"]> }
 )jj";
   const auto result =
-      language.language.parser->parse(source, cursiv::kNoCancel);
+      cursiv::test::expectCleanParse(*language.language.parser, source);
   const auto* root = result.template valueAs<a::JavaccInput>();
-  check(result.accepted && !result.cst().recovered() &&
-            result.diagnostics.empty() && root,
-        "native modifiers, literals, generic selectors and dimensions parse "
-        "clean");
-  if (result.cst().recovered() || !result.diagnostics.empty())
-    for (const auto& d : result.diagnostics)
-      std::fprintf(stderr, "javacc kind=%u element=%u bytes=%u..%u\n",
-                   unsigned(d.kind), unsigned(d.element), d.begin, d.end);
+  CHECK(root);
+
   bool option = false, java = false, bnf = false, number = false,
        generic = false;
   bool dims = false, innerElse = false, outerElse = false, range = false,
@@ -83,14 +67,12 @@ TOKEN : { <X: ["\n"-"\r", "é", "\377"]> }
       octal |= !p->range && p->from == "ÿ";
     }
   }
-  check(option && java && bnf && number && generic && dims && innerElse &&
-            outerElse && range && accent && octal,
-        "native values, modifier/type-argument captures and nearest-if "
-        "ownership retained");
+  CHECK(option && java && bnf && number && generic && dims && innerElse &&
+        outerElse && range && accent && octal);
   if (root && !result.cst().recovered()) {
     std::unordered_set<const cursiv::AstNode*> seen;
     bool owned = true;
-    auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         owned = false;
         return;
@@ -103,30 +85,26 @@ TOKEN : { <X: ["\n"-"\r", "é", "\377"]> }
           });
     };
     walk(walk, *root);
-    check(owned && seen.size() == result.nodes().size(),
-          "complete AST ownership");
+    CHECK(owned && seen.size() == result.nodes().size());
   }
-  const auto jjt = language.language.parser->parse(
-      R"jjt(PARSER_BEGIN(P) class P {} PARSER_END(P) void S() #Node(")".equals("(")) : {} { <EOF> })jjt",
-      cursiv::kNoCancel);
+  const auto jjt = cursiv::test::expectCleanParse(
+      *language.language.parser,
+      R"jjt(PARSER_BEGIN(P) class P {} PARSER_END(P) void S() #Node(")".equals("(")) : {} { <EOF> })jjt");
   bool argument = false;
   for (const auto* node : jjt.nodes())
     if (const auto* p = cursiv::ast_cast<a::NodeDescriptor>(node))
       argument |= p->args == R"jjt(")".equals("("))jjt";
-  check(jjt.accepted && !jjt.cst().recovered() && jjt.diagnostics.empty() &&
-            argument,
-        "JJTree condition strings do not change parenthesis balancing");
+  CHECK(argument);
   std::string many = "PARSER_BEGIN(P) class P { int ";
   for (int i = 0; i < 300; ++i) many += "[]";
   many += " dimension; } PARSER_END(P) void S():{} { <EOF> }";
-  const auto large = language.language.parser->parse(many, cursiv::kNoCancel);
+  const auto large =
+      cursiv::test::expectCleanParse(*language.language.parser, many);
   bool exact = false;
   for (const auto* node : large.nodes())
     if (const auto* p = cursiv::ast_cast<a::ArrayType>(node))
       exact |= p->dims == 300;
-  check(large.accepted && !large.cst().recovered() &&
-            large.diagnostics.empty() && exact,
-        "dimension count does not wrap modulo256");
+  CHECK(exact);
   struct Invalid {
     const char* source;
     const char* code;
@@ -155,11 +133,10 @@ TOKEN : { <X: ["\n"-"\r", "é", "\377"]> }
                "javacc.try-handler"}}) {
     const auto validation =
         cursiv::test::validationHelper(language.language, c.source);
-    check(validation.document->parseResult.accepted &&
-              !validation.document->parseResult.cst().recovered() &&
-              validation.diagnostics.size() == 1 &&
-              validation.diagnostics[0].code == c.code,
-          c.code);
+    CHECK(validation.document->parseResult.accepted &&
+          !validation.document->parseResult.cst().recovered() &&
+          validation.diagnostics.size() == 1 &&
+          validation.diagnostics[0].code == c.code);
   }
   for (
       const auto bad :
@@ -172,9 +149,7 @@ TOKEN : { <X: ["\n"-"\r", "é", "\377"]> }
        "P{}PARSER_END(P)void S():{}{<EOF>}"}) {
     const auto r = cursiv::parseDocumentText(language.language, kUri, bad,
                                              cursiv::kNoCancel);
-    check(!r.accepted || r.cst().recovered() || !r.diagnostics.empty(),
-          "invalid introducer/name/escape/overflow cannot parse clean");
+    CHECK(!r.accepted || r.cst().recovered() || !r.diagnostics.empty());
   }
-  return ok;
 }
 }  // namespace javacc_native_followup

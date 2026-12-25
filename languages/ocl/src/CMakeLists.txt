@@ -4,8 +4,7 @@
 cursiv_generate_language(ID ocl
     GRAMMAR    ocl/OclGrammar.hpp
     NAMESPACE  ocl::Ocl
-    EXTENSIONS .ocl
-    OUT        ocl/generated)
+    EXTENSIONS .ocl)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

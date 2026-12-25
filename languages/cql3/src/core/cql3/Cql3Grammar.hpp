@@ -154,20 +154,17 @@ struct Cql3 : cursiv::GrammarSpec {
   struct NativeCastType;
   struct UdtLit;
 
-  static constexpr auto SelectionKeyword = ikw<"CAST"> | ikw<"TTL"> |
-                                           ikw<"WRITETIME"> |
-                                           ikw<"MAXWRITETIME"> | ikw<"COUNT">;
-  struct ColumnIdentifier
-      : rule<as<unquote_cql>(ref<UNQUOTED_ID> | ref<QUOTED_ID> |
-                             SelectionKeyword)> {};
+  static constexpr auto SelectionKeyword =
+      ikw<"CAST"> | ikw<"TTL"> | ikw<"WRITETIME"> | ikw<"MAXWRITETIME"> |
+      ikw<"COUNT"> | ikw<"UUID">;
+  struct ColumnIdentifier : rule<ref<ID> | as<unquote_cql>(SelectionKeyword)> {
+  };
   struct ColumnRef
       : rule<assign<&ast::ColumnRef::name>(ref<ColumnIdentifier>)> {};
   struct FunctionIdentifier
-      : rule<as<unquote_cql>(!(
-            ikw<"CAST"> | ikw<"TTL"> | ikw<"WRITETIME"> |
-            ikw<"MAXWRITETIME">)+(ref<UNQUOTED_ID> | ref<QUOTED_ID> |
-                                  ikw<"TOKEN"> | ikw<"COUNT"> | ikw<"UUID">))> {
-  };
+      : rule<(!(ikw<"CAST"> | ikw<"TTL"> | ikw<"WRITETIME"> |
+                ikw<"MAXWRITETIME">)+ref<ID>) |
+             as<unquote_cql>(ikw<"TOKEN"> | ikw<"COUNT"> | ikw<"UUID">)> {};
   static constexpr auto Arg = ref<Expression>;
   template <auto Argument>
   static constexpr auto function_call =
@@ -177,9 +174,10 @@ struct Cql3 : cursiv::GrammarSpec {
        assign<&ast::FuncCall::name>(ref<FunctionIdentifier>) + lit<"("> +
        many(append<&ast::FuncCall::args>(Argument), lit<",">) + lit<")">);
   struct FuncCall : rule<function_call<ref<Expression>>> {};
+  // `token` alone: any other name that starts a condition is a column.
+  struct TokenName : rule<as<unquote_cql>(ikw<"TOKEN">)> {};
   struct TokenCall
-      : rule<&ikw<"TOKEN"> +
-             assign<&ast::FuncCall::name>(ref<FunctionIdentifier>) + lit<"("> +
+      : rule<assign<&ast::FuncCall::name>(ref<TokenName>) + lit<"("> +
              some(append<&ast::FuncCall::args>(ref<ColumnRef>), lit<",">) +
              lit<")">> {};
 
@@ -587,13 +585,14 @@ struct Cql3 : cursiv::GrammarSpec {
 
   struct CounterOp
       : rule<create<ast::CounterOp> +
-             ((assign<&ast::CounterOp::nameOperand>(ref<ID>) +
+             ((assign<&ast::CounterOp::nameOperand>(ref<ColumnIdentifier>) +
                assign<&ast::CounterOp::op>(ArithOpAlt) +
                assign<&ast::CounterOp::deltaOperand>(ref<Expression>)) |
               (flag<&ast::CounterOp::deltaFirst>(
                    assign<&ast::CounterOp::deltaOperand>(ref<Expression>)) +
                assign<&ast::CounterOp::op>(as<ast::ArithOp::plus>(lit<"+">)) +
-               assign<&ast::CounterOp::nameOperand>(ref<ID>)))> {};
+               assign<&ast::CounterOp::nameOperand>(ref<ColumnIdentifier>)))> {
+  };
 
   struct Assignment
       : rule<assign<&ast::Assignment::column>(ref<ID>) +

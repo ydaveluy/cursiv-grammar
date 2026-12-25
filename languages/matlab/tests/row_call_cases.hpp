@@ -1,11 +1,11 @@
 #pragma once
 
-#include <cstdio>
-#include <iterator>
 #include <string>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
@@ -18,14 +18,15 @@ namespace a = matlab::ast;
 inline std::string expression(const a::Expr* node) {
   // The ordinary documentation pair has division at the root. All nested
   // expressions use the existing sign suite's typed projection unchanged.
-  if (const auto* binary = cursiv::ast_cast<a::BinaryExpr>(node))
+  if (const auto* binary = cursiv::ast_cast<a::BinaryExpr>(node)) {
     if (binary->op == a::Operator::divide)
       return "(/ " + matlab_row_sign_cases::expression(binary->left) + " " +
              matlab_row_sign_cases::expression(binary->right) + ")";
+  }
   return matlab_row_sign_cases::expression(node);
 }
 
-inline bool run(const cursiv::Parser& parser,
+inline void run(const cursiv::Parser& parser,
                 const cursiv::AstReflection& reflection) {
   // The documented spaced sin example is syntactically valid; its native
   // missing-input error happens at evaluation, which this parser does not run.
@@ -67,44 +68,24 @@ inline bool run(const cursiv::Parser& parser,
       {"signed-adjacent-call-power", "x = [1 -sin(pi)^2];\n", "x",
        "array([1,(- (^ named(sin;pi) 2))])"},
   };
-  bool ok = true;
+
   for (const auto& test : cases) {
-    const auto result = parser.parse(test.source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(parser, test.source, test.source);
     const auto* file = result.valueAs<a::File>();
-    const bool clean = result.accepted && !result.cst().recovered() &&
-                       result.diagnostics.empty() && file;
-    const auto check = [&](bool value, const char* message) {
-      if (!value) {
-        std::fprintf(stderr, "matlab row call %s: %s; source=%s", test.name,
-                     message, test.source);
-        ok = false;
-      }
-    };
-    check(clean, "primary-derived positive syntax expectation");
-    if (!clean) {
-      for (const auto& diagnostic : result.diagnostics)
-        std::fprintf(stderr, "  kind=%u bytes=%u..%u message=%s\n",
-                     unsigned(diagnostic.kind), diagnostic.begin,
-                     diagnostic.end, diagnostic.message.c_str());
-      continue;
-    }
-    check(result.cst().text() == test.source, "whole source retained");
+    REQUIRE(file);
+    CHECK(result.cst().text() == test.source);
     const auto* assignment =
         !file->statements.empty()
             ? cursiv::ast_cast<a::AssignStmt>(file->statements[0])
             : nullptr;
     const auto* target =
         assignment ? cursiv::ast_cast<a::Ident>(assignment->target) : nullptr;
-    check(target && target->name == test.target && assignment->value,
-          "typed assignment target and value");
+    CHECK(target && target->name == test.target && assignment->value);
     if (assignment && assignment->value) {
       const auto actual = expression(assignment->value);
-      if (actual != test.projection)
-        std::fprintf(stderr, "  expected=%s actual=%s\n", test.projection,
-                     actual.c_str());
-      check(actual == test.projection,
-            "ordered source entries, named calls, group/args resets and "
-            "unary/power paths");
+
+      CHECK(actual == test.projection);
     }
     std::unordered_set<const cursiv::AstNode*> seen;
     std::vector<const cursiv::AstNode*> pending = {result.value};
@@ -112,25 +93,18 @@ inline bool run(const cursiv::Parser& parser,
       const auto* node = pending.back();
       pending.pop_back();
       if (!seen.insert(node).second) {
-        check(false, "unique typed ownership");
+        CHECK(!"unique typed ownership");
         continue;
       }
-      check(node->cstNodeId < result.cst().size(),
-            "every AST node has a CST span");
+      CHECK(node->cstNodeId < result.cst().size());
       reflection.visitProperties(*node, [&](auto, auto, const auto& child) {
-        check(child.parent == node && node->cstNodeId < result.cst().size() &&
-                  child.cstNodeId < result.cst().size() &&
-                  result.cst().contains(node->cstNodeId, child.cstNodeId),
-              "complete parent/CST containment");
+        CHECK(child.parent == node && node->cstNodeId < result.cst().size() &&
+              child.cstNodeId < result.cst().size() &&
+              result.cst().contains(node->cstNodeId, child.cstNodeId));
         pending.push_back(&child);
       });
     }
-    check(seen.size() == result.nodes().size() && !result.value->parent,
-          "all arena allocations reached once; detached root");
+    CHECK(seen.size() == result.nodes().size() && !result.value->parent);
   }
-  std::printf(
-      "matlab row calls: %zu primary-derived controls (no vendor execution)\n",
-      std::size(cases));
-  return ok;
 }
 }  // namespace matlab_row_call_cases

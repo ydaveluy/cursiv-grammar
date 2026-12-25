@@ -76,7 +76,7 @@ struct NullLit : cursiv::Extends<Expr> {};
 
 struct TemplateBody;
 struct TypeParam;
-struct Dcl;
+struct Declaration;
 
 // A parameter/result type shape shared by params, funDcl and functionArgTypes:
 // `T`, `=> T` (by-name), `T*` (repeated).
@@ -95,7 +95,7 @@ struct FunctionType : cursiv::Extends<Type> {
 // `T forSome { type X; val y: Int }`.
 struct ExistentialType : cursiv::Extends<Type> {
   Type* base;
-  vector<Dcl*> decls;
+  vector<Declaration*> decls;
 };
 
 // `T with U`, `A Op B` (infix type-level operator): one shared shape for both
@@ -425,21 +425,19 @@ struct TuplePattern : cursiv::Extends<Pattern> {
 
 // -- Declarations and definitions --------------------------------------
 
-// The `(annotation NL?)* modifier*` prefix belongs to the statement, not
-// to the declaration alternative it precedes, but a `Dcl` node has nowhere
-// else to keep it.
-struct Dcl : cursiv::Extends<Item> {
+// A statement that opens with annotations and modifiers.
+struct Declaration : cursiv::Extends<Item> {
   vector<Annotation*> annotations;
   vector<string_view> modifiers;
 };
 
-struct ValDcl : cursiv::Extends<Dcl> {
+struct ValDcl : cursiv::Extends<Declaration> {
   boolean isVar;
   vector<string_view> names;
   Type* type;
 };
 
-struct DefDcl : cursiv::Extends<Dcl> {
+struct DefDcl : cursiv::Extends<Declaration> {
   string_view name;
   vector<TypeParam*> typeParams;
   vector<ParamClause*> paramClauses;
@@ -447,7 +445,7 @@ struct DefDcl : cursiv::Extends<Dcl> {
   Type* returnType;
 };
 
-struct TypeDcl : cursiv::Extends<Dcl> {
+struct TypeDcl : cursiv::Extends<Declaration> {
   string_view name;
   vector<TypeParam*> typeParams;
   Type* lowerBound;
@@ -458,9 +456,7 @@ struct TypeDcl : cursiv::Extends<Dcl> {
 // apart since they build identically. `uninitialized` is `var x: T = _` --
 // the one var form with no expression, its names folded into `patterns` as
 // bind patterns so it needs no separate class.
-struct PatDef : cursiv::Extends<Item> {
-  vector<Annotation*> annotations;
-  vector<string_view> modifiers;
+struct PatDef : cursiv::Extends<Declaration> {
   boolean isVar;
   boolean uninitialized;
   vector<Pattern*> patterns;
@@ -468,9 +464,7 @@ struct PatDef : cursiv::Extends<Item> {
   Expr* value;
 };
 
-struct DefDef : cursiv::Extends<Item> {
-  vector<Annotation*> annotations;
-  vector<string_view> modifiers;
+struct DefDef : cursiv::Extends<Declaration> {
   string_view name;
   vector<TypeParam*> typeParams;
   vector<ParamClause*> paramClauses;
@@ -482,9 +476,7 @@ struct DefDef : cursiv::Extends<Item> {
 };
 
 // `def this(...) = ...` / `{ ... }` -- a secondary constructor.
-struct SecondaryCtorDef : cursiv::Extends<Item> {
-  vector<Annotation*> annotations;
-  vector<string_view> modifiers;
+struct SecondaryCtorDef : cursiv::Extends<Declaration> {
   vector<Param*> firstParams;
   vector<ParamClause*> moreParamClauses;
   vector<Param*> implicitParams;
@@ -492,9 +484,7 @@ struct SecondaryCtorDef : cursiv::Extends<Item> {
   Block* body;           // set only for the constrBlock form
 };
 
-struct TypeDef : cursiv::Extends<Item> {
-  vector<Annotation*> annotations;
-  vector<string_view> modifiers;
+struct TypeDef : cursiv::Extends<Declaration> {
   string_view name;
   vector<TypeParam*> typeParams;
   Type* value;
@@ -531,9 +521,7 @@ struct ClassTemplate : cursiv::Extends<cursiv::AstNode> {
 // carries a bracket (`private[this]`), the bracket's content as one more
 // entry -- kept flat rather than a separate qualifier field, since it is
 // written at most once per definition.
-struct ClassDef : cursiv::Extends<Item> {
-  vector<Annotation*> annotations;
-  vector<string_view> modifiers;
+struct ClassDef : cursiv::Extends<Declaration> {
   boolean isCase;
   string_view name;
   vector<TypeParam*> typeParams;
@@ -544,17 +532,13 @@ struct ClassDef : cursiv::Extends<Item> {
   ClassTemplate* templateOpt;
 };
 
-struct TraitDef : cursiv::Extends<Item> {
-  vector<Annotation*> annotations;
-  vector<string_view> modifiers;
+struct TraitDef : cursiv::Extends<Declaration> {
   string_view name;
   vector<TypeParam*> typeParams;
   ClassTemplate* templateOpt;
 };
 
-struct ObjectDef : cursiv::Extends<Item> {
-  vector<Annotation*> annotations;
-  vector<string_view> modifiers;
+struct ObjectDef : cursiv::Extends<Declaration> {
   boolean isCase;
   boolean isPackageObject;
   string_view name;

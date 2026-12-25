@@ -1,0 +1,242 @@
+/*
+ * lantern.lpc
+ *
+ * A storm lantern for a small mudlib.  It burns oil while lit, warns its
+ * bearer when the flame runs low, and can be refilled from a flask.
+ */
+#include <mudlib.h>
+
+#define MAX_OIL   200
+#define LOW_OIL   30
+
+inherit "/std/object";
+
+private int oil;
+private int lit;
+private string owner_name;
+private mapping messages;
+private string *history;
+static int burn_count = 0;
+
+private nomask void note(string event);
+void burn();
+int extinguish();
+
+void create()
+{
+    ::create();
+    oil = MAX_OIL / 2;
+    lit = 0;
+    history = ({ });
+    messages = ([
+        "light"  : "The wick catches and a warm glow spreads.",
+        "out"    : "You turn down the wick. The flame dies.",
+        "low"    : "The lantern flickers; it is nearly dry.",
+        "empty"  : "With a last sputter the lantern goes out.",
+        "refill" : "You carefully pour oil into the reservoir.",
+    ]);
+    set_name("lantern");
+    set_short("a storm lantern");
+    set_long(@END
+A heavy brass lantern with a thick glass chimney. A small wheel on the side
+raises and lowers the wick, and a cap on the reservoir unscrews for filling.
+END
+    );
+    set_weight(3);
+    set_value(45);
+}
+
+void init()
+{
+    add_action("do_light", "light");
+    add_action("do_extinguish", "extinguish");
+    add_action("do_fill", "fill");
+    add_action("do_shake", "shake");
+}
+
+string query_state()
+{
+    if (!lit)
+        return "dark";
+    return oil > LOW_OIL ? "bright" : "guttering";
+}
+
+int query_oil() { return oil; }
+
+int query_lit() { return lit; }
+
+string long()
+{
+    string text = ::long();
+    int percent = oil * 100 / MAX_OIL;
+
+    switch (percent) {
+    case 0:
+        text += "The reservoir is dry.\n";
+        break;
+    case 1..25:
+        text += "Only a little oil sloshes inside.\n";
+        break;
+    case 26..75:
+        text += "It is about half full.\n";
+        break;
+    default:
+        text += "It is nearly full.\n";
+    }
+    if (lit)
+        text += sprintf("It is burning with a %s flame.\n", query_state());
+    return text;
+}
+
+private nomask void note(string event)
+{
+    history += ({ sprintf("%s: %s", ctime(time()), event) });
+    if (sizeof(history) > 10)
+        history = history[<10..];
+}
+
+int do_light(string arg)
+{
+    if (arg != "lantern" && arg != "storm lantern")
+        return notify_fail("Light what?\n");
+    if (lit) {
+        write("It is already burning.\n");
+        return 1;
+    }
+    if (oil <= 0) {
+        write("There is no oil left.\n");
+        return 1;
+    }
+    lit = 1;
+    owner_name = (string) this_player()->query_name();
+    set_light(2);
+    write(messages["light"] + "\n");
+    say(owner_name + " lights a storm lantern.\n", this_player());
+    note("lit by " + owner_name);
+    call_out("burn", 10);
+    return 1;
+}
+
+int do_extinguish(string arg)
+{
+    if (!arg || strsrch(arg, "lantern") == -1)
+        return 0;
+    return extinguish();
+}
+
+int extinguish()
+{
+    if (!lit)
+        return notify_fail("It is not lit.\n");
+    remove_call_out("burn");
+    lit = 0;
+    set_light(0);
+    write(messages["out"] + "\n");
+    note("extinguished");
+    return 1;
+}
+
+void burn()
+{
+    object holder = environment(this_object());
+
+    if (!lit)
+        return;
+    burn_count++;
+    oil -= 1 + (burn_count % 7 == 0 ? 1 : 0);
+    if (oil <= 0) {
+        oil = 0;
+        lit = 0;
+        set_light(0);
+        if (holder && living(holder))
+            tell_object(holder, messages["empty"] + "\n");
+        else if (holder)
+            tell_room(holder, "A lantern sputters and goes out.\n");
+        note("ran dry");
+        return;
+    }
+    if (oil == LOW_OIL && holder)
+        tell_object(holder, messages["low"] + "\n");
+    call_out("burn", 10);
+}
+
+int do_fill(string arg)
+{
+    string what, source;
+    object flask;
+    int poured, room;
+
+    if (!arg || sscanf(arg, "%s from %s", what, source) != 2)
+        return notify_fail("Fill what from what?\n");
+    if (what != "lantern")
+        return 0;
+    flask = present(source, this_player());
+    if (!objectp(flask) || !flask->query_oil_flask())
+        return notify_fail("You have no oil there.\n");
+    if (lit) {
+        write("Better put it out first.\n");
+        return 1;
+    }
+
+    room = MAX_OIL - oil;
+    poured = (int) flask->draw_oil(room);
+    if (poured <= 0) {
+        write("The flask is empty.\n");
+        return 1;
+    }
+    oil += poured;
+    write(messages["refill"] + "\n");
+    note("refilled with " + poured);
+    return 1;
+}
+
+int do_shake(string arg)
+{
+    mixed err;
+    int i;
+
+    if (arg != "lantern")
+        return 0;
+    for (i = 0; i < 3; i++)
+        write("Slosh... ");
+    write("\n");
+    err = catch(this_player()->add_message("You hear " + oil + " drops.\n"));
+    if (err)
+        log_file("lantern", "shake failed: " + err);
+    return 1;
+}
+
+string *query_history()
+{
+    return filter_array(history, (: stringp($1) && strlen($1) > 0 :));
+}
+
+mapping query_save_data()
+{
+    mapping data = ([ "oil" : oil, "lit" : lit ]);
+
+    foreach (string key, string text in messages) {
+        data["message_" + key] = text;
+    }
+    if (owner_name)
+        data["owner"] = owner_name;
+    return data;
+}
+
+void restore_data(mapping data)
+{
+    if (!mapp(data))
+        return;
+    oil = data["oil"] || 0;
+    lit = !!data["lit"];
+    owner_name = data["owner"];
+    foreach (string key in keys(messages)) {
+        if (data["message_" + key])
+            messages[key] = data["message_" + key];
+    }
+    if (oil > MAX_OIL) oil = MAX_OIL;
+    else if (oil < 0) oil = 0;
+    while (lit && !oil) {
+        lit = 0;
+    }
+}

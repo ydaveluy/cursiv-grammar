@@ -1,11 +1,12 @@
 #pragma once
 
 #include <cmath>
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <variant>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -15,7 +16,7 @@
 #include "json/ast.hpp"
 
 namespace json_key_regressions {
-inline bool run() {
+inline void run() {
   const auto services = cursiv::createLanguage<json::JsonCoreServices,
                                                json::JsonSharedCoreServices,
                                                json::install_core_module>();
@@ -30,26 +31,25 @@ inline bool run() {
         Key{R"(\u0061)", "a", "a"}, Key{R"(\u00e9)", "é", "é"},
         Key{R"(\uD83D\uDE00)", "😀", "😀"},
         Key{R"(\u0000)", R"(\u0000)", std::string_view("\0", 1)}}) {
-    if (json::decode_string(key.escaped) != key.decoded ||
-        json::decode_string(key.equivalent) != key.decoded)
-      return false;
+    CHECK(json::decode_string(key.escaped) == key.decoded);
+    CHECK(json::decode_string(key.equivalent) == key.decoded);
     const std::string source = "{\"" + std::string(key.escaped) + "\":1,\"" +
                                std::string(key.equivalent) + "\":2}";
     const auto result =
-        services.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*services.language.parser, source);
     const auto* doc = result.valueAs<json::ast::Doc>();
     const auto* value =
         doc ? std::get_if<json::ast::Value*>(&doc->value) : nullptr;
     const auto* object =
         value ? cursiv::ast_cast<json::ast::Object>(*value) : nullptr;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !object || object->members.size() != 2 ||
-        object->members[0]->name != key.decoded ||
-        object->members[1]->name != key.decoded)
-      return false;
+
+    REQUIRE(object);
+    REQUIRE(object->members.size() == 2);
+    CHECK(object->members[0]->name == key.decoded);
+    CHECK(object->members[1]->name == key.decoded);
     const auto validation =
         cursiv::test::validationHelper(services.language, source);
-    if (validation.diagnostics.size() != 2) return false;
+    CHECK(validation.diagnostics.size() == 2);
   }
   // Distinct control characters must not collide with printable characters.
   for (const auto source : {R"({"\n":1," ":2})", R"({"\r":1,"r":2})",
@@ -57,19 +57,19 @@ inline bool run() {
                             R"({"a":1,"\\u0061":2})", R"({"\n":1,"\\n":2})"}) {
     const auto validation =
         cursiv::test::validationHelper(services.language, source);
-    if (!validation.diagnostics.empty()) return false;
+    CHECK(validation.diagnostics.empty());
   }
   for (const Key key :
        {Key{R"(\b\f\n\r\t\"\\\/\u00e9\uD83D\uDE00)", "", "\b\f\n\r\t\"\\/é😀"},
         Key{R"(\u0000x)", "", std::string_view("\0x", 2)}}) {
     const std::string source = "\"" + std::string(key.escaped) + "\"";
-    const auto result =
-        services.language.parser->parse(source, cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *services.language.parser, source, source);
     const auto* doc = result.valueAs<json::ast::Doc>();
     const auto* value = doc ? std::get_if<std::string>(&doc->value) : nullptr;
-    if (!result.accepted || result.cst().recovered() || !value ||
-        *value != key.decoded)
-      return false;
+
+    REQUIRE(value);
+    CHECK(*value == key.decoded);
   }
   // RFC 8259 §8.1: raw string characters must be well-formed UTF-8.
   for (const auto& raw :
@@ -79,24 +79,24 @@ inline bool run() {
     const std::string source = "\"" + raw + "\"";
     const auto result =
         services.language.parser->parse(source, cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty())
-      return false;
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
   for (const auto& raw : {std::string("\x7f", 1), std::string("\xc2\x80", 2),
                           std::string("\xf4\x8f\xbf\xbf", 4)}) {
     const std::string source = "\"" + raw + "\"";
-    const auto result =
-        services.language.parser->parse(source, cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *services.language.parser, source, source);
     const auto* doc = result.valueAs<json::ast::Doc>();
     const auto* value = doc ? std::get_if<std::string>(&doc->value) : nullptr;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !value || *value != raw)
-      return false;
+
+    REQUIRE(value);
+    CHECK(*value == raw);
   }
   {
-    const auto result = services.language.parser->parse(
-        R"({"all":[null,false,true,-0.0,{"u":"😀"}]})", cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *services.language.parser,
+        R"({"all":[null,false,true,-0.0,{"u":"😀"}]})");
     const auto* document = result.valueAs<json::ast::Doc>();
     const auto* value =
         document ? std::get_if<json::ast::Value*>(&document->value) : nullptr;
@@ -108,28 +108,30 @@ inline bool run() {
             : nullptr;
     const auto* array =
         items ? cursiv::ast_cast<json::ast::Array>(*items) : nullptr;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !array || array->items.size() != 5 ||
-        !std::holds_alternative<std::monostate>(array->items[0]) ||
-        !std::holds_alternative<bool>(array->items[1]) ||
-        std::get<bool>(array->items[1]) ||
-        !std::holds_alternative<bool>(array->items[2]) ||
-        !std::get<bool>(array->items[2]) ||
-        !std::holds_alternative<double>(array->items[3]) ||
-        std::get<double>(array->items[3]) != 0 ||
-        !std::signbit(std::get<double>(array->items[3])) ||
-        object->parent != document || object->members[0]->parent != object ||
-        array->parent != object->members[0])
-      return false;
+
+    REQUIRE(array);
+    REQUIRE(array->items.size() == 5);
+    REQUIRE(std::holds_alternative<std::monostate>(array->items[0]));
+    REQUIRE(std::holds_alternative<bool>(array->items[1]));
+    REQUIRE(!std::get<bool>(array->items[1]));
+    REQUIRE(std::holds_alternative<bool>(array->items[2]));
+    REQUIRE(std::get<bool>(array->items[2]));
+    REQUIRE(std::holds_alternative<double>(array->items[3]));
+    CHECK(std::get<double>(array->items[3]) == 0);
+    REQUIRE(std::signbit(std::get<double>(array->items[3])));
+    CHECK(object->parent == document);
+    CHECK(object->members[0]->parent == object);
+    CHECK(array->parent == object->members[0]);
     const auto* nested = std::get_if<json::ast::Value*>(&array->items[4]);
     const auto* child =
         nested ? cursiv::ast_cast<json::ast::Object>(*nested) : nullptr;
-    if (!child || child->parent != array || child->members.size() != 1 ||
-        child->members[0]->parent != child || child->members[0]->name != "u" ||
-        !std::holds_alternative<std::string>(child->members[0]->value) ||
-        std::get<std::string>(child->members[0]->value) != "😀")
-      return false;
+    REQUIRE(child);
+    CHECK(child->parent == array);
+    REQUIRE(child->members.size() == 1);
+    CHECK(child->members[0]->parent == child);
+    CHECK(child->members[0]->name == "u");
+    REQUIRE(std::holds_alternative<std::string>(child->members[0]->value));
+    CHECK(std::get<std::string>(child->members[0]->value) == "😀");
   }
-  return true;
 }
 }  // namespace json_key_regressions

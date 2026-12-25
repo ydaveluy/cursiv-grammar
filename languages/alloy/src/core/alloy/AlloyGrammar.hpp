@@ -64,13 +64,13 @@ struct Alloy : cursiv::GrammarSpec {
   struct CmpNotGe
       : rule<as<ast::CompareOp::not_ge>((lit<"!"> | kw<"not">)+lit<">=">)> {};
   static constexpr auto CompareOp =
-      as<ast::CompareOp::neq>((lit<"!"> | kw<"not">)+lit<"=">) |
+      as<ast::CompareOp::neq>(lit<"!="> | ((lit<"!"> | kw<"not">)+lit<"=">)) |
       as<ast::CompareOp::eq>(lit<"=">) |
       as<ast::CompareOp::not_lt>((lit<"!"> | kw<"not">)+lit<"<">) |
       as<ast::CompareOp::lt>(lit<"<">) | ref<CmpNotGt> |
       as<ast::CompareOp::gt>(lit<">">) |
       as<ast::CompareOp::not_le>(
-          (lit<"!"> | kw<"not">)+(lit<"=<"> | lit<"<=">)) |
+          lit<"!=<"> | ((lit<"!"> | kw<"not">)+(lit<"=<"> | lit<"<=">))) |
       as<ast::CompareOp::le>((lit<"=<"> | lit<"<=">)) | ref<CmpNotGe> |
       as<ast::CompareOp::ge>(lit<">=">) |
       as<ast::CompareOp::not_in>((lit<"!"> | kw<"not">)+kw<"in">) |
@@ -128,10 +128,19 @@ struct Alloy : cursiv::GrammarSpec {
   struct Block : rule<create<ast::Block> + lit<"{"> +
                       many(append<&ast::Block::exprs>(ref<Expr>)) + lit<"}">> {
   };
+  // A body behind a `|` takes every operator that follows.
+  static constexpr auto Operator =
+      lit<"."> | lit<"::"> | lit<"["> | lit<":>"> | lit<"<:"> | lit<"->"> |
+      lit<"&"> | lit<"++"> | lit<"+"> | lit<"-"> | lit<"<<"> | lit<">>"> |
+      lit<">>>"> | kw<"fun/mul"> | kw<"fun/div"> | kw<"fun/rem"> |
+      kw<"fun/add"> | kw<"fun/sub"> | lit<"="> | lit<"<"> | lit<">"> |
+      lit<"=<"> | lit<"<="> | lit<">="> | kw<"in"> | lit<"!="> | lit<"!=<"> |
+      lit<"&&"> | kw<"and"> | lit<"=>"> | kw<"implies"> | lit<"<=>"> |
+      kw<"iff"> | lit<"||"> | kw<"or">;
   struct BlockOrBar
-      : rule<ref<Block> |
-             create<ast::Block>(lit<"|"> +
-                                append<&ast::Block::exprs>(ref<Expr>))> {};
+      : rule<ref<Block> | create<ast::Block>(
+                              lit<"|"> + append<&ast::Block::exprs>(ref<Expr>) +
+                              !(Operator))> {};
 
   struct PrimaryExpr
       : rule<create<ast::NumberExpr>(
@@ -278,7 +287,9 @@ struct Alloy : cursiv::GrammarSpec {
             option(append<&ast::SigDecl::decls>(ref<Decl>) +
                    many(lit<","> +
                         option(append<&ast::SigDecl::decls>(ref<Decl>)))) +
-            lit<"}"> + option(assign<&ast::SigDecl::facts>(ref<Block>)))> {};
+            // A block behind the fields always holds the facts.
+            lit<"}"> +
+            (assign<&ast::SigDecl::facts>(ref<Block>) | !lit<"{">))> {};
 
   struct FactDecl
       : rule<create<ast::FactDecl>(

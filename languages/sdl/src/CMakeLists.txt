@@ -4,8 +4,7 @@
 cursiv_generate_language(ID sdl
     GRAMMAR    sdl/SdlGrammar.hpp
     NAMESPACE  sdl::Sdl
-    EXTENSIONS .sdl
-    OUT        sdl/generated)
+    EXTENSIONS .sdl)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

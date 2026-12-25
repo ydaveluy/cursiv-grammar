@@ -2,12 +2,11 @@
 // workspace would.
 
 #include <algorithm>
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
@@ -24,11 +23,6 @@
 #include "unicode_input_cases.hpp"
 
 namespace {
-
-int fail(const std::string& what) {
-  std::fprintf(stderr, "java: %s\n", what.c_str());
-  return 1;
-}
 
 // Observe the translator's output apart from the token grammar. Expectations
 // come from the real javac UnicodeReader, including parity and malformed input.
@@ -59,7 +53,7 @@ bool clean(const cursiv::ParseResult& result) {
 
 constexpr std::string_view kUri = "file:///T.java";
 
-int unicode_regressions() {
+void unicode_regressions() {
   std::string seen;
   cursiv::SharedCoreServices spyShared;
   cursiv::CoreServices spyLanguage(spyShared);
@@ -72,9 +66,9 @@ int unicode_regressions() {
   };
   for (const auto& test : unicode_input_cases) {
     const auto result = spy(test.input);
-    if (seen != test.output || result.diagnostics.size() != test.diagnostics ||
-        result.cst().text() != test.input)
-      return fail(std::string("UnicodeReader translation: ") + test.name);
+    CHECK(seen == test.output);
+    REQUIRE(result.diagnostics.size() == test.diagnostics);
+    CHECK(result.cst().text() == test.input);
   }
   const auto language = cursiv::createLanguage<java::JavaCoreServices,
                                                java::JavaSharedCoreServices,
@@ -104,34 +98,32 @@ int unicode_regressions() {
     for (auto* node : result.nodes())
       if (const auto* c = cursiv::ast_cast<java::ast::ClassDecl>(node))
         decl = c;
-    if (!clean(result) || !decl || decl->name != test.name)
-      return fail("Unicode keyword/comment/identifier AST");
-    if (result.cst().text() != test.source || result.cst().grammar() == nullptr)
-      return fail("Unicode CST must retain original source and grammar");
+    REQUIRE(clean(result));
+    REQUIRE(decl);
+    CHECK(decl->name == test.name);
+    CHECK(result.cst().text() == test.source);
+    REQUIRE(result.cst().grammar() != nullptr);
     const auto observed = spy(test.source);
     const auto decoded = lexical->parse(seen, cursiv::kNoCancel);
-    if (result.cst().size() != decoded.cst().size() ||
-        result.cst().entryRoot() != decoded.cst().entryRoot())
-      return fail("Unicode CST ids must match the lexical tree");
+    REQUIRE(result.cst().size() == decoded.cst().size());
+    CHECK(result.cst().entryRoot() == decoded.cst().entryRoot());
     bool name = false;
     for (cursiv::NodeId id = 0; id < result.cst().size(); ++id) {
       const auto& n = result.cst()[id];
-      if (n.engine() != decoded.cst()[id].engine() ||
-          n.subtreeSize != decoded.cst()[id].subtreeSize ||
-          result.cst().grammar()->recordRule(n) !=
-              decoded.cst().grammar()->recordRule(decoded.cst()[id]) ||
-          result.cst().grammar()->recordProperty(n) !=
-              decoded.cst().grammar()->recordProperty(decoded.cst()[id]))
-        return fail("Unicode CST stamps/subtrees/grammar delegation");
-      if (n.begin > n.end || n.end > test.source.size() ||
-          (id && n.end < result.cst()[id - 1].end))
-        return fail("Unicode CST ranges/order");
+      CHECK(n.engine() == decoded.cst()[id].engine());
+      CHECK(n.subtreeSize == decoded.cst()[id].subtreeSize);
+      CHECK(result.cst().grammar()->recordRule(n) ==
+            decoded.cst().grammar()->recordRule(decoded.cst()[id]));
+      CHECK(result.cst().grammar()->recordProperty(n) ==
+            decoded.cst().grammar()->recordProperty(decoded.cst()[id]));
+      REQUIRE(n.begin <= n.end);
+      REQUIRE(n.end <= test.source.size());
+      REQUIRE(!id || n.end >= result.cst()[id - 1].end);
       if (result.cst().grammar()->recordWrites(n, "name") &&
           result.cst().text(id).find('\\') != std::string_view::npos)
         name = true;
     }
-    if (test.source.find("class \\") != std::string_view::npos && !name)
-      return fail("Unicode CST feature delegation");
+    CHECK(test.source.find("class \\") == std::string_view::npos || name);
   }
   const struct {
     std::string_view source, text;
@@ -155,7 +147,8 @@ int unicode_regressions() {
       if (const auto* s = cursiv::ast_cast<java::ast::StringLit>(node))
         found |= !test.character && s->text == test.text;
     }
-    if (!clean(result) || !found) return fail("Unicode literal AST");
+    REQUIRE(clean(result));
+    CHECK(found);
   }
   // Results own their translated buffers, including SSO, after both a second
   // parse and destruction of the service/parser, and across move assignment.
@@ -174,20 +167,19 @@ int unicode_regressions() {
   const auto* const firstNode =
       retained.nodes().empty() ? nullptr : retained.nodes().front();
   moved = std::move(retained);
-  if (firstNode == nullptr || moved.nodes().empty() ||
-      moved.nodes().front() != firstNode)
-    return fail("Unicode result node lifetime");
+  REQUIRE(firstNode != nullptr);
+  REQUIRE(!moved.nodes().empty());
+  CHECK(moved.nodes().front() == firstNode);
   bool alive = false;
   for (auto* node : moved.nodes())
     if (const auto* c = cursiv::ast_cast<java::ast::ClassDecl>(node))
       alive = c->name == "T";
-  if (!clean(moved) || !alive ||
-      moved.cst().owned().size() != moved.nodes().size())
-    return fail("Unicode result lifetime");
+  REQUIRE(clean(moved));
+  REQUIRE(alive);
+  REQUIRE(moved.cst().owned().size() == moved.nodes().size());
   if (moved.references) {
     moved.references->reset();
-    if (moved.references->anyUnresolved())
-      return fail("Unicode reference ownership");
+    REQUIRE(!moved.references->anyUnresolved());
   }
 
   const std::string plain = "class T {  }";
@@ -198,66 +190,58 @@ int unicode_regressions() {
   std::vector<cursiv::NextFeature> expected, actual, partial;
   parser.nextFeaturesAt(a.cst(), atA, atA, expected, cursiv::kNoCancel);
   parser.nextFeaturesAt(b.cst(), atB, atB, actual, cursiv::kNoCancel);
-  if (expected.empty() || expected != actual)
-    return fail("Unicode completion must match the ASCII document");
+  REQUIRE(!expected.empty());
+  CHECK(expected == actual);
   parser.nextFeaturesAt(b.cst(), 4, 4, partial, cursiv::kNoCancel);
-  if (!partial.empty()) return fail("Unicode completion inside an escape");
+  CHECK(partial.empty());
 
   const std::string broken = R"(class \u00E9 { int x = ; })";
   const auto repaired = read(broken);
-  if (repaired.diagnostics.empty())
-    return fail("Unicode repaired diagnostic expected");
-  for (const auto& d : repaired.diagnostics)
-    if (d.begin > d.end || d.end > broken.size() || d.begin < broken.find('{'))
-      return fail("Unicode repaired diagnostic source offsets");
+  REQUIRE(!repaired.diagnostics.empty());
+  for (const auto& d : repaired.diagnostics) {
+    REQUIRE(d.begin <= d.end);
+    REQUIRE(d.end <= broken.size());
+    CHECK(d.begin >= broken.find('{'));
+  }
   const auto malformed = read(R"(class \u00g1 {})");
-  if (std::none_of(malformed.diagnostics.begin(), malformed.diagnostics.end(),
-                   [](const auto& d) {
-                     return d.message == "Malformed Java Unicode escape" &&
-                            d.begin == 6 && d.end == 10;
-                   }))
-    return fail("Malformed Unicode escape diagnostic");
+  REQUIRE(!std::none_of(malformed.diagnostics.begin(),
+                        malformed.diagnostics.end(), [](const auto& d) {
+                          return d.message == "Malformed Java Unicode escape" &&
+                                 d.begin == 6 && d.end == 10;
+                        }));
   cursiv::CancellationTokenSource cancelled;
   cancelled.request_stop();
   try {
     const auto ignored = read(R"(class \u0054 {})", cancelled.get_token());
-    return fail("Unicode cancellation expected");
+    CHECK(!"Unicode cancellation expected");
+    return;
   } catch (const cursiv::OperationCancelled&) {
   }
-  std::printf(
-      "java: 39 UnicodeReader cases, 16 AST cases, "
-      "ownership/CST/completion/diagnostics pass\n");
-  return 0;
 }
 
-}  // namespace
-
-int main() {
-  if (const auto error = unicode_regressions()) return error;
+void the_examples_parse() {
   {
     const auto audit_language =
         cursiv::createLanguage<java::JavaCoreServices,
                                java::JavaSharedCoreServices,
                                java::install_core_module>();
-    const auto audit_result = audit_language.language.parser->parse(
-        "class T { Object x = new int[1][][]; }", cursiv::kNoCancel);
-    if (!audit_result.accepted || audit_result.cst().recovered() ||
-        !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
-      std::fprintf(stderr, "audit regression: clean parse expected\n");
-      return 1;
-    }
+    const auto audit_result = cursiv::test::expectCleanParse(
+        *audit_language.language.parser,
+        "class T { Object x = new int[1][][]; }");
+
     bool found = false;
-    for (const auto* node : audit_result.nodes())
+    for (const auto* node : audit_result.nodes()) {
       if (const auto* a = cursiv::ast_cast<java::ast::NewArrayExpr>(node))
         found = a->dimensions.size() == 3 && a->dimensions[0]->size &&
                 !a->dimensions[1]->size && !a->dimensions[2]->size;
-    if (!found) return 1;
+    }
+    CHECK(found);
   }
 
   const auto language = cursiv::createLanguage<java::JavaCoreServices,
                                                java::JavaSharedCoreServices,
                                                java::install_core_module>();
-  if (!java_native_followup::run(language)) return 1;
+  REQUIRE(java_native_followup::run(language));
 
   {
     const auto valid = cursiv::test::validationHelper(
@@ -265,14 +249,66 @@ int main() {
         "class T { void f(T this) {} static void g(int x) {} }");
     const auto invalid = cursiv::test::validationHelper(
         language.language, "class T { static void f(T this) {} }");
-    if (!valid.diagnostics.empty() || invalid.diagnostics.size() != 1 ||
-        !invalid.diagnostics.front().code ||
-        !invalid.diagnostics.front().code->isString() ||
-        invalid.diagnostics.front().code->string() != "java.static-receiver")
-      return fail("receiver parameter in a static method");
+    CHECK(valid.diagnostics.empty());
+    REQUIRE(invalid.diagnostics.size() == 1);
+    REQUIRE(invalid.diagnostics.front().code);
+    REQUIRE(invalid.diagnostics.front().code->isString());
+    CHECK(invalid.diagnostics.front().code->string() == "java.static-receiver");
   }
 
-  if (!java_literal_dimension_cases(*language.language.parser)) return 1;
+  java_literal_dimension_cases(*language.language.parser);
+
+  // Each annotation is named after what owns it: a declaration, a type, or a
+  // parameter or variable. An assignment is a value only in parentheses, and
+  // `var` is no type.
+  {
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        R"java(@Decl(x = 1) public @Decl @interface N {
+  @Decl public a.@Type T e() default {@Var, 1};
+  final @Decl int k = 1;
+}
+@Decl record R(@Var T c, @Var int @Var... d) {
+  @Decl R {}
+  @Decl private R(@Var T p) { this(p, 1); record.f(p).g(); super.h(yield); }
+  @Decl static T[] f(@Var final a.sealed.T p) throws @Type E {}
+  @Decl <@Var X extends @Type T> @Type T g(@Type R this) {
+    @Var T<@Type U> x = (@Type T) new @Type T[1];
+    for (@Var int i : x) try (@Var T r = x) {} catch (@Var E e) {}
+  }
+})java");
+    std::size_t declarations = 0, types = 0, calls = 0, args = 0;
+    for (const auto* node : result.nodes()) {
+      if (const auto* a = cursiv::ast_cast<java::ast::Annotation>(node)) {
+        const bool declared =
+            cursiv::ast_cast<java::ast::Declaration>(a->parent) != nullptr;
+        const bool typed =
+            cursiv::ast_cast<java::ast::TypeRef>(a->parent) != nullptr;
+        CHECK((a->name == "Decl") == declared);
+        CHECK((a->name == "Type") == typed);
+        declarations += declared;
+        types += typed;
+      }
+      if (const auto* c = cursiv::ast_cast<java::ast::CallExpr>(node)) {
+        ++calls;
+        args += c->args.size();
+      }
+    }
+    CHECK(declarations == 9);
+    CHECK(types == 8);
+    CHECK(calls == 4);
+    CHECK(args == 4);
+    for (const std::string_view valid :
+         {"@A(x = 1) class T {}", "@A(x = y == 1) class T {}",
+          "@A((x = 1)) class T {}", "@A(() -> 1) class T {}"})
+      CHECK(clean(language.language.parser->parse(valid, cursiv::kNoCancel)));
+    for (const std::string_view invalid :
+         {"@A(x = y = 1) class T {}", "@A(x += 1) class T {}",
+          "@A(x[0] = 1) class T {}", "class T { F f = (var... x) -> 1; }",
+          "class T { F f = (record... x) -> 1; }"})
+      CHECK(
+          !clean(language.language.parser->parse(invalid, cursiv::kNoCancel)));
+  }
 
   // Empty declarations read one way: a long run stays linear.
   {
@@ -287,28 +323,25 @@ int main() {
          2, 2},
     };
     for (const auto& unit : units) {
-      const auto result =
-          language.language.parser->parse(unit.source, cursiv::kNoCancel);
+      const auto result = cursiv::test::expectCleanParse(
+          *language.language.parser, unit.source);
       const auto* root = result.valueAs<java::ast::CompilationUnit>();
-      if (!clean(result) || !root || root->imports.size() != unit.imports ||
-          root->types.size() != unit.types)
-        return fail("empty declarations between top-level declarations");
+      REQUIRE(root);
+      REQUIRE(root->imports.size() == unit.imports);
+      CHECK(root->types.size() == unit.types);
     }
-    if (clean(language.language.parser->parse("class A {} import a.B;",
-                                              cursiv::kNoCancel)))
-      return fail("an import after a type declaration is refused");
+    CHECK(!clean(language.language.parser->parse("class A {} import a.B;",
+                                                 cursiv::kNoCancel)));
   }
 
   int count = 0;
-  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
+  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR}) {
     for (const auto& entry : std::filesystem::directory_iterator(dir)) {
       if (!entry.is_regular_file() || entry.path().extension() != ".java")
         continue;
 
-      std::ifstream file(entry.path());
-      if (!file) return fail("cannot read " + entry.path().string());
-      const std::string text((std::istreambuf_iterator<char>(file)),
-                             std::istreambuf_iterator<char>());
+      const std::string text = cursiv::test::readFile(entry.path().string());
+      CHECK(!text.empty());
 
       // Read as the document at this path, through the language's translator.
       const cursiv::ParseResult result = cursiv::parseDocumentText(
@@ -316,38 +349,43 @@ int main() {
           cursiv::kNoCancel);
       // `recovered()` is set when the parser had to repair the input to keep
       // going: a clean document leaves it false.
-      if (result.cst().recovered())
-        return fail(entry.path().filename().string() + " does not parse clean");
+      REQUIRE(!result.cst().recovered());
 
-      const cursiv::AstNode* const root = result.value;
-      if (root == nullptr ||
-          root->type != &cursiv::kAstTypeTag<java::ast::CompilationUnit>)
-        return fail(entry.path().filename().string() +
-                    " built no compilation unit");
+      const auto* const root = result.valueAs<java::ast::CompilationUnit>();
+      REQUIRE(root != nullptr);
       ++count;
     }
-  if (count == 0) return fail("no example files found");
+  }
+  REQUIRE(count != 0);
 
-  std::printf("java: %d examples parse clean\n", count);
   for (const std::string_view modifiers :
        {"static transitive", "transitive static"}) {
     const std::string source =
         "module m { requires " + std::string(modifiers) + " dependency; }";
     const auto parsed =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const java::ast::RequiresDirective* requirement = nullptr;
-    for (const auto* node : parsed.nodes())
+    for (const auto* node : parsed.nodes()) {
       if (const auto* directive =
               cursiv::ast_cast<java::ast::RequiresDirective>(node))
         requirement = directive;
-    if (!parsed.accepted || parsed.cst().recovered() ||
-        !parsed.diagnostics.empty() || !requirement ||
-        requirement->modifiers.size() != 2 ||
-        requirement->module_ != "dependency" ||
-        requirement->modifiers[0] != modifiers.substr(0, modifiers.find(' ')) ||
-        requirement->modifiers[1] != modifiers.substr(modifiers.find(' ') + 1))
-      return fail("requires modifiers retain source order");
-  }
+    }
 
-  return 0;
+    REQUIRE(requirement);
+    REQUIRE(requirement->modifiers.size() == 2);
+    CHECK(requirement->module_ == "dependency");
+    CHECK(requirement->modifiers[0] ==
+          modifiers.substr(0, modifiers.find(' ')));
+    CHECK(requirement->modifiers[1] ==
+          modifiers.substr(modifiers.find(' ') + 1));
+  }
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  unicode_regressions();
+  the_examples_parse();
+  return cursiv::test::report("java_grammar_test");
 }

@@ -4,8 +4,7 @@
 cursiv_generate_language(ID jam
     GRAMMAR    jam/JamGrammar.hpp
     NAMESPACE  jam::Jam
-    EXTENSIONS .jam
-    OUT        jam/generated)
+    EXTENSIONS .jam)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

@@ -1,11 +1,10 @@
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <variant>
 #include <vector>
 
 #include "audit_regressions.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "modern_cases.hpp"
@@ -14,14 +13,7 @@
 #include "yara/ast.hpp"
 
 namespace {
-int fail(const char* message) {
-  std::fprintf(stderr, "yara: %s\n", message);
-  return 1;
-}
-std::string read(const char* path) {
-  std::ifstream file(path);
-  return {std::istreambuf_iterator<char>(file), {}};
-}
+
 auto rules(const yara::ast::Document* doc) {
   std::vector<const yara::ast::RuleDecl*> result;
   if (doc)
@@ -31,30 +23,39 @@ auto rules(const yara::ast::Document* doc) {
   return result;
 }
 }  // namespace
-int main() {
-  if (!audit_regressions::run()) return 1;
+
+namespace {
+
+// namespace
+void the_examples_parse() {
   auto language = cursiv::createLanguage<yara::YaraCoreServices,
                                          yara::YaraSharedCoreServices,
                                          yara::install_core_module>();
-  if (!yara_followup::run(language)) return 1;
-  if (!yara_audit::modern_cases(language)) return 1;
+  yara_followup::run(language);
+  yara_audit::modern_cases(language);
   {
-    auto repeated = language.language.parser->parse(
-        "private global private rule flags { condition: true }",
-        cursiv::kNoCancel);
+    auto repeated = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "private global private rule flags { condition: true }");
     const auto declarations = rules(repeated.valueAs<yara::ast::Document>());
-    if (!repeated.accepted || repeated.cst().recovered() ||
-        !repeated.diagnostics.empty() || declarations.size() != 1 ||
-        !declarations[0]->isPrivate() || !declarations[0]->isGlobal() ||
-        declarations[0]->modifiers.size() != 3 ||
-        declarations[0]->modifiers[2] != yara::ast::RuleModifier::isPrivate)
-      return fail("repeated rule modifiers retain source order");
+
+    REQUIRE(declarations.size() == 1);
+    REQUIRE(declarations[0]->isPrivate());
+    REQUIRE(declarations[0]->isGlobal());
+    REQUIRE(declarations[0]->modifiers.size() == 3);
+    CHECK(declarations[0]->modifiers[2] == yara::ast::RuleModifier::isPrivate);
   }
-  auto source = read(CURSIV_SAMPLE);
-  auto result = language.language.parser->parse(source, cursiv::kNoCancel);
-  if (!result.accepted || result.cst().recovered() ||
-      !result.diagnostics.empty())
-    return fail("sample does not parse cleanly");
+  for (const char* path :
+       {CURSIV_EXAMPLE_DIR "/ByteCode.MSIL.Backdoor.NjRAT.yar",
+        CURSIV_EXAMPLE_DIR "/Linux.Backdoor.BPFDoor.yar"}) {
+    const std::string text = cursiv::test::readFile(path);
+    REQUIRE(!text.empty());
+    cursiv::test::expectCleanParse(*language.language.parser, text, path);
+  }
+  auto source = cursiv::test::readFile(CURSIV_SAMPLE);
+  auto result =
+      cursiv::test::expectCleanParse(*language.language.parser, source);
+
   auto doc = cursiv::ast_cast<yara::ast::Document>(result.value);
   auto declarations = rules(doc);
   unsigned imports = 0, includes = 0;
@@ -63,40 +64,56 @@ int main() {
       imports += std::holds_alternative<yara::ast::ImportDecl*>(entry);
       includes += std::holds_alternative<yara::ast::IncludeDecl*>(entry);
     }
-  if (!doc || declarations.size() != 15 || imports != 2 || includes != 6)
-    return fail("sample declaration counts");
+  REQUIRE(doc);
+  REQUIRE(declarations.size() == 15);
+  CHECK(imports == 2);
+  CHECK(includes == 6);
   const yara::ast::RuleDecl* dummy = nullptr;
   const yara::ast::RuleDecl* rr = nullptr;
   for (auto rule : declarations) {
     if (rule->name == "_dummy3") dummy = rule;
     if (rule->name == "rr2") rr = rule;
   }
-  if (!dummy || !dummy->isPrivate() || dummy->tags.size() != 2 ||
-      dummy->tags[0] != "Tag1" || dummy->tags[1] != "Tag2" ||
-      dummy->meta.size() != 5)
-    return fail("sample tags and metadata");
+  REQUIRE(dummy);
+  REQUIRE(dummy->isPrivate());
+  REQUIRE(dummy->tags.size() == 2);
+  CHECK(dummy->tags[0] == "Tag1");
+  CHECK(dummy->tags[1] == "Tag2");
+  REQUIRE(dummy->meta.size() == 5);
   auto one = std::get_if<std::string>(&dummy->meta[0]->value);
   auto hex = std::get_if<yara::ast::IntegerLiteral*>(&dummy->meta[2]->value);
   auto boolean = std::get_if<bool>(&dummy->meta[4]->value);
-  if (!one || *one != "a" || !hex || !*hex ||
-      yara::integerValue((*hex)->text) != 0 || !boolean || *boolean)
-    return fail("sample metadata values and types");
+  REQUIRE(one);
+  CHECK(*one == "a");
+  REQUIRE(hex);
+  REQUIRE(*hex);
+  CHECK(yara::integerValue((*hex)->text) == 0);
+  REQUIRE(boolean);
+  REQUIRE(!*boolean);
   auto of = rr ? cursiv::ast_cast<yara::ast::OfExpr>(rr->condition) : nullptr;
-  if (!of || of->set.size() != 1 || of->set[0] != "rr*")
-    return fail("sample rule set");
-  auto coverage = read(CURSIV_TEST_DIR "/coverage.yar");
-  auto covered = language.language.parser->parse(coverage, cursiv::kNoCancel);
-  if (!covered.accepted || covered.cst().recovered() ||
-      !covered.diagnostics.empty())
-    return fail("coverage does not parse cleanly");
+  REQUIRE(of);
+  REQUIRE(of->set.size() == 1);
+  CHECK(of->set[0] == "rr*");
+  auto coverage = cursiv::test::readFile(CURSIV_TEST_DIR "/coverage.yar");
+  auto covered =
+      cursiv::test::expectCleanParse(*language.language.parser, coverage);
+
   auto coverageRules =
       rules(cursiv::ast_cast<yara::ast::Document>(covered.value));
-  if (coverageRules.size() != 1 || coverageRules[0]->strings.size() != 2)
-    return fail("coverage string count");
+  REQUIRE(coverageRules.size() == 1);
+  REQUIRE(coverageRules[0]->strings.size() == 2);
   auto regex =
       std::get_if<yara::ast::RegexLit*>(&coverageRules[0]->strings[0]->value);
-  if (!regex || !*regex || (*regex)->text != "/abc[0-9]+/i")
-    return fail("coverage regex spelling");
-  std::puts("yara: sample and coverage parse with their captured values");
-  return 0;
+  REQUIRE(regex);
+  REQUIRE(*regex);
+  CHECK((*regex)->text == "/abc[0-9]+/i");
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  audit_regressions::run();
+  the_examples_parse();
+  return cursiv::test::report("yara_grammar_test");
 }

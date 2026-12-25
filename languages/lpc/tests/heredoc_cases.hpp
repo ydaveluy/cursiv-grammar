@@ -1,9 +1,9 @@
 #pragma once
-#include <cstdio>
 #include <string_view>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "lpc/CoreServices.hpp"
@@ -146,30 +146,20 @@ inline const Case cases[] = {
      "@\nbody\nEND",
      {}},
 };
-inline bool run(const lpc::LpcCoreServices& services) {
-  unsigned failures = 0;
-  auto check = [&](bool ok, const char* name, const char* contract) {
-    if (!ok) {
-      std::fprintf(stderr, "lpc heredoc %s: %s\n", name, contract);
-      ++failures;
-    }
-  };
+inline void run(const lpc::LpcCoreServices& services) {
   for (const auto& test : cases) {
-    if (std::string_view(test.name).find("crlf") != std::string_view::npos)
-      check(test.source.find("\r\n") != std::string_view::npos &&
-                test.literal.find("\r\n") != std::string_view::npos,
-            test.name,
-            "runtime input really retains CRLF, not compiler-normalized LF");
+    if (std::string_view(test.name).find("crlf") != std::string_view::npos) {
+      CHECK(test.source.find("\r\n") != std::string_view::npos &&
+            test.literal.find("\r\n") != std::string_view::npos);
+    }
     if (std::string_view(test.name) == "text-header-space")
-      check(test.source.find("\t\v\f\r\n") != std::string_view::npos, test.name,
-            "all header whitespace bytes really reach the parser");
+      CHECK(test.source.find("\t\v\f\r\n") != std::string_view::npos);
     const auto parsed = services.parser->parse(test.source, cursiv::kNoCancel);
     const bool clean = parsed.accepted && !parsed.cst().recovered() &&
                        parsed.diagnostics.empty() && parsed.value;
-    check(clean == test.valid, test.name, "native delimiter verdict");
+    CHECK(clean == test.valid);
     if (!test.valid || !clean) continue;
-    check(parsed.cst().text() == test.source, test.name,
-          "complete source retained");
+    CHECK(parsed.cst().text() == test.source);
     const lpc::ast::ArrayHeredocExpr* array = nullptr;
     const lpc::ast::StringLit* string = nullptr;
     unsigned arrayCount = 0, stringCount = 0;
@@ -185,21 +175,17 @@ inline bool run(const lpc::LpcCoreServices& services) {
       }
     }
     if (test.array) {
-      check(arrayCount == 1 && array && array->text == test.literal &&
-                !stringCount,
-            test.name, "array lexical node preserves exact opener/body/closer");
-      check(array && (cursiv::ast_cast<lpc::ast::ReturnStmt>(array->parent) ||
-                      cursiv::ast_cast<lpc::ast::Arg>(array->parent)),
-            test.name, "array belongs to its expression context");
+      CHECK(arrayCount == 1 && array && array->text == test.literal &&
+            !stringCount);
+      CHECK(array && (cursiv::ast_cast<lpc::ast::ReturnStmt>(array->parent) ||
+                      cursiv::ast_cast<lpc::ast::Arg>(array->parent)));
     } else {
-      check(!arrayCount && stringCount == 1 && string &&
-                string->pieces.size() == test.pieces.size(),
-            test.name,
-            "text pieces remain ordinary concatenated string literals");
-      if (string && string->pieces.size() == test.pieces.size())
+      CHECK(!arrayCount && stringCount == 1 && string &&
+            string->pieces.size() == test.pieces.size());
+      if (string && string->pieces.size() == test.pieces.size()) {
         for (std::size_t i = 0; i < test.pieces.size(); ++i)
-          check(string->pieces[i] == test.pieces[i], test.name,
-                "piece spelling exact, without escape evaluation");
+          CHECK(string->pieces[i] == test.pieces[i]);
+      }
     }
     std::unordered_set<const cursiv::AstNode*> seen;
     std::vector<const cursiv::AstNode*> work = {parsed.value};
@@ -207,21 +193,18 @@ inline bool run(const lpc::LpcCoreServices& services) {
       const auto* node = work.back();
       work.pop_back();
       if (!seen.insert(node).second) {
-        check(false, test.name, "unique ownership");
+        CHECK(!"unique ownership");
         continue;
       }
       services.astReflection->visitProperties(*node, [&](auto, auto,
                                                          const auto& child) {
-        check(child.parent == node && node->cstNodeId < parsed.cst().size() &&
-                  child.cstNodeId < parsed.cst().size() &&
-                  parsed.cst().contains(node->cstNodeId, child.cstNodeId),
-              test.name, "immediate parent and CST containment");
+        CHECK(child.parent == node && node->cstNodeId < parsed.cst().size() &&
+              child.cstNodeId < parsed.cst().size() &&
+              parsed.cst().contains(node->cstNodeId, child.cstNodeId));
         work.push_back(&child);
       });
     }
-    check(seen.size() == parsed.nodes().size() && !parsed.value->parent,
-          test.name, "every allocated node reachable from root exactly once");
+    CHECK(seen.size() == parsed.nodes().size() && !parsed.value->parent);
   }
-  return !failures;
 }
 }  // namespace lpc_heredoc_cases

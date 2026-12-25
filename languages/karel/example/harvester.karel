@@ -1,0 +1,304 @@
+BEGINNING-OF-PROGRAM
+
+ DEFINE turnright AS
+ BEGIN
+   TURNLEFT
+   TURNLEFT
+   TURNLEFT
+ END
+
+ DEFINE turnaround AS
+ BEGIN
+   TURNLEFT
+   TURNLEFT
+ END
+
+ DEFINE face-north AS
+ WHILE NOT-FACING-NORTH DO
+   TURNLEFT
+
+ DEFINE face-south AS
+ WHILE NOT-FACING-SOUTH DO
+   TURNLEFT
+
+ DEFINE face-east AS
+ WHILE NOT-FACING-EAST DO
+   TURNLEFT
+
+ DEFINE face-west AS
+ WHILE NOT-FACING-WEST DO
+   TURNLEFT
+
+ DEFINE go-to-wall AS
+ WHILE FRONT-IS-CLEAR DO
+   MOVE
+
+ DEFINE go-home AS
+ BEGIN
+   face-south
+   go-to-wall
+   face-west
+   go-to-wall
+   face-east
+ END
+
+ DEFINE harvest-corner AS
+ WHILE NEXT-TO-A-BEEPER DO
+   PICKBEEPER
+
+ DEFINE plant-corner AS
+ IF NOT-NEXT-TO-A-BEEPER THEN
+   IF ANY-BEEPERS-IN-BEEPER-BAG THEN
+     PUTBEEPER
+
+ DEFINE harvest-row AS
+ BEGIN
+   harvest-corner
+   WHILE FRONT-IS-CLEAR DO
+   BEGIN
+     MOVE
+     harvest-corner
+   END
+ END
+
+ DEFINE climb-from-east AS
+ IF RIGHT-IS-CLEAR THEN
+ BEGIN
+   turnright
+   MOVE
+   turnright
+ END
+ ELSE
+   TURNOFF
+
+ DEFINE climb-from-west AS
+ IF LEFT-IS-CLEAR THEN
+ BEGIN
+   TURNLEFT
+   MOVE
+   TURNLEFT
+ END
+ ELSE
+   TURNOFF
+
+ DEFINE harvest-two-rows AS
+ BEGIN
+   harvest-row
+   climb-from-east
+   harvest-row
+   climb-from-west
+ END
+
+ DEFINE jump-hurdle AS
+ BEGIN
+   TURNLEFT
+   WHILE RIGHT-IS-BLOCKED DO
+     MOVE
+   turnright
+   MOVE
+   turnright
+   go-to-wall
+   TURNLEFT
+ END
+
+ DEFINE run-hurdles AS
+ WHILE NOT-NEXT-TO-A-BEEPER DO
+   IF FRONT-IS-CLEAR THEN
+     MOVE
+   ELSE
+     jump-hurdle
+
+ DEFINE unload-bag AS
+ WHILE ANY-BEEPERS-IN-BEEPER-BAG DO
+   PUTBEEPER
+
+ DEFINE follow-wall-step AS
+ IF RIGHT-IS-CLEAR THEN
+ BEGIN
+   turnright
+   MOVE
+ END
+ ELSE
+ BEGIN
+   IF FRONT-IS-CLEAR THEN
+     MOVE
+   ELSE
+     TURNLEFT
+ END
+
+ DEFINE escape-maze AS
+ WHILE NOT-NEXT-TO-A-BEEPER DO
+   follow-wall-step
+
+ DEFINE count-off AS
+ BEGIN
+   ITERATE 8 TIMES
+   BEGIN
+     IF FRONT-IS-CLEAR THEN
+     BEGIN
+       MOVE
+       plant-corner
+     END
+     ELSE
+       turnaround
+   END
+ END
+
+ DEFINE clean-border AS
+ ITERATE 4 TIMES
+ BEGIN
+   harvest-row
+   IF LEFT-IS-BLOCKED THEN
+     TURNLEFT
+   ELSE
+     TURNLEFT
+ END
+
+ DEFINE plant-square AS
+ ITERATE 4 TIMES
+ BEGIN
+   ITERATE 5 TIMES
+   BEGIN
+     plant-corner
+     IF FRONT-IS-CLEAR THEN
+       MOVE
+   END
+   TURNLEFT
+ END
+
+ DEFINE collect-diagonal AS
+ WHILE FRONT-IS-CLEAR DO
+ BEGIN
+   harvest-corner
+   MOVE
+   TURNLEFT
+   IF FRONT-IS-CLEAR THEN
+     MOVE
+   turnright
+ END
+
+ DEFINE find-door AS
+ BEGIN
+   face-east
+   WHILE LEFT-IS-BLOCKED DO
+     IF FRONT-IS-CLEAR THEN
+       MOVE
+     ELSE
+       turnaround
+   TURNLEFT
+   MOVE
+ END
+
+ DEFINE mow-field AS
+ BEGIN
+   face-east
+   ITERATE 3 TIMES
+   BEGIN
+     WHILE FRONT-IS-CLEAR DO
+     BEGIN
+       WHILE NEXT-TO-A-BEEPER DO
+         PICKBEEPER
+       MOVE
+     END
+     IF LEFT-IS-CLEAR THEN
+     BEGIN
+       TURNLEFT
+       MOVE
+       TURNLEFT
+       go-to-wall
+       turnaround
+     END
+     ELSE
+       turnaround
+   END
+ END
+
+ DEFINE stack-pile AS
+ BEGIN
+   go-home
+   WHILE ANY-BEEPERS-IN-BEEPER-BAG DO
+   BEGIN
+     PUTBEEPER
+     IF FRONT-IS-CLEAR THEN
+     BEGIN
+       MOVE
+       turnaround
+       MOVE
+       turnaround
+     END
+   END
+ END
+
+ DEFINE check-walls AS
+ ITERATE 4 TIMES
+ BEGIN
+   IF RIGHT-IS-BLOCKED THEN
+     IF BACK-IS-CLEAR THEN
+     BEGIN
+       turnaround
+       MOVE
+       turnaround
+     END
+     ELSE
+       TURNLEFT
+   ELSE
+     turnright
+ END
+
+ DEFINE climb-stairs AS
+ BEGIN
+   face-east
+   WHILE FRONT-IS-BLOCKED DO
+   BEGIN
+     TURNLEFT
+     MOVE
+     turnright
+     MOVE
+     harvest-corner
+   END
+ END
+
+ DEFINE descend-stairs AS
+ WHILE NOT-FACING-SOUTH DO
+ BEGIN
+   IF FRONT-IS-CLEAR THEN
+     MOVE
+   turnright
+   IF FRONT-IS-CLEAR THEN
+     MOVE
+ END
+
+ BEGINNING-OF-EXECUTION
+   go-home
+   ITERATE 4 TIMES
+     harvest-two-rows
+   find-door
+   plant-square
+   collect-diagonal
+   mow-field
+   check-walls
+   stack-pile
+   climb-stairs
+   descend-stairs
+   go-home
+   clean-border
+   face-east
+   count-off
+   IF BACK-IS-BLOCKED THEN
+     MOVE
+   run-hurdles
+   PICKBEEPER
+   escape-maze
+   IF NO-BEEPERS-IN-BEEPER-BAG THEN
+     TURNOFF
+   ELSE
+   BEGIN
+     go-home
+     unload-bag
+   END
+   IF FACING-NORTH THEN
+     turnaround
+   TURNOFF
+ END-OF-EXECUTION
+
+END-OF-PROGRAM

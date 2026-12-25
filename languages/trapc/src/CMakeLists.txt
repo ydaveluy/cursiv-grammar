@@ -4,8 +4,7 @@
 cursiv_generate_language(ID trapc
     GRAMMAR    trapc/TrapcGrammar.hpp
     NAMESPACE  trapc::Trapc
-    EXTENSIONS .tc
-    OUT        trapc/generated)
+    EXTENSIONS .tc)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

@@ -25,6 +25,8 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
   static constexpr auto Lt = lit<"<">;
   static constexpr auto Gt = lit<">", !cr<"=">>;
   static constexpr auto AssignLit = lit<"=">;
+  // `&&` is always the logical operator, never two references.
+  static constexpr auto Amp = lit<"&", !cr<"&">>;
 
   // -- Literals ----
   static constexpr auto HEXDIGIT = cr<"0-9a-fA-F">;
@@ -74,7 +76,11 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
       kw<"protected"> | kw<"return"> | kw<"switch"> | kw<"true"> | kw<"try"> |
       kw<"typedef"> | kw<"using"> | kw<"while"> | kw<"xor"> | kw<"nullptr"> |
       kw<"delegate"> | kw<"event">;
-  struct ID : rule<as<std::string_view>(!Reserved + ref<IdentifierToken>)> {};
+  struct ID : rule<as<std::string_view>(!(Reserved | kw<"this"> |
+                                          kw<"Cast">)+ref<IdentifierToken>)> {};
+  // A module is a file, which may be named `this` or `Cast`.
+  struct ModuleName
+      : rule<as<std::string_view>(!Reserved + ref<IdentifierToken>)> {};
 
   static constexpr auto AccessWord =
       kw<"private"> | kw<"protected"> | kw<"public">;
@@ -131,10 +137,25 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
 
   // -- Annotations ----
 
-  struct Annotation : rule<create<ast::Annotation>(
-                          assign<&ast::Annotation::name>(ref<ID>) +
-                          option(AssignLit + assign<&ast::Annotation::value>(
-                                                 ref<Expression>)))> {};
+  // A name may stand between double quotes, which are not part of it.
+  static constexpr auto trimQuotes = [](std::string_view text) {
+    if (text.starts_with('"')) text.remove_prefix(1);
+    if (text.ends_with('"')) text.remove_suffix(1);
+    return text;
+  };
+  struct AnnotationName : rule<ref<ID> | as<trimQuotes>(ref<STRING_LIT>)> {};
+
+  // A value in parentheses is a list of annotations if it reads as one, and an
+  // expression otherwise.
+  struct Annotation
+      : rule<create<ast::Annotation>(
+            assign<&ast::Annotation::name>(ref<AnnotationName>) +
+            option(AssignLit +
+                   ((lit<"("> +
+                     some(append<&ast::Annotation::items>(ref<Annotation>),
+                          lit<",">) +
+                     lit<")">) |
+                    assign<&ast::Annotation::value>(ref<Expression>))))> {};
 
   static constexpr auto TypeAnnotationBody =
       lit<"("> +
@@ -183,15 +204,10 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
                                     | ref<BuiltinTypeSpec>  //
                                     | ref<NamedTypeSpec>> {};
 
-  struct ElaboratedTypeSpec
-      : rule<create<ast::ElaboratedTypeSpec>(
-                 assign<&ast::ElaboratedTypeSpec::keyword>(kw<"class"> |
-                                                           kw<"struct">) +
-                 assign<&ast::ElaboratedTypeSpec::name>(ref<QualifiedName>))  //
-             |
-             create<ast::ElaboratedTypeSpec>(
-                 assign<&ast::ElaboratedTypeSpec::keyword>(kw<"enum">) +
-                 assign<&ast::ElaboratedTypeSpec::name>(ref<QualifiedName>))> {
+  static constexpr auto ClassHead =
+      assign<&ast::ClassHead::keyword>(kw<"class"> | kw<"struct">) +
+      assign<&ast::ClassHead::name>(ref<QualifiedName>);
+  struct ElaboratedTypeSpec : rule<create<ast::ElaboratedTypeSpec>(ClassHead)> {
   };
 
   struct BaseSpecifier
@@ -199,9 +215,7 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
 
   struct ClassSpecifier
       : rule<create<ast::ClassDef>(
-            option(assign<&ast::ClassDef::utype>(ref<UType>)) +
-            assign<&ast::ClassDef::keyword>(kw<"class"> | kw<"struct">) +
-            assign<&ast::ClassDef::name>(ref<QualifiedName>) +
+            option(assign<&ast::ClassDef::utype>(ref<UType>)) + ClassHead +
             option(flag<&ast::ClassDef::isFinal>(kw<"final">)) +
             option(lit<":"> +
                    some(append<&ast::ClassDef::bases>(ref<BaseSpecifier>),
@@ -227,6 +241,7 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
                    option(lit<",">)) +
             lit<"}">)> {};
 
+  // `enum Name;` is AngelScript's forward declaration.
   struct OpaqueEnumDecl
       : rule<create<ast::EnumForwardDecl>(
             kw<"enum"> + assign<&ast::EnumForwardDecl::name>(ref<ID>) +
@@ -236,7 +251,7 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
 
   static constexpr auto Qualifier = append<&ast::Specifiers::parts>(
       create<ast::QualifierSpec>(assign<&ast::QualifierSpec::keyword>(
-          kw<"const"> | lit<"&"> | kw<"in"> | kw<"out"> | kw<"inout">)));
+          kw<"const"> | Amp | kw<"in"> | kw<"out"> | kw<"inout">)));
   struct Specifiers
       : rule<many(Qualifier) +
              append<&ast::Specifiers::parts>(ref<SimpleTypeSpecifier>) +
@@ -244,9 +259,10 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
   struct DefinitionSpecifiers : rule<append<&ast::Specifiers::parts>(
                                     ref<ClassSpecifier> | ref<EnumSpecifier>)> {
   };
+  // A `;` after the closing brace is part of the definition.
   struct TypeDefinition
       : rule<assign<&ast::VarDecl::specifiers>(ref<DefinitionSpecifiers>) +
-             option(lit<";">)> {};
+             (lit<";"> | !lit<";">)> {};
 
   // -- Initializers ----
 
@@ -278,30 +294,30 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
              option(some(append<&ast::Params::params>(ref<Param>), lit<",">)) +
              lit<")"> + option(flag<&ast::Params::isConst>(kw<"const">))> {};
 
+  // A function's name has no scope; `~` begins a destructor's.
+  struct FunctionName : rule<UnqualifiedIdText> {};
   // Only the mandatory final parameter list is kept: no function-pointer-
   // style or array-before-params prefix before it.
-  struct Declarator : rule<assign<&ast::Declarator::name>(ref<IdText>) +
+  struct Declarator : rule<assign<&ast::Declarator::name>(ref<FunctionName>) +
                            assign<&ast::Declarator::params>(ref<Params>)> {};
 
-  struct InitDeclarator
-      : rule<assign<&ast::InitDeclarator::name>(ref<ID>) +
-             option(assign<&ast::InitDeclarator::init>(
-                        ref<BraceOrEqualInitializer>)  //
-                    | (lit<"("> +
-                       some(append<&ast::InitDeclarator::callArgs>(
-                                ref<InitializerClause>),
-                            lit<",">) +
-                       lit<")">))> {};
+  static constexpr auto Variable =
+      assign<&ast::InitDeclarator::name>(ref<ID>) +
+      option(
+          assign<&ast::InitDeclarator::init>(ref<BraceOrEqualInitializer>)  //
+          |
+          (lit<"("> +
+           some(append<&ast::InitDeclarator::callArgs>(ref<InitializerClause>),
+                lit<",">) +
+           lit<")">));
+  struct InitDeclarator : rule<create<ast::InitDeclarator>(Variable)> {};
 
   struct MemberDeclarator
-      : rule<(assign<&ast::MemberDeclarator::declarator>(ref<Declarator>) +
-              option(some(append<&ast::MemberDeclarator::postSpecifiers>(
-                         PostSpecWord))  //
-                     | assign<&ast::MemberDeclarator::init>(
-                           ref<BraceOrEqualInitializer>)))  //
-             | (assign<&ast::MemberDeclarator::name>(ref<ID>) +
-                option(assign<&ast::MemberDeclarator::init>(
-                    ref<BraceOrEqualInitializer>)))> {};
+      : rule<create<ast::MemberDeclarator>(
+            (assign<&ast::MemberDeclarator::declarator>(ref<Declarator>) +
+             many(append<&ast::MemberDeclarator::postSpecifiers>(
+                 PostSpecWord)))  //
+            | Variable)> {};
 
   // -- Expressions ----
 
@@ -401,7 +417,7 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
                      left(OpMul),         //
                      left(OpAdd),         //
                      left(ref<ShiftOp>),  //
-                     left(lit<"&">),      //
+                     left(Amp),           //
                      left(BitXor),        //
                      left(lit<"|">),      //
                      left(OpRel),         //
@@ -526,16 +542,23 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
 
   struct EmptyDecl : rule<create<ast::EmptyDecl>(lit<";">)> {};
 
+  // An imported function may be named with its scope.
+  struct ImportedDeclarator
+      : rule<assign<&ast::Declarator::name>(ref<IdText>) +
+             assign<&ast::Declarator::params>(ref<Params>)> {};
+
   struct ModuleImport
       : rule<create<ast::ModuleImport>(
                  kw<"import"> +
-                 some(append<&ast::ModuleImport::path>(ref<ID>), lit<".">) +
+                 some(append<&ast::ModuleImport::path>(ref<ModuleName>),
+                      lit<".">) +
                  lit<";">)  //
              | create<ast::ImportFunction>(
                    kw<"import"> +
                    option(assign<&ast::ImportFunction::specifiers>(
                        ref<Specifiers>)) +
-                   assign<&ast::ImportFunction::declarator>(ref<Declarator>) +
+                   assign<&ast::ImportFunction::declarator>(
+                       ref<ImportedDeclarator>) +
                    option(some(append<&ast::ImportFunction::postSpecifiers>(
                        PostSpecWord))) +
                    kw<"from"> +
@@ -560,34 +583,39 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
       : rule<assign<&ast::VarDecl::specifiers>(ref<ForwardSpecifiers>) +
              lit<";">> {};
 
-  // `enum Name;` is AngelScript's forward declaration, which has no
-  // elaborated type specifier: it must win over `SimpleDeclaration`.
   struct BlockDeclaration
       : rule<ref<OpaqueEnumDecl> | ref<ForwardClass> | ref<SimpleDeclaration>> {
   };
 
+  // Constructors and destructors have no type.
   struct FunctionDef
       : rule<create<ast::FunctionDef>(
             option(assign<&ast::FunctionDef::ufunction>(ref<UFunction>)) +
-            option(assign<&ast::FunctionDef::access>(AccessWord)) +
+            option(assign<&ast::Member::access>(AccessWord)) +
             option(flag<&ast::FunctionDef::isMixin>(kw<"mixin">)) +
-            option(assign<&ast::FunctionDef::specifiers>(ref<Specifiers>)) +
-            assign<&ast::FunctionDef::declarator>(ref<Declarator>) +
+            ((assign<&ast::Member::specifiers>(ref<Specifiers>) +
+              assign<&ast::FunctionDef::declarator>(ref<Declarator>))  //
+             | assign<&ast::FunctionDef::declarator>(ref<Declarator>)) +
             option(
                 some(append<&ast::FunctionDef::postSpecifiers>(PostSpecWord))) +
             (assign<&ast::FunctionDef::body>(ref<CompoundStatement>)  //
              | lit<";">))> {};
 
+  // `default Speed = 5;` assigns to a property that already exists.
   struct PropertyDef
       : rule<create<ast::PropertyDef>(
-            option(assign<&ast::PropertyDef::uproperty>(ref<UProperty>)) +
-            option(assign<&ast::PropertyDef::access>(AccessWord)) +
-            option(flag<&ast::PropertyDef::isDefault>(kw<"default">)) +
-            option(assign<&ast::PropertyDef::specifiers>(ref<Specifiers>)) +
-            (some(append<&ast::PropertyDef::declarators>(ref<MemberDeclarator>),
-                  lit<",">) |
-             assign<&ast::PropertyDef::expr>(ref<AssignmentExpression>)) +
-            lit<";">)> {};
+                 flag<&ast::PropertyDef::isDefault>(kw<"default">) +
+                 assign<&ast::PropertyDef::expr>(ref<AssignmentExpression>) +
+                 lit<";">)  //
+             |
+             create<ast::PropertyDef>(
+                 option(assign<&ast::PropertyDef::uproperty>(ref<UProperty>)) +
+                 option(assign<&ast::Member::access>(AccessWord)) +
+                 assign<&ast::Member::specifiers>(ref<Specifiers>) +
+                 some(append<&ast::PropertyDef::declarators>(
+                          ref<MemberDeclarator>),
+                      lit<",">) +
+                 lit<";">)> {};
 
   struct MemberDeclaration
       : rule<ref<PropertyDef> | ref<FunctionDef> | ref<EmptyDecl>> {};

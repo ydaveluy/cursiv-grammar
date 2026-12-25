@@ -2,29 +2,20 @@
 // fail on a recovered parse, a wrong root type, or a non-empty diagnostics
 // list -- a converter that quietly refuses would otherwise pass.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 
 #include "audit_regressions.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include "qif/CoreServices.hpp"
 #include "qif/ast.hpp"
 
 namespace {
 
-int fail(const std::string& what) {
-  std::fprintf(stderr, "qif: %s\n", what.c_str());
-  return 1;
-}
-
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<qif::QifCoreServices, qif::QifSharedCoreServices,
                              qif::install_core_module>();
@@ -32,30 +23,28 @@ int main() {
   qif_regressions(language.language);
 
   int count = 0;
-  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
+  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR}) {
     for (const auto& entry : std::filesystem::directory_iterator(dir)) {
       if (entry.path().extension() != ".qif") continue;
       ++count;
 
-      std::ifstream file(entry.path());
-      if (!file) return fail(entry.path().string() + ": not readable");
-      const std::string text((std::istreambuf_iterator<char>(file)),
-                             std::istreambuf_iterator<char>());
+      const std::string text = cursiv::test::readFile(entry.path().string());
+      CHECK(!text.empty());
 
-      const cursiv::ParseResult result =
-          language.language.parser->parse(text, cursiv::kNoCancel);
-      if (result.cst().recovered())
-        return fail(entry.path().string() + ": did not parse clean");
-      if (!result.diagnostics.empty())
-        return fail(entry.path().string() + ": left diagnostics");
+      const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+          *language.language.parser, text, entry.path().filename().string());
 
-      const cursiv::AstNode* const root = result.value;
-      if (root == nullptr ||
-          root->type != &cursiv::kAstTypeTag<qif::ast::Document>)
-        return fail(entry.path().string() + ": built no document");
+      const auto* const root = result.valueAs<qif::ast::Document>();
+      CHECK(root != nullptr);
     }
-  if (count == 0) return fail("no .qif example found");
+  }
+  CHECK(count != 0);
+}
 
-  std::printf("qif: %d example(s) parse\n", count);
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
   return cursiv::test::report("qif_grammar_test");
 }

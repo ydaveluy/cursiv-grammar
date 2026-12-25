@@ -34,6 +34,7 @@ struct QuadraticSection : cursiv::Extends<cursiv::AstNode> {
 };
 struct Model : cursiv::Extends<cursiv::AstNode> {
   string_view name;
+  optional<string_view> remark;  // the rest of the NAME card
   boolean free;
   vector<string_view> objectiveSenses;
   vector<RowDecl*> rows;

@@ -2,13 +2,12 @@
 // does, parse every file of example/, and check each tree.
 
 #include <algorithm>
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -19,14 +18,7 @@
 
 namespace {
 
-int fail(const std::string& what) {
-  std::fprintf(stderr, "szf: %s\n", what.c_str());
-  return 1;
-}
-
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   namespace fs = std::filesystem;
 
   std::vector<fs::path> files;
@@ -34,28 +26,21 @@ int main() {
        fs::directory_iterator(CURSIV_EXAMPLE_DIR))
     if (entry.is_regular_file()) files.push_back(entry.path());
   std::sort(files.begin(), files.end());
-  if (files.empty()) return fail("no example to parse");
+  REQUIRE(!files.empty());
 
   const auto language =
       cursiv::createLanguage<szf::SzfCoreServices, szf::SzfSharedCoreServices,
                              szf::install_core_module>();
 
   for (const fs::path& path : files) {
-    std::ifstream file(path);
-    if (!file) return fail(path.string() + ": the example is not readable");
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+    const std::string text = cursiv::test::readFile(path.string());
+    CHECK(!text.empty());
 
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    // `recovered()` is set when the parser had to repair the input to keep
-    // going: a clean document leaves it false.
-    if (result.cst().recovered())
-      return fail(path.string() + ": does not parse clean");
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, path.filename().string());
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr || root->type != &cursiv::kAstTypeTag<szf::ast::File>)
-      return fail(path.string() + ": the parse built no File");
+    const auto* const root = result.valueAs<szf::ast::File>();
+    CHECK(root != nullptr);
   }
 
   {
@@ -66,14 +51,13 @@ int main() {
         "<region> sample=*sine\n"
         "<sample> base64data=ab==\n//payload\n<effect> type=eq";
     const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* file = cursiv::ast_cast<szf::ast::File>(result.value);
-    if (!result.accepted || result.cst().recovered() || !file ||
-        file->elements.size() != 14 ||
-        result.nodes().size() != file->elements.size() + 1)
-      return fail("flat headers, directives and opcodes");
-    for (const auto* element : file->elements)
-      if (element->parent != file) return fail("element parent");
+
+    REQUIRE(file);
+    REQUIRE(file->elements.size() == 14);
+    REQUIRE(result.nodes().size() == file->elements.size() + 1);
+    for (const auto* element : file->elements) CHECK(element->parent == file);
     const auto* definition =
         cursiv::ast_cast<szf::ast::Definition>(file->elements[0]);
     const auto* include =
@@ -82,25 +66,51 @@ int main() {
     const auto* key = cursiv::ast_cast<szf::ast::Opcode>(file->elements[6]);
     const auto* payload =
         cursiv::ast_cast<szf::ast::Opcode>(file->elements[11]);
-    if (!definition || definition->name != "DIR" || definition->value != "my" ||
-        !include || include->path != "$DIR/part.sfz" || !sample ||
-        sample->key != "sample" || sample->value != "Kick big.wav" || !key ||
-        key->key != "key" || key->value != "-12" || !payload ||
-        payload->key != "base64data" || payload->value != "ab==\n//payload\n")
-      return fail("raw opcode, definition, include or base64 value");
+    REQUIRE(definition);
+    CHECK(definition->name == "DIR");
+    CHECK(definition->value == "my");
+    REQUIRE(include);
+    CHECK(include->path == "$DIR/part.sfz");
+    REQUIRE(sample);
+    CHECK(sample->key == "sample");
+    CHECK(sample->value == "Kick big.wav");
+    REQUIRE(key);
+    CHECK(key->key == "key");
+    CHECK(key->value == "-12");
+    REQUIRE(payload);
+    CHECK(payload->key == "base64data");
+    CHECK(payload->value == "ab==\n//payload\n");
+  }
+  // The blanks inside a value belong to it, those before the next opcode, a
+  // header, a comment, a directive or the end of the line do not.
+  {
+    const std::string source =
+        "<region> a=x y/z  b=c  d=1 e=p-q r-s=t f=u \t<global> g=v $w/ x$1=2"
+        " h=  #define $X 1\ni=/ / /*c*/ j=k/l//m";
+    const auto result =
+        cursiv::test::expectCleanParse(*language.language.parser, source);
+    const auto* file = result.valueAs<szf::ast::File>();
+    REQUIRE(file);
+    std::string read;
+    for (const auto* element : file->elements)
+      if (const auto* opcode = cursiv::ast_cast<szf::ast::Opcode>(element))
+        read +=
+            std::string(opcode->key) + "[" + std::string(opcode->value) + "]";
+    CHECK(read ==
+          "a[x y/z]b[c]d[1]e[p-q r-s=t]f[u]g[v $w/]x$1[2]h[]i[/ /]j[k/l]");
   }
   {
     const std::string source =
         "#define $T base64data\n<sample> $T=ab==\n//notcomment\n"
         "<region> sample=*sine";
     const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     bool preserved = false;
     for (cursiv::NodeId id = 0; id < result.cst().size(); ++id)
       preserved |= result.cst()[id].isHidden() &&
                    result.cst().text(id) == "//notcomment";
-    if (!result.accepted || result.cst().recovered() || !preserved)
-      return fail("macro-sensitive source comment remains in CST");
+
+    CHECK(preserved);
   }
   for (const auto& [source, code] :
        std::vector<std::pair<std::string, std::string>>{
@@ -112,16 +122,23 @@ int main() {
     document.language = &language.language;
     document.parseResult = language.language.parser->parse(
         document.textDocument().getText(), cursiv::kNoCancel);
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document, diagnostics,
-                                                          cursiv::kNoCancel);
-    if (!document.parseResult.accepted ||
-        document.parseResult.cst().recovered() || diagnostics.size() != 1 ||
-        !diagnostics[0].code || diagnostics[0].code->string() != code ||
-        diagnostics[0].range.begin > diagnostics[0].range.end ||
-        diagnostics[0].range.end > source.size())
-      return fail("runtime diagnostic " + code);
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            document, cursiv::kNoCancel);
+    REQUIRE(document.parseResult.accepted);
+    REQUIRE(!document.parseResult.cst().recovered());
+    REQUIRE(diagnostics.size() == 1);
+    REQUIRE(diagnostics[0].code);
+    CHECK(diagnostics[0].code->string() == code);
+    REQUIRE(diagnostics[0].range.begin <= diagnostics[0].range.end);
+    CHECK(diagnostics[0].range.end <= source.size());
   }
-  std::puts("szf: every example parses");
-  return 0;
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("szf_grammar_test");
 }

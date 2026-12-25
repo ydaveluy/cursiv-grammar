@@ -4,8 +4,7 @@
 cursiv_generate_language(ID vaxscan
     GRAMMAR    vaxscan/VaxscanGrammar.hpp
     NAMESPACE  vaxscan::Vaxscan
-    EXTENSIONS .scn
-    OUT        vaxscan/generated)
+    EXTENSIONS .scn)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

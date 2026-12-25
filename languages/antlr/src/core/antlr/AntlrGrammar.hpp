@@ -44,7 +44,8 @@ constexpr auto optionsBlock() {
 
 struct Antlr : cursiv::GrammarSpec {
   struct BLOCK_COMMENT : terminal<through(lit<"/*">, lit<"*/">)> {};
-  struct LINE_COMMENT : terminal<lit<"//"> + many(cr<R"(^\r\n)">)> {};
+  // Reads any bytes, UTF-8 or not, up to a line end.
+  struct LINE_COMMENT : terminal<lit<"//"> + many(!cr<R"(\r\n)"> + byte)> {};
   struct WS : terminal<some(cr<R"( \t\r\n\f\uFEFF)">)> {};
 
   static constexpr auto IdStart = cr<

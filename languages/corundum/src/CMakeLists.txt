@@ -4,8 +4,7 @@
 cursiv_generate_language(ID corundum
     GRAMMAR    corundum/CorundumGrammar.hpp
     NAMESPACE  corundum::Corundum
-    EXTENSIONS .rb
-    OUT        corundum/generated)
+    EXTENSIONS .rb)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

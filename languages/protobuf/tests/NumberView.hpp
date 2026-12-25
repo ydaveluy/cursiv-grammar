@@ -9,10 +9,7 @@ using J = cursiv::JsonValue;
 void append_numbers(const cursiv::AstNode& n, J::Array& nums) {
   auto add = [&](const char* role, std::string_view raw, bool real = false) {
     auto v = protobuf::number_value(raw, real);
-    J::Object x{{"role", role},
-                {"raw", raw},
-                {"kind", "invalid"},
-                {"value", "invalid"}};
+    J::Object x{{"role", role}, {"kind", "invalid"}, {"value", "invalid"}};
     if (v)
       std::visit(
           [&](auto value) {

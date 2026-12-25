@@ -13,7 +13,8 @@ struct KirikiriTjs : cursiv::GrammarSpec {
                             lit<"\xE2\x80\xA8"> | lit<"\xE2\x80\xA9"> |
                             lit<"\xEF\xBB\xBF">)> {};
   struct SHEBANG : terminal<lit<"#!"> + many(cr<R"(^\r\n)">)> {};
-  struct SL_COMMENT : terminal<lit<"//"> + many(cr<R"(^\r\n\x00)">)> {};
+  // Reads any bytes, UTF-8 or not, up to a line end or a NUL.
+  struct SL_COMMENT : terminal<lit<"//"> + many(!cr<R"(\r\n\x00)"> + byte)> {};
   // Native nested comments advance one character at inner delimiters. The
   // recursive body leaves their slash for its caller; the outer token owns it.
   struct CommentBody
@@ -210,24 +211,18 @@ struct KirikiriTjs : cursiv::GrammarSpec {
       : rule<create<ast::Arg>(assign<&ast::Arg::value>(ref<AssignExpr>) +
                               option(flag<&ast::Arg::star>(lit<"*">)))  //
              | create<ast::Arg>(flag<&ast::Arg::star>(lit<"*">))> {};
-  template <class T>
-  static constexpr auto ArgumentsInto =
+  static constexpr auto NextArgument =
+      lit<","> +
+      append<&ast::Invocation::args>(ref<Argument> | create<ast::Arg>);
+  static constexpr auto Arguments =
       lit<"("> +
-      (flag<&T::spreadArgs>(lit<"...">) |
-       option((append<&T::args>(ref<Argument>) +
-               many(lit<","> +
-                    append<&T::args>(ref<Argument> | create<ast::Arg>))) |
-              (append<&T::args>(create<ast::Arg>) +
-               some(lit<","> +
-                    append<&T::args>(ref<Argument> | create<ast::Arg>))))) +
+      (flag<&ast::Invocation::spreadArgs>(lit<"...">) |
+       option((append<&ast::Invocation::args>(ref<Argument>) +
+               many(NextArgument)) |
+              (append<&ast::Invocation::args>(create<ast::Arg>) +
+               some(NextArgument)))) +
       lit<")">;
 
-  struct MemberCallExpr;
-  // The final call supplies the constructor arguments.
-  struct NewExpr
-      : rule<create<ast::NewExpr>(
-            kw<"new"> + assign<&ast::NewExpr::callee>(ref<MemberCallExpr>) +
-            ArgumentsInto<ast::NewExpr>)> {};
   static constexpr auto TypeConverterText =
       kw<"int"> | kw<"real"> | kw<"string">;
   struct TypeConvertExpr
@@ -242,25 +237,22 @@ struct KirikiriTjs : cursiv::GrammarSpec {
                  assign<&ast::TypeConvertExpr::targetType>(TypeConverterText) +
                  assign<&ast::TypeConvertExpr::operand>(ref<UnaryChainExpr>))> {
   };
-  struct MemberCallExpr
-      : rule<ref<PrimaryExpr> +
-             many(nest<ast::MemberExpr,
-                       &ast::MemberExpr::object>(
-                      flag<&ast::MemberExpr::computed>(lit<"[">) +
-                      ExpressionsInto<&ast::MemberExpr::indices> + lit<"]">)  //
-                  | nest<ast::MemberExpr,
-                         &ast::MemberExpr::object>(
-                        lit<"."> + assign<&ast::MemberExpr::property>(
-                                       ref<IdentifierName>))  //
-                  |
-                  nest<ast::CallExpr,
-                       &ast::CallExpr::callee>(ArgumentsInto<ast::CallExpr>)  //
-                  | nest<ast::PostfixUpdateExpr,
-                         &ast::PostfixUpdateExpr::operand>(
-                        assign<&ast::PostfixUpdateExpr::op>(lit<"++"> |
-                                                            lit<"--">))  //
-                  | nest<ast::EvalExpr, &ast::EvalExpr::operand>(
-                        lit<"!", !cr<"=">>))> {};
+  static constexpr auto MemberCallStep =
+      nest<ast::MemberExpr, &ast::MemberExpr::object>(
+          flag<&ast::MemberExpr::computed>(lit<"[">) +
+          ExpressionsInto<&ast::MemberExpr::indices> + lit<"]">) |
+      nest<ast::MemberExpr, &ast::MemberExpr::object>(
+          lit<"."> + assign<&ast::MemberExpr::property>(ref<IdentifierName>)) |
+      nest<ast::CallExpr, &ast::CallExpr::callee>(Arguments) |
+      nest<ast::PostfixUpdateExpr, &ast::PostfixUpdateExpr::operand>(
+          assign<&ast::PostfixUpdateExpr::op>(lit<"++"> | lit<"--">)) |
+      nest<ast::EvalExpr, &ast::EvalExpr::operand>(lit<"!", !cr<"=">>);
+  struct MemberCallExpr : rule<ref<PrimaryExpr> + many(MemberCallStep)> {};
+  // The final call supplies the constructor arguments.
+  struct NewTarget
+      : rule<ref<PrimaryExpr> + many(MemberCallStep) +
+             nest<ast::NewExpr, &ast::NewExpr::callee>(Arguments)> {};
+  struct NewExpr : rule<kw<"new"> + ref<NewTarget>> {};
   // Native incontextof is right-associative above unary; instanceof and
   // postfix isvalid are native unary productions, not relational operators.
   struct ContextExpr

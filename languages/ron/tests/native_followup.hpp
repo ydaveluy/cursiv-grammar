@@ -1,11 +1,10 @@
 #pragma once
 
-#include <cstdio>
-
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "ron/ast.hpp"
 
-inline bool native_followup(const cursiv::Parser& parser) {
+inline void native_followup(const cursiv::Parser& parser) {
   namespace ast = ron::ast;
   const auto clean = [&](const auto& result) {
     return result.accepted && !result.cst().recovered() &&
@@ -29,33 +28,26 @@ inline bool native_followup(const cursiv::Parser& parser) {
                            ? std::get_if<ast::Range*>(&doc->values[0]->payload)
                            : nullptr;
     const auto* range = held ? *held : nullptr;
-    if (!clean(r) || !range || range->inclusive != c.inclusive ||
-        bool(range->start) != bool(c.start) ||
-        bool(range->end) != bool(c.end) ||
-        (c.start &&
-         (range->start->text != c.start || range->start->parent != range)) ||
-        (c.end && (range->end->text != c.end || range->end->parent != range)) ||
-        range->parent != doc->values[0]) {
-      std::fprintf(stderr, "ron range AST: %s\n", c.text);
-      return false;
-    }
+    REQUIRE(clean(r));
+    REQUIRE(range);
+    CHECK(range->inclusive == c.inclusive);
+    CHECK(bool(range->start) == bool(c.start));
+    CHECK(bool(range->end) == bool(c.end));
+    REQUIRE(!c.start ||
+            (range->start->text == c.start && range->start->parent == range));
+    REQUIRE(!c.end ||
+            (range->end->text == c.end && range->end->parent == range));
+    CHECK(range->parent == doc->values[0]);
   }
   for (const char* text :
        {"1_", "1__2", "1e_2", "1f32", "0xFFu16", "[1..2, ..=3, ..]", "_",
         "NaNi8", "#![type=\"SomeType\"]\nSomeType(a:1)",
         "#![schema=\"url\"]\ntrue",
         "# ! [ enable ( implicit_some ) ]\nSome(1)"})
-    if (!clean(parser.parse(text, cursiv::kNoCancel))) {
-      std::fprintf(stderr, "ron native form: %s\n", text);
-      return false;
-    }
+    CHECK(clean(parser.parse(text, cursiv::kNoCancel)));
   for (const char* text :
        {"0XFF", "0b_1", "0x_1", "0x___", "1._2", "1e_", "1u123", "1.2u8",
         "3..=", "#![enable()]\ntrue", "#![unknown(foo)]\ntrue",
         "#![enable(unknown)]\ntrue"})
-    if (clean(parser.parse(text, cursiv::kNoCancel))) {
-      std::fprintf(stderr, "ron invalid native form accepted: %s\n", text);
-      return false;
-    }
-  return true;
+    CHECK(!clean(parser.parse(text, cursiv::kNoCancel)));
 }

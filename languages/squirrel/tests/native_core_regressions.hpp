@@ -1,11 +1,12 @@
 #pragma once
 #include <cstdint>
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 #include <variant>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "squirrel/CoreServices.hpp"
@@ -14,19 +15,17 @@ namespace squirrel_native_cases {
 namespace ast = squirrel::ast;
 
 template <class Services, class Check>
-bool inspect(const Services& services, const char* id,
+void inspect(const Services& services, const char* id,
              const std::string& source, Check check) {
-  const auto parsed = services.parser->parse(source, cursiv::kNoCancel);
+  const auto parsed =
+      cursiv::test::expectCleanParse(*services.parser, source, id);
   const auto* root = parsed.template valueAs<ast::Chunk>();
-  if (!parsed.accepted || parsed.cst().recovered() ||
-      !parsed.diagnostics.empty() || !root || parsed.cst().text() != source) {
-    std::fprintf(stderr, "squirrel: %s: parse failed: %s\n", id,
-                 source.c_str());
-    return false;
-  }
+
+  REQUIRE(root);
+  CHECK(parsed.cst().text() == source);
   bool owned = !root->parent;
   std::unordered_set<const cursiv::AstNode*> seen;
-  const auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+  const auto walk = [&](auto&& self, const cursiv::AstNode& node) {
     if (!seen.insert(&node).second || node.cstNodeId >= parsed.cst().size()) {
       owned = false;
       return;
@@ -41,11 +40,7 @@ bool inspect(const Services& services, const char* id,
         });
   };
   walk(walk, *root);
-  if (owned && seen.size() == parsed.nodes().size() && check(*root))
-    return true;
-  std::fprintf(stderr, "squirrel: %s: AST/parent regression: %s\n", id,
-               source.c_str());
-  return false;
+  CHECK(owned && seen.size() == parsed.nodes().size() && check(*root));
 }
 inline const ast::Expr* rhs(const ast::Chunk& root) {
   const auto* local = root.body.size() == 1
@@ -53,7 +48,7 @@ inline const ast::Expr* rhs(const ast::Chunk& root) {
                           : nullptr;
   return local && local->vars.size() == 1 ? local->vars[0]->init : nullptr;
 }
-inline bool run() {
+inline void run() {
   const auto language =
       cursiv::createLanguage<squirrel::SquirrelCoreServices,
                              squirrel::SquirrelSharedCoreServices,
@@ -106,10 +101,9 @@ inline bool run() {
       {"parenthesized-class-expression", "(class{});"},
       {"parenthesized-function-expression", "(function(){});"},
   };
-  for (const auto& c : positives)
-    if (!inspect(services, c.id, c.source,
-                 [](const ast::Chunk&) { return true; }))
-      return false;
+  for (const auto& c : positives) {
+    inspect(services, c.id, c.source, [](const ast::Chunk&) { return true; });
+  }
   const Case negatives[] = {
       {"CR-not-statement-end", "local a=1\rlocal b=2;"},
       {"formfeed-not-whitespace", "local\fx=1;"},
@@ -133,16 +127,11 @@ inline bool run() {
       {"newline-index", "local x=a\n[0];"},
       {"computed-slot-needs-comma", "local t={a=1\n[0]=2};"},
   };
-  const auto reject = [&](const char* id, const std::string& source) {
+  const auto reject = [&](const std::string& source) {
     const auto r = services.parser->parse(source, cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty())
-      return true;
-    std::fprintf(stderr, "squirrel: %s: native-invalid syntax accepted: %s\n",
-                 id, source.c_str());
-    return false;
+    CHECK(!r.accepted || r.cst().recovered() || !r.diagnostics.empty());
   };
-  for (const auto& c : negatives)
-    if (!reject(c.id, c.source)) return false;
+  for (const auto& c : negatives) reject(c.source);
   const char* reserved[] = {
       "while",   "do",     "if",       "else",    "break",      "continue",
       "return",  "null",   "function", "local",   "for",        "foreach",
@@ -153,13 +142,9 @@ inline bool run() {
       "rawcall",
   };
   for (const char* word : reserved) {
-    if (!reject("reserved local", std::string("local ") + word + "=1;"))
-      return false;
-    if (!reject("reserved parameter",
-                std::string("function f(") + word + "){}"))
-      return false;
-    if (!reject("reserved property", std::string("local x=o.") + word + ";"))
-      return false;
+    reject(std::string("local ") + word + "=1;");
+    reject(std::string("function f(") + word + "){}");
+    reject(std::string("local x=o.") + word + ";");
   }
   const char* names[] = {
       "constructor", "constructorValue", "this_value",
@@ -167,128 +152,107 @@ inline bool run() {
       "__LINE__x",   "__FILE__name",     "This",
       "Base",
   };
-  for (const char* name : names)
-    if (!inspect(services, "identifier boundary",
-                 std::string("local ") + name + "=1;",
-                 [&](const ast::Chunk& root) {
-                   const auto* decl =
-                       root.body.size() == 1
-                           ? cursiv::ast_cast<ast::LocalVarDecl>(root.body[0])
-                           : nullptr;
-                   return decl && decl->vars.size() == 1 &&
-                          decl->vars[0]->name == name;
-                 }))
-      return false;
-  if (!inspect(services, "native atom kinds", "local x=this;",
-               [](const ast::Chunk& root) {
-                 return cursiv::ast_cast<ast::ThisExpr>(rhs(root));
-               }))
-    return false;
-  if (!inspect(services, "base atom", "local x=base;",
-               [](const ast::Chunk& root) {
-                 return cursiv::ast_cast<ast::BaseExpr>(rhs(root));
-               }))
-    return false;
-  for (const char* name : {"__LINE__", "__FILE__"})
-    if (!inspect(
-            services, "source constant", std::string("local x=") + name + ";",
+  for (const char* name : names) {
+    inspect(services, "identifier boundary",
+            std::string("local ") + name + "=1;", [&](const ast::Chunk& root) {
+              const auto* decl =
+                  root.body.size() == 1
+                      ? cursiv::ast_cast<ast::LocalVarDecl>(root.body[0])
+                      : nullptr;
+              return decl && decl->vars.size() == 1 &&
+                     decl->vars[0]->name == name;
+            });
+  }
+  inspect(services, "native atom kinds", "local x=this;",
+          [](const ast::Chunk& root) {
+            return cursiv::ast_cast<ast::ThisExpr>(rhs(root));
+          });
+  inspect(services, "base atom", "local x=base;", [](const ast::Chunk& root) {
+    return cursiv::ast_cast<ast::BaseExpr>(rhs(root));
+  });
+  for (const char* name : {"__LINE__", "__FILE__"}) {
+    inspect(services, "source constant", std::string("local x=") + name + ";",
             [&](const ast::Chunk& root) {
               const auto* c = cursiv::ast_cast<ast::SourceConstant>(rhs(root));
               return c && c->name == name;
-            }))
-      return false;
-  if (!inspect(services, "rawcall AST",
-               "local x=rawcall(f,this,3){slot=1,[\"key\"]=2};",
-               [](const ast::Chunk& root) {
-                 const auto* call =
-                     cursiv::ast_cast<ast::RawCallExpr>(rhs(root));
-                 const auto* callee =
-                     call && call->args.size() == 3
-                         ? cursiv::ast_cast<ast::Ident>(call->args[0])
-                         : nullptr;
-                 if (!callee || callee->name != "f" ||
-                     !cursiv::ast_cast<ast::ThisExpr>(call->args[1]) ||
-                     call->initializers.size() != 2)
-                   return false;
-                 const auto& key = call->initializers[1]->key;
-                 const auto* expr = std::get_if<ast::Expr*>(&key);
-                 const auto* text =
-                     expr ? cursiv::ast_cast<ast::StringLit>(*expr) : nullptr;
-                 return text && text->value == "key";
-               }))
-    return false;
-  if (!inspect(services, "call args and computed initializer",
-               "local x=f(a b,c){[1,2]=3};", [](const ast::Chunk& root) {
-                 const auto* call = cursiv::ast_cast<ast::CallExpr>(rhs(root));
-                 if (!call || call->args.size() != 3 ||
-                     call->initializers.size() != 1)
-                   return false;
-                 const auto* expr =
-                     std::get_if<ast::Expr*>(&call->initializers[0]->key);
-                 const auto* comma =
-                     expr ? cursiv::ast_cast<ast::BinaryExpr>(*expr) : nullptr;
-                 return comma && comma->op == ",";
-               }))
-    return false;
-  if (!inspect(
-          services, "table constructor",
-          "local t={constructor(){return this;}};", [](const ast::Chunk& root) {
-            const auto* table = cursiv::ast_cast<ast::TableExpr>(rhs(root));
-            return table && table->items.size() == 1 &&
-                   std::holds_alternative<ast::ConstructorDecl*>(
-                       table->items[0]);
-          }))
-    return false;
-  if (!inspect(
-          services, "class computed target and conditional base",
-          "class slots[\"C\"] extends flag?A:B{}", [](const ast::Chunk& root) {
-            const auto* decl =
-                root.body.size() == 1
-                    ? cursiv::ast_cast<ast::ClassDecl>(root.body[0])
-                    : nullptr;
-            const auto* target =
-                decl ? cursiv::ast_cast<ast::IndexExpr>(decl->target) : nullptr;
-            const auto* key =
-                target ? cursiv::ast_cast<ast::StringLit>(target->index)
-                       : nullptr;
-            return key && key->value == "C" &&
-                   cursiv::ast_cast<ast::CondExpr>(decl->base);
-          }))
-    return false;
-  if (!inspect(
-          services, "root class target and grouped base",
-          "class ::ns.C extends (chooseBase()){}", [](const ast::Chunk& root) {
-            const auto* decl =
-                root.body.size() == 1
-                    ? cursiv::ast_cast<ast::ClassDecl>(root.body[0])
-                    : nullptr;
-            const auto* member =
-                decl ? cursiv::ast_cast<ast::MemberExpr>(decl->target)
-                     : nullptr;
-            const auto* name =
-                member ? cursiv::ast_cast<ast::Ident>(member->object) : nullptr;
-            const auto* base =
-                decl ? cursiv::ast_cast<ast::ParenExpr>(decl->base) : nullptr;
-            return name && name->rootScoped && name->name == "ns" &&
-                   member->field == "C" && base &&
-                   cursiv::ast_cast<ast::CallExpr>(base->inner);
-          }))
-    return false;
-  if (!inspect(services, "anonymous class base expression",
-               "local C=class extends bases[i]{};", [](const ast::Chunk& root) {
-                 const auto* c = cursiv::ast_cast<ast::ClassExpr>(rhs(root));
-                 return c && cursiv::ast_cast<ast::IndexExpr>(c->base);
-               }))
-    return false;
-  if (!inspect(services, "closed class separator", "class C{} local x=1;",
-               [](const ast::Chunk& root) {
-                 return root.body.size() == 2 &&
-                        cursiv::ast_cast<ast::ClassDecl>(root.body[0]) &&
-                        cursiv::ast_cast<ast::LocalVarDecl>(root.body[1]);
-               }))
-    return false;
-  if (!inspect(
-          services, "enum newline and optional comma",
+            });
+  }
+  inspect(
+      services, "rawcall AST", "local x=rawcall(f,this,3){slot=1,[\"key\"]=2};",
+      [](const ast::Chunk& root) {
+        const auto* call = cursiv::ast_cast<ast::RawCallExpr>(rhs(root));
+        const auto* callee = call && call->args.size() == 3
+                                 ? cursiv::ast_cast<ast::Ident>(call->args[0])
+                                 : nullptr;
+        if (!callee || callee->name != "f" ||
+            !cursiv::ast_cast<ast::ThisExpr>(call->args[1]) ||
+            call->initializers.size() != 2)
+          return false;
+        const auto& key = call->initializers[1]->key;
+        const auto* expr = std::get_if<ast::Expr*>(&key);
+        const auto* text =
+            expr ? cursiv::ast_cast<ast::StringLit>(*expr) : nullptr;
+        return text && text->value == "key";
+      });
+  inspect(
+      services, "call args and computed initializer",
+      "local x=f(a b,c){[1,2]=3};", [](const ast::Chunk& root) {
+        const auto* call = cursiv::ast_cast<ast::CallExpr>(rhs(root));
+        if (!call || call->args.size() != 3 || call->initializers.size() != 1)
+          return false;
+        const auto* expr = std::get_if<ast::Expr*>(&call->initializers[0]->key);
+        const auto* comma =
+            expr ? cursiv::ast_cast<ast::BinaryExpr>(*expr) : nullptr;
+        return comma && comma->op == ",";
+      });
+  inspect(
+      services, "table constructor", "local t={constructor(){return this;}};",
+      [](const ast::Chunk& root) {
+        const auto* table = cursiv::ast_cast<ast::TableExpr>(rhs(root));
+        return table && table->items.size() == 1 &&
+               std::holds_alternative<ast::ConstructorDecl*>(table->items[0]);
+      });
+  inspect(
+      services, "class computed target and conditional base",
+      "class slots[\"C\"] extends flag?A:B{}", [](const ast::Chunk& root) {
+        const auto* decl = root.body.size() == 1
+                               ? cursiv::ast_cast<ast::ClassDecl>(root.body[0])
+                               : nullptr;
+        const auto* target =
+            decl ? cursiv::ast_cast<ast::IndexExpr>(decl->target) : nullptr;
+        const auto* key =
+            target ? cursiv::ast_cast<ast::StringLit>(target->index) : nullptr;
+        return key && key->value == "C" &&
+               cursiv::ast_cast<ast::CondExpr>(decl->base);
+      });
+  inspect(
+      services, "root class target and grouped base",
+      "class ::ns.C extends (chooseBase()){}", [](const ast::Chunk& root) {
+        const auto* decl = root.body.size() == 1
+                               ? cursiv::ast_cast<ast::ClassDecl>(root.body[0])
+                               : nullptr;
+        const auto* member =
+            decl ? cursiv::ast_cast<ast::MemberExpr>(decl->target) : nullptr;
+        const auto* name =
+            member ? cursiv::ast_cast<ast::Ident>(member->object) : nullptr;
+        const auto* base =
+            decl ? cursiv::ast_cast<ast::ParenExpr>(decl->base) : nullptr;
+        return name && name->rootScoped && name->name == "ns" &&
+               member->field == "C" && base &&
+               cursiv::ast_cast<ast::CallExpr>(base->inner);
+      });
+  inspect(services, "anonymous class base expression",
+          "local C=class extends bases[i]{};", [](const ast::Chunk& root) {
+            const auto* c = cursiv::ast_cast<ast::ClassExpr>(rhs(root));
+            return c && cursiv::ast_cast<ast::IndexExpr>(c->base);
+          });
+  inspect(services, "closed class separator", "class C{} local x=1;",
+          [](const ast::Chunk& root) {
+            return root.body.size() == 2 &&
+                   cursiv::ast_cast<ast::ClassDecl>(root.body[0]) &&
+                   cursiv::ast_cast<ast::LocalVarDecl>(root.body[1]);
+          });
+  inspect(services, "enum newline and optional comma",
           "enum\nE\n{\nA\nB\n=\n2,\n} local x=1;", [](const ast::Chunk& root) {
             const auto* e = root.body.size() == 2
                                 ? cursiv::ast_cast<ast::EnumDecl>(root.body[0])
@@ -296,11 +260,8 @@ inline bool run() {
             return e && e->items.size() == 2 && e->items[0]->name == "A" &&
                    !e->items[0]->value && e->items[1]->name == "B" &&
                    cursiv::ast_cast<ast::IntLit>(e->items[1]->value);
-          }))
-    return false;
-  if (!inspect(services, "CR keeps line comment open", "//comment\rhidden=1;",
-               [](const ast::Chunk& root) { return root.body.empty(); }))
-    return false;
-  return true;
+          });
+  inspect(services, "CR keeps line comment open", "//comment\rhidden=1;",
+          [](const ast::Chunk& root) { return root.body.empty(); });
 }
 }  // namespace squirrel_native_cases

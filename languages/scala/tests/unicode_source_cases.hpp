@@ -1,9 +1,9 @@
 #pragma once
-#include <cstdio>
 #include <string_view>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
@@ -12,7 +12,7 @@
 #include "scala/UnicodeSource.hpp"
 #include "scala/ast.hpp"
 namespace scala_unicode_source {
-inline bool run(const scala::ScalaCoreServices& services,
+inline void run(const scala::ScalaCoreServices& services,
                 const scala::ScalaSharedCoreServices& shared) {
   namespace ast = scala::ast;
   struct Case {
@@ -129,23 +129,12 @@ inline bool run(const scala::ScalaCoreServices& services,
     auto document = shared.documentFactory->fromString(
         test.source, "file:///unicode-source.scala", cursiv::kNoCancel);
     const auto& r = document->parseResult;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(*document, diagnostics,
-                                                 cursiv::kNoCancel);
+    const auto diagnostics = services.documentValidator->validateDocument(
+        *document, cursiv::kNoCancel);
     const bool clean = r.accepted && !r.cst().recovered() &&
                        r.diagnostics.empty() && diagnostics.empty();
-    const auto fail = [&](const char* reason) {
-      std::fprintf(stderr,
-                   "scala Unicode source: %s %s expected=%d clean=%d\n%s\n",
-                   test.id, reason, test.valid, clean, test.source);
-      for (const auto& d : r.diagnostics)
-        std::fprintf(stderr, "  parse kind=%d bytes=%zu..%zu\n", int(d.kind),
-                     std::size_t(d.begin), std::size_t(d.end));
-      for (const auto& d : diagnostics)
-        std::fprintf(stderr, "  %s\n", d.message.c_str());
-      return false;
-    };
-    if (clean != test.valid) return fail("native classification");
+
+    CHECK(clean == test.valid);
     const std::string_view id(test.id);
     if (!test.valid) {
       if (id.starts_with("physical-")) {
@@ -155,50 +144,50 @@ inline bool run(const scala::ScalaCoreServices& services,
                               : "scala.physical-literal-newline";
         for (const auto& d : diagnostics)
           precise |= d.code && d.code->isString() && d.code->string() == code;
-        if (!r.accepted || r.cst().recovered() || !precise)
-          return fail("physical spelling diagnostic");
+        REQUIRE(r.accepted);
+        REQUIRE(!r.cst().recovered());
+        REQUIRE(precise);
       }
       continue;
     }
     std::unordered_set<const cursiv::AstNode*> seen;
-    bool parents = cursiv::ast_cast<ast::CompilationUnit>(r.value) != nullptr;
-    const auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
-      if (!seen.insert(&node).second) {
-        parents = false;
-        return;
-      }
+    REQUIRE(cursiv::ast_cast<ast::CompilationUnit>(r.value));
+    const auto walk = [&](auto&& self, const cursiv::AstNode& node) {
+      const bool unvisited = seen.insert(&node).second;
+      CHECK(unvisited);
+      if (!unvisited) return;
       services.astReflection->visitProperties(
           node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-            parents &= child.parent == &node &&
-                       r.cst().contains(node.cstNodeId, child.cstNodeId);
+            CHECK(child.parent == &node);
+            CHECK(r.cst().contains(node.cstNodeId, child.cstNodeId));
             self(self, child);
           });
     };
-    if (r.value) walk(walk, *r.value);
-    if (!parents || seen.size() != r.nodes().size())
-      return fail("AST ownership/CST");
+    walk(walk, *r.value);
+    REQUIRE(seen.size() == r.nodes().size());
     if (id == "keyword-val" || id == "unicode-line-comment-close" ||
         id == "unicode-line-comment-open" || id == "unicode-block-comment") {
       bool named = false;
       for (const auto* node : r.nodes())
         if (const auto* p = cursiv::ast_cast<ast::VarPattern>(node))
           named |= p->name == "x";
-      if (!named) return fail("decoded declaration survives");
+      REQUIRE(named);
     }
     if (id == "keyword-val") {
       bool raw = false;
-      for (const auto* node : r.nodes())
+      for (const auto* node : r.nodes()) {
         if (cursiv::ast_cast<ast::PatDef>(node))
           raw |= r.cst().text(node->cstNodeId).find("v\\u0061l") !=
                  std::string_view::npos;
-      if (!raw) return fail("original source span");
+      }
+      REQUIRE(raw);
     }
     if (id == "keyword-prefix-name") {
       bool canonical = false;
       for (const auto* node : r.nodes())
         if (const auto* p = cursiv::ast_cast<ast::VarPattern>(node))
           canonical |= p->name == "ifx";
-      if (!canonical) return fail("translated name");
+      REQUIRE(canonical);
     }
     if (id == "generated-slash-infix-name") {
       bool shape = false;
@@ -208,14 +197,14 @@ inline bool run(const scala::ScalaCoreServices& services,
           shape |=
               p->op == "\\" && rhs && rhs->path && rhs->path->root == "uD800";
         }
-      if (!shape) return fail("generated slash is an operator, not Unicode");
+      REQUIRE(shape);
     }
     if (id == "utf16-high-char") {
       bool raw = false;
       for (const auto* node : r.nodes())
         if (const auto* p = cursiv::ast_cast<ast::CharLit>(node))
           raw |= p->text == "'\\uD800'";
-      if (!raw) return fail("single UTF16 Char spelling");
+      REQUIRE(raw);
     }
     if (id == "unicode-nul-char" || id == "unicode-nul-string") {
       bool nul = false;
@@ -225,14 +214,14 @@ inline bool run(const scala::ScalaCoreServices& services,
         if (const auto* p = cursiv::ast_cast<ast::StringLit>(node))
           nul |= p->text.size() == 3 && p->text[1] == '\0';
       }
-      if (!nul) return fail("embedded NUL width/value");
+      REQUIRE(nul);
     }
     if (id == "unicode-crlf-string" || id == "unicode-crlf-triple") {
       bool pair = false;
       for (const auto* node : r.nodes())
         if (const auto* p = cursiv::ast_cast<ast::StringLit>(node))
           pair |= p->text.find("\r\n") != std::string_view::npos;
-      if (!pair) return fail("CRLF pair not coalesced");
+      REQUIRE(pair);
     }
   }
   struct Translation {
@@ -252,26 +241,16 @@ inline bool run(const scala::ScalaCoreServices& services,
     cursiv::SourceTranslation translation(test.source);
     translator.translate(kUri, test.source, translation, cursiv::kNoCancel);
     translation.finish();
-    if (translation.text() != test.text ||
-        (!translation.errors().empty()) != test.error) {
-      std::fprintf(stderr,
-                   "scala Unicode source: direct translation invariant: %s\n",
-                   test.source);
-      return false;
-    }
+    CHECK(translation.text() == test.text);
+    CHECK((!translation.errors().empty()) == test.error);
   }
   {
     cursiv::SourceTranslation nul("\\u0000");
     translator.translate(kUri, "\\u0000", nul, cursiv::kNoCancel);
     nul.finish();
-    if (nul.text().size() != 1 || nul.text()[0] != '\0' ||
-        !nul.errors().empty()) {
-      std::fprintf(
-          stderr,
-          "scala Unicode source: NUL is one byte, not an empty C string\n");
-      return false;
-    }
+    REQUIRE(nul.text().size() == 1);
+    CHECK(nul.text()[0] == '\0');
+    CHECK(nul.errors().empty());
   }
-  return true;
 }
 }  // namespace scala_unicode_source

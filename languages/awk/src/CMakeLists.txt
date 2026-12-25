@@ -4,8 +4,7 @@
 cursiv_generate_language(ID awk
     GRAMMAR    awk/AwkGrammar.hpp
     NAMESPACE  awk::Awk
-    EXTENSIONS .awk
-    OUT        awk/generated)
+    EXTENSIONS .awk)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

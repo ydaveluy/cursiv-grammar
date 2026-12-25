@@ -90,6 +90,30 @@ struct BangPat : cursiv::Extends<Expr> {
   Expr* pattern = nullptr;
 };
 
+// A view pattern, `view -> pattern`.
+struct ViewPat : cursiv::Extends<Expr> {
+  Expr* view = nullptr;
+  Expr* pattern = nullptr;
+};
+
+// A field a tuple section leaves out, as in `(, x)`.
+struct MissingExpr : cursiv::Extends<Expr> {};
+
+// A Template Haskell name quote: `'name` or `''Type`.
+struct NameQuote : cursiv::Extends<Expr> {
+  string_view marker;
+  string_view qualifier;
+  string_view name;
+};
+
+struct PragmaDecl;
+
+// An expression under a pragma, as in `{-# SCC "name" #-} e`.
+struct PragmaExpr : cursiv::Extends<Expr> {
+  PragmaDecl* pragma = nullptr;
+  Expr* value = nullptr;
+};
+
 struct Lambda : cursiv::Extends<Expr> {
   vector<Expr*> params;
   Expr* body = nullptr;
@@ -193,9 +217,15 @@ struct CompQual : cursiv::Extends<cursiv::AstNode> {
   optional<Expr*> usingExpr;
 };
 
+// The qualifiers after a further `|` of a parallel comprehension.
+struct CompBranch : cursiv::Extends<cursiv::AstNode> {
+  vector<CompQual*> quals;
+};
+
 struct ListCompExpr : cursiv::Extends<Expr> {
   Expr* body = nullptr;
   vector<CompQual*> quals;
+  vector<CompBranch*> parallel;
 };
 
 struct FieldBind : cursiv::Extends<cursiv::AstNode> {
@@ -319,6 +349,7 @@ struct ValueDecl : cursiv::Extends<Decl> {
 };
 
 struct TypeSigDecl : cursiv::Extends<Decl> {
+  bool isPattern = false;  // the signature of a pattern synonym
   vector<Expr*> names;
   Type* type = nullptr;
 };
@@ -437,6 +468,11 @@ struct PragmaDecl : cursiv::Extends<Decl> {
       body;  // raw text following the keyword, including the closing #-}
 };
 
+// A Template Haskell splice written as a bare top-level expression.
+struct SpliceDecl : cursiv::Extends<Decl> {
+  Expr* value = nullptr;
+};
+
 struct LanguagePragmaDecl : cursiv::Extends<Decl> {
   vector<string_view> extensions;
 };
@@ -445,6 +481,7 @@ struct LanguagePragmaDecl : cursiv::Extends<Decl> {
 // ==================
 
 struct ImportItem : cursiv::Extends<cursiv::AstNode> {
+  optional<string_view> nameSpace;  // `pattern` or `type`
   string_view name;
   bool wildcard = false;
   vector<string_view> subNames;
@@ -463,6 +500,7 @@ struct ImportDecl : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct ExportItem : cursiv::Extends<cursiv::AstNode> {
+  optional<string_view> nameSpace;  // `pattern` or `type`
   string_view name;
   bool isModule = false;
   bool wildcard = false;
@@ -470,7 +508,9 @@ struct ExportItem : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct Module : cursiv::Extends<cursiv::AstNode> {
+  optional<string_view> hashbang;  // the `#!` line of a script
   optional<string_view> name;
+  optional<PragmaDecl*> warning;  // `{-# DEPRECATED ... #-}` after the name
   bool hasExports = false;
   vector<ExportItem*> exports;
   vector<Decl*> pragmas;

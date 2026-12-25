@@ -4,8 +4,7 @@
 cursiv_generate_language(ID propcalc
     GRAMMAR    propcalc/PropcalcGrammar.hpp
     NAMESPACE  propcalc::Propcalc
-    EXTENSIONS .propcalc
-    OUT        propcalc/generated)
+    EXTENSIONS .propcalc)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

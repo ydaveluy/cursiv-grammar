@@ -9,7 +9,7 @@ inline std::string prop(const xa::CharProp& p) {
 }
 inline std::string character_class(const xa::CharClassExpr& c) {
   std::string out = c.negated ? "[^" : "[";
-  for (auto& v : c.items)
+  for (auto& v : c.items) {
     std::visit(
         [&](const auto& x) {
           using T = std::decay_t<decltype(x)>;
@@ -25,6 +25,7 @@ inline std::string character_class(const xa::CharClassExpr& c) {
             out += prop(*x);
         },
         v);
+  }
   if (c.subtract) {
     out += '-';
     out += character_class(*c.subtract);

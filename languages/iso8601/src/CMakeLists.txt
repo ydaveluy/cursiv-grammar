@@ -4,8 +4,7 @@
 cursiv_generate_language(ID iso8601
     GRAMMAR    iso8601/Iso8601Grammar.hpp
     NAMESPACE  iso8601::Iso8601
-    EXTENSIONS .iso8601
-    OUT        iso8601/generated)
+    EXTENSIONS .iso8601)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

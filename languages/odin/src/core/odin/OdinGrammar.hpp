@@ -116,6 +116,7 @@ struct Odin : cursiv::GrammarSpec {
 
   struct Expression;
   struct Ident;
+  struct PackageIdent;
   struct Literal;
   struct DefinedExpr;
   struct ProcedureExpr;
@@ -426,9 +427,10 @@ struct Odin : cursiv::GrammarSpec {
              some(append<&ast::ProcGroup::members>(ref<ID>), lit<",">) +
              lit<"}">> {};
 
-  struct Ident : rule<(assign<&ast::Ident::pkg>(ref<ID>) + lit<"."> +
-                       assign<&ast::Ident::name>(ref<ID>)) |
-                      assign<&ast::Ident::name>(ref<ID>)> {};
+  struct Ident : rule<assign<&ast::Ident::name>(ref<ID>)> {};
+
+  struct PackageIdent : rule<assign<&ast::Ident::pkg>(ref<ID>) + lit<"."> +
+                             assign<&ast::Ident::name>(ref<ID>)> {};
 
   struct Literal
       : rule<assign<&ast::FloatLit::text>(ref<FLOAT>)      //
@@ -462,8 +464,8 @@ struct Odin : cursiv::GrammarSpec {
       lit<"}">;
 
   struct Operand
-      : rule<ref<Literal>                                            //
-             | create<ast::ContextExpr>(kw<"context">) | ref<Ident>  //
+      : rule<ref<Literal>                               //
+             | create<ast::ContextExpr>(kw<"context">)  //
              | create<ast::BasicTypeExpr>(
                    assign<&ast::BasicTypeExpr::keyword>(BasicTypeKw))  //
              | create<ast::ImplicitSelectorExpr>(
@@ -508,11 +510,15 @@ struct Odin : cursiv::GrammarSpec {
                  ref<SoaArrayType> | ref<SparseArrayType> | ref<MatrixType> |
                  ref<BitSetType>))> {};
 
-  static constexpr auto PrimaryBase = ref<Operand> | ref<DefinedExpr> |
-                                      ref<ProcedureExpr> | ref<LoadExpr> |
-                                      ref<AssertExpr>;
+  static constexpr auto PrimaryBase = ref<Operand> | ref<PackageIdent> |
+                                      ref<DefinedExpr> | ref<ProcedureExpr> |
+                                      ref<LoadExpr> | ref<AssertExpr>;
 
-  static constexpr auto PostfixOp =
+  static constexpr auto FieldAccess =
+      nest<ast::MemberExpr, &ast::MemberExpr::object>(
+          lit<"."> + assign<&ast::MemberExpr::field>(ref<ID>));
+
+  static constexpr auto NonFieldOp =
       nest<ast::IndexExpr, &ast::IndexExpr::array>(
           lit<"["> + assign<&ast::IndexExpr::index>(ref<Expression>) +
           option(lit<","> + assign<&ast::IndexExpr::index2>(ref<Expression>)) +
@@ -531,9 +537,7 @@ struct Odin : cursiv::GrammarSpec {
             lit<"."> + lit<"("> +
             assign<&ast::UnwrapExpr::type>(ref<TypeSpec>) + lit<")">)         //
       | nest<ast::UnwrapExpr, &ast::UnwrapExpr::object>(lit<"."> + lit<"?">)  //
-      | nest<ast::MemberExpr, &ast::MemberExpr::object>(
-            lit<"."> + assign<&ast::MemberExpr::field>(ref<ID>))  //
-      | nest<ast::DerefExpr, &ast::DerefExpr::operand>(lit<"^">)  //
+      | nest<ast::DerefExpr, &ast::DerefExpr::operand>(lit<"^">)              //
       | nest<ast::OrJumpExpr, &ast::OrJumpExpr::value>(
             assign<&ast::OrJumpExpr::kind>(kw<"or_return">)) |
       nest<ast::OrJumpExpr, &ast::OrJumpExpr::value>(
@@ -542,7 +546,12 @@ struct Odin : cursiv::GrammarSpec {
       nest<ast::CompositeLit, &ast::CompositeLit::typeExpr>(lit<"{"> +
                                                             CompositeBody);
 
-  struct PostfixLevel : rule<PrimaryBase + many(PostfixOp)> {};
+  static constexpr auto PostfixOp = NonFieldOp | FieldAccess;
+
+  // `a.b` is always a PackageIdent, so no field access follows a lone name.
+  struct PostfixLevel
+      : rule<((PrimaryBase | (ref<Ident> + NonFieldOp)) + many(PostfixOp)) |
+             ref<Ident>> {};
 
   static constexpr auto UnaryOp =
       lit<"+"> | lit<"-"> | lit<"~"> | lit<"!"> | lit<"^"> | lit<"&">;
@@ -745,6 +754,7 @@ struct Odin : cursiv::GrammarSpec {
       : rule<(lit<"#"> + kw<"assert">)+lit<"("> +
              assign<&ast::AssertStmt::cond>(ref<WhereCondition>) + lit<")">> {};
 
+  // An expression statement never ends before a dot: the dot goes on with it.
   struct Statement
       : rule<ref<LabelStmt>                               //
              | (ref<NamedDecl> + option(lit<";">))        //
@@ -766,7 +776,7 @@ struct Odin : cursiv::GrammarSpec {
              | ref<Block>                                 //
              | (create<ast::ExprStmt>(
                     assign<&ast::ExprStmt::value>(ref<Expression>)) +
-                option(lit<";">))> {};
+                !lit<"."> + option(lit<";">))> {};
 
   struct Attribute
       : rule<lit<"@"> + lit<"("> +

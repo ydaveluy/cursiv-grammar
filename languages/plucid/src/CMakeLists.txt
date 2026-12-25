@@ -4,8 +4,7 @@
 cursiv_generate_language(ID plucid
     GRAMMAR    plucid/PlucidGrammar.hpp
     NAMESPACE  plucid::Plucid
-    EXTENSIONS .plu
-    OUT        plucid/generated)
+    EXTENSIONS .plu)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

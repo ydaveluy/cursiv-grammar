@@ -1,30 +1,22 @@
 #pragma once
-#include <cstdio>
-#include <iterator>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 #include <vector>
 
 #include "antlr/ast.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/Document.hpp"
 
 namespace antlr_audit {
 template <class Language>
-bool modern_cases(const Language& language) {
+void modern_cases(const Language& language) {
   namespace ast = antlr::ast;
   const auto& parser = *language.language.parser;
-  bool ok = true;
-  unsigned checks = 0;
-  auto check = [&](bool condition, const char* message) {
-    ++checks;
-    if (!condition) {
-      std::fprintf(stderr, "antlr audit: %s\n", message);
-      ok = false;
-    }
-  };
+
   struct Case {
     std::string_view name, source;
   };
@@ -173,27 +165,22 @@ bool modern_cases(const Language& language) {
 )ANTLR"},
   };
   for (const auto& entry : valid) {
-    const auto result = parser.parse(entry.source, cursiv::kNoCancel);
-    const bool clean = result.accepted && !result.cst().recovered() &&
-                       result.diagnostics.empty();
-    if (!clean)
-      std::fprintf(stderr, "antlr native form: %.*s\n", int(entry.name.size()),
-                   entry.name.data());
-    check(clean, "native syntax form parses without repair");
+    const auto result =
+        cursiv::test::expectCleanParse(parser, entry.source, entry.source);
+
     std::unordered_set<const cursiv::AstNode*> nodes;
     for (auto node : result.nodes()) nodes.insert(node);
     bool parents = true;
-    for (auto node : result.nodes())
+    for (auto node : result.nodes()) {
       if (node != result.value &&
           (!node->parent || !nodes.contains(node->parent)))
         parents = false;
-    check(parents, "every captured child has a parent in its AST");
+    }
+    CHECK(parents);
   }
   auto clean = [&](std::string_view source) {
-    auto result = parser.parse(source, cursiv::kNoCancel);
-    check(result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty(),
-          "AST fixture parses cleanly");
+    auto result = cursiv::test::expectCleanParse(parser, source);
+
     return result;
   };
   auto root = [](const cursiv::ParseResult& result) {
@@ -226,33 +213,26 @@ bool modern_cases(const Language& language) {
                   : nullptr;
     auto token = xs ? cursiv::ast_cast<ast::TokenRef>(xs->value) : nullptr;
     auto reference = ys ? cursiv::ast_cast<ast::RuleRef>(ys->value) : nullptr;
-    check(xs && xs->name == "xs" && xs->isList &&
-              xs->suffix == ast::EbnfKind::plus && xs->nonGreedy,
-          "list-label owns its non-greedy repetition");
-    check(token && token->name == "ID" &&
-              token->suffix == ast::EbnfKind::none && token->parent == xs,
-          "label value is a bare token with the correct parent");
-    check(ys && ys->name == "ys" && !ys->isList &&
-              ys->suffix == ast::EbnfKind::star && reference &&
-              reference->name == "s" &&
-              reference->suffix == ast::EbnfKind::none &&
-              reference->parent == ys,
-          "ordinary label owns its rule-reference repetition");
-    check(xs && alt && xs->parent == alt && alt->parent == rule &&
-              rule->parent == root(result),
-          "label and alternative parent chain");
+    CHECK(xs && xs->name == "xs" && xs->isList &&
+          xs->suffix == ast::EbnfKind::plus && xs->nonGreedy);
+    CHECK(token && token->name == "ID" &&
+          token->suffix == ast::EbnfKind::none && token->parent == xs);
+    CHECK(ys && ys->name == "ys" && !ys->isList &&
+          ys->suffix == ast::EbnfKind::star && reference &&
+          reference->name == "s" && reference->suffix == ast::EbnfKind::none &&
+          reference->parent == ys);
+    CHECK(xs && alt && xs->parent == alt && alt->parent == rule &&
+          rule->parent == root(result));
   }
   {
     auto result = clean("grammar T; r: xs+=(ID | s)+?; s: ID;");
     auto label = cursiv::ast_cast<ast::Labeled>(firstElement(result));
     auto block = label ? cursiv::ast_cast<ast::Block>(label->value) : nullptr;
-    check(label && label->suffix == ast::EbnfKind::plus && label->nonGreedy &&
-              block && block->suffix == ast::EbnfKind::none &&
-              block->alternatives.size() == 2,
-          "labelled block repetition belongs to the label");
-    check(block && block->parent == label &&
-              block->alternatives[0]->parent == block,
-          "labelled block parent chain");
+    CHECK(label && label->suffix == ast::EbnfKind::plus && label->nonGreedy &&
+          block && block->suffix == ast::EbnfKind::none &&
+          block->alternatives.size() == 2);
+    CHECK(block && block->parent == label &&
+          block->alternatives[0]->parent == block);
   }
   {
     auto result = clean("grammar T; r: ~ID+ ~'x'*;");
@@ -271,40 +251,34 @@ bool modern_cases(const Language& language) {
     auto string = second && second->items.size() == 1
                       ? cursiv::ast_cast<ast::StringLit>(second->items[0])
                       : nullptr;
-    check(first && first->suffix == ast::EbnfKind::plus && token &&
-              token->name == "ID" && token->suffix == ast::EbnfKind::none &&
-              token->parent == first,
-          "negation owns a repeated token");
-    check(second && second->suffix == ast::EbnfKind::star && string &&
-              string->text == "'x'" && string->suffix == ast::EbnfKind::none &&
-              string->parent == second,
-          "negation owns a repeated string");
+    CHECK(first && first->suffix == ast::EbnfKind::plus && token &&
+          token->name == "ID" && token->suffix == ast::EbnfKind::none &&
+          token->parent == first);
+    CHECK(second && second->suffix == ast::EbnfKind::star && string &&
+          string->text == "'x'" && string->suffix == ast::EbnfKind::none &&
+          string->parent == second);
   }
   {
     auto result =
         clean("grammar T; r: <assoc=right> ID | <some.Option> s; s: ID;");
     auto rule = firstRule(result);
-    check(rule && rule->alternatives.size() == 2 &&
-              rule->alternatives[0]->options.size() == 1 &&
-              rule->alternatives[0]->options[0] == "assoc=right" &&
-              rule->alternatives[1]->options.size() == 1 &&
-              rule->alternatives[1]->options[0] == "some.Option",
-          "alternative options retain their values");
+    CHECK(rule && rule->alternatives.size() == 2 &&
+          rule->alternatives[0]->options.size() == 1 &&
+          rule->alternatives[0]->options[0] == "assoc=right" &&
+          rule->alternatives[1]->options.size() == 1 &&
+          rule->alternatives[1]->options[0] == "some.Option");
   }
   {
     auto result = clean(
         "grammar T; options {k=001; x={ f({1}); };} r: "
         "ID<some.Option> s<name=some.Value> .<>; s: ID;");
     auto grammar = root(result);
-    check(grammar && grammar->options.size() == 2 &&
-              grammar->options[0]->name == "k" &&
-              grammar->options[0]->value == "001" &&
-              grammar->options[1]->value == "{ f({1}); }",
-          "integer and action option values retain their spelling and "
-          "delimiters");
-    check(grammar && grammar->options.size() == 2 &&
-              grammar->options[1]->parent == grammar,
-          "option parent");
+    CHECK(grammar && grammar->options.size() == 2 &&
+          grammar->options[0]->name == "k" &&
+          grammar->options[0]->value == "001" &&
+          grammar->options[1]->value == "{ f({1}); }");
+    CHECK(grammar && grammar->options.size() == 2 &&
+          grammar->options[1]->parent == grammar);
     auto rule = firstRule(result);
     auto alt = rule && rule->alternatives.size() == 1 ? rule->alternatives[0]
                                                       : nullptr;
@@ -317,21 +291,18 @@ bool modern_cases(const Language& language) {
     auto wildcard = alt && alt->elements.size() == 3
                         ? cursiv::ast_cast<ast::Wildcard>(alt->elements[2])
                         : nullptr;
-    check(token && token->options.size() == 1 &&
-              token->options[0] == "some.Option" && ref &&
-              ref->options.size() == 1 &&
-              ref->options[0] == "name=some.Value" && wildcard &&
-              wildcard->options.empty(),
-          "qualified and empty element options");
+    CHECK(token && token->options.size() == 1 &&
+          token->options[0] == "some.Option" && ref &&
+          ref->options.size() == 1 && ref->options[0] == "name=some.Value" &&
+          wildcard && wildcard->options.empty());
   }
   {
     auto result = clean("lexer grammar T; Ω: [a-z]; Ｘ: 'x'; Ⅰ: 'i';");
     auto grammar = root(result);
-    check(grammar && grammar->rules.size() == 3 &&
-              cursiv::ast_cast<ast::LexerRule>(grammar->rules[0]) &&
-              cursiv::ast_cast<ast::LexerRule>(grammar->rules[1]) &&
-              cursiv::ast_cast<ast::LexerRule>(grammar->rules[2]),
-          "Unicode uppercase names create lexer rules");
+    CHECK(grammar && grammar->rules.size() == 3 &&
+          cursiv::ast_cast<ast::LexerRule>(grammar->rules[0]) &&
+          cursiv::ast_cast<ast::LexerRule>(grammar->rules[1]) &&
+          cursiv::ast_cast<ast::LexerRule>(grammar->rules[2]));
     auto rule = grammar && grammar->rules.size() == 3
                     ? cursiv::ast_cast<ast::LexerRule>(grammar->rules[0])
                     : nullptr;
@@ -340,8 +311,7 @@ bool modern_cases(const Language& language) {
                 rule->alternatives[0]->elements.size() == 1
             ? cursiv::ast_cast<ast::CharSet>(rule->alternatives[0]->elements[0])
             : nullptr;
-    check(rule && rule->name == "Ω" && set && set->body == "a-z",
-          "Unicode rule name and charset value");
+    CHECK(rule && rule->name == "Ω" && set && set->body == "a-z");
   }
   {
     auto result =
@@ -353,35 +323,30 @@ bool modern_cases(const Language& language) {
     auto second = grammar && grammar->rules.size() == 3
                       ? cursiv::ast_cast<ast::ParserRule>(grammar->rules[1])
                       : nullptr;
-    check(
-        first && first->name == "public" && second && second->name == "private",
-        "legacy modifier words remain ordinary rule names");
+    CHECK(first && first->name == "public" && second &&
+          second->name == "private");
   }
   {
     auto result =
         clean(R"ANTLR(grammar T; r[ { ]: { int array[; \} \{ } ID;)ANTLR");
     auto rule = firstRule(result);
     auto action = cursiv::ast_cast<ast::Action>(firstElement(result));
-    check(
-        rule && rule->args == " { " && action &&
-            action->text == R"ANTLR( int array[; \} \{ )ANTLR",
-        "target code balances only its native delimiters and respects escapes");
+    CHECK(rule && rule->args == " { " && action &&
+          action->text == R"ANTLR( int array[; \} \{ )ANTLR");
   }
   {
     auto result = clean(
         "grammar T; r throws some.error,otherError: ID; catch "
         "[Exception ex] { f(ex); } finally { cleanup(); }");
     auto rule = firstRule(result);
-    check(rule && rule->throwsTypes.size() == 2 &&
-              rule->throwsTypes[0] == "some.error" &&
-              rule->throwsTypes[1] == "otherError" &&
-              rule->catches.size() == 1 &&
-              rule->catches[0]->argType == "Exception ex" &&
-              rule->catches[0]->body == " f(ex); " &&
-              rule->finallyAction == " cleanup(); ",
-          "throws, catch and finally values");
-    check(rule && rule->catches.size() == 1 && rule->catches[0]->parent == rule,
-          "catch parent");
+    CHECK(rule && rule->throwsTypes.size() == 2 &&
+          rule->throwsTypes[0] == "some.error" &&
+          rule->throwsTypes[1] == "otherError" && rule->catches.size() == 1 &&
+          rule->catches[0]->argType == "Exception ex" &&
+          rule->catches[0]->body == " f(ex); " &&
+          rule->finallyAction == " cleanup(); ");
+    CHECK(rule && rule->catches.size() == 1 &&
+          rule->catches[0]->parent == rule);
   }
   {
     auto result = clean(
@@ -395,16 +360,14 @@ bool modern_cases(const Language& language) {
                                                       : nullptr;
     auto command =
         alt && alt->commands.size() == 1 ? alt->commands[0] : nullptr;
-    check(command && command->name == "channel" && command->arg == "001" &&
-              command->parent == alt,
-          "lexer command argument spelling and parent");
+    CHECK(command && command->name == "channel" && command->arg == "001" &&
+          command->parent == alt);
     auto mode =
         grammar && grammar->modes.size() == 1 ? grammar->modes[0] : nullptr;
-    check(mode && mode->name == "M" && mode->parent == grammar &&
-              mode->rules.size() == 1 && mode->rules[0]->name == "B" &&
-              mode->rules[0]->parent == mode &&
-              mode->rules[0]->alternatives[0]->commands.size() == 2,
-          "mode structure and parents");
+    CHECK(mode && mode->name == "M" && mode->parent == grammar &&
+          mode->rules.size() == 1 && mode->rules[0]->name == "B" &&
+          mode->rules[0]->parent == mode &&
+          mode->rules[0]->alternatives[0]->commands.size() == 2);
   }
   {
     auto result = clean(
@@ -412,26 +375,23 @@ bool modern_cases(const Language& language) {
         "n; } r: (options {x=1;} @init {} : ID | s)?; s: ID;");
     auto grammar = root(result);
     auto block = cursiv::ast_cast<ast::Block>(firstElement(result));
-    check(grammar && grammar->imports.size() == 2 &&
-              grammar->imports[0]->label == "local" &&
-              grammar->imports[0]->name == "Missing" &&
-              grammar->imports[1]->name == "Other" &&
-              grammar->imports[0]->parent == grammar,
-          "import names, aliases and parents");
-    check(grammar && grammar->actions.size() == 1 &&
-              grammar->actions[0]->scope == "parser" &&
-              grammar->actions[0]->name == "members" &&
-              grammar->actions[0]->text == " int n; " &&
-              grammar->actions[0]->parent == grammar,
-          "named action values and parent");
-    check(block && block->suffix == ast::EbnfKind::question &&
-              block->options.size() == 1 && block->options[0]->name == "x" &&
-              block->options[0]->value == "1" && block->actions.size() == 1 &&
-              block->actions[0]->name == "init" &&
-              block->alternatives.size() == 2 &&
-              block->options[0]->parent == block &&
-              block->actions[0]->parent == block,
-          "block prelude values and parents");
+    CHECK(grammar && grammar->imports.size() == 2 &&
+          grammar->imports[0]->label == "local" &&
+          grammar->imports[0]->name == "Missing" &&
+          grammar->imports[1]->name == "Other" &&
+          grammar->imports[0]->parent == grammar);
+    CHECK(grammar && grammar->actions.size() == 1 &&
+          grammar->actions[0]->scope == "parser" &&
+          grammar->actions[0]->name == "members" &&
+          grammar->actions[0]->text == " int n; " &&
+          grammar->actions[0]->parent == grammar);
+    CHECK(block && block->suffix == ast::EbnfKind::question &&
+          block->options.size() == 1 && block->options[0]->name == "x" &&
+          block->options[0]->value == "1" && block->actions.size() == 1 &&
+          block->actions[0]->name == "init" &&
+          block->alternatives.size() == 2 &&
+          block->options[0]->parent == block &&
+          block->actions[0]->parent == block);
   }
   auto validate = [&](std::string source, std::string_view code,
                       unsigned expected) {
@@ -440,28 +400,25 @@ bool modern_cases(const Language& language) {
     document.language = &language.language;
     document.parseResult =
         parser.parse(document.textDocument().getText(), cursiv::kNoCancel);
-    check(document.parseResult.accepted && !document.parseRecovered(),
-          "runtime validation fixture parses cleanly");
+    CHECK(document.parseResult.accepted && !document.parseRecovered());
     if (document.parseResult.value)
       document.parseResult.value->parent = &document;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document, diagnostics,
-                                                          cursiv::kNoCancel);
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            document, cursiv::kNoCancel);
     unsigned count = 0;
     for (const auto& diagnostic : diagnostics) {
       if (!diagnostic.code || !diagnostic.code->isString() ||
           diagnostic.code->string() != code)
         continue;
       ++count;
-      if (code == "antlr.rule-kind")
-        check(diagnostic.range.begin ==
-                  document.textDocument().getText().find("A:"),
-              "rule-kind diagnostic selects its name");
+      if (code == "antlr.rule-kind") {
+        CHECK(diagnostic.range.begin ==
+              document.textDocument().getText().find("A:"));
+      }
     }
-    if (count != expected)
-      std::fprintf(stderr, "antlr validator: %.*s expected %u got %u\n",
-                   int(code.size()), code.data(), expected, count);
-    check(count == expected, "runtime diagnostic code and count");
+
+    CHECK(count == expected);
   };
   validate("grammar T;", "antlr.no-rules", 1);
   validate("grammar T; import Shared;", "antlr.no-rules", 0);
@@ -491,8 +448,5 @@ bool modern_cases(const Language& language) {
   validate(R"ANTLR(grammar T; r: '\u0041' '\u{1F600}';)ANTLR",
            "antlr.literal-escape", 0);
   validate("lexer grammar T; A: [a\nb];", "antlr.character-set", 1);
-  std::printf("antlr audit: %zu native syntax forms, %u checks\n",
-              std::size(valid), checks);
-  return ok;
 }
 }  // namespace antlr_audit

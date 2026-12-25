@@ -78,6 +78,7 @@ struct TableExpr : cursiv::Extends<Expr> {
 // type.
 struct Param : cursiv::Extends<cursiv::AstNode> {
   string_view name;
+  boolean optional;  // `name?`
   Type* type;
 };
 struct TypeArgs : cursiv::Extends<cursiv::AstNode> {
@@ -91,8 +92,9 @@ struct FuncBody : cursiv::Extends<cursiv::AstNode> {
   TypeArgs* typeParams;  // null when absent
   vector<Param*> params;
   boolean vararg;
-  Type* varargType;  // `...: typ`, or null
-  RetList* rets;     // `: retlist`, or null
+  boolean varargOptional;  // `...?`
+  Type* varargType;        // `...: typ`, or null
+  RetList* rets;           // `: retlist`, or null
   Block* body;
 };
 struct FunctionExpr : cursiv::Extends<Expr> {
@@ -145,14 +147,21 @@ struct IsExpr : cursiv::Extends<Expr> {
 };
 
 struct PrimitiveType : cursiv::Extends<Type> {
-  string_view kind;  // "string" | "boolean" | "nil" | "number"
+  string_view kind;  // "string", "boolean", "nil", "number" or "function"
 };
 struct NamedType : cursiv::Extends<Type> {
-  string_view name;
+  string_view name;    // `T`, or `module.T`
   TypeArgs* typeArgs;  // null when absent
 };
 struct ArrayType : cursiv::Extends<Type> {
   Type* element;
+};
+struct TupleType : cursiv::Extends<Type> {
+  vector<Type*> elements;  // `{A, B}`, two or more
+};
+struct RequiredType : cursiv::Extends<Type> {
+  string module;
+  vector<string_view> path;  // each further `.NAME`
 };
 struct MapType : cursiv::Extends<Type> {
   Type* key;
@@ -161,7 +170,9 @@ struct MapType : cursiv::Extends<Type> {
 struct FunctionSigType : cursiv::Extends<Type> {
   TypeArgs* typeParams;  // null when absent
   vector<Param*> params;
-  RetList* rets;  // null when absent
+  boolean vararg;    // `...: typ`, or `...` after the last parameter
+  Type* varargType;  // `...: typ`, or null
+  RetList* rets;     // null when absent
 };
 // `typ`: a union of one or more base types. Always this node, even for a
 // single base type -- a reader checks `alternatives.size()`.

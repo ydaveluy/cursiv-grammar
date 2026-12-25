@@ -1,7 +1,8 @@
 #pragma once
-#include <cstdio>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "velocity/ast.hpp"
 #include "velocity/generated/Velocity/Module.hpp"
@@ -10,38 +11,33 @@ template <class T>
 T* as(cursiv::AstNode* p) {
   return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T*>(p) : nullptr;
 }
-inline bool run() {
+inline void run() {
   auto parser = velocity::generated::Velocity::createParser();
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "audit regression: %s\n", message);
-      ok = false;
-    }
-  };
+
   namespace ast = velocity::ast;
-  auto r = parser->parse(
-      "  hello $name world\n#set($x = (1 + 2) * 3)\n#if(1 < 2 == 3 < 4)x#end",
-      cursiv::kNoCancel);
-  check(r.accepted && !r.cst().recovered(),
-        "literal whitespace, grouped and relational expressions");
+  auto r = cursiv::test::expectCleanParse(
+      *parser,
+      "  hello $name world\n#set($x = (1 + 2) * 3)\n#if(1 < 2 == 3 < 4)x#end");
+
   auto* b = as<ast::Block>(r.value);
-  check(b && !b->atoms.empty() &&
-            std::get<std::string_view>(b->atoms[0]) == "  hello ",
-        "literal leading and inter-word spaces retained");
-  auto prose = parser->parse("a $name. next", cursiv::kNoCancel);
+  CHECK(b && !b->atoms.empty() &&
+        std::get<std::string_view>(b->atoms[0]) == "  hello ");
+  auto prose = cursiv::test::expectCleanParse(*parser, "a $name. next");
   auto* text = as<ast::Block>(prose.value);
-  check(prose.accepted && !prose.cst().recovered() && text &&
-            text->atoms.size() == 4 &&
-            std::holds_alternative<std::string_view>(text->atoms[2]) &&
-            std::get<std::string_view>(text->atoms[2]) == "." &&
-            std::get<std::string_view>(text->atoms[3]) == " next",
-        "reference chains do not consume prose across spaces");
-  auto loop = parser->parse(
-      "#foreach( $n in [1, 2, 3] )\n#if( $n == 2 )\n#break\n#end\n#end\n",
-      cursiv::kNoCancel);
-  check(loop.accepted && !loop.cst().recovered(),
-        "spaced variable references inside directives");
-  return ok;
+  CHECK(text && text->atoms.size() == 4 &&
+        std::holds_alternative<std::string_view>(text->atoms[2]) &&
+        std::get<std::string_view>(text->atoms[2]) == "." &&
+        std::get<std::string_view>(text->atoms[3]) == " next");
+  cursiv::test::expectCleanParse(
+      *parser,
+      "#foreach( $n in [1, 2, 3] )\n#if( $n == 2 )\n#break\n#end\n#end\n");
+  auto words = cursiv::test::expectCleanParse(
+      *parser, "#macro(m $a $b = null $c=@w)x#end");
+  std::string defaults;
+  for (const auto* node : words.nodes())
+    if (const auto* d = cursiv::ast_cast<ast::DefaultExpr>(node))
+      if (const auto* w = cursiv::ast_cast<ast::IdExpr>(d->fallback))
+        defaults += std::string(w->name) + ";";
+  CHECK(defaults == "null;@w;");
 }
 }  // namespace audit_regressions

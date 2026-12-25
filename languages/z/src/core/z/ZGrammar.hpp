@@ -12,7 +12,7 @@ struct Z : cursiv::GrammarSpec {
   // A name's own alphabet: any Unicode letter or digit. The handful of
   // letters and words the standard toolkit binds as fixed operators are
   // spelled `kw<>`, so a name still wins where they are not expected.
-  static constexpr auto word_boundary = uc::L | uc::Nd | cr<"_">;
+  static constexpr auto word_boundary = uc::L | uc::Nd | cr<"_↘↙↗↖!?′">;
 
   static constexpr auto Line = gap::line | gap::has(lit<"\u2028">);
 
@@ -142,33 +142,30 @@ struct Z : cursiv::GrammarSpec {
              | (lit<"("> + ref<Expr> + lit<")">)  //
              | ref<Theta>                         //
              | (ref<GenericInstArgs> + lit<"]">)  //
-             // A toolkit prefix word (`dom`, `last`, ...) is `kw<>`, not
-             // `NAME`: offered here too, so the reading that is not
-             // applied stays available -- one spelling, two actions of a
-             // state on one token, never a second terminal for it.
-             | create<ast::NameRef>(assign<&ast::NameRef::name>(
-                   ref<NAME> | lit<"∅"> | PrefixOp))> {};
+             | create<ast::NameRef>(
+                   assign<&ast::NameRef::name>(ref<NAME> | lit<"∅">))> {};
+
+  // A toolkit prefix word (`dom`, `last`, ...) used as a plain name.
+  struct PrefixName
+      : rule<create<ast::NameRef>(assign<&ast::NameRef::name>(PrefixOp))> {};
 
   struct Rename : rule<assign<&ast::Rename::newName>(ref<NAME>) + lit<"/"> +
                        assign<&ast::Rename::oldName>(ref<NAME>)> {};
 
   // Decoration (strokes), binding selection, tuple selection, renaming:
   // postfix, and tightest after application.
-  struct Decorated
-      : rule<ref<Atom> +
-             many(
-                 nest<ast::Decoration, &ast::Decoration::operand>(
-                     append<&ast::Decoration::strokes>(ref<STROKE>))  //
-                 | nest<ast::Selection, &ast::Selection::operand>(
-                       lit<"."> + assign<&ast::Selection::field>(ref<NAME>))  //
-                 | nest<ast::TupleSelection, &ast::TupleSelection::operand>(
-                       lit<"."> +
-                       assign<&ast::TupleSelection::index>(ref<NUMERAL>))  //
-                 | nest<ast::Renaming, &ast::Renaming::operand>(
-                       lit<"["> + append<&ast::Renaming::renames>(ref<Rename>) +
-                       many(lit<","> +
-                            append<&ast::Renaming::renames>(ref<Rename>)) +
-                       lit<"]">))> {};
+  static constexpr auto Suffix =
+      nest<ast::Decoration, &ast::Decoration::operand>(
+          append<&ast::Decoration::strokes>(ref<STROKE>)) |
+      nest<ast::Selection, &ast::Selection::operand>(
+          lit<"."> + assign<&ast::Selection::field>(ref<NAME>)) |
+      nest<ast::TupleSelection, &ast::TupleSelection::operand>(
+          lit<"."> + assign<&ast::TupleSelection::index>(ref<NUMERAL>)) |
+      nest<ast::Renaming, &ast::Renaming::operand>(
+          lit<"["> + append<&ast::Renaming::renames>(ref<Rename>) +
+          many(lit<","> + append<&ast::Renaming::renames>(ref<Rename>)) +
+          lit<"]">);
+  struct Decorated : rule<(ref<Atom> | ref<PrefixName>)+many(Suffix)> {};
 
   // Juxtaposition: function application, left-associative. A line break
   // before the argument closes the chain instead of extending it -- without
@@ -176,20 +173,22 @@ struct Z : cursiv::GrammarSpec {
   // declaration that follows it, and the implied `;` between them never
   // gets a chance: `implied()` only fires where the construct in hand
   // truly cannot take the token, and application always could.
+  // A prefix word heads a chain only with a suffix (`dom.f x`): `dom x` is an
+  // operator and its operand, read by `PrefixApplied`.
   struct Applied
-      : rule<ref<Decorated> +
+      : rule<((ref<Atom> + many(Suffix)) | (ref<PrefixName> + some(Suffix))) +
              many(!gap::line + !gap::has(lit<"\u2028">) +
                   nest<ast::Application, &ast::Application::func>(
                       assign<&ast::Application::arg>(ref<Decorated>)))> {};
 
   // Postfix toolkit operators and relational image.
   struct PostfixApplied
-      : rule<ref<Applied> +
-             many(nest<ast::Postfix, &ast::Postfix::operand>(
-                      assign<&ast::Postfix::op>(PostfixOp))  //
-                  | nest<ast::Image, &ast::Image::fn>(
-                        lit<"⦇"> + assign<&ast::Image::arg>(ref<Expr>) +
-                        lit<"⦈">))> {};
+      : rule<(ref<Applied> | ref<PrefixName>)+many(
+            nest<ast::Postfix, &ast::Postfix::operand>(
+                assign<&ast::Postfix::op>(PostfixOp))  //
+            | nest<ast::Image, &ast::Image::fn>(
+                  lit<"⦇"> + assign<&ast::Image::arg>(ref<Expr>) + lit<"⦈">))> {
+  };
 
   // Prefix: every toolkit prefix name and `pre`, one tier (self-recursive,
   // so `dom ran f` chains).

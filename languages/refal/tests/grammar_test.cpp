@@ -3,12 +3,12 @@
 // document in example/ parsing clean.
 
 #include <cstddef>
-#include <iostream>
 #include <memory>
 #include <string>
 #include <string_view>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
@@ -93,13 +93,16 @@ std::string load_test_doc(std::string_view name) {
 // of the corpus, independent of what the cli lane happens to point at.
 void corpus() {
   const std::string example1 = load_example("example1.ref");
+  const std::string lexer = load_example("lexer.ref");
+  const std::string parser = load_example("parser.ref");
   const std::string matching = load_test_doc("matching.ref");
   for (const std::string_view src :
-       {std::string_view(example1), std::string_view(matching)}) {
+       {std::string_view(example1), std::string_view(lexer),
+        std::string_view(parser), std::string_view(matching)}) {
     CHECK(!src.empty());
-    const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
-    CHECK(r.accepted && !r.cst().recovered());
-    CHECK(static_cast<bool>(r) && r.diagnostics.empty());
+    const cursiv::ParseResult r =
+        cursiv::test::expectCleanParse(engine(), src, src);
+
     ast::Program* const program = r.valueAs<ast::Program>();
     CHECK(program != nullptr && !program->items.empty());
   }
@@ -109,11 +112,10 @@ void corpus() {
 // entry point calling the second, itself four pattern sentences deep.
 void ast_example1() {
   const std::string src = load_example("example1.ref");
-  const cursiv::ParseResult r = engine().parse(src, cursiv::kNoCancel);
-  CHECK(r.accepted && !r.cst().recovered());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), src);
+
   ast::Program* const program = r.valueAs<ast::Program>();
-  CHECK(program != nullptr && program->items.size() == 2);
-  if (program == nullptr || program->items.size() != 2) return;
+  REQUIRE(program != nullptr && program->items.size() == 2);
 
   const ast::FunctionDef* const go =
       cursiv::ast_cast<ast::FunctionDef>(program->items[0]);
@@ -147,16 +149,15 @@ void ast_example1() {
 
 // A condition and a nested-block ending, both read structurally.
 void ast_condition_and_block_ending() {
-  const cursiv::ParseResult r = engine().parse(
-      "F { e.1, e.1 : { 1 = True; e.2 = False; } }", cursiv::kNoCancel);
-  CHECK(r.accepted && !r.cst().recovered());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+      engine(), "F { e.1, e.1 : { 1 = True; e.2 = False; } }");
+
   ast::Program* const program = r.valueAs<ast::Program>();
   const ast::FunctionDef* const f =
       program != nullptr && !program->items.empty()
           ? cursiv::ast_cast<ast::FunctionDef>(program->items[0])
           : nullptr;
-  CHECK(f != nullptr && f->sentences.size() == 1);
-  if (f == nullptr || f->sentences.size() != 1) return;
+  REQUIRE(f != nullptr && f->sentences.size() == 1);
   ast::Sentence* const s = f->sentences[0];
   CHECK(s->conditions.empty());
   CHECK(s->result.empty() && s->ending != nullptr);
@@ -191,7 +192,7 @@ void native_followup() {
                .diagnostics.empty());
   const std::string source =
       R"ref(F { = (123 "123" '123' "a\"b" '\xAF'); })ref";
-  const auto r = engine().parse(source, cursiv::kNoCancel);
+  const auto r = cursiv::test::expectCleanParse(engine(), source, source);
   const auto* root = r.valueAs<ast::Program>();
   const auto* f = root && root->items.size() == 1
                       ? cursiv::ast_cast<ast::FunctionDef>(root->items[0])
@@ -201,8 +202,7 @@ void native_followup() {
   const auto* group = sentence && sentence->result.size() == 1
                           ? cursiv::ast_cast<ast::Group>(sentence->result[0])
                           : nullptr;
-  CHECK(r.accepted && !r.cst().recovered() && r.cst().text() == source &&
-        group && group->body.size() == 5);
+  CHECK(r.cst().text() == source && group && group->body.size() == 5);
   if (group && group->body.size() == 5) {
     CHECK(cursiv::ast_cast<ast::NumberSymbol>(group->body[0]) != nullptr);
     CHECK(cursiv::ast_cast<ast::Symbol>(group->body[1]) != nullptr &&
@@ -225,10 +225,7 @@ void column_one_comments() {
         "F { =\n* inside function\n<* 3 4>; }",
         "F { = True; }\r\n* trailing CRLF comment",
         "/* block\n* still block\n*/ F { = 'a*text' \"*symbol\"; }"}) {
-    const bool clean = accepts(source);
-    if (!clean)
-      std::cerr << "refal: column-one comment rejected: " << source << '\n';
-    CHECK(clean);
+    CHECK(accepts(source));
   }
   for (const auto source :
        {" * indented first line\nF { = True; }",
@@ -236,8 +233,7 @@ void column_one_comments() {
         "\n * indented later line\nF { = True; }",
         "F { = True; } * inline\nG { = False; }", "F { = True * inline\n; }"}) {
     const bool clean = accepts(source);
-    if (clean)
-      std::cerr << "refal: non-column-one comment accepted: " << source << '\n';
+
     CHECK(!clean);
   }
 
@@ -245,13 +241,11 @@ void column_one_comments() {
       "* initial\r\n \t\r\n* before F\r\nF { =\r\n"
       "* inside F\r\n<* 3 4> 'a*text' \"*symbol\"; }\r\n"
       "* before G\r\nG { = False; }\r\n* trailing";
-  const auto parsed = engine().parse(source, cursiv::kNoCancel);
+  const auto parsed = cursiv::test::expectCleanParse(engine(), source, source);
   const auto* program = parsed.valueAs<ast::Program>();
-  CHECK(parsed.accepted && !parsed.cst().recovered() &&
-        parsed.diagnostics.empty());
+
   CHECK(parsed.cst().text() == source);
-  CHECK(program && program->items.size() == 2);
-  if (!program || program->items.size() != 2) return;
+  REQUIRE(program && program->items.size() == 2);
   const auto* f = cursiv::ast_cast<ast::FunctionDef>(program->items[0]);
   const auto* g = cursiv::ast_cast<ast::FunctionDef>(program->items[1]);
   CHECK(f && f->name == "F" && f->parent == program &&
@@ -259,8 +253,7 @@ void column_one_comments() {
   CHECK(g && g->name == "G" && g->parent == program);
   if (!f || f->sentences.size() != 1) return;
   const auto* sentence = f->sentences[0];
-  CHECK(sentence->parent == f && sentence->result.size() == 3);
-  if (sentence->result.size() != 3) return;
+  REQUIRE(sentence->parent == f && sentence->result.size() == 3);
   const auto* call = cursiv::ast_cast<ast::Call>(sentence->result[0]);
   const auto* chars = cursiv::ast_cast<ast::Characters>(sentence->result[1]);
   const auto* word = cursiv::ast_cast<ast::Symbol>(sentence->result[2]);
@@ -276,6 +269,7 @@ void column_one_comments() {
 }  // namespace
 
 int main() {
+  cursiv::test::countExpectations();
   native_followup();
   column_one_comments();
   accepted_texts();

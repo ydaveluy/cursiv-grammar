@@ -1,10 +1,10 @@
 #pragma once
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
@@ -47,7 +47,7 @@ inline void collect(const cursiv::AstNode* value, Fields& tree,
   } else
     tree.push_back({"unknown"});
 }
-inline bool run(const stellaris::StellarisCoreServices& services,
+inline void run(const stellaris::StellarisCoreServices& services,
                 const stellaris::StellarisSharedCoreServices& shared) {
   struct Case {
     const char* file;
@@ -689,23 +689,23 @@ inline bool run(const stellaris::StellarisCoreServices& services,
        false},
   };
   for (const auto& test : cases) {
-    std::ifstream input(std::string(CURSIV_TEST_DIR) + "/native/" + test.file);
-    const std::string source((std::istreambuf_iterator<char>(input)), {});
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
+    const std::string source = cursiv::test::readFile(
+        std::string(CURSIV_TEST_DIR) + "/native/" + test.file);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, source);
     const auto* document =
         cursiv::ast_cast<stellaris::ast::Document>(result.value);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !document || document->parent ||
-        document->bom != test.bom)
-      return false;
+
+    REQUIRE(document);
+    REQUIRE(!document->parent);
+    CHECK(document->bom == test.bom);
     Fields tree, tokens;
     collect(result.value, tree, tokens);
-    if (tree != test.tree ||
-        ((tokens == test.tokens) != test.streamMatchesTape))
-      return false;
+    CHECK(tree == test.tree);
+    CHECK((tokens == test.tokens) == test.streamMatchesTape);
     bool parents = true;
     std::unordered_set<const cursiv::AstNode*> seen;
-    const auto visit = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    const auto visit = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         parents = false;
         return;
@@ -718,20 +718,35 @@ inline bool run(const stellaris::StellarisCoreServices& services,
           });
     };
     visit(visit, *result.value);
-    if (!parents || seen.size() != result.nodes().size()) return false;
+    REQUIRE(parents);
+    REQUIRE(seen.size() == result.nodes().size());
     auto sourceDocument = shared.documentFactory->fromString(
         source, "file:///audit.stellaris", cursiv::kNoCancel);
-    std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(*sourceDocument, diagnostics,
-                                                 cursiv::kNoCancel);
+    const auto diagnostics = services.documentValidator->validateDocument(
+        *sourceDocument, cursiv::kNoCancel);
     if (test.unclosed) {
-      if (diagnostics.size() != 1 || !diagnostics[0].code ||
-          !diagnostics[0].code->isString() ||
-          diagnostics[0].code->string() != "stellaris.unclosed-group")
-        return false;
-    } else if (!diagnostics.empty())
-      return false;
+      REQUIRE(diagnostics.size() == 1);
+      REQUIRE(diagnostics[0].code);
+      REQUIRE(diagnostics[0].code->isString());
+      CHECK(diagnostics[0].code->string() == "stellaris.unclosed-group");
+    } else
+      CHECK(diagnostics.empty());
   }
+  // `c {d}` is a pair of the object, `g {h}` two items of its final array.
+  const auto mixed = cursiv::test::expectCleanParse(
+      *services.parser, "x = { a=1 b=2 c {d} {e} f=3 g {h} }");
+  Fields mixedTree, mixedTokens;
+  collect(mixed.value, mixedTree, mixedTokens);
+
+  CHECK(mixedTree ==
+        Fields{{"document", "1"},    {"pair", "="},        {"scalar", "x", "0"},
+               {"group", "", "7"},   {"pair", "="},        {"scalar", "a", "0"},
+               {"scalar", "1", "0"}, {"pair", "="},        {"scalar", "b", "0"},
+               {"scalar", "2", "0"}, {"pair", "="},        {"scalar", "c", "0"},
+               {"group", "", "1"},   {"scalar", "d", "0"}, {"group", "", "1"},
+               {"scalar", "e", "0"}, {"pair", "="},        {"scalar", "f", "0"},
+               {"scalar", "3", "0"}, {"scalar", "g", "0"}, {"group", "", "1"},
+               {"scalar", "h", "0"}});
   struct Invalid {
     const char* source;
     const char* code;
@@ -741,17 +756,14 @@ inline bool run(const stellaris::StellarisCoreServices& services,
     const std::string source(test.source);
     auto document = shared.documentFactory->fromString(
         source, "file:///audit.stellaris", cursiv::kNoCancel);
-    if (!document->parseResult.accepted ||
-        document->parseResult.cst().recovered())
-      return false;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(*document, diagnostics,
-                                                 cursiv::kNoCancel);
+    REQUIRE(document->parseResult.accepted);
+    REQUIRE(!document->parseResult.cst().recovered());
+    const auto diagnostics = services.documentValidator->validateDocument(
+        *document, cursiv::kNoCancel);
     bool found = false;
     for (const auto& d : diagnostics)
       found |= d.code && d.code->isString() && d.code->string() == test.code;
-    if (!found) return false;
+    CHECK(found);
   }
-  return true;
 }
 }  // namespace native_regressions

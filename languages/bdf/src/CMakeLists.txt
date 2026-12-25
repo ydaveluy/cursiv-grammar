@@ -4,8 +4,7 @@
 cursiv_generate_language(ID bdf
     GRAMMAR    bdf/BdfGrammar.hpp
     NAMESPACE  bdf::Bdf
-    EXTENSIONS .bdf
-    OUT        bdf/generated)
+    EXTENSIONS .bdf)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

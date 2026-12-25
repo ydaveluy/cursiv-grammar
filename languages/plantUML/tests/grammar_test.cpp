@@ -1,7 +1,8 @@
 
-#include <cstdio>
 
 #include "container_cases.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "plantuml/CoreServices.hpp"
@@ -9,45 +10,29 @@
 // The smoke test of the language: every document under example/ parses
 // clean -- no recovery, no diagnostics, and the root is a Document.
 
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <string_view>
 
 #include "cursiv/syntax-tree/AstNode.hpp"
 
-namespace {
-
-int fail(const char* file, const char* what) {
-  std::fprintf(stderr, "plantuml: %s: %s\n", file, what);
-  return 1;
-}
-
-}  // namespace
-
-static int audit_regression() {
+static void audit_regression() {
   const auto language =
       cursiv::createLanguage<plantuml::PlantUMLCoreServices,
                              plantuml::PlantUMLSharedCoreServices,
                              plantuml::install_core_module>();
   {
-    const auto r = language.language.parser->parse(
-        "@startuml\ninterface Foo\n@enduml", cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        r.value == nullptr)
-      return 1;
+    cursiv::test::expectCleanParse(*language.language.parser,
+                                   "@startuml\ninterface Foo\n@enduml");
   }
-  return 0;
 }
 
-int main() {
-  if (audit_regression()) {
-    std::fputs("audit regression failed\n", stderr);
-    return 1;
-  }
+namespace {
+
+void the_examples_parse() {
   static constexpr const char* kFiles[] = {
-      "x1.plantuml", "x2.plantuml", "x3.plantuml", "x4.plantuml",
-      "x5.plantuml", "x6.plantuml", "x7.plantuml", "constructs.plantuml",
+      "x1.plantuml", "x2.plantuml",         "x3.plantuml",
+      "x4.plantuml", "x5.plantuml",         "x6.plantuml",
+      "x7.plantuml", "constructs.plantuml", "library_lending.plantuml",
   };
 
   const auto language =
@@ -55,42 +40,35 @@ int main() {
                              plantuml::PlantUMLSharedCoreServices,
                              plantuml::install_core_module>();
 
-  if (!plantuml_containers::run(language.language)) return 1;
+  plantuml_containers::run(language.language);
 
   for (const char* name : kFiles) {
     const bool authored = std::string_view(name) == "constructs.plantuml";
     const std::string path = (authored ? std::string(CURSIV_TEST_DIR)
                                        : std::string(CURSIV_EXAMPLE_DIR)) +
                              "/" + name;
-    std::ifstream file(path);
-    if (!file) return fail(name, "not readable");
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+
+    const std::string text = cursiv::test::readFile(path);
+    CHECK(!text.empty());
 
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail(name, "the document does not parse");
-    if (!result.diagnostics.empty())
-      return fail(name, "the document carries diagnostics");
+        cursiv::test::expectCleanParse(*language.language.parser, text, path);
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<plantuml::ast::Document>)
-      return fail(name, "the parse built no document");
+    const auto* const root = result.valueAs<plantuml::ast::Document>();
+    REQUIRE(root != nullptr);
 
-    const auto& doc = *static_cast<const plantuml::ast::Document*>(root);
-    if (doc.elements.empty())
-      return fail(name, "the document declares no element");
+    const auto& doc = *root;
+    CHECK(!doc.elements.empty());
   }
 
-  for (const auto text : {"A B", "A < B", "A > B", "A o B", "A ^ B",
-                          "// comment", "/* comment */"}) {
+  for (const auto text :
+       {"A B", "A < B", "A > B", "A o B", "A ^ B", "// comment",
+        "/* comment */", "note on link <<s>> : text",
+        "note \"text\" as N class C"}) {
     const std::string source =
         std::string("@startuml\nclass A\nclass B\n") + text + "\n@enduml";
     const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
-    if (r.accepted && !r.cst().recovered() && r.diagnostics.empty())
-      return fail(text, "native-invalid class form accepted");
+    CHECK(!r.accepted || r.cst().recovered() || !r.diagnostics.empty());
   }
   for (const auto text :
        {"circle C", "diamond D", "<> D", "() C", "note on link: text",
@@ -98,43 +76,24 @@ int main() {
     const std::string source =
         std::string("@startuml\nclass A\nclass B\nA --> B\n") + text +
         "\n@enduml";
-    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto r =
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* p = r.valueAs<plantuml::ast::Document>();
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() || !p ||
-        p->elements.size() != 4) {
-      std::fprintf(stderr,
-                   "plantuml native: accepted=%d recovered=%d diagnostics=%zu "
-                   "elements=%zu\n",
-                   r.accepted, r.cst().recovered(), r.diagnostics.size(),
-                   p ? p->elements.size() : 0);
-      if (p)
-        for (const auto* element : p->elements) {
-          if (const auto* note =
-                  cursiv::ast_cast<plantuml::ast::NoteDecl>(element))
-            std::fprintf(
-                stderr,
-                "note position='%.*s' name='%.*s' onLink=%d text='%.*s'\n",
-                int(note->position.size()), note->position.data(),
-                int(note->name.size()), note->name.data(), note->onLink,
-                int(note->text.size()), note->text.data());
-          else if (const auto* relation =
-                       cursiv::ast_cast<plantuml::ast::Association>(element))
-            std::fprintf(stderr, "association '%.*s' '%.*s' '%.*s'\n",
-                         int(relation->left.size()), relation->left.data(),
-                         int(relation->op.size()), relation->op.data(),
-                         int(relation->right.size()), relation->right.data());
-        }
-      return fail(text, "native declaration or note rejected");
-    }
+
+    REQUIRE(p);
+    REQUIRE(p->elements.size() == 4);
     if (std::string_view(text) == "note right on link #red: colored") {
       const auto* n = cursiv::ast_cast<plantuml::ast::NoteDecl>(p->elements[3]);
-      if (!n || !n->onLink || n->position != "right" || n->color != "#red" ||
-          n->text != " colored")
-        return fail(text, "link note fields lost");
+      REQUIRE(n);
+      REQUIRE(n->onLink);
+      CHECK(n->position == "right");
+      CHECK(n->color == "#red");
+      CHECK(n->text == " colored");
     }
   }
   {
-    const auto r = language.language.parser->parse(
+    const auto r = cursiv::test::expectCleanParse(
+        *language.language.parser,
         "@startuml\n/' native comment '/\n"
         "annotation _A\nclass \"Display name\" as Alias extends Base, Other "
         "implements I,J {\n x\n y\n}\n"
@@ -142,12 +101,11 @@ int main() {
         "Alias -[dashed,#red]-> _A\nAlias -left-> Ä.B\n"
         "(Alias,_A) .. Attached\nAttached . (Alias,_A)\n"
         "note left of Alias: text\nnote right of Alias\nbody\nend "
-        "note\n@enduml",
-        cursiv::kNoCancel);
+        "note\n@enduml");
     const auto* p = r.valueAs<plantuml::ast::Document>();
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() || !p ||
-        p->elements.size() != 10)
-      return fail("<native>", "native classes, arrows or notes rejected");
+
+    REQUIRE(p);
+    REQUIRE(p->elements.size() == 10);
     const auto* c = cursiv::ast_cast<plantuml::ast::ClassDecl>(p->elements[1]);
     const auto* e = cursiv::ast_cast<plantuml::ast::EnumDecl>(p->elements[3]);
     const auto* rel =
@@ -163,38 +121,86 @@ int main() {
       for (const auto& item : c->body->items)
         if (const auto* text = std::get_if<std::string_view>(&item))
           body += *text;
-    if (!c || c->name != "Alias" || c->displayName != "Display name" ||
-        c->extends.size() != 2 || c->implements.size() != 2 ||
-        body != "\n x\n y\n" || !e || e->name != "E" ||
-        e->displayName != "Display enum" || !rel ||
-        rel->op != "-[dashed,#red]->" || !link || link->op != "." ||
-        !link->targetFirst || !note || note->position != "left" ||
-        note->target != "Alias" || note->text != " text" || !block ||
-        block->text != "\nbody\nend note")
-      return fail("<native>",
-                  "class alias, relation, raw body lines or note AST lost");
+    REQUIRE(c);
+    CHECK(c->name == "Alias");
+    CHECK(c->displayName == "Display name");
+    REQUIRE(c->extends.size() == 2);
+    REQUIRE(c->implements.size() == 2);
+    CHECK(body == "\n x\n y\n");
+    REQUIRE(e);
+    CHECK(e->name == "E");
+    CHECK(e->displayName == "Display enum");
+    REQUIRE(rel);
+    CHECK(rel->op == "-[dashed,#red]->");
+    REQUIRE(link);
+    CHECK(link->op == ".");
+    REQUIRE(link->targetFirst);
+    REQUIRE(note);
+    CHECK(note->position == "left");
+    CHECK(note->target == "Alias");
+    CHECK(note->text == " text");
+    REQUIRE(block);
+    CHECK(block->text == "\nbody\nend note");
+  }
+
+  {
+    const auto r = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "@startuml\nnote  \"Waived.\" as N1 <<info>> #yellow\n"
+        "note as N2 <<block>>\nbody\nend note\n"
+        "note  left of A <<side>> #red : text\nA .. N1\n@enduml");
+    const auto* p = r.valueAs<plantuml::ast::Document>();
+
+    REQUIRE(p);
+    REQUIRE(p->elements.size() == 4);
+    const auto* note =
+        cursiv::ast_cast<plantuml::ast::NoteDecl>(p->elements[0]);
+    REQUIRE(note);
+    CHECK(note->text == "Waived.");
+    CHECK(note->name == "N1");
+    CHECK(note->stereotype == "info");
+    CHECK(note->color == "#yellow");
+    CHECK(note->position.empty() && note->target.empty());
+    const auto* block =
+        cursiv::ast_cast<plantuml::ast::NoteDecl>(p->elements[1]);
+    REQUIRE(block);
+    CHECK(block->name == "N2");
+    CHECK(block->stereotype == "block");
+    CHECK(block->text == "\nbody\nend note");
+    const auto* side =
+        cursiv::ast_cast<plantuml::ast::NoteDecl>(p->elements[2]);
+    REQUIRE(side);
+    CHECK(side->target == "A");
+    CHECK(side->stereotype == "side");
+    CHECK(side->color == "#red");
+    CHECK(side->text == " text");
   }
 
   {
     // A dotted line is a relation unless an associative class follows it.
-    const auto r = language.language.parser->parse(
-        "@startuml\nA . B\nA .. B\nA . A : x\nA . (B,C)\n(B,C) .. A\n@enduml",
-        cursiv::kNoCancel);
+    const auto r = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "@startuml\nA . B\nA .. B\nA . A : x\nA . (B,C)\n(B,C) .. A\n@enduml");
     const auto* p = r.valueAs<plantuml::ast::Document>();
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() || !p ||
-        p->elements.size() != 5)
-      return fail("<native>", "dotted relations rejected");
+
+    REQUIRE(p);
+    REQUIRE(p->elements.size() == 5);
     for (std::size_t i = 0; i < 5; ++i) {
       const auto* rel =
           cursiv::ast_cast<plantuml::ast::Association>(p->elements[i]);
       const auto* link =
           cursiv::ast_cast<plantuml::ast::AssociativeClass>(p->elements[i]);
-      if (i < 3 ? !rel || rel->op != (i == 1 ? ".." : ".")
-                : !link || link->targetFirst != (i == 3))
-        return fail("<native>", "dotted relation AST");
+      CHECK(!(i < 3 ? !rel || rel->op != (i == 1 ? ".." : ".")
+                    : !link || link->targetFirst != (i == 3)));
     }
   }
+}
 
-  std::puts("plantuml: every example parses");
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  audit_regression();
+  the_examples_parse();
+  return cursiv::test::report("plantuml_grammar_test");
 }

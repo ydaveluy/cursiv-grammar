@@ -1,13 +1,12 @@
 // The smoke test of the language: parse every file under example/, the way a
 // workspace would build one.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -18,28 +17,17 @@
 
 namespace {
 
-int fail(const std::string& what) {
-  std::fprintf(stderr, "fortran: %s\n", what.c_str());
-  return 1;
-}
-
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   {
     const auto audit_language =
         cursiv::createLanguage<fortran::FortranCoreServices,
                                fortran::FortranSharedCoreServices,
                                fortran::install_core_module>();
-    const auto audit_result = audit_language.language.parser->parse(
+    const auto audit_result = cursiv::test::expectCleanParse(
+        *audit_language.language.parser,
         "program p\nreal(kind=8) :: x\ndo i=1,2\n10 x=1\nend do\n20 "
-        "format(I5,F5.2)\nend program p\n",
-        cursiv::kNoCancel);
-    if (!audit_result.accepted || audit_result.cst().recovered() ||
-        !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
-      std::fprintf(stderr, "audit regression: clean parse expected\n");
-      return 1;
-    }
+        "format(I5,F5.2)\nend program p\n");
+
     bool label = false, kind = false, format = false;
     for (const auto* node : audit_result.nodes()) {
       if (const auto* s = cursiv::ast_cast<fortran::ast::LabelledStmt>(node))
@@ -54,7 +42,9 @@ int main() {
                             std::get<std::string>(t->parts[1]) == "," &&
                             std::get<std::string>(t->parts[2]) == "F5.2");
     }
-    if (!label || !kind || !format) return 1;
+    REQUIRE(label);
+    REQUIRE(kind);
+    CHECK(format);
   }
 
   namespace fs = std::filesystem;
@@ -64,34 +54,24 @@ int main() {
          fs::recursive_directory_iterator(dir))
       if (entry.is_regular_file() && entry.path().extension() == ".f90")
         files.push_back(entry.path());
-  if (files.empty()) return fail("no example files found");
+  REQUIRE(!files.empty());
 
   const auto language =
       cursiv::createLanguage<fortran::FortranCoreServices,
                              fortran::FortranSharedCoreServices,
                              fortran::install_core_module>();
-  if (!port_audit::run(*language.language.parser))
-    return fail("native syntax and AST regression");
-  if (!fortran_source::run(language.language))
-    return fail("free-form EOS, continuation, closing-name AST or validation");
+  port_audit::run(*language.language.parser);
+  fortran_source::run(language.language);
 
   for (const fs::path& path : files) {
-    std::ifstream file(path);
-    if (!file) return fail(path.string() + ": not readable");
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+    const std::string text = cursiv::test::readFile(path.string());
+    CHECK(!text.empty());
 
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail(path.string() + ": the parse needed repair");
-    if (!result.diagnostics.empty())
-      return fail(path.string() + ": the parse left diagnostics");
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, path.filename().string());
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<fortran::ast::Model>)
-      return fail(path.string() + ": the parse built no model");
+    const auto* const root = result.valueAs<fortran::ast::Model>();
+    CHECK(root != nullptr);
   }
 
   // Precedence: a defined-unary operator binds tighter than `**`; a plain
@@ -109,39 +89,35 @@ int main() {
     for (const auto& probe : kPrecedence) {
       const std::string src = std::string(probe.text) + "\nend\n";
       const cursiv::ParseResult result =
-          language.language.parser->parse(src, cursiv::kNoCancel);
-      if (result.cst().recovered() || !result.diagnostics.empty())
-        return fail(std::string(probe.text) + ": did not parse clean");
+          cursiv::test::expectCleanParse(*language.language.parser, src);
+
       const auto& model = *result.valueAs<fortran::ast::Model>();
-      if (model.units.empty()) return fail(probe.text);
+      REQUIRE(!model.units.empty());
       const auto& unit =
           *static_cast<const fortran::ast::MainProgramUnit*>(model.units[0]);
-      if (unit.type != &cursiv::kAstTypeTag<fortran::ast::MainProgramUnit> ||
-          unit.body.empty())
-        return fail(probe.text);
+      REQUIRE(unit.type == &cursiv::kAstTypeTag<fortran::ast::MainProgramUnit>);
+      REQUIRE(!unit.body.empty());
       const auto& stmt =
           *static_cast<const fortran::ast::AssignStmt*>(unit.body[0]);
-      if (stmt.type != &cursiv::kAstTypeTag<fortran::ast::AssignStmt>)
-        return fail(probe.text);
+      REQUIRE(stmt.type == &cursiv::kAstTypeTag<fortran::ast::AssignStmt>);
       if (probe.topIsUnary) {
-        if (stmt.value->type != &cursiv::kAstTypeTag<fortran::ast::UnaryExpr>)
-          return fail(probe.text);
+        REQUIRE(stmt.value->type ==
+                &cursiv::kAstTypeTag<fortran::ast::UnaryExpr>);
         const auto& top =
             *static_cast<const fortran::ast::UnaryExpr*>(stmt.value);
-        if (top.op != probe.topOp ||
-            top.operand->type != &cursiv::kAstTypeTag<fortran::ast::BinaryExpr>)
-          return fail(probe.text);
+        CHECK(top.op == probe.topOp);
+        REQUIRE(top.operand->type ==
+                &cursiv::kAstTypeTag<fortran::ast::BinaryExpr>);
       }
     }
   }
 
-  std::printf("fortran: %zu example(s) parse clean\n", files.size());
   {
-    const auto parsed = language.language.parser->parse(
+    const auto parsed = cursiv::test::expectCleanParse(
+        *language.language.parser,
         "recursive integer function f()\n"
         "type t\nsequence\nprivate\ninteger :: n\nend type t\n"
-        "f=1\nend function f\n",
-        cursiv::kNoCancel);
+        "f=1\nend function f\n");
     const fortran::ast::FunctionUnit* function = nullptr;
     const fortran::ast::DerivedTypeDecl* type = nullptr;
     for (const auto* node : parsed.nodes()) {
@@ -152,14 +128,23 @@ int main() {
               cursiv::ast_cast<fortran::ast::DerivedTypeDecl>(node))
         type = value;
     }
-    if (!parsed.accepted || parsed.cst().recovered() ||
-        !parsed.diagnostics.empty() || !function || !type ||
-        function->qualifiers.size() != 1 ||
-        function->qualifiers[0] != "recursive" || !function->returnType ||
-        type->attributes.size() != 2 || type->attributes[0] != "sequence" ||
-        type->attributes[1] != "private" || type->components.size() != 1)
-      return fail("function and derived-type attributes retain their values");
-  }
 
-  return 0;
+    REQUIRE(function);
+    REQUIRE(type);
+    REQUIRE(function->qualifiers.size() == 1);
+    CHECK(function->qualifiers[0] == "recursive");
+    REQUIRE(function->returnType);
+    REQUIRE(type->attributes.size() == 2);
+    CHECK(type->attributes[0] == "sequence");
+    CHECK(type->attributes[1] == "private");
+    CHECK(type->components.size() == 1);
+  }
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("fortran_grammar_test");
 }

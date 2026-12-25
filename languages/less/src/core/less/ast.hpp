@@ -61,9 +61,15 @@ struct ParenExpr : cursiv::Extends<Expr> {
   CommandStatement* value;
 };
 
+// `-@x` or `-(...)`: the negated value.
+struct Negative : cursiv::Extends<Expr> {
+  Expr* value = nullptr;
+};
+
 struct Measurement : cursiv::Extends<Expr> {
   float64 value;
   string_view unit;
+  boolean important;
 };
 
 struct ColorLit : cursiv::Extends<Expr> {

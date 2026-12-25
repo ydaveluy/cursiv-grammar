@@ -200,9 +200,11 @@ struct Peoplecode : cursiv::GrammarSpec {
             option(lit<"="> + assign<&ast::VarDeclarator::init>(ref<Expr>)))> {
   };
 
+  static constexpr auto OperatorWord = ikw<"And"> | ikw<"Or"> | ikw<"Not">;
+  // An operator's word is no type: `a And &b` declares nothing.
   struct VarDeclaration
       : rule<create<ast::VarDeclStmt>(
-            assign<&ast::VarDeclStmt::scope>(ref<GENERIC_ID>) +
+            assign<&ast::VarDeclStmt::scope>(ref<GENERIC_ID>) + !OperatorWord +
             assign<&ast::VarDeclStmt::varType>(ref<VarType>) +
             some(append<&ast::VarDeclStmt::declarators>(ref<VarDeclarator>),
                  lit<",">))> {};
@@ -333,6 +335,8 @@ struct Peoplecode : cursiv::GrammarSpec {
                              right(as<ast::BinOp::logical_or>(ikw<"Or">)),    //
                              left(OpConcat))> {};
 
+  // An expression alone is a statement only when it is a single operand, a
+  // call for one: the first `=` of a statement always assigns.
   struct Stmt
       : rule<ref<AppClassImport> | ref<ExtFuncImport> | ref<ClassDeclaration> |
              ref<MethodImpl> | ref<GetImpl> | ref<SetImpl> | ref<FuncImpl> |
@@ -352,7 +356,7 @@ struct Peoplecode : cursiv::GrammarSpec {
              create<ast::AssignStmt>(
                  assign<&ast::AssignStmt::target>(ref<Postfix>) + lit<"="> +
                  assign<&ast::AssignStmt::value>(ref<Expr>)) |
-             create<ast::ExprStmt>(assign<&ast::ExprStmt::value>(ref<Expr>))> {
+             create<ast::ExprStmt>(assign<&ast::ExprStmt::value>(ref<Unary>))> {
   };
 
   struct Program

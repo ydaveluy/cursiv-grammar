@@ -1,0 +1,118 @@
+<Text utilities and a small invoice report, written in TTM.
+ Calls outside strings are active or neutral; strings keep their text.>
+#<ds;greet;<Hello, NAME!>>#<ss;greet;NAME>
+#<ds;pad;<##<ps;TEXT;                    >>>#<ss;pad;TEXT>
+#<ds;line;<---------------------------------------->>
+#<ds;twice;<X X>>#<ss;twice;X>
+#<ds;wrap;<[BODY]>>#<ss;wrap;BODY>
+
+<Arithmetic helpers>
+#<ds;inc;<#<ad;N;1>>>#<ss;inc;N>
+#<ds;dec;<#<su;N;1>>>#<ss;dec;N>
+#<ds;square;<#<mu;N;N>>>#<ss;square;N>
+#<ds;cube;<#<mu;N;#<square;N>>>>#<ss;cube;N>
+#<ds;abs;<#<lt?;N;0;#<su;0;N>;N>>>#<ss;abs;N>
+#<ds;max;<#<gt?;A;B;A;B>>>#<ss;max;A;B>
+#<ds;min;<#<lt?;A;B;A;B>>>#<ss;min;A;B>
+
+<Recursion: factorial, power, greatest common divisor>
+#<ds;fact;<#<eq?;N;0;1;<#<mu;N;#<fact;#<su;N;1>>>>>>>>#<ss;fact;N>
+#<ds;power;<#<eq?;E;0;1;<#<mu;B;#<power;B;#<su;E;1>>>>>>>>#<ss;power;B;E>
+#<ds;rem;<#<su;A;#<mu;#<dv;A;B>;B>>>>#<ss;rem;A;B>
+#<ds;gcd;<#<eq?;B;0;A;<#<gcd;B;#<rem;A;B>>>>>>#<ss;gcd;A;B>
+
+<Repetition>
+#<ds;repeat;<#<eq?;N;0;;<S#<repeat;S;#<su;N;1>>>>>>#<ss;repeat;S;N>
+#<ds;count;<#<gt?;I;N;;<I #<count;#<ad;I;1>;N>>>>>#<ss;count;I;N>
+
+<Character functions>
+#<ds;word;concatenation>
+#<cc;word>#<cc;word>#<cc;word>
+#<rrp;word>
+#<ds;list;red,green,blue,cyan,magenta,yellow>
+#<sc;colours;list>
+##<cn;5;list>
+#<isc;red;list;<starts with red>;<does not start with red>>
+#<scn;,;list;<no more items>>
+#<ds;digits;0123456789>
+##<cn;#<ad;1;2>;digits>
+#<cn;-3;digits>
+#<sn;4;digits>
+
+<Invoice data: item, quantity, unit price in cents>
+#<ds;item;<#<pad;NAME> QTY x PRICE = #<mu;QTY;PRICE>
+>>#<ss;item;NAME;QTY;PRICE>
+#<ds;total;<#<ad;#<mu;3;250>;#<ad;#<mu;1;1999>;#<mu;12;35>>>>>
+
+<Report>
+#<ps;#<line>
+>
+#<greet;customer>
+#<ps;#<line>
+>
+#<item;notebook;3;250>#<item;desk lamp;1;1999>#<item;pencil;12;35>#<line>
+TOTAL #<total>
+#<ps;#<greet;@<name@>>>
+#<ps;#<wrap;#<twice;again>>>
+#<ps;#<count;1;10>>
+#<ps;#<repeat;=;#<ad;#<square;3>;#<cube;2>>>>
+#<ps;#<fact;6> #<power;2;10> #<gcd;1071;462> #<abs;-17> #<max;3;9> #<min;3;9>>
+
+<Arguments may hold quoted strings and nested calls>
+#<ds;table;<| A | B |
+| C | D |>>#<ss;table;A;B;C;D>
+#<table;<alpha; beta>;<gamma <nested> delta>;#<fact;4>;##<pad;x>>
+##<table;one;two;three;four>
+
+<Meta character, sharp signs that are not calls, and escapes>
+#<cm;@;>
+C# and F## are ordinary text, as is a lone # sign; @#<not a call> too.
+#<ds;tag;<# NAME: VALUE>>#<ss;tag;NAME;VALUE>
+#<tag;author;example>
+#<eq;left;right;<same>;<different>>
+#<names;,>
+#<es;greet;pad;line;twice;wrap;item;total;table;tag>
+#<names>
+
+<A second program: a tiny stack and a queue built from strings.
+ Each element is followed by a comma; the empty string means empty.>
+#<ds;stack;>
+#<ds;push;<#<ds;stack;X,##<stack>>>>#<ss;push;X>
+#<ds;peek;<#<scn;,;stack;<empty>>>>
+#<push;first>#<push;second>#<push;third>
+top is #<peek>, then #<peek>, then #<peek>, then #<peek>
+#<ds;queue;>
+#<ds;enqueue;<#<ds;queue;##<queue>X,>>>#<ss;enqueue;X>
+#<enqueue;alpha>#<enqueue;beta>#<enqueue;gamma>
+#<ds;drain;<#<isc;,;queue;<#<scn;,;queue;> #<drain>>;<done>>>>
+#<drain>
+
+<Roman numerals for the small numbers of the page footer>
+#<ds;roman;<#<eq?;N;0;;<#<lt?;N;10;#<digit;N>;<X#<roman;#<su;N;10>>>>>>>>>#<ss;roman;N>
+#<ds;digit;<#<eq?;N;1;I;<#<eq?;N;2;II;<#<eq?;N;3;III;<#<eq?;N;4;IV;<#<eq?;N;5;V;<#<eq?;N;6;VI;<#<eq?;N;7;VII;<#<eq?;N;8;VIII;<IX>>>>>>>>>>>>>>>>>>#<ss;digit;N>
+page #<roman;1> of #<roman;14>, chapter #<roman;39>
+
+<A form letter filled from three records>
+#<ds;letter;<
+Dear TITLE NAME,
+
+  your order of COUNT items was shipped on DATE.
+  The amount due is CENTS cents; please pay within #<ad;10;4> days.
+
+                                        The mail room
+>>#<ss;letter;TITLE;NAME;COUNT;DATE;CENTS>
+#<letter;Dr;Example;3;2024-03-18;#<total>>
+#<letter;Ms;Sample;1;2024-03-19;1999>
+#<letter;Mr;Placeholder;12;2024-03-21;#<mu;12;35>>
+
+<Flags and names are looked up before they are used>
+#<gn;roman;digit;letter>
+#<ndf?;stack;<stack is defined>;<stack is gone>>
+#<pf;letter>
+#<ndf?;unknown;yes;no>
+#<es;stack;queue;push;peek;enqueue;drain;roman;digit;letter>
+#<halt>
+
+<Clear the page definitions before the next run>
+#<es;greet;pad;line;twice;wrap>
+#<ps;<done>>

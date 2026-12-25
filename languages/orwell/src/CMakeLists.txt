@@ -4,8 +4,7 @@
 cursiv_generate_language(ID orwell
     GRAMMAR    orwell/OrwellGrammar.hpp
     NAMESPACE  orwell::Orwell
-    EXTENSIONS .orwell
-    OUT        orwell/generated)
+    EXTENSIONS .orwell)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

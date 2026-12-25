@@ -1,0 +1,260 @@
+head	1.4;
+access
+	alice
+	bruno;
+symbols
+	RELEASE_2_0:1.4
+	RELEASE_1_1:1.3
+	PORTABILITY:1.2.0.2
+	RELEASE_1_0:1.2
+	start:1.1.1.1;
+locks
+	bruno:1.4; strict;
+comment	@ * @;
+expand	@kv@;
+
+
+1.4
+date	2024.09.17.08.41.05;	author bruno;	state Rel;
+branches;
+next	1.3;
+commitid	100666EB1F2A9C3D7E1;
+
+1.3
+date	2024.05.02.16.12.44;	author alice;	state Exp;
+branches;
+next	1.2;
+commitid	1006633BD4C5B21A9F0;
+
+1.2
+date	2023.11.20.10.03.17;	author alice;	state Exp;
+branches
+	1.2.2.1;
+next	1.1;
+commitid	100655B2F81D6E04C72;
+
+1.1
+date	2023.11.18.21.55.02;	author alice;	state Exp;
+branches;
+next	;
+commitid	10065593A0BC1F87D34;
+
+1.2.2.1
+date	2024.01.08.09.30.51;	author carla;	state Exp;
+branches;
+next	;
+commitid	100659BC0DE44A1B6F2;
+
+
+desc
+@A small clone of wc(1), kept as an example of revision history:
+one trunk, one release branch and a few symbolic names.
+@
+
+
+1.4
+log
+@Accept "-" for standard input, report read errors and use
+unsigned counters.  Reported by carla@@example.org.
+@
+text
+@/*
+ * wc.c - count lines, words and bytes.
+ *
+ * A file named "-" is standard input.  Counters are unsigned so that very
+ * large inputs do not overflow into negative numbers.
+ *
+ * $Id$
+ */
+#include <ctype.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+struct counts {
+	unsigned long long lines;
+	unsigned long long words;
+	unsigned long long bytes;
+};
+
+static int lflag, wflag, cflag;
+
+static void
+usage(void)
+{
+	fputs("usage: wc [-clw] [file ...]\n", stderr);
+	exit(2);
+}
+
+static void
+count(FILE *fp, struct counts *n)
+{
+	int c, inword = 0;
+
+	while ((c = getc(fp)) != EOF) {
+		n->bytes++;
+		if (c == '\n')
+			n->lines++;
+		if (isspace(c))
+			inword = 0;
+		else if (!inword) {
+			inword = 1;
+			n->words++;
+		}
+	}
+}
+
+static void
+report(const struct counts *n, const char *name)
+{
+	if (lflag)
+		printf("%7llu ", n->lines);
+	if (wflag)
+		printf("%7llu ", n->words);
+	if (cflag)
+		printf("%7llu ", n->bytes);
+	puts(name);
+}
+
+int
+main(int argc, char **argv)
+{
+	struct counts total = { 0, 0, 0 };
+	int i, status = EXIT_SUCCESS;
+
+	for (i = 1; i < argc && argv[i][0] == '-' && argv[i][1]; i++) {
+		const char *p;
+
+		for (p = argv[i] + 1; *p; p++) {
+			switch (*p) {
+			case 'l': lflag = 1; break;
+			case 'w': wflag = 1; break;
+			case 'c': cflag = 1; break;
+			default: usage();
+			}
+		}
+	}
+	if (!lflag && !wflag && !cflag)
+		lflag = wflag = cflag = 1;
+	argc -= i - 1;
+	argv += i - 1;
+
+	if (argc == 1) {
+		count(stdin, &total);
+		report(&total, "");
+		return status;
+	}
+	for (i = 1; i < argc; i++) {
+		struct counts n = { 0, 0, 0 };
+		FILE *fp = strcmp(argv[i], "-") ? fopen(argv[i], "rb") : stdin;
+
+		if (fp == NULL) {
+			fprintf(stderr, "wc: %s: %s\n", argv[i], strerror(errno));
+			status = EXIT_FAILURE;
+			continue;
+		}
+		count(fp, &n);
+		if (ferror(fp)) {
+			fprintf(stderr, "wc: %s: read error\n", argv[i]);
+			status = EXIT_FAILURE;
+		}
+		if (fp != stdin)
+			fclose(fp);
+		report(&n, argv[i]);
+		total.lines += n.lines;
+		total.words += n.words;
+		total.bytes += n.bytes;
+	}
+	if (argc > 2)
+		report(&total, "total");
+	return status;
+}
+@
+
+
+1.3
+log
+@Add the -c, -l and -w options.
+@
+text
+@d4 3
+d16 3
+a18 3
+	long lines;
+	long words;
+	long bytes;
+d52 1
+a52 1
+		printf("%7ld ", n->lines);
+d54 1
+a54 1
+		printf("%7ld ", n->words);
+d56 1
+a56 1
+		printf("%7ld ", n->bytes);
+d90 1
+a90 1
+		FILE *fp = fopen(argv[i], "rb");
+d98 6
+a103 1
+		fclose(fp);
+@
+
+
+1.2
+log
+@Count every file given on the command line and print a total.
+The counting loop moves into its own function.
+@
+text
+@d18 9
+d48 7
+a54 1
+	printf("%7ld %7ld %7ld %s\n", n->lines, n->words, n->bytes, name);
+d62 17
+@
+
+
+1.1
+log
+@Initial revision
+@
+text
+@d7 1
+d10 1
+d12 8
+a19 2
+int
+main(int argc, char **argv)
+a20 1
+	long lines = 0, words = 0, bytes = 0;
+d23 2
+a24 2
+	while ((c = getchar()) != EOF) {
+		bytes++;
+d26 1
+a26 1
+			lines++;
+d31 30
+a60 1
+			words++;
+d62 6
+d69 3
+a71 2
+	printf("%ld %ld %ld\n", lines, words, bytes);
+	return 0;
+@
+
+
+1.2.2.1
+log
+@Open the files in text mode on hosts without "rb".
+@
+text
+@a11 1
+/* Portability branch for hosts without "rb". */
+d55 1
+a55 1
+		FILE *fp = fopen(argv[i], "r");	/* no binary mode on this host */
+@

@@ -562,6 +562,10 @@ struct Dart2 : cursiv::GrammarSpec {
              ref<ConstructorInvocationExpr_> | ref<IdentExpr> |
              ref<ParenExpr>> {};
 
+  static constexpr auto TypeArguments =
+      lit<"<"> + append<&ast::GenericExpr::typeArguments>(ref<Type_>) +
+      many(lit<","> + append<&ast::GenericExpr::typeArguments>(ref<Type_>)) +
+      lit<">">;
   static constexpr auto SelectorTail =
       nest<ast::MemberExpr, &ast::MemberExpr::object>(
           (flag<&ast::MemberExpr::nullAware>(lit<"?.">) |
@@ -571,18 +575,11 @@ struct Dart2 : cursiv::GrammarSpec {
             (flag<&ast::IndexExpr::nullAware>(lit<"?[">) |
              lit<"[">)+assign<&ast::IndexExpr::index>(ref<Expression>) +
             lit<"]">)  //
-      |
-      nest<ast::CallExpr, &ast::CallExpr::callee>(
-          option(lit<"<"> + append<&ast::CallExpr::typeArguments>(ref<Type_>) +
-                 many(lit<","> +
-                      append<&ast::CallExpr::typeArguments>(ref<Type_>)) +
-                 lit<">">) +
-          assign<&ast::CallExpr::args>(ref<Arguments>))  //
+      | nest<ast::CallExpr, &ast::CallExpr::callee>(
+            option(TypeArguments) +
+            assign<&ast::CallExpr::args>(ref<Arguments>))  //
       | nest<ast::TypeApplyExpr, &ast::TypeApplyExpr::expression>(
-            lit<"<"> + append<&ast::TypeApplyExpr::typeArguments>(ref<Type_>) +
-            many(lit<","> +
-                 append<&ast::TypeApplyExpr::typeArguments>(ref<Type_>)) +
-            lit<">">) |
+            TypeArguments + !lit<"(">) |
       nest<ast::NullAssertExpr, &ast::NullAssertExpr::operand>(lit<"!">);
 
   struct PostfixExpression
@@ -638,7 +635,7 @@ struct Dart2 : cursiv::GrammarSpec {
       : rule<create<ast::BinaryExpr>(
             assign<&ast::BinaryExpr::left>(ref<BitwiseOrLevel>) +
             assign<&ast::BinaryExpr::op>(ref<GeOp> | lit<">"> | lit<"<="> |
-                                         lit<"<", !cr<"<=">>) +
+                                         lit<"<">) +
             assign<&ast::BinaryExpr::right>(ref<BitwiseOrLevel>))> {};
 
   struct RelationalExpression : rule<ref<TypeTest_> | ref<TypeCast_> |
@@ -913,11 +910,18 @@ struct Dart2 : cursiv::GrammarSpec {
       : rule<ref<VarDeclStmt_> | ref<ExecStatement> | ref<FunctionDeclStmt_>> {
   };
 
+  // At the start of a statement, `{` opens a block, never a set or a map, and
+  // `is` is an operator: nothing else begins with them.
+  static constexpr auto NotABlock = !(lit<"{"> | ref<K_IS>);
+
   static constexpr auto Labelled = create<ast::LabelledStmt>(
       some(append<&ast::LabelledStmt::labels>(ref<Label>)) +
-      assign<&ast::LabelledStmt::body>(ref<NonLabelledStatement>));
+      assign<&ast::LabelledStmt::body>(
+          ref<BlockStmt> | (NotABlock + ref<NonLabelledStatement>)));
 
-  struct Statement : rule<Labelled | ref<NonLabelledStatement>> {};
+  struct Statement
+      : rule<ref<BlockStmt> |
+             (NotABlock + (Labelled | ref<NonLabelledStatement>))> {};
 
   // A document that is one declaration is a library, never a bare statement.
   struct EntryStatement : rule<Labelled | ref<ExecStatement>> {};
@@ -1108,8 +1112,7 @@ struct Dart2 : cursiv::GrammarSpec {
           lit<"/", !lit<"=">> | lit<"%", !lit<"=">> | lit<"+", !cr<"+=">> |
           lit<"-", !cr<"-=">> | ShiftOp_ | lit<"&", !cr<"&=">> |
           lit<"^", !lit<"=">> | lit<"|", !cr<"|=">> | ref<GeOp> | lit<">"> |
-          lit<"<="> | lit<"<", !cr<"<=">> | ref<IndexEqOpTok> |
-          ref<IndexOpTok>) +
+          lit<"<="> | lit<"<"> | ref<IndexEqOpTok> | ref<IndexOpTok>) +
       assign<&ast::MethodDecl::params>(ref<ParamList>);
   static constexpr auto FunctionSig_ =
       option(assign<&ast::MethodDecl::returnType>(ref<Type_>)) +

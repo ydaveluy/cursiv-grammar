@@ -1,8 +1,3 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 # The grammar itself: every sample parses, and each tree holds a DoiUri root.
 add_executable(doiurl_grammar_test grammar_test.cpp)
 target_link_libraries(doiurl_grammar_test PRIVATE doiurlCore cursiv::test)

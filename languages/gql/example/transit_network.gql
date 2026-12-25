@@ -1,0 +1,149 @@
+// A city transit network: stations, lines and travel cards.
+// Loads the data, fixes a few values, then answers the questions
+// of the weekly operations report.
+
+START TRANSACTION READ WRITE
+
+INSERT
+  (central:Station {code: 'CEN', name: 'Central', zone: 1, stepFree: TRUE, opened: DATE '1900-07-19'}),
+  (museum:Station {code: 'MUS', name: 'Museum', zone: 1, stepFree: FALSE, opened: DATE '1902-03-02'}),
+  (harbour:Station {code: 'HAR', name: 'Old Harbour', zone: 2, stepFree: TRUE, opened: DATE '1968-11-30'}),
+  (park:Station {code: 'PRK', name: 'North Park', zone: 2, stepFree: TRUE, opened: DATE '1975-05-12'}),
+  (campus:Station {code: 'CAM', name: 'Campus', zone: 3, stepFree: TRUE, opened: DATE '1998-09-01'}),
+  (airport:Station {code: 'AIR', name: 'Airport', zone: 4, stepFree: TRUE, opened: DATE '2011-04-18'})
+
+NEXT
+
+INSERT
+  (red:Line {name: 'Red', colour: '#d0021b', frequency: 4}),
+  (blue:Line {name: 'Blue', colour: '#0057b8', frequency: 6}),
+  (green:Line {name: 'Green', colour: '#00843d', frequency: 10})
+
+NEXT
+
+/* Connections carry the running time in minutes and the distance in km. */
+MATCH (a:Station {code: 'CEN'}), (b:Station {code: 'MUS'}), (c:Station {code: 'HAR'})
+INSERT (a)-[:CONNECTS {line: 'Red', minutes: 2, km: 0.9}]->(b),
+       (b)-[:CONNECTS {line: 'Red', minutes: 4, km: 2.1}]->(c)
+
+NEXT
+
+MATCH (a:Station {code: 'CEN'}), (b:Station {code: 'PRK'}), (c:Station {code: 'CAM'}), (d:Station {code: 'AIR'})
+INSERT (a)-[:CONNECTS {line: 'Blue', minutes: 5, km: 3.4}]->(b),
+       (b)-[:CONNECTS {line: 'Blue', minutes: 7, km: 5.0}]->(c),
+       (c)-[:CONNECTS {line: 'Green', minutes: 12, km: 11.8}]->(d)
+
+NEXT
+
+INSERT
+  (:Card {cardNo: 1001, holder: 'student', balance: 18.50, active: TRUE}),
+  (:Card {cardNo: 1002, holder: 'adult', balance: 2.10, active: TRUE}),
+  (:Card {cardNo: 1003, holder: 'senior', balance: 40.00, active: FALSE}),
+  (:Card {cardNo: 1004, holder: 'adult', balance: -1.20, active: TRUE})
+
+NEXT
+
+MATCH (c:Card {cardNo: 1001}), (s:Station {code: 'CAM'})
+INSERT (c)-[:TAPPED {travelDay: DATE '2026-03-02', fare: 1.60}]->(s)
+
+NEXT
+
+MATCH (c:Card {cardNo: 1002}), (s:Station {code: 'CEN'})
+INSERT (c)-[:TAPPED {travelDay: DATE '2026-03-02', fare: 2.40}]->(s)
+
+NEXT
+
+// Corrections from the field teams.
+MATCH (s:Station {code: 'MUS'})
+SET s.stepFree = TRUE, s.renovated = DATE '2026-01-15'
+
+NEXT
+
+MATCH (c:Card)
+WHERE c.balance < 0
+SET c.active = FALSE
+SET c:Blocked
+
+NEXT
+
+MATCH (c:Card&Blocked)
+WHERE c.balance >= 0
+REMOVE c:Blocked, c.blockedOn
+
+NEXT
+
+MATCH (c:Card WHERE c.active = FALSE)
+WHERE NOT EXISTS { MATCH (c)-[:TAPPED]->(:Station) } AND c.balance = 0
+DETACH DELETE c
+
+NEXT
+
+// 1. Stations that are not step free, busiest zones first.
+MATCH (s:Station)
+WHERE s.stepFree = FALSE OR s.stepFree IS NULL
+RETURN s.code AS code, s.name AS name, s.zone AS zone
+ORDER BY zone ASC, name ASC
+
+NEXT
+
+// 2. Where can one go from Central with at most two changes of station?
+MATCH (origin:Station {name: 'Central'})-[hop:CONNECTS]->{1,3}(target:Station)
+WHERE target.code <> origin.code
+RETURN DISTINCT target.name AS destination, target.zone AS zone
+ORDER BY destination
+
+NEXT
+
+// 3. Direct connections that are slow for their length.
+MATCH (a:Station)-[r:CONNECTS WHERE r.minutes > 3]->(b:Station)
+LET speed = r.km / r.minutes * 60
+FILTER speed < 40
+RETURN a.name AS departure, b.name AS arrival, r.line AS line, speed
+ORDER BY speed
+LIMIT 5
+
+NEXT
+
+// 4. Revenue per station and day.
+MATCH (card:Card)-[t:TAPPED]->(s:Station)
+RETURN s.name AS station,
+       t.travelDay AS travelDay,
+       count(*) AS taps,
+       sum(t.fare) AS revenue,
+       avg(t.fare) AS meanFare,
+       max(card.balance) AS highestBalance
+GROUP BY station, travelDay
+ORDER BY revenue DESC, station
+OFFSET 0 LIMIT 20
+
+NEXT
+
+// 5. How each card holder is billed.
+MATCH (c:Card)
+RETURN c.cardNo AS card,
+       CASE c.holder
+         WHEN 'student' THEN 'reduced'
+         WHEN 'senior' THEN 'reduced'
+         ELSE 'full'
+       END AS tariff,
+       CASE
+         WHEN c.balance <= 0 THEN 'empty'
+         WHEN c.balance < 5 THEN 'low'
+         ELSE 'ok'
+       END AS state,
+       COALESCE(c.holder, 'unknown') AS holder,
+       CAST(c.cardNo AS STRING) AS label
+ORDER BY card
+
+NEXT
+
+// 6. Stations without any tap, and the ends of the lines.
+MATCH (s:Station)
+WHERE NOT EXISTS { MATCH (:Card)-[:TAPPED]->(s) }
+RETURN s.name AS name, 'no tap' AS remark
+UNION ALL
+MATCH (s:Station)
+WHERE NOT EXISTS { MATCH (s)-[:CONNECTS]->() }
+RETURN s.name AS name, 'terminus' AS remark
+
+COMMIT

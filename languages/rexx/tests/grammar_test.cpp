@@ -1,6 +1,5 @@
-#include <cstdio>
-#include <optional>
-
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
@@ -12,8 +11,6 @@
 // The smoke test of the language: build the container the way a workspace
 // does, read every example, and check the tree.
 
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <type_traits>
 #include <variant>
@@ -22,47 +19,10 @@
 
 namespace {
 
-int g_failures = 0;
-
-void fail(const char* what) {
-  std::fprintf(stderr, "rexx: %s\n", what);
-  ++g_failures;
-}
-
 template <class T>
 const T* as(const cursiv::AstNode* node) {
   if (node == nullptr || node->type != &cursiv::kAstTypeTag<T>) return nullptr;
   return static_cast<const T*>(node);
-}
-
-std::optional<cursiv::ParseResult> parse_clean(
-    const cursiv::CoreLanguage<rexx::RexxCoreServices,
-                               rexx::RexxSharedCoreServices>& language,
-    const std::string& path, const std::string& text) {
-  cursiv::ParseResult result =
-      language.language.parser->parse(text, cursiv::kNoCancel);
-  if (result.cst().recovered()) {
-    std::fprintf(stderr, "rexx: %s does not parse clean\n", path.c_str());
-    ++g_failures;
-    return std::nullopt;
-  }
-  if (!result.diagnostics.empty()) {
-    std::fprintf(stderr, "rexx: %s carries diagnostics\n", path.c_str());
-    ++g_failures;
-    return std::nullopt;
-  }
-  const rexx::ast::Block* const block = as<rexx::ast::Block>(result.value);
-  if (block == nullptr) {
-    std::fprintf(stderr, "rexx: %s built no block\n", path.c_str());
-    ++g_failures;
-  }
-  return result;
-}
-
-std::string slurp(const char* path) {
-  std::ifstream file(path);
-  return {std::istreambuf_iterator<char>(file),
-          std::istreambuf_iterator<char>()};
 }
 
 // test_concatenation.rex has three say_ pairs per concatenation kind, in
@@ -79,30 +39,24 @@ void check_concatenation(const rexx::ast::Block& doc) {
       kinds[seen++] = concat;
     }
   }
-  if (seen != 9) {
-    fail("test_concatenation.rex: expected nine say concatenations");
-    return;
-  }
+  REQUIRE(seen == 9);
   for (int i = 0; i < 3; ++i) {
     const rexx::ast::Concat& c = *kinds[i];
-    if (!c.explicitOp || c.blank) fail("`||` did not read as explicit");
-    if (as<rexx::ast::StringLit>(c.left) == nullptr ||
-        as<rexx::ast::StringLit>(c.right) == nullptr)
-      fail("explicit concatenation operands are not both strings");
+    CHECK(c.explicitOp && !c.blank);
+    CHECK(as<rexx::ast::StringLit>(c.left) != nullptr &&
+          as<rexx::ast::StringLit>(c.right) != nullptr);
   }
   for (int i = 3; i < 6; ++i) {
     const rexx::ast::Concat& c = *kinds[i];
-    if (c.explicitOp || c.blank) fail("adjacency did not read as abuttal");
-    if (as<rexx::ast::StringLit>(c.left) == nullptr ||
-        as<rexx::ast::Call>(c.right) == nullptr)
-      fail("abuttal concatenation right operand is not the Summer() call");
+    CHECK(!c.explicitOp && !c.blank);
+    CHECK(as<rexx::ast::StringLit>(c.left) != nullptr &&
+          as<rexx::ast::Call>(c.right) != nullptr);
   }
   for (int i = 6; i < 9; ++i) {
     const rexx::ast::Concat& c = *kinds[i];
-    if (c.explicitOp || !c.blank) fail("a blank gap did not read as blank");
-    if (as<rexx::ast::StringLit>(c.left) == nullptr ||
-        as<rexx::ast::StringLit>(c.right) == nullptr)
-      fail("blank concatenation operands are not both strings");
+    CHECK(!c.explicitOp && c.blank);
+    CHECK(as<rexx::ast::StringLit>(c.left) != nullptr &&
+          as<rexx::ast::StringLit>(c.right) != nullptr);
   }
 }
 
@@ -121,24 +75,19 @@ const rexx::ast::Assignment* find_assignment(const rexx::ast::Block& doc,
 void check_bitstring(const rexx::ast::Block& doc) {
   const rexx::ast::Assignment* const good1 =
       find_assignment(doc, "binary_good1");
-  if (good1 == nullptr || as<rexx::ast::BinaryLit>(good1->value) == nullptr) {
-    fail("binary_good1 is not a binary string literal");
-  } else if (as<rexx::ast::BinaryLit>(good1->value)->text != "'1'b") {
-    fail("binary_good1's text does not match the source");
-  }
+  CHECK(good1 != nullptr && as<rexx::ast::BinaryLit>(good1->value) != nullptr);
+  if (good1 != nullptr && as<rexx::ast::BinaryLit>(good1->value) != nullptr)
+    CHECK(as<rexx::ast::BinaryLit>(good1->value)->text == "'1'b");
 
   const rexx::ast::Assignment* const bad1 = find_assignment(doc, "binary_bad1");
   const rexx::ast::Concat* const concat =
       bad1 != nullptr ? as<rexx::ast::Concat>(bad1->value) : nullptr;
-  if (concat == nullptr || concat->explicitOp || !concat->blank) {
-    fail("binary_bad1 is not a blank concatenation");
-  } else {
+  CHECK(concat != nullptr && !concat->explicitOp && concat->blank);
+  if (concat != nullptr && !concat->explicitOp && concat->blank) {
     const auto* const left = as<rexx::ast::StringLit>(concat->left);
     const auto* const right = as<rexx::ast::NameRef>(concat->right);
-    if (left == nullptr || left->value != "0 1 0 1")
-      fail("binary_bad1's left operand is not the string '0 1 0 1'");
-    if (right == nullptr || right->name != "b")
-      fail("binary_bad1's right operand is not the bare name b");
+    CHECK(left != nullptr && left->value == "0 1 0 1");
+    CHECK(right != nullptr && right->name == "b");
   }
 }
 
@@ -160,25 +109,19 @@ void check_coverage(const rexx::ast::Block& doc) {
 
   // `do i = 1 to 10 by 2 for 3`: all three of TO/BY/FOR, via the counted
   // assignment.
-  if (first_do == nullptr || first_do->counter == nullptr ||
-      first_do->counter->target != "i" || first_do->clauses.size() != 3) {
-    fail("the first do_ does not hold its counter and to/by/for clauses");
-  }
+  CHECK(first_do != nullptr && first_do->counter != nullptr &&
+        first_do->counter->target == "i" && first_do->clauses.size() == 3);
 
   // `select ... when ... when ... otherwise ... end`.
-  if (select == nullptr || select->whens.size() != 2 || !select->hasOtherwise ||
-      select->otherwiseBody == nullptr) {
-    fail("select_ does not hold two whens and an otherwise");
-  }
+  CHECK(select != nullptr && select->whens.size() == 2 &&
+        select->hasOtherwise && select->otherwiseBody != nullptr);
 
   // `call foo 1, 2` (the first CallStmt) and `call on error name handler`
   // (the fourth): a plain call's bare arg list, and an on-condition's
   // handler name.
-  if (first_call == nullptr || first_call->target != "foo" ||
-      first_call->args.size() != 2 || first_call->args[0]->value == nullptr ||
-      first_call->args[1]->value == nullptr) {
-    fail("`call foo 1, 2` does not hold two arguments");
-  }
+  CHECK(first_call != nullptr && first_call->target == "foo" &&
+        first_call->args.size() == 2 && first_call->args[0]->value != nullptr &&
+        first_call->args[1]->value != nullptr);
   int call_seen = 0;
   const rexx::ast::CallStmt* call_on = nullptr;
   for (const rexx::ast::Stmt* const stmt : doc.body) {
@@ -186,38 +129,34 @@ void check_coverage(const rexx::ast::Block& doc) {
     if (c == nullptr) continue;
     if (++call_seen == 4) call_on = c;
   }
-  if (call_on == nullptr || !call_on->onCondition ||
-      call_on->condition != "error" || call_on->handlerName != "handler") {
-    fail("`call on error name handler` did not read as on-condition");
-  }
+  CHECK(call_on != nullptr && call_on->onCondition &&
+        call_on->condition == "error" && call_on->handlerName == "handler");
 
   // `parse arg t1 . t2 'pat' (varpat) 3 =4 =(posvar) +5 +(relvar) -6
   // -(relvar2)`: every template item kind, in order.
-  if (first_parse == nullptr || first_parse->templates.size() != 1) {
-    fail("the first parse_ does not hold one template");
-  } else {
+  // t1 . t2 'pat' (varpat) 3 =4 =(posvar) +5 +(relvar) -6 -(relvar2)
+  CHECK(first_parse != nullptr && first_parse->templates.size() == 1);
+  if (first_parse != nullptr && first_parse->templates.size() == 1) {
     const rexx::ast::Template& tpl = *first_parse->templates[0];
     // t1 . t2 'pat' (varpat) 3 =4 =(posvar) +5 +(relvar) -6 -(relvar2)
-    if (tpl.items.size() != 12) {
-      fail("the first parse_'s template does not hold twelve items");
-    } else {
+    CHECK(tpl.items.size() == 12);
+    if (tpl.items.size() == 12) {
       const auto kind_ok = [&](std::size_t i, auto* expected) {
         using Expected = std::remove_pointer_t<decltype(expected)>;
         return std::holds_alternative<Expected*>(tpl.items[i]);
       };
-      if (!kind_ok(0, (rexx::ast::TplVar*)nullptr) ||
-          !kind_ok(1, (rexx::ast::TplDrop*)nullptr) ||
-          !kind_ok(2, (rexx::ast::TplVar*)nullptr) ||
-          !kind_ok(3, (rexx::ast::TplStringPattern*)nullptr) ||
-          !kind_ok(4, (rexx::ast::TplVarPattern*)nullptr) ||
-          !kind_ok(5, (rexx::ast::TplAbsPos*)nullptr) ||
-          !kind_ok(6, (rexx::ast::TplAbsPos*)nullptr) ||
-          !kind_ok(7, (rexx::ast::TplAbsPosVar*)nullptr) ||
-          !kind_ok(8, (rexx::ast::TplRelPos*)nullptr) ||
-          !kind_ok(9, (rexx::ast::TplRelPosVar*)nullptr) ||
-          !kind_ok(10, (rexx::ast::TplRelPos*)nullptr) ||
-          !kind_ok(11, (rexx::ast::TplRelPosVar*)nullptr))
-        fail("the template items are not the eight shapes in order");
+      CHECK(kind_ok(0, (rexx::ast::TplVar*)nullptr) &&
+            kind_ok(1, (rexx::ast::TplDrop*)nullptr) &&
+            kind_ok(2, (rexx::ast::TplVar*)nullptr) &&
+            kind_ok(3, (rexx::ast::TplStringPattern*)nullptr) &&
+            kind_ok(4, (rexx::ast::TplVarPattern*)nullptr) &&
+            kind_ok(5, (rexx::ast::TplAbsPos*)nullptr) &&
+            kind_ok(6, (rexx::ast::TplAbsPos*)nullptr) &&
+            kind_ok(7, (rexx::ast::TplAbsPosVar*)nullptr) &&
+            kind_ok(8, (rexx::ast::TplRelPos*)nullptr) &&
+            kind_ok(9, (rexx::ast::TplRelPosVar*)nullptr) &&
+            kind_ok(10, (rexx::ast::TplRelPos*)nullptr) &&
+            kind_ok(11, (rexx::ast::TplRelPosVar*)nullptr));
     }
   }
 }
@@ -225,10 +164,7 @@ void check_coverage(const rexx::ast::Block& doc) {
 // `f()` passes no argument; an omitted slot needs a comma beside it, so
 // `f(,1)` holds two.
 void check_argument_lists(const rexx::ast::Block& doc) {
-  if (doc.body.size() != 5) {
-    fail("the argument lists document does not hold five statements");
-    return;
-  }
+  REQUIRE(doc.body.size() == 5);
   const auto call_args = [&](std::size_t i) -> int {
     const auto* const a = as<rexx::ast::Assignment>(doc.body[i]);
     const auto* const call =
@@ -239,23 +175,20 @@ void check_argument_lists(const rexx::ast::Block& doc) {
     const auto* const call = as<rexx::ast::CallStmt>(doc.body[i]);
     return call != nullptr ? static_cast<int>(call->args.size()) : -1;
   };
-  if (call_args(0) != 0) fail("`f()` holds an argument");
-  if (call_args(1) != 2) fail("`f(,1)` does not hold two slots");
-  if (stmt_args(2) != 0) fail("`call g` holds an argument");
-  if (stmt_args(3) != 0) fail("`call g()` holds an argument");
-  if (stmt_args(4) != 2) fail("`call g ,2` does not hold two slots");
+  CHECK(call_args(0) == 0);
+  CHECK(call_args(1) == 2);
+  CHECK(stmt_args(2) == 0);
+  CHECK(stmt_args(3) == 0);
+  CHECK(stmt_args(4) == 2);
 }
 
 // A long line reads in time linear in its length: a sign after an operand
-// adds, and a clause that starts with a term needs a delimiter before it.
-// `say a say b` stays two clauses.
+// adds, and a word after it is a symbol, so `say a say b` is one clause.
 void check_long_lines(const rexx::ast::Block& doc, int terms) {
-  if (doc.body.size() != 4) {
-    fail("the long lines document does not hold four statements");
-    return;
-  }
+  REQUIRE(doc.body.size() == 3);
   const auto* const say = as<rexx::ast::SayStmt>(doc.body[0]);
   const auto* const sum = as<rexx::ast::Assignment>(doc.body[1]);
+  const auto* const words = as<rexx::ast::SayStmt>(doc.body[2]);
   int concats = 0;
   for (const auto* c = say != nullptr ? as<rexx::ast::Concat>(say->value)
                                       : nullptr;
@@ -266,100 +199,110 @@ void check_long_lines(const rexx::ast::Block& doc, int terms) {
                                       : nullptr;
        b != nullptr; b = as<rexx::ast::BinExpr>(b->left))
     ++adds;
-  if (concats != terms - 1)
-    fail("a long say_ is not one chain of blank concatenations");
-  if (adds != terms - 1) fail("a long sum is not one chain of additions");
-  if (as<rexx::ast::SayStmt>(doc.body[2]) == nullptr ||
-      as<rexx::ast::SayStmt>(doc.body[3]) == nullptr)
-    fail("`say a say b` is not two say_ clauses");
+  CHECK(concats == terms - 1);
+  CHECK(adds == terms - 1);
+  const auto* const last =
+      words != nullptr ? as<rexx::ast::Concat>(words->value) : nullptr;
+  const auto* const first =
+      last != nullptr ? as<rexx::ast::Concat>(last->left) : nullptr;
+  const auto* const said =
+      first != nullptr ? as<rexx::ast::NameRef>(first->right) : nullptr;
+  CHECK(said != nullptr && said->name == "say");
 }
 
 }  // namespace
 
-static int audit_regression() {
+static void audit_regression() {
   const auto language = cursiv::createLanguage<rexx::RexxCoreServices,
                                                rexx::RexxSharedCoreServices,
                                                rexx::install_core_module>();
-  {
-    const auto r = language.language.parser->parse(
-        "do i = 1 for 2 by 1 to 3\nsay i\nend\n", cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        r.value == nullptr)
-      return 1;
-  }
-  {
-    const auto r = language.language.parser->parse(
-        "do i = 1 to 3 to 4\nsay i\nend\n", cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        r.value == nullptr)
-      return 1;
-  }
+  cursiv::test::expectCleanParse(*language.language.parser,
+                                 "do i = 1 for 2 by 1 to 3\nsay i\nend\n");
+  cursiv::test::expectCleanParse(*language.language.parser,
+                                 "do i = 1 to 3 to 4\nsay i\nend\n");
   {
     auto doc = language.shared->documentFactory->fromString(
         "do i = 1 to 3 to 4\nsay i\nend\n", "file:///audit.rex",
         cursiv::kNoCancel);
-    if (!doc->parseResult.accepted || doc->parseResult.cst().recovered() ||
-        !doc->parseResult.diagnostics.empty())
-      return 1;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(*doc, diagnostics,
-                                                          cursiv::kNoCancel);
-    if (diagnostics.empty()) return 1;
+    REQUIRE(doc->parseResult.accepted);
+    REQUIRE(!doc->parseResult.cst().recovered());
+    CHECK(doc->parseResult.diagnostics.empty());
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            *doc, cursiv::kNoCancel);
+    CHECK(!diagnostics.empty());
   }
-  return 0;
 }
 
-int main() {
-  if (audit_regression()) {
-    std::fputs("audit regression failed\n", stderr);
-    return 1;
-  }
+namespace {
+
+void the_examples_parse() {
   const auto language = cursiv::createLanguage<rexx::RexxCoreServices,
                                                rexx::RexxSharedCoreServices,
                                                rexx::install_core_module>();
 
-  if (!rexx_native_regressions(language)) return 1;
-  if (!rexx_parse_options::run(language.language)) return 1;
+  rexx_native_regressions(language);
+  rexx_parse_options::run(language.language);
 
   const std::string example1 = CURSIV_EXAMPLE_DIR "/example1.rex";
   const std::string bitstring = CURSIV_EXAMPLE_DIR "/test_bitstring.rex";
   const std::string concatenation =
       CURSIV_EXAMPLE_DIR "/test_concatenation.rex";
 
+  {
+    const char* const path = CURSIV_EXAMPLE_DIR "/csmcliwr.rex";
+    const std::string text = cursiv::test::readFile(path);
+    REQUIRE(!text.empty());
+    cursiv::test::expectCleanParse(*language.language.parser, text, path);
+  }
+
   // Keep each ParseResult alive while reading its AST and borrowed source
   // fields.
   {
-    const std::string text = slurp(example1.c_str());
-    const auto result = parse_clean(language, example1, text);
-    const auto* doc = result ? result->valueAs<rexx::ast::Block>() : nullptr;
-    if (doc != nullptr && doc->body.empty())
-      fail("example1.rex built an empty program");
+    const std::string text = cursiv::test::readFile(example1);
+    CHECK(!text.empty());
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, example1);
+    const auto* doc = result.valueAs<rexx::ast::Block>();
+    CHECK(doc != nullptr);
+    if (doc != nullptr) CHECK(!doc->body.empty());
   }
   {
-    const std::string text = slurp(bitstring.c_str());
-    const auto result = parse_clean(language, bitstring, text);
-    const auto* doc = result ? result->valueAs<rexx::ast::Block>() : nullptr;
+    const std::string text = cursiv::test::readFile(bitstring);
+    CHECK(!text.empty());
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, bitstring);
+    const auto* doc = result.valueAs<rexx::ast::Block>();
+    CHECK(doc != nullptr);
     if (doc != nullptr) check_bitstring(*doc);
   }
   {
-    const std::string text = slurp(concatenation.c_str());
-    const auto result = parse_clean(language, concatenation, text);
-    const auto* doc = result ? result->valueAs<rexx::ast::Block>() : nullptr;
+    const std::string text = cursiv::test::readFile(concatenation);
+    CHECK(!text.empty());
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, concatenation);
+    const auto* doc = result.valueAs<rexx::ast::Block>();
+    CHECK(doc != nullptr);
     if (doc != nullptr) check_concatenation(*doc);
   }
   {
     const std::string coverage =
         std::string(CURSIV_TEST_DIR) + "/docs/coverage.rex";
-    const std::string text = slurp(coverage.c_str());
-    const auto result = parse_clean(language, coverage, text);
-    const auto* doc = result ? result->valueAs<rexx::ast::Block>() : nullptr;
+    const std::string text = cursiv::test::readFile(coverage);
+    CHECK(!text.empty());
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, coverage);
+    const auto* doc = result.valueAs<rexx::ast::Block>();
+    CHECK(doc != nullptr);
     if (doc != nullptr) check_coverage(*doc);
   }
   {
     const std::string text =
         "x = f()\ny = f(,1)\ncall g\ncall g()\ncall g ,2\n";
-    const auto result = parse_clean(language, "argument lists", text);
-    const auto* doc = result ? result->valueAs<rexx::ast::Block>() : nullptr;
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, "argument lists");
+    const auto* doc = result.valueAs<rexx::ast::Block>();
+    CHECK(doc != nullptr);
     if (doc != nullptr) check_argument_lists(*doc);
   }
   {
@@ -371,15 +314,19 @@ int main() {
       sum += " + w" + std::to_string(i);
     }
     const std::string text = say + "\n" + sum + "\nsay a say b\n";
-    const auto result = parse_clean(language, "long lines", text);
-    const auto* doc = result ? result->valueAs<rexx::ast::Block>() : nullptr;
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, "long lines");
+    const auto* doc = result.valueAs<rexx::ast::Block>();
+    CHECK(doc != nullptr);
     if (doc != nullptr) check_long_lines(*doc, kTerms);
   }
+}
 
-  if (g_failures != 0) {
-    std::fprintf(stderr, "rexx: %d check(s) failed\n", g_failures);
-    return 1;
-  }
-  std::puts("rexx: the examples parse");
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  audit_regression();
+  the_examples_parse();
+  return cursiv::test::report("rexx_grammar_test");
 }

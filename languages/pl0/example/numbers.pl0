@@ -1,0 +1,272 @@
+CONST
+  limit = 200,
+  base = 10,
+  modulus = 1009,
+  multiplier = 31,
+  increment = 7;
+
+VAR
+  n, i, found, seed, sum, product, quotient, rest, result,
+  left, right, middle, target, power, exponent, value, digits, reverse;
+
+PROCEDURE remainder;
+BEGIN
+  quotient := left / right;
+  rest := left - quotient * right
+END;
+
+PROCEDURE random;
+BEGIN
+  left := seed * multiplier + increment;
+  right := modulus;
+  CALL remainder;
+  seed := rest
+END;
+
+PROCEDURE isprime;
+VAR d, prime;
+BEGIN
+  prime := 1;
+  IF n < 2 THEN prime := 0;
+  d := 2;
+  WHILE d * d <= n DO
+  BEGIN
+    left := n;
+    right := d;
+    CALL remainder;
+    IF rest = 0 THEN
+    BEGIN
+      prime := 0;
+      d := n
+    END;
+    d := d + 1
+  END;
+  result := prime
+END;
+
+PROCEDURE countprimes;
+BEGIN
+  found := 0;
+  n := 2;
+  WHILE n <= limit DO
+  BEGIN
+    CALL isprime;
+    IF result = 1 THEN
+    BEGIN
+      found := found + 1;
+      WRITE n
+    END;
+    n := n + 1
+  END;
+  WRITE found
+END;
+
+PROCEDURE gcd;
+VAR a, b;
+BEGIN
+  a := left;
+  b := right;
+  WHILE b # 0 DO
+  BEGIN
+    left := a;
+    right := b;
+    CALL remainder;
+    a := b;
+    b := rest
+  END;
+  result := a
+END;
+
+PROCEDURE squareroot;
+VAR low, high;
+BEGIN
+  low := 0;
+  high := value + 1;
+  WHILE high - low > 1 DO
+  BEGIN
+    middle := (low + high) / 2;
+    IF middle * middle <= value THEN low := middle;
+    IF middle * middle > value THEN high := middle
+  END;
+  result := low
+END;
+
+PROCEDURE raise;
+BEGIN
+  result := 1;
+  power := value;
+  WHILE exponent > 0 DO
+  BEGIN
+    IF ODD exponent THEN result := result * power;
+    power := power * power;
+    exponent := exponent / 2
+  END
+END;
+
+PROCEDURE palindrome;
+BEGIN
+  digits := value;
+  reverse := 0;
+  WHILE digits > 0 DO
+  BEGIN
+    left := digits;
+    right := base;
+    CALL remainder;
+    reverse := reverse * base + rest;
+    digits := quotient
+  END;
+  result := 0;
+  IF reverse = value THEN result := 1
+END;
+
+PROCEDURE collatz;
+VAR steps, longest, best, start;
+BEGIN
+  longest := 0;
+  best := 1;
+  start := 1;
+  WHILE start < limit DO
+  BEGIN
+    n := start;
+    steps := 0;
+    WHILE n # 1 DO
+    BEGIN
+      IF ODD n THEN n := 3 * n + 1;
+      IF ODD n + 1 THEN n := n / 2;
+      steps := steps + 1
+    END;
+    IF steps > longest THEN
+    BEGIN
+      longest := steps;
+      best := start
+    END;
+    start := start + 1
+  END;
+  WRITE best;
+  WRITE longest
+END;
+
+PROCEDURE fibonacci;
+VAR a, b, t, k;
+BEGIN
+  a := 0;
+  b := 1;
+  k := 0;
+  WHILE k < target DO
+  BEGIN
+    t := a + b;
+    a := b;
+    b := t;
+    k := k + 1
+  END;
+  result := a
+END;
+
+PROCEDURE perfect;
+VAR d, total;
+BEGIN
+  n := 2;
+  WHILE n <= limit * 3 DO
+  BEGIN
+    total := 1;
+    d := 2;
+    WHILE d * d <= n DO
+    BEGIN
+      left := n;
+      right := d;
+      CALL remainder;
+      IF rest = 0 THEN
+      BEGIN
+        total := total + d;
+        IF d # quotient THEN total := total + quotient
+      END;
+      d := d + 1
+    END;
+    IF total = n THEN WRITE n;
+    n := n + 1
+  END
+END;
+
+PROCEDURE hanoi;
+VAR disks, moves;
+BEGIN
+  disks := 0;
+  moves := 0;
+  WHILE disks < 12 DO
+  BEGIN
+    moves := 2 * moves + 1;
+    disks := disks + 1;
+    !moves
+  END;
+  result := moves
+END;
+
+PROCEDURE binomial;
+VAR row, k, c;
+BEGIN
+  row := 0;
+  WHILE row < 12 DO
+  BEGIN
+    c := 1;
+    k := 0;
+    WHILE k <= row DO
+    BEGIN
+      !c;
+      c := c * (row - k) / (k + 1);
+      k := k + 1
+    END;
+    row := row + 1
+  END
+END;
+
+BEGIN
+  ?seed;
+  CALL countprimes;
+  sum := 0;
+  product := 1;
+  i := 0;
+  WHILE i < 25 DO
+  BEGIN
+    CALL random;
+    sum := sum + seed;
+    left := seed;
+    right := 9;
+    CALL remainder;
+    product := product * (rest + 1);
+    IF product > modulus THEN product := product / modulus + 1;
+    value := seed;
+    CALL squareroot;
+    !result;
+    i := i + 1
+  END;
+  !sum / 25;
+  !product;
+
+  left := 1071;
+  right := 462;
+  CALL gcd;
+  !result;
+
+  value := 3;
+  exponent := 9;
+  CALL raise;
+  !result;
+
+  i := 100;
+  WHILE i <= 200 DO
+  BEGIN
+    value := i;
+    CALL palindrome;
+    IF result = 1 THEN WRITE i;
+    i := i + 1
+  END;
+
+  CALL collatz;
+  target := 20;
+  CALL fibonacci;
+  !result;
+  CALL perfect;
+  CALL hanoi;
+  CALL binomial;
+  !-sum + (limit - found) * 2
+END.

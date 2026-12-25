@@ -159,7 +159,6 @@ struct Ada : cursiv::GrammarSpec {
   struct TerminateStmt
       : rule<create<ast::TerminateStmt>(ikw<"terminate"> + lit<";">)> {};
 
-  struct DirectName : rule<ref<Ident> | ref<OpSymbol>> {};
   static constexpr auto DirectNameText = Id | ref<STRING_LITERAL>;
   // A subtype mark that denotes a class-wide subtype (`T'Class`) is common
   // in parameter/return positions; folded in here rather than left
@@ -183,30 +182,32 @@ struct Ada : cursiv::GrammarSpec {
             assign<&ast::Choice::value>(ref<Box> | ref<Range> | ref<CondExpr> |
                                         ref<Expression>))> {};
 
-  struct NameExpr
-      : rule<(ref<DirectName> | ref<CharLit>)+many(
-            nest<ast::AllExpr, &ast::AllExpr::prefix>(lit<"."> + ikw<"all">)  //
-            |
-            nest<ast::SelectExpr, &ast::SelectExpr::prefix>(
-                lit<"."> + assign<&ast::SelectExpr::selector>(SelectorText))  //
-            | nest<ast::CallExpr, &ast::CallExpr::callee>(
-                  lit<"("> +
-                  some(append<&ast::CallExpr::args>(ref<Arg>),
-                       lit<",">) +
-                  lit<")">)  //
-            | nest<ast::QualifiedExpr, &ast::QualifiedExpr::target>(
-                  lit<"'"> + assign<&ast::QualifiedExpr::value>(
-                                 ref<Aggregate> |
-                                 (lit<"("> + ref<Expression> + lit<")">)))  //
-            | nest<ast::AttrExpr, &ast::AttrExpr::prefix>(
-                  lit<"'"> +
-                  assign<&ast::AttrExpr::attr>(ref<ID> | ikw<"access"> |
-                                               ikw<"delta"> | ikw<"digits"> |
-                                               ikw<"mod"> | ikw<"range">) +
-                  option(lit<"("> +
-                         assign<&ast::AttrExpr::arg>(ref<CondExpr> |
-                                                     ref<Expression>) +
-                         lit<")">)))> {};
+  static constexpr auto NameSuffix =
+      nest<ast::AllExpr, &ast::AllExpr::prefix>(lit<"."> + ikw<"all">)  //
+      | nest<ast::SelectExpr, &ast::SelectExpr::prefix>(
+            lit<"."> + assign<&ast::SelectExpr::selector>(SelectorText))  //
+      | nest<ast::CallExpr, &ast::CallExpr::callee>(
+            lit<"("> + some(append<&ast::CallExpr::args>(ref<Arg>), lit<",">) +
+            lit<")">)  //
+      | nest<ast::QualifiedExpr, &ast::QualifiedExpr::target>(
+            lit<"'"> +
+            assign<&ast::QualifiedExpr::value>(
+                ref<Aggregate> | (lit<"("> + ref<Expression> + lit<")">)))  //
+      |
+      nest<ast::AttrExpr, &ast::AttrExpr::prefix>(
+          lit<"'"> +
+          assign<&ast::AttrExpr::attr>(ref<ID> | ikw<"access"> | ikw<"delta"> |
+                                       ikw<"digits"> | ikw<"mod"> |
+                                       ikw<"range">) +
+          option(lit<"("> +
+                 assign<&ast::AttrExpr::arg>(ref<CondExpr> | ref<Expression>) +
+                 lit<")">));
+
+  // A name of an expression, where a string alone is a literal: it names an
+  // operator only with a suffix, `"+" (A, B)`.
+  struct ExprName : rule<((ref<Ident> | ref<CharLit>)+many(NameSuffix)) |
+                         (ref<OpSymbol> + some(NameSuffix))> {};
+  struct NameExpr : rule<ref<ExprName> | ref<OpSymbol>> {};
 
   struct Subpool : rule<lit<"("> + ref<NameExpr> + lit<")">> {};
 
@@ -268,7 +269,7 @@ struct Ada : cursiv::GrammarSpec {
                         | ref<NullLit>    //
                         | ref<StringLit>  //
                         | ref<Aggregate>  //
-                        | ref<NameExpr>   //
+                        | ref<ExprName>   //
                         | ref<Allocator>  //
                         | ref<ParenExpr>> {};
 
@@ -558,13 +559,10 @@ struct Ada : cursiv::GrammarSpec {
             assign<&ast::AssignStmt::target>(ref<NameExpr>) + lit<":="> +
             assign<&ast::AssignStmt::value>(ref<Expression>) + lit<";">)> {};
 
-  static constexpr auto CallArgs =
-      lit<"("> + some(append<&ast::ProcCallStmt::args>(ref<Arg>), lit<",">) +
-      lit<")">;
-
-  struct ProcCallStmt : rule<create<ast::ProcCallStmt>(
-                            assign<&ast::ProcCallStmt::target>(ref<NameExpr>) +
-                            option(CallArgs) + lit<";">)> {};
+  // The arguments, if any, belong to the name: `P (X);` calls `P (X)`.
+  struct ProcCallStmt
+      : rule<create<ast::ProcCallStmt>(
+            assign<&ast::ProcCallStmt::target>(ref<NameExpr>) + lit<";">)> {};
 
   struct ExitStmt : rule<create<ast::ExitStmt>(
                         ikw<"exit"> +
@@ -1009,9 +1007,9 @@ struct Ada : cursiv::GrammarSpec {
             some(append<&ast::Variant::choices>(DiscreteChoice | ref<Others>),
                  ChoiceSeparator) +
             lit<"=>"> +
-            (some(append<&ast::Variant::components>(ref<ComponentItem>))  //
-             | (many(append<&ast::Variant::components>(ref<ComponentItem>)) +
-                assign<&ast::Variant::nested>(ref<VariantPart>))  //
+            ((some(append<&ast::Variant::components>(ref<ComponentItem>)) +
+              option(assign<&ast::Variant::nested>(ref<VariantPart>)))  //
+             | assign<&ast::Variant::nested>(ref<VariantPart>)          //
              | (ikw<"null"> + lit<";">)))> {};
 
   struct VariantPart
@@ -1028,11 +1026,11 @@ struct Ada : cursiv::GrammarSpec {
                         flag<&ast::RecordTypeDef::tagged_>(ikw<"tagged">)) +
                  option(flag<&ast::RecordTypeDef::limited_>(ikw<"limited">)) +
                  ikw<"record"> +
-                 (some(append<&ast::RecordTypeDef::components>(
-                      ref<ComponentItem>))  //
-                  | (many(append<&ast::RecordTypeDef::components>(
-                         ref<ComponentItem>)) +
-                     assign<&ast::RecordTypeDef::variant>(ref<VariantPart>))  //
+                 ((some(append<&ast::RecordTypeDef::components>(
+                       ref<ComponentItem>)) +
+                   option(assign<&ast::RecordTypeDef::variant>(
+                       ref<VariantPart>)))                                  //
+                  | assign<&ast::RecordTypeDef::variant>(ref<VariantPart>)  //
                   | (ikw<"null"> + lit<";">)) +
                  ikw<"end"> + ikw<"record">)  //
              | create<ast::RecordTypeDef>(

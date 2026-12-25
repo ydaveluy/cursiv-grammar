@@ -1,0 +1,240 @@
+# -*- mode: rec -*-
+#
+# Catalogue of a small neighbourhood lending library.  Four record sets:
+# books, members, loans and the volunteers who run the desk.
+#
+# Check it with `recfix library.rec', list the open loans with
+#   recsel -t Loan -e "Status = 'open'" library.rec
+
+%rec: Book
+%doc: One record for every physical copy on the shelves.
+%key: Id
+%mandatory: Title Shelf
+%allowed: Id Title Author Year Isbn Shelf Language Condition Tags Price Note
+%type: Id int
+%type: Year int
+%type: Price real
+%type: Shelf regexp /^[A-F][0-9]+$/
+%type: Condition enum good worn damaged
+%type: Language line
+%unique: Isbn Shelf
+%sort: Id
+%auto: Id
+
+Id: 1
+Title: The Origin of Species
+Author: Charles Darwin
+Year: 1859
+Shelf: C2
+Language: English
+Condition: worn
+Tags: science
+Tags: biology
+Price: 6.50
+
+Id: 2
+Title: Twenty Thousand Leagues Under the Seas
+Author: Jules Verne
+Year: 1870
+Shelf: A1
+Language: English
+Condition: good
+Tags: adventure
+Note: Illustrated edition.  The plates on pages 40 and 112 are
++ loose; please keep them inside the front cover.
+
+Id: 3
+Title: Pride and Prejudice
+Author: Jane Austen
+Year: 1813
+Shelf: A2
+Language: English
+Condition: good
+
+Id: 4
+Title: Don Quixote
+Author: Miguel de Cervantes
+Year: 1605
+Shelf: B1
+Language: Spanish
+Condition: damaged
+Note: Spine needs gluing.
++ Set aside for the repair evening in March.
+
+Id: 5
+Title: Les Misérables
+Author: Victor Hugo
+Year: 1862
+Shelf: B1
+Language: French
+Condition: good
+Tags: classic
+Price: 12.00
+
+Id: 6
+Title: Frankenstein; or, The Modern Prometheus
+Author: Mary Shelley
+Year: 1818
+Shelf: A3
+Language: English
+Condition: worn
+Tags: gothic
+Tags: science fiction
+
+Id: 7
+Title: The Elements
+Author: Euclid
+Author: Thomas L. Heath
+Year: 1908
+Shelf: C4
+Language: English
+Condition: good
+Tags: mathematics
+
+Id: 8
+Title: A Room of One's Own
+Author: Virginia Woolf
+Year: 1929
+Shelf: D1
+Language: English
+Condition: good
+Tags: essay
+
+Id: 9
+Title: Die Verwandlung
+Author: Franz Kafka
+Year: 1915
+Shelf: B3
+Language: German
+Condition: worn
+
+Id: 10
+Title: Household Repairs for Everyone
+Year: 1974
+Shelf: E1
+Language: English
+Condition: worn
+Tags: practical
+Note: Some advice about wiring is out of date.
+
+Id: 11
+Title: Moby-Dick; or, The Whale
+Author: Herman Melville
+Year: 1851
+Shelf: A4
+Language: English
+Condition: good
+Tags: adventure
+Tags: classic
+Price: 8.75
+
+Id: 12
+Title: Crime and Punishment
+Author: Fyodor Dostoevsky
+Year: 1866
+Shelf: B4
+Language: English
+Condition: worn
+Note: Translation in the older style; a newer one is on order.
+
+%rec: Member
+%doc:
++ People who may borrow.  Addresses are kept on paper at the desk and
++ are deliberately not part of this file.
+%key: Card
+%mandatory: Name Joined
+%type: Card regexp /^M-[0-9]{3}$/
+%type: Joined date
+%type: Email email
+%type: Active bool
+
+Card: M-001
+Name: Robin Alder
+Joined: 2021-03-14
+Email: robin@example.org
+Active: yes
+
+Card: M-002
+Name: Sasha Birch
+Joined: 2021-05-02
+Active: yes
+
+Card: M-003
+Name: Noor Cedar
+Joined: 2022-01-19
+Email: noor@example.org
+Active: no
+
+Card: M-004
+Name: Kim Damson
+Joined: 2023-09-30
+Active: yes
+
+Card: M-005
+Name: Alex Elder
+Joined: 2024-02-11
+Email: alex@example.net
+Active: yes
+
+%rec: Loan
+%doc: One record per loan; returned loans are kept for the yearly count.
+%mandatory: Book Card Out Due Status
+%type: Book rec Book
+%type: Card rec Member
+%type: Out date
+%type: Due date
+%type: Returned date
+%type: Status enum open returned lost
+%constraint: Status != 'returned' || Returned
+
+Book: 2
+Card: M-001
+Out: 2024-01-06
+Due: 2024-01-27
+Returned: 2024-01-20
+Status: returned
+
+Book: 6
+Card: M-002
+Out: 2024-01-13
+Due: 2024-02-03
+Returned: 2024-02-10
+Status: returned
+
+Book: 3
+Card: M-004
+Out: 2024-02-17
+Due: 2024-03-09
+Status: open
+
+Book: 9
+Card: M-005
+Out: 2024-02-24
+Due: 2024-03-16
+Status: open
+
+# The next one has been chased twice.
+Book: 10
+Card: M-003
+Out: 2023-10-07
+Due: 2023-10-28
+Status: lost
+
+%rec: Volunteer
+%doc: Who opens the room.
+%mandatory: Name Day
+
+Name: Sasha Birch
+Day: Wednesday
+Hours: 17:00 to 19:00
+Duties: desk, returns, \
+reshelving
+
+Name: Kim Damson
+Day: Saturday
+Hours: 10:00 to 13:00
+Duties: desk
++ new member cards
++ the coffee pot
+
+# End of library.rec

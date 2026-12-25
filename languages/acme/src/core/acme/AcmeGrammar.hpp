@@ -200,6 +200,10 @@ struct Acme : cursiv::GrammarSpec {
   static constexpr auto OpIffLevel = as<ast::DROp::iff>(lit<"<->">);
   static constexpr auto OpImpliesLevel = as<ast::DROp::implies>(lit<"->">);
   static constexpr auto OpOrLevel = as<ast::DROp::logical_or>(ikw<"or">);
+  // The body of a quantifier or of a set builder reads on past any of them.
+  static constexpr auto AnyOperator = OpMulLevel | OpAddLevel | OpRelLevel |
+                                      OpEqLevel | OpAndLevel | OpIffLevel |
+                                      OpImpliesLevel | OpOrLevel;
 
   struct DesignRuleExpr : infix<NegateExpr, ast::DRBinary,
                                 levels(left(OpAndLevel), left(OpIffLevel),
@@ -251,8 +255,8 @@ struct Acme : cursiv::GrammarSpec {
               option(flag<&ast::DRQuantified::unique>(ikw<"unique">))) |
              ikw<"forall">)+some(append<&ast::DRQuantified::vars>(ref<VarDecl>),
                                  lit<",">) +
-            lit<"|"> + assign<&ast::DRQuantified::body>(ref<DesignRuleExpr>)> {
-  };
+            lit<"|"> + assign<&ast::DRQuantified::body>(ref<DesignRuleExpr>) +
+            !AnyOperator> {};
 
   struct LiteralSet : rule<lit<"{"> +
                            option(some(append<&ast::DRLiteralSet::items>(
@@ -291,7 +295,7 @@ struct Acme : cursiv::GrammarSpec {
               (flag<&ast::DRSetBuilder::isCollect>(ikw<"collect">) +
                assign<&ast::DRSetBuilder::var>(ref<CollectVar>))) +
              lit<"|"> + assign<&ast::DRSetBuilder::body>(ref<DesignRuleExpr>) +
-             option(lit<"}">)> {};
+             !AnyOperator + option(lit<"}">)> {};
 
   struct DRPathStep
       : rule<(option(flag<&ast::DRPathStep::ellipsis>(lit<"...">)) +
@@ -402,6 +406,9 @@ struct Acme : cursiv::GrammarSpec {
 
   // ---- structural declarations ------------------------------------------
 
+  // A closing brace takes the `;` after it: that `;` is no empty design rule.
+  static constexpr auto BodyEnd = lit<"}"> + (lit<";"> | !lit<";">);
+
   struct RepresentationDecl;
   struct PropertyTypeDecl;
   struct PortTypeDecl;
@@ -459,14 +466,14 @@ struct Acme : cursiv::GrammarSpec {
              (lit<";"> |
               (lit<"="> + lit<"{"> +
                many(append<&ast::PortTypeDecl::members>(PortRoleMemberE)) +
-               lit<"}"> + option(lit<";">)) |
+               BodyEnd) |
               (ikw<"extends"> +
                some(append<&ast::PortTypeDecl::extends>(TypeRefNameE),
                     lit<",">) +
                (lit<";"> |
                 (ikw<"with"> + lit<"{"> +
                  many(append<&ast::PortTypeDecl::members>(PortRoleMemberE)) +
-                 lit<"}"> + option(lit<";">)))))> {};
+                 BodyEnd))))> {};
 
   struct RoleTypeDecl
       : rule<TypeModifiers<&ast::RoleTypeDecl::modifiers> + ikw<"role"> +
@@ -474,14 +481,14 @@ struct Acme : cursiv::GrammarSpec {
              (lit<";"> |
               (lit<"="> + lit<"{"> +
                many(append<&ast::RoleTypeDecl::members>(PortRoleMemberE)) +
-               lit<"}"> + option(lit<";">)) |
+               BodyEnd) |
               (ikw<"extends"> +
                some(append<&ast::RoleTypeDecl::extends>(TypeRefNameE),
                     lit<",">) +
                (lit<";"> |
                 (ikw<"with"> + lit<"{"> +
                  many(append<&ast::RoleTypeDecl::members>(PortRoleMemberE)) +
-                 lit<"}"> + option(lit<";">)))))> {};
+                 BodyEnd))))> {};
 
   struct ComponentTypeDecl
       : rule<TypeModifiers<&ast::ComponentTypeDecl::modifiers> +
@@ -491,14 +498,14 @@ struct Acme : cursiv::GrammarSpec {
               (lit<"="> + lit<"{"> +
                many(
                    append<&ast::ComponentTypeDecl::members>(ComponentMemberE)) +
-               lit<"}"> + option(lit<";">)) |
+               BodyEnd) |
               (ikw<"extends"> +
                some(append<&ast::ComponentTypeDecl::extends>(TypeRefNameE),
                     lit<",">) +
                (lit<";"> | (ikw<"with"> + lit<"{"> +
                             many(append<&ast::ComponentTypeDecl::members>(
                                 ComponentMemberE)) +
-                            lit<"}"> + option(lit<";">)))))> {};
+                            BodyEnd))))> {};
 
   struct ConnectorTypeDecl
       : rule<TypeModifiers<&ast::ConnectorTypeDecl::modifiers> +
@@ -508,14 +515,14 @@ struct Acme : cursiv::GrammarSpec {
               (lit<"="> + lit<"{"> +
                many(
                    append<&ast::ConnectorTypeDecl::members>(ConnectorMemberE)) +
-               lit<"}"> + option(lit<";">)) |
+               BodyEnd) |
               (ikw<"extends"> +
                some(append<&ast::ConnectorTypeDecl::extends>(TypeRefNameE),
                     lit<",">) +
                (lit<";"> | (ikw<"with"> + lit<"{"> +
                             many(append<&ast::ConnectorTypeDecl::members>(
                                 ConnectorMemberE)) +
-                            lit<"}"> + option(lit<";">)))))> {};
+                            BodyEnd))))> {};
 
   struct ElementTypeDecl
       : rule<TypeModifiers<&ast::ElementTypeDecl::modifiers> + ikw<"element"> +
@@ -524,14 +531,14 @@ struct Acme : cursiv::GrammarSpec {
              (lit<";"> |
               (lit<"="> + lit<"{"> +
                many(append<&ast::ElementTypeDecl::members>(ElementMemberE)) +
-               lit<"}"> + option(lit<";">)) |
+               BodyEnd) |
               (ikw<"extends"> +
                some(append<&ast::ElementTypeDecl::extends>(TypeRefNameE),
                     lit<",">) +
                (lit<";"> |
                 (ikw<"with"> + lit<"{"> +
                  many(append<&ast::ElementTypeDecl::members>(ElementMemberE)) +
-                 lit<"}"> + option(lit<";">)))))> {};
+                 BodyEnd))))> {};
 
   struct GroupTypeDecl
       : rule<TypeModifiers<&ast::GroupTypeDecl::modifiers> + ikw<"group"> +
@@ -539,14 +546,14 @@ struct Acme : cursiv::GrammarSpec {
              (lit<";"> |
               (lit<"="> + lit<"{"> +
                many(append<&ast::GroupTypeDecl::members>(GroupMemberE)) +
-               lit<"}"> + option(lit<";">)) |
+               BodyEnd) |
               (ikw<"extends"> +
                some(append<&ast::GroupTypeDecl::extends>(TypeRefNameE),
                     lit<",">) +
                (lit<";"> |
                 (ikw<"with"> + lit<"{"> +
                  many(append<&ast::GroupTypeDecl::members>(GroupMemberE)) +
-                 lit<"}"> + option(lit<";">)))))> {};
+                 BodyEnd))))> {};
 
   struct PortDecl
       : rule<
@@ -557,13 +564,13 @@ struct Acme : cursiv::GrammarSpec {
              (lit<"="> +
               ((lit<"{"> +
                 many(append<&ast::PortDecl::members>(PortRoleMemberE)) +
-                lit<"}"> + option(lit<";">)) |
+                BodyEnd) |
                (flag<&ast::PortDecl::isNew>(ikw<"new">) +
                 some(append<&ast::PortDecl::newTypes>(InstTypeRefE), lit<",">) +
                 (lit<";"> |
                  (ikw<"extended"> + ikw<"with"> + lit<"{"> +
                   many(append<&ast::PortDecl::members>(PortRoleMemberE)) +
-                  lit<"}"> + option(lit<";">)))))))> {};
+                  BodyEnd))))))> {};
 
   struct RoleDecl
       : rule<
@@ -574,13 +581,13 @@ struct Acme : cursiv::GrammarSpec {
              (lit<"="> +
               ((lit<"{"> +
                 many(append<&ast::RoleDecl::members>(PortRoleMemberE)) +
-                lit<"}"> + option(lit<";">)) |
+                BodyEnd) |
                (flag<&ast::RoleDecl::isNew>(ikw<"new">) +
                 some(append<&ast::RoleDecl::newTypes>(InstTypeRefE), lit<",">) +
                 (lit<";"> |
                  (ikw<"extended"> + ikw<"with"> + lit<"{"> +
                   many(append<&ast::RoleDecl::members>(PortRoleMemberE)) +
-                  lit<"}"> + option(lit<";">)))))))> {};
+                  BodyEnd))))))> {};
 
   struct ComponentDecl
       : rule<ikw<"component"> +
@@ -592,14 +599,14 @@ struct Acme : cursiv::GrammarSpec {
               (lit<"="> +
                ((lit<"{"> +
                  many(append<&ast::ComponentDecl::members>(ComponentMemberE)) +
-                 lit<"}"> + option(lit<";">)) |
+                 BodyEnd) |
                 (flag<&ast::ComponentDecl::isNew>(ikw<"new">) +
                  some(append<&ast::ComponentDecl::newTypes>(InstTypeRefE),
                       lit<",">) +
                  (lit<";"> | (ikw<"extended"> + ikw<"with"> + lit<"{"> +
                               many(append<&ast::ComponentDecl::members>(
                                   ComponentMemberE)) +
-                              lit<"}"> + option(lit<";">)))))))> {};
+                              BodyEnd))))))> {};
 
   struct ConnectorDecl
       : rule<ikw<"connector"> +
@@ -611,20 +618,20 @@ struct Acme : cursiv::GrammarSpec {
               (lit<"="> +
                ((lit<"{"> +
                  many(append<&ast::ConnectorDecl::members>(ConnectorMemberE)) +
-                 lit<"}"> + option(lit<";">)) |
+                 BodyEnd) |
                 (flag<&ast::ConnectorDecl::isNew>(ikw<"new">) +
                  some(append<&ast::ConnectorDecl::newTypes>(InstTypeRefE),
                       lit<",">) +
                  (lit<";"> | (ikw<"extended"> + ikw<"with"> + lit<"{"> +
                               many(append<&ast::ConnectorDecl::members>(
                                   ConnectorMemberE)) +
-                              lit<"}"> + option(lit<";">)))))))> {};
+                              BodyEnd))))))> {};
 
   struct MembersBlock
       : rule<ikw<"members"> + lit<"{"> +
              option(some(append<&ast::MembersBlock::refs>(ref<InstanceRef>),
                          lit<",">)) +
-             lit<"}"> + option(lit<";">)> {};
+             BodyEnd> {};
 
   struct GroupDecl
       : rule<ikw<"group"> + assign<&ast::GroupDecl::name>(ref<IDENTIFIER>) +
@@ -635,14 +642,14 @@ struct Acme : cursiv::GrammarSpec {
               (lit<"="> +
                ((lit<"{"> +
                  many(append<&ast::GroupDecl::members>(GroupMemberE)) +
-                 lit<"}"> + option(lit<";">)) |
+                 BodyEnd) |
                 (flag<&ast::GroupDecl::isNew>(ikw<"new">) +
                  some(append<&ast::GroupDecl::newTypes>(InstTypeRefE),
                       lit<",">) +
                  (lit<";"> |
                   (ikw<"extended"> + ikw<"with"> + lit<"{"> +
                    many(append<&ast::GroupDecl::members>(GroupMemberE)) +
-                   lit<"}"> + option(lit<";">)))))))> {};
+                   BodyEnd))))))> {};
 
   struct AttachmentDecl
       : rule<ikw<"attachment"> +
@@ -669,8 +676,8 @@ struct Acme : cursiv::GrammarSpec {
              option(ikw<"bindings"> + lit<"{"> +
                     many(append<&ast::RepresentationDecl::bindings>(
                         ref<BindingDecl>)) +
-                    lit<"}"> + option(lit<";">)) +
-             lit<"}"> + option(lit<";">)> {};
+                    BodyEnd) +
+             BodyEnd> {};
 
   struct SystemDecl
       : rule<ikw<"system"> + assign<&ast::SystemDecl::name>(ref<IDENTIFIER>) +
@@ -681,14 +688,14 @@ struct Acme : cursiv::GrammarSpec {
               (lit<"="> +
                ((lit<"{"> +
                  many(append<&ast::SystemDecl::members>(SystemMemberE)) +
-                 lit<"}"> + option(lit<";">)) |
+                 BodyEnd) |
                 (flag<&ast::SystemDecl::isNew>(ikw<"new">) +
                  some(append<&ast::SystemDecl::newFamilies>(ref<IDENTIFIER>),
                       lit<",">) +
                  (lit<";"> |
                   (ikw<"extended"> + ikw<"with"> + lit<"{"> +
                    many(append<&ast::SystemDecl::members>(SystemMemberE)) +
-                   lit<"}"> + option(lit<";">)))))))> {};
+                   BodyEnd))))))> {};
 
   struct FamilyDecl
       : rule<((flag<&ast::FamilyDecl::isStyle>(ikw<"style">)) |
@@ -696,13 +703,13 @@ struct Acme : cursiv::GrammarSpec {
              (lit<";"> |
               (lit<"="> + lit<"{"> +
                many(append<&ast::FamilyDecl::members>(FamilyMemberE)) +
-               lit<"}"> + option(lit<";">)) |
+               BodyEnd) |
               (ikw<"extends"> +
                some(append<&ast::FamilyDecl::extends>(FamilyRefE), lit<",">) +
                (lit<";"> |
                 (ikw<"with"> + lit<"{"> +
                  many(append<&ast::FamilyDecl::members>(FamilyMemberE)) +
-                 lit<"}"> + option(lit<";">)))))> {};
+                 BodyEnd))))> {};
 
   struct DesignDecl : rule<create<ast::DesignDecl> + ikw<"design"> + lit<";">> {
   };

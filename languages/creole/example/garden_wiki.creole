@@ -1,0 +1,131 @@
+= Community Garden Handbook =
+
+This wiki page collects what members of the garden need to know: how plots are
+assigned, when the water is on, and who to ask when something breaks. Please
+**edit it** when you learn something new. Small fixes do //not// need a vote.
+
+For the short version, read [[Quick Start]] and the [[House Rules|rules of the house]].
+The city's page about allotments is at http://www.example.org/allotments, and the
+seed catalogue we order from is [[http://seeds.example.org/catalogue|here]].
+
+----
+
+== Membership ==
+
+A membership runs from **1 March to the end of February**. New members start
+with a half plot (about 12 m²) and may ask for a full one in the second year.
+
+=== Fees ===
+
+|= Plot       |= Size    |= Fee per year |= Notes |
+| Half plot   | 12 m²    | 30 EUR        | first year |
+| Full plot   | 25 m²    | 55 EUR        | from the second year |
+| Raised bed  | 2 m²     | 10 EUR        | wheelchair height, see [[Accessibility]] |
+| Shared herb bed | -    | free          | //harvest what you need, not more// |
+
+Fees are due by the **end of March**. If paying is difficult, talk to the
+treasurer; nobody has to leave the garden over money.
+
+=== Waiting list ===
+
+# Send your name and a way to reach you to the secretary.
+# You are added at the end of the list.
+# When a plot is free, the first person gets **two weeks** to answer.
+## No answer means you move to the end, once.
+## A second missed offer removes your name.
+# Come to a work day before your plot is handed over.
+
+== Water ==
+
+The water is on from mid April until the first hard frost. The main tap is
+behind the shed, under the green lid.
+
+* Water **early in the morning** or after sunset.
+* Use the cans for seedlings; the hose is for established plants.
+** Coil the hose when you are done.
+** Do not leave the nozzle in the pond.
+* Rain barrels are numbered 1 to 6.
+** Barrels 1–3 stand by the tool shed.
+** Barrels 4–6 are next to the compost.
+* If a tap drips, note it in the log book\\and tell the water team.
+
+{{{
+   Watering roster (summer)
+   ------------------------
+   Mon  plots 1-6      Thu  plots 1-6
+   Tue  plots 7-12     Fri  plots 7-12
+   Wed  herb bed       Sat  greenhouse
+   Sun  whoever is there
+}}}
+
+== Compost ==
+
+We keep three bays. Fresh material goes into the **left** bay, the middle one
+is turning, and the right one is ready to use.
+
+|= Goes in |= Stays out |
+| vegetable scraps, coffee grounds | cooked food, meat, fish |
+| dry leaves, straw | glossy paper |
+| young weeds | weeds with seeds, bindweed roots |
+| crushed eggshells | pet waste |
+
+Turn the middle bay every work day. A good heap is warm in the middle and
+smells of //forest floor//; a sour smell means it needs more dry material.
+
+== Tools and the shed ==
+
+The shed code changes every spring. Ask any member of the board. Tools go back
+**clean**, and broken ones are labelled, not hidden. The list of tools is kept
+in [[Tool Inventory]].
+
+{{garden-shed.jpg|The tool shed after the spring repairs}}
+
+=== Lending ===
+
+# Write your name and the date on the board.
+# Return the tool within three days.
+# Power tools never leave the garden.
+
+== Sowing calendar ==
+
+|= Month |= Indoors |= Outdoors |= Harvest |
+| February | chili, aubergine | - | winter kale |
+| March | tomato, basil | broad beans, spinach | leeks |
+| April | cucumber, squash | radish, peas, carrot | rhubarb |
+| May | - | beans, sweetcorn | lettuce |
+| June | - | autumn kale | strawberries, peas |
+| September | - | garlic, lamb's lettuce | tomato, squash |
+
+Frost can come as late as **mid May**. Keep a fleece ready.
+
+== Work days ==
+
+Work days are on the first Saturday of each month, from 10:00 to 13:00,
+followed by a shared lunch. Bring something to eat if you can.
+
+* April: build the new bean frames
+* May: //seedling swap// and pond cleaning
+* June: paint the fence, **bring old clothes**
+* October: collect leaves, empty the water pipes
+
+== Writing on this wiki ==
+
+The wiki uses Creole markup. A few things to remember:
+
+* {{{**bold**}}} gives **bold** text and {{{//italic//}}} gives //italic// text.
+* Start a line with {{{=}}} for a heading, {{{*}}} for a list, {{{#}}} for a
+numbered list.
+* To write a literal marker, put a tilde in front: ~** is not bold, and
+~http://example.org is not a link.
+
+{{{
+= A heading =
+== A smaller one ==
+|= column |= column |
+| cell    | cell    |
+}}}
+
+----
+
+//Last revised after the autumn general meeting.// Questions go to the
+[[Contacts|contacts page]].

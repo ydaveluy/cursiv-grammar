@@ -1,11 +1,12 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 #include <utility>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "less/CoreServices.hpp"
@@ -91,15 +92,9 @@ inline std::string_view combinator(const less::ast::Element& element) {
     }
   return element.descendant ? " " : "";
 }
-inline bool run(const less::LessCoreServices& services) {
+inline void run(const less::LessCoreServices& services) {
   namespace a = less::ast;
-  unsigned failures = 0;
-  auto check = [&](bool ok, const char* name, const char* what) {
-    if (!ok) {
-      std::fprintf(stderr, "less selector %s: %s\n", name, what);
-      ++failures;
-    }
-  };
+
   for (const auto& test : cases) {
     const auto parsed = services.parser->parse(test.source, cursiv::kNoCancel);
     const auto* sheet = parsed.valueAs<a::Stylesheet>();
@@ -112,68 +107,56 @@ inline bool run(const less::LessCoreServices& services) {
             : nullptr;
     const bool clean = parsed.accepted && !parsed.cst().recovered() &&
                        parsed.diagnostics.empty() && sheet;
-    check(clean && selector && selector->elements.size() == test.labels.size(),
-          test.name, "one complete ordered selector");
+    CHECK(clean && selector && selector->elements.size() == test.labels.size());
     if (!clean || !selector) continue;
-    check(parsed.cst().text() == test.source, test.name,
-          "complete source preserved");
-    check((selector->guard != nullptr) == test.guard, test.name,
-          "guard presence preserved");
-    if (selector->elements.size() == test.labels.size())
+    CHECK(parsed.cst().text() == test.source);
+    CHECK((selector->guard != nullptr) == test.guard);
+    if (selector->elements.size() == test.labels.size()) {
       for (std::size_t i = 0; i < test.labels.size(); ++i) {
         const auto* element = selector->elements[i];
-        check(label(element) == test.labels[i], test.name,
-              "all attributes/pseudos/names retain source order");
-        check(element && combinator(*element) == test.combinators[i] &&
-                  !(element->prefix && element->descendant),
-              test.name, "exclusive native signed/descendant combinator");
-        check(element && element->parent == selector, test.name,
-              "component has one immediate selector owner");
+        CHECK(label(element) == test.labels[i]);
+        CHECK(element && combinator(*element) == test.combinators[i] &&
+              !(element->prefix && element->descendant));
+        CHECK(element && element->parent == selector);
       }
+    }
     std::unordered_set<const cursiv::AstNode*> seen;
     std::vector<const cursiv::AstNode*> work = {parsed.value};
     while (!work.empty()) {
       const auto* node = work.back();
       work.pop_back();
       if (!seen.insert(node).second) {
-        check(false, test.name, "unique ownership");
+        CHECK(!"unique ownership");
         continue;
       }
       services.astReflection->visitProperties(*node, [&](auto, auto,
                                                          const auto& child) {
-        check(child.parent == node && node->cstNodeId < parsed.cst().size() &&
-                  child.cstNodeId < parsed.cst().size() &&
-                  parsed.cst().contains(node->cstNodeId, child.cstNodeId),
-              test.name, "every parent and CST containment");
+        CHECK(child.parent == node && node->cstNodeId < parsed.cst().size() &&
+              child.cstNodeId < parsed.cst().size() &&
+              parsed.cst().contains(node->cstNodeId, child.cstNodeId));
         work.push_back(&child);
       });
     }
-    check(seen.size() == parsed.nodes().size() && !parsed.value->parent,
-          test.name, "every allocated node reachable once");
+    CHECK(seen.size() == parsed.nodes().size() && !parsed.value->parent);
   }
   for (std::string_view bad : {"", "a", "'", "'a", "a'", "'a\""}) {
     const auto converted = less::unquote(bad);
-    check(!converted && !converted.error.message.empty(), "unquote-totality",
-          "malformed fragment returns error");
+    CHECK(!converted && !converted.error.empty());
   }
   for (const auto& pair :
        {std::pair<std::string_view, std::string_view>{"\"\"", ""},
         {"\"a\r\nb\"", "a\nb"},
         {R"less('a\'b')less", R"less(a\'b)less"}}) {
     const auto converted = less::unquote(pair.first);
-    check(converted && *converted.value == pair.second, "unquote-totality",
-          "raw escapes and native line normalization preserved");
+    CHECK(converted && *converted.value == pair.second);
   }
   const std::string lineSource = "@x: \"a\r\nb\";";
-  check(lineSource.find('\r') != std::string::npos, "quoted-CRLF",
-        "runtime source includes physical CR");
-  const auto lineResult = services.parser->parse(lineSource, cursiv::kNoCancel);
+  CHECK(lineSource.find('\r') != std::string::npos);
+  const auto lineResult =
+      cursiv::test::expectCleanParse(*services.parser, lineSource);
   const a::StringLit* value = nullptr;
   for (const auto* node : lineResult.nodes())
     if (const auto* v = cursiv::ast_cast<a::StringLit>(node)) value = v;
-  check(lineResult.accepted && !lineResult.cst().recovered() &&
-            lineResult.diagnostics.empty() && value && value->value == "a\nb",
-        "quoted-CRLF", "parsed value normalizes CRLF with source retained");
-  return !failures;
+  CHECK(value && value->value == "a\nb");
 }
 }  // namespace less_selector_order_cases

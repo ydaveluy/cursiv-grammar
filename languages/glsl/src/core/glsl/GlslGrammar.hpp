@@ -51,13 +51,13 @@ consteval auto spelling() {
 
 struct Glsl : cursiv::GrammarSpec {
   struct WS : terminal<some(s)> {};
-  static constexpr auto NL = (lit<"\r\n"> | cr<R"(\r\n)">);
+  static constexpr auto NL = lit<"\r\n"> | lit<"\r", !lit<"\n">> | lit<"\n">;
   static constexpr auto Splice = lit<"\\"> + NL;
   struct LineCont : terminal<Splice> {};
   // Splicing precedes token recognition in GLSL, including keywords.
   template <cursiv::str S>
-  struct Keyword
-      : terminal<as<unsplice>(detail::spelling<S>() + !(many(Splice) + w))> {};
+  struct Keyword : terminal<as<unsplice>(detail::spelling<S>() + many(Splice) +
+                                         !(w | Splice))> {};
   struct BlockComment : terminal<through(lit<"/*">, lit<"*/">)> {};
   struct LineComment : terminal<lit<"//"> + many(Splice | cr<R"(^\r\n)">)> {};
   static constexpr auto HexStart = lit<"0"> + many(Splice) + cr<"xX">;
@@ -173,7 +173,6 @@ struct Glsl : cursiv::GrammarSpec {
                          ref<Keyword<"false">>)> {};
   struct NumberLit : rule<assign<&ast::NumberLit::text>(ref<Number>)> {};
   struct StringLit : rule<assign<&ast::StringLit::text>(ref<String>)> {};
-  static constexpr auto BareVoid = ref<Keyword<"void">> + &lit<")">;
   struct PrimaryExpression
       : rule<ref<Identifier> | ref<BoolLit> | ref<NumberLit> | ref<StringLit> |
              (lit<"("> + ref<Expression> + lit<")">)> {};
@@ -186,10 +185,10 @@ struct Glsl : cursiv::GrammarSpec {
                       lit<"]">) |
                   nest<ast::CallExpr, &ast::CallExpr::callee>(
                       lit<"("> +
-                      option(BareVoid |
-                             (!BareVoid + some(append<&ast::CallExpr::args>(
-                                                   ref<AssignmentExpression>),
-                                               lit<",">))) +
+                      option(ref<Keyword<"void">> |
+                             some(append<&ast::CallExpr::args>(
+                                      ref<AssignmentExpression>),
+                                  lit<",">)) +
                       lit<")">) |
                   nest<ast::MemberExpr, &ast::MemberExpr::object>(
                       lit<"."> + assign<&ast::MemberExpr::field>(ref<ID>)) |
@@ -284,10 +283,11 @@ struct Glsl : cursiv::GrammarSpec {
   struct PlainTypeRef : rule<TypeHead + TypeDimensions> {};
   struct ParameterizedTypeRef
       : rule<TypeHead + TypeParameters + TypeDimensions> {};
-  struct TypeArgument
-      : rule<ref<ParameterizedTypeRef> |
-             (&ref<Keyword<"struct">> + ref<TypeRef>) | ref<UnaryExpression>> {
-  };
+  struct StructTypeRef
+      : rule<assign<&ast::TypeRef::structure>(ref<StructSpecifier>) +
+             TypeDimensions> {};
+  struct TypeArgument : rule<ref<ParameterizedTypeRef> | ref<StructTypeRef> |
+                             ref<UnaryExpression>> {};
   struct Initializer
       : rule<create<ast::ListInit>(
                  lit<"{"> +
@@ -322,14 +322,11 @@ struct Glsl : cursiv::GrammarSpec {
                                       lit<";">> {};
   struct LocalTypeDeclStmt
       : rule<option(assign<&ast::VarDeclStmt::qualifier>(ref<TypeQualifier>)) +
-             assign<&ast::VarDeclStmt::type>(&ref<Keyword<"struct">> +
-                                             ref<PlainTypeRef>) +
-             lit<";">> {};
+             assign<&ast::VarDeclStmt::type>(ref<StructTypeRef>) + lit<";">> {};
   struct TypeDeclStmt
       : rule<option(assign<&ast::VarDeclStmt::qualifier>(ref<TypeQualifier>)) +
-             assign<&ast::VarDeclStmt::type>(
-                 (&ref<Keyword<"struct">> + ref<TypeRef>) |
-                 ref<ParameterizedTypeRef>) +
+             assign<&ast::VarDeclStmt::type>(ref<StructTypeRef> |
+                                             ref<ParameterizedTypeRef>) +
              lit<";">> {};
 
   struct PrecisionDeclStmt
@@ -379,9 +376,8 @@ struct Glsl : cursiv::GrammarSpec {
       assign<&ast::FunctionPrototype::returnType>(ref<Type>) +
       assign<&ast::FunctionPrototype::name>(ref<ID>) + lit<"("> +
       option(
-          BareVoid |
-          (!BareVoid + some(append<&ast::FunctionPrototype::params>(ref<Param>),
-                            lit<",">))) +
+          ref<Keyword<"void">> |
+          some(append<&ast::FunctionPrototype::params>(ref<Param>), lit<",">)) +
       lit<")">;
   struct FunctionPrototypeRule : rule<FunctionPrototype<TypeRef>> {};
   struct LocalFunctionPrototype : rule<FunctionPrototype<PlainTypeRef>> {};
@@ -391,9 +387,9 @@ struct Glsl : cursiv::GrammarSpec {
              assign<&ast::FunctionDef::body>(ref<CompoundStmt>)> {};
 
   struct NameStmt : rule<assign<&ast::NameStmt::name>(ref<ID>) + lit<";">> {};
-  struct ExprStmt : rule<!(ref<ID> + lit<";">)+option(
-                             assign<&ast::ExprStmt::value>(ref<Expression>)) +
-                         lit<";">> {};
+  struct ExprStmt
+      : rule<option(assign<&ast::ExprStmt::value>(ref<Expression>)) +
+             lit<";">> {};
 
   struct Condition
       : rule<assign<&ast::Condition::expr>(ref<Expression>) |

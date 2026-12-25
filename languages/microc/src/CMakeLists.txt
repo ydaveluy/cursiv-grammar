@@ -4,8 +4,7 @@
 cursiv_generate_language(ID microc
     GRAMMAR    microc/MicrocGrammar.hpp
     NAMESPACE  microc::Microc
-    EXTENSIONS .microc
-    OUT        microc/generated)
+    EXTENSIONS .microc)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

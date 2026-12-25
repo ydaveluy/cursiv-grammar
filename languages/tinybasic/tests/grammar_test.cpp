@@ -1,68 +1,45 @@
 // The smoke test of the language: parse every file in example/, and check each
 // tree.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include "native_followup_cases.hpp"
 #include "tinybasic/CoreServices.hpp"
 #include "tinybasic/ast.hpp"
 
 namespace {
 
-int fail(const std::filesystem::path& file, const char* what) {
-  std::fprintf(stderr, "tinybasic: %s: %s\n", file.string().c_str(), what);
-  return 1;
-}
-
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<tinybasic::TinybasicCoreServices,
                              tinybasic::TinybasicSharedCoreServices,
                              tinybasic::install_core_module>();
-  if (!tinybasic_native_followup::run(language))
-    return fail("native followup", "arithmetic, digits or AST mismatch");
+  tinybasic_native_followup::run(language);
 
   int total = 0;
-  int failures = 0;
+
   for (const std::filesystem::directory_entry& entry :
        std::filesystem::directory_iterator(CURSIV_EXAMPLE_DIR)) {
     if (!entry.is_regular_file()) continue;
     const std::filesystem::path& file = entry.path();
     ++total;
 
-    std::ifstream in(file);
-    if (!in) {
-      failures += fail(file, "the document is not readable");
-      continue;
-    }
-    const std::string text((std::istreambuf_iterator<char>(in)),
-                           std::istreambuf_iterator<char>());
+    const std::string text = cursiv::test::readFile(file.string());
+    CHECK(!text.empty());
 
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    // `recovered()` is set when the parser had to repair the input to keep
-    // going: a clean document leaves it false.
-    if (result.cst().recovered()) {
-      failures += fail(file, "the document does not parse clean");
-      continue;
-    }
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, file.filename().string());
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<tinybasic::ast::Program>)
-      failures += fail(file, "the parse built no Program");
+    const auto* const root = result.valueAs<tinybasic::ast::Program>();
+    CHECK(root != nullptr);
   }
 
-  if (total == 0) return fail(CURSIV_EXAMPLE_DIR, "no example documents");
+  REQUIRE(total != 0);
 
   // coverage.tinybasic: my own document, exercising constructs example1
   // does not. Never counted in `total`: only example/ is the upstream
@@ -75,31 +52,22 @@ int main() {
     const std::filesystem::path& file = entry.path();
     ++testDocs;
 
-    std::ifstream in(file);
-    if (!in) {
-      failures += fail(file, "the document is not readable");
-      continue;
-    }
-    const std::string text((std::istreambuf_iterator<char>(in)),
-                           std::istreambuf_iterator<char>());
+    const std::string text = cursiv::test::readFile(file.string());
+    CHECK(!text.empty());
 
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered()) {
-      failures += fail(file, "the document does not parse clean");
-      continue;
-    }
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, file.filename().string());
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<tinybasic::ast::Program>)
-      failures += fail(file, "the parse built no Program");
+    const auto* const root = result.valueAs<tinybasic::ast::Program>();
+    CHECK(root != nullptr);
   }
-  if (testDocs == 0) return fail(CURSIV_TEST_DIR, "no test documents");
+  CHECK(testDocs != 0);
+}
 
-  if (failures > 0) return 1;
+}  // namespace
 
-  std::printf("tinybasic: %d example(s), %d test document(s) parse\n", total,
-              testDocs);
-  return 0;
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("tinybasic_grammar_test");
 }

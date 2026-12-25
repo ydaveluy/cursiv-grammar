@@ -2,32 +2,20 @@
 // two of them are read back field by field to catch a converter that
 // silently mismaps its value (a color, a media query's structure).
 
-#include <cstdio>
 #include <deque>
-#include <fstream>
-#include <iterator>
 #include <string>
 
 #include "audit_regressions.hpp"
 #include "css3/CoreServices.hpp"
 #include "css3/ast.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "important_cases.hpp"
 
 namespace {
-
-int fail(const std::string& what) {
-  std::fprintf(stderr, "css3: %s\n", what.c_str());
-  return 1;
-}
-
-std::string read_file(const std::string& path) {
-  std::ifstream file(path);
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
-}
 
 const char* const kExamples[] = {
     "at-rule.css",          "bootstrap.css",
@@ -42,35 +30,28 @@ const char* const kExamples[] = {
     "mdn-at-viewport.css",
 };
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language = cursiv::createLanguage<css3::Css3CoreServices,
                                                css3::Css3SharedCoreServices,
                                                css3::install_core_module>();
-  if (!css3_audit::run(*language.language.parser)) return 1;
-  if (!css3_important_cases::run(language.language)) return 1;
+  css3_audit::run(*language.language.parser);
+  css3_important_cases::run(language.language);
 
-  const auto dimensions = language.language.parser->parse(
-      "a{b:a 1px;c:calc(100% - 2.4em)}", cursiv::kNoCancel);
+  const auto dimensions = cursiv::test::expectCleanParse(
+      *language.language.parser, "a{b:a 1px;c:calc(100% - 2.4em)}");
   unsigned known = 0;
   for (const auto* node : dimensions.nodes())
     if (cursiv::ast_cast<css3::ast::DimensionLit>(node)) ++known;
-  if (!dimensions.accepted || !dimensions.diagnostics.empty() || known != 2)
-    return fail(
-        "expected known dimensions in the declaration and the calculation");
+
+  CHECK(known == 2);
 
   // Regression: inspect the semantic payload, not only clean acceptance.
   {
-    const auto result = language.language.parser->parse(
-        "a { font: 16px/1.5 Arial, sans-serif; "
-        "x: f(1,2/3); y: 1e2px; \\66 oo: 0; }",
-        cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty()) {
-      std::fprintf(stderr, "audit regression: parse failed\n");
-      return 1;
-    }
+    const auto result =
+        cursiv::test::expectCleanParse(*language.language.parser,
+                                       "a { font: 16px/1.5 Arial, sans-serif; "
+                                       "x: f(1,2/3); y: 1e2px; \\66 oo: 0; }");
+
     std::size_t commas = 0, slashes = 0;
     bool escapedName = false, exponent = false;
     for (const auto* node : result.nodes()) {
@@ -83,88 +64,77 @@ int main() {
       if (const auto* value = cursiv::ast_cast<css3::ast::DimensionLit>(node))
         exponent |= value->text == "1e2px";
     }
-    if (commas != 2 || slashes != 2 || !escapedName || !exponent) return 1;
+    CHECK(commas == 2);
+    CHECK(slashes == 2);
+    REQUIRE(escapedName);
+    CHECK(exponent);
   }
 
   for (const char* const name : kExamples) {
     const std::string path = std::string(CURSIV_EXAMPLE_DIR) + "/" + name;
-    const std::string text = read_file(path);
-    if (text.empty()) return fail(std::string(name) + ": empty or unreadable");
+    const std::string text = cursiv::test::readFile(path);
+    REQUIRE(!text.empty());
 
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail(std::string(name) + ": does not parse clean");
-    if (!result.diagnostics.empty())
-      return fail(std::string(name) + ": has diagnostics");
+        cursiv::test::expectCleanParse(*language.language.parser, text, path);
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<css3::ast::Stylesheet>)
-      return fail(std::string(name) + ": built no Stylesheet");
+    const auto* const root = result.valueAs<css3::ast::Stylesheet>();
+    CHECK(root != nullptr);
   }
 
   // example1.css: three rulesets, bare element selectors, hex colors.
   {
-    const std::string text =
-        read_file(std::string(CURSIV_EXAMPLE_DIR) + "/example1.css");
+    const std::string text = cursiv::test::readFile(
+        std::string(CURSIV_EXAMPLE_DIR) + "/example1.css");
     const cursiv::ParseResult result =
         language.language.parser->parse(text, cursiv::kNoCancel);
     const auto& sheet =
         *static_cast<const css3::ast::Stylesheet*>(result.value);
-    if (sheet.statements.size() != 3)
-      return fail("example1.css: expected three statements");
+    REQUIRE(sheet.statements.size() == 3);
 
-    if (sheet.statements[0]->type != &cursiv::kAstTypeTag<css3::ast::Ruleset>)
-      return fail("example1.css: statement 0 is not a Ruleset");
+    REQUIRE(sheet.statements[0]->type ==
+            &cursiv::kAstTypeTag<css3::ast::Ruleset>);
     const auto& body =
         *static_cast<const css3::ast::Ruleset*>(sheet.statements[0]);
-    if (body.selectors == nullptr || body.selectors->selectors.size() != 1 ||
-        body.selectors->selectors[0]->sequences.size() != 1)
-      return fail("example1.css: body selector shape is wrong");
+    REQUIRE(body.selectors != nullptr);
+    REQUIRE(body.selectors->selectors.size() == 1);
+    REQUIRE(body.selectors->selectors[0]->sequences.size() == 1);
     const auto& bodySeq = *body.selectors->selectors[0]->sequences[0];
-    if (bodySeq.type == nullptr || bodySeq.type->name != "body")
-      return fail("example1.css: expected a bare `body` type selector");
-    if (body.declarations.size() != 1 ||
-        body.declarations[0]->property != "color")
-      return fail("example1.css: expected one `color` declaration");
-    if (body.declarations[0]->value.size() != 1 ||
-        body.declarations[0]->value[0]->type !=
-            &cursiv::kAstTypeTag<css3::ast::HashRef>)
-      return fail("example1.css: color value is not a hex color");
+    REQUIRE(bodySeq.type != nullptr);
+    CHECK(bodySeq.type->name == "body");
+    REQUIRE(body.declarations.size() == 1);
+    CHECK(body.declarations[0]->property == "color");
+    REQUIRE(body.declarations[0]->value.size() == 1);
+    REQUIRE(body.declarations[0]->value[0]->type ==
+            &cursiv::kAstTypeTag<css3::ast::HashRef>);
     const auto& color0 =
         *static_cast<const css3::ast::HashRef*>(body.declarations[0]->value[0]);
-    if (color0.text != "#000000")
-      return fail("example1.css: wrong color for body");
+    CHECK(color0.text == "#000000");
   }
 
   // mdn-at-media.css: the fourth @media combines only/type/three `and`
   // expressions.
   {
-    const std::string text =
-        read_file(std::string(CURSIV_EXAMPLE_DIR) + "/mdn-at-media.css");
+    const std::string text = cursiv::test::readFile(
+        std::string(CURSIV_EXAMPLE_DIR) + "/mdn-at-media.css");
     const cursiv::ParseResult result =
         language.language.parser->parse(text, cursiv::kNoCancel);
     const auto& sheet =
         *static_cast<const css3::ast::Stylesheet*>(result.value);
-    if (sheet.statements.size() != 4)
-      return fail("mdn-at-media.css: expected four @media statements");
-    if (sheet.statements[3]->type != &cursiv::kAstTypeTag<css3::ast::AtMedia>)
-      return fail("mdn-at-media.css: statement 3 is not an AtMedia");
+    REQUIRE(sheet.statements.size() == 4);
+    REQUIRE(sheet.statements[3]->type ==
+            &cursiv::kAstTypeTag<css3::ast::AtMedia>);
     const auto& media =
         *static_cast<const css3::ast::AtMedia*>(sheet.statements[3]);
-    if (media.queries == nullptr || media.queries->queries.size() != 1)
-      return fail("mdn-at-media.css: expected one media query");
+    REQUIRE(media.queries != nullptr);
+    REQUIRE(media.queries->queries.size() == 1);
     const auto& query = *media.queries->queries[0];
-    if (!query.isOnly || query.mediaType != "screen")
-      return fail("mdn-at-media.css: expected `only screen`");
-    if (query.expressions.size() != 3)
-      return fail("mdn-at-media.css: expected three `and` expressions");
-    if (query.expressions[0]->feature != "min-device-width")
-      return fail("mdn-at-media.css: wrong first media feature");
-    if (media.body.size() != 1 ||
-        media.body[0]->type != &cursiv::kAstTypeTag<css3::ast::Ruleset>)
-      return fail("mdn-at-media.css: @media body should hold one ruleset");
+    REQUIRE(query.isOnly);
+    CHECK(query.mediaType == "screen");
+    REQUIRE(query.expressions.size() == 3);
+    CHECK(query.expressions[0]->feature == "min-device-width");
+    REQUIRE(media.body.size() == 1);
+    CHECK(media.body[0]->type == &cursiv::kAstTypeTag<css3::ast::Ruleset>);
   }
 
   // calc()'s `*`/`/` bind tighter than `+`/`-`, and operators of equal
@@ -176,9 +146,10 @@ int main() {
     // checks below.
     std::deque<cursiv::ParseResult> results;
     auto calc_sum = [&](const char* text) -> const css3::ast::CalcSum* {
-      const cursiv::ParseResult& result = results.emplace_back(
-          language.language.parser->parse(text, cursiv::kNoCancel));
-      if (result.cst().recovered() || result.value == nullptr) return nullptr;
+      const cursiv::ParseResult& result =
+          results.emplace_back(cursiv::test::expectCleanParse(
+              *language.language.parser, text, text));
+      if (result.value == nullptr) return nullptr;
       const auto& sheet =
           *static_cast<const css3::ast::Stylesheet*>(result.value);
       if (sheet.statements.empty() ||
@@ -196,29 +167,22 @@ int main() {
 
     const css3::ast::CalcSum* const sum1 =
         calc_sum("a { width: calc(1px + 2px * 3); }");
-    if (sum1 == nullptr)
-      return fail("calc(1px + 2px * 3): did not build a CalcSum");
-    if (sum1->terms.size() != 2 || sum1->ops.size() != 1 ||
-        sum1->ops[0] != css3::ast::CalcOp::add)
-      return fail("calc(1px + 2px * 3): expected two sum terms joined by +");
-    if (sum1->terms[0]->factors.size() != 1)
-      return fail("calc(1px + 2px * 3): first term should be the lone 1px");
-    if (sum1->terms[1]->factors.size() != 2 ||
-        sum1->terms[1]->ops.size() != 1 ||
-        sum1->terms[1]->ops[0] != css3::ast::CalcOp::multiply)
-      return fail(
-          "calc(1px + 2px * 3): second term should be the product 2px * 3");
+    REQUIRE(sum1 != nullptr);
+    REQUIRE(sum1->terms.size() == 2);
+    REQUIRE(sum1->ops.size() == 1);
+    CHECK(sum1->ops[0] == css3::ast::CalcOp::add);
+    REQUIRE(sum1->terms[0]->factors.size() == 1);
+    REQUIRE(sum1->terms[1]->factors.size() == 2);
+    REQUIRE(sum1->terms[1]->ops.size() == 1);
+    CHECK(sum1->terms[1]->ops[0] == css3::ast::CalcOp::multiply);
 
     const css3::ast::CalcSum* const sum2 =
         calc_sum("a { width: calc(10px - 3px - 2px); }");
-    if (sum2 == nullptr)
-      return fail("calc(10px - 3px - 2px): did not build a CalcSum");
-    if (sum2->terms.size() != 3 || sum2->ops.size() != 2 ||
-        sum2->ops[0] != css3::ast::CalcOp::subtract ||
-        sum2->ops[1] != css3::ast::CalcOp::subtract)
-      return fail(
-          "calc(10px - 3px - 2px): expected three terms, both -, left "
-          "to right");
+    REQUIRE(sum2 != nullptr);
+    REQUIRE(sum2->terms.size() == 3);
+    REQUIRE(sum2->ops.size() == 2);
+    CHECK(sum2->ops[0] == css3::ast::CalcOp::subtract);
+    CHECK(sum2->ops[1] == css3::ast::CalcOp::subtract);
   }
 
   // A prelude built only from what `simpleSelectorSequence` can never open
@@ -249,28 +213,27 @@ int main() {
         {": { color: red; }", false},
     };
     for (const Case& c : cases) {
-      const cursiv::ParseResult result =
-          language.language.parser->parse(c.text, cursiv::kNoCancel);
-      if (result.cst().recovered())
-        return fail(std::string(c.text) + ": does not parse clean");
-      const cursiv::AstNode* const root = result.value;
-      if (root == nullptr ||
-          root->type != &cursiv::kAstTypeTag<css3::ast::Stylesheet>)
-        return fail(std::string(c.text) + ": built no Stylesheet");
-      const auto& sheet = *static_cast<const css3::ast::Stylesheet*>(root);
-      if (sheet.statements.size() != 1)
-        return fail(std::string(c.text) + ": expected one statement");
+      const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+          *language.language.parser, c.text, c.text);
+
+      const auto* const root = result.valueAs<css3::ast::Stylesheet>();
+      REQUIRE(root != nullptr);
+      const auto& sheet = *root;
+      REQUIRE(sheet.statements.size() == 1);
       const bool isRuleset =
           sheet.statements[0]->type == &cursiv::kAstTypeTag<css3::ast::Ruleset>;
       const bool isUnknown = sheet.statements[0]->type ==
                              &cursiv::kAstTypeTag<css3::ast::UnknownRuleset>;
-      if (c.wantRuleset && !isRuleset)
-        return fail(std::string(c.text) + ": expected a Ruleset");
-      if (!c.wantRuleset && !isUnknown)
-        return fail(std::string(c.text) + ": expected an UnknownRuleset");
+      REQUIRE(!c.wantRuleset || isRuleset);
+      CHECK(c.wantRuleset || isUnknown);
     }
   }
+}
 
-  std::puts("css3: the corpus parses");
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("css3_grammar_test");
 }

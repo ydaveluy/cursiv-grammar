@@ -1,0 +1,167 @@
+# tnsnames.ora
+#
+# Net service names for the order management databases.  One entry per
+# service; aliases share an entry.  Test a change with `tnsping <name>`.
+#
+# Naming:  <APPLICATION>_<ENVIRONMENT>[_<PURPOSE>]
+
+IFILE = /opt/oracle/network/admin/shared/tnsnames_common.ora
+
+#---------------------------------------------------------------------------
+# Development
+#---------------------------------------------------------------------------
+ORDERS_DEV =
+  (DESCRIPTION =
+    (ADDRESS = (PROTOCOL = TCP)(HOST = db-dev-01.example.com)(PORT = 1521))
+    (CONNECT_DATA =
+      (SERVER = DEDICATED)
+      (SERVICE_NAME = ordersdev.example.com)
+    )
+  )
+
+ORDERS_DEV_SID, orders_dev_legacy.example.com =
+  (DESCRIPTION =
+    (ADDRESS = (PROTOCOL = TCP)(HOST = db-dev-01.example.com)(PORT = 1521))
+    (CONNECT_DATA =
+      (SID = ORDDEV)
+      (INSTANCE_NAME = ORDDEV)
+    )
+  )
+
+# Local connection on the developer virtual machine, no network involved.
+ORDERS_LOCAL =
+  (DESCRIPTION =
+    (ADDRESS = (PROTOCOL = IPC)(KEY = EXTPROC1521))
+    (CONNECT_DATA = (SID = XE))
+  )
+
+ORDERS_BEQ =
+  (DESCRIPTION =
+    (ADDRESS =
+      (PROTOCOL = BEQ)
+      (PROGRAM = oracle)
+      (ARGV0 = oracleXE)
+      (ARGS = '(DESCRIPTION=(LOCAL=YES)(ADDRESS=(PROTOCOL=BEQ)))')
+    )
+    (CONNECT_DATA = (SID = XE))
+  )
+
+#---------------------------------------------------------------------------
+# Test and staging
+#---------------------------------------------------------------------------
+ORDERS_TEST, orders_test.example.com =
+  (DESCRIPTION =
+    (CONNECT_TIMEOUT = 10)
+    (RETRY_COUNT = 3)
+    (RETRY_DELAY = 2)
+    (ADDRESS_LIST =
+      (LOAD_BALANCE = OFF)
+      (FAILOVER = ON)
+      (ADDRESS = (PROTOCOL = TCP)(HOST = db-test-01.example.com)(PORT = 1521))
+      (ADDRESS = (PROTOCOL = TCP)(HOST = db-test-02.example.com)(PORT = 1521))
+    )
+    (CONNECT_DATA =
+      (SERVER = SHARED)
+      (SERVICE_NAME = orderstest.example.com)
+    )
+  )
+
+ORDERS_STAGE =
+  (DESCRIPTION =
+    (SDU = 32767)
+    (SEND_BUF_SIZE = 1048576)
+    (RECV_BUF_SIZE = 1048576)
+    (ADDRESS = (PROTOCOL = TCPS)(HOST = db-stage.example.com)(PORT = 2484))
+    (CONNECT_DATA =
+      (SERVER = DEDICATED)
+      (SERVICE_NAME = ordersstage.example.com)
+    )
+    (SECURITY = (SSL_SERVER_CERT_DN = "CN=db-stage.example.com,O=Example,C=US"))
+  )
+
+#---------------------------------------------------------------------------
+# Production: two-node cluster with a standby site
+#---------------------------------------------------------------------------
+ORDERS_PROD, orders.example.com, ORDERS =
+  (DESCRIPTION =
+    (CONNECT_TIMEOUT = 5)
+    (TRANSPORT_CONNECT_TIMEOUT = 3)
+    (RETRY_COUNT = 20)
+    (RETRY_DELAY = 3)
+    (ADDRESS_LIST =
+      (LOAD_BALANCE = ON)
+      (ADDRESS = (PROTOCOL = TCP)(HOST = db-prod-01.example.com)(PORT = 1521))
+      (ADDRESS = (PROTOCOL = TCP)(HOST = db-prod-02.example.com)(PORT = 1521))
+    )
+    (CONNECT_DATA =
+      (SERVER = DEDICATED)
+      (SERVICE_NAME = orders.example.com)
+      (FAILOVER_MODE =
+        (TYPE = SELECT)
+        (METHOD = BASIC)
+        (RETRIES = 180)
+        (DELAY = 5)
+      )
+    )
+  )
+
+# Long running reports go to the read-only standby; fall back to the primary
+# site when the standby is down.
+ORDERS_PROD_REPORT =
+  (DESCRIPTION_LIST =
+    (FAILOVER = ON)
+    (LOAD_BALANCE = OFF)
+    (DESCRIPTION =
+      (CONNECT_TIMEOUT = 5)
+      (ADDRESS = (PROTOCOL = TCP)(HOST = db-dr-01.example.com)(PORT = 1521))
+      (CONNECT_DATA =
+        (SERVER = POOLED)
+        (SERVICE_NAME = orders_ro.example.com)
+      )
+    )
+    (DESCRIPTION =
+      (CONNECT_TIMEOUT = 10)
+      (ADDRESS_LIST =
+        (LOAD_BALANCE = ON)
+        (ADDRESS = (PROTOCOL = TCP)(HOST = db-prod-01.example.com)(PORT = 1521))
+        (ADDRESS = (PROTOCOL = TCP)(HOST = db-prod-02.example.com)(PORT = 1521))
+      )
+      (CONNECT_DATA =
+        (SERVER = DEDICATED)
+        (SERVICE_NAME = orders.example.com)
+      )
+    )
+  )
+
+# Batch loader: reaches the database through a connection manager.
+ORDERS_PROD_BATCH =
+  (DESCRIPTION =
+    (ENABLE = BROKEN)
+    (ADDRESS_LIST =
+      (SOURCE_ROUTE = YES)
+      (ADDRESS = (PROTOCOL = TCP)(HOST = cman.example.com)(PORT = 1630))
+      (ADDRESS = (PROTOCOL = TCP)(HOST = db-prod-01.example.com)(PORT = 1521))
+    )
+    (CONNECT_DATA =
+      (SERVICE_NAME = orders_batch.example.com)
+    )
+  )
+
+#---------------------------------------------------------------------------
+# Heterogeneous services and listeners
+#---------------------------------------------------------------------------
+# ODBC gateway to the accounting system.
+ACCOUNTS_GATEWAY =
+  (DESCRIPTION =
+    (ADDRESS = (PROTOCOL = TCP)(HOST = gateway.example.com)(PORT = 1522))
+    (CONNECT_DATA = (SID = dg4odbc))
+  )
+
+LISTENER_ORDERS =
+  (ADDRESS = (PROTOCOL = TCP)(HOST = db-prod-01.example.com)(PORT = 1521))
+
+LISTENERS_CLUSTER =
+  (ADDRESS_LIST =
+    (ADDRESS = (PROTOCOL = TCP)(HOST = db-prod-01.example.com)(PORT = 1521))
+    (ADDRESS = (PROTOCOL = TCP)(HOST = db-prod-02.example.com)(PORT = 1521))
+  )

@@ -650,8 +650,7 @@ struct ExtendedReturnStmt : cursiv::Extends<Stmt> {
 };
 
 struct ProcCallStmt : cursiv::Extends<Stmt> {
-  Expr* target;
-  vector<Choice*> args;
+  Expr* target;  // a CallExpr when the call has arguments
 };
 
 struct RequeueStmt : cursiv::Extends<Stmt> {

@@ -3,12 +3,11 @@
 // back -- a converter that silently gave the wrong value would still pass
 // a structural-only check.
 
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -22,26 +21,13 @@ namespace {
 
 namespace ast = limbo::ast;
 
-int fail(const char* what) {
-  std::fprintf(stderr, "limbo: %s\n", what);
-  return 1;
-}
-
-std::string read(const char* path) {
-  std::ifstream file(path);
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
-}
-
 template <class T>
 const T* as(const cursiv::AstNode* node) {
   if (node == nullptr || node->type != &cursiv::kAstTypeTag<T>) return nullptr;
   return static_cast<const T*>(node);
 }
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language = cursiv::createLanguage<limbo::LimboCoreServices,
                                                limbo::LimboSharedCoreServices,
                                                limbo::install_core_module>();
@@ -49,67 +35,73 @@ int main() {
 
   // example1.b: the upstream corpus's own sample.
   {
-    const std::string text = read(CURSIV_EXAMPLE_SAMPLE);
-    const cursiv::ParseResult result = parser.parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered()) return fail("example1.b does not parse");
-    if (!result.diagnostics.empty())
-      return fail("example1.b carries a diagnostic");
+    const std::string text = cursiv::test::readFile(CURSIV_EXAMPLE_SAMPLE);
+    const cursiv::ParseResult result =
+        cursiv::test::expectCleanParse(parser, text);
+
     const auto* program = as<ast::Program>(result.value);
-    if (program == nullptr) return fail("example1.b built no program");
-    if (program->name != "Command")
-      return fail("example1.b: the implement name did not read back");
-    if (program->decls.size() != 5)
-      return fail("example1.b: wrong top-level declaration count");
+    REQUIRE(program != nullptr);
+    CHECK(program->name == "Command");
+    REQUIRE(program->decls.size() == 5);
     const auto* init = as<ast::FunctionDef>(program->decls[4]);
-    if (init == nullptr || init->nameParts.size() != 1 ||
-        init->nameParts[0] != "init")
-      return fail("example1.b: the function name did not read back");
-    if (init->signature == nullptr || init->signature->params.size() != 2)
-      return fail("example1.b: wrong parameter count");
+    REQUIRE(init != nullptr);
+    REQUIRE(init->nameParts.size() == 1);
+    CHECK(init->nameParts[0] == "init");
+    REQUIRE(init->signature != nullptr);
+    REQUIRE(init->signature->params.size() == 2);
     const auto* ref = as<ast::RefType>(init->signature->params[0]->type);
     const auto* named = ref ? as<ast::NamedType>(ref->target) : nullptr;
-    if (named == nullptr || named->id1 != "Draw" || named->id2 != "Context")
-      return fail(
-          "example1.b: the ref/module-qualified type did not read back");
+    REQUIRE(named != nullptr);
+    CHECK(named->id1 == "Draw");
+    CHECK(named->id2 == "Context");
+  }
+
+  for (const char* path :
+       {CURSIV_EXAMPLE_DIR "/calc.b", CURSIV_EXAMPLE_DIR "/diff.b"}) {
+    const std::string text = cursiv::test::readFile(path);
+    REQUIRE(!text.empty());
+    cursiv::test::expectCleanParse(parser, text, path);
   }
 
   // features.b: this port's own document, one of each remaining construct.
   {
-    const std::string text = read(CURSIV_TEST_SAMPLE);
-    const cursiv::ParseResult result = parser.parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered()) return fail("features.b does not parse");
-    if (!result.diagnostics.empty())
-      return fail("features.b carries a diagnostic");
+    const std::string text = cursiv::test::readFile(CURSIV_TEST_SAMPLE);
+    const cursiv::ParseResult result =
+        cursiv::test::expectCleanParse(parser, text);
+
     const auto* program = as<ast::Program>(result.value);
-    if (program == nullptr) return fail("features.b built no program");
-    if (program->name != "Features")
-      return fail("features.b: the implement name did not read back");
+    REQUIRE(program != nullptr);
+    CHECK(program->name == "Features");
 
     const auto* mod = as<ast::ModuleDecl>(program->decls[1]);
-    if (mod == nullptr || mod->name != "Math" || mod->members.size() != 2)
-      return fail("features.b: the module declaration did not read back");
+    REQUIRE(mod != nullptr);
+    CHECK(mod->name == "Math");
+    REQUIRE(mod->members.size() == 2);
     const auto* con = as<ast::ConDecl>(mod->members[0]);
-    if (con == nullptr || con->names.size() != 1 || con->names[0] != "PI")
-      return fail("features.b: the module's con member did not read back");
+    REQUIRE(con != nullptr);
+    REQUIRE(con->names.size() == 1);
+    CHECK(con->names[0] == "PI");
 
     const auto* adt = as<ast::AdtDecl>(program->decls[2]);
-    if (adt == nullptr || adt->name != "Shape" || adt->members.size() != 4)
-      return fail("features.b: the adt declaration did not read back");
+    REQUIRE(adt != nullptr);
+    CHECK(adt->name == "Shape");
+    REQUIRE(adt->members.size() == 4);
     const auto* selfFn = as<ast::AdtField>(adt->members[2]);
     const auto* fnType =
         selfFn != nullptr ? as<ast::FnType>(selfFn->type) : nullptr;
-    if (fnType == nullptr || fnType->signature->params.size() != 1 ||
-        !fnType->signature->params[0]->isSelf ||
-        !fnType->signature->params[0]->refopt)
-      return fail("features.b: the refopt self parameter did not read back");
+    REQUIRE(fnType != nullptr);
+    REQUIRE(fnType->signature->params.size() == 1);
+    REQUIRE(fnType->signature->params[0]->isSelf);
+    REQUIRE(fnType->signature->params[0]->refopt);
     const auto* pick = as<ast::PickDecl>(adt->members[3]);
-    if (pick == nullptr || pick->arms.size() != 2 ||
-        pick->arms[0]->tags.size() != 2 || pick->arms[0]->tags[1] != "Square")
-      return fail("features.b: the pick declaration did not read back");
+    REQUIRE(pick != nullptr);
+    REQUIRE(pick->arms.size() == 2);
+    REQUIRE(pick->arms[0]->tags.size() == 2);
+    CHECK(pick->arms[0]->tags[1] == "Square");
 
     const auto* mainFn = as<ast::FunctionDef>(program->decls.back());
-    if (mainFn == nullptr || mainFn->nameParts[0] != "main")
-      return fail("features.b: did not find the main function");
+    REQUIRE(mainFn != nullptr);
+    CHECK(mainFn->nameParts[0] == "main");
 
     bool foundCast = false, foundCase = false, foundCons = false,
          foundSlice = false;
@@ -141,25 +133,18 @@ int main() {
           foundCase = true;
       }
     }
-    if (!foundCast)
-      return fail("features.b: the cast expression did not read back");
-    if (!foundCase)
-      return fail("features.b: the case range label did not read back");
-    if (!foundCons)
-      return fail("features.b: the '::' operator did not read back");
-    if (!foundSlice)
-      return fail("features.b: the slice expression did not read back");
+    REQUIRE(foundCast);
+    REQUIRE(foundCase);
+    REQUIRE(foundCons);
+    CHECK(foundSlice);
   }
 
   // The language manual's table (Section 8.3): `::` sits between `|` and
   // `&&`/`||`, and is right-associative.
   {
-    const cursiv::ParseResult result =
-        parser.parse("implement P;\ninit()\n{\n  x := a | b :: c || d;\n}\n",
-                     cursiv::kNoCancel);
-    if (result.cst().recovered()) return fail("a|b::c||d does not parse");
-    if (!result.diagnostics.empty())
-      return fail("a|b::c||d carries a diagnostic");
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        parser, "implement P;\ninit()\n{\n  x := a | b :: c || d;\n}\n");
+
     const auto* program = as<ast::Program>(result.value);
     const auto* init = program != nullptr
                            ? as<ast::FunctionDef>(program->decls.back())
@@ -171,20 +156,17 @@ int main() {
         stmt != nullptr ? as<ast::DeclareExpr>(stmt->value) : nullptr;
     const auto* orExpr =
         decl != nullptr ? as<ast::BinaryExpr>(decl->value) : nullptr;
-    if (orExpr == nullptr || orExpr->op != "||")
-      return fail("a|b::c||d: || is not the loosest operator");
+    REQUIRE(orExpr != nullptr);
+    CHECK(orExpr->op == "||");
     const auto* consExpr = as<ast::BinaryExpr>(orExpr->left);
-    if (consExpr == nullptr || consExpr->op != "::")
-      return fail("a|b::c||d: :: does not sit tighter than ||");
-    if (as<ast::BinaryExpr>(consExpr->left) == nullptr)
-      return fail("a|b::c||d: :: does not sit looser than |");
+    REQUIRE(consExpr != nullptr);
+    CHECK(consExpr->op == "::");
+    CHECK(as<ast::BinaryExpr>(consExpr->left) != nullptr);
   }
   {
-    const cursiv::ParseResult result = parser.parse(
-        "implement P;\ninit()\n{\n  x := a :: b :: c;\n}\n", cursiv::kNoCancel);
-    if (result.cst().recovered()) return fail("a::b::c does not parse");
-    if (!result.diagnostics.empty())
-      return fail("a::b::c carries a diagnostic");
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        parser, "implement P;\ninit()\n{\n  x := a :: b :: c;\n}\n");
+
     const auto* program = as<ast::Program>(result.value);
     const auto* init = program != nullptr
                            ? as<ast::FunctionDef>(program->decls.back())
@@ -196,14 +178,14 @@ int main() {
         stmt != nullptr ? as<ast::DeclareExpr>(stmt->value) : nullptr;
     const auto* cons =
         decl != nullptr ? as<ast::BinaryExpr>(decl->value) : nullptr;
-    if (cons == nullptr || cons->op != "::" ||
-        as<ast::BinaryExpr>(cons->left) != nullptr ||
-        as<ast::BinaryExpr>(cons->right) == nullptr)
-      return fail("a::b::c: :: is not right-associative");
+    REQUIRE(cons != nullptr);
+    CHECK(cons->op == "::");
+    REQUIRE(as<ast::BinaryExpr>(cons->left) == nullptr);
+    CHECK(as<ast::BinaryExpr>(cons->right) != nullptr);
   }
 
   {
-    const auto result = parser.parse(R"LIMBO(
+    const auto result = cursiv::test::expectCleanParse(parser, R"LIMBO(
 Thing: adt[T] { value: T; pick { Some => more: T; None => } }
     for { T => copy: fn(nil: self T): T; };
 Oops: exception(string);
@@ -236,8 +218,7 @@ value`;
   first, second: while(1) { break second; }
   spawn (f[int](1));
 }
-)LIMBO",
-                                     cursiv::kNoCancel);
+)LIMBO");
     const auto* root = result.valueAs<ast::Program>();
     bool generic = false, constraints = false, raises = false, handler = false;
     bool character = false, based = false, real = false, channel = false,
@@ -276,15 +257,27 @@ value`;
       if (const auto* x = as<ast::WhileStmt>(node))
         labels |= x->label == "first" && x->additionalLabels.size() == 1;
     }
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !root || !root->name.empty() ||
-        !generic || !constraints || !raises || !handler || !character ||
-        !based || !real || !channel || !send || !power || !slice || !exports ||
-        !spawn || !labels || !initializerKeys)
-      return fail("native syntax families or structured AST were lost");
+
+    REQUIRE(root);
+    CHECK(root->name.empty());
+    REQUIRE(generic);
+    REQUIRE(constraints);
+    REQUIRE(raises);
+    REQUIRE(handler);
+    REQUIRE(character);
+    REQUIRE(based);
+    REQUIRE(real);
+    REQUIRE(channel);
+    REQUIRE(send);
+    REQUIRE(power);
+    REQUIRE(slice);
+    REQUIRE(exports);
+    REQUIRE(spawn);
+    REQUIRE(labels);
+    REQUIRE(initializerKeys);
     std::unordered_set<const cursiv::AstNode*> reached;
     bool owned = true;
-    const auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    const auto walk = [&](auto&& self, const cursiv::AstNode& node) {
       if (!reached.insert(&node).second) {
         owned = false;
         return;
@@ -297,31 +290,33 @@ value`;
           });
     };
     walk(walk, *root);
-    if (!owned || root->parent || reached.size() != result.nodes().size())
-      return fail("native AST has missing, orphaned or multiply-owned nodes");
+    REQUIRE(owned);
+    REQUIRE(!root->parent);
+    CHECK(reached.size() == result.nodes().size());
   }
   for (const auto source :
        {"implement A,B; x: int;", "_name: int;", "λ: int;", "R5: int;"}) {
-    const auto result = parser.parse(source, cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty())
-      return fail("native implementation list/identifier form rejected");
+    cursiv::test::expectCleanParse(parser, source, source);
   }
   for (const auto source : {"implement if; x:int;", "init(){s:=\"a\nb\";}",
                             "init(){x:=\"bad\\q\";}", "a,b := f();"}) {
     const auto result = parser.parse(source, cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty())
-      return fail("non-native reserved/string/top-assignment form accepted");
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
   for (const auto source :
        {"init(){x:=1r0;}", "init(){x:=2r2;}", "init(){x:=37rZ;}",
         "init(){a:=array[] of int;}", "f(*,x:int){}", "M:module{x:int=1;};"}) {
     const auto validated =
         cursiv::test::validationHelper(language.language, source);
-    if (validated.diagnostics.empty())
-      return fail("native invalid form needs runtime diagnostic");
+    CHECK(!validated.diagnostics.empty());
   }
-  std::puts("limbo: the samples parse");
-  return 0;
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("limbo_grammar_test");
 }

@@ -4,8 +4,7 @@
 cursiv_generate_language(ID wren
     GRAMMAR    wren/WrenGrammar.hpp
     NAMESPACE  wren::Wren
-    EXTENSIONS .wren
-    OUT        wren/generated)
+    EXTENSIONS .wren)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

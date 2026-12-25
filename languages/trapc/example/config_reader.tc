@@ -1,0 +1,246 @@
+// config_reader.tc -- reads "key = value" lines into a small table.
+// Errors that C would leave undefined are caught by trap blocks.
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define MAX_ENTRIES 64
+#define KEY_SIZE 32
+#define VALUE_SIZE 96
+
+typedef unsigned int uint;
+
+enum Status {
+    STATUS_OK = 0,
+    STATUS_EMPTY,
+    STATUS_SYNTAX,
+    STATUS_TOO_LONG,
+    STATUS_FULL = 10
+};
+
+typedef struct Entry {
+    char key[KEY_SIZE];
+    char value[VALUE_SIZE];
+    uint line;
+    bool used;
+} Entry;
+
+struct Table {
+    Entry entries[MAX_ENTRIES];
+    int count;
+    int errors;
+    struct {
+        int reads;
+        int hits;
+        double ratio;
+    } stats;
+};
+
+static struct Table table = { .count = 0, .errors = 0 };
+
+static const char *const status_names[] = {
+    [STATUS_OK] = "ok",
+    [STATUS_EMPTY] = "empty line",
+    [STATUS_SYNTAX] = "syntax error",
+    [STATUS_TOO_LONG] = "too long",
+};
+
+_Static_assert(sizeof(Entry) >= KEY_SIZE + VALUE_SIZE, "entry layout");
+
+static bool is_blank(char c) {
+    return c == ' ' || c == '\t' || c == '\r' || c == '\n';
+}
+
+static const char *skip_blanks(const char *p) {
+    while (*p != '\0' && is_blank(*p))
+        p++;
+    return p;
+}
+
+static size_t trimmed_length(const char *begin, const char *end) {
+    while (end > begin && is_blank(end[-1]))
+        --end;
+    return (size_t)(end - begin);
+}
+
+/* FNV-1a, used to spot duplicated keys quickly. */
+static uint hash_key(const char *key) {
+    uint hash = 2166136261u;
+    for (; *key; ++key) {
+        hash ^= (unsigned char)*key;
+        hash *= 16777619u;
+    }
+    return hash;
+}
+
+enum Status parse_line(const char *text, Entry *out) {
+    const char *start = skip_blanks(text);
+    if (*start == '\0' || *start == ';')
+        return STATUS_EMPTY;
+
+    const char *equals = strchr(start, '=');
+    if (!equals)
+        return STATUS_SYNTAX;
+
+    size_t key_length = trimmed_length(start, equals);
+    if (key_length == 0)
+        return STATUS_SYNTAX;
+
+    const char *value = skip_blanks(equals + 1);
+    size_t value_length = trimmed_length(value, value + strlen(value));
+
+    memcpy(out->key, start, key_length);
+    trap
+    {
+        fprintf(stderr, "key is too long: %zu bytes\n", key_length);
+        return STATUS_TOO_LONG;
+    }
+    out->key[key_length] = '\0';
+
+    memcpy(out->value, value, value_length);
+    trap
+    {
+        fprintf(stderr, "value of %s is too long\n", out->key);
+        return STATUS_TOO_LONG;
+    }
+    out->value[value_length] = '\0';
+    out->used = true;
+    return STATUS_OK;
+}
+
+static Entry *find_entry(struct Table *t, const char *key) {
+    uint wanted = hash_key(key);
+    for (int i = 0; i < t->count; i++) {
+        Entry *entry = &t->entries[i];
+        if (hash_key(entry->key) != wanted)
+            continue;
+        if (strcmp(entry->key, key) == 0) {
+            t->stats.hits += 1;
+            return entry;
+        }
+    }
+    return NULL;
+}
+
+int table_put(struct Table *t, const Entry *entry) {
+    Entry *existing = find_entry(t, entry->key);
+    if (existing != NULL) {
+        *existing = *entry;
+        return (int)(existing - t->entries);
+    }
+    t->entries[t->count] = *entry;
+    trap
+    {
+        t->errors++;
+        return -1;
+    }
+    return t->count++;
+}
+
+int table_get_int(struct Table *t, const char *key, int fallback) {
+    Entry *entry = find_entry(t, key);
+    t->stats.reads++;
+    if (!entry)
+        return fallback;
+
+    char *end = NULL;
+    long number = strtol(entry->value, &end, 0);
+    if (end == entry->value || *end != '\0')
+        return fallback;
+    return (int)number;
+}
+
+static int compare_entries(const void *a, const void *b) {
+    const Entry *left = a;
+    const Entry *right = b;
+    return strcmp(left->key, right->key);
+}
+
+void table_print(const struct Table *t) {
+    Entry *copy = malloc((size_t)t->count * sizeof *copy);
+    if (copy == NULL)
+        return;
+    memcpy(copy, t->entries, (size_t)t->count * sizeof(Entry));
+    qsort(copy, (size_t)t->count, sizeof(Entry), compare_entries);
+
+    int i = 0;
+    do {
+        if (i >= t->count)
+            break;
+        printf("%-31s = %s (line %u)\n", copy[i].key, copy[i].value,
+               copy[i].line);
+    } while (++i < t->count);
+
+    free(copy);
+}
+
+int load(struct Table *t, FILE *input) {
+    char buffer[KEY_SIZE + VALUE_SIZE + 8];
+    uint line = 0;
+    int loaded = 0;
+
+    while (fgets(buffer, sizeof buffer, input) != NULL) {
+        Entry entry = { 0 };
+        line++;
+        enum Status status = parse_line(buffer, &entry);
+        switch (status) {
+            case STATUS_OK:
+                entry.line = line;
+                if (table_put(t, &entry) >= 0)
+                    loaded++;
+                break;
+            case STATUS_EMPTY:
+                break;
+            case STATUS_SYNTAX:
+            case STATUS_TOO_LONG:
+                fprintf(stderr, "line %u: %s\n", line, status_names[status]);
+                t->errors++;
+                break;
+            default:
+                return -1;
+        }
+    }
+    return loaded;
+}
+
+static double hit_ratio(struct Table *t) {
+    t->stats.ratio = 100.0 * t->stats.hits / t->stats.reads;
+    trap
+    {
+        t->stats.ratio = 0.0;
+    }
+    return t->stats.ratio;
+}
+
+int main(int argc, char **argv) {
+    const char *path = argc > 1 ? argv[1] : "server.cfg";
+    FILE *input = fopen(path, "r");
+    if (!input) {
+        perror(path);
+        return EXIT_FAILURE;
+    }
+
+    int loaded = load(&table, input);
+    trap
+    {
+        fclose(input);
+        return EXIT_FAILURE;
+    }
+    fclose(input);
+
+    int port = table_get_int(&table, "port", 8080);
+    int workers = table_get_int(&table, "workers", 4);
+    int share = port / workers;
+    trap
+    {
+        fputs("workers must not be zero\n", stderr);
+        workers = 1;
+        share = port;
+    }
+
+    table_print(&table);
+    printf("loaded %d, errors %d, share %d, hits %.1f%%\n",
+           loaded, table.errors, share, hit_ratio(&table));
+    return table.errors ? EXIT_FAILURE : EXIT_SUCCESS;
+}

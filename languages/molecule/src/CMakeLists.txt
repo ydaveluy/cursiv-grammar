@@ -4,8 +4,7 @@
 cursiv_generate_language(ID molecule
     GRAMMAR    molecule/MoleculeGrammar.hpp
     NAMESPACE  molecule::Molecule
-    EXTENSIONS .mol
-    OUT        molecule/generated)
+    EXTENSIONS .mol)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

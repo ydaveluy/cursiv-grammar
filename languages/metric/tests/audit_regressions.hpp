@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/Document.hpp"
 #include "metric/ast.hpp"
@@ -11,19 +12,17 @@
 inline void metric_regressions(const metric::MetricCoreServices& services) {
   namespace ast = metric::ast;
   {
-    const auto parse = services.parser->parse("MΩ·s", cursiv::kNoCancel);
+    const auto parse = cursiv::test::expectCleanParse(*services.parser, "MΩ·s");
     const auto* product = parse.valueAs<ast::BinaryUom>();
     const auto* ohm =
         product ? cursiv::ast_cast<ast::Measure>(product->left) : nullptr;
-    CHECK(parse.accepted && !parse.cst().recovered() &&
-          parse.diagnostics.empty());
+
     CHECK(product && product->op == ast::Operator::multiply);
     CHECK(ohm && ohm->prefix == ast::Prefix::M && ohm->unit == ast::Unit::ohm);
   }
   const std::string source = "(μm/um)^-9223372036854775809/1";
-  const auto result = services.parser->parse(source, cursiv::kNoCancel);
-  CHECK(result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty());
+  const auto result = cursiv::test::expectCleanParse(*services.parser, source);
+
   const auto* root = cursiv::ast_cast<ast::BinaryUom>(result.value);
   CHECK(root && root->op == ast::Operator::divide && !root->parent);
   const auto* power =
@@ -54,14 +53,13 @@ inline void metric_regressions(const metric::MetricCoreServices& services) {
   }
   {
     const auto parse =
-        services.parser->parse("kg*m/s^+0002", cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*services.parser, "kg*m/s^+0002");
     const auto* divide = cursiv::ast_cast<ast::BinaryUom>(parse.value);
     const auto* multiply =
         divide ? cursiv::ast_cast<ast::BinaryUom>(divide->left) : nullptr;
     const auto* exponent =
         divide ? cursiv::ast_cast<ast::PowerUom>(divide->right) : nullptr;
-    CHECK(parse.accepted && !parse.cst().recovered() &&
-          parse.diagnostics.empty());
+
     CHECK(divide && divide->op == ast::Operator::divide && multiply &&
           multiply->op == ast::Operator::multiply);
     CHECK(exponent && exponent->exponent == "+0002");
@@ -70,9 +68,8 @@ inline void metric_regressions(const metric::MetricCoreServices& services) {
       cursiv::TextDocument::create("memory:metric", "metric", 0, "k1"));
   document.language = &services;
   document.parseResult = services.parser->parse("k1", cursiv::kNoCancel);
-  std::vector<cursiv::Diagnostic> diagnostics;
-  services.documentValidator->validateDocument(document, diagnostics,
-                                               cursiv::kNoCancel);
+  const auto diagnostics =
+      services.documentValidator->validateDocument(document, cursiv::kNoCancel);
   CHECK(document.parseResult.accepted &&
         !document.parseResult.cst().recovered() &&
         document.parseResult.diagnostics.empty());

@@ -1,10 +1,12 @@
 #pragma once
-#include <cstdio>
 #include <string>
+#include <vector>
 
 #include "cobol85/CoreServices.hpp"
 #include "cobol85/ast.hpp"
 #include "cobol85/generated/Cobol85/Module.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/workspace/Document.hpp"
@@ -13,25 +15,19 @@ template <class T>
 T* as(cursiv::AstNode* p) {
   return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T*>(p) : nullptr;
 }
-inline bool run() {
+inline void run() {
   auto parser = cobol85::generated::Cobol85::createParser();
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "audit regression: %s\n", message);
-      ok = false;
-    }
-  };
+
   namespace ast = cobol85::ast;
-  auto r = parser->parse(
+  auto r = cursiv::test::expectCleanParse(
+      *parser,
       "       IDENTIFICATION DIVISION.\n       PROGRAM-ID. A.\n       "
       "PROCEDURE DIVISION.\n           CALL \"P\" USING BY VALUE X Y OMITTED "
       "BY CONTENT "
       "LENGTH OF Y BY REFERENCE Z END-CALL\n           INSPECT X REPLACING ALL "
       "\"A\" BY \"B\" BEFORE INITIAL \"C\"\n           STOP RUN.\n       END "
-      "PROGRAM B.\n",
-      cursiv::kNoCancel);
-  check(r.accepted && !r.cst().recovered(), "CALL, INSPECT and END PROGRAM");
+      "PROGRAM B.\n");
+
   auto* d = as<ast::CompilationUnit>(r.value);
   auto* p = d && !d->programs.empty() ? d->programs[0] : nullptr;
   auto* proc = p ? p->procedure : nullptr;
@@ -41,32 +37,27 @@ inline bool run() {
   auto* inspect = proc && proc->statements.size() > 1
                       ? as<ast::InspectStatement>(proc->statements[1])
                       : nullptr;
-  check(
-      call && call->using_.size() == 5 &&
-          call->using_[0]->mode == ast::CallMode::value &&
-          call->using_[1]->mode == ast::CallMode::value &&
-          call->using_[2]->mode == ast::CallMode::value &&
-          call->using_[2]->omitted &&
-          call->using_[3]->mode == ast::CallMode::content &&
-          call->using_[3]->modifier.find("LENGTH") != std::string_view::npos &&
-          call->using_[4]->mode == ast::CallMode::reference,
-      "CALL modes and modifier retained");
-  check(inspect && inspect->replacements.size() == 1 &&
-            inspect->replacements[0]->patterns.size() == 1 &&
-            inspect->replacements[0]->patterns[0]->from &&
-            inspect->replacements[0]->patterns[0]->to &&
-            inspect->replacements[0]->patterns[0]->boundaries.size() == 1,
-        "INSPECT operands and boundary retained");
-  check(p && p->hasEndProgram && p->name == "A" && p->endName == "B",
-        "mismatching names remain available for runtime validation");
+  CHECK(call && call->using_.size() == 5 &&
+        call->using_[0]->mode == ast::CallMode::value &&
+        call->using_[1]->mode == ast::CallMode::value &&
+        call->using_[2]->mode == ast::CallMode::value &&
+        call->using_[2]->omitted &&
+        call->using_[3]->mode == ast::CallMode::content &&
+        call->using_[3]->modifier.find("LENGTH") != std::string_view::npos &&
+        call->using_[4]->mode == ast::CallMode::reference);
+  CHECK(inspect && inspect->replacements.size() == 1 &&
+        inspect->replacements[0]->patterns.size() == 1 &&
+        inspect->replacements[0]->patterns[0]->from &&
+        inspect->replacements[0]->patterns[0]->to &&
+        inspect->replacements[0]->patterns[0]->boundaries.size() == 1);
+  CHECK(p && p->hasEndProgram && p->name == "A" && p->endName == "B");
   {
     const std::string source =
         "       IDENTIFICATION DIVISION.\n       PROGRAM-ID. A.\n       "
         "PROCEDURE DIVISION.\n           INSPECT X CONVERTING \"ab\" TO "
         "\"AB\" AFTER INITIAL \"c\"\n           STOP RUN.\n";
-    auto converted = parser->parse(source, cursiv::kNoCancel);
-    check(converted.accepted && !converted.cst().recovered(),
-          "INSPECT CONVERTING parses");
+    auto converted = cursiv::test::expectCleanParse(*parser, source);
+
     auto* unit = as<ast::CompilationUnit>(converted.value);
     auto* program =
         unit && !unit->programs.empty() ? unit->programs[0] : nullptr;
@@ -74,15 +65,13 @@ inline bool run() {
     auto* statement = body && !body->statements.empty()
                           ? as<ast::InspectStatement>(body->statements[0])
                           : nullptr;
-    check(statement && statement->converting && !statement->tallying &&
-              !statement->replacing && statement->conversion &&
-              statement->conversion->from && statement->conversion->to &&
-              statement->conversion->boundaries.size() == 1,
-          "INSPECT CONVERTING keeps its operands and boundary");
-    check(statement && statement->conversion &&
-              converted.cst().text(statement->conversion->cstNodeId) ==
-                  "CONVERTING \"ab\" TO \"AB\" AFTER INITIAL \"c\"",
-          "the conversion starts at CONVERTING");
+    CHECK(statement && statement->converting && !statement->tallying &&
+          !statement->replacing && statement->conversion &&
+          statement->conversion->from && statement->conversion->to &&
+          statement->conversion->boundaries.size() == 1);
+    CHECK(statement && statement->conversion &&
+          converted.cst().text(statement->conversion->cstNodeId) ==
+              "CONVERTING \"ab\" TO \"AB\" AFTER INITIAL \"c\"");
   }
   {
     auto language = cursiv::createLanguage<cobol85::Cobol85CoreServices,
@@ -93,9 +82,7 @@ inline bool run() {
         "PROCEDURE DIVISION.\n           STOP RUN.\n       END PROGRAM B.\n";
     cursiv::Document doc(
         cursiv::TextDocument::create("memory:test", "cobol85", 0, input));
-    doc.parseResult = parser->parse(input, cursiv::kNoCancel);
-    check(doc.parseResult.accepted && !doc.parseResult.cst().recovered(),
-          "semantic error remains syntactically parseable");
+    doc.parseResult = cursiv::test::expectCleanParse(*parser, input);
     int errors = 0;
     auto sink = [&](cursiv::Diagnostic&&) { ++errors; };
     cursiv::ValidationAcceptor accept(sink, doc, input);
@@ -103,8 +90,8 @@ inline bool run() {
     if (unit && !unit->programs.empty())
       language.language.validator->checkEndName(*unit->programs[0], accept);
     else
-      check(false, "runtime validation receives a compilation unit");
-    check(errors == 1, "runtime validator reports semantic constraints");
+      CHECK(!"runtime validation receives a compilation unit");
+    CHECK(errors == 1);
   }
 
   {
@@ -123,10 +110,8 @@ inline bool run() {
         " WHEN OTHER CONTINUE\nEND-EVALUATE\n"
         "EVALUATE WS-A > WS-B WHEN FALSE CONTINUE END-EVALUATE\n"
         "IF WS-TEXT = ALL \"A\" CONTINUE END-IF\nSTOP RUN.\n";
-    const auto native = parser->parse(source, cursiv::kNoCancel);
-    check(native.accepted && !native.cst().recovered() &&
-              native.diagnostics.empty(),
-          "conditional EVALUATE subjects and selectors parse");
+    const auto native = cursiv::test::expectCleanParse(*parser, source);
+
     const auto* unit = native.valueAs<ast::CompilationUnit>();
     const auto* program =
         unit && unit->programs.size() == 1 ? unit->programs[0] : nullptr;
@@ -139,21 +124,17 @@ inline bool run() {
         proc && proc->statements.size() == 4
             ? cursiv::ast_cast<ast::EvaluateStatement>(proc->statements[1])
             : nullptr;
-    check(first && first->whenPhrases.size() == 1 &&
-              first->whenPhrases[0]->whens.size() == 1 &&
-              first->whenPhrases[0]->whens[0]->values.size() == 1 &&
-              first->whenPhrases[0]->whens[0]->values[0]->cond &&
-              first->hasWhenOther && first->whenOther.size() == 1,
-          "conditional selector and WHEN OTHER retain their trees");
-    check(
-        second && second->subjects.size() == 1 && second->subjects[0]->cond &&
-            second->whenPhrases.size() == 1 &&
-            second->whenPhrases[0]->whens[0]->values[0]->boolLiteral == "FALSE",
-        "conditional subject and boolean selector retain their trees");
-    check(program && program->environment &&
-              program->environment->files.size() == 1 &&
-              program->environment->files[0]->optional_,
-          "SELECT OPTIONAL flag is retained");
+    CHECK(first && first->whenPhrases.size() == 1 &&
+          first->whenPhrases[0]->whens.size() == 1 &&
+          first->whenPhrases[0]->whens[0]->values.size() == 1 &&
+          first->whenPhrases[0]->whens[0]->values[0]->cond &&
+          first->hasWhenOther && first->whenOther.size() == 1);
+    CHECK(second && second->subjects.size() == 1 && second->subjects[0]->cond &&
+          second->whenPhrases.size() == 1 &&
+          second->whenPhrases[0]->whens[0]->values[0]->boolLiteral == "FALSE");
+    CHECK(program && program->environment &&
+          program->environment->files.size() == 1 &&
+          program->environment->files[0]->optional_);
     bool range = false, all = false, quotedRange = false, repeatedValue = false;
     for (const auto* node : native.nodes()) {
       if (const auto* item = cursiv::ast_cast<ast::DataItem>(node)) {
@@ -168,11 +149,58 @@ inline bool run() {
       if (const auto* literal = cursiv::ast_cast<ast::Literal>(node))
         all |= literal->all && literal->text == "A";
     }
-    check(range, "VALUE range retains both endpoints with canonical spacing");
-    check(quotedRange && repeatedValue,
-          "VALUE quotes/ranges and ALL data value are retained");
-    check(all, "ALL expression literal marker is retained");
+    CHECK(range);
+    CHECK(quotedRange && repeatedValue);
+    CHECK(all);
   }
-  return ok;
+  {
+    // Separator commas and semicolons, and an abbreviated relation with IS.
+    const std::string source =
+        "       IDENTIFICATION DIVISION.\n       PROGRAM-ID. A.\n"
+        "       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n"
+        "       77 F, PICTURE 9,999, VALUE 0, COMPUTATIONAL.\n"
+        "          88 F1 VALUES 1, 2 3; 4 THRU 5, .\n"
+        "       PROCEDURE DIVISION.\n           CALL \"B\" USING X, Y; Z\n"
+        "           IF A IS EQUAL TO B AND IS NOT GREATER THAN 1\n"
+        "              MOVE T(1, 2) TO X, Y\n           END-IF\n"
+        "           IF A = 1 OR IS = 3 AND IS ZERO STOP RUN.\n";
+    const auto parsed = cursiv::test::expectCleanParse(*parser, source, source);
+    auto* unit = as<ast::CompilationUnit>(parsed.value);
+    auto* body = unit && !unit->programs.empty() ? unit->programs[0]->procedure
+                                                 : nullptr;
+    REQUIRE(body && body->statements.size() == 3);
+    auto* call = as<ast::CallStatement>(body->statements[0]);
+    CHECK(call && call->using_.size() == 3);
+    auto* branch = as<ast::IfStatement>(body->statements[1]);
+    auto* both = branch ? as<ast::CondBinary>(branch->cond) : nullptr;
+    auto* abbreviated = both ? as<ast::AbbrevCond>(both->right) : nullptr;
+    CHECK(abbreviated && abbreviated->negated &&
+          abbreviated->op.starts_with("GREATER"));
+    branch = as<ast::IfStatement>(body->statements[2]);
+    both = branch ? as<ast::CondBinary>(branch->cond) : nullptr;
+    both = both ? as<ast::CondBinary>(both->right) : nullptr;
+    abbreviated = both ? as<ast::AbbrevCond>(both->right) : nullptr;
+    CHECK(both && both->op == "AND" && abbreviated && abbreviated->value &&
+          abbreviated->op.empty());
+    std::vector<const ast::DataItem*> items;
+    for (const auto* node : parsed.nodes())
+      if (const auto* item = cursiv::ast_cast<ast::DataItem>(node))
+        items.push_back(item);
+    REQUIRE(items.size() == 2);
+    CHECK(items[0]->pictures[0] == "9,999" && items[0]->values.size() == 1 &&
+          items[0]->usages.size() == 1);
+    CHECK(items[1]->values.size() == 4);
+  }
+  for (const char* statement :
+       {"COMPUTE X = FUNCTION MAX(1, , 2)", "MOVE U(1, , 2) TO X",
+        "MOVE U(, 1) TO X", "IF X = Y AND ARE EQUAL TO 2 STOP RUN",
+        "IF X = Y AND IS 2 STOP RUN"}) {
+    const std::string source =
+        std::string(
+            "       IDENTIFICATION DIVISION.\n       PROGRAM-ID. A.\n"
+            "       PROCEDURE DIVISION.\n           ") +
+        statement + ".\n";
+    CHECK(!parser->parse(source, cursiv::kNoCancel).diagnostics.empty());
+  }
 }
 }  // namespace audit_regressions

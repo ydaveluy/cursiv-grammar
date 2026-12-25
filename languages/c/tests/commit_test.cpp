@@ -3,8 +3,11 @@
 #include "c/ast.hpp"
 #include "c/generated/C/Module.hpp"
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 
-int main() {
+namespace {
+
+void the_examples_parse() {
   const auto parser = c::generated::C::createParser();
   for (const unsigned depth : {2u, 64u, 256u, 1024u}) {
     std::string source = "int f(int x) { ";
@@ -13,8 +16,8 @@ int main() {
     for (unsigned i = 1; i < depth; ++i) source += " else x = 2;";
     source += " }";
 
-    const auto result = parser->parse(source, cursiv::kNoCancel);
-    CHECK(result.accepted && result.diagnostics.empty());
+    const auto result = cursiv::test::expectCleanParse(*parser, source);
+
     const auto* unit = result.valueAs<c::ast::TranslationUnit>();
     const auto* fn = unit && unit->items.size() == 1
                          ? cursiv::ast_cast<c::ast::FunctionDef>(unit->items[0])
@@ -34,5 +37,12 @@ int main() {
       stmt = cursiv::ast_cast<c::ast::IfStmt>(stmt->thenBranch);
     }
   }
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
   return cursiv::test::report("c_commit_test");
 }

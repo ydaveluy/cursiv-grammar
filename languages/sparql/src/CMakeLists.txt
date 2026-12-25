@@ -4,8 +4,7 @@
 cursiv_generate_language(ID sparql
     GRAMMAR    sparql/SparqlGrammar.hpp
     NAMESPACE  sparql::Sparql
-    EXTENSIONS .rq
-    OUT        sparql/generated)
+    EXTENSIONS .rq)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

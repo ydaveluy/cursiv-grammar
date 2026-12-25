@@ -54,11 +54,10 @@ struct Aql : cursiv::GrammarSpec {
   struct TernaryOrBelow;
   struct Expr;
   struct ExprList;
+  struct ArgList;
   struct Binding;
   struct BindingList;
-  struct DataAccessQuery;
   struct SimpleQuery;
-  struct TraversalQuery;
   struct DataModificationQuery;
   struct ArangodbQuery;
 
@@ -76,6 +75,8 @@ struct Aql : cursiv::GrammarSpec {
   struct IdRef : rule<assign<&ast::IdRef::name>(ref<ID>)> {};
   struct BindParamRef
       : rule<assign<&ast::BindParamRef::name>(ref<BIND_PARAMETER>)> {};
+  struct CollectionRef
+      : rule<assign<&ast::CollectionRef::name>(ref<BIND_PARAMETER_COLL>)> {};
   struct NewOldRef
       : rule<create<ast::NewOldRef> +
              (flag<&ast::NewOldRef::isNew>(kw<"NEW">) | kw<"OLD">)> {};
@@ -103,25 +104,28 @@ struct Aql : cursiv::GrammarSpec {
   struct FuncCall
       : rule<create<ast::FuncCall>(
             assign<&ast::FuncCall::name>(ref<FunctionName> | ikw<"LIKE">) +
-            lit<"("> + option(assign<&ast::FuncCall::args>(ref<ExprList>)) +
+            lit<"("> + option(assign<&ast::FuncCall::args>(ref<ArgList>)) +
             lit<")">)> {};
 
-  struct Atom
-      : rule<ref<NumberLit>       //
-             | ref<BoolLit>       //
-             | ref<StringLit>     //
-             | ref<ArrayLit>      //
-             | ref<ObjectLit>     //
-             | ref<NullLit>       //
-             | ref<FuncCall>      //
-             | ref<IdRef>         //
-             | ref<BindParamRef>  //
-             | ref<NewOldRef>     //
-             | (lit<"("> +
-                (ref<Expr> |
-                 create<ast::SubqueryExpr>(
-                     assign<&ast::SubqueryExpr::query>(ref<ArangodbQuery>))) +
-                lit<")">)> {};
+  struct Subquery
+      : rule<create<ast::SubqueryExpr>(
+            assign<&ast::SubqueryExpr::query>(ref<ArangodbQuery>))> {};
+  // Between parentheses or as an argument. Only the whole query may start
+  // with `WITH`.
+  struct ExprOrQuery : rule<!ikw<"WITH"> + (ref<Expr> | ref<Subquery>)> {};
+
+  struct Atom : rule<ref<NumberLit>        //
+                     | ref<BoolLit>        //
+                     | ref<StringLit>      //
+                     | ref<ArrayLit>       //
+                     | ref<ObjectLit>      //
+                     | ref<NullLit>        //
+                     | ref<FuncCall>       //
+                     | ref<IdRef>          //
+                     | ref<BindParamRef>   //
+                     | ref<CollectionRef>  //
+                     | ref<NewOldRef>      //
+                     | (lit<"("> + ref<ExprOrQuery> + lit<")">)> {};
 
   struct Postfix
       : rule<ref<Atom> +
@@ -222,6 +226,8 @@ struct Aql : cursiv::GrammarSpec {
   // Commas separate list items; they never belong to a scalar expression.
   struct ExprList
       : infix<Expr, ast::BinaryExpr, left(as<ast::BinOp::comma>(lit<",">))> {};
+  struct ArgList : infix<ExprOrQuery, ast::BinaryExpr,
+                         left(as<ast::BinOp::comma>(lit<",">))> {};
   struct Binding
       : rule<create<ast::BinaryExpr>(
             assign<&ast::BinaryExpr::left>(ref<IdRef>) +
@@ -231,13 +237,23 @@ struct Aql : cursiv::GrammarSpec {
       : infix<Binding, ast::BinaryExpr, left(as<ast::BinOp::comma>(lit<",">))> {
   };
 
+  static constexpr auto Direction =
+      ikw<"OUTBOUND"> | ikw<"INBOUND"> | ikw<"ANY">;
   struct Collection
       : rule<assign<&ast::Collection::name>(ref<ID> | StringText)  //
              | assign<&ast::Collection::bindParam>(ref<BIND_PARAMETER_COLL>)> {
   };
+  // A collection of a traversal may set its own direction. Its name is not
+  // quoted.
+  struct EdgeCollection
+      : rule<option(assign<&ast::Collection::direction>(Direction)) +
+             (assign<&ast::Collection::name>(ref<ID>) |
+              assign<&ast::Collection::bindParam>(ref<BIND_PARAMETER_COLL> |
+                                                  ref<BIND_PARAMETER>))> {};
 
   struct LetList : rule<some(ikw<"LET"> + append<&ast::LetList::bindings>(
-                                              ref<BindingList>))> {};
+                                              ref<BindingList>)) +
+                        !ikw<"LET">> {};
 
   struct AggregateBinding
       : rule<assign<&ast::AggregateAssign::name>(ref<ID>) + lit<"="> +
@@ -251,21 +267,38 @@ struct Aql : cursiv::GrammarSpec {
       : rule<ikw<"SEARCH"> + assign<&ast::Search::condition>(ref<Expr>) +
              option(assign<&ast::Search::options>(ref<Options>))> {};
 
+  // What follows `IN` in a graph traversal: `depth? direction start`, then a
+  // graph or edge collections.
+  struct Traversal
+      : rule<create<ast::Traversal>(
+            option(assign<&ast::Traversal::depth>(ref<Expr>)) +
+            assign<&ast::Traversal::direction>(Direction) +
+            assign<&ast::Traversal::target>(ref<Expr>) +
+            ((ikw<"GRAPH"> + assign<&ast::Traversal::graph>(ref<Expr>))  //
+             | some(append<&ast::Traversal::collections>(ref<EdgeCollection>),
+                    lit<",">)) +
+            option(
+                ikw<"PRUNE"> +
+                option(assign<&ast::Traversal::pruneVar>(ref<ID>) + lit<"=">) +
+                assign<&ast::Traversal::prune>(ref<Expr>)) +
+            option(assign<&ast::Traversal::options>(ref<Options>)))> {};
+
+  // `FOR v IN source`, or `FOR v[, e[, p]] IN` a traversal.
   struct ForIn
       : rule<option(assign<&ast::ForIn::letBefore>(ref<LetList>)) + ikw<"FOR"> +
-             assign<&ast::ForIn::var>(ref<ID>) + ikw<"IN"> +
-             assign<&ast::ForIn::source>(
-                 ref<Expr> |
-                 create<ast::CollectionRef>(assign<&ast::CollectionRef::name>(
-                     ref<BIND_PARAMETER_COLL>))) +
-             option(assign<&ast::ForIn::search>(ref<Search>) |
-                    assign<&ast::ForIn::options>(ref<Options>)) +
-             option(assign<&ast::ForIn::letAfter>(ref<LetList>))> {};
+             assign<&ast::ForIn::var>(ref<ID>) +
+             ((option(lit<","> + assign<&ast::ForIn::e>(ref<ID>) +
+                      option(lit<","> + assign<&ast::ForIn::p>(ref<ID>))) +
+               ikw<"IN"> + assign<&ast::ForIn::traversal>(ref<Traversal>)) |
+              (ikw<"IN"> + assign<&ast::ForIn::source>(ref<Expr>) +
+               option(assign<&ast::ForIn::search>(ref<Search>) |
+                      assign<&ast::ForIn::options>(ref<Options>)))) +
+             (assign<&ast::ForIn::letAfter>(ref<LetList>) | !ikw<"LET">)> {};
 
   struct Filter
       : rule<option(assign<&ast::Filter::letBefore>(ref<LetList>)) +
              ikw<"FILTER"> + assign<&ast::Filter::condition>(ref<Expr>) +
-             option(assign<&ast::Filter::letAfter>(ref<LetList>))> {};
+             (assign<&ast::Filter::letAfter>(ref<LetList>) | !ikw<"LET">)> {};
 
   struct SortTerm : rule<assign<&ast::SortTerm::key>(ref<Expr>) +
                          option(flag<&ast::SortTerm::descending>(ikw<"DESC">) |
@@ -274,13 +307,13 @@ struct Aql : cursiv::GrammarSpec {
   struct Sort
       : rule<option(assign<&ast::Sort::letBefore>(ref<LetList>)) + ikw<"SORT"> +
              some(append<&ast::Sort::terms>(ref<SortTerm>), lit<",">) +
-             option(assign<&ast::Sort::letAfter>(ref<LetList>))> {};
+             (assign<&ast::Sort::letAfter>(ref<LetList>) | !ikw<"LET">)> {};
 
   struct Limit
       : rule<option(assign<&ast::Limit::letBefore>(ref<LetList>)) +
              ikw<"LIMIT"> + assign<&ast::Limit::count>(ref<Expr>) +
              option(lit<","> + assign<&ast::Limit::second>(ref<Expr>)) +
-             option(assign<&ast::Limit::letAfter>(ref<LetList>))> {};
+             (assign<&ast::Limit::letAfter>(ref<LetList>) | !ikw<"LET">)> {};
 
   static constexpr auto CountInto =
       ikw<"WITH"> + flag<&ast::Collect::withCount>(ikw<"COUNT">) + ikw<"INTO"> +
@@ -314,9 +347,11 @@ struct Aql : cursiv::GrammarSpec {
   static constexpr auto PipelineOperation =
       ref<Collect> | ref<Filter> | ref<Sort> | ref<Limit> | ref<Window>;
   struct ForOp
-      : rule<(assign<&ast::ForOp::forIn>(ref<ForIn>) +
-              many(append<&ast::ForOp::operations>(PipelineOperation))) |
-             some(append<&ast::ForOp::operations>(PipelineOperation))> {};
+      : rule<assign<&ast::ForOp::forIn>(ref<ForIn>) +
+             many(append<&ast::ForOp::operations>(PipelineOperation))> {};
+  // The operations before the first `FOR`, on the implicit initial row.
+  struct FirstOps
+      : rule<some(append<&ast::ForOp::operations>(PipelineOperation))> {};
 
   struct ReturnExpr
       : rule<option(assign<&ast::ReturnExpr::letBefore>(ref<LetList>)) +
@@ -329,35 +364,9 @@ struct Aql : cursiv::GrammarSpec {
             option(ikw<"WITH"> +
                    some(append<&ast::SimpleQuery::with_>(ref<Collection>),
                         option(lit<",">))) +
+            option(append<&ast::SimpleQuery::forOps>(ref<FirstOps>)) +
             many(append<&ast::SimpleQuery::forOps>(ref<ForOp>)) +
             assign<&ast::SimpleQuery::return_>(ref<ReturnExpr>))> {};
-
-  struct TraversalQuery
-      : rule<create<ast::TraversalQuery>(
-            option(ikw<"WITH"> +
-                   some(append<&ast::TraversalQuery::with_>(ref<Collection>),
-                        option(lit<",">))) +
-            ikw<"FOR"> + assign<&ast::TraversalQuery::v>(ref<ID>) +
-            option(
-                lit<","> + assign<&ast::TraversalQuery::e>(ref<ID>) +
-                option(lit<","> + assign<&ast::TraversalQuery::p>(ref<ID>))) +
-            ikw<"IN"> +
-            option(assign<&ast::TraversalQuery::rangeFrom>(ref<NUMBER>) +
-                   option(lit<".."> +
-                          assign<&ast::TraversalQuery::rangeTo>(ref<NUMBER>))) +
-            assign<&ast::TraversalQuery::direction>(
-                ikw<"OUTBOUND"> | ikw<"INBOUND"> | ikw<"ANY">) +
-            assign<&ast::TraversalQuery::target>(ref<Expr>) +
-            ((ikw<"GRAPH"> + assign<&ast::TraversalQuery::graph>(ref<Expr>))  //
-             | some(append<&ast::TraversalQuery::collections>(ref<Collection>),
-                    lit<",">)) +
-            option(ikw<"PRUNE"> +
-                   option(assign<&ast::TraversalQuery::pruneVar>(ref<ID>) +
-                          lit<"=">) +
-                   assign<&ast::TraversalQuery::prune>(ref<Expr>)) +
-            option(assign<&ast::TraversalQuery::options>(ref<Options>)) +
-            many(append<&ast::TraversalQuery::filters>(ref<Filter>)) +
-            assign<&ast::TraversalQuery::return_>(ref<ReturnExpr>))> {};
 
   struct InsertOp
       : rule<ikw<"INSERT"> + assign<&ast::InsertOp::doc>(ref<Expr>) +
@@ -392,9 +401,7 @@ struct Aql : cursiv::GrammarSpec {
              ((flag<&ast::UpsertOp::isFilter>(ikw<"FILTER">) +
                assign<&ast::UpsertOp::search>(ref<Expr>)) |
               assign<&ast::UpsertOp::search>(
-                  ref<ObjectLit> | ref<BindParamRef> |
-                  create<ast::CollectionRef>(assign<&ast::CollectionRef::name>(
-                      ref<BIND_PARAMETER_COLL>)))) +
+                  ref<ObjectLit> | ref<BindParamRef> | ref<CollectionRef>)) +
              ikw<"INSERT"> + assign<&ast::UpsertOp::insert_>(ref<Expr>) +
              (flag<&ast::UpsertOp::isUpdate>(ikw<"UPDATE">) |
               ikw<"REPLACE">)+assign<&ast::UpsertOp::modify>(ref<Expr>) +
@@ -408,6 +415,7 @@ struct Aql : cursiv::GrammarSpec {
                    some(append<&ast::DataModificationQuery::with_>(
                             ref<Collection>),
                         option(lit<",">))) +
+            option(append<&ast::DataModificationQuery::forOps>(ref<FirstOps>)) +
             many(append<&ast::DataModificationQuery::forOps>(ref<ForOp>)) +
             option(
                 assign<&ast::DataModificationQuery::letBefore>(ref<LetList>)) +
@@ -420,9 +428,7 @@ struct Aql : cursiv::GrammarSpec {
             option(assign<&ast::DataModificationQuery::return_>(
                 ref<ReturnExpr>)))> {};
 
-  struct DataAccessQuery : rule<ref<SimpleQuery> | ref<TraversalQuery>> {};
-  struct ArangodbQuery
-      : rule<ref<DataAccessQuery> | ref<DataModificationQuery>> {};
+  struct ArangodbQuery : rule<ref<SimpleQuery> | ref<DataModificationQuery>> {};
 
   using entry = ArangodbQuery;
   using ignored = WS;

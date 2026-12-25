@@ -4,8 +4,7 @@
 cursiv_generate_language(ID graphql
     GRAMMAR    graphql/GraphqlGrammar.hpp
     NAMESPACE  graphql::Graphql
-    EXTENSIONS .graphql
-    OUT        graphql/generated)
+    EXTENSIONS .graphql)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

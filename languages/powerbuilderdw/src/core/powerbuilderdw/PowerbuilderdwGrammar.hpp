@@ -235,14 +235,15 @@ struct Powerbuilderdw : cursiv::GrammarSpec {
       : rule<(create<ast::LiteralAttr>(assign<&ast::LiteralAttr::value>(
                   ikw<"NULL"> | ref<SignedNumber> | ref<DQUOTED_STRING> |
                   ref<DATE> | ref<TIME>)) |
-              create<ast::NestedAttr>(
-                  assign<&ast::NestedAttr::key>(ref<AttrName>) + lit<"="> +
-                  lit<"("> + some(append<&ast::NestedAttr::items>(ref<Attr>)) +
-                  lit<")">) |
-              create<ast::SimpleAttr>(
-                  assign<&ast::SimpleAttr::key>(ref<AttrName>) + lit<"="> +
-                  assign<&ast::SimpleAttr::value>(AttrValueExpr) +
-                  option(assign<&ast::SimpleAttr::array>(ref<ArrayDecl>)))) +
+              (assign<&ast::KeyedAttr::key>(ref<AttrName>) + lit<"="> +
+               (create<ast::NestedAttr>(
+                    lit<"("> +
+                    some(append<&ast::NestedAttr::items>(ref<Attr>)) +
+                    lit<")">) |
+                create<ast::SimpleAttr>(
+                    assign<&ast::SimpleAttr::value>(AttrValueExpr) +
+                    option(assign<&ast::SimpleAttr::array>(
+                        ref<ArrayDecl>)))))) +
              option(lit<",">)> {};
 
   struct ColumnTypeAttr

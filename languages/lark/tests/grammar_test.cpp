@@ -1,13 +1,12 @@
 // The smoke test of the language: build the container the way a workspace
 // does, parse every document under `example/`, and check each tree.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -17,33 +16,16 @@
 
 namespace {
 
-int fail(const std::string& what) {
-  std::fprintf(stderr, "lark: %s\n", what.c_str());
-  return 1;
-}
-
-std::string read(const std::filesystem::path& path) {
-  std::ifstream file(path);
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
-}
-
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   {
     const auto audit_language =
         cursiv::createLanguage<lark::LarkCoreServices,
                                lark::LarkSharedCoreServices,
                                lark::install_core_module>();
-    const auto audit_result = audit_language.language.parser->parse(
-        "%extend NUMBER: /0x[0-9a-f]+/\n%override name: \"x\"\n",
-        cursiv::kNoCancel);
-    if (!audit_result.accepted || audit_result.cst().recovered() ||
-        !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
-      std::fprintf(stderr, "audit regression: clean parse expected\n");
-      return 1;
-    }
+    const auto audit_result = cursiv::test::expectCleanParse(
+        *audit_language.language.parser,
+        "%extend NUMBER: /0x[0-9a-f]+/\n%override name: \"x\"\n");
+
     bool token = false, rule = false;
     for (const auto* node : audit_result.nodes())
       if (const auto* d = cursiv::ast_cast<lark::ast::OverrideStmt>(node)) {
@@ -52,33 +34,36 @@ int main() {
         rule =
             rule || (!d->extend && d->declaration && !d->declaration->terminal);
       }
-    if (!token || !rule) return 1;
+    REQUIRE(token);
+    CHECK(rule);
   }
 
   const auto language = cursiv::createLanguage<lark::LarkCoreServices,
                                                lark::LarkSharedCoreServices,
                                                lark::install_core_module>();
 
-  if (!native_regressions(language.language)) return 1;
+  native_regressions(language.language);
 
   const std::filesystem::path dir = CURSIV_EXAMPLE_DIR;
   std::vector<std::filesystem::path> files;
   for (const auto& entry : std::filesystem::directory_iterator(dir))
     if (entry.is_regular_file()) files.push_back(entry.path());
-  if (files.empty()) return fail("no example documents found");
+  REQUIRE(!files.empty());
 
   for (const std::filesystem::path& path : files) {
-    const std::string text = read(path);
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail(path.filename().string() + ": did not parse clean");
+    const std::string text = cursiv::test::readFile(path.string());
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, path.filename().string());
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr || root->type != &cursiv::kAstTypeTag<lark::ast::Start>)
-      return fail(path.filename().string() + ": built no Start node");
+    const auto* const root = result.valueAs<lark::ast::Start>();
+    CHECK(root != nullptr);
   }
+}
 
-  std::printf("lark: %zu example documents parse\n", files.size());
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("lark_grammar_test");
 }

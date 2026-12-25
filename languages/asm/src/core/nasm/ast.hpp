@@ -116,7 +116,8 @@ struct Instruction : cursiv::Extends<Repeatable> {
   vector<Operand*> operands;
 };
 
-// `name (arg, arg...)` or `name arg, arg...` invoking a preprocessor macro.
+// `name (arg, arg...)` or `name arg, byte` invoking a preprocessor macro. What
+// may also be an instruction, `name arg, arg...`, is read as an Instruction.
 struct MacroCall : cursiv::Extends<Repeatable> {
   string_view name;
   vector<Expr*> args;

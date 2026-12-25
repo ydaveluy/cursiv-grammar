@@ -1,31 +1,22 @@
 // The smoke test of the language: build the container the way a workspace
 // does, parse every file under example/, and check the tree.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/workspace/Document.hpp"
 #include "istc/CoreServices.hpp"
 #include "istc/ast.hpp"
 
 namespace {
 
-int fail(const std::string& file, const char* what) {
-  std::fprintf(stderr, "istc: %s: %s\n", file.c_str(), what);
-  return 1;
-}
-
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language = cursiv::createLanguage<istc::IstcCoreServices,
                                                istc::IstcSharedCoreServices,
                                                istc::install_core_module>();
@@ -36,27 +27,27 @@ int main() {
         "ISTC 0A920021223F3320", "ISTC  0A9  2002  1223F332  0",
         "ISTC A02-2009-000004BE-A"}) {
     auto result = cursiv::test::validationHelper(language.language, source);
-    if (!result.document->parseResult.accepted ||
-        result.document->parseResult.cst().recovered() ||
-        !result.diagnostics.empty())
-      return fail(source, "valid ISTC rejected");
+    REQUIRE(result.document->parseResult.accepted);
+    REQUIRE(!result.document->parseResult.cst().recovered());
+    CHECK(result.diagnostics.empty());
     result.dispose();
   }
   {
     const auto result = language.language.parser->parse("ISTC 0A920021223F3320",
                                                         cursiv::kNoCancel);
     const auto* code = result.valueAs<istc::ast::Istc>();
-    if (!code || code->registration != "0A9" || code->year != "2002" ||
-        code->work != "1223F332" || code->check != "0")
-      return fail("compact ISTC", "adjacent component captures lost");
+    REQUIRE(code);
+    CHECK(code->registration == "0A9");
+    CHECK(code->year == "2002");
+    CHECK(code->work == "1223F332");
+    CHECK(code->check == "0");
   }
   for (const auto source :
        {"ISTC 0A9-2002-12B4A105-8", "ISTC 0A9-20A2-12B4A105-7"}) {
     auto result = cursiv::test::validationHelper(language.language, source);
-    if (!result.document->parseResult.accepted ||
-        result.document->parseResult.cst().recovered() ||
-        result.diagnostics.empty())
-      return fail(source, "invalid year or check digit was not diagnosed");
+    REQUIRE(result.document->parseResult.accepted);
+    REQUIRE(!result.document->parseResult.cst().recovered());
+    REQUIRE(!result.diagnostics.empty());
     result.dispose();
   }
   for (const auto source :
@@ -64,42 +55,43 @@ int main() {
         "ISTC A02-2009-0000\t04BE-A"}) {
     const auto result =
         language.language.parser->parse(source, cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty())
-      return fail(source, "a component must contain adjacent digits");
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
 
   int count = 0;
-  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
+  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR}) {
     for (const auto& entry : std::filesystem::directory_iterator(dir)) {
       if (!entry.is_regular_file() || entry.path().extension() != ".istc")
         continue;
       const std::string path = entry.path().string();
 
-      std::ifstream file(entry.path());
-      if (!file) return fail(path, "the file is not readable");
-      const std::string text((std::istreambuf_iterator<char>(file)),
-                             std::istreambuf_iterator<char>());
+      const std::string text = cursiv::test::readFile(entry.path().string());
+      CHECK(!text.empty());
 
-      const cursiv::ParseResult result =
-          language.language.parser->parse(text, cursiv::kNoCancel);
-      if (result.cst().recovered()) return fail(path, "does not parse clean");
+      const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+          *language.language.parser, text, entry.path().filename().string());
 
-      const cursiv::AstNode* const root = result.value;
-      if (root == nullptr ||
-          root->type != &cursiv::kAstTypeTag<istc::ast::Istc>)
-        return fail(path, "the parse built no Istc");
+      const auto* const root = result.valueAs<istc::ast::Istc>();
+      REQUIRE(root != nullptr);
 
-      const auto& node = *static_cast<const istc::ast::Istc*>(root);
-      if (node.registration.size() != 3 || node.year.size() != 4 ||
-          node.work.size() != 8 || node.check.size() != 1)
-        return fail(path, "a field does not hold its expected width");
+      const auto& node = *root;
+      REQUIRE(node.registration.size() == 3);
+      REQUIRE(node.year.size() == 4);
+      REQUIRE(node.work.size() == 8);
+      REQUIRE(node.check.size() == 1);
 
       ++count;
     }
+  }
 
-  if (count == 0) return fail(CURSIV_EXAMPLE_DIR, "no example found");
+  CHECK(count != 0);
+}
 
-  std::printf("istc: %d example(s) parse\n", count);
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("istc_grammar_test");
 }

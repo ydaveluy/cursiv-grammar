@@ -4,7 +4,9 @@
 #include "json/ast.hpp"
 #include "json/generated/Json/Module.hpp"
 
-int main() {
+namespace {
+
+void the_examples_parse() {
   const auto parser = json::generated::Json::createParser();
   const auto check = [&](const std::string& text, cursiv::DiagnosticKind kind,
                          unsigned begin, unsigned end, unsigned items) {
@@ -25,5 +27,12 @@ int main() {
   for (unsigned i = 0; i < 60; ++i) records += R"(, {"a": 1})";
   records += "]";
   check(records, cursiv::DiagnosticKind::Inserted, 12, 12, 61);
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
   return cursiv::test::report("json_repair_search_test");
 }

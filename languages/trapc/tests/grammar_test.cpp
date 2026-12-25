@@ -4,35 +4,24 @@
 // upstream corpus) and tests/ (constructs the corpus does not reach), the
 // way a workspace would, and check the tree.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include "trapc/CoreServices.hpp"
 #include "trapc/ast.hpp"
 
 namespace {
 
-std::string read_file(const std::filesystem::path& path) {
-  std::ifstream file(path);
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
-}
-
-}  // namespace
-
-int main() {
-  if (!audit_regressions::run()) return 1;
+void the_examples_parse() {
   const auto language = cursiv::createLanguage<trapc::TrapcCoreServices,
                                                trapc::TrapcSharedCoreServices,
                                                trapc::install_core_module>();
-  if (!trapc_followup::run(language)) return 1;
+  trapc_followup::run(language);
 
   std::vector<std::filesystem::path> examples;
   for (const auto& entry :
@@ -42,42 +31,23 @@ int main() {
     if (entry.is_regular_file() && entry.path().extension() == ".tc")
       examples.push_back(entry.path());
 
-  if (examples.empty()) {
-    std::fprintf(stderr, "trapc: no example files found\n");
-    return 1;
-  }
+  REQUIRE(!examples.empty());
 
-  int failures = 0;
   for (const std::filesystem::path& path : examples) {
-    const std::string text = read_file(path);
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
+    const std::string text = cursiv::test::readFile(path.string());
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, path.filename().string());
 
-    if (result.cst().recovered()) {
-      std::fprintf(stderr, "trapc: %s does not parse clean\n",
-                   path.filename().c_str());
-      ++failures;
-      continue;
-    }
-
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<trapc::ast::TranslationUnit>) {
-      std::fprintf(stderr, "trapc: %s built no translation unit\n",
-                   path.filename().c_str());
-      ++failures;
-      continue;
-    }
-
-    std::printf(
-        "trapc: %s parses (%zu items)\n", path.filename().c_str(),
-        static_cast<const trapc::ast::TranslationUnit*>(root)->items.size());
+    const auto* const root = result.valueAs<trapc::ast::TranslationUnit>();
+    CHECK(root != nullptr);
   }
+}
 
-  if (failures != 0) {
-    std::fprintf(stderr, "trapc: %d of %zu examples failed\n", failures,
-                 examples.size());
-    return 1;
-  }
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  audit_regressions::run();
+  the_examples_parse();
+  return cursiv::test::report("trapc_grammar_test");
 }

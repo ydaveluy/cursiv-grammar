@@ -3,6 +3,7 @@
 // formula/clause/proof lists and settings blocks, closed by end_problem.
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <string_view>
 
@@ -29,8 +30,8 @@ inline constexpr auto origin_of = [](std::string_view t) {
 // permissive and report a reserved spelling as a conversion diagnostic.
 inline constexpr auto identifier_value =
     [](std::string_view text) -> cursiv::ConversionResult<std::string_view> {
+  // Sorted by byte.
   constexpr std::string_view reserved[] = {
-      "MIN",
       "AED",
       "App",
       "CRW",
@@ -41,6 +42,7 @@ inline constexpr auto identifier_value =
       "EqR",
       "Fac",
       "Inp",
+      "MIN",
       "MPm",
       "MRR",
       "OHy",
@@ -80,9 +82,9 @@ inline constexpr auto identifier_value =
       "exists",
       "extrafuns",
       "false",
-      "freely",
       "forall",
       "formula",
+      "freely",
       "functions",
       "generated",
       "hypothesis",
@@ -113,11 +115,11 @@ inline constexpr auto identifier_value =
       "rel_formula",
       "role_formula",
       "satisfiable",
+      "set_ClauseFormulaRelation",
+      "set_DomPred",
       "set_flag",
       "set_precedence",
       "set_selection",
-      "set_ClauseFormulaRelation",
-      "set_DomPred",
       "sort",
       "sorts",
       "splitlevel",
@@ -131,10 +133,10 @@ inline constexpr auto identifier_value =
       "version",
       "xor",
   };
-  for (const auto word : reserved)
-    if (word == text)
-      return cursiv::ConversionResult<std::string_view>::err(
-          "A DFG keyword cannot be used as an identifier.");
+  static_assert(std::ranges::is_sorted(reserved));
+  if (std::ranges::binary_search(reserved, text))
+    return cursiv::ConversionResult<std::string_view>::err(
+        "A DFG keyword cannot be used as an identifier.");
   return cursiv::ConversionResult<std::string_view>::ok(text);
 };
 
@@ -147,6 +149,9 @@ struct Spass : cursiv::GrammarSpec {
   struct Identifier
       : terminal<as<identifier_value>(some(w) | (lit<"-"> + some(d)))> {};
   struct NUMBER : terminal<as<std::int64_t>(option(lit<"-">) + some(d))> {};
+  // An identifier that is not a number.
+  struct NAME
+      : terminal<as<identifier_value>(many(d) + cr<"a-zA-Z_"> + many(w))> {};
 
   // '{*' everything up to and including the closing '*}', the delimiters
   // stripped by the converter.
@@ -178,21 +183,27 @@ struct Spass : cursiv::GrammarSpec {
       lit<")">;
 
   // Shared argument fragments express the reserved connectives' arities.
+  static constexpr auto reservedTerm =
+      (assign<&ast::QuantTerm::quantifier>(kw<"forall"> | kw<"exists">) +
+       lit<"("> + assign<&ast::QuantTerm::vars>(ref<TermList>) + lit<","> +
+       assign<&ast::QuantTerm::body>(ref<Term>) + lit<")">) |
+      (assign<&ast::AppTerm::symbol>(kw<"not">) + oneArgument) |
+      (assign<&ast::AppTerm::symbol>(kw<"equal"> | kw<"implies"> |
+                                     kw<"implied"> | kw<"equiv"> | kw<"nor"> |
+                                     kw<"nand"> | kw<"xor">) +
+       twoArguments) |
+      (assign<&ast::AppTerm::symbol>(kw<"and"> | kw<"or">) + arguments) |
+      assign<&ast::AppTerm::symbol>(kw<"true"> | kw<"false">);
   struct Term
-      : rule<(assign<&ast::QuantTerm::quantifier>(kw<"forall"> | kw<"exists">) +
-              lit<"("> + assign<&ast::QuantTerm::vars>(ref<TermList>) +
-              lit<","> + assign<&ast::QuantTerm::body>(ref<Term>) + lit<")">) |
-             (assign<&ast::AppTerm::symbol>(kw<"not">) + oneArgument) |
-             (assign<&ast::AppTerm::symbol>(
-                  kw<"equal"> | kw<"implies"> | kw<"implied"> | kw<"equiv"> |
-                  kw<"nor"> | kw<"nand"> | kw<"xor">) +
-              twoArguments) |
-             (assign<&ast::AppTerm::symbol>(kw<"and"> | kw<"or">) + arguments) |
-             assign<&ast::AppTerm::symbol>(kw<"true"> | kw<"false">) |
-             (assign<&ast::AppTerm::symbol>(ref<Identifier>) +
-              option(arguments))> {};
+      : rule<reservedTerm | (assign<&ast::AppTerm::symbol>(ref<Identifier>) +
+                             option(arguments))> {};
+  // A term where a number may stand: digits alone are the number.
+  struct NamedTerm
+      : rule<reservedTerm |
+             (assign<&ast::AppTerm::symbol>(ref<NAME>) + option(arguments))> {};
 
-  static constexpr auto labelExpr = ref<Identifier> | ref<NUMBER>;
+  // A number is an identifier too.
+  static constexpr auto labelExpr = ref<Identifier>;
 
   struct SymSpec
       : rule<(lit<"("> + assign<&ast::SymSpec::name>(ref<Identifier>) +
@@ -331,7 +342,8 @@ struct Spass : cursiv::GrammarSpec {
       kw<"GeR"> | kw<"SpL"> | kw<"SpR"> | kw<"EqF"> | kw<"Rew"> | kw<"Obv"> |
       kw<"EmS"> | kw<"SoR"> | kw<"EqR"> | kw<"MPm"> | kw<"SPm"> | kw<"OPm"> |
       kw<"SHy"> | kw<"OHy"> | kw<"URR"> | kw<"Fac"> | kw<"Spt"> | kw<"Inp"> |
-      kw<"Con"> | kw<"RRE"> | kw<"SSi"> | kw<"ClR"> | kw<"UnC"> | kw<"Ter">;
+      kw<"Con"> | kw<"RRE"> | kw<"SSi"> | kw<"ClR"> | kw<"UnC"> | kw<"Ter"> |
+      kw<"App"> | kw<"Res"> | kw<"CRW"> | kw<"AED"> | kw<"MRR"> | kw<"Def">;
 
   // A result spelling a clause is the clause: the term that reads the same
   // text dies where the clause's literals open. A lookahead reads one token
@@ -348,8 +360,7 @@ struct Spass : cursiv::GrammarSpec {
               !andCall + assign<&ast::QuantTerm::body>(ref<Term>) + lit<")">)> {
   };
 
-  static constexpr auto referenceExpr =
-      ref<NUMBER> | (!ref<NUMBER> + ref<Term>);
+  static constexpr auto referenceExpr = ref<NUMBER> | ref<NamedTerm>;
   // The guard is kept: without it a quantifier or clause reads as a term.
   static constexpr auto resultExpr =
       ref<ResultQuant> |

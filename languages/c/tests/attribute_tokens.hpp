@@ -1,9 +1,9 @@
 #pragma once
 
-#include <cstdio>
 #include <string_view>
 
 #include "c/ast.hpp"
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 
 namespace c_attribute_tokens {
@@ -47,7 +47,7 @@ inline constexpr Case cases[] = {
 )C23ATTR"},
 };
 
-inline bool run(const cursiv::Parser& parser) {
+inline void run(const cursiv::Parser& parser) {
   for (const auto& test : cases) {
     const auto result = parser.parse(test.source, cursiv::kNoCancel);
     const bool clean = result.accepted && !result.cst().recovered() &&
@@ -66,22 +66,9 @@ inline bool run(const cursiv::Parser& parser) {
                       declaration->specifiers->parent == declaration && item &&
                       item->parent == declaration && declarator &&
                       declarator->name == "n" && declarator->parent == item;
-    if (clean != test.clean || (test.clean && !tree)) {
-      std::fprintf(stderr,
-                   "c attribute tokens: %s clean=%d expected=%d tree=%d "
-                   "accepted=%d recovered=%d diagnostics=%zu source=[%.*s]\n",
-                   test.name, clean, test.clean, tree, result.accepted,
-                   result.cst().recovered(), result.diagnostics.size(),
-                   int(test.source.size()), test.source.data());
-      for (const auto& diagnostic : result.diagnostics)
-        std::fprintf(stderr,
-                     "c attribute diagnostic: kind=%d begin=%u end=%u\n",
-                     int(diagnostic.kind), unsigned(diagnostic.begin),
-                     unsigned(diagnostic.end));
-      return false;
-    }
+    CHECK(clean == test.clean);
+    CHECK(!test.clean || tree);
   }
-  return true;
 }
 
 }  // namespace c_attribute_tokens

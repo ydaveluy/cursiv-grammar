@@ -4,8 +4,7 @@
 cursiv_generate_language(ID sieve
     GRAMMAR    sieve/SieveGrammar.hpp
     NAMESPACE  sieve::Sieve
-    EXTENSIONS .sieve
-    OUT        sieve/generated)
+    EXTENSIONS .sieve)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

@@ -1,20 +1,21 @@
 #pragma once
 
 #include <algorithm>
-#include <cstdio>
 #include <string_view>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreServices.hpp"
 #include "morsecode/ast.hpp"
 
-inline int morse_table_regressions(const cursiv::CoreServices& services) {
+inline void morse_table_regressions(const cursiv::CoreServices& services) {
   struct Case {
     std::string_view source;
     std::vector<std::uint8_t> decoded;
   };
-  int failures = 0;
+
   for (const Case& c :
        std::vector<Case>{{".-.-.- --..-- ..--.. .--.-.", {'.', ',', '?', '@'}},
                          {"-.--. -.--.- -..-. -...-", {'(', ')', '/', '='}},
@@ -22,19 +23,13 @@ inline int morse_table_regressions(const cursiv::CoreServices& services) {
                          {"...-.- -...-.- ...-. .-... -.-.- .-.-..",
                           {'<', '>', '!', '&', '^', '~'}},
                          {". ........ ..-..", {'e', '\b', 0xC9}}}) {
-    const auto result = services.parser->parse(c.source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, c.source, c.source);
     const auto* message =
         cursiv::ast_cast<morsecode::ast::Message>(result.value);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !message || message->parent ||
-        result.nodes().size() != 1 || result.cst().text() != c.source ||
-        !std::equal(message->letters.begin(), message->letters.end(),
-                    c.decoded.begin(), c.decoded.end())) {
-      ++failures;
-    }
+    CHECK(message && !message->parent && result.nodes().size() == 1 &&
+          result.cst().text() == c.source &&
+          std::equal(message->letters.begin(), message->letters.end(),
+                     c.decoded.begin(), c.decoded.end()));
   }
-  if (failures)
-    std::fprintf(stderr, "morsecode: %d decoded table regression(s)\n",
-                 failures);
-  return failures;
 }

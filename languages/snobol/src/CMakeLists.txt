@@ -4,8 +4,7 @@
 cursiv_generate_language(ID snobol
     GRAMMAR    snobol/SnobolGrammar.hpp
     NAMESPACE  snobol::Snobol
-    EXTENSIONS .sno
-    OUT        snobol/generated)
+    EXTENSIONS .sno)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

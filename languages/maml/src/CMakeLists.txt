@@ -4,8 +4,7 @@
 cursiv_generate_language(ID maml
     GRAMMAR    maml/MamlGrammar.hpp
     NAMESPACE  maml::Maml
-    EXTENSIONS .maml
-    OUT        maml/generated)
+    EXTENSIONS .maml)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

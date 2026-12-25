@@ -4,8 +4,7 @@
 cursiv_generate_language(ID gedcom
     GRAMMAR    gedcom/GedcomGrammar.hpp
     NAMESPACE  gedcom::Gedcom
-    EXTENSIONS .ged
-    OUT        gedcom/generated)
+    EXTENSIONS .ged)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

@@ -175,6 +175,7 @@ struct Cpp : cursiv::GrammarSpec {
   struct EnumSpecifier;
   struct ElaboratedTypeSpecifier;
   struct TypeNameSpecifier;
+  struct BuiltinTypeSpecifier;
   struct NamedTypeSpec;
   struct DeclSpecifierSeq;
   struct Param;
@@ -455,19 +456,29 @@ struct Cpp : cursiv::GrammarSpec {
                            | assign<&ast::TypeidExpr::type>(ref<TypeId>)) +
                           lit<")">)> {};
 
+  static constexpr auto UnnamedType = ref<BuiltinTypeSpecifier> |
+                                      ref<TypeNameSpecifier> |
+                                      ref<DecltypeSpecifier>;
+  template <auto Type>
+  static constexpr auto CastTypeId =
+      create<ast::TypeId>(assign<&ast::TypeId::specifiers>(
+          create<ast::Specifiers>(append<&ast::Specifiers::types>(Type))));
+  // `int(x)`, `T{x}`: one type specifier, without qualifier or declarator.
+  // `name(x)` is a call.
   struct FunctionalCast
       : rule<create<ast::FunctionalCastExpr>(
-            assign<&ast::FunctionalCastExpr::type>(ref<TypeId>) +
-            ((lit<"("> +
-              option(some(append<&ast::FunctionalCastExpr::args>(ref<Argument>),
-                          lit<",">)) +
-              lit<")">)  //
-             |
-             (flag<&ast::FunctionalCastExpr::braced>(LBrace) +
-              option(some(append<&ast::FunctionalCastExpr::args>(ref<Argument>),
-                          lit<",">) +
-                     option(lit<",">)) +
-              RBrace)))> {};
+            (assign<&ast::FunctionalCastExpr::type>(CastTypeId<UnnamedType>) +
+             lit<"("> +
+             option(some(append<&ast::FunctionalCastExpr::args>(ref<Argument>),
+                         lit<",">)) +
+             lit<")">) |
+            (assign<&ast::FunctionalCastExpr::type>(
+                 CastTypeId<UnnamedType | ref<NamedTypeSpec>>) +
+             flag<&ast::FunctionalCastExpr::braced>(LBrace) +
+             option(some(append<&ast::FunctionalCastExpr::args>(ref<Argument>),
+                         lit<",">) +
+                    option(lit<",">)) +
+             RBrace))> {};
 
   struct PseudoDestructorName
       : rule<option(assign<&ast::DestructorName::qualifier>(

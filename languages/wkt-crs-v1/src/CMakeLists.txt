@@ -4,8 +4,7 @@
 cursiv_generate_language(ID wktcrsv1
     GRAMMAR    wktcrsv1/WktCrsV1Grammar.hpp
     NAMESPACE  wktcrsv1::WktCrsV1
-    EXTENSIONS .wktcrsv1
-    OUT        wktcrsv1/generated)
+    EXTENSIONS .wktcrsv1)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

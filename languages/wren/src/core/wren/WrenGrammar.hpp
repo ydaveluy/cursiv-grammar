@@ -323,13 +323,14 @@ struct Wren : cursiv::GrammarSpec {
              (append<&ast::Block::statements>(ref<ExprStat>) +
               flag<&ast::Block::expressionBody>(lit<"}">)) |
              lit<"}">))> {};
+  // A statement that begins with `{` is a block, never a map.
   struct Statement
       : rule<ref<IfStat> | ref<WhileStat> | ref<ForStat> |
              create<ast::ReturnStat>(
                  kw<"return"> +
                  option(assign<&ast::ReturnStat::value>(ref<Expression>))) |
              create<ast::BlockStat>(assign<&ast::BlockStat::body>(ref<Block>)) |
-             ref<ExprStat>> {};
+             (!lit<"{"> + ref<ExprStat>)> {};
   struct AttrValue
       : rule<create<ast::AttrValue>(
             assign<&ast::AttrValue::name>(ref<ID>) +

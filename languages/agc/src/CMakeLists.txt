@@ -4,8 +4,7 @@
 cursiv_generate_language(ID agc
     GRAMMAR    agc/AgcGrammar.hpp
     NAMESPACE  agc::Agc
-    EXTENSIONS .agc
-    OUT        agc/generated)
+    EXTENSIONS .agc)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

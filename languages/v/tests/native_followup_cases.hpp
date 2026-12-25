@@ -1,15 +1,16 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "v/ast.hpp"
 
 namespace v_followup {
 template <class Language>
-bool run(const Language& language) {
+void run(const Language& language) {
   struct Case {
     const char* name;
     std::string_view source;
@@ -299,7 +300,7 @@ x:=1}
        true},
       {"top-var", R"VCASE(x:=1
 )VCASE",
-       false},
+       true},
       {"array-fixed", R"VCASE(fn main(){x:=[3]int{}}
 )VCASE",
        true},
@@ -361,25 +362,18 @@ pub fn f(mut p []int) {
 )VCASE",
        true},
   };
-  bool ok = true;
+
   for (const auto& test : cases) {
     const auto result =
         language.language.parser->parse(test.source, cursiv::kNoCancel);
     const bool clean = result.accepted && !result.cst().recovered() &&
                        result.diagnostics.empty() && result.value;
-    if (clean != test.accepted) {
-      std::fprintf(
-          stderr,
-          "V native: %s expected=%d accepted=%d recovered=%d diagnostics=%zu\n",
-          test.name, test.accepted, result.accepted, result.cst().recovered(),
-          result.diagnostics.size());
-      ok = false;
-    }
+    CHECK(clean == test.accepted);
   }
 
   namespace ast = v::ast;
-  const auto result =
-      language.language.parser->parse(R"RICH(import net.http as net
+  const auto result = cursiv::test::expectCleanParse(
+      *language.language.parser, R"RICH(import net.http as net
 pub const n=0b10
 pub struct Point {pub mut:
  x int=2
@@ -397,8 +391,7 @@ pub fn f(mut p []int) {
  x:=1+2<<3
 }
 
-)RICH",
-                                      cursiv::kNoCancel);
+)RICH");
   const auto* file = cursiv::ast_cast<ast::SourceFile>(result.value);
   const auto* c = file && file->decls.size() == 4
                       ? cursiv::ast_cast<ast::ConstDecl>(file->decls[0])
@@ -457,7 +450,7 @@ pub fn f(mut p []int) {
   }
   std::unordered_set<const cursiv::AstNode*> seen;
   bool owned = true;
-  auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+  auto walk = [&](auto&& self, const cursiv::AstNode& node) {
     if (!seen.insert(&node).second) {
       owned = false;
       return;
@@ -470,18 +463,8 @@ pub fn f(mut p []int) {
         });
   };
   if (result.value) walk(walk, *result.value);
-  if (!result.accepted || result.cst().recovered() ||
-      !result.diagnostics.empty() || !values || !rune || !raw || !yes || !no ||
-      !none || !nil || !range || !label || !precedence || !owned ||
-      seen.size() != result.nodes().size()) {
-    std::fprintf(
-        stderr,
-        "V native AST values=%d rune=%d raw=%d bool=%d/%d none/nil=%d/%d "
-        "range=%d label=%d precedence=%d owned=%d nodes=%zu/%zu\n",
-        values, rune, raw, yes, no, none, nil, range, label, precedence, owned,
-        seen.size(), result.nodes().size());
-    ok = false;
-  }
+  CHECK(values && rune && raw && yes && no && none && nil && range && label &&
+        precedence && owned && seen.size() == result.nodes().size());
 
   struct NativeTree {
     std::string_view source, tree;
@@ -516,8 +499,8 @@ pub fn f(mut p []int) {
     return "?";
   };
   for (const auto& test : trees) {
-    const auto parsed =
-        language.language.parser->parse(test.source, cursiv::kNoCancel);
+    const auto parsed = cursiv::test::expectCleanParse(
+        *language.language.parser, test.source, test.source);
     const auto* f = cursiv::ast_cast<ast::SourceFile>(parsed.value);
     const auto* n = f && f->decls.size() == 1
                         ? cursiv::ast_cast<ast::FunctionDecl>(f->decls[0])
@@ -528,13 +511,7 @@ pub fn f(mut p []int) {
     const auto tree = decl && decl->values.size() == 1
                           ? render(render, decl->values[0])
                           : "?";
-    if (!parsed.accepted || parsed.cst().recovered() ||
-        !parsed.diagnostics.empty() || tree != test.tree) {
-      std::fprintf(stderr, "V native expression tree expected=%.*s actual=%s\n",
-                   int(test.tree.size()), test.tree.data(), tree.c_str());
-      ok = false;
-    }
+    CHECK(tree == test.tree);
   }
-  return ok;
 }
 }  // namespace v_followup

@@ -1,0 +1,225 @@
+;; Domain ontology of an urban transit network, in SUO-KIF.
+;; Classes follow the usual upper-ontology names (Entity, Object, Process).
+
+;; --------------------------------------------------------------------
+;; Vehicles
+
+(subclass TransitVehicle Vehicle)
+(documentation TransitVehicle EnglishLanguage
+  "A &%Vehicle that carries passengers along a fixed &%TransitLine
+according to a published timetable.")
+
+(subclass Bus TransitVehicle)
+(subclass Tram TransitVehicle)
+(subclass MetroTrain TransitVehicle)
+(subclass Ferry TransitVehicle)
+(disjoint Bus Tram)
+(disjoint Tram MetroTrain)
+(partition TransitVehicle Bus Tram MetroTrain Ferry)
+
+(documentation Bus EnglishLanguage "A road vehicle serving bus stops.")
+(termFormat EnglishLanguage Bus "bus")
+(termFormat EnglishLanguage Tram "tram")
+(termFormat EnglishLanguage MetroTrain "metro train")
+(format EnglishLanguage seatCapacity "%1 %n{doesn't} seat %2 passengers")
+
+(instance seatCapacity BinaryPredicate)
+(instance seatCapacity SingleValuedRelation)
+(domain seatCapacity 1 TransitVehicle)
+(domain seatCapacity 2 NonnegativeInteger)
+
+(=>
+  (and
+    (instance ?V MetroTrain)
+    (seatCapacity ?V ?N))
+  (greaterThan ?N 100))
+
+(=>
+  (instance ?V TransitVehicle)
+  (exists (?N)
+    (and
+      (seatCapacity ?V ?N)
+      (greaterThan ?N 0))))
+
+;; --------------------------------------------------------------------
+;; Lines, stops and trips
+
+(subclass TransitLine Object)
+(subclass Stop StationaryArtifact)
+(subclass Station Stop)
+(subclass Trip Transportation)
+
+(instance stopOnLine BinaryPredicate)
+(domain stopOnLine 1 Stop)
+(domain stopOnLine 2 TransitLine)
+
+(instance nextStop TernaryPredicate)
+(domain nextStop 1 TransitLine)
+(domain nextStop 2 Stop)
+(domain nextStop 3 Stop)
+(documentation nextStop EnglishLanguage
+  "(&%nextStop ?LINE ?A ?B) means that on ?LINE, vehicles call at ?B
+directly after ?A.")
+
+(=>
+  (nextStop ?L ?A ?B)
+  (and
+    (stopOnLine ?A ?L)
+    (stopOnLine ?B ?L)
+    (not (equal ?A ?B))))
+
+(instance reachableOn TernaryPredicate)
+
+(<=>
+  (reachableOn ?L ?A ?C)
+  (or
+    (nextStop ?L ?A ?C)
+    (exists (?B)
+      (and
+        (nextStop ?L ?A ?B)
+        (reachableOn ?L ?B ?C)))))
+
+(instance travelTime QuaternaryPredicate)
+(domain travelTime 2 Stop)
+(domain travelTime 3 Stop)
+
+(=>
+  (and
+    (travelTime ?L ?A ?B (MeasureFn ?T MinuteDuration))
+    (nextStop ?L ?A ?B))
+  (greaterThan ?T 0))
+
+(=>
+  (and
+    (instance ?TRIP Trip)
+    (instrument ?TRIP ?V)
+    (instance ?V TransitVehicle))
+  (exists (?L)
+    (and
+      (instance ?L TransitLine)
+      (followsLine ?TRIP ?L))))
+
+;; A vehicle makes at most one trip at any moment.
+(=>
+  (and
+    (instance ?T1 Trip)
+    (instance ?T2 Trip)
+    (instrument ?T1 ?V)
+    (instrument ?T2 ?V)
+    (overlapsTemporally (WhenFn ?T1) (WhenFn ?T2)))
+  (equal ?T1 ?T2))
+
+;; --------------------------------------------------------------------
+;; Fares
+
+(subclass Ticket FinancialInstrument)
+(subclass SingleTicket Ticket)
+(subclass DayPass Ticket)
+(subclass MonthlyPass Ticket)
+
+(instance price BinaryFunction)
+(range price CurrencyMeasure)
+
+(equal (price SingleTicket Adult) (MeasureFn 1.90 EuroDollar))
+(equal (price SingleTicket Child) (MeasureFn 0.95 EuroDollar))
+(equal (price DayPass Adult) (MeasureFn 6.50 EuroDollar))
+(equal (price MonthlyPass Adult) (MeasureFn 58 EuroDollar))
+(equal (price MonthlyPass Senior) (MeasureFn 29 EuroDollar))
+
+(=>
+  (and
+    (instance ?P Human)
+    (age ?P (MeasureFn ?A YearDuration))
+    (lessThan ?A 6))
+  (travelsFree ?P))
+
+(=>
+  (and
+    (instance ?TRIP Trip)
+    (agent ?TRIP ?P)
+    (not (travelsFree ?P)))
+  (modalAttribute
+    (exists (?TICKET)
+      (and
+        (instance ?TICKET Ticket)
+        (possesses ?P ?TICKET)
+        (validDuring ?TICKET (WhenFn ?TRIP))))
+    Obligation))
+
+;; --------------------------------------------------------------------
+;; The network of the sample city
+
+(instance LineA TransitLine)
+(instance LineB TransitLine)
+(instance Line7 TransitLine)
+
+(instance CentralStation Station)
+(instance Harbour Station)
+(instance OldMarket Stop)
+(instance University Stop)
+(instance Hospital Stop)
+(instance Airport Station)
+(instance Riverside Stop)
+(instance Stadium Stop)
+
+(names "Central Station" CentralStation)
+(names "Old Market" OldMarket)
+
+(nextStop LineA CentralStation OldMarket)
+(nextStop LineA OldMarket University)
+(nextStop LineA University Hospital)
+(nextStop LineA Hospital Airport)
+(nextStop LineB Harbour Riverside)
+(nextStop LineB Riverside CentralStation)
+(nextStop LineB CentralStation Stadium)
+(nextStop Line7 Stadium University)
+
+(travelTime LineA CentralStation OldMarket (MeasureFn 3 MinuteDuration))
+(travelTime LineA OldMarket University (MeasureFn 4 MinuteDuration))
+(travelTime LineA University Hospital (MeasureFn 2.5 MinuteDuration))
+(travelTime LineA Hospital Airport (MeasureFn 11 MinuteDuration))
+(travelTime LineB Harbour Riverside (MeasureFn 6 MinuteDuration))
+
+;; --------------------------------------------------------------------
+;; Queries and integrity constraints
+
+;; Every stop belongs to some line.
+(forall (?S)
+  (=>
+    (instance ?S Stop)
+    (exists (?L)
+      (stopOnLine ?S ?L))))
+
+;; A transfer stop is served by two different lines.
+(<=>
+  (instance ?S TransferStop)
+  (exists (?L1 ?L2)
+    (and
+      (stopOnLine ?S ?L1)
+      (stopOnLine ?S ?L2)
+      (not (equal ?L1 ?L2)))))
+
+;; Disruption: a closed station interrupts every line through it.
+(=>
+  (and
+    (attribute ?S Closed)
+    (stopOnLine ?S ?L))
+  (holdsDuring (WhenFn (ClosureFn ?S))
+    (not (normalService ?L))))
+
+;; Row variables collect the arguments of a variable-arity relation.
+(=>
+  (servesAll ?V @STOPS)
+  (instance ?V TransitVehicle))
+(servesAll Tram12 CentralStation OldMarket University)
+
+(=>
+  (and
+    (instance ?T Trip)
+    (delay ?T (MeasureFn ?D MinuteDuration))
+    (greaterThan ?D 15))
+  (and
+    (attribute ?T SeverelyDelayed)
+    (equal (compensation ?T) (MultiplicationFn 0.5 (fare ?T)))))
+
+(average (MeasureFn 1.2e3 PassengerUnit) LineA -1)

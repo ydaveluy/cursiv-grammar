@@ -4,8 +4,7 @@
 cursiv_generate_language(ID asl
     GRAMMAR    asl/AslGrammar.hpp
     NAMESPACE  asl::Asl
-    EXTENSIONS .asl
-    OUT        asl/generated)
+    EXTENSIONS .asl)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

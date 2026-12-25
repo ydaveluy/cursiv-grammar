@@ -4,8 +4,7 @@
 cursiv_generate_language(ID peoplecode
     GRAMMAR    peoplecode/PeoplecodeGrammar.hpp
     NAMESPACE  peoplecode::Peoplecode
-    EXTENSIONS .pc
-    OUT        peoplecode/generated)
+    EXTENSIONS .pc)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

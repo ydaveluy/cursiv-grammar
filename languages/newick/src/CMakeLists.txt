@@ -4,8 +4,7 @@
 cursiv_generate_language(ID newick
     GRAMMAR    newick/NewickGrammar.hpp
     NAMESPACE  newick::Newick
-    EXTENSIONS .nwk
-    OUT        newick/generated)
+    EXTENSIONS .nwk)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

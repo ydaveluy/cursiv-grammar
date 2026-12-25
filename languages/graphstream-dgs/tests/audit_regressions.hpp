@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
@@ -32,13 +33,13 @@ inline void dgs_regressions() {
   {
     const std::string source =
         "DGS004\nh\nan n text:.5 plus:+12 real:-.5\nst +Infinity\n";
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, source, source);
     const auto* root = result.valueAs<ast::Document>();
     const auto* add = root && root->events.size() == 2
                           ? cursiv::ast_cast<ast::AddNode>(root->events[0])
                           : nullptr;
-    CHECK(result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty());
+
     CHECK(add && add->attributes.size() == 3);
     if (add && add->attributes.size() == 3 &&
         add->attributes[0]->values.size() == 1 &&
@@ -57,10 +58,10 @@ inline void dgs_regressions() {
     const std::string source =
         "DGS004\n  raw 00 header  \nAN 001 bool:TRUE quoted:\"true\" num:001 "
         "real:1.0e10 map:[flag,x:falſe] text:\"a\\\"b\"";
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, source, source);
     const auto* root = cursiv::ast_cast<ast::Document>(result.value);
-    CHECK(result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty());
+
     CHECK(root && root->header == "  raw 00 header  " &&
           root->magic == "DGS004" && root->events.size() == 1);
     const auto* add = root && root->events.size() == 1
@@ -104,10 +105,10 @@ inline void dgs_regressions() {
   }
   {
     const std::string source = "DGS003\nx\nan +n\nan _n\nae 000 +n < _n\n# EOF";
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, source, source);
     const auto* root = cursiv::ast_cast<ast::Document>(result.value);
-    CHECK(result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty());
+
     const auto* edge = root && root->events.size() == 3
                            ? cursiv::ast_cast<ast::AddEdge>(root->events[2])
                            : nullptr;
@@ -117,10 +118,10 @@ inline void dgs_regressions() {
   }
   {
     const std::string source = "DGS004\n\nst .5\nst 0x1p2\nst \"1.5\"\nst NaN";
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, source, source);
     const auto* root = cursiv::ast_cast<ast::Document>(result.value);
-    CHECK(result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty());
+
     CHECK(root && root->events.size() == 4);
     if (root && root->events.size() == 4) {
       const double expected[] = {.5, 4, 1.5};
@@ -135,10 +136,10 @@ inline void dgs_regressions() {
   {
     const std::string source =
         "DGS004\nh\ncn n\nce e\ncg\nan a nested:{{1,2}} duplicate:[a:1,a:2]";
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, source, source);
     const auto* root = cursiv::ast_cast<ast::Document>(result.value);
-    CHECK(result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty());
+
     CHECK(root && root->events.size() == 4);
     if (root && root->events.size() == 4) {
       const auto* node = cursiv::ast_cast<ast::ChangeNode>(root->events[0]);
@@ -185,9 +186,8 @@ inline void dgs_regressions() {
         cursiv::TextDocument::create("memory:dgs", "dgs", 0, source));
     document.language = &services;
     document.parseResult = services.parser->parse(source, cursiv::kNoCancel);
-    std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(document, diagnostics,
-                                                 cursiv::kNoCancel);
+    const auto diagnostics = services.documentValidator->validateDocument(
+        document, cursiv::kNoCancel);
     CHECK(document.parseResult.accepted &&
           !document.parseResult.cst().recovered() &&
           document.parseResult.diagnostics.empty());

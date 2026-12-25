@@ -4,8 +4,7 @@
 cursiv_generate_language(ID sexpression
     GRAMMAR    sexpression/SexpressionGrammar.hpp
     NAMESPACE  sexpression::Sexpression
-    EXTENSIONS .sexpression
-    OUT        sexpression/generated)
+    EXTENSIONS .sexpression)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

@@ -279,11 +279,20 @@ struct Velocity : cursiv::GrammarSpec {
                                  ref<Expression>) +
                              (SP + lit<")">)> {};
 
+  // A macro default may be a bare word such as `null`, but not an operator.
+  struct WORD : terminal<cr<"a-zA-Z_@"> + many(cr<"a-zA-Z0-9_">)> {};
+  static constexpr auto OperatorWord = kw<"not"> | kw<"and"> | kw<"or"> |
+                                       kw<"eq"> | kw<"ne"> | kw<"lt"> |
+                                       kw<"le"> | kw<"gt"> | kw<"ge">;
+  struct BareWord
+      : rule<SP + !OperatorWord + assign<&ast::IdExpr::name>(ref<WORD>)> {};
+
   struct MacroParameter
       : rule<(SP + ref<VariableRefChain>)+option(
             nest<ast::DefaultExpr, &ast::DefaultExpr::reference>(
                 SP + lit<"="> +
-                assign<&ast::DefaultExpr::fallback>(ref<Expression>)))> {};
+                assign<&ast::DefaultExpr::fallback>(ref<Expression> |
+                                                    ref<BareWord>)))> {};
   struct MacroDirective
       : rule<lit<"#"> + KwMacro + SP + lit<"("> +
              append<&ast::MacroDirective::params>(ref<IdExpr>) +

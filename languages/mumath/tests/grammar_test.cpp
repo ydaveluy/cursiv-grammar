@@ -4,10 +4,10 @@
 
 #include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -15,11 +15,6 @@
 #include "mumath/ast.hpp"
 
 namespace {
-
-int fail(const std::filesystem::path& file, const char* what) {
-  std::fprintf(stderr, "mumath: %s: %s\n", file.string().c_str(), what);
-  return 1;
-}
 
 template <class T>
 const T* as(const cursiv::AstNode* n) {
@@ -58,7 +53,7 @@ std::string render(const cursiv::AstNode* n) {
 // Every pair of adjacent levels in the binding-power table,
 // tightest to loosest: `^`, unary +/-, `*`/`/`, +/-, comparison, NOT, AND,
 // OR -- plus the regression a flat level would get backwards.
-bool check_precedence(const auto& language) {
+void check_precedence(const auto& language) {
   struct Probe {
     const char* stmt;
     const char* want;
@@ -78,7 +73,7 @@ bool check_precedence(const auto& language) {
       {"A AND B OR C", "((A AND B) OR C)"},
       {"A<=B AND A>=B", "((A <= B) AND (A >= B))"},
   };
-  bool ok = true;
+
   for (const Probe& p : probes) {
     const std::string text = std::string("X:") + p.stmt + ";";
     const cursiv::ParseResult result =
@@ -89,56 +84,34 @@ bool check_precedence(const auto& language) {
             ? as<mumath::ast::Assignment>(program->statements[0])
             : nullptr;
     const std::string got = asg != nullptr ? render(asg->expr) : "no-parse";
-    if (got != p.want) {
-      std::fprintf(stderr, "mumath: %s: got %s want %s\n", p.stmt, got.c_str(),
-                   p.want);
-      ok = false;
-    }
+    CHECK(got == p.want);
   }
-  return ok;
 }
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language = cursiv::createLanguage<mumath::MumathCoreServices,
                                                mumath::MumathSharedCoreServices,
                                                mumath::install_core_module>();
 
   int total = 0;
-  int failures = 0;
+
   for (const std::filesystem::directory_entry& entry :
        std::filesystem::directory_iterator(CURSIV_EXAMPLE_DIR)) {
     if (!entry.is_regular_file()) continue;
     const std::filesystem::path& file = entry.path();
     ++total;
 
-    std::ifstream in(file);
-    if (!in) {
-      failures += fail(file, "the document is not readable");
-      continue;
-    }
-    const std::string text((std::istreambuf_iterator<char>(in)),
-                           std::istreambuf_iterator<char>());
+    const std::string text = cursiv::test::readFile(file.string());
+    CHECK(!text.empty());
 
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered()) {
-      failures += fail(file, "the document does not parse clean");
-      continue;
-    }
-    if (!result.diagnostics.empty()) {
-      failures += fail(file, "the document carries diagnostics");
-      continue;
-    }
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, file.filename().string());
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<mumath::ast::Program>)
-      failures += fail(file, "the parse built no Program");
+    const auto* const root = result.valueAs<mumath::ast::Program>();
+    CHECK(root != nullptr);
   }
 
-  if (total == 0) return fail(CURSIV_EXAMPLE_DIR, "no example documents");
+  REQUIRE(total != 0);
 
   // constructs.mu: my own document, exercising operators and constructs
   // example1.mu does not. Never counted in `total`: only example/ is the
@@ -150,37 +123,24 @@ int main() {
     const std::filesystem::path& file = entry.path();
     ++testDocs;
 
-    std::ifstream in(file);
-    if (!in) {
-      failures += fail(file, "the document is not readable");
-      continue;
-    }
-    const std::string text((std::istreambuf_iterator<char>(in)),
-                           std::istreambuf_iterator<char>());
+    const std::string text = cursiv::test::readFile(file.string());
+    CHECK(!text.empty());
 
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered()) {
-      failures += fail(file, "the document does not parse clean");
-      continue;
-    }
-    if (!result.diagnostics.empty()) {
-      failures += fail(file, "the document carries diagnostics");
-      continue;
-    }
-    if (as<mumath::ast::Program>(result.value) == nullptr)
-      failures += fail(file, "the parse built no Program");
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, file.filename().string());
+
+    CHECK(as<mumath::ast::Program>(result.value) != nullptr);
   }
-  if (testDocs == 0) return fail(CURSIV_TEST_DIR, "no test documents");
+  REQUIRE(testDocs != 0);
 
-  if (!check_precedence(language)) ++failures;
+  check_precedence(language);
   {
     // Soft Warehouse muSIMP-79, conditional exit and MATCH(EXIT), pp. 6/31.
     const std::string source =
         "FUNCTION atoms(x), WHEN ATOM(x), 1 EXIT, atoms(x) ENDFUN& "
         "LOOP WHEN A, EXIT ENDLOOP$ 2+3;";
     const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* program = as<mumath::ast::Program>(result.value);
     const auto* function =
         program && program->statements.size() == 3
@@ -195,16 +155,16 @@ int main() {
     const auto* emptyExit = loop && loop->body.size() == 1
                                 ? as<mumath::ast::When>(loop->body[0])
                                 : nullptr;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !function || function->name != "atoms" ||
-        !when || when->body.size() != 1 || when->parent != function ||
-        !emptyExit || !emptyExit->body.empty())
-      ++failures;
+    CHECK(function && function->name == "atoms" && when &&
+          when->body.size() == 1 && when->parent == function && emptyExit &&
+          emptyExit->body.empty());
   }
+}
 
-  if (failures > 0) return 1;
+}  // namespace
 
-  std::printf("mumath: %d example(s), %d test document(s) parse\n", total,
-              testDocs);
-  return 0;
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("mumath_grammar_test");
 }

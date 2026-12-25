@@ -4,8 +4,7 @@
 cursiv_generate_language(ID pdn
     GRAMMAR    pdn/PdnGrammar.hpp
     NAMESPACE  pdn::Pdn
-    EXTENSIONS .pdn
-    OUT        pdn/generated)
+    EXTENSIONS .pdn)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

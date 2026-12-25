@@ -4,8 +4,7 @@
 cursiv_generate_language(ID mdx
     GRAMMAR    mdx/MdxGrammar.hpp
     NAMESPACE  mdx::Mdx
-    EXTENSIONS .mdx
-    OUT        mdx/generated)
+    EXTENSIONS .mdx)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

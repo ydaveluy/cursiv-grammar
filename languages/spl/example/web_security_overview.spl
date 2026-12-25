@@ -1,0 +1,113 @@
+/* Daily security overview of the public web front end.
+
+   One search builds the table of the on-call dashboard: for each client
+   address, how much it asked for, how often it failed to sign in, what was
+   unusual about it, and how urgent it is to look at it.
+*/
+index=web OR index=proxy sourcetype=access_combined host="web-*"
+    earliest=-24h@h latest=@h
+    NOT (clientip="10.0.0.0/8" OR clientip="192.168.0.0/16")
+    NOT useragent IN ("kube-probe*", "uptime-checker*", "internal-monitor*")
+
+// Normalise the fields that differ between the two sources.
+| eval client=coalesce(clientip, src_ip, c_ip)
+| eval method=upper(coalesce(method, http_method))
+| eval status=tonumber(coalesce(status, sc_status))
+| eval size=coalesce(bytes, sc_bytes, 0)
+| eval path=lower(replace(uri_path, "/[0-9]+", "/:id"))
+| rex field=uri_query "(?i)(?<injection>union\s+select|or\s+1=1|<script|\.\./\.\./)"
+| rex field=useragent "^(?<agent_family>[A-Za-z]+)/(?<agent_version>[0-9.]+)"
+
+// Classify every request.
+| eval outcome=case(status>=500, "server_error",
+                    status==401 OR status==403, "denied",
+                    status>=400, "client_error",
+                    status>=300, "redirect",
+                    true(), "ok")
+| eval server_error=if(outcome="server_error", 1, 0)
+| eval refused=if(outcome="denied", 1, 0)
+| eval client_error=if(outcome="client_error", 1, 0)
+| eval is_login=if(path="/api/session" AND method="POST", 1, 0)
+| eval failed_login=if(is_login=1 AND status==401, 1, 0)
+| eval sensitive=if(match(path, "^/(admin|actuator|\.git|wp-login)"), 1, 0)
+| eval suspicious=if(isnotnull(injection) OR sensitive=1, 1, 0)
+| eval hour=strftime(_time, "%H")
+| eval night=if(tonumber(hour)<6 OR tonumber(hour)>=22, 1, 0)
+
+// Where the address comes from, and whether it is already known.
+| iplocation client
+| lookup known_scanners ip AS client OUTPUTNEW scanner_name scanner_category
+| lookup asset_owners address AS client OUTPUT owner team
+
+| stats count AS requests
+        sum(size) AS total_bytes
+        sum(failed_login) AS failed_logins
+        sum(is_login) AS logins
+        sum(suspicious) AS suspicious_requests
+        sum(night) AS night_requests
+        dc(path) AS distinct_paths
+        dc(useragent) AS distinct_agents
+        dc(user) AS distinct_users
+        sum(server_error) AS server_errors
+        sum(refused) AS denied
+        sum(client_error) AS client_errors
+        values(injection) AS injections
+        values(method) AS methods
+        first(Country) AS country
+        first(scanner_name) AS scanner
+        first(team) AS team
+        earliest(_time) AS first_seen
+        latest(_time) AS last_seen
+    BY client
+
+// Ratios, with care for the addresses that sent very little.
+| eval error_ratio=round((client_errors + server_errors + denied) / requests, 3)
+| eval login_failure_ratio=if(logins>0, round(failed_logins / logins, 2), 0)
+| eval minutes_active=max(round((last_seen - first_seen) / 60, 1), 1)
+| eval per_minute=round(requests / minutes_active, 1)
+| eval megabytes=round(total_bytes / 1024 / 1024, 2)
+
+// Compare with the rest of the traffic.
+| eventstats avg(requests) AS mean_requests stdev(requests) AS stdev_requests
+             max(per_minute) AS top_rate
+| eval zscore=if(stdev_requests>0, round((requests - mean_requests) / stdev_requests, 2), 0)
+
+| eval score=0
+| eval score=score + if(failed_logins>=20, 40, if(failed_logins>=5, 15, 0))
+| eval score=score + if(distinct_users>=10 AND login_failure_ratio>0.5, 25, 0)
+| eval score=score + if(suspicious_requests>0, 30, 0)
+| eval score=score + if(error_ratio>0.4 AND requests>50, 20, 0)
+| eval score=score + if(zscore>3, 10, 0) + if(per_minute>top_rate / 2, 5, 0)
+| eval score=score - if(isnotnull(team), 30, 0)
+| eval severity=case(score>=70, "critical", score>=40, "high", score>=20, "medium", true(), "low")
+
+| where score>=20 OR isnotnull(scanner)
+
+// Add the addresses that the firewall blocked and that never reached us.
+| append
+    [ search index=firewall action=blocked dest_port IN (80, 443) earliest=-24h@h
+      | stats count AS blocked_packets latest(_time) AS last_seen BY src_ip
+      | where blocked_packets > 1000
+      | rename src_ip AS client
+      | eval severity="blocked"
+      | eval score=10 ]
+
+| join type=left client
+    [ search index=tickets status!="closed"
+      | stats latest(ticket_id) AS ticket BY client ]
+
+| fillnull value=0 failed_logins suspicious_requests blocked_packets
+| fillnull value="-" ticket team scanner country
+| eval last_seen=strftime(last_seen, "%Y-%m-%d %H:%M:%S")
+| eval label=client . " (" . country . ")"
+| dedup client sortby -score
+| sort 100 -score -requests
+| table label severity score requests per_minute megabytes failed_logins
+        login_failure_ratio suspicious_requests injections distinct_paths
+        error_ratio scanner team ticket last_seen
+| rename label AS Client
+| rename severity AS Severity
+| rename score AS Score
+| rename requests AS Requests
+| rename megabytes AS MB_sent
+| rename ticket AS Open_ticket

@@ -1,13 +1,12 @@
 // The smoke test of the language: parse every file under example/, the way a
 // workspace would build one.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
@@ -19,12 +18,7 @@
 
 namespace {
 
-int fail(const std::string& what) {
-  std::fprintf(stderr, "javascript: %s\n", what.c_str());
-  return 1;
-}
-
-int yield_context(const javascript::JavaScriptCoreServices& services) {
+void yield_context(const javascript::JavaScriptCoreServices& services) {
   namespace ast = javascript::ast;
   struct Case {
     const char* text;
@@ -45,12 +39,11 @@ int yield_context(const javascript::JavaScriptCoreServices& services) {
       {"function* f(){let {x=yield}=o; let a={yield:yield};}", 2, 0, 0},
   };
   for (const auto& [text, bare, argument, delegate] : cases) {
-    const auto result = services.parser->parse(text, cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() ||
-        !cursiv::test::validationHelper(services, std::string(text))
-             .diagnostics.empty())
-      return fail(text);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, text, text);
+
+    CHECK(cursiv::test::validationHelper(services, std::string(text))
+              .diagnostics.empty());
     int b = 0, a = 0, d = 0;
     for (const auto* node : result.nodes())
       if (const auto* y = cursiv::ast_cast<ast::YieldExpr>(node)) {
@@ -58,19 +51,20 @@ int yield_context(const javascript::JavaScriptCoreServices& services) {
         a += y->argument && !y->delegate;
         d += y->argument && y->delegate;
       }
-    if (b != bare || a != argument || d != delegate) return fail(text);
+    CHECK(b == bare);
+    CHECK(a == argument);
+    CHECK(d == delegate);
   }
   for (const char* text :
        {"yield 1;", "function* f(){let o={yield};}",
         "function* f(){(yield)=>0;}", "function* f(){(x=yield)=>0;}",
-        "let f=function* yield(){};", "function* yield(){'use strict';}"})
-    if (cursiv::test::validationHelper(services, std::string(text))
-            .diagnostics.empty())
-      return fail(text);
-  return 0;
+        "let f=function* yield(){};", "function* yield(){'use strict';}"}) {
+    CHECK(!cursiv::test::validationHelper(services, std::string(text))
+               .diagnostics.empty());
+  }
 }
 
-int modern_syntax(const cursiv::Parser& parser) {
+void modern_syntax(const cursiv::Parser& parser) {
   const std::string text = R"js(
 let x = 1; x &&= 2; x ||= 3; x ??= 4;
 const meta = import.meta.url;
@@ -80,10 +74,8 @@ import "b.json" with {"type": "json"};
 export {a} from "a.json" with {type: "json"};
 export * from "b.json" with {type: "json"};
 )js";
-  const auto result = parser.parse(text, cursiv::kNoCancel);
-  if (!result.accepted || result.cst().recovered() ||
-      !result.diagnostics.empty())
-    return fail("modern expressions and module attributes need repair");
+  const auto result = cursiv::test::expectCleanParse(parser, text);
+
   unsigned logical = 0, meta = 0, dynamic = 0, attributes = 0;
   for (const auto* node : result.nodes()) {
     if (const auto* assignment =
@@ -108,8 +100,10 @@ export * from "b.json" with {type: "json"};
           (attribute->key == "type" || attribute->key == "\"type\"") &&
           attribute->value == "\"json\"";
   }
-  if (logical != 3 || meta != 1 || dynamic != 1 || attributes != 4)
-    return fail("modern syntax lost AST fields");
+  CHECK(logical == 3);
+  CHECK(meta == 1);
+  CHECK(dynamic == 1);
+  CHECK(attributes == 4);
 
   const std::string unicode =
       "const\u00A0a = 1;\uFEFFconst b = 2; // comment\u2028const c = 3;\n"
@@ -117,30 +111,23 @@ export * from "b.json" with {type: "json"};
       "const \u2118 = 5; const a\u093E = 6; const a\u200C = 7;"
       "const \u1885 = 8; const \u1886 = 9; const a\u30FB = 10;"
       "const continued = \"a\\\r\nb\";";
-  const auto trivia = parser.parse(unicode, cursiv::kNoCancel);
+  const auto trivia = cursiv::test::expectCleanParse(parser, unicode);
   const auto* program = trivia.valueAs<javascript::ast::Program>();
-  if (!trivia.accepted || trivia.cst().recovered() ||
-      !trivia.diagnostics.empty() || !program || program->body.size() != 11)
-    return fail("Unicode trivia or identifiers lost statements");
-  return 0;
+
+  REQUIRE(program);
+  CHECK(program->body.size() == 11);
 }
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   {
     const auto audit_language =
         cursiv::createLanguage<javascript::JavaScriptCoreServices,
                                javascript::JavaScriptSharedCoreServices,
                                javascript::install_core_module>();
-    const auto audit_result = audit_language.language.parser->parse(
-        "const a=[1,,2,]; const b=[,,]; const c=1.; const t=`a\\`b`;",
-        cursiv::kNoCancel);
-    if (!audit_result.accepted || audit_result.cst().recovered() ||
-        !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
-      std::fprintf(stderr, "audit regression: clean parse expected\n");
-      return 1;
-    }
+    const auto audit_result = cursiv::test::expectCleanParse(
+        *audit_language.language.parser,
+        "const a=[1,,2,]; const b=[,,]; const c=1.; const t=`a\\`b`;");
+
     bool a = false, b = false;
     for (const auto* node : audit_result.nodes())
       if (const auto* ar = cursiv::ast_cast<javascript::ast::ArrayLit>(node)) {
@@ -149,7 +136,8 @@ int main() {
         b = b || (ar->elements.size() == 2 && !ar->elements[0]->value &&
                   !ar->elements[1]->value);
       }
-    if (!a || !b) return 1;
+    REQUIRE(a);
+    CHECK(b);
   }
 
   namespace fs = std::filesystem;
@@ -157,42 +145,35 @@ int main() {
   for (const fs::directory_entry& entry :
        fs::directory_iterator(CURSIV_EXAMPLE_DIR))
     if (entry.path().extension() == ".js") files.push_back(entry.path());
-  if (files.empty()) return fail("no example files found");
+  REQUIRE(!files.empty());
 
   const auto language =
       cursiv::createLanguage<javascript::JavaScriptCoreServices,
                              javascript::JavaScriptSharedCoreServices,
                              javascript::install_core_module>();
-  if (yield_context(language.language) ||
-      modern_syntax(*language.language.parser))
-    return 1;
-  if (!javascript_native_followup::run(language)) return 1;
-  if (!javascript_label_cases::run(language.language)) return 1;
+  yield_context(language.language);
+  modern_syntax(*language.language.parser);
+  javascript_native_followup::run(language);
+  javascript_label_cases::run(language.language);
 
   for (const fs::path& path : files) {
-    std::ifstream file(path);
-    if (!file) return fail(path.string() + ": not readable");
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+    const std::string text = cursiv::test::readFile(path.string());
+    CHECK(!text.empty());
 
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
     // The upstream legacy sample contains an unguarded XML CDATA opener;
     // V8 rejects it as JavaScript. Keep the source as a negative example.
     if (path.filename() == "Outdated.js") {
-      if (result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty())
-        return fail(path.string() +
-                    ": unguarded CDATA unexpectedly parses clean");
+      const auto refused =
+          language.language.parser->parse(text, cursiv::kNoCancel);
+      CHECK(!refused.accepted || refused.cst().recovered() ||
+            !refused.diagnostics.empty());
       continue;
     }
-    if (result.cst().recovered())
-      return fail(path.string() + ": the parse needed repair");
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, path.filename().string());
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<javascript::ast::Program>)
-      return fail(path.string() + ": the parse built no program");
+    const auto* const root = result.valueAs<javascript::ast::Program>();
+    CHECK(root != nullptr);
   }
 
   // ECMAScript's table: `**` right-associative, its left operand tighter
@@ -205,7 +186,7 @@ int main() {
   // the AST holds string_view fields into it, not copies.
   const auto parseExpr = [&](const std::string& src, std::string& text) {
     text = src + ";\n";
-    return language.language.parser->parse(text, cursiv::kNoCancel);
+    return cursiv::test::expectCleanParse(*language.language.parser, text, src);
   };
   const auto isBinary = [](const cursiv::AstNode* n) {
     return n->type == &cursiv::kAstTypeTag<javascript::ast::BinaryExpr>;
@@ -219,77 +200,83 @@ int main() {
   {
     std::string text;
     const cursiv::ParseResult result = parseExpr("2 ** 3 ** 2", text);
-    if (result.cst().recovered() || !result.diagnostics.empty())
-      return fail("2 ** 3 ** 2: does not parse clean");
+    REQUIRE(result.value);
     const javascript::ast::BinaryExpr* const bin = topBinary(result);
-    if (bin->op != "**" || isBinary(bin->left) || !isBinary(bin->right))
-      return fail("2 ** 3 ** 2: ** is not right-associative");
+    CHECK(bin->op == "**");
+    REQUIRE(!isBinary(bin->left));
+    CHECK(isBinary(bin->right));
   }
   {
-    std::string text;
-    const cursiv::ParseResult result = parseExpr("-2 ** 2", text);
-    if (!result.cst().recovered() && result.diagnostics.empty())
-      return fail("-2 ** 2: a unary left operand of ** must not parse clean");
+    const auto result =
+        language.language.parser->parse("-2 ** 2;\n", cursiv::kNoCancel);
+    CHECK(result.cst().recovered() || !result.diagnostics.empty());
   }
   {
     std::string text;
     const cursiv::ParseResult result = parseExpr("a | b ?? c", text);
-    if (result.cst().recovered() || !result.diagnostics.empty())
-      return fail("a | b ?? c: does not parse clean");
+    REQUIRE(result.value);
     const javascript::ast::BinaryExpr* const bin = topBinary(result);
-    if (bin->op != "??" || !isBinary(bin->left) || isBinary(bin->right))
-      return fail(
-          "a | b ?? c: ?? does not reach the bitwise-OR level on the left");
+    CHECK(bin->op == "??");
+    REQUIRE(isBinary(bin->left));
+    CHECK(!isBinary(bin->right));
   }
   {
     std::string text;
     const cursiv::ParseResult result = parseExpr("a ?? b | c", text);
-    if (result.cst().recovered() || !result.diagnostics.empty())
-      return fail("a ?? b | c: does not parse clean");
+    REQUIRE(result.value);
     const javascript::ast::BinaryExpr* const bin = topBinary(result);
-    if (bin->op != "??" || isBinary(bin->left) || !isBinary(bin->right))
-      return fail(
-          "a ?? b | c: ?? does not reach the bitwise-OR level on the right");
+    CHECK(bin->op == "??");
+    REQUIRE(!isBinary(bin->left));
+    CHECK(isBinary(bin->right));
   }
   {
     std::string text;
     const cursiv::ParseResult result = parseExpr("a | b ?? c | d", text);
-    if (result.cst().recovered() || !result.diagnostics.empty())
-      return fail("a | b ?? c | d: does not parse clean");
+    REQUIRE(result.value);
     const javascript::ast::BinaryExpr* const bin = topBinary(result);
-    if (bin->op != "??" || !isBinary(bin->left) || !isBinary(bin->right))
-      return fail("a | b ?? c | d: ?? does not reach the bitwise-OR level");
+    CHECK(bin->op == "??");
+    REQUIRE(isBinary(bin->left));
+    CHECK(isBinary(bin->right));
   }
   {
     std::string text;
     const cursiv::ParseResult result = parseExpr("a ?? b ?? c", text);
-    if (result.cst().recovered() || !result.diagnostics.empty())
-      return fail("a ?? b ?? c: does not parse clean");
+    REQUIRE(result.value);
     const javascript::ast::BinaryExpr* const bin = topBinary(result);
-    if (bin->op != "??" || !isBinary(bin->left) || isBinary(bin->right))
-      return fail("a ?? b ?? c: ?? is not left-associative");
+    CHECK(bin->op == "??");
+    REQUIRE(isBinary(bin->left));
+    REQUIRE(!isBinary(bin->right));
     const javascript::ast::BinaryExpr* const left =
         static_cast<const javascript::ast::BinaryExpr*>(bin->left);
-    if (left->op != "??")
-      return fail("a ?? b ?? c: the left chain does not carry ??");
+    CHECK(left->op == "??");
   }
+  // Two divisions, not a regular expression.
   {
     std::string text;
-    const cursiv::ParseResult result = parseExpr("a ?? b || c", text);
-    if (!result.cst().recovered() && result.diagnostics.empty())
-      return fail(
-          "a ?? b || c: mixing ?? and || without parentheses must not "
-          "parse clean");
+    const cursiv::ParseResult result = parseExpr("a / b / c", text);
+    REQUIRE(result.value);
+    const javascript::ast::BinaryExpr* const bin = topBinary(result);
+    REQUIRE(isBinary(bin));
+    CHECK(bin->op == "/");
+    CHECK(isBinary(bin->left));
+    CHECK(!isBinary(bin->right));
   }
   {
-    std::string text;
-    const cursiv::ParseResult result = parseExpr("a || b ?? c", text);
-    if (!result.cst().recovered() && result.diagnostics.empty())
-      return fail(
-          "a || b ?? c: mixing || and ?? without parentheses must not "
-          "parse clean");
+    const auto result =
+        language.language.parser->parse("a ?? b || c;\n", cursiv::kNoCancel);
+    CHECK(result.cst().recovered() || !result.diagnostics.empty());
   }
+  {
+    const auto result =
+        language.language.parser->parse("a || b ?? c;\n", cursiv::kNoCancel);
+    CHECK(result.cst().recovered() || !result.diagnostics.empty());
+  }
+}
 
-  std::printf("javascript: %zu example(s) parse clean\n", files.size());
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("javascript_grammar_test");
 }

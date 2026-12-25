@@ -4,8 +4,7 @@
 cursiv_generate_language(ID nasm
     GRAMMAR    nasm/NasmGrammar.hpp
     NAMESPACE  nasm::Nasm
-    EXTENSIONS .asm
-    OUT        nasm/generated)
+    EXTENSIONS .asm)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

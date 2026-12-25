@@ -1,10 +1,11 @@
 #pragma once
-#include <cstdio>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "verilog/ast.hpp"
 namespace verilog_native_followup {
-inline bool run(const cursiv::Parser& parser) {
+inline void run(const cursiv::Parser& parser) {
   namespace ast = verilog::ast;
   const char* source =
       "`define defineVALUE\nmodule m; `defineVALUE wire retained; endmodule\n"
@@ -13,17 +14,8 @@ inline bool run(const cursiv::Parser& parser) {
       "(negedge a*>(z-:c))=4; endspecify endmodule\n"
       "config cfg; design m; instance m.x use lib.cell1; "
       "instance m.y use lib.cell2:config; endconfig\n";
-  const auto r = parser.parse(source, cursiv::kNoCancel);
-  if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty()) {
-    std::fprintf(stderr,
-                 "verilog native prefix/path/config regression failed: %s\n",
-                 source);
-    for (const auto& d : r.diagnostics)
-      std::fprintf(stderr, "  kind=%d begin=%zu end=%zu element=%u\n",
-                   int(d.kind), std::size_t(d.begin), std::size_t(d.end),
-                   unsigned(d.element));
-    return false;
-  }
+  const auto r = cursiv::test::expectCleanParse(parser, source);
+
   bool retained = false, cell = false, config = false, parallel = false,
        full = false, edgeParallel = false, edgeFull = false;
   for (const auto* node : r.nodes()) {
@@ -44,15 +36,12 @@ inline bool run(const cursiv::Parser& parser) {
                   n->polarity == "-" && n->dataSource;
     }
   }
-  if (!retained || !cell || !config || !parallel || !full || !edgeParallel ||
-      !edgeFull) {
-    std::fprintf(stderr,
-                 "verilog native AST: retained%d cell%d config%d parallel%d "
-                 "full%d edgeParallel%d edgeFull%d\n",
-                 retained, cell, config, parallel, full, edgeParallel,
-                 edgeFull);
-    return false;
-  }
-  return true;
+  REQUIRE(retained);
+  REQUIRE(cell);
+  REQUIRE(config);
+  REQUIRE(parallel);
+  REQUIRE(full);
+  REQUIRE(edgeParallel);
+  CHECK(edgeFull);
 }
 }  // namespace verilog_native_followup

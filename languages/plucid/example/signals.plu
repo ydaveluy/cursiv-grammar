@@ -1,0 +1,149 @@
+// signals.plu -- stream processing over a measured signal.
+//
+// The result is one record per step: the sample, its smoothed value, running
+// statistics, a detected edge and a short report word.
+
+report
+where
+   period is current 24;
+
+   // the raw signal: a triangle wave with a glitch every seventeenth step
+   t = 0 fby t + 1;
+
+   triangle(n, p) =
+      if phase < half then phase else p - phase fi
+      where
+         phase = n mod p;
+         half = p div 2;
+      end;
+
+   glitch = if t mod 17 eq 16 then 9 else 0 fi;
+   sample = triangle(t, period) * 4 + glitch - 24;
+
+   // smoothing ------------------------------------------------------------
+   previous = first sample fby sample;
+   older = first sample fby previous;
+   smooth = (sample + previous * 2 + older) / 4.0;
+
+   median3(a, b, c) =
+      cond
+         (a <= b) and (b <= c) : b;
+         (c <= b) and (b <= a) : b;
+         (b <= a) and (a <= c) : a;
+         (c <= a) and (a <= b) : a;
+         default : c;
+      end;
+   cleaned = median3(older, previous, sample);
+
+   // running statistics -----------------------------------------------------
+   count = 1 fby count + 1;
+   total = sample fby total + next sample;
+   mean = total / count;
+   squares = sample * sample fby squares + next sample * next sample;
+   variance = squares / count - mean * mean;
+   deviation = sqrt abs variance;
+
+   highest = sample fby
+                if next sample > highest then next sample else highest fi;
+   lowest = sample fby
+                if next sample < lowest then next sample else lowest fi;
+   spread = highest - lowest;
+
+   // edges and crossings ----------------------------------------------------
+   above = cleaned > 0;
+   wasabove = false fby above;
+   rising = above and not wasabove;
+   falling = not above and wasabove;
+
+   crossings = 0 fby if rising or falling then crossings + 1
+                     else crossings fi;
+
+   risetimes = t whenever rising;
+   intervals = next risetimes - risetimes;
+   lastinterval = 0 fby intervals upon rising;
+
+   // peaks, held until the next one
+   peak = previous > older and previous >= sample;
+   held = 0 fby if peak then previous else held fi;
+   firstpeak = sample asa peak;
+
+   // a sampled view: every fourth value
+   decimated = sample wvr t mod 4 eq 0;
+   delayed = decimated attime (t div 4);
+
+   // classification ----------------------------------------------------------
+   level = case sample div 12 of
+              ˜2 : "deep";
+              ˜1 : "low";
+              0 : "middle";
+              1 : "high";
+              default : "outside";
+           end;
+
+   trend =
+      if sample > previous then "up"
+      elseif sample < previous then "down"
+      else "flat"
+      fi;
+
+   label = mkword (mkstring level ^ "-" ^ mkstring trend);
+
+   alarm = if abs (sample - smooth) > 2.5 * deviation then 'spike detected'
+           elseif spread > 60 then ‘range too wide’
+           else 'nominal'
+           fi;
+
+   // a window of the last five values, kept as a list
+   window = [% sample %] fby firstfive(next sample :: window);
+   firstfive(l) =
+      if isnull l then []
+      else take(5, l)
+      fi;
+   take(n, l) =
+      if n eq 0 or isnull l then []
+      else hd l :: take(n - 1, tl l)
+      fi;
+
+   sumlist(l) = if isnull l then 0 else hd l + sumlist(tl l) fi;
+   windowmean = sumlist(window) / 5;
+
+   // primes by a chain of filters, used to tag steps ------------------------
+   naturals = 2 fby naturals + 1;
+   primes = sieve(naturals);
+   sieve(s) =
+      first s fby sieve(s wvr s mod first s ne 0);
+
+   isprimestep = isprime(t);
+   isprime(n) = probe eq n
+      where
+         limit is current n;
+         probe = primes asa primes >= limit;
+      end;
+
+   // numeric demonstrations -------------------------------------------------
+   angle = t * 3.14159 / 12.0;
+   wave = sin angle * 10.0 + cos (angle * 2.0) * 3.0 + tan (angle / 8.0);
+   decibel = 20 * log10 (abs wave + 1.0) + log (count + 1);
+   power = 2 ** (t mod 8);
+   negative = 0 - power + ˜1.5;
+
+   // text handling
+   title = 'run of the triangle test';
+   heading = substr(title, 0, 3);
+   size = length title;
+   flags = [ "a" "b" "+*" 1 2.5 ˜3 nil [] ];
+
+   healthy = isnumber mean and isword label and isstring title
+             and islist flags and not isatom window;
+
+   status = if iserror mean then error
+            elseif iseod sample then eod
+            else "ok"
+            fi;
+
+   // the report itself
+   report = [% t, sample, cleaned, smooth, mean, deviation,
+               highest, lowest, crossings, lastinterval, held,
+               label, alarm, windowmean, isprimestep, wave, decibel,
+               negative, heading, size, healthy, status %];
+end

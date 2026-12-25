@@ -215,10 +215,12 @@ struct Cobol85 : cursiv::GrammarSpec {
   // exactly where PICTURE's own dot must be read instead.
   struct DOT_FS : terminal<lit<"."> + (some(cr<R"( \t\r\n\f)">) | eof)> {};
 
+  static constexpr auto blank = cr<R"( \t\f\v\r\n)">;
   // A PICTURE clause's body, read as one run: letters, digits and edit
   // characters with no internal space. A dot inside it is followed by one of
   // them, so the entry's closing period is never absorbed, even at the end.
-  static constexpr auto PicChar = cr<"0-9A-Za-z$/,:*()+<>-">;
+  static constexpr auto PicChar =
+      cr<"0-9A-Za-z$/:*()+<>-"> | (lit<","> + !blank);
   struct PICTURE : terminal<some(PicChar | (lit<"."> + PicChar))> {};
 
   struct EXECCICSLINE : terminal<lit<"*>EXECCICS"> + some(cr<R"( \t)">) +
@@ -227,6 +229,15 @@ struct Cobol85 : cursiv::GrammarSpec {
                                 many(cr<R"(^\n\r})">) + cr<R"(\n\r})">> {};
   struct EXECSQLIMSLINE : terminal<lit<"*>EXECSQLIMS"> + some(cr<R"( \t)">) +
                                    many(cr<R"(^\n\r})">) + cr<R"(\n\r})">> {};
+  // A comma or a semicolon followed by a space separates as a space does.
+  struct SEPARATOR : terminal<cr<",;"> + &blank> {};
+  // A comma glued to the next entry of a list.
+  static constexpr auto listComma = option(lit<",", !blank>);
+  // Between parentheses a comma is a token: one, no more, ends an argument.
+  template <auto Body>
+  static constexpr auto parenthesized =
+      skip(ignore<WS, NEWLINE>, hide<LINE_COMMENT>, lit<"("> + Body + lit<")">);
+  static constexpr auto argumentSeparator = lit<","> | lit<";">;
   struct COMMENTENTRYLINE
       : terminal<lit<"*>CE"> + some(cr<R"( \t)">) + many(cr<R"(^\n\r)">)> {};
 
@@ -337,33 +348,28 @@ struct Cobol85 : cursiv::GrammarSpec {
              assign<&ast::Identifier::name>(ref<CobolWord>) +
              many((ikw<"OF"> | ikw<"IN">)+append<&ast::Identifier::qualifiers>(
                  ref<CobolWord>)) +
-             option(lit<"("> +
-                    some(append<&ast::Identifier::subscripts>(ref<AllOperand> |
-                                                              ref<ArithExpr>),
-                         lit<",">) +
-                    lit<")">) +
-             option(lit<"("> +
-                    assign<&ast::Identifier::refModStart>(ref<ArithExpr>) +
-                    lit<":"> +
-                    option(assign<&ast::Identifier::refModLength>(
-                        ref<ArithExpr>)) +
-                    lit<")">)> {};
+             option(parenthesized<some(append<&ast::Identifier::subscripts>(
+                                           ref<AllOperand> | ref<ArithExpr>),
+                                       argumentSeparator)>) +
+             option(parenthesized<assign<&ast::Identifier::refModStart>(
+                                      ref<ArithExpr>) +
+                                  lit<":"> +
+                                  option(assign<&ast::Identifier::refModLength>(
+                                      ref<ArithExpr>))>)> {};
 
   struct FunctionCall
       : rule<create<ast::FunctionCall> + ikw<"FUNCTION"> +
              assign<&ast::FunctionCall::name>(
                  ikw<"INTEGER"> | ikw<"LENGTH"> | ikw<"RANDOM"> | ikw<"SUM"> |
                  ikw<"WHEN-COMPILED"> | ref<CobolWord>) +
-             option(lit<"("> +
-                    some(append<&ast::FunctionCall::args>(ref<ArithExpr>),
-                         lit<",">) +
-                    lit<")">) +
-             option(lit<"("> +
+             option(parenthesized<some(
+                        append<&ast::FunctionCall::args>(ref<ArithExpr>),
+                        argumentSeparator)>) +
+             option(parenthesized<
                     assign<&ast::FunctionCall::refModStart>(ref<ArithExpr>) +
                     lit<":"> +
                     option(assign<&ast::FunctionCall::refModLength>(
-                        ref<ArithExpr>)) +
-                    lit<")">)> {};
+                        ref<ArithExpr>))>)> {};
 
   struct SpecialRegister
       : rule<create<ast::SpecialRegister> +
@@ -522,10 +528,15 @@ struct Cobol85 : cursiv::GrammarSpec {
               assign<&ast::CondNot::operand>(ref<SimpleCondition>)) |
              ref<SimpleCondition>> {};
 
+  // `IS` is written before a relational operator or ZERO.
   struct AbbrevCond
       : rule<create<ast::AbbrevCond> +
-             option(flag<&ast::AbbrevCond::negated>(ikw<"NOT">)) +
-             option(assign<&ast::AbbrevCond::op>(ref<RelOp>)) +
+             ((option(flag<&ast::AbbrevCond::negated>(ikw<"NOT">)) +
+               option(option(ikw<"IS">) +
+                      assign<&ast::AbbrevCond::op>(ref<RelOp>))) |
+              (ikw<"IS"> + flag<&ast::AbbrevCond::negated>(ikw<"NOT">) +
+               assign<&ast::AbbrevCond::op>(ref<RelOp>)) |
+              (ikw<"IS"> + &(ikw<"ZERO"> | ikw<"ZEROS"> | ikw<"ZEROES">))) +
              ((lit<"("> + assign<&ast::AbbrevCond::value>(ref<ArithExpr>) +
                assign<&ast::AbbrevCond::nested>(ref<AbbrevCond>) + lit<")">) |
               assign<&ast::AbbrevCond::value>(ref<ArithExpr>))> {};
@@ -535,19 +546,21 @@ struct Cobol85 : cursiv::GrammarSpec {
   // must sit inline after the node it buries, not behind a separate ref<>.
   // Two tiers, not one: AND binds tighter than OR, so `a OR b AND c` reads
   // `a OR (b AND c)`.
-  struct AndCondition
-      : rule<ref<CombinableCondition> +
-             many(nest<ast::CondBinary, &ast::CondBinary::left>(
-                 assign<&ast::CondBinary::op>(ikw<"AND">) +
-                 (assign<&ast::CondBinary::right>(ref<CombinableCondition>) |
-                  assign<&ast::CondBinary::right>(ref<AbbrevCond>))))> {};
+  static constexpr auto andSteps =
+      many(nest<ast::CondBinary, &ast::CondBinary::left>(
+          assign<&ast::CondBinary::op>(ikw<"AND">) +
+          (assign<&ast::CondBinary::right>(ref<CombinableCondition>) |
+           assign<&ast::CondBinary::right>(ref<AbbrevCond>))));
+  struct AndCondition : rule<ref<CombinableCondition> + andSteps> {};
+  struct AbbrevAndCondition : rule<ref<AbbrevCond> + andSteps> {};
 
   struct ConditionRule
       : rule<ref<AndCondition> +
              many(nest<ast::CondBinary, &ast::CondBinary::left>(
                  assign<&ast::CondBinary::op>(ikw<"OR">) +
                  (assign<&ast::CondBinary::right>(ref<AndCondition>) |
-                  assign<&ast::CondBinary::right>(ref<AbbrevCond>))))> {};
+                  assign<&ast::CondBinary::right>(ref<AbbrevAndCondition>))))> {
+  };
 
   // =========================== data division ===========================
 
@@ -628,7 +641,7 @@ struct Cobol85 : cursiv::GrammarSpec {
                  (((ikw<"VALUE"> + option(ikw<"IS">)) |
                    (ikw<"VALUES"> + option(ikw<"ARE">))) +
                   some(append<&ast::DataItem::values>(ref<DataValueItem>),
-                       lit<",">)) |
+                       listComma)) |
                  (ikw<"OCCURS"> +
                   append<&ast::DataItem::occursMin>(ref<INTLIT>) +
                   option(ikw<"TO"> +
@@ -840,8 +853,8 @@ struct Cobol85 : cursiv::GrammarSpec {
                    option(ikw<"CHARACTER">)) |
                   ((ikw<"JUSTIFIED"> | ikw<"JUST">)+option(ikw<"RIGHT">)) |
                   (ikw<"BLANK"> + option(ikw<"WHEN">) + ikw<"ZERO">) |
-                  (ikw<"SUM"> + some(ref<CobolWord>, lit<",">) +
-                   option(ikw<"UPON"> + some(ref<CobolWord>, lit<",">))) |
+                  (ikw<"SUM"> + some(ref<CobolWord>, listComma) +
+                   option(ikw<"UPON"> + some(ref<CobolWord>, listComma))) |
                   (ikw<"RESET"> + option(ikw<"ON">) +
                    (ikw<"FINAL"> | ref<CobolWord>)) |
                   (ikw<"GROUP"> + option(ikw<"INDICATE">))) +
@@ -2299,7 +2312,7 @@ struct Cobol85 : cursiv::GrammarSpec {
   };
 
   using entry = CompilationUnit;
-  using ignored = list<WS, NEWLINE>;
+  using ignored = list<WS, NEWLINE, SEPARATOR>;
   using hidden = list<LINE_COMMENT>;
 };
 

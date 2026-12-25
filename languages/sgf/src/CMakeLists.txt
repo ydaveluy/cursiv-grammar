@@ -4,8 +4,7 @@
 cursiv_generate_language(ID sgf
     GRAMMAR    sgf/SgfGrammar.hpp
     NAMESPACE  sgf::Sgf
-    EXTENSIONS .sgf
-    OUT        sgf/generated)
+    EXTENSIONS .sgf)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

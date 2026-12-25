@@ -4,8 +4,7 @@
 cursiv_generate_language(ID pest
     GRAMMAR    pest/PestGrammar.hpp
     NAMESPACE  pest::Pest
-    EXTENSIONS .pest
-    OUT        pest/generated)
+    EXTENSIONS .pest)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

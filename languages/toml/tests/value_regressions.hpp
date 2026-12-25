@@ -1,29 +1,23 @@
 #pragma once
 #include <cmath>
-#include <cstdio>
 #include <limits>
 #include <string>
 #include <string_view>
 #include <variant>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "toml/CoreServices.hpp"
 #include "toml/ast.hpp"
 namespace value_regressions {
-inline bool run() {
+inline void run() {
   namespace ast = toml::ast;
   const auto language = cursiv::createLanguage<toml::TomlCoreServices,
                                                toml::TomlSharedCoreServices,
                                                toml::install_core_module>();
-  bool ok = true;
-  const auto check = [&](bool pass, const char* message) {
-    if (!pass) {
-      std::fprintf(stderr, "toml values: %s\n", message);
-      ok = false;
-    }
-  };
+
   const auto clean = [](const cursiv::ParseResult& r) {
     return r.accepted && !r.cst().recovered() && r.diagnostics.empty();
   };
@@ -38,17 +32,16 @@ inline bool run() {
         "#ok\r\nx=1", "x=1\r\n[a]\r\ny=2"}) {
     const auto parsed =
         language.language.parser->parse(source, cursiv::kNoCancel);
-    check(clean(parsed), "native table/comment line syntax");
-    check(cursiv::test::validationHelper(language.language, source)
-              .diagnostics.empty(),
-          "valid table/comment lines have no diagnostics");
+    CHECK(clean(parsed));
+    CHECK(cursiv::test::validationHelper(language.language, source)
+              .diagnostics.empty());
   }
   for (const char* source :
        {"[a] x=1", "[a]x=1", "x=1[a]", "[a][b]", "[[a]] x=1", "#bad\x01\nx=1",
-        "#bad\x7f\nx=1", "#rawCR\rx=1"})
-    check(!cursiv::test::validationHelper(language.language, source)
-               .diagnostics.empty(),
-          "invalid table/comment lines are diagnosed");
+        "#bad\x7f\nx=1", "#rawCR\rx=1"}) {
+    CHECK(!cursiv::test::validationHelper(language.language, source)
+               .diagnostics.empty());
+  }
   struct StringCase {
     const char* source;
     std::string_view value;
@@ -56,8 +49,7 @@ inline bool run() {
   for (const char* source :
        {"v=\"\xff\"", "v='\xff'", "v=\"\"\"\xff\"\"\"", "v='''\xed\xa0\x80'''",
         "v=\"\\\xff\"", "\"\xff\"=1"})
-    check(!clean(language.language.parser->parse(source, cursiv::kNoCancel)),
-          "malformed UTF-8 is rejected in every string form");
+    CHECK(!clean(language.language.parser->parse(source, cursiv::kNoCancel)));
   for (const auto& c : {
            StringCase{"v = 'café 😀'\n", "café 😀"},
            StringCase{
@@ -107,12 +99,10 @@ inline bool run() {
     const auto r = language.language.parser->parse(c.source, cursiv::kNoCancel);
     const auto* kv = entry(r);
     const auto* v = kv ? std::get_if<std::string>(&kv->value) : nullptr;
-    check(clean(r) && v && *v == c.value,
-          "decoded string value, including multiline boundaries and escapes");
+    CHECK(clean(r) && v && *v == c.value);
     const auto validated =
         cursiv::test::validationHelper(language.language, c.source);
-    check(validated.diagnostics.empty(),
-          "valid escaped string has no runtime error");
+    CHECK(validated.diagnostics.empty());
   }
   struct IntegerCase {
     const char* source;
@@ -129,8 +119,7 @@ inline bool run() {
     const auto r = language.language.parser->parse(c.source, cursiv::kNoCancel);
     const auto* kv = entry(r);
     const auto* v = kv ? std::get_if<std::int64_t>(&kv->value) : nullptr;
-    check(clean(r) && v && *v == c.value,
-          "integer classification and exact signed/radix value");
+    CHECK(clean(r) && v && *v == c.value);
   }
   struct FloatCase {
     const char* source;
@@ -144,17 +133,15 @@ inline bool run() {
     const auto r = language.language.parser->parse(c.source, cursiv::kNoCancel);
     const auto* kv = entry(r);
     const auto* v = kv ? std::get_if<double>(&kv->value) : nullptr;
-    check(clean(r) && v && *v == c.value &&
-              std::signbit(*v) == std::signbit(c.value),
-          "float overflow/underflow and signed zero");
+    CHECK(clean(r) && v && *v == c.value &&
+          std::signbit(*v) == std::signbit(c.value));
   }
   {
     const auto r =
         language.language.parser->parse("v=-nan\n", cursiv::kNoCancel);
     const auto* kv = entry(r);
     const auto* v = kv ? std::get_if<double>(&kv->value) : nullptr;
-    check(clean(r) && v && std::isnan(*v) && std::signbit(*v),
-          "negative NaN retains its sign");
+    CHECK(clean(r) && v && std::isnan(*v) && std::signbit(*v));
   }
   struct DateCase {
     const char* token;
@@ -172,11 +159,9 @@ inline bool run() {
     const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
     const auto* kv = entry(r);
     const auto* v = kv ? std::get_if<ast::DateTime>(&kv->value) : nullptr;
-    check(clean(r) && v && v->kind == c.kind && v->text == c.token,
-          "date/time classification and exact written spelling");
-    check(cursiv::test::validationHelper(language.language, source)
-              .diagnostics.empty(),
-          "valid calendar value");
+    CHECK(clean(r) && v && v->kind == c.kind && v->text == c.token);
+    CHECK(cursiv::test::validationHelper(language.language, source)
+              .diagnostics.empty());
   }
   {
     const auto r =
@@ -184,9 +169,8 @@ inline bool run() {
 )TOML",
                                         cursiv::kNoCancel);
     const auto* kv = entry(r);
-    check(clean(r) && kv && kv->key && kv->key->parts.size() == 2 &&
-              kv->key->parts[0] == "a" && kv->key->parts[1] == "b\nc",
-          "quoted key components decode without joining their paths");
+    CHECK(clean(r) && kv && kv->key && kv->key->parts.size() == 2 &&
+          kv->key->parts[0] == "a" && kv->key->parts[1] == "b\nc");
   }
   {
     const auto r = language.language.parser->parse(
@@ -196,20 +180,18 @@ inline bool run() {
     const auto* kv = entry(r);
     const auto* pv = kv ? std::get_if<ast::Array*>(&kv->value) : nullptr;
     const auto* a = pv ? *pv : nullptr;
-    check(clean(r) && a && a->items.size() == 3 &&
-              std::get<std::string>(a->items[0]) == "a\nb",
-          "nested array string value");
+    CHECK(clean(r) && a && a->items.size() == 3 &&
+          std::get<std::string>(a->items[0]) == "a\nb");
     const auto* nested = a && a->items.size() == 3
                              ? std::get<ast::Array*>(a->items[1])
                              : nullptr;
     const auto* inlined = a && a->items.size() == 3
                               ? std::get<ast::InlineTable*>(a->items[2])
                               : nullptr;
-    check(nested && nested->parent == a && nested->items.size() == 2 &&
-              std::get<bool>(nested->items[0]) && inlined &&
-              inlined->parent == a && inlined->entries.size() == 1 &&
-              std::holds_alternative<ast::DateTime>(inlined->entries[0]->value),
-          "nested structures retain types and parents");
+    CHECK(nested && nested->parent == a && nested->items.size() == 2 &&
+          std::get<bool>(nested->items[0]) && inlined && inlined->parent == a &&
+          inlined->entries.size() == 1 &&
+          std::holds_alternative<ast::DateTime>(inlined->entries[0]->value));
   }
   for (const char* source :
        {"a.b=1\na.c=2\n", "[a.b]\nx=1\n[a]\ny=2\n",
@@ -218,13 +200,11 @@ inline bool run() {
         "event = 1990-12-31T23:59:60Z\n",
         "event = 1991-01-01T00:59:60+01:00\n"}) {
     const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
-    check(clean(r) && cursiv::test::validationHelper(language.language, source)
-                          .diagnostics.empty(),
-          "valid dotted/quoted/array-table namespaces");
+    CHECK(clean(r) && cursiv::test::validationHelper(language.language, source)
+                          .diagnostics.empty());
   }
   for (const auto* source : {"[ [a]]\nx=1\n", "[[a] ]\nx=1\n"})
-    check(!clean(language.language.parser->parse(source, cursiv::kNoCancel)),
-          "array-table brackets must be adjacent");
+    CHECK(!clean(language.language.parser->parse(source, cursiv::kNoCancel)));
   for (const char* source : {"a=1\na=2\n",
                              "a=1\n\"\\u0061\"=2\n",
                              "a=1\na.b=2\n",
@@ -247,25 +227,19 @@ inline bool run() {
                              "v=\"\\uZZZZ\"\n",
                              "v=\"a\001b\"\n"}) {
     const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
-    check(
-        clean(r),
-        "invalid scalar/namespace remains parsable without conversion errors");
+    CHECK(clean(r));
     const auto validated =
         cursiv::test::validationHelper(language.language, source);
-    check(!validated.diagnostics.empty(),
-          "invalid scalar/namespace is diagnosed at runtime");
+    CHECK(!validated.diagnostics.empty());
     for (const auto& d : validated.diagnostics)
-      check(d.range.end > d.range.begin,
-            "runtime diagnostics have source spans");
+      CHECK(d.range.end > d.range.begin);
   }
   {
     const std::string source = R"TOML(v=["\q",2023-02-29,9223372036854775808]
 )TOML";
     const auto validated =
         cursiv::test::validationHelper(language.language, source);
-    check(validated.diagnostics.size() == 3,
-          "all array scalar positions are validated");
+    CHECK(validated.diagnostics.size() == 3);
   }
-  return ok;
 }
 }  // namespace value_regressions

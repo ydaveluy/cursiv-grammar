@@ -4,8 +4,7 @@
 cursiv_generate_language(ID tnsnames
     GRAMMAR    tnsnames/TnsnamesGrammar.hpp
     NAMESPACE  tnsnames::Tnsnames
-    EXTENSIONS .ora
-    OUT        tnsnames/generated)
+    EXTENSIONS .ora)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

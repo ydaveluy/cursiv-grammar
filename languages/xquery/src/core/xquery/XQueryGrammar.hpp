@@ -1502,9 +1502,15 @@ struct XQuery : cursiv::GrammarSpec {
       | append<&ast::Prolog::items>(ref<NamedRecordTypeDecl>)  //
       | append<&ast::Prolog::items>(ref<OptionDecl>);
 
+  // `declare` before one of these words opens a declaration, never the query
+  // body.
+  static constexpr auto DeclarationStart =
+      kw<"declare"> + (kw<"variable"> | kw<"function"> | kw<"type"> |
+                       kw<"record"> | kw<"option"> | kw<"context"> |
+                       kw<"namespace"> | kw<"default">);
   struct Prolog : rule<create<ast::Prolog>(many(PrologFirstItem + lit<";">) +
-                                           many(PrologSecondItem + lit<";">))> {
-  };
+                                           many(PrologSecondItem + lit<";">)) +
+                       !DeclarationStart> {};
 
   // ---- module / query list --------------------------------------------
 

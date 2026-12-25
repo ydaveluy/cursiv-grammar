@@ -2,11 +2,10 @@
 // The smoke test of the language: build the container the way a workspace
 // does, read every sample, and check the tree.
 
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -16,41 +15,37 @@
 
 namespace {
 
-int fail(const char* sample, const char* what) {
-  std::fprintf(stderr, "mps: %s: %s\n", sample, what);
-  return 1;
-}
-
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<mps::MpsCoreServices, mps::MpsSharedCoreServices,
                              mps::install_core_module>();
-  if (!audit_regressions::run(language.language, *language.shared)) return 1;
-  if (!quadratic_header_cases::run(language.language)) return 1;
+  audit_regressions::run(language.language, *language.shared);
+  quadratic_header_cases::run(language.language);
 
   {
     const std::string source =
         "NAME TEST FREE\nOBJSENSE MAX\nROWS\n N COST\n L LIMIT\n"
         "COLUMNS\n X COST 1D+2 LIMIT 2\nRHS\n LIMIT 4\nENDATA\n";
     const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* model = result.valueAs<mps::ast::Model>();
     const auto* column =
         model && model->columns.size() == 1
             ? cursiv::ast_cast<mps::ast::ColumnCard>(model->columns[0])
             : nullptr;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !model || !model->free ||
-        model->name != "TEST" || model->objectiveSenses.size() != 1 ||
-        model->objectiveSenses[0] != "MAX" || !column ||
-        column->entries.size() != 2 || column->entries[0]->value != "1D+2" ||
-        model->rhs.size() != 1 || model->rhs[0]->fields.size() != 2 ||
-        model->rhs[0]->fields[0] != "LIMIT" || model->rhs[0]->fields[1] != "4")
-      return fail(
-          "native profile",
-          "FREE, objective sense and raw coefficient/card fields changed");
+
+    REQUIRE(model);
+    REQUIRE(model->free);
+    CHECK(model->name == "TEST");
+    REQUIRE(model->objectiveSenses.size() == 1);
+    CHECK(model->objectiveSenses[0] == "MAX");
+    REQUIRE(column);
+    REQUIRE(column->entries.size() == 2);
+    CHECK(column->entries[0]->value == "1D+2");
+    REQUIRE(model->rhs.size() == 1);
+    REQUIRE(model->rhs[0]->fields.size() == 2);
+    CHECK(model->rhs[0]->fields[0] == "LIMIT");
+    CHECK(model->rhs[0]->fields[1] == "4");
   }
 
   {
@@ -60,21 +55,21 @@ int main() {
         "    X         COST    " +
         padding + "-3\nRHS\n    R         LIMIT   " + padding + "4.0\nENDATA\n";
     const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* model = result.valueAs<mps::ast::Model>();
     const auto* column =
         model && model->columns.size() == 1
             ? cursiv::ast_cast<mps::ast::ColumnCard>(model->columns[0])
             : nullptr;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !column || column->entries.size() != 1 ||
-        column->entries[0]->row != "COST" ||
-        column->entries[0]->value != "-3" || model->rhs.size() != 1 ||
-        model->rhs[0]->fields.size() != 3 ||
-        model->rhs[0]->fields[1] != "LIMIT" ||
-        model->rhs[0]->fields[2] != "4.0")
-      return fail("free-format spacing",
-                  "a coefficient outside the fixed field changed the card");
+
+    REQUIRE(column);
+    REQUIRE(column->entries.size() == 1);
+    CHECK(column->entries[0]->row == "COST");
+    CHECK(column->entries[0]->value == "-3");
+    REQUIRE(model->rhs.size() == 1);
+    REQUIRE(model->rhs[0]->fields.size() == 3);
+    CHECK(model->rhs[0]->fields[1] == "LIMIT");
+    CHECK(model->rhs[0]->fields[2] == "4.0");
   }
   for (const std::string spaces :
        {"  ", "       ", "                 ", " \t "}) {
@@ -84,29 +79,31 @@ int main() {
                                "\nBOUNDS\n MI  DE                   12\n"
                                " UP             DE       12  +2.75\nENDATA\n\t";
     const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* model = result.valueAs<mps::ast::Model>();
     const auto* column =
         model && model->columns.size() == 1
             ? cursiv::ast_cast<mps::ast::ColumnCard>(model->columns[0])
             : nullptr;
-    if (!result.accepted || !result.diagnostics.empty() || !column ||
-        column->entries.size() != 2 || column->entries[0]->row != "COST" ||
-        column->entries[0]->value != "1" ||
-        column->entries[1]->row != "LIMIT" ||
-        column->entries[1]->value != "2" || model->rhs.size() != 1 ||
-        model->rhs[0]->fields.size() != 5 ||
-        model->rhs[0]->fields[3] != "LIMIT" ||
-        model->rhs[0]->fields[4] != "2" || model->bounds.size() != 2 ||
-        model->bounds[0]->fields.size() != 2 ||
-        model->bounds[0]->fields[0] != "DE" ||
-        model->bounds[0]->fields[1] != "12" ||
-        model->bounds[1]->fields.size() != 3 ||
-        model->bounds[1]->fields[0] != "DE" ||
-        model->bounds[1]->fields[1] != "12" ||
-        model->bounds[1]->fields[2] != "+2.75")
-      return fail("free-format fields",
-                  "coefficient pairs, bounds or trailing whitespace changed");
+
+    REQUIRE(column);
+    REQUIRE(column->entries.size() == 2);
+    CHECK(column->entries[0]->row == "COST");
+    CHECK(column->entries[0]->value == "1");
+    CHECK(column->entries[1]->row == "LIMIT");
+    CHECK(column->entries[1]->value == "2");
+    REQUIRE(model->rhs.size() == 1);
+    REQUIRE(model->rhs[0]->fields.size() == 5);
+    CHECK(model->rhs[0]->fields[3] == "LIMIT");
+    CHECK(model->rhs[0]->fields[4] == "2");
+    REQUIRE(model->bounds.size() == 2);
+    REQUIRE(model->bounds[0]->fields.size() == 2);
+    CHECK(model->bounds[0]->fields[0] == "DE");
+    CHECK(model->bounds[0]->fields[1] == "12");
+    REQUIRE(model->bounds[1]->fields.size() == 3);
+    CHECK(model->bounds[1]->fields[0] == "DE");
+    CHECK(model->bounds[1]->fields[1] == "12");
+    CHECK(model->bounds[1]->fields[2] == "+2.75");
   }
 
   for (const bool fixed : {true, false}) {
@@ -126,24 +123,25 @@ int main() {
                : " PL            B    X") +
         "\nENDATA\n";
     const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* model = result.valueAs<mps::ast::Model>();
     const auto* column =
         model && model->columns.size() == 1
             ? cursiv::ast_cast<mps::ast::ColumnCard>(model->columns[0])
             : nullptr;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !column || column->name != columnName ||
-        column->entries.size() != 2 || column->entries[0]->row != row ||
-        column->entries[0]->value != "1" ||
-        column->entries[1]->row != "LIMIT" ||
-        column->entries[1]->value != "2" || model->bounds.size() != 1 ||
-        model->bounds[0]->fields.size() != (fixed ? 3u : 2u) ||
-        model->bounds[0]->fields[0] != boundSet ||
-        model->bounds[0]->fields[1] != columnName ||
-        (fixed && model->bounds[0]->fields[2] != "5"))
-      return fail("document format",
-                  "aligned columns and late bounds use inconsistent fields");
+
+    REQUIRE(column);
+    CHECK(column->name == columnName);
+    REQUIRE(column->entries.size() == 2);
+    CHECK(column->entries[0]->row == row);
+    CHECK(column->entries[0]->value == "1");
+    CHECK(column->entries[1]->row == "LIMIT");
+    CHECK(column->entries[1]->value == "2");
+    REQUIRE(model->bounds.size() == 1);
+    REQUIRE(model->bounds[0]->fields.size() == (fixed ? 3u : 2u));
+    CHECK(model->bounds[0]->fields[0] == boundSet);
+    CHECK(model->bounds[0]->fields[1] == columnName);
+    CHECK(!fixed || model->bounds[0]->fields[2] == "5");
   }
 
   for (const bool free : {false, true}) {
@@ -154,44 +152,120 @@ int main() {
         "    Y         F                    1\nRHS\n    34  DE 8    F        "
         "6\nENDATA\n";
     const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* model = result.valueAs<mps::ast::Model>();
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !model || model->rhs.size() != 1 ||
-        model->rhs[0]->fields.size() != (free ? 5u : 3u) ||
-        model->rhs[0]->fields[0] != (free ? "34" : "34  DE 8") ||
-        model->rhs[0]->fields[1] != (free ? "DE" : "F"))
-      return fail("ambiguous model",
-                  "the NAME card selects the wrong RHS fields");
+
+    REQUIRE(model);
+    REQUIRE(model->rhs.size() == 1);
+    REQUIRE(model->rhs[0]->fields.size() == (free ? 5u : 3u));
+    CHECK(model->rhs[0]->fields[0] == (free ? "34" : "34  DE 8"));
+    CHECK(model->rhs[0]->fields[1] == (free ? "DE" : "F"));
+  }
+
+  // The cards of every section decide the format: one card out of the columns
+  // makes the whole deck free, where a blank ends a name.
+  for (const bool fixed : {true, false}) {
+    const std::string source =
+        std::string("NAME          TEST\n* comment\n\nOBJSENSE\n") +
+        "    MAX\nROWS\n N  COST\n L  LIMIT\nCOLUMNS\n"
+        "    M1        'MARKER'                 'INTORG'\n"
+        "    X         COST                 1   LIMIT                2\n"
+        "RHS\n    R H       LIMIT                4\n"
+        "RANGES\n    R G       LIMIT                1\n"
+        "BOUNDS\n UP B         X                    3\n" +
+        (fixed ? " FR B         X\n" : " FR B X\n") +
+        "QSECTION COST\n    X         COST                 2\nENDATA\n";
+    const auto result =
+        cursiv::test::expectCleanParse(*language.language.parser, source);
+    const auto* model = result.valueAs<mps::ast::Model>();
+
+    REQUIRE(model);
+    CHECK(model->rows.size() == 2);
+    CHECK(model->columns.size() == 2);
+    REQUIRE(model->rhs.size() == 1);
+    REQUIRE(model->rhs[0]->fields.size() == (fixed ? 3u : 4u));
+    CHECK(model->rhs[0]->fields[0] == (fixed ? "R H" : "R"));
+    REQUIRE(model->ranges.size() == 1);
+    CHECK(model->ranges[0]->fields[0] == (fixed ? "R G" : "R"));
+    REQUIRE(model->bounds.size() == 2);
+    REQUIRE(model->bounds[1]->fields.size() == 2);
+    CHECK(model->bounds[1]->fields[1] == "X");
+    REQUIRE(model->quadratic.size() == 1);
+    CHECK(model->quadratic[0]->cards.size() == 1);
+  }
+
+  // A card named like a marker may hold more fields in a free deck, and a card
+  // with an error leaves the others whole.
+  {
+    const std::string source =
+        "NAME T\nROWS\n N C\n L R\nCOLUMNS\n M 'MARKER' 'INTORG' R 2\n"
+        " X C 1 R 2\n M 'MARKER' 'INTEND'\nRHS\n RHS R 4\nENDATA\n";
+    const auto result =
+        cursiv::test::expectCleanParse(*language.language.parser, source);
+    const auto* model = result.valueAs<mps::ast::Model>();
+
+    REQUIRE(model);
+    REQUIRE(model->columns.size() == 3);
+    const auto* card =
+        cursiv::ast_cast<mps::ast::ColumnCard>(model->columns[0]);
+    REQUIRE(card);
+    CHECK(card->name == "M");
+    CHECK(card->entries.size() == 2);
+
+    auto damaged = source;
+    damaged.insert(damaged.find("\n L R"), " D");
+    const auto repaired =
+        language.language.parser->parse(damaged, cursiv::kNoCancel);
+    const auto* rest = repaired.valueAs<mps::ast::Model>();
+
+    CHECK(repaired.diagnostics.size() == 1);
+    REQUIRE(rest);
+    CHECK(rest->rows.size() == 2);
+    CHECK(rest->columns.size() == 3);
+    CHECK(rest->rhs.size() == 1);
+  }
+
+  // Text after the name of the NAME card is kept as a remark.
+  {
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "NAME          ADLITTLE SIZE: N=97, M=57, NZ=480\nROWS\n N  C\n"
+        "ENDATA\n");
+    const auto* model = result.valueAs<mps::ast::Model>();
+
+    REQUIRE(model);
+    CHECK(model->name == "ADLITTLE");
+    CHECK(model->remark == "SIZE: N=97, M=57, NZ=480");
+    CHECK(!model->free);
   }
 
   const char* const samples[] = {
-      CURSIV_EXAMPLE_DIR "/example1.mps",
-      CURSIV_EXAMPLE_DIR "/sample1.mps",
-      CURSIV_EXAMPLE_DIR "/sample2.mps",
+      CURSIV_EXAMPLE_DIR "/egout.mps",   CURSIV_EXAMPLE_DIR "/example1.mps",
+      CURSIV_EXAMPLE_DIR "/sample1.mps", CURSIV_EXAMPLE_DIR "/sample2.mps",
       CURSIV_TEST_DIR "/integer.mps",
   };
 
   for (const char* const sample : samples) {
-    std::ifstream file(sample);
-    if (!file) return fail(sample, "the sample document is not readable");
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+    const std::string text = cursiv::test::readFile(sample);
+    CHECK(!text.empty());
 
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered()) return fail(sample, "does not parse clean");
-    if (!result.diagnostics.empty()) return fail(sample, "carries diagnostics");
+        cursiv::test::expectCleanParse(*language.language.parser, text, sample);
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr || root->type != &cursiv::kAstTypeTag<mps::ast::Model>)
-      return fail(sample, "the parse built no Model");
+    const auto* const root = result.valueAs<mps::ast::Model>();
+    REQUIRE(root != nullptr);
 
-    const auto& model = *static_cast<const mps::ast::Model*>(root);
-    if (model.rows.empty() || model.columns.empty() || model.rhs.empty())
-      return fail(sample, "the model is missing a mandatory section");
+    const auto& model = *root;
+    REQUIRE(!model.rows.empty());
+    REQUIRE(!model.columns.empty());
+    CHECK((!model.rhs.empty() || !model.bounds.empty()));
   }
+}
 
-  std::puts("mps: every sample parses");
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("mps_grammar_test");
 }

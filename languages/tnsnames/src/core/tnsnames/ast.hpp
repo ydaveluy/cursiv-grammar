@@ -117,6 +117,8 @@ struct Description : cursiv::Extends<cursiv::AstNode> {
   bool sourceRoute() const {
     return !sourceRouteValues.empty() && sourceRouteValues.back();
   }
+  vector<boolean> hsValues;  // HS written beside CONNECT_DATA, not inside
+  bool hs() const { return !hsValues.empty() && hsValues.back(); }
   vector<uint64> sdus;
   vector<uint64> recvBufs;
   vector<uint64> sendBufs;

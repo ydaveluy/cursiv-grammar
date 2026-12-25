@@ -424,11 +424,16 @@ struct InitDeclarator : cursiv::Extends<cursiv::AstNode> {
   Expr* bitWidth;
 };
 
+// An item that begins with its specifiers: a declaration or a function
+// definition.
+struct SpecifiedItem : cursiv::Extends<Item> {
+  Specifiers* specifiers;
+};
+
 // A declaration is an item and not a statement: C's grammar says a block item
 // is a declaration or a statement, and this AST says the same. It is also what
 // a struct's member list holds, and what a `for` clause may start with.
-struct Declaration : cursiv::Extends<Item> {
-  Specifiers* specifiers;
+struct Declaration : cursiv::Extends<SpecifiedItem> {
   vector<InitDeclarator*> declarators;
 };
 
@@ -446,8 +451,7 @@ struct StaticAssertDecl : cursiv::Extends<Item> {
 // alone as a declaration.
 struct AttributeDecl : cursiv::Extends<Item> {};
 
-struct FunctionDef : cursiv::Extends<Item> {
-  Specifiers* specifiers;
+struct FunctionDef : cursiv::Extends<SpecifiedItem> {
   Declarator* declarator;
   vector<Declaration*> paramDeclarations;  // K&R's separate `int a; char *b;`
   CompoundStmt* body;

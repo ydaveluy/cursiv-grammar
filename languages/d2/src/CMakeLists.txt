@@ -4,8 +4,7 @@
 cursiv_generate_language(ID d2
     GRAMMAR    d2/D2Grammar.hpp
     NAMESPACE  d2::D2
-    EXTENSIONS .d2
-    OUT        d2/generated)
+    EXTENSIONS .d2)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

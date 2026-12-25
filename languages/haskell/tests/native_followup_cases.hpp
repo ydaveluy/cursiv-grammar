@@ -1,21 +1,16 @@
 #pragma once
-#include <cstdio>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "haskell/ast.hpp"
 
 namespace haskell_native_followup {
-inline bool run(const cursiv::CoreServices& language) {
+inline void run(const cursiv::CoreServices& language) {
   const cursiv::Parser& parser = *language.parser;
-  bool ok = true;
-  const auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "haskell native: %s\n", message);
-      ok = false;
-    }
-  };
+
   for (const std::string& source :
        {std::string("x\u00a0=\u20031\n"), std::string("x\v=\v1\n"),
         std::string("{-# custom ignored body #-}\nmodule Audit where x = 1\n"),
@@ -28,59 +23,76 @@ inline bool run(const cursiv::CoreServices& language) {
         std::string("f :: (,) a b -> ( )\n"),
         std::string(
             "f = (1 `mod`)\ng = (`mod` 2)\nh = (Data.List.++ [1])\n")}) {
-    const auto result = parser.parse(source, cursiv::kNoCancel);
-    check(result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty() && result.value,
-          "report lexical form, builtin type constructor or qualified/backtick "
-          "section");
+    cursiv::test::expectCleanParse(parser, source, source);
   }
   {
-    const auto result =
-        parser.parse("f = do putStrLn \"a\"\n       putStrLn \"b\"\ng = 1\n",
-                     cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        parser, "f = do putStrLn \"a\"\n       putStrLn \"b\"\ng = 1\n");
     const auto* mod = result.valueAs<haskell::ast::Module>();
     bool twoStatements = false;
     for (const auto* node : result.nodes())
       if (const auto* expr = cursiv::ast_cast<haskell::ast::DoExpr>(node))
         twoStatements = expr->stmts.size() == 2;
-    check(result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty() && mod && mod->decls.size() == 2 &&
-              twoStatements,
-          "inline do layout");
+    CHECK(mod && mod->decls.size() == 2 && twoStatements);
     for (const char* source :
          {"f = do putStrLn \"a\"\n       putStrLn \"b\"\n",
           "f = do\tputStrLn \"a\"\n        putStrLn \"b\"\n",
           "f = do { putStrLn \"a\";\n putStrLn \"b\" }\n"}) {
       const auto validation = cursiv::test::validationHelper(language, source);
-      check(validation.diagnostics.empty(), "valid do layout");
+      CHECK(validation.diagnostics.empty());
     }
     const auto validation = cursiv::test::validationHelper(
         language, "f = do putStrLn \"a\"\n      putStrLn \"b\"\n");
-    check(!validation.diagnostics.empty(), "misaligned do layout");
+    CHECK(!validation.diagnostics.empty());
   }
   {
-    const auto result = parser.parse(
+    const auto result = cursiv::test::expectCleanParse(
+        parser,
         "{-# LANGUAGE LambdaCase #-}\n -- another extension\n  {-# LANGUAGE "
         "DataKinds #-}\n"
-        "module M where\n  f = 1\n  g = f\n",
-        cursiv::kNoCancel);
+        "module M where\n  f = 1\n  g = f\n");
     const auto* mod = result.valueAs<haskell::ast::Module>();
-    check(result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty() && mod && mod->pragmas.size() == 2 &&
-              mod->decls.size() == 2,
-          "header pragmas at different columns precede the module layout");
-  }
-  for (const char* source : {"x = '\\q'\n", "x = '\\&'\n", "x = '\\^a'\n",
-                             "s = \"a\nb\"\n", "s = \"\\unknown\"\n"}) {
-    const auto result = parser.parse(source, cursiv::kNoCancel);
-    check(!result.accepted || result.cst().recovered() ||
-              !result.diagnostics.empty(),
-          "invalid escape or literal newline must not parse clean");
+    CHECK(mod && mod->pragmas.size() == 2 && mod->decls.size() == 2);
   }
   {
-    const auto result = parser.parse(
-        "module M where\n  f = let\n    x = 1\n    y = x\n    in y\n  g = 2\n",
-        cursiv::kNoCancel);
+    // The pragmas that open a file belong to its header, up to the first one
+    // that is a declaration.
+    const auto result = cursiv::test::expectCleanParse(
+        parser,
+        "{-# LANGUAGE GADTs #-}\n{-# OPTIONS_GHC -Wall #-}\n{-# other x #-}\n"
+        "{-# INLINE f #-}\n{-# LANGUAGE MagicHash #-}\nf = 1\n"
+        "{-# RULES \"r\" f = g #-}\n");
+    const auto* mod = result.valueAs<haskell::ast::Module>();
+    REQUIRE(mod && mod->pragmas.size() == 3 && mod->decls.size() == 4);
+    const auto kind = [](const cursiv::AstNode* node) {
+      const auto* pragma = cursiv::ast_cast<haskell::ast::PragmaDecl>(node);
+      return pragma ? std::string(pragma->kind) : std::string();
+    };
+    CHECK(kind(mod->pragmas[1]) == "OPTIONS_GHC" &&
+          kind(mod->pragmas[2]) == "other" && kind(mod->decls[0]) == "INLINE" &&
+          kind(mod->decls[3]) == "RULES");
+    CHECK(cursiv::ast_cast<haskell::ast::LanguagePragmaDecl>(mod->decls[1]) !=
+          nullptr);
+  }
+  {
+    const auto result = cursiv::test::expectCleanParse(
+        parser, "{-# LANGUAGE GADTs #-};{-# LANGUAGE MagicHash #-} f = 1\n");
+    const auto* mod = result.valueAs<haskell::ast::Module>();
+    CHECK(mod && mod->pragmas.size() == 2 && mod->decls.size() == 1);
+  }
+  for (const char* source :
+       {"x = '\\q'\n", "x = '\\&'\n", "x = '\\^a'\n", "s = \"a\nb\"\n",
+        "s = \"\\unknown\"\n", "{-# LANGUAGE GADTs #-}\nmodule = 1\n",
+        "{-# LANGUAGE GADTs #-};{-# LANGUAGE MagicHash #-}\nmodule = 1\n",
+        "f = a where\n  b = 1 c = 2\n"}) {
+    const auto result = parser.parse(source, cursiv::kNoCancel);
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
+  }
+  {
+    const auto result = cursiv::test::expectCleanParse(
+        parser,
+        "module M where\n  f = let\n    x = 1\n    y = x\n    in y\n  g = 2\n");
     const auto* module = result.valueAs<haskell::ast::Module>();
     const haskell::ast::LetExpr* let = nullptr;
     for (const auto* node : result.nodes())
@@ -88,21 +100,17 @@ inline bool run(const cursiv::CoreServices& language) {
         let = expr;
     const auto* body =
         let ? cursiv::ast_cast<haskell::ast::Var>(let->body) : nullptr;
-    check(result.accepted && result.diagnostics.empty() &&
-              !result.cst().recovered() && module &&
-              module->decls.size() == 2 && let && let->decls.size() == 2 &&
-              body && body->name == "y",
-          "a let closes before the next module declaration");
+    CHECK(module && module->decls.size() == 2 && let &&
+          let->decls.size() == 2 && body && body->name == "y");
     const auto outer =
         parser.parse("f = let\n  x = 1\nin x\n", cursiv::kNoCancel);
-    check(!outer.accepted || outer.cst().recovered() ||
-              !outer.diagnostics.empty(),
-          "in cannot start a new module declaration");
+    CHECK(!outer.accepted || outer.cst().recovered() ||
+          !outer.diagnostics.empty());
   }
   {
-    const auto result = parser.parse(
-        "module M where\n  f = a where\n  a = b where\n    b = 1\n  g = 2\n",
-        cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        parser,
+        "module M where\n  f = a where\n  a = b where\n    b = 1\n  g = 2\n");
     const auto* module = result.valueAs<haskell::ast::Module>();
     const bool three = module && module->decls.size() == 3;
     const auto* f =
@@ -111,11 +119,7 @@ inline bool run(const cursiv::CoreServices& language) {
     const auto* a =
         three ? cursiv::ast_cast<haskell::ast::ValueDecl>(module->decls[1])
               : nullptr;
-    check(
-        result.accepted && result.diagnostics.empty() &&
-            !result.cst().recovered() && f && f->whereDecls.empty() && a &&
-            a->whereDecls.size() == 1,
-        "where at the enclosing column leaves the next binding in the module");
+    CHECK(f && f->whereDecls.empty() && a && a->whereDecls.size() == 1);
   }
   {
     const std::string source =
@@ -124,14 +128,11 @@ inline bool run(const cursiv::CoreServices& language) {
         "type role T nominal _; data T a b = T a; "
         "type Applied = Proxy @Type Int; "
         "{-# INLINE [1] f #-}; f = 1 }\n";
-    const auto result = parser.parse(source, cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(parser, source, source);
     const auto* module = result.valueAs<haskell::ast::Module>();
-    check(result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty() && module &&
-              module->exports.size() == 2 &&
-              module->exports[0]->name == "Data.List.map" &&
-              module->exports[1]->name == "(Data.List.++)",
-          "qualified export spellings");
+    CHECK(module && module->exports.size() == 2 &&
+          module->exports[0]->name == "Data.List.map" &&
+          module->exports[1]->name == "(Data.List.++)");
     bool role = false, visible = false, options = false, inlinePragma = false;
     for (const auto* node : result.nodes()) {
       if (const auto* declaration =
@@ -153,10 +154,7 @@ inline bool run(const cursiv::CoreServices& language) {
             pragma->kind == "INLINE" && pragma->body == " [1] f #-}";
       }
     }
-    check(role && visible && options && inlinePragma,
-          "role lists, explicit kind arguments and pragma payloads survive in "
-          "AST");
+    CHECK(role && visible && options && inlinePragma);
   }
-  return ok;
 }
 }  // namespace haskell_native_followup

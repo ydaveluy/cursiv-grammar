@@ -4,8 +4,7 @@
 cursiv_generate_language(ID rfc3080
     GRAMMAR    rfc3080/Rfc3080Grammar.hpp
     NAMESPACE  rfc3080::Rfc3080
-    EXTENSIONS .beep
-    OUT        rfc3080/generated)
+    EXTENSIONS .beep)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

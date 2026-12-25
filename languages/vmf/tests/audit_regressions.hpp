@@ -2,6 +2,8 @@
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/DocumentFactory.hpp"
@@ -9,7 +11,7 @@
 #include "vmf/ast.hpp"
 
 namespace audit_regressions {
-inline bool run(const vmf::VmfCoreServices& services,
+inline void run(const vmf::VmfCoreServices& services,
                 const vmf::VmfSharedCoreServices& shared) {
   struct Entry {
     const char* key;
@@ -71,76 +73,71 @@ inline bool run(const vmf::VmfCoreServices& services,
   };
   for (const auto& test : cases) {
     const std::string source(test.source);
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, source);
     const auto* root = cursiv::ast_cast<vmf::ast::Document>(result.value);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !root || root->parent)
-      return false;
+
+    REQUIRE(root);
+    REQUIRE(!root->parent);
     if (!root->entries.empty()) {
-      if (root->entries[0]->keyQuoted || root->entries[0]->valueQuoted)
-        return false;
+      REQUIRE(!root->entries[0]->keyQuoted);
+      REQUIRE(!root->entries[0]->valueQuoted);
       if (!root->entries[0]->children.empty()) {
         const auto* first = root->entries[0]->children[0];
-        if (!first->valueQuoted && first->value &&
-            *first->value != "materials/dev/dev_measuregeneric01b")
-          return false;
+        REQUIRE(first->valueQuoted || !first->value ||
+                *first->value == "materials/dev/dev_measuregeneric01b");
       }
     }
     std::size_t index = 0;
-    bool valid = true;
+
     const auto visit = [&](auto&& self, const vmf::ast::KeyValue& node,
-                           const cursiv::AstNode& parent) -> void {
-      if (index >= test.entries.size()) {
-        valid = false;
-        return;
-      }
+                           const cursiv::AstNode& parent) {
+      REQUIRE(index < test.entries.size());
       const auto& expected = test.entries[index++];
-      valid &= node.parent == &parent &&
-               result.cst().contains(parent.cstNodeId, node.cstNodeId) &&
-               node.key == expected.key &&
-               node.children.size() == expected.children &&
-               (expected.value ? node.value && *node.value == expected.value
-                               : !node.value);
+      CHECK(node.parent == &parent &&
+            result.cst().contains(parent.cstNodeId, node.cstNodeId) &&
+            node.key == expected.key &&
+            node.children.size() == expected.children &&
+            (expected.value ? node.value && *node.value == expected.value
+                            : !node.value));
       for (const auto* child : node.children) self(self, *child, node);
     };
     for (const auto* entry : root->entries) visit(visit, *entry, *root);
-    if (!valid || index != test.entries.size() ||
-        result.nodes().size() != index + 1)
-      return false;
+    REQUIRE(index == test.entries.size());
+    REQUIRE(result.nodes().size() == index + 1);
     auto document = shared.documentFactory->fromString(
         source, "file:///audit.vmf", cursiv::kNoCancel);
-    std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(*document, diagnostics,
-                                                 cursiv::kNoCancel);
+    const auto diagnostics = services.documentValidator->validateDocument(
+        *document, cursiv::kNoCancel);
     bool invalidKey = false;
     for (const auto& d : diagnostics)
       invalidKey |=
           d.code && d.code->isString() && d.code->string() == "vmf.key-newline";
-    if (invalidKey != test.invalidKey ||
-        (!test.invalidKey && !diagnostics.empty()))
-      return false;
+    CHECK(invalidKey == test.invalidKey);
+    CHECK(test.invalidKey || diagnostics.empty());
   }
   {
     const std::string source = "unquoted_value bare-token(ok)_$@<>[]/end\n";
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, source);
     const auto* root = cursiv::ast_cast<vmf::ast::Document>(result.value);
-    if (!result.accepted || result.cst().recovered() || !root ||
-        root->entries.size() != 1 || root->entries[0]->keyQuoted ||
-        root->entries[0]->valueQuoted ||
-        root->entries[0]->key != "unquoted_value" || !root->entries[0]->value ||
-        *root->entries[0]->value != "bare-token(ok)_$@<>[]/end")
-      return false;
+
+    REQUIRE(root);
+    REQUIRE(root->entries.size() == 1);
+    REQUIRE(!root->entries[0]->keyQuoted);
+    REQUIRE(!root->entries[0]->valueQuoted);
+    CHECK(root->entries[0]->key == "unquoted_value");
+    REQUIRE(root->entries[0]->value);
+    CHECK(*root->entries[0]->value == "bare-token(ok)_$@<>[]/end");
     auto document = shared.documentFactory->fromString(
         source, "file:///audit.vmf", cursiv::kNoCancel);
-    std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(*document, diagnostics,
-                                                 cursiv::kNoCancel);
+    const auto diagnostics = services.documentValidator->validateDocument(
+        *document, cursiv::kNoCancel);
     bool found = false;
     for (const auto& d : diagnostics)
       found |= d.code && d.code->isString() &&
                d.code->string() == "vmf.unquoted-token";
-    if (!found) return false;
+    CHECK(found);
   }
-  return true;
 }
 }  // namespace audit_regressions

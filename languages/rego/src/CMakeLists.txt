@@ -4,8 +4,7 @@
 cursiv_generate_language(ID rego
     GRAMMAR    rego/RegoGrammar.hpp
     NAMESPACE  rego::Rego
-    EXTENSIONS .rego
-    OUT        rego/generated)
+    EXTENSIONS .rego)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

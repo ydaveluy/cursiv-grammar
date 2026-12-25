@@ -1,12 +1,12 @@
 #pragma once
 
-#include <cstdio>
-#include <iterator>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/syntax-tree/Cst.hpp"
@@ -88,7 +88,7 @@ inline std::string expression(const a::Expr* node) {
   return "<unexpected-expression>";
 }
 
-inline bool run(const cursiv::Parser& parser,
+inline void run(const cursiv::Parser& parser,
                 const cursiv::AstReflection& reflection) {
   struct Case {
     const char* name;
@@ -131,48 +131,35 @@ inline bool run(const cursiv::Parser& parser,
       {"missing-parameter-close", "f = @(x x+1;\n", false, ""},
       {"incomplete-qualified-target", "f = @pkg.;\n", false, ""},
   };
-  bool ok = true;
+
   for (const auto& test : cases) {
-    const auto result = parser.parse(test.source, cursiv::kNoCancel);
-    const auto* file = result.valueAs<a::File>();
-    const bool clean = result.accepted && !result.cst().recovered() &&
-                       result.diagnostics.empty() && file;
-    const auto check = [&](bool value, const char* message) {
-      if (!value) {
-        std::fprintf(stderr, "matlab handle %s: %s; source=%s\n", test.name,
-                     message, test.source);
-        ok = false;
-      }
-    };
-    check(clean == test.accepted, "primary-derived syntax verdict");
-    if (!clean) {
-      if (test.accepted) {
-        for (const auto& diagnostic : result.diagnostics)
-          std::fprintf(stderr, "  kind=%u bytes=%u..%u message=%s\n",
-                       unsigned(diagnostic.kind), diagnostic.begin,
-                       diagnostic.end, diagnostic.message.c_str());
-      }
+    if (!test.accepted) {
+      const auto rejected = parser.parse(test.source, cursiv::kNoCancel);
+      CHECK(!rejected.accepted || rejected.cst().recovered() ||
+            !rejected.diagnostics.empty() || !rejected.valueAs<a::File>());
       continue;
     }
-    check(result.cst().text() == test.source, "whole source retained");
+    const auto result =
+        cursiv::test::expectCleanParse(parser, test.source, test.name);
+    const auto* file = result.valueAs<a::File>();
+    CHECK(file != nullptr);
+    if (!file) continue;
+    CHECK(result.cst().text() == test.source);
     const auto* assignment =
         !file->statements.empty()
             ? cursiv::ast_cast<a::AssignStmt>(file->statements[0])
             : nullptr;
-    check(assignment && assignment->value, "assignment owns handle expression");
+    CHECK(assignment && assignment->value);
     if (assignment && assignment->value) {
       const auto actual = expression(assignment->value);
-      if (actual != test.projection)
-        std::fprintf(stderr, "  expected=%s actual=%s\n", test.projection,
-                     actual.c_str());
-      check(actual == test.projection,
-            "typed name/parameter/body projection and precedence");
+
+      CHECK(actual == test.projection);
     }
     // A newline after the explicit semicolon remains the existing empty
     // statement. Do not silently change the port's statement model.
     for (std::size_t i = 1; i < file->statements.size(); ++i) {
       const auto* empty = cursiv::ast_cast<a::ExprStmt>(file->statements[i]);
-      check(empty && !empty->value, "only existing trailing empty statements");
+      CHECK(empty && !empty->value);
     }
     std::unordered_set<const cursiv::AstNode*> seen;
     std::vector<const cursiv::AstNode*> pending = {result.value};
@@ -180,38 +167,32 @@ inline bool run(const cursiv::Parser& parser,
       const auto* node = pending.back();
       pending.pop_back();
       if (!seen.insert(node).second) {
-        check(false, "unique typed ownership");
+        CHECK(!"unique typed ownership");
         continue;
       }
-      check(node->cstNodeId < result.cst().size(),
-            "every AST node has a CST span");
+      CHECK(node->cstNodeId < result.cst().size());
       if (node->cstNodeId < result.cst().size()) {
-        if (const auto* handle = cursiv::ast_cast<a::FunctionHandle>(node))
-          check(result.cst().text(node->cstNodeId) ==
-                    "@" + std::string(handle->name),
-                "named handle CST includes @ and the whole qualified target");
-        if (const auto* function = cursiv::ast_cast<a::AnonymousFunction>(node))
-          check(result.cst().text(node->cstNodeId).starts_with("@") &&
-                    function->body &&
-                    function->body->cstNodeId < result.cst().size() &&
-                    result.cst()[node->cstNodeId].end ==
-                        result.cst()[function->body->cstNodeId].end,
-                "anonymous CST includes its opener and complete body");
+        if (const auto* handle = cursiv::ast_cast<a::FunctionHandle>(node)) {
+          CHECK(result.cst().text(node->cstNodeId) ==
+                "@" + std::string(handle->name));
+        }
+        if (const auto* function =
+                cursiv::ast_cast<a::AnonymousFunction>(node)) {
+          CHECK(result.cst().text(node->cstNodeId).starts_with("@") &&
+                function->body &&
+                function->body->cstNodeId < result.cst().size() &&
+                result.cst()[node->cstNodeId].end ==
+                    result.cst()[function->body->cstNodeId].end);
+        }
       }
       reflection.visitProperties(*node, [&](auto, auto, const auto& child) {
-        check(child.parent == node && node->cstNodeId < result.cst().size() &&
-                  child.cstNodeId < result.cst().size() &&
-                  result.cst().contains(node->cstNodeId, child.cstNodeId),
-              "complete parent/CST containment");
+        CHECK(child.parent == node && node->cstNodeId < result.cst().size() &&
+              child.cstNodeId < result.cst().size() &&
+              result.cst().contains(node->cstNodeId, child.cstNodeId));
         pending.push_back(&child);
       });
     }
-    check(seen.size() == result.nodes().size() && !result.value->parent,
-          "all arena allocations reached once; detached root");
+    CHECK(seen.size() == result.nodes().size() && !result.value->parent);
   }
-  std::printf(
-      "matlab handles: %zu primary-derived controls (no vendor execution)\n",
-      std::size(cases));
-  return ok;
 }
 }  // namespace matlab_handles_cases

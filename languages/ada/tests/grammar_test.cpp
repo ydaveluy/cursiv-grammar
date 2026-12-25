@@ -1,15 +1,14 @@
 // The smoke test of the language: every document under example/ parses
 // clean -- no repair, no diagnostics -- and builds a Compilation root.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <string_view>
 
 #include "ada/CoreServices.hpp"
 #include "ada/ast.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
@@ -18,11 +17,6 @@
 namespace {
 
 namespace fs = std::filesystem;
-
-int fail(const fs::path& file, const char* what) {
-  std::fprintf(stderr, "ada: %s: %s\n", file.string().c_str(), what);
-  return 1;
-}
 
 template <class T>
 const T* as(const cursiv::AstNode* node) {
@@ -53,9 +47,7 @@ const ada::ast::ForSpec* loop_spec(const cursiv::ParseResult& result) {
   return loop == nullptr ? nullptr : loop->forSpec;
 }
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<ada::AdaCoreServices, ada::AdaSharedCoreServices,
                              ada::install_core_module>();
@@ -64,19 +56,14 @@ int main() {
                              "False => null; end case; end P;",
                              "procedure P is begin X := 1.0E-1; X := "
                              "16#1.F#E-1; X := 1E+1; end P;"}) {
-    const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty())
-      return fail("(numeric literals and choice separator)", source);
+    cursiv::test::expectCleanParse(*language.language.parser, source, source);
   }
   for (const char* source : {"procedure P is begin X := 1E-1; end P;",
                              "procedure P is begin X := 16#1#E-1; end P;"}) {
     const auto result =
         language.language.parser->parse(source, cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty())
-      return fail("(integer exponent)", source);
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
 
   // RM 2.1/2.2: separator spaces and format effectors are Unicode-aware;
@@ -86,16 +73,14 @@ int main() {
     const std::string source =
         std::string("procedure\xc2\xa0P is begin -- comment") + ending +
         "null; end P;";
-    const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() ||
-        !as<ada::ast::NullStmt>(only_stmt(result)))
-      return fail("(native separators)",
-                  "a comment swallowed the next statement");
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, source, source);
+
+    CHECK(as<ada::ast::NullStmt>(only_stmt(result)));
   }
   {
-    const auto result = language.language.parser->parse(
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
         "package Payload is "
         "type Ref is access all Integer; "
         "type R is abstract tagged null record; "
@@ -107,12 +92,8 @@ int main() {
         "type Plain is delta <>; "
         "type Sync is synchronized new Root with private; "
         "with package AllArgs is new G(others => <>); "
-        "package Gen is end Gen; end Payload;",
-        cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty())
-      return fail("(native declarations)",
-                  "a native declaration form was refused");
+        "package Gen is end Gen; end Payload;");
+
     bool all = false, abstractRecord = false, privateType = false;
     bool unknown = false, parameter = false, returnType = false;
     bool callback = false, formalObject = false, decimal = false;
@@ -145,13 +126,22 @@ int main() {
       if (const auto* value = as<ada::ast::GenericFormalPackage>(node))
         others |= value->isBox && value->othersBox;
     }
-    if (!all || !abstractRecord || !privateType || !unknown || !parameter ||
-        !returnType || !callback || !formalObject || !decimal || !ordinary ||
-        !synchronized || !others)
-      return fail("(native declaration payload)", "an Ada qualifier was lost");
+    REQUIRE(all);
+    REQUIRE(abstractRecord);
+    REQUIRE(privateType);
+    REQUIRE(unknown);
+    REQUIRE(parameter);
+    REQUIRE(returnType);
+    REQUIRE(callback);
+    REQUIRE(formalObject);
+    REQUIRE(decimal);
+    REQUIRE(ordinary);
+    REQUIRE(synchronized);
+    CHECK(others);
   }
   {
-    const auto result = language.language.parser->parse(
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
         "procedure Payload is "
         "task T is entry E; end T; "
         "task body T is begin accept E do null; end E; end T; "
@@ -163,12 +153,8 @@ int main() {
         "end Obj; "
         "begin X := (for all I in reverse 1 .. 2 => I > 0); "
         "X := (for some I of reverse Container => True); "
-        "L: declare begin null; end L; <<Done>> end Payload;",
-        cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty())
-      return fail("(native statement payload)",
-                  "native statements did not parse");
+        "L: declare begin null; end L; <<Done>> end Payload;");
+
     bool inReverse = false, ofReverse = false, block = false, accept = false;
     bool entry = false, task = false, protectedSpec = false,
          protectedBody = false;
@@ -199,77 +185,55 @@ int main() {
             as<ada::ast::Aggregate>(value->exprBody) != nullptr;
       }
     }
-    if (!inReverse || !ofReverse || !block || !accept || !entry || !task ||
-        !protectedSpec || !protectedBody || !endLabel || !nullProcedure ||
-        !expressionFunction)
-      return fail("(native statement payload)",
-                  "an Ada statement field was lost");
+    REQUIRE(inReverse);
+    REQUIRE(ofReverse);
+    REQUIRE(block);
+    REQUIRE(accept);
+    REQUIRE(entry);
+    REQUIRE(task);
+    REQUIRE(protectedSpec);
+    REQUIRE(protectedBody);
+    REQUIRE(endLabel);
+    REQUIRE(nullProcedure);
+    CHECK(expressionFunction);
   }
 
-  int failures = 0;
   int checked = 0;
 
   // hello.ada, pkg1_body.ada and the semtest_* files live beside this test,
   // not in the corpus.
-  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
+  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR}) {
     for (const fs::directory_entry& entry :
          fs::recursive_directory_iterator(dir)) {
       if (!entry.is_regular_file() || entry.path().extension() != ".ada")
         continue;
       ++checked;
 
-      std::ifstream file(entry.path());
-      if (!file) {
-        failures += fail(entry.path(), "the document is not readable");
-        continue;
-      }
-      const std::string text((std::istreambuf_iterator<char>(file)),
-                             std::istreambuf_iterator<char>());
+      const std::string text = cursiv::test::readFile(entry.path().string());
+      CHECK(!text.empty());
 
-      const cursiv::ParseResult result =
-          language.language.parser->parse(text, cursiv::kNoCancel);
-      if (result.cst().recovered()) {
-        failures += fail(entry.path(), "the document does not parse clean");
-        continue;
-      }
-      if (!result.diagnostics.empty()) {
-        failures += fail(entry.path(), "the document carries diagnostics");
-        continue;
-      }
+      const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+          *language.language.parser, text, entry.path().filename().string());
 
-      const cursiv::AstNode* const root = result.value;
-      if (root == nullptr ||
-          root->type != &cursiv::kAstTypeTag<ada::ast::Compilation>) {
-        failures += fail(entry.path(), "the parse built no compilation");
-        continue;
-      }
+      const auto* const root = result.valueAs<ada::ast::Compilation>();
+      CHECK(root != nullptr);
     }
+  }
 
-  if (checked == 0) {
-    std::fprintf(stderr, "ada: no .ada file found under %s\n",
-                 CURSIV_EXAMPLE_DIR);
-    return 1;
-  }
-  if (failures > 0) {
-    std::fprintf(stderr, "ada: %d of %d documents failed\n", failures, checked);
-    return 1;
-  }
+  REQUIRE(checked != 0);
 
   // Aspects and overriding indicators stay attached to each declaration.
   {
-    const auto result = language.language.parser->parse(
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
         "package Café is "
         "procedure P with Pre => X > 0, Post => X > 1; "
         "overriding procedure A; not overriding procedure B; "
         "not overriding procedure R renames X; "
         "not overriding procedure S is separate; "
         "not overriding procedure I is new G; "
-        "task T is not overriding entry E; end T; end Café;",
-        cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty())
-      return fail("(declaration payload)",
-                  "Unicode or declaration syntax failed");
+        "task T is not overriding entry E; end T; end Café;");
+
     bool aspects = false, positive = false, negative = false;
     bool rename = false, stub = false, instance = false, entry = false;
     for (const auto* node : result.nodes()) {
@@ -292,10 +256,13 @@ int main() {
       if (const auto* decl = as<ada::ast::EntryDecl>(node))
         entry |= decl->name == "E" && decl->notOverriding;
     }
-    if (!aspects || !positive || !negative || !rename || !stub || !instance ||
-        !entry)
-      return fail("(declaration payload)",
-                  "aspect or overriding information was lost");
+    REQUIRE(aspects);
+    REQUIRE(positive);
+    REQUIRE(negative);
+    REQUIRE(rename);
+    REQUIRE(stub);
+    REQUIRE(instance);
+    CHECK(entry);
   }
 
   // RM 4.4: `and`/`or`/`xor` never mix without parentheses.
@@ -304,45 +271,34 @@ int main() {
         "procedure P is A, B, C, R : Boolean; begin R := A and B and C; "
         "end P;";
     const cursiv::ParseResult result =
-        language.language.parser->parse(chain, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, chain);
     const auto* outer = as<ada::ast::BinaryExpr>(assigned_value(result));
-    if (result.cst().recovered() || !result.diagnostics.empty() ||
-        outer == nullptr || outer->op != ada::ast::Operator::and_)
-      return fail("(same-operator chain)",
-                  "'A and B and C' did not parse as an and-chain");
+
+    REQUIRE(outer != nullptr);
+    CHECK(outer->op == ada::ast::Operator::and_);
     const auto* inner = as<ada::ast::BinaryExpr>(outer->left);
-    if (inner == nullptr || inner->op != ada::ast::Operator::and_)
-      return fail("(same-operator chain)",
-                  "'A and B and C' is not left-associative");
+    REQUIRE(inner != nullptr);
+    CHECK(inner->op == ada::ast::Operator::and_);
 
     const std::string mixed =
         "procedure P is A, B, C, R : Boolean; begin R := A and B or C; "
         "end P;";
-    const cursiv::ParseResult mixedResult =
-        language.language.parser->parse(mixed, cursiv::kNoCancel);
+    cursiv::test::expectCleanParse(*language.language.parser, mixed);
     const auto mixedValidation =
         cursiv::test::validationHelper(language.language, mixed);
-    if (mixedResult.cst().recovered() || !mixedResult.diagnostics.empty() ||
-        mixedValidation.diagnostics.size() != 1)
-      return fail(
-          "(mixed operators)",
-          "'A and B or C' should parse and receive one runtime diagnostic");
+
+    REQUIRE(mixedValidation.diagnostics.size() == 1);
 
     const std::string parenMixed =
         "procedure P is A, B, C, R : Boolean; begin R := (A and B) or C; "
         "end P;";
-    const cursiv::ParseResult parenResult =
-        language.language.parser->parse(parenMixed, cursiv::kNoCancel);
-    if (parenResult.cst().recovered() || !parenResult.diagnostics.empty() ||
-        !cursiv::test::validationHelper(language.language, parenMixed)
-             .diagnostics.empty())
-      return fail("(parenthesized mix)",
-                  "'(A and B) or C' does not parse clean");
+    cursiv::test::expectCleanParse(*language.language.parser, parenMixed);
+
+    CHECK(cursiv::test::validationHelper(language.language, parenMixed)
+              .diagnostics.empty());
     const auto rightGrouped = cursiv::test::validationHelper(
         language.language, "procedure P is begin R := A and (B or C); end P;");
-    if (!rightGrouped.diagnostics.empty())
-      return fail("(parenthesized mix)",
-                  "A and (B or C) received a diagnostic");
+    CHECK(rightGrouped.diagnostics.empty());
   }
 
   // RM 4.3.1(7), 4.3.3(3): one positional component is a parenthesized
@@ -359,64 +315,109 @@ int main() {
 
     const auto qualified = parse("procedure P is begin S := T'(42); end P;");
     const auto* q = as<ada::ast::QualifiedExpr>(assigned_value(qualified));
-    if (q == nullptr || as<ada::ast::NumericLit>(q->value) == nullptr)
-      return fail("(qualified)", "T'(42) did not qualify a parenthesized 42");
+    REQUIRE(q != nullptr);
+    REQUIRE(as<ada::ast::NumericLit>(q->value) != nullptr);
 
     const auto paren = parse("procedure P is begin S := (42); end P;");
     const auto* grouped = as<ada::ast::GroupedExpr>(assigned_value(paren));
-    if (grouped == nullptr ||
-        as<ada::ast::NumericLit>(grouped->value) == nullptr)
-      return fail("(parenthesized)", "(42) did not preserve its grouping");
+    REQUIRE(grouped != nullptr);
+    REQUIRE(as<ada::ast::NumericLit>(grouped->value) != nullptr);
 
     const auto record =
         parse("procedure P is begin R := (X => 10, Y => 20); end P;");
     const auto* agg = as<ada::ast::Aggregate>(assigned_value(record));
-    if (agg == nullptr || agg->items.size() != 2 ||
-        agg->items[0]->tests.size() != 1 ||
-        as<ada::ast::Ident>(agg->items[0]->tests[0]) == nullptr)
-      return fail("(record aggregate)", "X in (X => 10, Y => 20) is no name");
+    REQUIRE(agg != nullptr);
+    REQUIRE(agg->items.size() == 2);
+    REQUIRE(agg->items[0]->tests.size() == 1);
+    REQUIRE(as<ada::ast::Ident>(agg->items[0]->tests[0]) != nullptr);
 
     const auto choice = parse(
         "procedure P is begin case C is when Red => null; "
         "when others => null; end case; end P;");
     const auto* cs = as<ada::ast::CaseStmt>(only_stmt(choice));
-    if (cs == nullptr || cs->alts.size() != 2 ||
-        cs->alts[0]->choices.size() != 1 ||
-        as<ada::ast::Ident>(cs->alts[0]->choices[0]) == nullptr)
-      return fail("(case choice)", "when Red => did not read Red as a name");
+    REQUIRE(cs != nullptr);
+    REQUIRE(cs->alts.size() == 2);
+    REQUIRE(cs->alts[0]->choices.size() == 1);
+    REQUIRE(as<ada::ast::Ident>(cs->alts[0]->choices[0]) != nullptr);
 
     const auto subtype = parse(
         "procedure P is begin for I in Integer loop null; end loop; end P;");
     const auto* sub = loop_spec(subtype);
-    if (sub == nullptr || sub->isIterator ||
-        as<ada::ast::SubtypeIndication>(sub->range) == nullptr)
-      return fail("(loop subtype)", "for I in Integer did not read a subtype");
+    REQUIRE(sub != nullptr);
+    REQUIRE(!sub->isIterator);
+    REQUIRE(as<ada::ast::SubtypeIndication>(sub->range) != nullptr);
 
     const auto range = parse(
         "procedure P is begin for I in A'Range loop null; end loop; end P;");
     const auto* rs = loop_spec(range);
-    if (rs == nullptr || rs->isIterator ||
-        as<ada::ast::AttrExpr>(rs->range) == nullptr)
-      return fail("(loop range)", "for I in A'Range did not read a range");
+    REQUIRE(rs != nullptr);
+    REQUIRE(!rs->isIterator);
+    REQUIRE(as<ada::ast::AttrExpr>(rs->range) != nullptr);
 
     const auto iterator = parse(
         "procedure P is begin for E in Iterate (C) loop null; end loop; end "
         "P;");
     const auto* it = loop_spec(iterator);
-    if (it == nullptr || !it->isIterator ||
-        as<ada::ast::CallExpr>(it->range) == nullptr)
-      return fail("(loop iterator)",
-                  "for E in Iterate (C) did not read an iterator");
+    REQUIRE(it != nullptr);
+    REQUIRE(it->isIterator);
+    REQUIRE(as<ada::ast::CallExpr>(it->range) != nullptr);
 
     const auto of_loop =
         parse("procedure P is begin for E of C loop null; end loop; end P;");
     const auto* of = loop_spec(of_loop);
-    if (of == nullptr || !of->isOf || !of->isIterator ||
-        as<ada::ast::Ident>(of->range) == nullptr)
-      return fail("(loop of)",
-                  "for E of C is not an iterator over a container");
+    REQUIRE(of != nullptr);
+    REQUIRE(of->isOf);
+    REQUIRE(of->isIterator);
+    CHECK(as<ada::ast::Ident>(of->range) != nullptr);
   }
 
-  std::printf("ada: %d documents parse clean\n", checked);
-  return 0;
+  // RM 3.8, 6.1, 6.4: a variant part follows the components of a record, if
+  // any; the arguments of a call belong to its name; a string names an
+  // operator only with a suffix.
+  {
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "procedure P is "
+        "type R is record A : T; B : T; case A is when 1 => C : T; "
+        "when 2 => case B is when 3 => null; end case; end case; end record; "
+        "type S is record case A is when 1 => null; end case; end record; "
+        "begin Q; \"+\" (\"a\", X => B (1)).all; end P;");
+    const auto* unit = as<ada::ast::Compilation>(result.value);
+    REQUIRE(unit != nullptr && unit->units.size() == 1);
+    const auto* body = as<ada::ast::SubprogramBody>(unit->units[0]->body);
+    REQUIRE(body != nullptr && body->decls.size() == 2);
+
+    const auto* r = as<ada::ast::TypeDecl>(body->decls[0]);
+    const auto* def = r ? as<ada::ast::RecordTypeDef>(r->def) : nullptr;
+    REQUIRE(def != nullptr && def->variant != nullptr);
+    CHECK(def->components.size() == 2);
+    REQUIRE(def->variant->variants.size() == 2);
+    CHECK(def->variant->variants[0]->components.size() == 1);
+    CHECK(def->variant->variants[0]->nested == nullptr);
+    CHECK(def->variant->variants[1]->components.empty());
+    CHECK(def->variant->variants[1]->nested != nullptr);
+    const auto* s = as<ada::ast::TypeDecl>(body->decls[1]);
+    const auto* alone = s ? as<ada::ast::RecordTypeDef>(s->def) : nullptr;
+    CHECK(alone != nullptr && alone->components.empty() && alone->variant);
+
+    REQUIRE(body->body != nullptr && body->body->body.size() == 2);
+    const auto* bare = as<ada::ast::ProcCallStmt>(body->body->body[0]);
+    CHECK(bare != nullptr && as<ada::ast::Ident>(bare->target) != nullptr);
+    const auto* call = as<ada::ast::ProcCallStmt>(body->body->body[1]);
+    const auto* all = call ? as<ada::ast::AllExpr>(call->target) : nullptr;
+    const auto* plus = all ? as<ada::ast::CallExpr>(all->prefix) : nullptr;
+    REQUIRE(plus != nullptr && plus->args.size() == 2);
+    const auto* name = as<ada::ast::Ident>(plus->callee);
+    CHECK(name != nullptr && name->text == "\"+\"");
+    CHECK(as<ada::ast::StringLit>(plus->args[0]->value) != nullptr);
+    CHECK(as<ada::ast::CallExpr>(plus->args[1]->value) != nullptr);
+  }
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("ada_grammar_test");
 }

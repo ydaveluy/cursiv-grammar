@@ -4,8 +4,7 @@
 cursiv_generate_language(ID tinymud
     GRAMMAR    tinymud/TinymudGrammar.hpp
     NAMESPACE  tinymud::Tinymud
-    EXTENSIONS .tinymud
-    OUT        tinymud/generated)
+    EXTENSIONS .tinymud)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

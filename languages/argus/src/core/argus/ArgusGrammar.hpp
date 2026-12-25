@@ -21,7 +21,7 @@ struct Argus : cursiv::GrammarSpec {
   static constexpr auto Escape =
       lit<"\\"> + (cr<R"('"\\bBtTnNvVpPrR)"> | repeat<3>(cr<"0-7">) |
                    (lit<"#"> + repeat<2>(cr<"0-9a-fA-F">)) |
-                   (cr<"^!&"> + cr<" -~">));
+                   (cr<"!&^"> + cr<" -~">));
   struct CHAR_LITERAL
       : terminal<lit<"'"> + (Escape | cr<R"(^'\\\r\n)">)+lit<"'">> {};
   struct STRING_LITERAL
@@ -44,6 +44,7 @@ struct Argus : cursiv::GrammarSpec {
   struct Primary;
   struct Entity;
   struct PostfixExpr;
+  struct Element;
   struct ExprLadder;
   struct CallAt;
   struct Expression;
@@ -88,15 +89,18 @@ struct Argus : cursiv::GrammarSpec {
 
   // ---- expressions ----------------------------------------------------
 
-  // Parametrization is bracketed -- see ast.hpp's comment on `ast::Reference`.
-  struct Reference
+  // A name with its parameters, which are bracketed -- see ast.hpp's comment on
+  // `ast::Reference`.
+  struct NameRef
       : rule<create<ast::Reference>(
             assign<&ast::Reference::name>(ref<ID>) +
             option(lit<"["> +
                    some(append<&ast::Reference::actualParms>(ref<ActualParm>),
                         lit<",">) +
-                   lit<"]">) +
-            many(lit<"$"> + append<&ast::Reference::selectors>(ref<ID>)))> {};
+                   lit<"]">))> {};
+  struct Reference
+      : rule<ref<NameRef> +
+             many(lit<"$"> + append<&ast::Reference::selectors>(ref<ID>))> {};
 
   static constexpr auto OpBindings =
       many(append<&ast::TypeActual::bindings>(ref<OpBinding>), lit<",">);
@@ -190,8 +194,6 @@ struct Argus : cursiv::GrammarSpec {
                      lit<":"> + assign<&ast::Field::value>(ref<Expression>))> {
   };
 
-  // The argument list is bracketed here too -- see ast.hpp's comment on
-  // `ast::DollarExpr`.
   struct BindArg : rule<create<ast::BindArg>(
                        flag<&ast::BindArg::star>(lit<"*">) |
                        assign<&ast::BindArg::expression>(ref<Expression>))> {};
@@ -201,14 +203,10 @@ struct Argus : cursiv::GrammarSpec {
             assign<&ast::DollarExpr::type>(ref<TypeSpec>) + lit<"$"> +
             ((assign<&ast::DollarExpr::name>(ref<ID>) +
               option(
-                  (lit<"["> +
-                   some(append<&ast::DollarExpr::actualParms>(ref<ActualParm>),
-                        lit<",">) +
-                   lit<"]">) |
-                  (lit<"("> +
-                   some(append<&ast::DollarExpr::actualParms>(ref<ActualParm>),
-                        lit<",">) +
-                   lit<")">)))  //
+                  lit<"["> +
+                  some(append<&ast::DollarExpr::actualParms>(ref<ActualParm>),
+                       lit<",">) +
+                  lit<"]">))  //
              | (lit<"{"> +
                 many(append<&ast::DollarExpr::fields>(ref<Field>),
                      lit<",">) +
@@ -252,7 +250,7 @@ struct Argus : cursiv::GrammarSpec {
                     lit<")">) |
                    !lit<"(">))  // bare bind remains a permissive extension
             | ref<DollarForm>   //
-            | ref<Reference>> {};
+            | ref<NameRef>> {};
 
   static constexpr auto SelectionStep =
       nest<ast::Selection, &ast::Selection::target>(
@@ -266,14 +264,15 @@ struct Argus : cursiv::GrammarSpec {
   // `bind f(1)` into a closure over the result of calling f.
   struct Entity : rule<ref<Primary> + many(SelectionStep | IndexStep)> {};
 
-  struct PostfixExpr
-      : rule<ref<Entity> +
-             many(
-                 SelectionStep | IndexStep |
-                 nest<ast::Call, &ast::Call::callee>(
-                     lit<"("> +
-                     many(append<&ast::Call::args>(ref<Expression>), lit<",">) +
-                     lit<")">))> {};
+  struct Call
+      : rule<ref<PostfixExpr> +
+             nest<ast::Call, &ast::Call::callee>(
+                 lit<"("> +
+                 many(append<&ast::Call::args>(ref<Expression>), lit<",">) +
+                 lit<")">)> {};
+  // `a.b` or `a[i]`: what a statement can store into.
+  struct Element : rule<ref<PostfixExpr> + (SelectionStep | IndexStep)> {};
+  struct PostfixExpr : rule<ref<Primary> | ref<Call> | ref<Element>> {};
 
   // Operators from the tightest level to the loosest; the first reads `~` and
   // `-`.
@@ -301,11 +300,6 @@ struct Argus : cursiv::GrammarSpec {
                           as<ast::Operator::cand>(ikw<"cand">)),  //
                      left(as<ast::Operator::or_>(lit<"|">) |
                           as<ast::Operator::cor>(ikw<"cor">)))> {};
-
-  struct Call : rule<create<ast::Call>(
-                    assign<&ast::Call::callee>(ref<PostfixExpr>) + lit<"("> +
-                    many(append<&ast::Call::args>(ref<Expression>), lit<",">) +
-                    lit<")">)> {};
 
   struct CallAt : rule<create<ast::CallAtExpr>(
                       assign<&ast::CallAtExpr::call>(ref<Call>) + lit<"@"> +
@@ -374,10 +368,15 @@ struct Argus : cursiv::GrammarSpec {
                      some(append<&ast::Where::restrictions>(ref<Restriction>),
                           lit<",">))> {};
 
-  struct Equate : rule<create<ast::Equate>(
-                      assign<&ast::Equate::name>(ref<ID>) + lit<"="> +
-                      assign<&ast::Equate::value>(
-                          ref<Expression> | ref<TypeSpec> | ref<TypeSet>))> {};
+  // The reserved words that open a definition are no values: `X = proc`.
+  static constexpr auto DefinitionWord =
+      ikw<"equates"> | ikw<"guardian"> | ikw<"cluster"> | ikw<"proc"> |
+      ikw<"iter"> | ikw<"creator"> | ikw<"handler">;
+  struct Equate
+      : rule<create<ast::Equate>(
+            assign<&ast::Equate::name>(ref<ID>) + lit<"="> + !(DefinitionWord) +
+            assign<&ast::Equate::value>(ref<Expression> | ref<TypeSpec> |
+                                        ref<TypeSet>))> {};
 
   struct Exception
       : rule<create<ast::Exception_>(
@@ -456,8 +455,7 @@ struct Argus : cursiv::GrammarSpec {
 
   struct IndexAssignStatement
       : rule<create<ast::IndexAssignStatement>(
-            assign<&ast::IndexAssignStatement::target>(ref<PostfixExpr>) +
-            option(assign<&ast::IndexAssignStatement::index>(ref<Expression>)) +
+            assign<&ast::IndexAssignStatement::target>(ref<Element>) +
             lit<":="> +
             assign<&ast::IndexAssignStatement::value>(ref<Expression>))> {};
 

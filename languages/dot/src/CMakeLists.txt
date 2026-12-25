@@ -4,8 +4,7 @@
 cursiv_generate_language(ID dot
     GRAMMAR    dot/DotGrammar.hpp
     NAMESPACE  dot::Dot
-    EXTENSIONS .dot
-    OUT        dot/generated)
+    EXTENSIONS .dot)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

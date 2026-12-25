@@ -148,10 +148,11 @@ struct Agc : cursiv::GrammarSpec {
              option(option(ref<WS>) +
                     assign<&ast::ArgumentLine::comment>(ref<COMMENT>))> {};
 
-  // A continuation row holds an expression or a comment: a row of blanks is
-  // a `BlankLine`, never an operand row.
+  // A continuation row holds an expression or a comment: a row that names an
+  // opcode or `ERASE` opens a line, and a row of blanks is a `BlankLine`.
   struct ContinuationLine
-      : rule<create<ast::ArgumentLine> + ref<WS> + !Opcode + !kw<"ERASE"> +
+      : rule<create<ast::ArgumentLine> +
+             !(ref<WS> + (Opcode | kw<"ERASE">)) + ref<WS> +
              ((append<&ast::ArgumentLine::expressions>(ref<Expression>) +
                many(ref<WS> +
                     append<&ast::ArgumentLine::expressions>(ref<Expression>)) +

@@ -33,11 +33,12 @@ struct Bnf : cursiv::GrammarSpec {
   struct ID : terminal<Letter + some(NameChar)> {};
   struct Assign : terminal<lit<"::="> | lit<":≡"> | lit<"-->"> | lit<"→">> {};
   // A header may contain bars. On the right they separate alternatives.
-  struct BracketRef : terminal<as<unbracket>(
-                          lit<"<"> + ((some(cr<R"(^>|\r\n)">) + lit<">">) |
-                                      (some(cr<R"(^>\r\n)">) + lit<">"> +
-                                       &(many(cr<R"( \t)">) + ref<Assign>))))> {
-  };
+  struct BracketRef
+      : terminal<as<unbracket>(
+            lit<"<"> +
+            ((some(cr<R"(^>|\r\n)">) + lit<">">) |
+             (many(cr<R"(^>|\r\n)">) + lit<"|"> + many(cr<R"(^>\r\n)">) +
+              lit<">"> + &(many(cr<R"( \t)">) + ref<Assign>))))> {};
 
   struct QuotedText
       : terminal<as<unquote>((lit<"\""> + many(cr<R"(^"\r\n)">) + lit<"\"">) |
@@ -56,8 +57,10 @@ struct Bnf : cursiv::GrammarSpec {
               assign<&ast::Element::text>(ref<QuotedText> | ref<Assign> |
                                           ref<TEXT>))> {};
 
+  // Elements end before a new line, a bar or the end of the text.
   struct Alternative
-      : rule<many(append<&ast::Alternative::elements>(ref<Element>))> {};
+      : rule<many(append<&ast::Alternative::elements>(ref<Element>)) +
+             (gap::line | &ref<OR> | eof)> {};
 
   struct Production
       : rule<assign<&ast::Production::name>(Name) + Assignment +

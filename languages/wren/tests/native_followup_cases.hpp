@@ -1,14 +1,15 @@
 #pragma once
 
-#include <cstdio>
 #include <string_view>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "wren/CoreServices.hpp"
 #include "wren/ast.hpp"
 
 namespace wren_followup {
-inline bool run() {
+inline void run() {
   const auto language = cursiv::createLanguage<wren::WrenCoreServices,
                                                wren::WrenSharedCoreServices,
                                                wren::install_core_module>();
@@ -21,12 +22,8 @@ inline bool run() {
   };
   for (const auto source : invalid) {
     const auto result = parser.parse(source, cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty()) {
-      std::fprintf(stderr, "wren: invalid native string accepted: %.*s\n",
-                   int(source.size()), source.data());
-      return false;
-    }
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
   // Escaped percent is text; raw strings keep escapes and interpolation raw.
   const struct {
@@ -44,7 +41,8 @@ inline bool run() {
       {"var s = \"\"\"/*\"\"\" // */\n", "/*", true},
   };
   for (const auto& test : valid) {
-    const auto result = parser.parse(test.source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(parser, test.source, test.source);
     const auto* root = result.valueAs<wren::ast::Script>();
     const auto* statement =
         root && root->statements.size() == 1
@@ -61,13 +59,11 @@ inline bool run() {
         string && string->parts.size() == 1
             ? cursiv::ast_cast<wren::ast::StringText>(string->parts[0])
             : nullptr;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !text || text->value != test.expected ||
-        string->raw != test.raw || text->parent != string) {
-      std::fprintf(stderr, "wren: native string payload or parent mismatch\n");
-      return false;
-    }
+
+    REQUIRE(text);
+    CHECK(text->value == test.expected);
+    CHECK(string->raw == test.raw);
+    CHECK(text->parent == string);
   }
-  return true;
 }
 }  // namespace wren_followup

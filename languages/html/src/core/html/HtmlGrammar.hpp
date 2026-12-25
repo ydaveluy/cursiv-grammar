@@ -46,6 +46,16 @@ inline constexpr auto unquote_attr = [](std::string_view t) {
 inline constexpr auto open_name = [](std::string_view text) {
   return text.substr(1);
 };
+inline constexpr auto close_name = [](std::string_view text) {
+  return text.substr(2);
+};
+// `<` and `Name`.
+template <cursiv::str Name>
+inline constexpr auto open_spelling = [] {
+  char text[Name.size() + 2] = {'<'};
+  for (std::size_t i = 0; i < Name.size(); ++i) text[i + 1] = Name[i];
+  return cursiv::str(text);
+}();
 
 struct Html : cursiv::GrammarSpec {
   struct SEA_WS : terminal<some(cr<R"( \t\r\n\f)">)> {};
@@ -97,10 +107,9 @@ struct Html : cursiv::GrammarSpec {
   };
   struct STYLE : terminal<StyleOpen + many(!StyleClose + any) + StyleClose> {};
 
-  struct TAG_OPEN : terminal<lit<"<">> {};
+  struct TAG_END_OPEN : terminal<lit<"</">> {};
   struct TAG_CLOSE : terminal<lit<">">> {};
   struct TAG_SLASH_CLOSE : terminal<lit<"/>">> {};
-  struct TAG_SLASH : terminal<lit<"/">> {};
   struct TAG_EQUALS : terminal<lit<"=">> {};
 
   static constexpr auto tag_name_start =
@@ -111,38 +120,34 @@ struct Html : cursiv::GrammarSpec {
   struct TAG_NAME : terminal<tag_name_start + many(tag_name_cont)> {};
   struct ATTRIBUTE_NAME : terminal<some(cr<R"(^ \t\r\n\f/>=)">)> {};
 
-  static constexpr auto void_names =
-      ikw<"area"> | ikw<"base"> | ikw<"br"> | ikw<"col"> | ikw<"embed"> |
-      ikw<"hr"> | ikw<"img"> | ikw<"input"> | ikw<"link"> | ikw<"meta"> |
-      ikw<"param"> | ikw<"source"> | ikw<"track"> | ikw<"wbr">;
+  // `<pre` is a whole word: it does not match the start of `<prefix`.
+  static constexpr auto word_boundary = tag_name_cont;
   struct VOID_OPEN
-      : terminal<as<open_name>(lit<"<"> + void_names + &RawTagBoundary)> {};
-  static constexpr auto paragraph_blocks =
-      ikw<"address"> | ikw<"article"> | ikw<"aside"> | ikw<"blockquote"> |
-      ikw<"center"> | ikw<"details"> | ikw<"dialog"> | ikw<"dir"> | ikw<"div"> |
-      ikw<"dl"> | ikw<"fieldset"> | ikw<"figcaption"> | ikw<"figure"> |
-      ikw<"footer"> | ikw<"form"> | ikw<"h1"> | ikw<"h2"> | ikw<"h3"> |
-      ikw<"h4"> | ikw<"h5"> | ikw<"h6"> | ikw<"header"> | ikw<"hgroup"> |
-      ikw<"main"> | ikw<"menu"> | ikw<"nav"> | ikw<"ol"> | ikw<"search"> |
-      ikw<"section"> | ikw<"summary"> | ikw<"table"> | ikw<"ul">;
+      : terminal<as<open_name>(ikw<"<area"> | ikw<"<base"> | ikw<"<br"> |
+                               ikw<"<col"> | ikw<"<embed"> | ikw<"<hr"> |
+                               ikw<"<img"> | ikw<"<input"> | ikw<"<link"> |
+                               ikw<"<meta"> | ikw<"<param"> | ikw<"<source"> |
+                               ikw<"<track"> | ikw<"<wbr">)> {};
   struct BLOCK_OPEN
-      : terminal<as<open_name>(lit<"<"> + paragraph_blocks + &RawTagBoundary)> {
-  };
-  static constexpr auto specialized_name =
-      (void_names | paragraph_blocks | ikw<"script"> | ikw<"style"> |
-       ikw<"textarea"> | ikw<"title"> | ikw<"xmp"> | ikw<"iframe"> |
-       ikw<"noembed"> | ikw<"noframes"> | ikw<"plaintext"> | ikw<"pre"> |
-       ikw<"listing"> | ikw<"html"> | ikw<"head"> | ikw<"body"> | ikw<"li"> |
-       ikw<"p"> | ikw<"dt"> | ikw<"dd"> | ikw<"rt"> | ikw<"rp"> |
-       ikw<"option"> | ikw<"optgroup"> | ikw<"thead"> | ikw<"tbody"> |
-       ikw<"tfoot"> | ikw<"tr"> | ikw<"td"> | ikw<"th">)+&RawTagBoundary;
+      : terminal<as<open_name>(
+            ikw<"<address"> | ikw<"<article"> | ikw<"<aside"> |
+            ikw<"<blockquote"> | ikw<"<center"> | ikw<"<details"> |
+            ikw<"<dialog"> | ikw<"<dir"> | ikw<"<div"> | ikw<"<dl"> |
+            ikw<"<fieldset"> | ikw<"<figcaption"> | ikw<"<figure"> |
+            ikw<"<footer"> | ikw<"<form"> | ikw<"<h1"> | ikw<"<h2"> |
+            ikw<"<h3"> | ikw<"<h4"> | ikw<"<h5"> | ikw<"<h6"> | ikw<"<header"> |
+            ikw<"<hgroup"> | ikw<"<main"> | ikw<"<menu"> | ikw<"<nav"> |
+            ikw<"<ol"> | ikw<"<search"> | ikw<"<section"> | ikw<"<summary"> |
+            ikw<"<table"> | ikw<"<ul">)> {};
+  // Any other tag. `<script` and `<style` open only the elements read whole.
   struct NORMAL_OPEN
-      : terminal<as<open_name>(lit<"<"> + !specialized_name + tag_name_start +
-                               many(tag_name_cont))> {};
+      : terminal<as<open_name>(!(ikw<"<script"> | ikw<"<style">)+lit<"<"> +
+                               tag_name_start + many(tag_name_cont))> {};
 
   static constexpr auto text_char =
       cr<"^<"> | (lit<"<"> + !(cr<"A-Za-z!?/%"> | tag_name_start));
-  struct HTML_TEXT : terminal<as<text_value>(some(text_char))> {};
+  // Faster than some(text_char), which reads the same text.
+  struct HTML_TEXT : terminal<as<text_value>(text_char + many(text_char))> {};
 
   static constexpr auto dq_string = lit<"\""> + many(cr<R"(^")">) + lit<"\"">;
   static constexpr auto sq_string = lit<"'"> + many(cr<"^'">) + lit<"'">;
@@ -169,11 +174,14 @@ struct Html : cursiv::GrammarSpec {
 
   struct Element;
   template <cursiv::str Name>
-  struct RawOpen
-      : terminal<as<open_name>(lit<"<"> + ikw<Name> + &RawTagBoundary)> {};
+  struct RawOpen : terminal<as<open_name>(ikw<open_spelling<Name>>)> {};
   template <cursiv::str Name>
-  struct RawBody : terminal<as<raw_text_value<Name>>(some(
-                       !(lit<"</"> + ikw<Name> + &RawTagBoundary) + any))> {};
+  struct RawClose
+      : terminal<as<close_name>(lit<"</"> + ikw<Name> + &RawTagBoundary)> {};
+  // All the characters before the closing tag, those of tags and comments too.
+  template <cursiv::str Name>
+  struct RawBody
+      : terminal<as<raw_text_value<Name>>(some(!ref<RawClose<Name>> + any))> {};
   template <cursiv::str Name>
   struct RawText : rule<assign<&ast::Text::text>(ref<RawBody<Name>>)> {};
   template <cursiv::str Name>
@@ -211,7 +219,7 @@ struct Html : cursiv::GrammarSpec {
       assign<&ast::Element::name>(ref<NORMAL_OPEN> | ref<BLOCK_OPEN>) +
       attributes;
 
-  static constexpr auto close_start = ref<TAG_OPEN> + ref<TAG_SLASH>;
+  static constexpr auto close_start = ref<TAG_END_OPEN>;
   template <auto Name>
   static constexpr auto close_tag =
       close_start + assign<&ast::Element::closeName>(Name) + spaces +
@@ -225,13 +233,16 @@ struct Html : cursiv::GrammarSpec {
   struct PreFirstText : rule<assign<&ast::Text::text>(ref<PreFirstTextValue>)> {
   };
 
+  // The text of a raw element ends at its closing tag or with the input.
   template <cursiv::str Name>
   struct RawElement
       : rule<assign<&ast::Element::name>(ref<RawOpen<Name>>) + attributes +
              (flag<&ast::Element::selfClosing>(ref<TAG_SLASH_CLOSE>) |
               (ref<TAG_CLOSE> +
                option(append<&ast::Element::content>(ref<RawText<Name>>)) +
-               optional_close<Name>))> {};
+               ((assign<&ast::Element::closeName>(ref<RawClose<Name>>) +
+                 spaces + ref<TAG_CLOSE>) |
+                eof)))> {};
 
   template <cursiv::str Name>
   struct PreElement
@@ -249,7 +260,7 @@ struct Html : cursiv::GrammarSpec {
              attributes +
              (flag<&ast::Element::selfClosing>(ref<TAG_SLASH_CLOSE>) |
               (ref<TAG_CLOSE> +
-               option(append<&ast::Element::content>(ref<PlainText>))))> {};
+               (append<&ast::Element::content>(ref<PlainText>) | eof)))> {};
 
   template <cursiv::str Name>
   static constexpr auto implied_end_text = [] {
@@ -260,7 +271,6 @@ struct Html : cursiv::GrammarSpec {
                   ikw<"meta"> | ikw<"noframes"> | ikw<"script"> | ikw<"style"> |
                   ikw<"template"> | ikw<"title">)+&RawTagBoundary)) +
               tag_name_start + many(tag_name_cont)) |
-             (lit<"<"> + &lit<"/">) |
              (lit<"<"> + !(cr<"A-Za-z!?/%"> | tag_name_start) +
               many(text_char)) |
              (&cr<R"(^ \t\r\n\f<)"> + some(text_char));
@@ -293,6 +303,8 @@ struct Html : cursiv::GrammarSpec {
   static constexpr auto implied_end = [] {
     if constexpr (Name.view() == "p")
       return ref<BLOCK_OPEN> | ref<IMPLIED_END<Name>>;
+    else if constexpr (Name.view() == "head")
+      return close_start | ref<IMPLIED_END<Name>>;
     else
       return ref<IMPLIED_END<Name>>;
   }();

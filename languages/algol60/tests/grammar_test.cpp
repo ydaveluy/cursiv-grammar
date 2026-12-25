@@ -3,7 +3,6 @@
 // field, so a converter that silently drifted would fail here.
 
 #include <cstddef>
-#include <cstdio>
 #include <filesystem>
 #include <initializer_list>
 #include <string>
@@ -14,6 +13,7 @@
 #include "algol60/CoreServices.hpp"
 #include "algol60/ast.hpp"
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -60,10 +60,9 @@ void corpus_parses_clean() {
     if (path.filename() == "primes.a60") continue;
     const std::string text = cursiv::test::readFile(path.string());
     CHECK(!text.empty());
-    const cursiv::ParseResult result = engine().parse(text, cursiv::kNoCancel);
-    CHECK(result.accepted);
-    CHECK(!result.cst().recovered());
-    CHECK(result.diagnostics.empty());
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        engine(), text, path.filename().string());
+
     CHECK(as<ast::Block>(result.value) != nullptr);
   }
 }
@@ -75,13 +74,11 @@ void jensen_ast() {
   const std::string path = std::string(CURSIV_EXAMPLE_DIR) + "/jensen.a60";
   const std::string text = cursiv::test::readFile(path);
   CHECK(!text.empty());
-  const cursiv::ParseResult result = engine().parse(text, cursiv::kNoCancel);
-  CHECK(result.accepted && !result.cst().recovered());
-  CHECK(result.diagnostics.empty());
+  const cursiv::ParseResult result =
+      cursiv::test::expectCleanParse(engine(), text, path);
 
   ast::Block* root = as<ast::Block>(result.value);
-  CHECK(root != nullptr);
-  if (root == nullptr) return;
+  REQUIRE(root != nullptr);
   CHECK(root->decls.size() == 2);
   CHECK(root->statements.size() == 2);
   if (root->decls.size() != 2 || root->statements.size() != 2) return;
@@ -203,9 +200,9 @@ void gap_coverage() {
     const std::string path = std::string(CURSIV_TEST_DIR) + "/" + name;
     const std::string text = cursiv::test::readFile(path);
     CHECK(!text.empty());
-    const cursiv::ParseResult result = engine().parse(text, cursiv::kNoCancel);
-    CHECK(result.accepted && !result.cst().recovered());
-    CHECK(result.diagnostics.empty());
+    const cursiv::ParseResult result =
+        cursiv::test::expectCleanParse(engine(), text, path);
+
     CHECK(as<ast::Block>(result.value) != nullptr);
   }
 
@@ -230,20 +227,19 @@ void numeric_boundaries() {
            "110+9999", "110-9999", std::string(400, '9')}) {
     const std::string source = "begin real x; x := " + literal + " end";
     const auto result = engine().parse(source, cursiv::kNoCancel);
-    CHECK(result.accepted && !result.cst().recovered());
-    CHECK(result.diagnostics.size() == 1);
-    if (result.diagnostics.size() == 1)
-      CHECK(result.diagnostics[0].kind ==
-            cursiv::DiagnosticKind::ConversionError);
+    CHECK(result.accepted);
+    CHECK(!result.cst().recovered());
+    REQUIRE(result.diagnostics.size() == 1);
+    CHECK(result.diagnostics[0].kind ==
+          cursiv::DiagnosticKind::ConversionError);
   }
   for (const auto& [literal, expected] :
        {std::pair{".0110+310", 1e308}, std::pair{"010+9999", 0.0},
         std::pair{"2.510–3", .0025}}) {
     const std::string source =
         std::string("begin real x; x := ") + literal + " end";
-    const auto result = engine().parse(source, cursiv::kNoCancel);
-    CHECK(result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty());
+    const auto result = cursiv::test::expectCleanParse(engine(), source);
+
     const ast::NumberLiteral* value = nullptr;
     for (const auto* node : result.nodes())
       if (const auto* number = cursiv::ast_cast<ast::NumberLiteral>(node))
@@ -258,15 +254,12 @@ void native_empty_statements_and_division() {
        {"begin end", "begin ;;; end", "begin integer x; end",
         "begin if true then else end", "begin for i:=1 do end",
         "begin procedure p; ; p end"}) {
-    const auto parsed = engine().parse(source, cursiv::kNoCancel);
-    CHECK(parsed.accepted && !parsed.cst().recovered() &&
-          parsed.diagnostics.empty());
+    cursiv::test::expectCleanParse(engine(), source, source);
   }
   const std::string source = "outer: 12: begin x:=7÷2/3; if true then else end";
-  const auto parsed = engine().parse(source, cursiv::kNoCancel);
+  const auto parsed = cursiv::test::expectCleanParse(engine(), source, source);
   const auto* block = parsed.valueAs<ast::Block>();
-  CHECK(parsed.accepted && !parsed.cst().recovered() &&
-        parsed.diagnostics.empty());
+
   CHECK(block && block->labels.size() == 2 && block->labels[0] == "outer" &&
         block->labels[1] == "12" && block->statements.size() == 2);
   bool divisions = false, dummy_else = false;
@@ -280,21 +273,19 @@ void native_empty_statements_and_division() {
       const bool empty_then = as<ast::EmptyStmt>(conditional->then_branch);
       const bool empty_else = as<ast::EmptyStmt>(conditional->else_branch);
       dummy_else |= conditional->hasElse && empty_then && empty_else;
-      if (!conditional->hasElse || !empty_then || !empty_else)
-        std::fprintf(stderr,
-                     "algol60 dummy else AST: hasElse=%d then=%d else=%d\n",
-                     conditional->hasElse, conditional->then_branch != nullptr,
-                     conditional->else_branch != nullptr);
     }
   }
   CHECK(divisions);
   CHECK(dummy_else);
 }
 
+void the_sample_parses() { algol60_tests::statementFamilies(language()); }
+
 }  // namespace
 
 int main() {
-  algol60_tests::statementFamilies(language());
+  cursiv::test::countExpectations();
+  the_sample_parses();
   native_empty_statements_and_division();
   corpus_parses_clean();
   jensen_ast();

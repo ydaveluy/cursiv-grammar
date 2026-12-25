@@ -4,8 +4,7 @@
 cursiv_generate_language(ID toml
     GRAMMAR    toml/TomlGrammar.hpp
     NAMESPACE  toml::Toml
-    EXTENSIONS .toml
-    OUT        toml/generated)
+    EXTENSIONS .toml)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

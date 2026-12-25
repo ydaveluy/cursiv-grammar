@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cursiv/Check.hpp"
 #include "interpolation_cases.hpp"
 
 namespace v_interpolation_targeted {
@@ -55,46 +56,32 @@ inline const Case cases[] = {
 };
 
 template <class Language>
-bool run(const Language& language) {
-  bool ok = true;
-  auto check = [&](bool pass, const char* name, const char* reason) {
-    if (!pass) {
-      std::fprintf(stderr, "v targeted interpolation: %s: %s\n", name, reason);
-      ok = false;
-    }
-  };
+void run(const Language& language) {
   for (const auto& c : cases) {
     const std::string source(c.source);
     const auto parsed = language.parser->parse(source, cursiv::kNoCancel);
     const auto validation = cursiv::test::validationHelper(language, source);
     const bool clean = parsed.accepted && !parsed.cst().recovered() &&
                        parsed.diagnostics.empty();
-    check((clean && validation.diagnostics.empty()) == c.accepted, c.name,
-          "native acceptance");
+    CHECK((clean && validation.diagnostics.empty()) == c.accepted);
     if (!c.accepted || !clean) continue;
-    check(v_interpolation::tree(language, parsed, nullptr, c.name), c.name,
-          "AST ownership, parents and CST containment");
-    check(validation.document &&
-              v_interpolation::tree(language, validation.document->parseResult,
-                                    validation.document.get(), c.name),
-          c.name, "validated AST ownership");
+    CHECK(v_interpolation::tree(language, parsed));
+    CHECK(validation.document &&
+          v_interpolation::tree(language, validation.document->parseResult,
+                                validation.document.get()));
     const auto* text = cursiv::ast_cast<ast::InterpolatedString>(
         v_interpolation::value(parsed));
-    check(text && text->texts.size() == 2 && text->interpolations.size() == 1,
-          c.name, "one structured interpolation and two raw segments");
+    CHECK(text && text->texts.size() == 2 && text->interpolations.size() == 1);
     if (!text || text->texts.size() != 2 || text->interpolations.size() != 1)
       continue;
-    check(text->texts[0].empty() && text->texts[1] == c.tail, c.name,
-          "native trailing text after the first non-selector call");
+    CHECK(text->texts[0].empty() && text->texts[1] == c.tail);
     const auto literal = c.source.substr(
         std::string_view("fn main(){s:=").size(),
         c.source.size() - std::string_view("fn main(){s:=").size() - 2);
-    check(parsed.cst().text(text->cstNodeId) == literal, c.name,
-          "complete quoted CST");
+    CHECK(parsed.cst().text(text->cstNodeId) == literal);
     const auto* hole = text->interpolations[0];
     const auto* expression = hole ? hole->expression : nullptr;
-    check(expression && expression->type == c.expressionType, c.name,
-          "native embedded expression kind");
+    CHECK(expression && expression->type == c.expressionType);
     if (!expression) continue;
     const auto spelling = [&](const cursiv::AstNode* node) -> std::string_view {
       return node && node->cstNodeId != cursiv::kNoNode
@@ -105,10 +92,8 @@ bool run(const Language& language) {
       const auto* call = cursiv::ast_cast<ast::CallExpr>(expression);
       const auto* callee =
           call ? cursiv::ast_cast<ast::Ident>(call->callee) : nullptr;
-      check(call && call->args.empty() && callee && callee->name == "f", c.name,
-            "exactly one call; second parentheses belong to text");
-      check(spelling(callee) == "f" && spelling(call) == "f()", c.name,
-            "exact identifier and first-call CST prefixes");
+      CHECK(call && call->args.empty() && callee && callee->name == "f");
+      CHECK(spelling(callee) == "f" && spelling(call) == "f()");
     }
     if (std::string_view(c.name) == "short-method-call-call-tail" ||
         std::string_view(c.name) == "short-call-selector-continuation") {
@@ -122,29 +107,22 @@ bool run(const Language& language) {
           field ? cursiv::ast_cast<ast::CallExpr>(field->object) : nullptr;
       const auto* callee =
           call ? cursiv::ast_cast<ast::Ident>(call->callee) : nullptr;
-      check(
-          method && method->args.empty() && field && field->field == "g" &&
-              call && call->args.empty() && callee && callee->name == "f" &&
-              (std::string_view(c.name) != "short-call-selector-continuation" ||
-               (outerField && outerField->field == "h")),
-          c.name, "call-selector-call chain stops at the native boundary");
-      check(spelling(callee) == "f" && spelling(call) == "f()", c.name,
-            "exact identifier and first-call CST prefixes");
-      check(spelling(field) == "f().g", c.name,
-            "exact selector CST prefix before method call");
-      check(spelling(method) == "f().g()", c.name,
-            "exact method-call CST prefix");
+      CHECK(method && method->args.empty() && field && field->field == "g" &&
+            call && call->args.empty() && callee && callee->name == "f" &&
+            (std::string_view(c.name) != "short-call-selector-continuation" ||
+             (outerField && outerField->field == "h")));
+      CHECK(spelling(callee) == "f" && spelling(call) == "f()");
+      CHECK(spelling(field) == "f().g");
+      CHECK(spelling(method) == "f().g()");
       if (std::string_view(c.name) == "short-call-selector-continuation")
-        check(spelling(outerField) == "f().g().h", c.name,
-              "exact outer-selector CST prefix");
+        CHECK(spelling(outerField) == "f().g().h");
     }
     if (std::string_view(c.name) == "short-call-bool-argument") {
       const auto* call = cursiv::ast_cast<ast::CallExpr>(expression);
       const auto* argument = call && call->args.size() == 1
                                  ? cursiv::ast_cast<ast::BoolLit>(call->args[0])
                                  : nullptr;
-      check(argument && argument->value, c.name,
-            "boolean argument stays valid");
+      CHECK(argument && argument->value);
     }
     if (c.expressionType == &cursiv::kAstTypeTag<ast::UnsafeExpr>) {
       const cursiv::AstNode* value = nullptr;
@@ -155,24 +133,19 @@ bool run(const Language& language) {
             ++children;
             if (member == "value") value = &child;
           });
-      check(children == 1 && value &&
-                language.astReflection->isInstance(
-                    *value, &cursiv::kAstTypeTag<ast::Expr>),
-            c.name,
-            "unsafe owns one expression value instead of a statement list");
+      CHECK(children == 1 && value &&
+            language.astReflection->isInstance(
+                *value, &cursiv::kAstTypeTag<ast::Expr>));
       if (std::string_view(c.name) == "unsafe-single-expression-control") {
         const auto* number = cursiv::ast_cast<ast::IntLit>(value);
-        check(number && number->text == "1", c.name,
-              "unsafe literal expression retained");
+        CHECK(number && number->text == "1");
       } else {
         const auto* call = cursiv::ast_cast<ast::CallExpr>(value);
         const auto* callee =
             call ? cursiv::ast_cast<ast::Ident>(call->callee) : nullptr;
-        check(call && call->args.empty() && callee && callee->name == "f",
-              c.name, "unsafe call expression retained");
+        CHECK(call && call->args.empty() && callee && callee->name == "f");
       }
     }
   }
-  return ok;
 }
 }  // namespace v_interpolation_targeted

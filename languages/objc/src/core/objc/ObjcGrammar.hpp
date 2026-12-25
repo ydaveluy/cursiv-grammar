@@ -335,8 +335,16 @@ struct Objc : cursiv::GrammarSpec {
              option(lit<"="> + assign<&ast::Enumerator::value>(
                                    ref<AssignmentExpression>))> {};
 
+  // The words that go on with a declaration after a bare `enum`.
+  static constexpr auto DeclarationWord =
+      StorageClass | ArcBehaviour | TypePrefix | BuiltinWord | kw<"_BitInt"> |
+      kw<"alignas"> | kw<"__attribute__"> | K_ns_noescape | K_ns_unavailable |
+      K_ns_swift_unavailable | K_api_available | K_api_unavailable;
+  // Any other name before a body is that of the enum, never of a function.
   struct EnumSpecifier
-      : rule<kw<"enum"> + option(assign<&ast::EnumType::name>(NameText)) +
+      : rule<kw<"enum"> +
+             (assign<&ast::EnumType::name>(NameText) |
+              !(!DeclarationWord + NameText + lit<"{">)) +
              option(lit<":"> +
                     assign<&ast::EnumType::underlying>(ref<TypeName>)) +
              option(flag<&ast::EnumType::defined>(lit<"{">) +
@@ -475,8 +483,6 @@ struct Objc : cursiv::GrammarSpec {
   };
 
   struct Identifier : rule<assign<&ast::Ident::name>(NameText)> {};
-  struct SelfIdent : rule<assign<&ast::Ident::name>(K_self)> {};
-  struct SuperIdent : rule<assign<&ast::Ident::name>(K_super)> {};
 
   struct NumberLiteral : rule<assign<&ast::NumberLit::text>(ref<NUMBER>)> {};
   struct CharacterLiteral : rule<assign<&ast::CharLit::text>(ref<CHAR_LIT>)> {};
@@ -580,8 +586,8 @@ struct Objc : cursiv::GrammarSpec {
              ref<MessageExpression> | ref<SelectorExpression> |
              ref<ProtocolExpression> | ref<EncodeExpression> |
              ref<DictionaryLiteralExpression> | ref<ArrayLiteralExpression> |
-             ref<BoxedExpression> | ref<BlockExpression> | ref<SelfIdent> |
-             ref<SuperIdent> | ref<AvailableExpression> | ref<Identifier>> {};
+             ref<BoxedExpression> | ref<BlockExpression> |
+             ref<AvailableExpression> | ref<Identifier>> {};
 
   struct ArgumentExpression
       : rule<ref<AssignmentExpression> |
@@ -833,7 +839,8 @@ struct Objc : cursiv::GrammarSpec {
                     assign<&ast::InitDeclarator::init>(ref<Initializer>))> {};
 
   struct VarDeclaration
-      : rule<assign<&ast::Declaration::specifiers>(ref<DeclarationSpecifiers>) +
+      : rule<assign<&ast::SpecifiedItem::specifiers>(
+                 ref<DeclarationSpecifiers>) +
              many(append<&ast::Declaration::declarators>(ref<InitDeclarator>),
                   lit<",">) +
              option(assign<&ast::Declaration::trailingMacro>(ref<Macro>)) +
@@ -849,7 +856,7 @@ struct Objc : cursiv::GrammarSpec {
       : rule<ref<StaticAssertDeclaration> | ref<UnresolvedCallOrDeclaration> |
              ref<VarDeclaration>> {};
   struct FunctionDefinition
-      : rule<option(assign<&ast::FunctionDef::specifiers>(
+      : rule<option(assign<&ast::SpecifiedItem::specifiers>(
                  ref<DeclarationSpecifiers>)) +
              assign<&ast::FunctionDef::declarator>(ref<Declarator>) +
              many(append<&ast::FunctionDef::paramDeclarations>(
@@ -1002,14 +1009,8 @@ struct Objc : cursiv::GrammarSpec {
       many(append<&ast::MethodDef::macros>(ref<Macro>)) + option(lit<";">) +
       assign<&ast::MethodDef::body>(ref<CompoundStatement>);
 
-  static constexpr auto PropertyAttributeWord =
-      K_atomic | K_nonatomic | K_strong | K_weak | K_retain | K_assign |
-      K_unsafe_unretained | K_copy | K_readonly | K_readwrite | K_direct;
-
   struct PropertyAttribute
       : rule<create<ast::PropertyAttr>(
-                 assign<&ast::PropertyAttr::keyword>(PropertyAttributeWord)) |
-             create<ast::PropertyAttr>(
                  K_getter + lit<"="> +
                  assign<&ast::PropertyAttr::getterName>(MessageSelectorWord)) |
              create<ast::PropertyAttr>(
@@ -1017,9 +1018,7 @@ struct Objc : cursiv::GrammarSpec {
                  assign<&ast::PropertyAttr::setterName>(MessageSelectorWord) +
                  lit<":">) |
              create<ast::PropertyAttr>(
-                 assign<&ast::PropertyAttr::keyword>(NullabilitySpec)) |
-             create<ast::PropertyAttr>(
-                 assign<&ast::PropertyAttr::keyword>(NameText))> {};
+                 assign<&ast::PropertyAttr::keyword>(NameText | K_direct))> {};
 
   struct PropertyDeclarationBody
       : rule<(lit<"@"> + kw<"property">)+option(

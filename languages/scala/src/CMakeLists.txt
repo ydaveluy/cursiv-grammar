@@ -4,8 +4,7 @@
 cursiv_generate_language(ID scala
     GRAMMAR    scala/ScalaGrammar.hpp
     NAMESPACE  scala::Scala
-    EXTENSIONS .scala
-    OUT        scala/generated)
+    EXTENSIONS .scala)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

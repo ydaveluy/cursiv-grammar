@@ -40,8 +40,8 @@ bool accepts(std::string_view text) {
 }
 
 cursiv::ParseResult build(std::string_view text) {
-  cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
-  CHECK(r.accepted && !r.cst().recovered());
+  cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), text);
+
   return r;
 }
 
@@ -83,8 +83,8 @@ ast::Member* member(ast::Object* o, std::size_t i, std::string_view key) {
 
 // Every example parses without recovery, and its root is a Doc.
 void corpus_parses_clean() {
-  const char* const files[] = {"basic.maml", "nested.maml", "scalar.maml",
-                               "strings.maml"};
+  const char* const files[] = {"basic.maml", "deployment.maml", "nested.maml",
+                               "scalar.maml", "strings.maml"};
   for (const char* file : files) {
     const std::string src = load(file);
     CHECK(!src.empty());
@@ -103,8 +103,7 @@ void basic_document() {
   ast::Doc* doc = r.valueAs<ast::Doc>();
   CHECK(doc != nullptr);
   ast::Object* root = doc != nullptr ? obj(doc->value) : nullptr;
-  CHECK(root != nullptr && root->members.size() == 7);
-  if (root == nullptr || root->members.size() != 7) return;
+  REQUIRE(root != nullptr && root->members.size() == 7);
 
   ast::Member* m = member(root, 0, "project");
   CHECK(m != nullptr && str(m->value) == "MAML");
@@ -136,8 +135,7 @@ void nested_document() {
   const cursiv::ParseResult r = build(src);
   ast::Doc* doc = r.valueAs<ast::Doc>();
   ast::Object* root = doc != nullptr ? obj(doc->value) : nullptr;
-  CHECK(root != nullptr && root->members.size() == 5);
-  if (root == nullptr || root->members.size() != 5) return;
+  REQUIRE(root != nullptr && root->members.size() == 5);
 
   ast::Member* m = member(root, 0, "items");
   ast::Array* items = m != nullptr ? arr(m->value) : nullptr;
@@ -181,8 +179,7 @@ void scalar_document() {
   const cursiv::ParseResult r = build(src);
   ast::Doc* doc = r.valueAs<ast::Doc>();
   ast::Array* root = doc != nullptr ? arr(doc->value) : nullptr;
-  CHECK(root != nullptr && root->items.size() == 3);
-  if (root == nullptr || root->items.size() != 3) return;
+  REQUIRE(root != nullptr && root->items.size() == 3);
   CHECK(number(root->items[0]) == 1.0);
   CHECK(number(root->items[2]) == 3.0);
 }
@@ -194,8 +191,7 @@ void strings_document() {
   const cursiv::ParseResult r = build(src);
   ast::Doc* doc = r.valueAs<ast::Doc>();
   ast::Object* root = doc != nullptr ? obj(doc->value) : nullptr;
-  CHECK(root != nullptr && root->members.size() == 5);
-  if (root == nullptr || root->members.size() != 5) return;
+  REQUIRE(root != nullptr && root->members.size() == 5);
 
   ast::Member* m = member(root, 0, "escaped");
   CHECK(m != nullptr &&
@@ -271,15 +267,20 @@ void native_semantics() {
   CHECK(!nul.accepted || nul.cst().recovered() || !nul.diagnostics.empty());
 }
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   // Inputs found by fuzzing that once broke the parser.
   for (const auto& file :
        std::filesystem::directory_iterator(CURSIV_TEST_DIR "/fuzz"))
     cursiv::test::expectValidTree(engine(),
                                   cursiv::test::readFile(file.path().string()),
                                   file.path().filename().string());
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
   corpus_parses_clean();
   basic_document();
   nested_document();

@@ -4,8 +4,7 @@
 cursiv_generate_language(ID jpa
     GRAMMAR    jpa/JpaGrammar.hpp
     NAMESPACE  jpa::Jpa
-    EXTENSIONS .jpql
-    OUT        jpa/generated)
+    EXTENSIONS .jpql)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

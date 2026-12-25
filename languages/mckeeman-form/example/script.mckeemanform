@@ -1,0 +1,304 @@
+program
+    ws statements ws
+
+statements
+    ""
+    statement ws statements
+
+statement
+    "let" sp name ws '=' ws expression ws ';'
+    "fn" sp name ws '(' ws parameters ws ')' ws block
+    "if" ws '(' ws expression ws ')' ws block elses
+    "while" ws '(' ws expression ws ')' ws block
+    "for" sp name sp "in" sp expression ws block
+    "return" sp expression ws ';'
+    "break" ws ';'
+    "continue" ws ';'
+    "import" sp string ws ';'
+    "struct" sp name ws '{' ws fields ws '}'
+    "enum" sp name ws '{' ws names ws '}'
+    "match" ws '(' ws expression ws ')' ws '{' ws arms ws '}'
+    "try" ws block ws "catch" ws '(' ws name ws ')' ws block
+    "throw" sp expression ws ';'
+    block
+    expression ws ';'
+
+elses
+    ""
+    ws "else" ws block
+    ws "else" sp "if" ws '(' ws expression ws ')' ws block elses
+
+block
+    '{' ws statements ws '}'
+
+names
+    name
+    name ws ',' ws names
+
+arms
+    ""
+    arm ws arms
+
+arm
+    pattern ws "=>" ws expression ws ';'
+    pattern ws "=>" ws block
+
+pattern
+    '_'
+    number
+    string
+    character
+    name
+    name ws '(' ws names ws ')'
+    pattern ws '|' ws pattern
+
+fields
+    ""
+    field
+    field ws ',' ws fields
+
+field
+    name ws ':' ws type
+
+parameters
+    ""
+    parameter
+    parameter ws ',' ws parameters
+
+parameter
+    name
+    name ws ':' ws type
+
+type
+    name
+    name ws '<' ws types ws '>'
+    '[' ws type ws ']'
+    type ws '?'
+
+types
+    type
+    type ws ',' ws types
+
+expression
+    assignment
+
+assignment
+    conditional
+    target ws '=' ws assignment
+    target ws "+=" ws assignment
+    target ws "-=" ws assignment
+    target ws "*=" ws assignment
+    target ws "/=" ws assignment
+
+target
+    name
+    postfix ws '.' ws name
+    postfix ws '[' ws expression ws ']'
+
+conditional
+    logical_or
+    logical_or ws '?' ws expression ws ':' ws conditional
+
+logical_or
+    logical_and
+    logical_or ws "||" ws logical_and
+
+logical_and
+    comparison
+    logical_and ws "&&" ws comparison
+
+comparison
+    sum
+    sum ws relation ws sum
+
+relation
+    "=="
+    "!="
+    "<="
+    ">="
+    '<'
+    '>'
+
+sum
+    product
+    sum ws '+' ws product
+    sum ws '-' ws product
+
+product
+    unary
+    product ws '*' ws unary
+    product ws '/' ws unary
+    product ws '%' ws unary
+
+unary
+    postfix
+    '-' ws unary
+    '!' ws unary
+
+postfix
+    primary
+    postfix ws '(' ws arguments ws ')'
+    postfix ws '[' ws expression ws ']'
+    postfix ws '.' ws name
+
+arguments
+    ""
+    expression
+    expression ws ',' ws arguments
+
+primary
+    name
+    number
+    string
+    character
+    "true"
+    "false"
+    "nil"
+    list
+    map
+    lambda
+    '(' ws expression ws ')'
+
+list
+    '[' ws arguments ws ']'
+
+map
+    '{' ws entries ws '}'
+
+entries
+    ""
+    entry
+    entry ws ',' ws entries
+
+entry
+    string ws ':' ws expression
+    name ws ':' ws expression
+
+lambda
+    '|' ws parameters ws '|' ws expression
+    '|' ws parameters ws '|' ws block
+
+name
+    letter rest
+
+rest
+    ""
+    letter rest
+    digit rest
+
+letter
+    'a' . 'z'
+    'A' . 'Z'
+    '_'
+
+number
+    integer fraction exponent
+    "0x" hexadecimals
+
+integer
+    digit
+    onenine digits
+
+digits
+    digit
+    digit digits
+
+digit
+    '0' . '9'
+
+onenine
+    '1' . '9'
+
+hexadecimals
+    hexadecimal
+    hexadecimal hexadecimals
+
+hexadecimal
+    digit
+    'a' . 'f'
+    'A' . 'F'
+
+fraction
+    ""
+    '.' digits
+
+exponent
+    ""
+    'E' sign digits
+    'e' sign digits
+
+sign
+    ""
+    '+'
+    '-'
+
+string
+    '"' characters '"'
+
+characters
+    ""
+    char characters
+
+char
+    '0020' . '10FFFF' - '"' - '\'
+    '\' escape
+
+character
+    ''' single '''
+
+single
+    '0020' . '10FFFF' - ''' - '\'
+    '\' escape
+
+escape
+    '"'
+    '\'
+    '/'
+    '''
+    'n'
+    'r'
+    't'
+    'u' hexadecimal hexadecimal hexadecimal hexadecimal
+
+comment
+    "//" line '000A'
+    "/*" body "*/"
+
+line
+    ""
+    ' ' . '10FFFF' line
+
+body
+    ""
+    ' ' . '10FFFF' - '*' body
+    '*' body
+
+sp
+    blank ws
+
+ws
+    ""
+    blank ws
+    comment ws
+
+blank
+    '0020'
+    '000A'
+    '000D'
+    '0009'
+
+hexadecimals_with_separators
+    hexadecimal
+    hexadecimal '_' hexadecimals_with_separators
+
+keyword
+    "let"
+    "fn"
+    "if"
+    "else"
+    "while"
+    "for"
+    "return"
+    "struct"
+    "enum"
+    "match"

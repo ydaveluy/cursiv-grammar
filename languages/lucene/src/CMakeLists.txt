@@ -4,8 +4,7 @@
 cursiv_generate_language(ID lucene
     GRAMMAR    lucene/LuceneGrammar.hpp
     NAMESPACE  lucene::Lucene
-    EXTENSIONS .lucene
-    OUT        lucene/generated)
+    EXTENSIONS .lucene)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

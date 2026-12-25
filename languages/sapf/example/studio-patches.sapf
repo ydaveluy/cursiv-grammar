@@ -1,0 +1,212 @@
+; studio-patches.sapf
+; A set of patches kept in one file: evaluate a block, then `play` or `stop`.
+
+; ---- tuning -----------------------------------------------------------------
+
+440 = a4
+[0 2 4 5 7 9 11] = major
+[0 2 3 5 7 8 10] = minor
+[0 2 4 7 9] = pentatonic
+a4 69 midinote = refpitch
+
+\note "midi note to Hertz, equal temperament" [
+    note 69 - 12 / 2 swap pow a4 *
+] = mtof
+
+\degree scale root "scale degree to midi note" [
+    degree 7 / floor 12 *
+    scale degree 7 mod at +
+    root +
+] = degnote
+
+; ---- envelopes --------------------------------------------------------------
+
+\dur "percussive envelope" [
+    [0 1 0] [.002 dur] -4 env
+] = perc
+
+\atk rel "attack and release with a sustain" [
+    [0 1 .7 0] [atk .3 rel] lines
+] = asr
+
+; ---- drums ------------------------------------------------------------------
+
+{
+    :pitch   [180 45] [.08] xline
+    :amp     .9
+    :decay   .35
+    :out     \o [ o.pitch 0 sinosc o.decay perc * o.amp * ]
+} = kick
+
+{
+    :tone    190
+    :noise   \ [ white 1.8k hpf ]
+    :decay   .18
+    :out     \o [
+                o.tone 0 sinosc .3 *
+                o.noise .5 * +
+                o.decay perc *
+             ]
+} = snare
+
+{
+    :cutoff  7k
+    :decay   .05
+    :out     \o [ white o.cutoff hpf o.decay perc * .25 * ]
+} = hat
+
+[1 0 0 0  0 0 1 0  1 0 0 0  0 0 0 0] = kickline
+[0 0 0 0  1 0 0 0  0 0 0 0  1 0 0 1] = snareline
+[1 0 1 0  1 0 1 1  1 0 1 0  1 1 1 1] = hatline
+
+112 = bpm
+60 bpm / 4 / = sixteenth
+
+\line voice "trigger a voice on every non zero step" [
+    line \step [ step 0 gt \ [ voice.out ] \ [ 0 ] if ] each
+    sixteenth fadeout
+] = sequence
+
+(
+    kickline kick sequence
+    snareline snare sequence +
+    hatline hat sequence +
+    .8 * play
+)
+
+; ---- bass -------------------------------------------------------------------
+
+[0 0 3 0  4 0 6 4] = bassdegrees
+bassdegrees \d [ d minor 36 degnote mtof ] each = bassline
+
+\freq [
+    freq 0 saw
+    freq 1.005 * 0 saw +
+    freq .5 * 0 square .4 * +
+    [3k 180] [.25] xline .2 rlpf
+    .3 perc *
+] = bassvoice
+
+(bassline cyc sixteenth 2 * bassvoice .5 * play)
+
+; ---- pad --------------------------------------------------------------------
+
+[0 2 4 6] = seventh
+\root [ seventh \d [ d root + major 60 degnote mtof ] each ] = chord
+
+[0 5 3 4] \r [ r chord ] each = progression
+
+\f "three detuned saws per partial, spread in stereo" [
+    [f f 1.004 * f .996 *] 0 saw +/ .33 *
+    [800 1200] .07 0 lfsaw 300 * + .5 rlpf
+    1.2 2.5 asr *
+] = padvoice
+
+(
+    progression \c [ c padvoice +/ ] each 4 ola
+    .2 *
+    [.31 .37] 0 4 combn
+    play
+)
+
+; ---- melody -----------------------------------------------------------------
+
+[0 1 2 4 3 2 1 0  2 3 4 6 5 4 3 2] = motif
+motif reverse = answer
+motif answer cat \d [ d pentatonic 72 degnote ] each = melody
+
+\note [
+    note mtof = hz
+    hz .006 * 5.5 0 sinosc * hz + 0 sinosc
+    hz 2 * 0 sinosc .25 * +
+    hz 3 * 0 sinosc .12 * +
+    .01 .4 asr *
+] = flute
+
+(melody \n [ n flute ] each sixteenth 2 * ola .25 * .375 .375 3 combn play)
+
+; ---- textures ---------------------------------------------------------------
+
+; wind: filtered noise with a slow random cutoff
+(
+    pink [.13 .17] 0 lfnoise3 900 * 1100 + .12 rlpf
+    .11 0 sinosc .3 * .5 + *
+    play
+)
+
+; drips: random resonant pings
+(
+    .8 dust [600 2400] 0 lfnoise0 .5 * 1k + .02 ringz
+    .3 *  .29 0 2.5 combn  play
+)
+
+; a drone made from a list of partials
+#[1 2 3 4.01 5 6.98] 55 * 0 sinosc
+[1 .5 .33 .25 .2 .14] * +/ .3 *
+[-.4 .4] .05 0 sinosc * +
+4 fadein
+play
+
+; ---- analysis ---------------------------------------------------------------
+
+`melody size
+'mtof ,help
+melody 16 N 0 at
+48k = sr
+2M u = tiny
+3/4 1.5e3 + 2.5h 4c + pi * =[x y]
+x y * = z
+
+; ---- effects ----------------------------------------------------------------
+
+\in time fb "feedback echo with a darker tail" [
+    in 2.5k lpf time fb combn in +
+] = echo
+
+\in mix "cheap stereo reverb from four combs" [
+    [.0297 .0371] \t [ in t 1.8 2 * combn ] each +/
+    [.0411 .0437] \t [ in t 1.6 combn ] each +/ +
+    .25 * mix *
+    in 1 mix - * +
+] = room
+
+\in drive [ in drive * tanh ] = crunch
+
+; ---- arrangement ------------------------------------------------------------
+
+{
+    :intro    [0 0 0 0  5 5 3 3]
+    :verse    [0 3 4 3  0 3 5 4]
+    :chorus   [5 3 0 4  5 3 4 4]
+    :outro    [0 0]
+} = song
+
+[song.intro song.verse song.chorus song.verse song.chorus song.outro]
+\a [ \b [ a b cat ] reduce ] apply = form
+
+form \r [ r chord \n [ n padvoice ] each +/ ] each 2 ola
+.375 .4 echo
+.6 room
+.3 *
+play
+
+; a little arpeggiator over the same progression
+form \r [
+    r chord \n [ n flute ] each
+    r chord reverse \n [ n flute ] each cat
+] each
+sixteenth ola .15 * .1875 .5 echo 1.4 crunch play
+
+; ---- generative line --------------------------------------------------------
+
+; a random walk kept inside two octaves
+0 \x [ x -2 3 irand + 0 max 14 min ] iterate 64 N = walk
+walk \d [ d minor 48 degnote mtof ] each = walkfreqs
+
+(
+    walkfreqs sixteenth 3 * \f [
+        f 0 lftri f 2.01 * 0 sinosc .2 * +
+        .005 sixteenth 4 * perc *
+    ] apply
+    ola .3 * .5 room play
+)

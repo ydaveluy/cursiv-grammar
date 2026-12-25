@@ -4,8 +4,7 @@
 cursiv_generate_language(ID edn
     GRAMMAR    edn/EdnGrammar.hpp
     NAMESPACE  edn::Edn
-    EXTENSIONS .edn
-    OUT        edn/generated)
+    EXTENSIONS .edn)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

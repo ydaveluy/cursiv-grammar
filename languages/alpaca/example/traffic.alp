@@ -1,0 +1,154 @@
+/* A small town seen from above, written in ALPACA.
+
+   Cars drive along one-way streets, traffic lights switch in turn,
+   rain water runs down the park and a grass fire can spread from a
+   careless barbecue.  Every cell looks only at its neighbours. */
+
+/* The neighbourhoods used below. */
+neighbourhood Moore   (^< ^ ^> < > v< v v>);
+neighbourhood Cross   (^ < > v);
+neighbourhood Corners (^< ^> v< v>);
+neighbourhood Above   (^< ^ ^>);
+neighbourhood Far     (^^ << >> vv);
+
+/* Classes gather what several states share. */
+class Road;
+class Vehicle;
+class Signal;
+class Nature;
+class Burnable is Nature;
+class Wet;
+
+/* Eastbound streets: an empty cell takes the car coming from the west,
+   unless the light on the north side holds it back. */
+state EmptyEast "." is Road
+  to CarEast when < is Vehicle and not (^ Red),
+  to CarEast when < CarEast and ^ Green,
+  to TruckEast when < TruckEast;
+
+state CarEast ">" is Road is Vehicle
+  to EmptyEast when > EmptyEast and not (^ Red),
+  to Crashed when 2 in Cross Crashed and guess;
+
+state TruckEast "=" is Road is Vehicle
+  to EmptyEast when > EmptyEast;
+
+/* Westbound streets mirror the eastbound ones. */
+state EmptyWest "," is Road
+  to CarWest when > CarWest and not (v Red),
+  to CarWest when > is Vehicle and v Green;
+
+state CarWest "<" is Road is Vehicle
+  to EmptyWest when < EmptyWest and not (v Red),
+  to Crashed when 2 in Cross Crashed and guess;
+
+/* Avenues going down and going up. */
+state EmptySouth ":" is Road
+  to CarSouth when ^ CarSouth and not (< Red);
+
+state CarSouth "v" is Road is Vehicle
+  to EmptySouth when v EmptySouth and not (< Red);
+
+state EmptyNorth ";" is Road
+  to CarNorth when v CarNorth and not (> Red);
+
+state CarNorth "^" is Road is Vehicle
+  to EmptyNorth when ^ EmptyNorth and not (> Red);
+
+/* A wreck blocks the street until a tow truck is next to it. */
+state Crashed "X" is Road
+  to EmptyEast when 1 in Cross Tow;
+
+state Tow "T" is Road is Vehicle
+  to EmptyEast when 0 Crashed and guess and guess;
+
+/* Lights turn green, yellow, red and green again.  The pedestrian
+   button makes a light change early when somebody waits beside it. */
+state Green "G" is Signal
+  to Yellow when 1 in Cross Walker,
+  to Yellow when guess and guess and guess;
+
+state Yellow "Y" is Signal
+  to Red;
+
+state Red "R" is Signal
+  to Green when not (1 in Cross Walker) and (guess xor guess);
+
+state Walker "w"
+  to Pavement when 1 in Cross Red and guess;
+
+state Pavement "-"
+  to Walker when 0 is Vehicle and guess and guess and guess and 1 Pavement;
+
+/* The park.  Grass grows back on ash when enough grass is around. */
+state Grass "\" is Burnable
+  to Fire when 1 in Moore Fire,
+  to Fire when 1 Barbecue and guess and guess,
+  to Puddle when 3 in Above is Wet;
+
+state Tree "&" is Burnable
+  to Fire when 2 in Moore Fire,
+  to Fire when 1 in Cross Fire and guess,
+  to Tree when 8 in Moore Tree;
+
+state Fire "*" is Nature
+  to Ash when 2 in Moore is Wet,
+  to Ash when not (1 in Far is Burnable) or guess;
+
+state Ash "a" is Nature
+  to Grass when 3 in Moore Grass and guess;
+
+state Barbecue "B"
+  to Fire when 2 in Corners Fire;
+
+/* Rain falls from the clouds and collects in puddles. */
+state Cloud "@" is Nature
+  to Sky when > Cloud and not (< Cloud),
+  to Cloud when < Cloud;
+
+state Sky " "
+  to Rain when ^ Cloud and guess,
+  to Rain when ^ Rain,
+  to Cloud when < Cloud;
+
+state Rain "'" is Wet
+  to Sky when v Sky,
+  to Sky when v is Burnable,
+  to Sky;
+
+state Puddle "~" is Wet
+  to Grass when 0 in Above is Wet and guess,
+  to Pond when 5 in Moore Puddle;
+
+state Pond "P" is Wet
+  to Puddle when 3 in Moore is Burnable and 0 Rain,
+  to me when 4 in Cross Pond;
+
+/* The tram runs on its own track: a head, a tail and the rail behind,
+   the same trick that carries signals along a wire. */
+class Track;
+
+state Rail "+" is Track
+  to Head when 1 in Moore Head or 2 in Moore Head;
+
+state Head "h" is Track is Vehicle
+  to Tail;
+
+state Tail "t" is Track is Vehicle
+  to Rail when not (^ Red xor v Red);
+
+/* Houses never change, except that they can burn down. */
+state House "H"
+  to Fire when 3 in Moore Fire and 0 in Cross is Wet,
+  to me when true
+
+begin
+  @@@     @@
+                 
+  &&&\\\\B\\\\&&&
+  -------w------
+  ....>....>..=.
+  GRRRRRRRRRRRRR
+  ,,,,<,,,,<,,,,
+  HHH-HHH-HHH-HH
+  th++++++++++++

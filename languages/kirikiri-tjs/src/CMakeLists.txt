@@ -4,8 +4,7 @@
 cursiv_generate_language(ID kirikiritjs
     GRAMMAR    kirikiritjs/KirikiriTjsGrammar.hpp
     NAMESPACE  kirikiritjs::KirikiriTjs
-    EXTENSIONS .tjs
-    OUT        kirikiritjs/generated)
+    EXTENSIONS .tjs)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

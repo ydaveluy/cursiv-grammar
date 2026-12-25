@@ -258,18 +258,33 @@ struct Abb : cursiv::GrammarSpec {
              ref<Test> | ref<Label> | ref<Goto> | ref<Break> | ref<Continue> |
              ref<Exit> | ref<Raise> | ref<Retry> | ref<TryNext> | ref<Connect> |
              ref<Call>> {};
-  struct Parameter
-      : rule<option(flag<&ast::Parameter::isOptional>(lit<"\\">)) +
-             option(assign<&ast::Parameter::mode>(ikw<"VAR"> | ikw<"PERS"> |
-                                                  ikw<"INOUT">)) +
-             ((assign<&ast::Parameter::type>(ref<IDENTIFIER>) +
-               assign<&ast::Parameter::name>(ref<IDENTIFIER>)) |
-              assign<&ast::Parameter::name>(ref<IDENTIFIER>)) +
-             option(assign<&ast::Parameter::dimensions>(ref<Dimensions>))> {};
-  static constexpr auto parameters =
-      option(flag<&ast::Routine::parenthesized>(lit<"(">) +
-             many(append<&ast::Routine::parameters>(ref<Parameter>), lit<",">) +
-             lit<")">);
+  static constexpr auto parameterDeclaration =
+      option(assign<&ast::Parameter::mode>(ikw<"VAR"> | ikw<"PERS"> |
+                                           ikw<"INOUT">)) +
+      ((assign<&ast::Parameter::type>(ref<IDENTIFIER>) +
+        assign<&ast::Parameter::name>(ref<IDENTIFIER>)) |
+       assign<&ast::Parameter::name>(ref<IDENTIFIER>)) +
+      option(assign<&ast::Parameter::dimensions>(ref<Dimensions>));
+  struct Parameter : rule<parameterDeclaration> {};
+  struct OptionalParameter : rule<create<ast::Parameter>(
+                                 flag<&ast::Parameter::isOptional>(lit<"\\">) +
+                                 parameterDeclaration)> {};
+  // `| switch place`: excluded by the optional parameter before it.
+  struct AlternativeParameter
+      : rule<create<ast::Parameter>(
+            flag<&ast::Parameter::isOptional>(
+                flag<&ast::Parameter::excludesPrevious>(lit<"|">)) +
+            parameterDeclaration)> {};
+  static constexpr auto optionalParameters =
+      append<&ast::Routine::parameters>(ref<OptionalParameter>) +
+      many(append<&ast::Routine::parameters>(ref<AlternativeParameter>));
+  static constexpr auto parameter =
+      append<&ast::Routine::parameters>(ref<Parameter>) | optionalParameters;
+  // The comma before an optional parameter may be left out.
+  static constexpr auto parameters = option(
+      flag<&ast::Routine::parenthesized>(lit<"(">) +
+      option(parameter + many((lit<","> + parameter) | optionalParameters)) +
+      lit<")">);
   static constexpr auto body =
       many(append<&ast::Routine::locals>(ref<Declaration>)) +
       many(append<&ast::Routine::statements>(ref<Statement>));

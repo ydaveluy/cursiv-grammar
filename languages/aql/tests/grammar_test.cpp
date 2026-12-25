@@ -11,6 +11,7 @@
 #include "aql/ast.hpp"
 #include "aql/generated/Aql/Module.hpp"
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
@@ -78,24 +79,12 @@ void corpus() {
   for (const fs::path& file : files) {
     const std::string text = cursiv::test::readFile(file.string());
     CHECK(!text.empty());
-    const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty()) {
-      std::printf("FAIL %s: accepted=%d recovered=%d diagnostics=%zu\n",
-                  file.filename().string().c_str(),
-                  static_cast<int>(r.accepted),
-                  static_cast<int>(r.cst().recovered()), r.diagnostics.size());
-      ++cursiv::test::failures;
-      continue;
-    }
+    const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+        engine(), text, file.filename().string());
+
     cursiv::AstNode* const root = r.value;
-    const bool isQuery =
-        root != nullptr &&
-        reflection().isInstance(*root, &cursiv::kAstTypeTag<ast::Query>);
-    if (!isQuery) {
-      std::printf("FAIL %s: root is not a Query\n",
-                  file.filename().string().c_str());
-      ++cursiv::test::failures;
-    }
+    CHECK(root != nullptr &&
+          reflection().isInstance(*root, &cursiv::kAstTypeTag<ast::Query>));
   }
 }
 
@@ -105,11 +94,9 @@ void collect_into_object() {
   const std::string src = load("collect_1.aql");
   cursiv::ParseResult r = build(src);
   ast::SimpleQuery* const q = as<ast::SimpleQuery>(r.value);
-  CHECK(q != nullptr && q->forOps.size() == 1);
-  if (q == nullptr || q->forOps.empty()) return;
+  REQUIRE(q != nullptr && q->forOps.size() == 1);
   ast::ForOp* const op = q->forOps[0];
-  CHECK(operations<ast::Collect>(op).size() == 1);
-  if (operations<ast::Collect>(op).empty()) return;
+  REQUIRE(operations<ast::Collect>(op).size() == 1);
   ast::Collect* const c = operations<ast::Collect>(op)[0];
   ast::BinaryExpr* const key = as<ast::BinaryExpr>(c->expr_);
   CHECK(key != nullptr && key->op == ast::BinOp::comma);
@@ -125,11 +112,9 @@ void window_clauses() {
   const std::string src = load("window_1.aql");
   cursiv::ParseResult r = build(src);
   ast::SimpleQuery* const q = as<ast::SimpleQuery>(r.value);
-  CHECK(q != nullptr && q->forOps.size() == 1);
-  if (q == nullptr || q->forOps.empty()) return;
+  REQUIRE(q != nullptr && q->forOps.size() == 1);
   ast::ForOp* const op = q->forOps[0];
-  CHECK(operations<ast::Window>(op).size() == 2);
-  if (operations<ast::Window>(op).size() != 2) return;
+  REQUIRE(operations<ast::Window>(op).size() == 2);
   CHECK(operations<ast::Window>(op)[0]->aggregate != nullptr &&
         operations<ast::Window>(op)[0]->aggregate->name == "rollingAverage");
   CHECK(operations<ast::Window>(op)[1]->aggregate != nullptr &&
@@ -142,11 +127,9 @@ void new_old_reference() {
   const std::string src = load("remove_1.aql");
   cursiv::ParseResult r = build(src);
   ast::DataModificationQuery* const q = as<ast::DataModificationQuery>(r.value);
-  CHECK(q != nullptr && q->forOps.size() == 1 && q->removes.size() == 1);
-  if (q == nullptr) return;
+  REQUIRE(q != nullptr && q->forOps.size() == 1 && q->removes.size() == 1);
   ast::ReturnExpr* const ret = q->return_;
-  CHECK(ret != nullptr && ret->letBefore != nullptr);
-  if (ret == nullptr || ret->letBefore == nullptr) return;
+  REQUIRE(ret != nullptr && ret->letBefore != nullptr);
   // `LET removed = OLD`: one binding, an assignment whose right side is OLD.
   CHECK(ret->letBefore->bindings.size() == 1);
   ast::BinaryExpr* const bind =
@@ -166,28 +149,87 @@ void new_old_reference() {
 void graph_traversal() {
   const std::string src = load_test("own_traversal_graph.aql");
   cursiv::ParseResult r = build(src);
-  ast::TraversalQuery* const q = as<ast::TraversalQuery>(r.value);
-  CHECK(q != nullptr);
-  if (q == nullptr) return;
-  CHECK(q->v == "v" && q->e == "e" && q->p == "p");
-  CHECK(q->rangeFrom.has_value() && *q->rangeFrom == 1.0);
-  CHECK(q->rangeTo.has_value() && *q->rangeTo == 3.0);
-  CHECK(q->direction == "OUTBOUND");
-  CHECK(q->graph != nullptr);
-  CHECK(q->prune != nullptr);
-  CHECK(q->pruneVar == "stop");
-  CHECK(q->filters.size() == 1);
-  CHECK(q->options != nullptr);
+  ast::SimpleQuery* const q = as<ast::SimpleQuery>(r.value);
+  REQUIRE(q != nullptr && q->forOps.size() == 1);
+  const ast::ForIn* const loop = q->forOps[0]->forIn;
+  REQUIRE(loop != nullptr && loop->traversal != nullptr);
+  CHECK(loop->var == "v" && loop->e == "e" && loop->p == "p");
+  const ast::Traversal* const walk = loop->traversal;
+  const auto* const depth = as<ast::BinaryExpr>(walk->depth);
+  REQUIRE(depth != nullptr && depth->op == ast::BinOp::range);
+  CHECK(as<ast::NumberLit>(depth->left)->value == 1.0);
+  CHECK(as<ast::NumberLit>(depth->right)->value == 3.0);
+  CHECK(walk->direction == "OUTBOUND");
+  CHECK(walk->graph != nullptr);
+  CHECK(walk->prune != nullptr);
+  CHECK(walk->pruneVar == "stop");
+  CHECK(q->forOps[0]->operations.size() == 1);
+  CHECK(walk->options != nullptr);
+}
+
+// A traversal inside another loop, from a variable and along edge collections
+// with their own direction.
+void nested_traversal() {
+  const auto r = cursiv::test::expectCleanParse(
+      engine(),
+      "FOR c IN customers FOR f IN 1..@max OUTBOUND c._id referred, "
+      "INBOUND @@likes, ANY @more RETURN f");
+  const auto* const q = as<ast::SimpleQuery>(r.value);
+  REQUIRE(q != nullptr && q->forOps.size() == 2);
+  const auto* const walk = q->forOps[1]->forIn->traversal;
+  REQUIRE(walk != nullptr && walk->collections.size() == 3);
+  CHECK(as<ast::DotExpr>(walk->target) != nullptr && walk->depth != nullptr);
+  CHECK(walk->collections[0]->name == "referred" &&
+        walk->collections[0]->direction.empty());
+  CHECK(walk->collections[1]->bindParam == "@@likes" &&
+        walk->collections[1]->direction == "INBOUND");
+  CHECK(walk->collections[2]->bindParam == "@more" &&
+        walk->collections[2]->direction == "ANY");
+  for (const char* const refused : {"FOR v IN OUTBOUND s 'e' RETURN v",
+                                    "FOR v IN OUTBOUND s ANY 'e' RETURN v"})
+    CHECK(!engine().parse(refused, cursiv::kNoCancel).diagnostics.empty());
+}
+
+// A collection given as a parameter is a value too: `LENGTH(@@c)`.
+void collection_values() {
+  const auto r = cursiv::test::expectCleanParse(
+      engine(), "FOR v IN @@depth OUTBOUND @@start @@edges RETURN LENGTH(@@c)");
+  const auto* const q = as<ast::SimpleQuery>(r.value);
+  REQUIRE(q != nullptr && q->return_ != nullptr && q->forOps.size() == 1);
+  const auto* const call = as<ast::FuncCall>(q->return_->value);
+  REQUIRE(call != nullptr);
+  const auto* const c = as<ast::CollectionRef>(call->args);
+  CHECK(c != nullptr && c->name == "@@c");
+  const auto* const walk = q->forOps[0]->forIn->traversal;
+  REQUIRE(walk != nullptr && walk->collections.size() == 1);
+  CHECK(as<ast::CollectionRef>(walk->depth) != nullptr &&
+        as<ast::CollectionRef>(walk->target) != nullptr &&
+        walk->collections[0]->bindParam == "@@edges");
+}
+
+// A query as a function argument needs no parentheses of its own.
+void query_argument() {
+  const auto r = cursiv::test::expectCleanParse(
+      engine(), "RETURN FIRST(FOR c IN customers RETURN c)");
+  const auto* const q = as<ast::SimpleQuery>(r.value);
+  REQUIRE(q != nullptr && q->return_ != nullptr);
+  const auto* const call = as<ast::FuncCall>(q->return_->value);
+  REQUIRE(call != nullptr);
+  const auto* const argument = as<ast::SubqueryExpr>(call->args);
+  CHECK(argument != nullptr &&
+        as<ast::SimpleQuery>(argument->query) != nullptr);
+  for (const char* const refused : {"RETURN FIRST(WITH a FOR c IN a RETURN c)",
+                                    "RETURN (WITH a FOR c IN a RETURN c)"})
+    CHECK(!engine().parse(refused, cursiv::kNoCancel).diagnostics.empty());
 }
 
 // The quantified array comparison, ternary and NOT run: own_operators.aql.
 void quantified_comparison() {
   const std::string src = load_test("own_operators.aql");
-  cursiv::ParseResult r = build(src);
-  CHECK(static_cast<bool>(r) && r.diagnostics.empty());
+  cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), src);
+
   ast::SimpleQuery* const q = as<ast::SimpleQuery>(r.value);
-  CHECK(q != nullptr && q->forOps.empty());
-  if (q == nullptr) return;
+  REQUIRE(q != nullptr && q->forOps.empty());
   CHECK(q->with_.empty());
 }
 
@@ -196,8 +238,7 @@ void bind_param_collection() {
   const std::string src = load_test("own_bindparam_collection.aql");
   cursiv::ParseResult r = build(src);
   ast::SimpleQuery* const q = as<ast::SimpleQuery>(r.value);
-  CHECK(q != nullptr && q->forOps.size() == 1);
-  if (q == nullptr || q->forOps.empty()) return;
+  REQUIRE(q != nullptr && q->forOps.size() == 1);
   ast::CollectionRef* const src2 =
       as<ast::CollectionRef>(q->forOps[0]->forIn->source);
   CHECK(src2 != nullptr && src2->name == "@@bindcoll");
@@ -241,8 +282,7 @@ void operator_precedence() {
     // unary), so this is `(a || b) ? (!c) : d`, not `a || (b ? !c : d)`.
     cursiv::ParseResult r = build("RETURN a || b ? !c : d");
     ast::TernaryExpr* const t = as<ast::TernaryExpr>(returned(r));
-    CHECK(t != nullptr);
-    if (t == nullptr) return;
+    REQUIRE(t != nullptr);
     ast::BinaryExpr* const cond = as<ast::BinaryExpr>(t->cond);
     CHECK(cond != nullptr && cond->op == ast::BinOp::or_);
     CHECK(as<ast::NotExpr>(t->then_) != nullptr);
@@ -252,8 +292,7 @@ void operator_precedence() {
     const std::string text = "LET a = 1, b = c || d RETURN b";
     cursiv::ParseResult r = build(text);
     auto* const query = as<ast::SimpleQuery>(r.value);
-    CHECK(query && query->return_ && query->return_->letBefore);
-    if (!query || !query->return_ || !query->return_->letBefore) return;
+    REQUIRE(query && query->return_ && query->return_->letBefore);
     const auto& bindings = query->return_->letBefore->bindings;
     CHECK(bindings.size() == 1);
     ast::BinaryExpr* const comma =
@@ -297,14 +336,13 @@ void native_text_and_numbers() {
     /* outer /* is ordinary comment content */
     RETURN ["", '', 'a\'b', "a\"b", "\b\f\n\r\t\/\\", "\u0061\uD83D\uDE00", "\q", "\u0000", 0b101, 0xAf,]
   )AQL";
-  auto result = build(source);
-  CHECK(!result.cst().recovered() && result.diagnostics.empty());
+  auto result = cursiv::test::expectCleanParse(engine(), source);
+
   auto* const array = as<ast::ArrayLit>(returned(result));
   CHECK(array);
   std::vector<ast::Expr*> values;
   if (array) list_values(array->value, values);
-  CHECK(values.size() == 10);
-  if (values.size() != 10) return;
+  REQUIRE(values.size() == 10);
   const std::vector<std::string> expected{"",
                                           "",
                                           "a'b",
@@ -322,8 +360,8 @@ void native_text_and_numbers() {
   CHECK(binary && binary->value == 5);
   CHECK(hex && hex->value == 175);
   const std::string lineComment = "RETURN 1 // comment\r still comment\n";
-  const auto commented = build(lineComment);
-  CHECK(!commented.cst().recovered() && commented.diagnostics.empty());
+  cursiv::test::expectCleanParse(engine(), lineComment);
+
   const auto overflow = engine().parse("RETURN 0x100000000", cursiv::kNoCancel);
   CHECK(!overflow.diagnostics.empty());
 }
@@ -333,8 +371,8 @@ void native_objects_and_names() {
     LET $value = 1, short = 2
     RETURN {first: $value, short, [@_key]: 3, @_name: 4, last: 5,}
   )AQL";
-  auto result = build(source);
-  CHECK(!result.cst().recovered() && result.diagnostics.empty());
+  auto result = cursiv::test::expectCleanParse(engine(), source);
+
   auto* const object = as<ast::ObjectLit>(returned(result));
   CHECK(object && object->pairs.size() == 5);
   if (object && object->pairs.size() == 5) {
@@ -346,8 +384,8 @@ void native_objects_and_names() {
     CHECK(object->pairs[4]->key == "last");
   }
   const std::string names = R"AQL(FOR d IN `my-coll` RETURN d.´sort´)AQL";
-  auto quoted = build(names);
-  CHECK(!quoted.cst().recovered() && quoted.diagnostics.empty());
+  auto quoted = cursiv::test::expectCleanParse(engine(), names);
+
   auto* const dot = as<ast::DotExpr>(returned(quoted));
   CHECK(dot && dot->field == "sort");
   const std::string bound = "FOR d IN @@_collection RETURN d.@_field";
@@ -364,8 +402,8 @@ void native_objects_and_names() {
 
 void native_scalar_expressions() {
   const std::string source = "RETURN [true ? 1 : 2, false ?: 3, 4]";
-  auto result = build(source);
-  CHECK(!result.cst().recovered() && result.diagnostics.empty());
+  auto result = cursiv::test::expectCleanParse(engine(), source);
+
   auto* const array = as<ast::ArrayLit>(returned(result));
   std::vector<ast::Expr*> values;
   if (array) list_values(array->value, values);
@@ -391,8 +429,8 @@ void native_scalar_expressions() {
   for (const std::string source :
        {"RETURN [1,2] ALL NOT IN [3]", "RETURN [1,2] ANY !IN [3]",
         "RETURN [1,2] AT LEAST(@minimum) == 1"}) {
-    auto comparison = build(source);
-    CHECK(!comparison.cst().recovered() && comparison.diagnostics.empty());
+    auto comparison = cursiv::test::expectCleanParse(engine(), source, source);
+
     auto* const quantified = as<ast::QuantifiedExpr>(returned(comparison));
     CHECK(quantified);
     if (quantified && quantified->quant == ast::Quantifier::atLeast)
@@ -406,8 +444,8 @@ void native_pipeline_and_writes() {
   const std::string source =
       "LET x = 1 FILTER x > 0 SORT x, x + 1 DESC LIMIT @offset, @count RETURN "
       "x";
-  auto result = build(source);
-  CHECK(!result.cst().recovered() && result.diagnostics.empty());
+  auto result = cursiv::test::expectCleanParse(engine(), source);
+
   auto* const query = as<ast::SimpleQuery>(result.value);
   CHECK(query && query->forOps.size() == 1);
   if (query && query->forOps.size() == 1) {
@@ -421,8 +459,8 @@ void native_pipeline_and_writes() {
   }
   const std::string aggregate =
       "FOR x IN [1,2] COLLECT AGGREGATE a = SUM(x), b = MAX(x) RETURN [a,b]";
-  auto grouped = build(aggregate);
-  CHECK(!grouped.cst().recovered() && grouped.diagnostics.empty());
+  auto grouped = cursiv::test::expectCleanParse(engine(), aggregate);
+
   auto* const groupQuery = as<ast::SimpleQuery>(grouped.value);
   if (groupQuery && groupQuery->forOps.size() == 1) {
     const auto collects = operations<ast::Collect>(groupQuery->forOps[0]);
@@ -434,35 +472,67 @@ void native_pipeline_and_writes() {
   }
   const std::string insert =
       "LET doc = {a: 1} INSERT doc INTO 'my-coll' RETURN NEW";
-  auto inserted = build(insert);
-  CHECK(!inserted.cst().recovered() && inserted.diagnostics.empty());
+  auto inserted = cursiv::test::expectCleanParse(engine(), insert);
+
   auto* const write = as<ast::DataModificationQuery>(inserted.value);
   CHECK(write && write->letBefore && write->insert_ &&
         as<ast::IdRef>(write->insert_->doc) &&
         write->insert_->target->name == "my-coll");
   const std::string update = "UPDATE 'key' WITH @patch INTO @@_collection";
-  auto updated = build(update);
-  CHECK(!updated.cst().recovered() && updated.diagnostics.empty());
+  auto updated = cursiv::test::expectCleanParse(engine(), update);
+
   auto* const updateQuery = as<ast::DataModificationQuery>(updated.value);
   CHECK(updateQuery && updateQuery->update_ &&
         as<ast::BindParamRef>(updateQuery->update_->doc));
   const std::string replace = "REPLACE @doc INTO `my-coll`";
-  auto replaced = build(replace);
-  CHECK(!replaced.cst().recovered() && replaced.diagnostics.empty());
+  auto replaced = cursiv::test::expectCleanParse(engine(), replace);
+
   auto* const replaceQuery = as<ast::DataModificationQuery>(replaced.value);
   CHECK(replaceQuery && replaceQuery->replace_ &&
         as<ast::BindParamRef>(replaceQuery->replace_->doc));
 }
 
-}  // namespace
+// The operations before the first FOR make the first entry; a LET after an
+// operation belongs to it, one after a COLLECT to what follows.
+void lets_and_first_operations() {
+  const std::string body =
+      "LET a = 1 FILTER a LET b = 2 LET c = 3, d = 4 SORT b LIMIT 1 "
+      "FOR x IN xs LET e = x COLLECT k = e LET f = k FILTER f LET g = f ";
+  const auto check = [](const auto* query) {
+    REQUIRE(query && query->with_.size() == 2 && query->forOps.size() == 2);
+    CHECK(query->with_[0]->name == "u" && query->with_[1]->name == "v");
+    const auto* first = query->forOps[0];
+    REQUIRE(first->operations.size() == 3 && !first->forIn);
+    const auto* filter = operations<ast::Filter>(first)[0];
+    CHECK(filter->letBefore && filter->letBefore->bindings.size() == 1);
+    CHECK(filter->letAfter && filter->letAfter->bindings.size() == 2);
+    CHECK(!operations<ast::Sort>(first)[0]->letBefore);
+    const auto* second = query->forOps[1];
+    REQUIRE(second->operations.size() == 2 && second->forIn);
+    CHECK(second->forIn->var == "x" && second->forIn->letAfter);
+    CHECK(!operations<ast::Collect>(second)[0]->letBefore);
+    const auto* last = operations<ast::Filter>(second)[0];
+    CHECK(last->letBefore && last->letAfter);
+  };
+  const std::string read = "WITH u, v " + body + "RETURN g";
+  auto simple = cursiv::test::expectCleanParse(engine(), read);
+  const auto* query = as<ast::SimpleQuery>(simple.value);
+  check(query);
+  CHECK(query && query->return_ && !query->return_->letBefore);
+  const std::string write = "WITH u v " + body + "INSERT g INTO u RETURN NEW";
+  auto inserted = cursiv::test::expectCleanParse(engine(), write);
+  const auto* change = as<ast::DataModificationQuery>(inserted.value);
+  check(change);
+  CHECK(change && change->insert_ && change->return_ && !change->letBefore);
+}
 
-int main() {
-  if (!aql_upsert::run(engine(), reflection())) return 1;
+void the_sample_parses() {
+  aql_upsert::run(engine(), reflection());
   {
     const std::string source =
         "FOR x IN xs SORT x FILTER x > 0 LIMIT 2 FILTER x < 9 RETURN F()";
-    auto result = build(source);
-    CHECK(!result.cst().recovered() && result.diagnostics.empty());
+    auto result = cursiv::test::expectCleanParse(engine(), source);
+
     const auto* query = as<ast::SimpleQuery>(result.value);
     CHECK(query && query->forOps.size() == 1);
     if (query && query->forOps.size() == 1) {
@@ -477,11 +547,21 @@ int main() {
     const auto* call = as<ast::FuncCall>(returned(result));
     CHECK(call && !call->args);
   }
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_sample_parses();
   corpus();
   collect_into_object();
   window_clauses();
   new_old_reference();
   graph_traversal();
+  nested_traversal();
+  collection_values();
+  query_argument();
   quantified_comparison();
   bind_param_collection();
   operator_precedence();
@@ -489,5 +569,6 @@ int main() {
   native_objects_and_names();
   native_scalar_expressions();
   native_pipeline_and_writes();
+  lets_and_first_operations();
   return cursiv::test::report("aql_grammar_test");
 }

@@ -1,10 +1,10 @@
 #pragma once
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
@@ -43,7 +43,7 @@ inline void collect(const cursiv::AstNode* value, Fields& fields) {
   } else
     fields.push_back({"unknown"});
 }
-inline bool run(const tiny::TinyCoreServices& services,
+inline void run(const tiny::TinyCoreServices& services,
                 const tiny::TinySharedCoreServices& shared) {
   struct Case {
     const char* file;
@@ -112,55 +112,50 @@ inline bool run(const tiny::TinyCoreServices& services,
         {"integer", "4"}}},
   };
   for (const auto& test : cases) {
-    std::ifstream input(std::string(CURSIV_TEST_DIR) + "/native/" + test.file);
-    const std::string source((std::istreambuf_iterator<char>(input)), {});
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !result.value || result.value->parent)
-      return false;
+    const std::string source = cursiv::test::readFile(
+        std::string(CURSIV_TEST_DIR) + "/native/" + test.file);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, source);
+
+    REQUIRE(result.value);
+    CHECK(!result.value->parent);
     Fields actual;
     collect(result.value, actual);
-    if (actual != test.fields) return false;
-    bool parents = true;
+    CHECK(actual == test.fields);
     std::unordered_set<const cursiv::AstNode*> seen;
     const auto visit = [&](auto&& self, const cursiv::AstNode& node) -> void {
-      if (!seen.insert(&node).second) {
-        parents = false;
-        return;
-      }
+      const bool first = seen.insert(&node).second;
+      CHECK(first);
+      if (!first) return;
       services.astReflection->visitProperties(
           node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-            parents &= child.parent == &node &&
-                       result.cst().contains(node.cstNodeId, child.cstNodeId);
+            CHECK(child.parent == &node);
+            CHECK(result.cst().contains(node.cstNodeId, child.cstNodeId));
             self(self, child);
           });
     };
     visit(visit, *result.value);
-    if (!parents || seen.size() != result.nodes().size()) return false;
+    CHECK(seen.size() == result.nodes().size());
     auto document = shared.documentFactory->fromString(
         source, "file:///audit.tiny", cursiv::kNoCancel);
-    std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(*document, diagnostics,
-                                                 cursiv::kNoCancel);
-    if (!diagnostics.empty()) return false;
+    const auto diagnostics = services.documentValidator->validateDocument(
+        *document, cursiv::kNoCancel);
+    CHECK(diagnostics.empty());
   }
   for (const char* text : {"BEGIN READ READ END", "BEGIN WRITE END END",
                            "BEGIN BEGIN:=1 END", "BEGIN END:=1 END"}) {
     const std::string source(text);
     auto document = shared.documentFactory->fromString(
         source, "file:///audit.tiny", cursiv::kNoCancel);
-    if (!document->parseResult.accepted ||
-        document->parseResult.cst().recovered())
-      return false;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(*document, diagnostics,
-                                                 cursiv::kNoCancel);
+    REQUIRE(document->parseResult.accepted);
+    REQUIRE(!document->parseResult.cst().recovered());
+    const auto diagnostics = services.documentValidator->validateDocument(
+        *document, cursiv::kNoCancel);
     bool found = false;
     for (const auto& d : diagnostics)
       found |= d.code && d.code->isString() &&
                d.code->string() == "tiny.reserved-name";
-    if (!found) return false;
+    CHECK(found);
   }
-  return true;
 }
 }  // namespace audit_regressions

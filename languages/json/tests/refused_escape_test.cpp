@@ -38,6 +38,7 @@ void a_token_refused_in_its_middle_ends_at_its_closer() {
 }  // namespace
 
 int main() {
+  cursiv::test::countExpectations();
   a_token_refused_in_its_middle_ends_at_its_closer();
   return cursiv::test::report("json_refused_escape_test");
 }

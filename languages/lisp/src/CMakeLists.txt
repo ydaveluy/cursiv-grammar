@@ -4,8 +4,7 @@
 cursiv_generate_language(ID lisp
     GRAMMAR    lisp/LispGrammar.hpp
     NAMESPACE  lisp::Lisp
-    EXTENSIONS .lisp
-    OUT        lisp/generated)
+    EXTENSIONS .lisp)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

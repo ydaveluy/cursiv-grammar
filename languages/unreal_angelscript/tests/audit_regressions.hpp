@@ -1,7 +1,8 @@
 #pragma once
-#include <cstdio>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "unrealangelscript/ast.hpp"
 #include "unrealangelscript/generated/UnrealAngelscript/Module.hpp"
@@ -10,20 +11,13 @@ template <class T>
 T* as(cursiv::AstNode* p) {
   return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T*>(p) : nullptr;
 }
-inline bool run() {
+inline void run() {
   auto parser = unrealangelscript::generated::UnrealAngelscript::createParser();
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "audit regression: %s\n", message);
-      ok = false;
-    }
-  };
+
   namespace ast = unrealangelscript::ast;
-  auto r =
-      parser->parse("void Test() { TArray<int32> Values = TArray<int32>(); }",
-                    cursiv::kNoCancel);
-  check(r.accepted && !r.cst().recovered(), "generic constructor syntax");
+  auto r = cursiv::test::expectCleanParse(
+      *parser, "void Test() { TArray<int32> Values = TArray<int32>(); }");
+
   auto* script = as<ast::Script>(r.value);
   auto* f = script && !script->items.empty()
                 ? as<ast::FunctionDef>(script->items[0])
@@ -36,24 +30,18 @@ inline bool run() {
                    : nullptr;
   auto* c = init ? as<ast::ConstructExpr>(init->value) : nullptr;
   auto* type = c ? as<ast::GenericTypeSpec>(c->type) : nullptr;
-  check(type && type->name == "TArray" && type->args.size() == 1,
-        "generic constructor type and argument retained");
+  CHECK(type && type->name == "TArray" && type->args.size() == 1);
   for (const char* source :
        {"void Test() { int x = a >> b; }", "void Test() { int x = a << b; }",
         "void Test() { TArray<TArray<int32>> Values; int x = a < b >> c; }"}) {
-    const auto shift = parser->parse(source, cursiv::kNoCancel);
-    check(
-        shift.accepted && !shift.cst().recovered() && shift.diagnostics.empty(),
-        "adjacent shift operators coexist with nested generic closers");
+    cursiv::test::expectCleanParse(*parser, source, source);
   }
   for (const char* source :
        {"void Test() { int x = a > > b; }", "void Test() { int x = a < < b; }",
         "void Test() { int x = a >/*gap*/> b; }"}) {
     const auto shift = parser->parse(source, cursiv::kNoCancel);
-    check(!shift.accepted || shift.cst().recovered() ||
-              !shift.diagnostics.empty(),
-          "spaces and comments cannot split a shift operator");
+    CHECK(!shift.accepted || shift.cst().recovered() ||
+          !shift.diagnostics.empty());
   }
-  return ok;
 }
 }  // namespace audit_regressions

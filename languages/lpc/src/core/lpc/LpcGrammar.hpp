@@ -81,11 +81,11 @@ struct Lpc : cursiv::GrammarSpec {
       lit<"\n"> + many(!HeredocEnd + many(cr<R"(^\n)">) + lit<"\n">) +
       HeredocEnd;
 
-  struct STRING : terminal<(option(lit<"@">) + lit<"\""> +
-                            many(Escape | lit<"\r\n"> | lit<"\n"> |
-                                 (!cr<R"("\\\r\n)"> + any)) +
-                            lit<"\"">) |
-                           (lit<"@"> + HeredocBody)> {};
+  struct STRING : terminal<option(lit<"@">) + lit<"\""> +
+                           many(Escape | lit<"\r\n"> | lit<"\n"> |
+                                (!cr<R"("\\\r\n)"> + any)) +
+                           lit<"\"">> {};
+  struct HEREDOC : terminal<lit<"@"> + HeredocBody> {};
   struct ARRAY_HEREDOC : terminal<lit<"@@"> + HeredocBody> {};
 
   static constexpr auto CharEscape =
@@ -318,9 +318,10 @@ struct Lpc : cursiv::GrammarSpec {
                       assign<&ast::TemplatePart::expression>(ref<AssignExpr>) +
                       lit<"}">))) +
              lit<"`">> {};
+  static constexpr auto StringPiece = ref<STRING> | ref<HEREDOC>;
   struct StringLit : rule<create<ast::StringLit>(
-                         some(append<&ast::StringLit::pieces>(ref<STRING>)))> {
-  };
+                         some(append<&ast::StringLit::pieces>(StringPiece)) +
+                         !StringPiece)> {};
 
   struct StringLike : rule<(ref<StringLit> | ref<TemplateString>)+many(
                           nest<ast::StringConcat, &ast::StringConcat::left>(

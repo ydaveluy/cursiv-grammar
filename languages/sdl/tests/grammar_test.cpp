@@ -4,13 +4,11 @@
 // AST is read back field by field so a converter that silently mis-values a
 // field cannot pass this lane.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -22,19 +20,11 @@ namespace {
 namespace fs = std::filesystem;
 namespace ast = sdl::ast;
 
-int fail(const std::string& what) {
-  std::fprintf(stderr, "sdl: %s\n", what.c_str());
-  ++cursiv::test::failures;
-  return 1;
-}
-
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<sdl::SdlCoreServices, sdl::SdlSharedCoreServices,
                              sdl::install_core_module>();
-  if (!sdl_native_regressions(language)) return 1;
+  sdl_native_regressions(language);
 
   const fs::path exampleDir = fs::path(CURSIV_EXAMPLE_DIR) / "example";
   int parsed = 0;
@@ -42,39 +32,34 @@ int main() {
     if (!entry.is_regular_file() || entry.path().extension() != ".sdl")
       continue;
     const std::string path = entry.path().string();
-    std::ifstream file(path);
-    if (!file) {
-      fail(path + ": not readable");
-      continue;
-    }
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+
+    const std::string text = cursiv::test::readFile(path);
+    CHECK(!text.empty());
 
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      fail(path + ": the document does not parse clean");
-    else if (!result.diagnostics.empty())
-      fail(path + ": " + std::to_string(result.diagnostics.size()) +
-           " diagnostic(s) on a document expected clean");
-    else if (result.value == nullptr ||
-             result.value->type != &cursiv::kAstTypeTag<ast::Program>)
-      fail(path + ": the parse built no Program");
-    else
-      ++parsed;
+        cursiv::test::expectCleanParse(*language.language.parser, text, path);
+
+    if (!result.cst().recovered()) {
+      CHECK(result.diagnostics.empty());
+      if (result.diagnostics.empty()) {
+        CHECK(result.value != nullptr &&
+              result.value->type == &cursiv::kAstTypeTag<ast::Program>);
+        if (result.value != nullptr &&
+            result.value->type == &cursiv::kAstTypeTag<ast::Program>)
+          ++parsed;
+      }
+    }
   }
-  if (parsed == 0) fail("no example document was found");
+  CHECK(parsed != 0);
 
   // Field-level readback on custom_constructs.sdl: every construct the
   // language accepts that no corpus file exercises.
-  std::ifstream custom(
+
+  const std::string customText = cursiv::test::readFile(
       (fs::path(CURSIV_TEST_DIR) / "custom_constructs.sdl").string());
-  const std::string customText((std::istreambuf_iterator<char>(custom)),
-                               std::istreambuf_iterator<char>());
   const cursiv::ParseResult r =
-      language.language.parser->parse(customText, cursiv::kNoCancel);
-  CHECK(!r.cst().recovered());
-  CHECK(r.diagnostics.empty());
+      cursiv::test::expectCleanParse(*language.language.parser, customText);
+
   auto* const program = r.valueAs<ast::Program>();
   CHECK(program != nullptr);
   if (program != nullptr) {
@@ -163,11 +148,11 @@ int main() {
     }
   }
 
-  const cursiv::ParseResult twice = language.language.parser->parse(
+  const cursiv::ParseResult twice = cursiv::test::expectCleanParse(
+      *language.language.parser,
       "MODULE m; ITEM i LONGWORD PREFIX \"a_\" TAG t PREFIX \"b_\"; "
-      "END_MODULE;",
-      cursiv::kNoCancel);
-  CHECK(!twice.cst().recovered() && twice.diagnostics.empty());
+      "END_MODULE;");
+
   const auto* const twiceProgram = twice.valueAs<ast::Program>();
   const auto* const twiceModule =
       twiceProgram != nullptr && twiceProgram->items.size() == 1 &&
@@ -182,6 +167,12 @@ int main() {
   CHECK(item != nullptr && item->prefixes.size() == 2 &&
         item->prefixes[0] == "a_" && item->prefixes[1] == "b_" &&
         item->tags.size() == 1);
+}
 
-  return cursiv::test::report("sdl_grammar_test") + (parsed == 0 ? 1 : 0);
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("sdl_grammar_test");
 }

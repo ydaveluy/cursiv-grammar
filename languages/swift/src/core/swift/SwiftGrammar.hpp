@@ -139,12 +139,11 @@ struct Swift : cursiv::GrammarSpec {
       kw<"reasync"> | kw<"await"> | kw<"actor"> | kw<"any"> | kw<"each"> |
       kw<"copy"> | kw<"consume"> | kw<"borrowing"> | kw<"consuming"> |
       kw<"isolated"> | kw<"nonisolated"> | kw<"distributed"> | kw<"sending">;
-  struct Identifier : rule<as<identifier_text>(
-                          ref<ID> | ReservedIdentifierKeyword |
-                          ContextualKeyword | EscapedIdentifier | lit<"_">)> {};
-
-  // Labels and names after a dot can use bare keywords.
   struct ReferenceID : terminal<!ReservedIdentifierKeyword + IdentifierWord> {};
+  // Labels and names after a dot can use bare keywords.
+  struct Identifier : rule<as<identifier_text>(
+                          ref<ReferenceID> | ReservedIdentifierKeyword |
+                          ContextualKeyword | EscapedIdentifier | lit<"_">)> {};
   struct BindingIdentifier
       : rule<as<identifier_text>(ref<ReferenceID> | ContextualKeyword |
                                  EscapedIdentifier)> {};
@@ -508,8 +507,7 @@ struct Swift : cursiv::GrammarSpec {
 
   // -- Literals as expressions ------------------------------------------
 
-  struct IntLiteral : rule<create<ast::IntLit>(assign<&ast::IntLit::text>(
-                          ref<INT_LIT> | ref<DECIMAL_DIGITS>))> {};
+  struct IntLiteral : rule<assign<&ast::IntLit::text>(ref<INT_LIT>)> {};
   struct FloatLiteral : rule<assign<&ast::FloatLit::text>(ref<FLOAT_LIT>)> {};
   struct BoolLiteral
       : rule<create<ast::BoolLit>(flag<&ast::BoolLit::value>(kw<"true">) |
@@ -524,20 +522,20 @@ struct Swift : cursiv::GrammarSpec {
                lit<")">));
   struct StringLiteral
       : rule<create<ast::StringLit>(
-                 (flag<&ast::StringLit::isMultiline>(ref<MultiStringOpen>) +
-                  tight(many(append<&ast::StringLit::parts>(
-                            create<ast::StringPart>(
-                                assign<&ast::StringPart::text>(
-                                    ref<MultiQuotedText>)) |
-                            StringInterpolation)) +
-                        ref<MultiStringClose>)) |
-                 (ref<StringOpen> +
-                  tight(
-                      many(append<&ast::StringLit::parts>(
-                          create<ast::StringPart>(
-                              assign<&ast::StringPart::text>(ref<QuotedText>)) |
-                          StringInterpolation)) +
-                      ref<StringClose>))) |
+                 tight(
+                     flag<&ast::StringLit::isMultiline>(ref<MultiStringOpen>) +
+                     many(append<&ast::StringLit::parts>(
+                         create<ast::StringPart>(assign<&ast::StringPart::text>(
+                             ref<MultiQuotedText>)) |
+                         StringInterpolation)) +
+                     ref<MultiStringClose>) |
+                 tight(
+                     ref<StringOpen> +
+                     many(append<&ast::StringLit::parts>(
+                         create<ast::StringPart>(
+                             assign<&ast::StringPart::text>(ref<QuotedText>)) |
+                         StringInterpolation)) +
+                     ref<StringClose>)) |
              create<ast::RawStringLit>(assign<&ast::RawStringLit::text>(
                  ref<RawMultiString> | ref<RawSingleString>))> {};
 
@@ -696,6 +694,12 @@ struct Swift : cursiv::GrammarSpec {
             assign<&ast::KeyPathStringExpr::value>(ref<Expression>) +
             lit<")">)> {};
 
+  // The argument labels of a function's name, as in `move(from:to:)`.
+  template <auto Member>
+  static constexpr auto ArgumentLabels = option(
+      &(lit<"("> + some(ref<Identifier> + lit<":">) + lit<")">)+lit<"("> +
+      some(append<Member>(ref<Identifier>) + lit<":">) + lit<")">);
+
   struct PrimaryExpression
       : rule<create<ast::Ident>(
                  assign<&ast::Ident::name>(ref<ReferenceIdentifier>) +
@@ -703,11 +707,7 @@ struct Swift : cursiv::GrammarSpec {
                         some(append<&ast::Ident::genericArgs>(ref<Type>),
                              lit<",">) +
                         lit<">">) +
-                 option(
-                     lit<"("> +
-                     some(append<&ast::Ident::argumentLabels>(ref<Identifier>) +
-                          lit<":">) +
-                     lit<")">)) |
+                 ArgumentLabels<&ast::Ident::argumentLabels>) |
              ref<LiteralExpr> | ref<SelfExpr> | ref<SuperExpr> |
              ref<ClosureExpr> | ref<TupleOrParenExpr> |
              create<ast::ImplicitMemberExpr>(
@@ -750,11 +750,7 @@ struct Swift : cursiv::GrammarSpec {
                            ref<LabeledClosure>))))  //
                   | nest<ast::InitExpr, &ast::InitExpr::base>(
                         lit<"."> + kw<"init"> +
-                        option(lit<"("> +
-                               some(append<&ast::InitExpr::argumentLabels>(
-                                        ref<Identifier>) +
-                                    lit<":">) +
-                               lit<")">))  //
+                        ArgumentLabels<&ast::InitExpr::argumentLabels>)  //
                   | nest<ast::MemberExpr, &ast::MemberExpr::base>(
                         lit<"."> +
                         (assign<&ast::MemberExpr::name>(ref<DECIMAL_DIGITS>) |
@@ -765,11 +761,8 @@ struct Swift : cursiv::GrammarSpec {
                                           ref<Type>),
                                       lit<",">) +
                                  lit<">">) +
-                          option(lit<"("> +
-                                 some(append<&ast::MemberExpr::argumentLabels>(
-                                          ref<Identifier>) +
-                                      lit<":">) +
-                                 lit<")">))))  //
+                          ArgumentLabels<
+                              &ast::MemberExpr::argumentLabels>)))  //
                   | nest<ast::SelfPostfixExpr, &ast::SelfPostfixExpr::base>(
                         lit<"."> + kw<"self">)  //
                   | nest<ast::SubscriptExpr, &ast::SubscriptExpr::base>(
@@ -1083,9 +1076,12 @@ struct Swift : cursiv::GrammarSpec {
   struct LineControlStatement
       : rule<create<ast::LineControlStmt>(
             kw<"#sourceLocation"> + lit<"("> +
-            option(kw<"file"> + lit<":"> + ref<StringOpen> +
-                   assign<&ast::LineControlStmt::fileName>(ref<LineFileText>) +
-                   ref<StringClose> + lit<","> + kw<"line"> + lit<":"> +
+            option(kw<"file"> + lit<":"> +
+                   tight(ref<StringOpen> +
+                         assign<&ast::LineControlStmt::fileName>(
+                             ref<LineFileText>) +
+                         ref<StringClose>) +
+                   lit<","> + kw<"line"> + lit<":"> +
                    assign<&ast::LineControlStmt::line>(ref<DECIMAL_DIGITS>)) +
             lit<")">)> {};
   struct DiagnosticStatement

@@ -18,6 +18,8 @@ inline constexpr auto unquote = [](std::string_view t) {
 inline constexpr auto drop_rem = [](std::string_view t) { return t.substr(3); };
 
 struct Basic : cursiv::GrammarSpec {
+  static constexpr bool case_insensitive = true;
+
   struct WS : terminal<some(cr<R"( \t\r\n)">)> {};
 
   struct REM : terminal<ikw<"REM">> {};
@@ -35,9 +37,11 @@ struct Basic : cursiv::GrammarSpec {
   struct IDENT : terminal<cr<"a-zA-Z"> + many(cr<"a-zA-Z0-9">)> {};
 
   struct LINENUMBER : terminal<as<std::int64_t>(some(d))> {};
-  struct NUMBER : terminal<as<double>(some(d) + many(cr<"Ee"> + some(d)))> {};
-  struct FLOAT : terminal<as<double>(many(d) + lit<"."> + some(d) +
-                                     many(cr<"Ee"> + some(d)))> {};
+  static constexpr auto Exponent = cr<"Ee"> + option(cr<R"(+\-)">) + some(d);
+  struct NUMBER : terminal<as<double>(some(d) + many(Exponent))> {};
+  struct FLOAT : terminal<as<double>(
+                     ((some(d) + lit<"."> + many(d)) | (lit<"."> + some(d))) +
+                     many(Exponent))> {};
 
   static constexpr auto Suffix = as<ast::VarSuffix::dollar>(lit<"$">) |
                                  as<ast::VarSuffix::percent>(lit<"%">);
@@ -168,12 +172,12 @@ struct Basic : cursiv::GrammarSpec {
                  assign<&ast::UnaryExpr::operand>(ref<SignPrim>)) |
              ref<SignPrim>> {};
 
-  struct Expression : infix<SignedPrim, ast::BinaryExpr,
-                            levels(left(OpPow),          //
-                                   left(OpMulDiv),       //
-                                   left(OpAddSub),       //
-                                   nonassoc(OpCompare),  //
-                                   left(OpAndOr))> {};
+  static constexpr auto Ladder = levels(left(OpPow),          //
+                                        left(OpMulDiv),       //
+                                        left(OpAddSub),       //
+                                        nonassoc(OpCompare),  //
+                                        left(OpAndOr));
+  struct Expression : infix<SignedPrim, ast::BinaryExpr, Ladder> {};
 
   struct Datum : rule<ref<NumberLit> | ref<StringLit>> {};
 
@@ -187,8 +191,11 @@ struct Basic : cursiv::GrammarSpec {
   struct THENKW : terminal<ikw<"THEN">> {};
   struct LETKW : terminal<ikw<"LET">> {};
   struct FORKW : terminal<ikw<"FOR">> {};
-  struct TOKW : terminal<ikw<"TO">> {};
-  struct STEPKW : terminal<ikw<"STEP">> {};
+  // No word boundary, as in `1TOQ1`.
+  struct TOKW : terminal<lit<"TO">> {};
+  // It may touch the number after it, as in `9STEP3`.
+  struct STEPKW : terminal<ikw<"STEP"> | lit<"STEP", &d>> {};
+  struct STEPNUMBER : terminal<lit<"STEP"> + ref<NUMBER>> {};
   struct INPUTKW : terminal<ikw<"INPUT">> {};
   struct DIMKW : terminal<ikw<"DIM">> {};
   struct ONKW : terminal<ikw<"ON">> {};
@@ -336,15 +343,38 @@ struct Basic : cursiv::GrammarSpec {
             some(append<&ast::AssignStmt::values>(ref<Expression>),
                  ref<COMMA>))> {};
 
-  struct PrintStmt
-      : rule<create<ast::PrintStmt>(
-            (ref<PRINTKW> | ref<QUESTIONKW>)+append<&ast::PrintStmt::items>(
-                create<ast::PrintItem>(
-                    option(assign<&ast::PrintItem::value>(ref<Expression>)))) +
-            many(append<&ast::PrintStmt::items>(create<ast::PrintItem>(
-                assign<&ast::PrintItem::separator>(ref<COMMA> |
-                                                   ref<SEMICOLON>) +
-                option(assign<&ast::PrintItem::value>(ref<Expression>))))))> {};
+  // What starts no item right after a string to print: a keyword or a sign.
+  struct NOITEM
+      : terminal<ikw<"PRINT"> | ikw<"INPUT"> | ikw<"LET"> | ikw<"DIM"> |
+                 ikw<"IF"> | ikw<"THEN"> | ikw<"ELSE"> | ikw<"GOTO"> |
+                 ikw<"GOSUB"> | ikw<"RETURN"> | ikw<"FOR"> | ikw<"TO"> |
+                 ikw<"STEP"> | ikw<"NEXT"> | ikw<"ON"> | ikw<"READ"> |
+                 ikw<"DATA"> | ikw<"RESTORE"> | ikw<"DEF"> | ikw<"END"> |
+                 ikw<"STOP"> | ikw<"RUN"> | ikw<"REM"> | ikw<"CLS"> |
+                 ikw<"CLEAR"> | ikw<"LIST"> | ikw<"LOAD"> | ikw<"SAVE"> |
+                 ikw<"CALL"> | ikw<"POKE"> | ikw<"WAIT"> | ikw<"GET"> |
+                 ikw<"COLOR"> | ikw<"DRAW"> | cr<"+-">> {};
+  template <auto Start>
+  static constexpr auto Item =
+      append<&ast::PrintStmt::items>(
+          Start + assign<&ast::PrintItem::value>(ref<Expression>)) |
+      (append<&ast::PrintStmt::items>(
+           Start + assign<&ast::PrintItem::value>(ref<StringLit>) + !gap::line +
+           !ref<STRINGLITERAL> + !ref<NOITEM>) +
+       append<&ast::PrintStmt::items>(create<ast::PrintItem>(
+           assign<&ast::PrintItem::value>(ref<Expression>))));
+  // An item that may be empty, and those that a string adjoins to it.
+  template <auto Start>
+  static constexpr auto PrintItems =
+      (Item<Start> +
+       many(!gap::line + &ref<STRINGLITERAL> + Item<create<ast::PrintItem>>)) |
+      append<&ast::PrintStmt::items>(Start + !ref<STRINGLITERAL>);
+  static constexpr auto SeparatedItem = create<ast::PrintItem>(
+      assign<&ast::PrintItem::separator>(ref<COMMA> | ref<SEMICOLON>));
+  struct PrintStmt : rule<create<ast::PrintStmt>(
+                         (ref<PRINTKW> |
+                          ref<QUESTIONKW>)+PrintItems<create<ast::PrintItem>> +
+                         many(PrintItems<SeparatedItem>))> {};
 
   struct InputStmt
       : rule<create<ast::InputStmt>(
@@ -422,7 +452,8 @@ struct Basic : cursiv::GrammarSpec {
             assign<&ast::ForStmt::from>(ref<Expression>) + ref<TOKW> +
             assign<&ast::ForStmt::to>(ref<Expression>) +
             option(ref<STEPKW> + assign<&ast::ForStmt::step>(ref<Expression>)) +
-            option(assign<&ast::ForStmt::body>(ref<Statement>) + ref<NEXTKW> +
+            option(!ref<STEPNUMBER> +
+                   assign<&ast::ForStmt::body>(ref<Statement>) + ref<NEXTKW> +
                    option(assign<&ast::ForStmt::nextVar>(ref<VarRef>))))> {};
 
   struct NextStmt

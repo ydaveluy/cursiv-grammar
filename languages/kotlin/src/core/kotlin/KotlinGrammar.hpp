@@ -962,8 +962,6 @@ struct Kotlin : cursiv::GrammarSpec {
   // propertyDeclaration | typeAlias);` -- the label prefix is real Kotlin
   // syntax (unused, but not refused) on any of the four, at statement level
   // only (`topLevelObject` has no such prefix).
-  static constexpr auto FullDestructuringHead =
-      (lit<"("> | lit<"[">)+(ref<VAL> | ref<VAR>);
   static constexpr auto LocalDeclarationBody =
       ref<ClassDeclaration> | ref<FunctionDeclaration> |
       ref<PropertyDeclaration> | ref<TypeAlias>;
@@ -975,10 +973,16 @@ struct Kotlin : cursiv::GrammarSpec {
                      LocalDeclarationBody)) |
              LocalDeclarationBody> {};
 
+  // A statement that starts with `(val`, `[val`, `val x =` or `val x by` is a
+  // property, not an expression.
+  static constexpr auto PropertyHead =
+      ((lit<"("> | lit<"[">)+(ref<VAL> | ref<VAR>)) |
+      (ref<VAL> + ref<SimpleIdentifier> +
+       (lit<"=", !lit<"=">> | (!ref<LabelDefinition> + ref<BY>)));
   static constexpr auto StatementItem =
       ref<LocalDeclaration> | ref<ObjectDeclaration> | ref<CompanionObject> |
       ref<SecondaryConstructor> | ref<InitBlock> |
-      (!FullDestructuringHead + ref<Expression>);
+      (!PropertyHead + ref<Expression>);
 
   template <auto Ptr>
   static constexpr auto statements_into =
@@ -1248,6 +1252,7 @@ struct Kotlin : cursiv::GrammarSpec {
   static constexpr auto TopLevelDeclaration =
       ref<ClassDeclaration> | ref<ObjectDeclaration> |
       ref<FunctionDeclaration> | ref<TypeAlias>;
+  static constexpr auto MemberEnd = some(Anysemi) | eof;
   static constexpr auto DeclarationStart =
       &(AllModifierKw | ref<LabelReference> | SiteTarget | lit<"@"> |
         kw<"class"> | kw<"interface"> | kw<"object"> | kw<"fun"> | kw<"val"> |
@@ -1264,6 +1269,8 @@ struct Kotlin : cursiv::GrammarSpec {
                     assign<&ast::ImportHeader::alias>(ref<SimpleIdentifier>))) +
             option(Semi))> {};
 
+  // The parts before the imports read the line ends that follow them. Without
+  // imports, the separators left before the members start with a `;`.
   struct KotlinFile
       : rule<create<ast::KotlinFile>(
             many(ref<NEWLINE>) +
@@ -1283,17 +1290,16 @@ struct Kotlin : cursiv::GrammarSpec {
                                    &ast::KotlinFile::fileAnnotations>)) +
                    kw<"package"> +
                    assign<&ast::KotlinFile::packageName>(ref<DottedName>) +
-                   option(some(ref<NEWLINE>) | (Semicolon + NLs))) +
-            many(append<&ast::KotlinFile::imports>(ref<ImportHeader>) +
-                 many(Anysemi)) +
-            many(Anysemi) +
-            option(some(append<&ast::KotlinFile::members>(
-                            TopLevelDeclaration |
-                            ((ref<PropertyDeclaration> |
-                              (!FullDestructuringHead + ref<Expression>)) +
-                             &(Anysemi | eof))),
-                        some(Anysemi) | (!gap::none + DeclarationStart)) +
-                   many(Anysemi)))> {};
+                   (some(ref<NEWLINE>) | option(commit(Semicolon, NLs)))) +
+            (some(append<&ast::KotlinFile::imports>(ref<ImportHeader>) +
+                  many(Anysemi)) |
+             option(Semicolon + many(Anysemi))) +
+            many((append<&ast::KotlinFile::members>(TopLevelDeclaration) +
+                  (MemberEnd | (!gap::none + DeclarationStart))) |
+                 (append<&ast::KotlinFile::members>(
+                      ref<PropertyDeclaration> |
+                      (!PropertyHead + ref<Expression>)) +
+                  MemberEnd)))> {};
 
   using entry = KotlinFile;
   using ignored = list<WS, NL_TRIVIA>;

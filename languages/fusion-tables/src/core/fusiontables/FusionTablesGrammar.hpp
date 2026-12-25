@@ -230,9 +230,9 @@ struct FusionTables : cursiv::GrammarSpec {
                    some(append<&ast::SelectStmt::orderBy>(ref<OrderTerm>),
                         lit<",">)) +
             option(ikw<"OFFSET"> +
-                   assign<&ast::SelectStmt::offset>(ref<NUMERIC_LITERAL>) +
-                   option(ikw<"LIMIT"> + assign<&ast::SelectStmt::limit>(
-                                             ref<NUMERIC_LITERAL>))))> {};
+                   assign<&ast::SelectStmt::offset>(ref<NUMERIC_LITERAL>)) +
+            option(ikw<"LIMIT"> +
+                   assign<&ast::SelectStmt::limit>(ref<NUMERIC_LITERAL>)))> {};
 
   // WHERE sits before the join list here, unlike SelectStmt: Fusion Tables
   // SQL orders the two differently per statement.

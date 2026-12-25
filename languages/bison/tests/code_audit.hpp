@@ -1,9 +1,12 @@
 #pragma once
 
 #include <functional>
+#include <string>
 #include <unordered_set>
 
 #include "bison/ast.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/workspace/Document.hpp"
 
@@ -15,27 +18,20 @@ const T* find(const cursiv::ParseResult& result) {
   return nullptr;
 }
 template <class Language>
-bool run(const Language& language) {
+void run(const Language& language) {
   namespace ast = bison::ast;
-  bool ok = true;
-  auto check = [&](bool value, const char* label) {
-    if (!value) {
-      std::fprintf(stderr, "bison audit: %s\n", label);
-      ok = false;
-    }
-  };
+
   auto parse = [&](std::string_view text) {
-    auto result = language.language.parser->parse(text, cursiv::kNoCancel);
-    check(result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty(),
-          "clean parsing");
+    auto result =
+        cursiv::test::expectCleanParse(*language.language.parser, text);
+
     std::unordered_set<const cursiv::AstNode*> reached;
     std::function<void(const cursiv::AstNode*, const cursiv::AstNode*)> walk =
         [&](const auto* n, const auto* parent) {
           if (!n) return;
-          check(n->parent == parent, "parent link");
+          CHECK(n->parent == parent);
           if (!reached.insert(n).second) {
-            check(false, "unique ownership");
+            CHECK(!"unique ownership");
             return;
           }
           language.language.astReflection->visitProperties(
@@ -44,7 +40,7 @@ bool run(const Language& language) {
               });
         };
     walk(result.value, nullptr);
-    check(reached.size() == result.nodes().size(), "all nodes reachable");
+    CHECK(reached.size() == result.nodes().size());
     return result;
   };
   {
@@ -62,43 +58,37 @@ tail: 'a'
 )";
     const auto r = parse(source);
     const auto* f = r.template valueAs<ast::File>();
-    check(f && f->prologue.size() == 4 && f->grammarSection.size() == 2,
-          "declarations and production boundaries");
+    CHECK(f && f->prologue.size() == 4 && f->grammarSection.size() == 2);
     const auto* token = find<ast::TokenSymbol>(r);
     const auto* group = find<ast::TokenGroup>(r);
-    check(token && group && token->name == "X" && token->number == "0x100" &&
-              token->alias == "_(\"number\")" &&
-              group->tag == "<std::vector<std::pair<int, long>>>",
-          "nested type, raw number and translatable alias");
+    CHECK(token && group && token->name == "X" && token->number == "0x100" &&
+          token->alias == "_(\"number\")" &&
+          group->tag == "<std::vector<std::pair<int, long>>>");
     if (f && f->prologue.size() == 4) {
       const auto* params = std::get<ast::Directive*>(f->prologue[2]);
       const auto* start = std::get<ast::Directive*>(f->prologue[3]);
-      check(params->actions.size() == 2 &&
-                params->actions[0]->code == " int x " &&
-                params->actions[1]->code == " void* y ",
-            "all parameter declarations");
-      check(start->args.size() == 2 && start->args[0] == ".start" &&
-                start->args[1] == "tail",
-            "all start symbols");
+      CHECK(params->actions.size() == 2 &&
+            params->actions[0]->code == " int x " &&
+            params->actions[1]->code == " void* y ");
+      CHECK(start->args.size() == 2 && start->args[0] == ".start" &&
+            start->args[1] == "tail");
     }
     const auto* production = find<ast::Production>(r);
     const auto* symbol = find<ast::SymbolRef>(r);
     const auto* pred = find<ast::Predicate>(r);
-    check(production && production->name == ".start" &&
-              production->namedRef == "root" &&
-              production->alternatives.size() == 2,
-          "named LHS and interleaved semicolons");
-    check(symbol && symbol->name == "X" && symbol->namedRef == "value" &&
-              pred && pred->code == " 1 ",
-          "named RHS and spaced predicate");
+    CHECK(production && production->name == ".start" &&
+          production->namedRef == "root" &&
+          production->alternatives.size() == 2);
+    CHECK(symbol && symbol->name == "X" && symbol->namedRef == "value" &&
+          pred && pred->code == " 1 ");
     bool action = false;
-    for (const auto* n : r.nodes())
+    for (const auto* n : r.nodes()) {
       if (const auto* a = cursiv::ast_cast<ast::Action>(n))
         action |= a->tag == "<std::vector<int>>" && a->namedRef == "out" &&
                   a->code == " use($value); ";
-    check(action, "typed named action");
-    check(f && f->epilogue == "\n \t/* keep */\n",
-          "epilogue preserves leading trivia");
+    }
+    CHECK(action);
+    CHECK(f && f->epilogue == "\n \t/* keep */\n");
   }
   {
     const auto r = parse(
@@ -109,25 +99,55 @@ tail: 'a'
       const auto* a = std::get<ast::Directive*>(f->prologue[0]);
       const auto* b = std::get<ast::Directive*>(f->prologue[1]);
       const auto* c = std::get<ast::Directive*>(f->prologue[2]);
-      check(a->args.size() == 2 && a->args[1] == "{std::vector<int>}" &&
-                b->args.size() == 2 && b->args[1] == "\"foo\"" &&
-                c->args.size() == 1,
-            "define values retain code/string/absent distinction");
+      CHECK(a->args.size() == 2 && a->args[1] == "{std::vector<int>}" &&
+            b->args.size() == 2 && b->args[1] == "\"foo\"" &&
+            c->args.size() == 1);
     } else
-      check(false, "three define declarations");
-    check(f && !f->epilogue, "absent epilogue");
+      CHECK(!"three define declarations");
+    CHECK(f && !f->epilogue);
   }
   {
     const auto r = parse("%%\ns: %empty\n%%");
     const auto* f = r.template valueAs<ast::File>();
-    check(f && f->epilogue && f->epilogue->empty(), "present empty epilogue");
+    CHECK(f && f->epilogue && f->epilogue->empty());
   }
   {
     const auto r = parse("%%\ns: 'a'\n%token X;\nt: X");
     const auto* f = r.template valueAs<ast::File>();
-    check(f && f->grammarSection.size() == 3 &&
-              std::holds_alternative<ast::SymbolDecl*>(f->grammarSection[1]),
-          "declaration separates unterminated productions");
+    CHECK(f && f->grammarSection.size() == 3 &&
+          std::holds_alternative<ast::SymbolDecl*>(f->grammarSection[1]));
+  }
+  {
+    // Without a `;`, a name before a `:` opens the next production; after a
+    // token, a string is its alias.
+    const auto r = parse(
+        "%token A \"x\" 'b' 3 \"y\" C\n%%\ns[r]: A[a] \"x\" t /* k */ : C | t\n"
+        "u[v] // l\n: 'b' {} t: s[n]");
+    const auto* f = r.template valueAs<ast::File>();
+    REQUIRE(f && f->prologue.size() == 1 && f->grammarSection.size() == 4);
+    const auto* tokens = std::get<ast::SymbolDecl*>(f->prologue[0]);
+    REQUIRE(tokens->groups.size() == 1 &&
+            tokens->groups[0]->symbols.size() == 3);
+    CHECK(tokens->groups[0]->symbols[0]->alias == "\"x\"" &&
+          tokens->groups[0]->symbols[1]->number == "3" &&
+          tokens->groups[0]->symbols[1]->alias == "\"y\"" &&
+          tokens->groups[0]->symbols[2]->name == "C");
+    std::string heads;
+    for (const auto& item : f->grammarSection) {
+      const auto* p = std::get<ast::Production*>(item);
+      heads += std::string(p->name) + "[" + std::string(p->namedRef) + "]";
+      for (const auto* a : p->alternatives)
+        heads += std::to_string(a->elements.size());
+      heads += " ";
+    }
+    CHECK(heads == "s[r]2 t[]11 u[v]2 t[]1 ");
+    for (const char* source :
+         {"%token \"x\"\n%%\ns: A;", "%token A \"x\" \"y\"\n%%\ns: A;",
+          "%token A <t> \"x\"\n%%\ns: A;"}) {
+      const auto refused =
+          language.language.parser->parse(source, cursiv::kNoCancel);
+      CHECK(!refused.diagnostics.empty());
+    }
   }
   for (auto body :
        {std::string_view(" // continued\\\n } inside comment\n f(); "),
@@ -139,17 +159,15 @@ tail: 'a'
     const auto r = parse(text);
     const auto* action = find<ast::Action>(r);
     const auto* f = r.template valueAs<ast::File>();
-    check(action && action->code == body && f && f->grammarSection.size() == 2,
-          "code comments, splices and digraphs preserve boundaries");
+    CHECK(action && action->code == body && f && f->grammarSection.size() == 2);
   }
   {
     const auto r = parse(
         "#line 12 \"x.y\"\n%token X,Y\v\n%%\n.s: '\\x2b' '\\u0041' "
         "'\\U00000042' '\\177' X,Y");
     const auto* p = find<ast::Production>(r);
-    check(p && p->name == ".s" && p->alternatives.size() == 1 &&
-              p->alternatives[0]->elements.size() == 6,
-          "native escapes, commas, vertical tab and line directives");
+    CHECK(p && p->name == ".s" && p->alternatives.size() == 1 &&
+          p->alternatives[0]->elements.size() == 6);
   }
   {
     const std::string source =
@@ -181,9 +199,7 @@ t: %empty {} {};
       if (const auto* x = cursiv::ast_cast<ast::Directive>(n))
         language.language.validator->checkDirective(*x, accept);
     }
-    check(errors == 10,
-          "native literal, name, integer, nterm and rule errors validate at "
-          "runtime");
+    CHECK(errors == 10);
   }
   for (auto source :
        {std::string_view("%{'a';%}\n%%\ns: 'a';"),
@@ -202,9 +218,7 @@ t: %empty {} {};
       if (const auto* x = cursiv::ast_cast<ast::CodePropsDecl>(n))
         language.language.validator->checkCodeProps(*x, accept);
     }
-    check(errors == (source.starts_with("%{") ? 0 : 2),
-          "opaque prologue and contextual literal/name validation");
+    CHECK(errors == (source.starts_with("%{") ? 0 : 2));
   }
-  return ok;
 }
 }  // namespace code_audit

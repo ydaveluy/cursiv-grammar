@@ -2,14 +2,14 @@
 // clean (recovered() false, no diagnostics, the right root type), and a few
 // real field values come back out of one document's AST.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -22,106 +22,82 @@ namespace {
 
 namespace fs = std::filesystem;
 
-int fail(const std::string& what) {
-  std::fprintf(stderr, "javacc: %s\n", what.c_str());
-  return 1;
-}
-
-std::string read_file(const fs::path& path) {
-  std::ifstream file(path);
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
-}
-
 template <class T>
 const T* as(const cursiv::AstNode* node) {
   if (node == nullptr || node->type != &cursiv::kAstTypeTag<T>) return nullptr;
   return static_cast<const T*>(node);
 }
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   {
     const auto audit_language =
         cursiv::createLanguage<javacc::JavaccCoreServices,
                                javacc::JavaccSharedCoreServices,
                                javacc::install_core_module>();
-    const auto audit_result = audit_language.language.parser->parse(
+    cursiv::test::expectCleanParse(
+        *audit_language.language.parser,
         "PARSER_BEGIN(P)\nclass P { void f(int x) { switch (x) { case 1: "
-        "break; } } }\nPARSER_END(P)\nvoid Empty():{} { }\n",
-        cursiv::kNoCancel);
-    if (!audit_result.accepted || audit_result.cst().recovered() ||
-        !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
-      std::fprintf(stderr, "audit regression: clean parse expected\n");
-      return 1;
-    }
+        "break; } } }\nPARSER_END(P)\nvoid Empty():{} { }\n");
   }
 
   const auto language = cursiv::createLanguage<javacc::JavaccCoreServices,
                                                javacc::JavaccSharedCoreServices,
                                                javacc::install_core_module>();
 
-  if (!javacc_native_followup::run(language)) return 1;
+  javacc_native_followup::run(language);
 
   std::vector<fs::path> docs;
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
     for (const fs::directory_entry& entry :
-         fs::recursive_directory_iterator(dir))
+         fs::recursive_directory_iterator(dir)) {
       if (entry.is_regular_file() && (entry.path().extension() == ".jj" ||
                                       entry.path().extension() == ".jjt"))
         docs.push_back(entry.path());
-  if (docs.empty()) return fail("no example documents found");
+    }
+  REQUIRE(!docs.empty());
 
   fs::path simple1_doc;
   for (const fs::path& doc : docs) {
-    const std::string text = read_file(doc);
+    const std::string text = cursiv::test::readFile(doc.string());
     const cursiv::ParseResult result = cursiv::parseDocumentText(
         language.language, cursiv::pathToFileUri(doc.string()), text,
         cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail(doc.string() + ": the parse needed repair");
-    if (!result.diagnostics.empty())
-      return fail(doc.string() + ": the parse left diagnostics");
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<javacc::ast::JavaccInput>)
-      return fail(doc.string() + ": the parse built no javacc_input");
+    REQUIRE(!result.cst().recovered());
+    CHECK(result.diagnostics.empty());
+    const auto* const root = result.valueAs<javacc::ast::JavaccInput>();
+    REQUIRE(root != nullptr);
     if (doc.filename() == "Simple1.jj") simple1_doc = doc;
   }
-  if (simple1_doc.empty())
-    return fail("Simple1.jj was not found among the examples");
+  REQUIRE(!simple1_doc.empty());
 
   // Simple1.jj: an options block (LOOKAHEAD=1, STATIC=true, ...),
   // PARSER_BEGIN(Simple1)/PARSER_END(Simple1), and two void bnf productions.
   {
-    const std::string text = read_file(simple1_doc);
+    const std::string text = cursiv::test::readFile(simple1_doc.string());
     const cursiv::ParseResult result =
         language.language.parser->parse(text, cursiv::kNoCancel);
     const auto& input =
         *static_cast<const javacc::ast::JavaccInput*>(result.value);
 
-    if (input.parserBeginName != "Simple1" || input.parserEndName != "Simple1")
-      return fail("Simple1.jj: PARSER_BEGIN/PARSER_END name mismatch");
+    CHECK(input.parserBeginName == "Simple1");
+    CHECK(input.parserEndName == "Simple1");
 
     bool found_static_true = false;
     for (const javacc::ast::OptionBinding* const opt : input.options)
       if (opt != nullptr && opt->name == "STATIC")
         if (const bool* const v = std::get_if<bool>(&opt->value))
           if (*v) found_static_true = true;
-    if (!found_static_true) return fail("Simple1.jj: STATIC=true not found");
+    REQUIRE(found_static_true);
 
-    if (input.productions.size() != 2)
-      return fail("Simple1.jj: expected two productions");
+    REQUIRE(input.productions.size() == 2);
     const javacc::ast::Production* const prod0 = input.productions[0];
-    if (prod0 == nullptr ||
-        prod0->type != &cursiv::kAstTypeTag<javacc::ast::BnfProduction>)
-      return fail("Simple1.jj: first production is not a BnfProduction");
+    REQUIRE(prod0 != nullptr);
+    REQUIRE(prod0->type == &cursiv::kAstTypeTag<javacc::ast::BnfProduction>);
     const auto& input_prod =
         *static_cast<const javacc::ast::BnfProduction*>(prod0);
-    if (input_prod.name != "Input" || input_prod.resultType == nullptr ||
-        !input_prod.resultType->isVoid)
-      return fail("Simple1.jj: 'Input' production not shaped as expected");
+    CHECK(input_prod.name == "Input");
+    REQUIRE(input_prod.resultType != nullptr);
+    CHECK(input_prod.resultType->isVoid);
   }
 
   // `-` is never part of a name, and a letter past ASCII is.
@@ -130,10 +106,9 @@ int main() {
         "PARSER_BEGIN(P) public class P { int m(int a, int b) { "
         "int caf\u00e9 = a-b; return-1; } } PARSER_END(P) void S() : {} { "
         "<EOF> }";
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered() || !result.diagnostics.empty())
-      return fail("'a-b; return-1;' does not parse clean");
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, simple1_doc.filename().string());
+
     const auto* const input = as<javacc::ast::JavaccInput>(result.value);
     const auto* const cls =
         input != nullptr && input->unit != nullptr &&
@@ -144,29 +119,78 @@ int main() {
         cls != nullptr && cls->body != nullptr && cls->body->members.size() == 1
             ? as<javacc::ast::MethodDecl>(cls->body->members[0])
             : nullptr;
-    if (method == nullptr || method->body == nullptr ||
-        method->body->items.size() != 2)
-      return fail("'a-b; return-1;' built the wrong statements");
+    REQUIRE(method != nullptr);
+    REQUIRE(method->body != nullptr);
+    REQUIRE(method->body->items.size() == 2);
     const auto* const decl = as<javacc::ast::VarDecl>(method->body->items[0]);
-    if (decl == nullptr || decl->decls.size() != 1 ||
-        decl->decls[0]->id == nullptr ||
-        decl->decls[0]->id->name != "caf\u00e9")
-      return fail("a non-ASCII identifier is not a name");
+    REQUIRE(decl != nullptr);
+    REQUIRE(decl->decls.size() == 1);
+    REQUIRE(decl->decls[0]->id != nullptr);
+    CHECK(decl->decls[0]->id->name == "caf\u00e9");
     const auto* const* const init =
         std::get_if<javacc::ast::Expr*>(&decl->decls[0]->init);
     const auto* const sum =
         init != nullptr ? as<javacc::ast::BinaryExpr>(*init) : nullptr;
-    if (sum == nullptr || sum->op != "-" ||
-        as<javacc::ast::NameExpr>(sum->left) == nullptr ||
-        as<javacc::ast::NameExpr>(sum->right) == nullptr)
-      return fail("'a-b' is not a subtraction of two names");
+    REQUIRE(sum != nullptr);
+    CHECK(sum->op == "-");
+    REQUIRE(as<javacc::ast::NameExpr>(sum->left) != nullptr);
+    REQUIRE(as<javacc::ast::NameExpr>(sum->right) != nullptr);
     const auto* const ret = as<javacc::ast::ReturnStmt>(method->body->items[1]);
     const auto* const negation =
         ret != nullptr ? as<javacc::ast::PrefixExpr>(ret->value) : nullptr;
-    if (negation == nullptr || negation->op != "-")
-      return fail("'return-1' is not a return of a negation");
+    REQUIRE(negation != nullptr);
+    CHECK(negation->op == "-");
   }
 
-  std::printf("javacc: %zu documents parse clean\n", docs.size());
-  return 0;
+  // A first `LOOKAHEAD(...)` is the lookahead of the expansion, any later one
+  // is a unit.
+  {
+    struct Case {
+      std::string_view expansion, lookahead, items;
+    };
+    static constexpr Case cases[] = {
+        {"", "", ""},
+        {"LOOKAHEAD(2)", "2", ""},
+        {"LOOKAHEAD(2) A() \"b\"", "2", "unit A()\nunit \"b\"\n"},
+        {"LOOKAHEAD(A() | B()) C() #X", "A() | B()", "unit C() #X\n"},
+        {"LOOKAHEAD(2) LOOKAHEAD(3) A()", "2",
+         "lookahead LOOKAHEAD(3)\nunit A()\n"},
+        {"A() LOOKAHEAD(2) B()", "",
+         "unit A()\nlookahead LOOKAHEAD(2)\nunit B()\n"},
+        {"LOOKAHEAD = A()", "", "unit LOOKAHEAD = A()\n"}};
+    for (const Case& c : cases) {
+      const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+          *language.language.parser,
+          "PARSER_BEGIN(P) class P {} PARSER_END(P) void S() : {} { " +
+              std::string(c.expansion) + " }",
+          c.expansion);
+      const auto* const input = as<javacc::ast::JavaccInput>(result.value);
+      REQUIRE(input != nullptr && input->productions.size() == 1);
+      const auto* const production =
+          as<javacc::ast::BnfProduction>(input->productions[0]);
+      REQUIRE(production != nullptr && production->body != nullptr);
+      REQUIRE(production->body->alts.size() == 1);
+      const javacc::ast::Expansion& expansion = *production->body->alts[0];
+      const javacc::ast::LocalLookahead* const own = expansion.lookahead;
+      CHECK((own != nullptr ? result.cst().text(own->cstNodeId) : "") ==
+            c.lookahead);
+      std::string items;
+      for (const javacc::ast::ExpansionItem* const item : expansion.items) {
+        const bool lookahead =
+            as<javacc::ast::LookaheadUnit>(item->unit) != nullptr;
+        items += lookahead ? "lookahead " : "unit ";
+        items += result.cst().text(item->cstNodeId);
+        items += '\n';
+      }
+      CHECK(items == c.items);
+    }
+  }
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("javacc_grammar_test");
 }

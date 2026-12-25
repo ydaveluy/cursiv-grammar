@@ -1,12 +1,13 @@
 #pragma once
-#include <cstdio>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "modelica/ast.hpp"
 
 namespace modelica_native {
-inline bool run(const cursiv::Parser& parser) {
+inline void run(const cursiv::Parser& parser) {
   using namespace modelica::ast;
   const std::string source = R"MO(model M
 import A . {B,C};
@@ -21,13 +22,8 @@ y = pure(f());
 algorithm
 x := -a*b + c;
 end M;)MO";
-  const auto result = parser.parse(source, cursiv::kNoCancel);
-  if (!result.accepted || result.cst().recovered() ||
-      !result.diagnostics.empty()) {
-    std::fputs("modelica: native lexical/indexed-call regression rejected\n",
-               stderr);
-    return false;
-  }
+  const auto result = cursiv::test::expectCleanParse(parser, source);
+
   bool quoted = false, empty = false, keyword = false, decimal = false;
   bool indexedExpr = false, indexedEq = false, pure = false, sign = false;
   bool selective = false, wildcard = false;
@@ -63,11 +59,16 @@ end M;)MO";
       wildcard = wildcard || n->wildcard;
     }
   }
-  if (!quoted || !empty || !keyword || !decimal || !indexedExpr || !indexedEq ||
-      !pure || !sign || !selective || !wildcard) {
-    std::fputs("modelica: native AST fields lost\n", stderr);
-    return false;
-  }
+  REQUIRE(quoted);
+  REQUIRE(empty);
+  REQUIRE(keyword);
+  REQUIRE(decimal);
+  REQUIRE(indexedExpr);
+  REQUIRE(indexedEq);
+  REQUIRE(pure);
+  REQUIRE(sign);
+  REQUIRE(selective);
+  REQUIRE(wildcard);
   for (const auto* source :
        {"model if end if;", "model M algorithm x:=a+-b; end M;",
         "model M Real x[1]={a=1}; end M;",
@@ -75,13 +76,8 @@ end M;)MO";
         "model M equation x=f(function A() for i in 1:3); end M;",
         "within A; within B; model M end M;"}) {
     const auto parsed = parser.parse(source, cursiv::kNoCancel);
-    if (parsed.accepted && !parsed.cst().recovered() &&
-        parsed.diagnostics.empty()) {
-      std::fprintf(stderr, "modelica: native-invalid syntax accepted: %s\n",
-                   source);
-      return false;
-    }
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
   }
-  return true;
 }
 }  // namespace modelica_native

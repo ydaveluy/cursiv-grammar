@@ -1,0 +1,250 @@
+; garden.logo
+; draws a small garden: a lawn, a house, a row of trees,
+; flowers, a sun and a night sky
+
+to square :size
+  repeat 4 [fd :size rt 90]
+end
+
+to rectangle :width, :height
+  repeat 2 [fd :height rt 90 fd :width rt 90]
+end
+
+to polygon :sides, :length
+  repeat 12 [polyedge :sides :length]
+end
+
+to polyedge :sides, :length
+  fd :length
+  rt 360 / :sides
+end
+
+to circle :step
+  repeat 36 [fd :step rt 10]
+end
+
+to arc :step, :turns
+  for [i 1 :turns 1] [fd :step rt 10]
+end
+
+to jump :x, :y
+  pu
+  setxy :x :y
+  pd
+end
+
+to petal :size
+  arc :size 9
+  rt 90
+  arc :size 9
+  rt 90
+end
+
+to flower :size
+  repeat 8 [petal :size rt 45]
+  rt 180
+  fd :size * 30
+  petal :size
+  fd :size * 10
+  bk :size * 40
+  lt 180
+end
+
+to flowerbed :count, :size
+  if :count < 1 [stop]
+  flower :size
+  pu rt 90 fd :size * 30 lt 90 pd
+  flowerbed :count - 1 :size
+end
+
+to branch :length, :depth
+  if :depth < 1 [stop]
+  if :length < 4 [stop]
+  fd :length
+  lt 30
+  branch :length * 3 / 4 :depth - 1
+  rt 60
+  branch :length * 2 / 3 :depth - 1
+  lt 30
+  bk :length
+end
+
+to tree :height
+  rt 0
+  branch :height 7
+end
+
+to orchard :count
+  make "height 40
+  for [n 1 :count 1] [tree :height + random 20 pu rt 90 fd 70 lt 90 pd]
+end
+
+to roof :width
+  rt 30
+  fd :width
+  rt 120
+  fd :width
+  lt 150
+end
+
+to window :size
+  square :size
+  fd :size / 2 rt 90 fd :size bk :size lt 90 bk :size / 2
+  rt 90 fd :size / 2 lt 90 fd :size bk :size rt 90 bk :size / 2 lt 90
+end
+
+to house :width
+  rectangle :width :width
+  fd :width
+  roof :width
+  bk :width
+  ; the door and two windows
+  pu rt 90 fd :width / 2 - 10 lt 90 pd
+  rectangle 20 35
+  pu lt 90 fd :width / 4 rt 90 fd :width / 2 pd
+  window 18
+  pu rt 90 fd :width / 2 + 10 lt 90 pd
+  window 18
+end
+
+to sun :radius
+  circle :radius
+  repeat 12 [pu fd 30 pd fd :radius * 4 pu bk :radius * 4 bk 30 rt 30]
+  pd
+end
+
+to star :size
+  repeat 5 [fd :size rt 144]
+end
+
+to sky :stars
+  if :stars = 0 [stop]
+  jump random 300 100 + random 120
+  star 4 + random 6
+  sky :stars - 1
+end
+
+to spiral :side, :angle, :growth
+  if :side > 120 [stop]
+  fd :side
+  rt :angle
+  spiral :side + :growth :angle :growth
+end
+
+to lawn :blades
+  repeat 60 [lt 20 fd 8 bk 8 rt 40 fd 8 bk 8 lt 20 pu rt 90 fd 5 lt 90 pd]
+end
+
+to fence :posts
+  repeat 14 [fd 30 rt 90 fd 4 rt 90 fd 30 lt 90 fd 8 lt 90]
+  if :posts > 1 [fence :posts - 1]
+end
+
+to pond :size
+  ; three rings of water, each one smaller
+  circle :size
+  pu rt 90 fd :size * 2 lt 90 pd
+  circle :size - 1
+  pu rt 90 fd :size * 2 lt 90 pd
+  circle :size - 2
+end
+
+to fish :size
+  arc :size 9
+  rt 90
+  arc :size 9
+  rt 45
+  repeat 3 [fd :size * 4 rt 120]
+  rt 45
+end
+
+to snowflake_side :length, :depth
+  if :depth = 0 [fd :length stop]
+  snowflake_side :length / 3 :depth - 1
+  lt 60
+  snowflake_side :length / 3 :depth - 1
+  rt 120
+  snowflake_side :length / 3 :depth - 1
+  lt 60
+  snowflake_side :length / 3 :depth - 1
+end
+
+to snowflake :length, :depth
+  repeat 3 [snowflake_side :length :depth rt 120]
+end
+
+to fan :blades, :size
+  make "turn 360 / :blades
+  for [k 1 :blades 1] [square :size + :k rt :turn]
+end
+
+; a path made of flat stones, two by two
+to stone :width
+  rectangle :width :width / 2
+end
+
+to path :steps, :width
+  if :steps < 1 [stop]
+  stone :width
+  pu rt 90 fd :width + 4 lt 90 pd
+  stone :width
+  pu lt 90 fd :width + 4 rt 90 bk :width pd
+  path :steps - 1 :width
+end
+
+to cloud :size
+  repeat 5 [arc :size 12 lt 90]
+end
+
+to bird :size
+  lt 45 arc :size 9
+  lt 90 arc :size 9
+  rt 45
+end
+
+to flock :birds
+  for [b 1 :birds 1] [bird 2 + random 2 pu rt 90 fd 30 + :b lt 90 pd]
+end
+
+cs
+ht
+home
+make "width 90
+make "trees 4
+make "seed -3 + 2 * 5
+
+jump 0 -120
+lawn 60
+jump -200 -100
+house :width
+jump -60 -100
+orchard :trees
+jump -180 -160
+flowerbed 6 2
+jump 180 150
+sun 3
+sky 15
+jump -300 -150
+fence 3
+jump 150 -130
+pond 6
+fish 2
+jump -60 180
+snowflake 120 3
+jump 220 40
+fan 10 24
+label
+jump -220 140
+spiral 2 91 2
+jump 40 -100
+path 5 24
+jump -250 200
+cloud 3
+jump 0 210
+cloud 4
+jump -100 160
+flock 5
+print "done
+print [the garden is finished]
+print :width * :trees - :seed
+st

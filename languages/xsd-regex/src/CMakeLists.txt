@@ -4,8 +4,7 @@
 cursiv_generate_language(ID xsdregex
     GRAMMAR    xsdregex/XsdRegexGrammar.hpp
     NAMESPACE  xsdregex::XsdRegex
-    EXTENSIONS .xsdregex
-    OUT        xsdregex/generated)
+    EXTENSIONS .xsdregex)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

@@ -1,29 +1,22 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <type_traits>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/Document.hpp"
 #include "wat/ast.hpp"
 namespace wat_audit {
 template <class Language>
-bool modern_cases(const Language& language) {
+void modern_cases(const Language& language) {
   namespace a = wat::ast;
   const auto& parser = *language.language.parser;
-  bool ok = true;
-  unsigned checks = 0;
-  auto check = [&](bool v, const char* message) {
-    ++checks;
-    if (!v) {
-      std::fprintf(stderr, "wat audit: %s\n", message);
-      ok = false;
-    }
-  };
+
   struct Case {
     std::string_view name, source;
     bool validated;
@@ -180,26 +173,20 @@ bool modern_cases(const Language& language) {
     doc.language = &language.language;
     doc.parseResult =
         parser.parse(doc.textDocument().getText(), cursiv::kNoCancel);
-    check(doc.parseResult.accepted && !doc.parseRecovered(),
-          "runtime fixture parses without repair");
+    CHECK(doc.parseResult.accepted && !doc.parseRecovered());
     if (doc.parseResult.value) doc.parseResult.value->parent = &doc;
-    std::vector<cursiv::Diagnostic> result;
-    language.language.documentValidator->validateDocument(doc, result,
-                                                          cursiv::kNoCancel);
+    auto result = language.language.documentValidator->validateDocument(
+        doc, cursiv::kNoCancel);
     return result;
   };
   for (const auto& entry : valid) {
-    auto parsed = parser.parse(entry.source, cursiv::kNoCancel);
-    bool clean = parsed.accepted && !parsed.cst().recovered() &&
-                 parsed.diagnostics.empty();
-    if (!clean)
-      std::fprintf(stderr, "wat native source: %.*s\n", int(entry.name.size()),
-                   entry.name.data());
-    check(clean, "native parse-positive source parses cleanly");
+    auto parsed =
+        cursiv::test::expectCleanParse(parser, entry.source, entry.source);
+
     std::unordered_set<const cursiv::AstNode*> reachable;
     bool parents = true;
     auto walk = [&](auto&& self, const cursiv::AstNode* node,
-                    const cursiv::AstNode* parent) -> void {
+                    const cursiv::AstNode* parent) {
       if (!node || !reachable.insert(node).second) {
         parents = false;
         return;
@@ -260,15 +247,11 @@ bool modern_cases(const Language& language) {
       }
     };
     walk(walk, parsed.value, nullptr);
-    check(parents && reachable.size() == parsed.nodes().size(),
-          "every captured node is reachable with its exact field parent");
+    CHECK(parents && reachable.size() == parsed.nodes().size());
     if (entry.validated) {
       auto errors = diagnostics(entry.source);
-      if (!errors.empty())
-        std::fprintf(stderr, "wat false diagnostics: %.*s\n",
-                     int(entry.name.size()), entry.name.data());
-      check(errors.empty(),
-            "natively validated source has no local diagnostic");
+
+      CHECK(errors.empty());
     }
   }
   auto parse = [&](std::string_view name) {
@@ -303,182 +286,154 @@ bool modern_cases(const Language& language) {
   {
     auto r = parse("unicode-underscores");
     auto data = cursiv::ast_cast<a::Data>(field(r, 0));
-    check(data && data->strings.size() == 1 &&
-              data->strings[0] ==
-                  "\xf0\x90\x80\x80\xf0\x90\x80\x80\xf4\x8f\xbf\xbf",
-          "Unicode escapes with native internal underscores decode exactly");
+    CHECK(data && data->strings.size() == 1 &&
+          data->strings[0] ==
+              "\xf0\x90\x80\x80\xf0\x90\x80\x80\xf4\x8f\xbf\xbf");
   }
   {
     auto r = parse("decoded");
     auto memory = cursiv::ast_cast<a::Memory>(field(r, 0));
     auto data = cursiv::ast_cast<a::Data>(field(r, 1));
-    check(memory && memory->exports.size() == 1 &&
-              memory->exports[0] == "m\xf0\x9f\x99\x82",
-          "Unicode export name is decoded to native UTF-8 bytes");
-    check(data && data->strings.size() == 1 &&
-              data->strings[0] ==
-                  std::string_view("a\0b\n\t\r\\\"'\xf0\x9f\x99\x82", 13),
-          "data bytes preserve NUL, escapes and Unicode after decoding");
+    CHECK(memory && memory->exports.size() == 1 &&
+          memory->exports[0] == "m\xf0\x9f\x99\x82");
+    CHECK(data && data->strings.size() == 1 &&
+          data->strings[0] ==
+              std::string_view("a\0b\n\t\r\\\"'\xf0\x9f\x99\x82", 13));
   }
   {
     auto r = parse("numeric");
     auto f = cursiv::ast_cast<a::Func>(field(r, 0));
     auto g = cursiv::ast_cast<a::Func>(field(r, 1));
-    check(f && f->body.size() == 1 && f->body[0]->op == "i64.const" &&
-              text(f->body[0], 0, "0xffff_ffff_ffff_ffff"),
-          "i64 literal preserves all significant digits and separators");
-    check(g && g->body.size() == 1 && g->body[0]->op == "f64.const" &&
-              text(g->body[0], 0, "-0x1.8p+2"),
-          "hexadecimal float spelling and exponent are retained");
+    CHECK(f && f->body.size() == 1 && f->body[0]->op == "i64.const" &&
+          text(f->body[0], 0, "0xffff_ffff_ffff_ffff"));
+    CHECK(g && g->body.size() == 1 && g->body[0]->op == "f64.const" &&
+          text(g->body[0], 0, "-0x1.8p+2"));
   }
   {
     auto r = parse("flat-end-label");
     auto f = cursiv::ast_cast<a::Func>(field(r, 0));
     auto b = f && !f->body.empty() ? f->body[0] : nullptr;
-    check(b && b->op == "block" && b->label == "$b" && b->endLabel == "$b" &&
-              !b->folded,
-          "opening and closing labels are distinct captured fields");
+    CHECK(b && b->op == "block" && b->label == "$b" && b->endLabel == "$b" &&
+          !b->folded);
     auto q = parse("flat-else-label");
     f = cursiv::ast_cast<a::Func>(field(q, 0));
     b = f && f->body.size() == 2 ? f->body[1] : nullptr;
     auto e = instr(b, 2);
-    check(b && b->op == "if" && b->label == "$b" && b->endLabel == "$b" && e &&
-              e->op == "else" && e->label == "$b" && e->args.size() == 1 &&
-              text(instr(e, 0), 0, "2"),
-          "flat else has its own label and structured branch body");
+    CHECK(b && b->op == "if" && b->label == "$b" && b->endLabel == "$b" && e &&
+          e->op == "else" && e->label == "$b" && e->args.size() == 1 &&
+          text(instr(e, 0), 0, "2"));
   }
   {
     auto r = parse("multivalue");
     auto f = cursiv::ast_cast<a::Func>(field(r, 0));
     auto b = f && !f->body.empty() ? f->body[0] : nullptr;
     auto sig = instr(b, 0);
-    check(f && f->results.size() == 2 && f->results[0] == "i32" &&
-              f->results[1] == "i64" && sig && sig->op == "result" &&
-              sig->args.size() == 2 && text(sig, 0, "i32") &&
-              text(sig, 1, "i64"),
-          "multi-value block keeps signature clause and result order");
+    CHECK(f && f->results.size() == 2 && f->results[0] == "i32" &&
+          f->results[1] == "i64" && sig && sig->op == "result" &&
+          sig->args.size() == 2 && text(sig, 0, "i32") && text(sig, 1, "i64"));
   }
   {
     auto r = parse("call-indirect");
     auto f = cursiv::ast_cast<a::Func>(field(r, 2));
     auto call = f && f->body.size() == 4 ? f->body[1] : nullptr;
     auto type = instr(call, 0);
-    check(call && call->op == "call_indirect" && call->args.size() == 1 &&
-              type && type->op == "type" && text(type, 0, "$t") &&
-              f->body[2]->op == "i32.const" && f->body[3]->op == "i32.add",
-          "call_indirect retains type clause and does not swallow the next "
-          "instruction");
+    CHECK(call && call->op == "call_indirect" && call->args.size() == 1 &&
+          type && type->op == "type" && text(type, 0, "$t") &&
+          f->body[2]->op == "i32.const" && f->body[3]->op == "i32.add");
     auto q = parse("call-indirect-table");
     f = cursiv::ast_cast<a::Func>(field(q, 2));
     call = f && f->body.size() == 2 ? f->body[1] : nullptr;
-    check(call && text(call, 0, "$tab") && instr(call, 1) &&
-              text(instr(call, 1), 0, "$t"),
-          "explicit indirect-call table index remains separate from type use");
+    CHECK(call && text(call, 0, "$tab") && instr(call, 1) &&
+          text(instr(call, 1), 0, "$t"));
   }
   {
     auto r = parse("memory-load");
     auto f = cursiv::ast_cast<a::Func>(field(r, 1));
     auto load = f && f->body.size() == 2 ? f->body[1] : nullptr;
-    check(load && load->op == "i32.load" && load->args.size() == 3 &&
-              text(load, 0, "$m") && text(load, 1, "offset=4") &&
-              text(load, 2, "align=2"),
-          "memory index, offset and alignment remain separate immediates");
+    CHECK(load && load->op == "i32.load" && load->args.size() == 3 &&
+          text(load, 0, "$m") && text(load, 1, "offset=4") &&
+          text(load, 2, "align=2"));
     auto q = parse("memory64");
     auto m = cursiv::ast_cast<a::Memory>(field(q, 0));
-    check(m && m->indexType == "i64" && m->min == "1" && m->max == "2",
-          "64-bit memory index type and limits");
+    CHECK(m && m->indexType == "i64" && m->min == "1" && m->max == "2");
     auto v = parse("table64");
     auto t = cursiv::ast_cast<a::Table>(field(v, 0));
-    check(t && t->indexType == "i64" && t->elemType == "externref" &&
-              t->min == "1" && t->max == "2",
-          "64-bit table index type, reference kind and limits");
+    CHECK(t && t->indexType == "i64" && t->elemType == "externref" &&
+          t->min == "1" && t->max == "2");
   }
   {
     auto r = parse("passive-data");
     auto d = cursiv::ast_cast<a::Data>(field(r, 1));
-    check(d && d->name == "$d" && !d->memVar && d->offset.empty() &&
-              d->strings.size() == 2 && d->strings[0] == "ab" &&
-              d->strings[1] == std::string_view("\0cd", 3),
-          "passive segment name and unmerged decoded source fragments");
+    CHECK(d && d->name == "$d" && !d->memVar && d->offset.empty() &&
+          d->strings.size() == 2 && d->strings[0] == "ab" &&
+          d->strings[1] == std::string_view("\0cd", 3));
     auto q = parse("active-data-named");
     d = cursiv::ast_cast<a::Data>(field(q, 1));
-    check(d && d->name == "$d" && d->memVar == "$m" && d->offset.size() == 1 &&
-              text(d->offset[0], 0, "0") && d->strings.size() == 2 &&
-              d->strings[0] == "a" && d->strings[1] == "b",
-          "active segment keeps segment name, memory index and offset "
-          "separately");
+    CHECK(d && d->name == "$d" && d->memVar == "$m" && d->offset.size() == 1 &&
+          text(d->offset[0], 0, "0") && d->strings.size() == 2 &&
+          d->strings[0] == "a" && d->strings[1] == "b");
   }
   {
     auto r = parse("declared-elem");
     auto e = cursiv::ast_cast<a::Elem>(field(r, 1));
-    check(e && e->name == "$e" && e->declared && e->offset.empty() &&
-              e->funcVars.size() == 1 && e->funcVars[0] == "$f",
-          "declared element segment flag and function list");
+    CHECK(e && e->name == "$e" && e->declared && e->offset.empty() &&
+          e->funcVars.size() == 1 && e->funcVars[0] == "$f");
     auto q = parse("element-expressions");
     e = cursiv::ast_cast<a::Elem>(field(q, 2));
-    check(e && e->elemType == "funcref" && e->expressions.size() == 2 &&
-              e->offset.size() == 1 && e->expressions[0]->op == "ref.func" &&
-              text(e->expressions[0], 0, "$f") &&
-              e->expressions[1]->op == "ref.null" &&
-              text(e->expressions[1], 0, "func"),
-          "element initializer expressions are separate from active offset");
+    CHECK(e && e->elemType == "funcref" && e->expressions.size() == 2 &&
+          e->offset.size() == 1 && e->expressions[0]->op == "ref.func" &&
+          text(e->expressions[0], 0, "$f") &&
+          e->expressions[1]->op == "ref.null" &&
+          text(e->expressions[1], 0, "func"));
   }
   {
     auto r = parse("simd");
     auto f = cursiv::ast_cast<a::Func>(field(r, 0));
     auto c = f && f->body.size() == 2 ? f->body[0] : nullptr;
-    check(f && f->results.size() == 1 && f->results[0] == "v128" && c &&
-              c->op == "v128.const" && c->args.size() == 5 &&
-              text(c, 0, "i32x4") && text(c, 1, "1") && text(c, 4, "4") &&
-              f->body[1]->op == "i8x16.popcnt",
-          "SIMD shape and every lane immediate are captured");
+    CHECK(f && f->results.size() == 1 && f->results[0] == "v128" && c &&
+          c->op == "v128.const" && c->args.size() == 5 && text(c, 0, "i32x4") &&
+          text(c, 1, "1") && text(c, 4, "4") &&
+          f->body[1]->op == "i8x16.popcnt");
     auto q = parse("simd-shuffle");
     f = cursiv::ast_cast<a::Func>(field(q, 0));
     auto shuffle = f && f->body.size() == 3 ? f->body[2] : nullptr;
-    check(shuffle && shuffle->op == "i8x16.shuffle" &&
-              shuffle->args.size() == 16 && text(shuffle, 0, "0") &&
-              text(shuffle, 15, "15"),
-          "SIMD shuffle retains all lane indices in order");
+    CHECK(shuffle && shuffle->op == "i8x16.shuffle" &&
+          shuffle->args.size() == 16 && text(shuffle, 0, "0") &&
+          text(shuffle, 15, "15"));
   }
   {
     auto r = parse("import-typeuse");
     auto i = cursiv::ast_cast<a::Import>(field(r, 1));
-    check(i && i->module_ == std::string_view("a\0b", 3) && i->name == "fA" &&
-              i->typeUse == "$t" && i->params.size() == 1 &&
-              i->params[0]->valueType == "i32" && i->results.size() == 1 &&
-              i->results[0] == "i32",
-          "import type use and inline signature coexist with decoded names");
+    CHECK(i && i->module_ == std::string_view("a\0b", 3) && i->name == "fA" &&
+          i->typeUse == "$t" && i->params.size() == 1 &&
+          i->params[0]->valueType == "i32" && i->results.size() == 1 &&
+          i->results[0] == "i32");
   }
   {
     auto r = parse("gc-struct");
     auto t = cursiv::ast_cast<a::TypeDef>(field(r, 0));
-    check(t && t->kind == "struct" && t->name == "$s" &&
-              t->fields.size() == 2 && t->fields[0]->name == "$x" &&
-              t->fields[0]->valueType == "i32" && !t->fields[0]->mutable_ &&
-              t->fields[1]->valueType == "i64" && t->fields[1]->mutable_,
-          "GC field names, storage types and mutability");
+    CHECK(t && t->kind == "struct" && t->name == "$s" &&
+          t->fields.size() == 2 && t->fields[0]->name == "$x" &&
+          t->fields[0]->valueType == "i32" && !t->fields[0]->mutable_ &&
+          t->fields[1]->valueType == "i64" && t->fields[1]->mutable_);
     auto q = parse("gc-array");
     t = cursiv::ast_cast<a::TypeDef>(field(q, 0));
-    check(t && t->kind == "array" && t->fields.size() == 1 &&
-              t->fields[0]->mutable_ && t->fields[0]->valueType == "i32",
-          "array element type and mutability");
+    CHECK(t && t->kind == "array" && t->fields.size() == 1 &&
+          t->fields[0]->mutable_ && t->fields[0]->valueType == "i32");
   }
   {
     auto r = parse("exception-tag");
     auto t = cursiv::ast_cast<a::Tag>(field(r, 0));
     auto f = cursiv::ast_cast<a::Func>(field(r, 1));
-    check(t && t->name == "$e" && t->params.size() == 1 &&
-              t->params[0]->valueType == "i32" && f && f->body.size() == 2 &&
-              f->body[1]->op == "throw" && text(f->body[1], 0, "$e"),
-          "tag declaration is distinct from a function and throw retains its "
-          "tag index");
+    CHECK(t && t->name == "$e" && t->params.size() == 1 &&
+          t->params[0]->valueType == "i32" && f && f->body.size() == 2 &&
+          f->body[1]->op == "throw" && text(f->body[1], 0, "$e"));
     auto q = parse("delegate");
     f = cursiv::ast_cast<a::Func>(field(q, 0));
     auto b = f && !f->body.empty() ? f->body[0] : nullptr;
     auto delegate = instr(b, 1);
-    check(b && b->op == "try" && !b->endLabel && delegate &&
-              delegate->op == "delegate" && text(delegate, 0, "0"),
-          "delegate is retained as the closing try operand");
+    CHECK(b && b->op == "try" && !b->endLabel && delegate &&
+          delegate->op == "delegate" && text(delegate, 0, "0"));
   }
   {
     auto r = parse("assert-v128");
@@ -488,36 +443,30 @@ bool modern_cases(const Language& language) {
                    : nullptr;
     auto c = ret && *ret && (*ret)->results.size() == 1 ? (*ret)->results[0]
                                                         : nullptr;
-    check(c && c->valueType == "v128.const" && c->literals.size() == 5 &&
-              c->literals[0] == "i32x4" && c->literals[4] == "4",
-          "script vector expectation retains shape and all lane values");
+    CHECK(c && c->valueType == "v128.const" && c->literals.size() == 5 &&
+          c->literals[0] == "i32x4" && c->literals[4] == "4");
     auto q = parse("assert-nan");
     s = cursiv::ast_cast<a::Script>(q.value);
     ret = s && s->cmds.size() == 2 ? std::get_if<a::Assertion*>(&s->cmds[1])
                                    : nullptr;
     c = ret && *ret && (*ret)->results.size() == 1 ? (*ret)->results[0]
                                                    : nullptr;
-    check(c && c->literals.size() == 1 && c->literals[0] == "nan:canonical",
-          "NaN expectation kind is preserved");
+    CHECK(c && c->literals.size() == 1 && c->literals[0] == "nan:canonical");
   }
   {
     auto r = parse("custom-annotation");
     auto n = cursiv::ast_cast<a::Instr>(field(r, 0));
     auto placement = instr(n, 1);
-    check(n && n->op == "@custom" && n->folded && n->args.size() == 3 &&
-              text(n, 0, std::string_view("a\0b", 3)) && placement &&
-              placement->op == "after" && text(placement, 0, "function") &&
-              text(n, 2, std::string_view("a\0c", 3)),
-          "custom section annotation preserves decoded name, placement and "
-          "payload");
+    CHECK(n && n->op == "@custom" && n->folded && n->args.size() == 3 &&
+          text(n, 0, std::string_view("a\0b", 3)) && placement &&
+          placement->op == "after" && text(placement, 0, "function") &&
+          text(n, 2, std::string_view("a\0c", 3)));
     auto q = parse("metadata-annotation");
     auto f = cursiv::ast_cast<a::Func>(field(q, 0));
     auto meta = f && f->body.size() == 2 ? f->body[0] : nullptr;
-    check(meta && meta->op == "@metadata.code.branch_hint" &&
-              meta->args.size() == 1 &&
-              text(meta, 0, std::string_view("\0", 1)) &&
-              f->body[1]->op == "nop",
-          "code metadata is preserved before its instruction");
+    CHECK(meta && meta->op == "@metadata.code.branch_hint" &&
+          meta->args.size() == 1 && text(meta, 0, std::string_view("\0", 1)) &&
+          f->body[1]->op == "nop");
   }
   {
     auto r = parse("folded-arith");
@@ -525,33 +474,28 @@ bool modern_cases(const Language& language) {
     auto add = f && f->body.size() == 1 ? f->body[0] : nullptr;
     auto left = instr(add, 0);
     auto multiply = instr(add, 1);
-    check(add && add->folded && add->op == "i32.add" && left &&
-              left->op == "i32.const" && text(left, 0, "1") && multiply &&
-              multiply->op == "i32.mul" && multiply->folded &&
-              text(instr(multiply, 0), 0, "2") &&
-              text(instr(multiply, 1), 0, "3"),
-          "folded operands retain their nesting and evaluation order");
+    CHECK(add && add->folded && add->op == "i32.add" && left &&
+          left->op == "i32.const" && text(left, 0, "1") && multiply &&
+          multiply->op == "i32.mul" && multiply->folded &&
+          text(instr(multiply, 0), 0, "2") && text(instr(multiply, 1), 0, "3"));
     auto q = parse("ref-typed");
     f = cursiv::ast_cast<a::Func>(field(q, 1));
-    check(f && f->params.size() == 1 && f->params[0]->valueType == "(ref$t)",
-          "typed function reference is retained in its parameter type");
+    CHECK(f && f->params.size() == 1 && f->params[0]->valueType == "(ref$t)");
   }
   for (const unsigned code : {0U, 9U, 13U, 31U, 127U}) {
     const std::string source =
         "(module (data \"a" + std::string(1, char(code)) + "b\"))";
     const auto errors = diagnostics(source);
-    check(errors.size() == 1 && errors[0].code && errors[0].code->isString() &&
-              errors[0].code->string() == "wat.string",
-          "unescaped string controls receive a native lexical diagnostic");
+    CHECK(errors.size() == 1 && errors[0].code && errors[0].code->isString() &&
+          errors[0].code->string() == "wat.string");
   }
   for (const std::string& source :
        {std::string(";;\x80\n(module)"), std::string("(module (; \xc3 ;))"),
         std::string("(module (data \"\xc3\"))"),
         std::string("(module (data \"[\xed\xa0\x80]\"))")}) {
     const auto result = parser.parse(source, cursiv::kNoCancel);
-    check(!result.accepted || result.cst().recovered() ||
-              !result.diagnostics.empty(),
-          "raw malformed UTF-8 cannot become a WAT string character");
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
   struct Invalid {
     std::string_view source, code, selected;
@@ -577,20 +521,15 @@ bool modern_cases(const Language& language) {
   for (const auto& x : invalid) {
     auto errors = diagnostics(x.source);
     unsigned count = 0;
-    for (const auto& e : errors)
+    for (const auto& e : errors) {
       if (e.code && e.code->isString() && e.code->string() == x.code) {
         ++count;
         if (!x.selected.empty())
-          check(e.range.begin == x.source.find(x.selected),
-                "runtime diagnostic selects the invalid operand");
+          CHECK(e.range.begin == x.source.find(x.selected));
       }
-    if (count != 1)
-      std::fprintf(stderr, "wat missing diagnostic: %.*s\n", int(x.code.size()),
-                   x.code.data());
-    check(count == 1, "invalid form has its precise runtime diagnostic");
+    }
+
+    CHECK(count == 1);
   }
-  std::printf("wat audit: %zu native parse-positive forms, %u checks\n",
-              std::size(valid), checks);
-  return ok;
 }
 }  // namespace wat_audit

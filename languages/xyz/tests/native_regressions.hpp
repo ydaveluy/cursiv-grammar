@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -20,7 +22,7 @@ inline std::string bits(double value) {
   return text;
 }
 
-inline bool run(const xyz::XyzCoreServices& services) {
+inline void run(const xyz::XyzCoreServices& services) {
   struct Atom {
     std::string element;
     std::array<std::string, 3> position;
@@ -198,37 +200,36 @@ inline bool run(const xyz::XyzCoreServices& services) {
         "1\nbad\nH 0 0 1_\n", "1\nbad\nH 0 0 1_.0\n", "1\nbad\nH 0 0 1._0\n",
         "1\nbad\nH 0 0 1e_2\n", "1\nbad\nH 0 0 nanx\n"}) {
     const auto result = services.parser->parse(source, cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty())
-      return false;
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
   for (const auto& test : cases) {
     const std::string source(test.source);
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, source, source);
     const auto* doc = result.valueAs<xyz::ast::Document>();
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !doc)
-      return false;
+
+    REQUIRE(doc);
     if (test.nativeRead) {
-      if (doc->frames.size() != test.frames.size()) return false;
+      REQUIRE(doc->frames.size() == test.frames.size());
       for (std::size_t i = 0; i < test.frames.size(); ++i) {
         const auto* frame = doc->frames[i];
         const auto& expected = test.frames[i];
-        if (frame->parent != doc || frame->count != expected.count ||
-            frame->description != expected.description ||
-            frame->atoms.size() != expected.atoms.size())
-          return false;
+        CHECK(frame->parent == doc);
+        REQUIRE(frame->count == expected.count);
+        CHECK(frame->description == expected.description);
+        REQUIRE(frame->atoms.size() == expected.atoms.size());
         for (std::size_t j = 0; j < expected.atoms.size(); ++j) {
           const auto* atom = frame->atoms[j];
           const auto& want = expected.atoms[j];
-          if (atom->parent != frame || atom->element != want.element ||
-              bits(atom->x) != want.position[0] ||
-              bits(atom->y) != want.position[1] ||
-              bits(atom->z) != want.position[2] ||
-              atom->extra.size() != want.extra.size())
-            return false;
+          CHECK(atom->parent == frame);
+          CHECK(atom->element == want.element);
+          CHECK(bits(atom->x) == want.position[0]);
+          CHECK(bits(atom->y) == want.position[1]);
+          CHECK(bits(atom->z) == want.position[2]);
+          REQUIRE(atom->extra.size() == want.extra.size());
           for (std::size_t k = 0; k < want.extra.size(); ++k)
-            if (atom->extra[k] != want.extra[k]) return false;
+            CHECK(atom->extra[k] == want.extra[k]);
         }
       }
     }
@@ -237,11 +238,9 @@ inline bool run(const xyz::XyzCoreServices& services) {
       bool found = false;
       for (const auto& d : validation.diagnostics)
         found |= d.code && d.code->isString() && d.code->string() == test.code;
-      if (!found) return false;
-    } else if (!validation.diagnostics.empty()) {
-      return false;
-    }
+      REQUIRE(found);
+    } else
+      CHECK(validation.diagnostics.empty());
   }
-  return true;
 }
 }  // namespace native_regressions

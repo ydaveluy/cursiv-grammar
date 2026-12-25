@@ -4,8 +4,7 @@
 cursiv_generate_language(ID telephone
     GRAMMAR    telephone/TelephoneGrammar.hpp
     NAMESPACE  telephone::Telephone
-    EXTENSIONS .tel
-    OUT        telephone/generated)
+    EXTENSIONS .tel)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

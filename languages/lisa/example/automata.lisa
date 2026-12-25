@@ -1,0 +1,156 @@
+// automata.lisa
+// Builds a handful of finite automata, combines them and checks
+// random and enumerated words against each of them.
+declare {
+  dfa evenZeros;
+  dfa endsWithOne;
+  dfa product;
+  dfa minimal;
+  nfa suffix;
+  nfa merged;
+  dfa subset;
+  regex digits;
+  regex identifier;
+  regex comment;
+  nfa fromRegex;
+  dfa lexer;
+  string word;
+  string path;
+  string report;
+  int index;
+  int accepted;
+  int rejected;
+  int total;
+  int length;
+  int limit;
+  int states;
+  bool equal;
+  bool empty;
+  bool finished;
+  bool verbose;
+}
+
+program {
+  // load the machines from their descriptions
+  path = "automata/";
+  evenZeros = readfile(dfa, "automata/even_zeros.txt");
+  endsWithOne = readfile(dfa, "automata/ends_with_one.txt");
+  suffix = readfile(nfa, "automata/suffix.txt");
+
+  digits = readfile(regex, "automata/digits.re");
+  identifier = readfile(regex, "automata/identifier.re");
+  comment = readfile(regex, "automata/comment.re");
+
+  index = 1;
+  accepted = 1;
+  rejected = 1;
+  total = 1;
+  limit = 250;
+  verbose = TRUE;
+  finished = FALSE;
+
+  // product of the two deterministic machines
+  product = intersection(evenZeros, endsWithOne);
+  minimal = minimize(product);
+  states = size(minimal);
+  print(minimal);
+  print("states after minimization", states);
+
+  if (states > size(product))
+    print("minimization must not add states");
+
+  if (verbose == TRUE && states <= size(product))
+    print(complement(minimal));
+
+  // determinize the nondeterministic suffix machine
+  subset = determinize(suffix);
+  equal = equivalent(subset, minimize(subset));
+  empty = isempty(intersection(subset, complement(subset)));
+  if (equal == TRUE)
+    if (empty == TRUE)
+      print("subset construction is consistent");
+
+  // regular expressions become automata and are merged
+  fromRegex = tonfa(digits);
+  merged = union(fromRegex, tonfa(identifier));
+  merged = union(merged, tonfa(comment));
+  lexer = minimize(determinize(merged));
+  writefile(lexer, "automata/lexer.txt");
+
+  // walk every word of a small length range, one check at a time
+  generate (enumerate, int, int)
+    WHILE (hasnext)
+      if (accepts(minimal, next))
+        accepted += 1;
+
+  generate (enumerate, int, int)
+    WHILE (hasnext)
+      if (!accepts(minimal, next))
+        rejected += 1;
+
+  generate (enumerate, int, int)
+    WHILE (hasnext)
+      if (accepts(evenZeros, next) != accepts(subset, word))
+        print("machines differ on", word);
+
+  // and then a sample of random ones
+  generate (random, int, int)
+    WHILE (hasnext)
+      if (accepts(lexer, next) && !accepts(product, word))
+        print("only the lexer takes", word);
+
+  generate (random, int, int)
+    WHILE (hasnext)
+      if (size(next) > 12 || size(word) <= 2)
+        index += 1;
+
+  generate (random, int, int)
+    WHILE (total <= limit)
+      total += accepts(product, next) + accepts(lexer, word);
+
+  WHILE (total >= limit)
+    break;
+  if (size(word) == 1)
+    continue;
+
+  WHILE (index <= limit && !finished) if (index % 25 == 1)
+    print("progress", index, accepted, rejected);
+
+  WHILE (finished != TRUE)
+    if (index += 1)
+      if (index >= limit)
+        finished = TRUE;
+
+  accepted *= 100;
+  total -+ 1;
+  length = (accepted + rejected * 2 - total % 7) / 3;
+  length /= 2;
+  length = -17 + +4 * length;
+  report = "words checked";
+  print(report, total, length);
+  print(accepted / total >= 50 && rejected > 1 || verbose == FALSE);
+  writefile(minimal, "automata/result.txt");
+
+  // the closure operations, one after another
+  product = concatenation(evenZeros, endsWithOne);
+  minimal = minimize(determinize(star(product)));
+  if (isempty(minimal) != TRUE)
+    print("closure is not empty", size(minimal));
+  if (equivalent(minimal, complement(complement(minimal))) == TRUE)
+    print("double complement holds");
+  subset = difference(minimal, endsWithOne);
+  writefile(subset, "automata/difference.txt");
+  print(dfa, nfa, regex);
+
+  // reversing twice gives the same language back
+  merged = reverse(tonfa(identifier));
+  subset = minimize(determinize(reverse(merged)));
+  if (equivalent(subset, minimize(determinize(tonfa(identifier)))) == TRUE)
+    print("reverse is an involution");
+
+  // report the size of each machine in turn
+  print("evenZeros", size(evenZeros), isempty(evenZeros));
+  print("endsWithOne", size(endsWithOne), isempty(endsWithOne));
+  print("lexer", size(lexer), isempty(lexer));
+  print("product", size(product), isempty(product));
+}

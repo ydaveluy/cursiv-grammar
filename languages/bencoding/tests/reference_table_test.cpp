@@ -1,11 +1,14 @@
 #include <array>
-#include <cstdio>
 #include <utility>
 
 #include "bencoding/CoreServices.hpp"
 #include "bencoding/generated/Bencoding/Module.hpp"
+#include "cursiv/Check.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
-int main() {
+
+namespace {
+
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<bencoding::BencodingCoreServices,
                              bencoding::BencodingSharedCoreServices,
@@ -16,13 +19,15 @@ int main() {
     for (const auto source : {"d1:ai1ee", "0:", "4:abc"}) {
       auto original = parser->parse(source, cursiv::kNoCancel);
       auto result = std::move(original);
-      if (result.references) {
-        std::fputs(
-            "bencoding allocated a reference table for a language without "
-            "references\n",
-            stderr);
-        return 1;
-      }
+      CHECK(!result.references);
     }
   }
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("bencoding_reference_table_test");
 }

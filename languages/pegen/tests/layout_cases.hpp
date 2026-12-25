@@ -1,5 +1,4 @@
 #pragma once
-#include <cstdio>
 #include <initializer_list>
 #include <string>
 #include <unordered_set>
@@ -54,8 +53,7 @@ inline void run(const auto& language) {
     const auto result = language.parser->parse(source, cursiv::kNoCancel);
     const bool valid = result.accepted && !result.cst().recovered() &&
                        result.diagnostics.empty();
-    if (valid != test.valid)
-      std::fprintf(stderr, "pegen layout: %s\n", test.source);
+
     CHECK(valid == test.valid);
     if (!valid || !test.valid) continue;
     const auto* grammar = result.template valueAs<pegen::ast::Grammar>();

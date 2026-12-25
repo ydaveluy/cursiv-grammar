@@ -1,12 +1,13 @@
 #pragma once
-#include <cstdio>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "idl/ast.hpp"
 
 namespace idl_native_followup {
-inline bool run(const cursiv::Parser& parser) {
+inline void run(const cursiv::Parser& parser) {
   const std::string source = R"idl(
 const fixed PRICE = 12.50D;
 const fixed INTEGER_PRICE = 12D;
@@ -33,13 +34,10 @@ module Inside {
   interface I { @inside import ::External; };
 };
 )idl";
-  const auto result = parser.parse(source, cursiv::kNoCancel);
+  const auto result = cursiv::test::expectCleanParse(parser, source);
   const auto* root = result.valueAs<idl::ast::Specification>();
-  if (!result.accepted || result.cst().recovered() ||
-      !result.diagnostics.empty() || !root) {
-    std::fprintf(stderr, "idl native: clean standard source expected\n");
-    return false;
-  }
+
+  REQUIRE(root);
   unsigned fixed = 0;
   bool shortUnicode = false, hex = false, strings = false, wideStrings = false,
        anonymousReturn = false;
@@ -101,17 +99,13 @@ module Inside {
                   anonymousReturn && anonymousParam && anonymousAttribute &&
                   context && emptyBits && names && positions && imports == 3 &&
                   annotatedImports == 3;
-  if (!ok)
-    std::fprintf(stderr,
-                 "idl native: fixed/string/anonymous-type AST fields lost\n");
+
   const auto onlyImport =
-      parser.parse("@lead import Legacy;", cursiv::kNoCancel);
+      cursiv::test::expectCleanParse(parser, "@lead import Legacy;");
   const auto* imported = onlyImport.valueAs<idl::ast::Specification>();
-  return ok && onlyImport.accepted && !onlyImport.cst().recovered() &&
-         onlyImport.diagnostics.empty() && imported &&
-         imported->imports.size() == 1 &&
-         imported->imports[0]->annotations.size() == 1 &&
-         imported->imports[0]->annotations[0]->name == "lead" &&
-         imported->imports[0]->annotations[0]->parent == imported->imports[0];
+  CHECK(ok && imported && imported->imports.size() == 1 &&
+        imported->imports[0]->annotations.size() == 1 &&
+        imported->imports[0]->annotations[0]->name == "lead" &&
+        imported->imports[0]->annotations[0]->parent == imported->imports[0]);
 }
 }  // namespace idl_native_followup

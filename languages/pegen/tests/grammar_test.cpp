@@ -1,10 +1,7 @@
 // The smoke test of the language: parse every document in example/ the way a
 // workspace does, and check each tree.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 
 #include "cursiv/Check.hpp"
@@ -27,14 +24,7 @@ constexpr const char* kExamples[] = {
     CURSIV_TEST_DIR "/features.gram",
 };
 
-int fail(const char* file, const char* what) {
-  std::fprintf(stderr, "pegen: %s: %s\n", file, what);
-  return 1;
-}
-
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   {
     auto language = cursiv::createLanguage<pegen::PegenCoreServices,
                                            pegen::PegenSharedCoreServices,
@@ -53,26 +43,17 @@ int main() {
                                   file.path().filename().string());
 
   for (const char* path : kExamples) {
-    std::ifstream file(path);
-    if (!file) return fail(path, "the sample document is not readable");
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+    const std::string text = cursiv::test::readFile(path);
+    CHECK(!text.empty());
 
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail(path, "the sample does not parse");
-    if (!result.diagnostics.empty())
-      return fail(path, "the sample parses with diagnostics");
+        cursiv::test::expectCleanParse(*language.language.parser, text, path);
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<pegen::ast::Grammar>)
-      return fail(path, "the parse built no grammar");
+    const auto* const root = result.valueAs<pegen::ast::Grammar>();
+    REQUIRE(root != nullptr);
 
-    const auto& grammar = *static_cast<const pegen::ast::Grammar*>(root);
-    if (grammar.rules.empty())
-      return fail(path, "the grammar declares no rule");
+    const auto& grammar = *root;
+    CHECK(!grammar.rules.empty());
   }
 
   const std::string source = R"GRAM(@empty ''
@@ -81,45 +62,48 @@ _entrée[List[Tuple[str, int]]](memo):
        }
 )GRAM";
   const auto result =
-      language.language.parser->parse(source, cursiv::kNoCancel);
+      cursiv::test::expectCleanParse(*language.language.parser, source);
   const auto* grammar = cursiv::ast_cast<pegen::ast::Grammar>(result.value);
-  if (!grammar || result.cst().recovered() || !result.diagnostics.empty() ||
-      grammar->rules.size() != 1 || grammar->metas.size() != 1)
-    return fail("regression", "typed rule and quoted action do not parse");
+  REQUIRE(grammar);
+
+  REQUIRE(grammar->rules.size() == 1);
+  REQUIRE(grammar->metas.size() == 1);
   const auto* rule = grammar->rules[0];
-  if (rule->name != "_entrée" || rule->returnType != "List[Tuple[str, int]]" ||
-      !rule->memo || grammar->metas[0]->valueString != "''")
-    return fail("regression", "rule type or metadata spelling was lost");
+  CHECK(rule->name == "_entrée");
+  CHECK(rule->returnType == "List[Tuple[str, int]]");
+  REQUIRE(rule->memo);
+  CHECK(grammar->metas[0]->valueString == "''");
   const auto* alt = rule->body->alts[0];
   const auto* binding = cursiv::ast_cast<pegen::ast::Named>(alt->items[0]);
   const auto* hard = cursiv::ast_cast<pegen::ast::Named>(alt->items[1]);
   const auto* soft = cursiv::ast_cast<pegen::ast::Named>(alt->items[2]);
-  if (!binding || binding->attrName != "a" || binding->attrType != "Token *" ||
-      !hard || !soft ||
-      cursiv::ast_cast<pegen::ast::StringLit>(hard->value->value)->value !=
-          "'match'" ||
-      cursiv::ast_cast<pegen::ast::StringLit>(soft->value->value)->value !=
-          "\"match\"" ||
-      alt->action.find("# ignored }") == std::string_view::npos)
-    return fail("regression", "binding, keyword kind or action text was lost");
+  REQUIRE(binding);
+  CHECK(binding->attrName == "a");
+  CHECK(binding->attrType == "Token *");
+  REQUIRE(hard);
+  REQUIRE(soft);
+  CHECK(cursiv::ast_cast<pegen::ast::StringLit>(hard->value->value)->value ==
+        "'match'");
+  CHECK(cursiv::ast_cast<pegen::ast::StringLit>(soft->value->value)->value ==
+        "\"match\"");
+  REQUIRE(alt->action.find("# ignored }") != std::string_view::npos);
   for (const auto* invalid :
        {"start: NAME {}\n", "start[]: NAME\n", "start: x[]=NAME\n",
         "start: NAME { # only comment\n }\n"}) {
     const auto bad =
         language.language.parser->parse(invalid, cursiv::kNoCancel);
-    if (bad.accepted && !bad.cst().recovered() && bad.diagnostics.empty())
-      return fail("target-atoms", "empty outer action/annotation accepted");
+    CHECK(!bad.accepted || bad.cst().recovered() || !bad.diagnostics.empty());
   }
   {
-    const auto nested = language.language.parser->parse(
-        "start[[]]: NAME {{}}\n", cursiv::kNoCancel);
+    const auto nested = cursiv::test::expectCleanParse(
+        *language.language.parser, "start[[]]: NAME {{}}\n");
     const auto* root = nested.valueAs<pegen::ast::Grammar>();
     const auto* r = root && root->rules.size() == 1 ? root->rules[0] : nullptr;
-    if (!nested.accepted || nested.cst().recovered() ||
-        !nested.diagnostics.empty() || !r || r->returnType != "[]" ||
-        r->body->alts.size() != 1 || r->body->alts[0]->action != "{}")
-      return fail("target-atoms",
-                  "nested empty containers lost their source text");
+
+    REQUIRE(r);
+    CHECK(r->returnType == "[]");
+    REQUIRE(r->body->alts.size() == 1);
+    CHECK(r->body->alts[0]->action == "{}");
   }
   for (const std::string newline : {"\n", "\r", "\r\n"}) {
     const auto type = "List[unsigned" + newline + "int]";
@@ -128,19 +112,21 @@ _entrée[List[Tuple[str, int]]](memo):
                         newline + " NAME" + newline + "] {" + action + "}" +
                         newline;
     const auto parsed =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* root = parsed.valueAs<pegen::ast::Grammar>();
     const auto* r = root && root->rules.size() == 1 ? root->rules[0] : nullptr;
-    if (!r || !parsed.accepted || !parsed.diagnostics.empty() ||
-        parsed.cst().recovered() || r->returnType != type || !r->body ||
-        r->body->alts.size() != 1)
-      return fail("target-lines", "lost a line ending in a rule annotation");
+    REQUIRE(r);
+
+    CHECK(r->returnType == type);
+    REQUIRE(r->body);
+    REQUIRE(r->body->alts.size() == 1);
     const auto* alt = r->body->alts[0];
     const auto* binding =
         alt->items.empty() ? nullptr
                            : cursiv::ast_cast<pegen::ast::Named>(alt->items[0]);
-    if (!binding || binding->attrType != type || alt->action != action)
-      return fail("target-lines", "lost a line ending in a binding or action");
+    REQUIRE(binding);
+    CHECK(binding->attrType == type);
+    CHECK(alt->action == action);
   }
   const std::string duplicate = "start: NAME\nstart: STRING\n";
   const auto validation =
@@ -150,9 +136,13 @@ _entrée[List[Tuple[str, int]]](memo):
     diagnosed |= diagnostic.code && diagnostic.code->isString() &&
                  diagnostic.code->string() == "pegen.duplicateRule" &&
                  diagnostic.range.begin == 12 && diagnostic.range.end == 17;
-  if (!diagnosed)
-    return fail("regression", "duplicate rule has no precise diagnostic");
+  CHECK(diagnosed);
+}
 
-  std::puts("pegen: every sample parses");
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
   return cursiv::test::report("pegen_grammar_test");
 }

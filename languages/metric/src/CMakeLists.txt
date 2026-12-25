@@ -4,8 +4,7 @@
 cursiv_generate_language(ID metric
     GRAMMAR    metric/MetricGrammar.hpp
     NAMESPACE  metric::Metric
-    EXTENSIONS .metric
-    OUT        metric/generated)
+    EXTENSIONS .metric)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

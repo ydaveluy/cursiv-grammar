@@ -75,12 +75,12 @@ struct Creole : cursiv::GrammarSpec {
   };
   // A closer occupies its whole line. Reading complete body lines also
   // admits an empty block, without mistaking }}}suffix for a closer.
+  static constexpr auto pre_open = lit<"{{{"> + blanks + line_break;
   static constexpr auto pre_close = lit<"}}}"> + blanks + &(line_break | eof);
   struct PREFORMATTED
       : terminal<as<trim_block>(
-            lit<"{{{"> + blanks + line_break +
-            many(!pre_close + many(cr<R"(^\r\n)">) + line_break) + pre_close)> {
-  };
+            pre_open + many(!pre_close + many(cr<R"(^\r\n)">) + line_break) +
+            pre_close)> {};
 
   // A `//` right after `http:`, `https:` or `ftp:` is a free URL's, never
   // italics; punctuation ending one is the sentence's.
@@ -131,24 +131,24 @@ struct Creole : cursiv::GrammarSpec {
   template <int X>
   struct LineText : rule<assign<&ast::Text::text>(ref<LineTextBody<X>>)> {};
 
-  // A line break goes on within a paragraph or an item unless the next line
-  // opens a block: a list item, a heading, a table row, a rule, a
-  // preformatted block -- or, after an item, a deeper item. The markers are
-  // read there only for the guard to refuse.
-  static constexpr auto leadingBlanks = many(cr<R"( \t)">);
+  // A line break goes on within a paragraph or an item unless the text ends
+  // there or the next line opens a block: a heading with its text, a table
+  // row, a rule, a preformatted block or a list item -- of any level after an
+  // item, of the first level after a paragraph.
   static constexpr auto opens_other_block =
-      (leadingBlanks + (lit<"="> | lit<"|">)) | ref<HLINE> |
-      lit<"{{{", !cr<R"(^ \t\r\n)">>;
+      (blanks + repeat<1, 6>(lit<"=">) + cr<R"(^=\r\n)">) |
+      (blanks + lit<"|">) | ref<HLINE> | pre_open;
   static constexpr auto opens_block =
-      opens_other_block | (leadingBlanks + (lit<"*", !cr<"*">> | lit<"#">));
-  static constexpr auto block_mark =
-      ref<HEAD_MARK> | ref<ITEM_MARK> | ref<HASH_MARK> | ref<ROW_PIPE> |
-      ref<ROW_HEAD> | ref<HLINE> | ref<PREFORMATTED>;
-  struct ParaBreak : rule<assign<&ast::Text::text>(ref<EOL>) +
-                          !(opens_block | eof) + option(block_mark)> {};
-  struct ItemBreak : rule<assign<&ast::Text::text>(ref<EOL>) +
-                          !(opens_block | (leadingBlanks + lit<"**">) | eof) +
-                          option(block_mark | ref<SUBITEM_MARK>)> {};
+      opens_other_block | (blanks + (lit<"*", !cr<"*">> | lit<"#", !cr<"#">>));
+  static constexpr auto opens_item = blanks + (lit<"*"> | lit<"#">);
+  struct PARA_BREAK : terminal<line_break + !(opens_block | eof)> {};
+  struct PARA_END : terminal<line_break + &(opens_block | eof)> {};
+  struct ITEM_BREAK
+      : terminal<line_break + !(opens_other_block | opens_item | eof)> {};
+  struct ITEM_END : terminal<line_break + &(opens_item)> {};
+  struct LIST_END : terminal<line_break + &(opens_other_block | eof)> {};
+  struct ParaBreak : rule<assign<&ast::Text::text>(ref<PARA_BREAK>)> {};
+  struct ItemBreak : rule<assign<&ast::Text::text>(ref<ITEM_BREAK>)> {};
 
   struct Href;
   struct Image;
@@ -176,18 +176,16 @@ struct Creole : cursiv::GrammarSpec {
   template <int X>
   static constexpr auto open_marks = ref<OpenBold<X>> | ref<OpenItalics<X>>;
 
-  // Inline content, two texts never side by side: markup, then the text
-  // after it; a line break, then the text opening the next line.
+  // Inline content, two texts never side by side: markup or a line break, then
+  // the text after it.
+  template <int X, class Closed>
+  using flow_mark = std::conditional_t<
+      X == kPara, decltype(Closed{} | ref<ParaBreak>),
+      std::conditional_t<X == kItem, decltype(Closed{} | ref<ItemBreak>),
+                         Closed>>;
   template <auto M, int X, class Closed>
-  static constexpr auto flow_body = std::conditional_t<
-      X == kPara || X == kItem,
-      decltype(many(
-          (append<M>(Closed{}) + option(append<M>(ref<TextRule<X>>))) |
-          (append<M>(std::conditional_t<X == kItem, decltype(ref<ItemBreak>),
-                                        decltype(ref<ParaBreak>)>{}) +
-           option(append<M>(ref<LineText<X>>))))),
-      decltype(many(append<M>(Closed{}) +
-                    option(append<M>(ref<TextRule<X>>))))>{};
+  static constexpr auto flow_body = many(append<M>(flow_mark<X, Closed>{}) +
+                                         option(append<M>(ref<TextRule<X>>)));
   // A bold or an italics left open runs to the end of the content holding
   // it, so it comes last; one opened inside another holds no other.
   template <auto M, int X, class Closed, class Open>
@@ -310,18 +308,18 @@ struct Creole : cursiv::GrammarSpec {
   // A list: its items one per line, a deeper `**` item only after another.
   static constexpr auto list =
       append<&ast::Document::blocks>(ref<BulletItem> | ref<NumberedItem>) +
-      many(ref<EOL> + append<&ast::Document::blocks>(
-                          ref<BulletItem> | ref<SubItem> | ref<NumberedItem>));
+      many(ref<ITEM_END> + append<&ast::Document::blocks>(ref<BulletItem> |
+                                                          ref<SubItem> |
+                                                          ref<NumberedItem>));
 
   // A paragraph or a list ends on blank lines, or on a line opening a block;
   // a block whose last token read its line break needs nothing more. A
   // block ending mid-line without either is the document's last.
-  static constexpr auto runs_on =
-      ref<BLANK> | (ref<EOL> + (&opens_block | eof));
   static constexpr auto line_end = ref<EOL> | ref<BLANK>;
   static constexpr auto unit =
-      (list + (ref<BLANK> | (ref<EOL> + (&opens_other_block | eof)))) |
-      (append<&ast::Document::blocks>(ref<Paragraph>) + runs_on) |
+      (list + (ref<BLANK> | ref<LIST_END>)) |
+      (append<&ast::Document::blocks>(ref<Paragraph>) +
+       (ref<BLANK> | ref<PARA_END>)) |
       (append<&ast::Document::blocks>(ref<Title> | ref<TableRow> |
                                       ref<Preformatted>) +
        line_end) |

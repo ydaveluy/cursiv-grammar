@@ -4,8 +4,7 @@
 cursiv_generate_language(ID vhdl
     GRAMMAR    vhdl/VhdlGrammar.hpp
     NAMESPACE  vhdl::Vhdl
-    EXTENSIONS .vhd
-    OUT        vhdl/generated)
+    EXTENSIONS .vhd)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

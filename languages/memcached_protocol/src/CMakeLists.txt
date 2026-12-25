@@ -4,8 +4,7 @@
 cursiv_generate_language(ID memcachedprotocol
     GRAMMAR    memcachedprotocol/MemcachedProtocolGrammar.hpp
     NAMESPACE  memcachedprotocol::MemcachedProtocol
-    EXTENSIONS .memcachedprotocol
-    OUT        memcachedprotocol/generated)
+    EXTENSIONS .memcachedprotocol)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

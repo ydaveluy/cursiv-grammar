@@ -1,13 +1,12 @@
 // The smoke test of the language: every file in example/ parses clean, with no
 // diagnostics, and builds a Module.
 
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <sstream>
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
@@ -19,11 +18,6 @@
 
 namespace {
 
-int fail(const std::string& path, const char* what) {
-  std::fprintf(stderr, "haskell: %s: %s\n", path.c_str(), what);
-  return 1;
-}
-
 std::vector<std::string> split(const std::string& s, char sep) {
   std::vector<std::string> parts;
   std::stringstream ss(s);
@@ -33,17 +27,14 @@ std::vector<std::string> split(const std::string& s, char sep) {
   return parts;
 }
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   {
     const auto language =
         cursiv::createLanguage<haskell::HaskellCoreServices,
                                haskell::HaskellSharedCoreServices,
                                haskell::install_core_module>();
-    if (!port_audit_cases::run(*language.language.parser) ||
-        !haskell_native_followup::run(language.language))
-      return 1;
+    port_audit_cases::run(*language.language.parser);
+    haskell_native_followup::run(language.language);
   }
   {
     const auto audit_language =
@@ -55,18 +46,9 @@ int main() {
          {"f = let x = 1 in x\n", "g = h @Int 1\n", "q = [sql| select x |]\n",
           "app = f x y\n", "module Audit where x = 1; y = 2\n",
           "f = let x = 1 in x\ng = h @Int 1\nq = [sql| select x |]\n"}) {
-      const auto result =
-          audit_language.language.parser->parse(source, cursiv::kNoCancel);
-      if (!result.accepted || result.cst().recovered() ||
-          !result.diagnostics.empty() || !result.value) {
-        std::fprintf(stderr, "haskell audit: clean parse expected for %s",
-                     source);
-        for (const auto& diagnostic : result.diagnostics)
-          std::fprintf(stderr, "  kind=%u at %u..%u %s\n",
-                       static_cast<unsigned>(diagnostic.kind), diagnostic.begin,
-                       diagnostic.end, diagnostic.message.c_str());
-        return 1;
-      }
+      const auto result = cursiv::test::expectCleanParse(
+          *audit_language.language.parser, source, source);
+
       for (const auto* node : result.nodes()) {
         if (const auto* t = cursiv::ast_cast<haskell::ast::TypeApp>(node))
           app = app || (t->func && t->arg);
@@ -78,7 +60,9 @@ int main() {
         }
       }
     }
-    if (!app || !quote || !binary) return 1;
+    REQUIRE(app);
+    REQUIRE(quote);
+    CHECK(binary);
   }
 
   const auto language =
@@ -89,47 +73,42 @@ int main() {
   // the declarations may stand indented.
   for (const char* source :
        {"\n\n-- a\n  -- b\n\n{- c -}\n  {- d\n  -}\nx = 1\n",
-        "   -- c\nx = 1\n", "  x = 1\n  y = 2\n"})
-    if (!cursiv::test::validationHelper(language.language, source)
-             .diagnostics.empty())
-      return fail(source, "diagnosed");
+        "   -- c\nx = 1\n", "  x = 1\n  y = 2\n"}) {
+    CHECK(cursiv::test::validationHelper(language.language, source)
+              .diagnostics.empty());
+  }
 
   for (const std::string& path : split(CURSIV_SAMPLES, ',')) {
-    std::ifstream file(path);
-    if (!file) return fail(path, "the sample document is not readable");
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
+    const std::string text = cursiv::test::readFile(path);
+    CHECK(!text.empty());
 
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail(path, "the sample does not parse");
-    if (!result.diagnostics.empty())
-      return fail(path, "the sample parses with diagnostics");
+        cursiv::test::expectCleanParse(*language.language.parser, text, path);
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<haskell::ast::Module>)
-      return fail(path, "the parse built no Module");
-
-    std::printf("haskell: %s parses\n", path.c_str());
+    const auto* const root = result.valueAs<haskell::ast::Module>();
+    CHECK(root != nullptr);
   }
 
   for (const char* spelling : {"qualified Data.List", "Data.List qualified"}) {
     const std::string source =
         "module M where { import " + std::string(spelling) + "; x = 1 }";
-    const auto parsed =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+    const auto parsed = cursiv::test::expectCleanParse(
+        *language.language.parser, source, source);
     const haskell::ast::ImportDecl* imported = nullptr;
     for (const auto* node : parsed.nodes())
       if (const auto* value = cursiv::ast_cast<haskell::ast::ImportDecl>(node))
         imported = value;
-    if (!parsed.accepted || parsed.cst().recovered() ||
-        !parsed.diagnostics.empty() || !imported || !imported->qualified ||
-        imported->moduleName != "Data.List")
-      return fail("<qualified import>",
-                  "prepositive and postpositive imports retained");
-  }
 
-  return 0;
+    REQUIRE(imported);
+    REQUIRE(imported->qualified);
+    CHECK(imported->moduleName == "Data.List");
+  }
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("haskell_grammar_test");
 }

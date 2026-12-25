@@ -4,8 +4,7 @@
 cursiv_generate_language(ID databank
     GRAMMAR    databank/DatabankGrammar.hpp
     NAMESPACE  databank::Databank
-    EXTENSIONS .databank
-    OUT        databank/generated)
+    EXTENSIONS .databank)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

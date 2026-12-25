@@ -300,12 +300,15 @@ struct YieldItem : cursiv::Extends<cursiv::AstNode> {
   string_view alias;
 };
 
-struct QueryCallClause : cursiv::Extends<cursiv::AstNode> {
+// `CALL name(args) YIELD items WHERE cond`, inside a query or on its own.
+struct ProcedureCall : cursiv::Extends<cursiv::AstNode> {
   string_view name;
   vector<Expr*> args;
   vector<YieldItem*> yieldItems;
   Expr* where_;  // filters the yielded rows; only with yieldItems
 };
+
+struct QueryCallClause : cursiv::Extends<ProcedureCall> {};
 
 struct CreateClause : cursiv::Extends<cursiv::AstNode> {
   Pattern* pattern;
@@ -425,12 +428,8 @@ struct RegularQuery : cursiv::Extends<cursiv::AstNode> {
   vector<UnionClause*> unions;
 };
 
-struct StandaloneCall : cursiv::Extends<cursiv::AstNode> {
-  string_view name;
-  vector<Expr*> args;
+struct StandaloneCall : cursiv::Extends<ProcedureCall> {
   boolean yieldAll;  // `YIELD *`
-  vector<YieldItem*> yieldItems;
-  Expr* where_;  // filters the yielded rows; only with yieldItems
 };
 
 struct BulkImportQuery : cursiv::Extends<cursiv::AstNode> {

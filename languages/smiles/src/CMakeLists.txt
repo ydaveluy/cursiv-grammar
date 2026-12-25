@@ -4,8 +4,7 @@
 cursiv_generate_language(ID smiles
     GRAMMAR    smiles/SmilesGrammar.hpp
     NAMESPACE  smiles::Smiles
-    EXTENSIONS .smi
-    OUT        smiles/generated)
+    EXTENSIONS .smi)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

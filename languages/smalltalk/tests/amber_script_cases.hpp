@@ -1,16 +1,16 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <unordered_set>
 #include <utility>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/workspace/Document.hpp"
 
 namespace amber_script_cases {
-inline bool run(const auto& language) {
+inline void run(const auto& language) {
   struct Case {
     const char* id;
     const char* source;
@@ -59,58 +59,25 @@ inline bool run(const auto& language) {
     const auto& r = v.document->parseResult;
     const bool clean =
         r.accepted && !r.cst().recovered() && v.diagnostics.empty();
-    if (clean != test.valid) {
-      std::fprintf(stderr,
-                   "smalltalk Amber script: %s expected=%d accepted=%d "
-                   "recovered=%d diagnostics=%zu source=%s\n",
-                   test.id, test.valid, r.accepted, r.cst().recovered(),
-                   v.diagnostics.size(), test.source);
-      return false;
-    }
+    CHECK(clean == test.valid);
     if (!clean) continue;
     const auto* root = r.template valueAs<smalltalk::ast::Sequence>();
-    if (!root || root->parent != v.document.get()) {
-      std::fprintf(
-          stderr,
-          "smalltalk Amber script: %s lost/root-owned Sequence source=%s\n",
-          test.id, test.source);
-      return false;
-    }
+    REQUIRE(root);
+    CHECK(root->parent == v.document.get());
     std::unordered_set<const cursiv::AstNode*> seen;
-    bool owned = true;
     const auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
-      if (!seen.insert(&node).second) {
-        std::fprintf(
-            stderr, "smalltalk Amber script: %s duplicate AST node source=%s\n",
-            test.id, test.source);
-        owned = false;
-        return;
-      }
+      const bool first_visit = seen.insert(&node).second;
+      CHECK(first_visit);
+      if (!first_visit) return;
       language.language.astReflection->visitProperties(
           node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-            const bool parent = child.parent == &node;
-            const bool contained =
-                r.cst().contains(node.cstNodeId, child.cstNodeId);
-            if (!parent || !contained)
-              std::fprintf(stderr,
-                           "smalltalk Amber script: %s parent=%d CST=%d "
-                           "owner=%p child=%p actual-parent=%p source=%s\n",
-                           test.id, parent, contained,
-                           static_cast<const void*>(&node),
-                           static_cast<const void*>(&child),
-                           static_cast<const void*>(child.parent), test.source);
-            owned &= parent && contained;
+            CHECK(child.parent == &node);
+            CHECK(r.cst().contains(node.cstNodeId, child.cstNodeId));
             self(self, child);
           });
     };
     walk(walk, *root);
-    if (!owned || seen.size() != r.nodes().size()) {
-      std::fprintf(stderr,
-                   "smalltalk Amber script: %s ownership=%d seen=%zu "
-                   "parser-nodes=%zu source=%s\n",
-                   test.id, owned, seen.size(), r.nodes().size(), test.source);
-      return false;
-    }
+    CHECK(seen.size() == r.nodes().size());
   }
   for (const auto& test :
        {std::pair{"#{1}", "smalltalk.dictionary-association"},
@@ -123,31 +90,17 @@ inline bool run(const auto& language) {
     bool found = false;
     for (const auto& d : v.diagnostics)
       found |= d.code && d.code->isString() && d.code->string() == test.second;
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        !found) {
-      std::fprintf(
-          stderr,
-          "smalltalk Amber script: expected-code=%s found=%d accepted=%d "
-          "recovered=%d parse-diags=%zu validation-diags=%zu source=%s\n",
-          test.second, found, r.accepted, r.cst().recovered(),
-          r.diagnostics.size(), v.diagnostics.size(), test.first);
-      for (const auto& d : v.diagnostics)
-        std::fprintf(stderr, "  %s\n", d.message.c_str());
-      return false;
-    }
+    REQUIRE(r.accepted);
+    REQUIRE(!r.cst().recovered());
+    CHECK(r.diagnostics.empty());
+    CHECK(found);
   }
   const auto r = language.language.parser->parse(
       "[: item | ... item]. {1...2...}. #{'a' -> 1...}. #at:put",
       cursiv::kNoCancel);
   const auto* root = r.template valueAs<smalltalk::ast::Sequence>();
-  if (!root || root->statements.size() != 4) {
-    std::fprintf(stderr,
-                 "smalltalk Amber script: combined readback statements=%zu "
-                 "expected4 accepted=%d recovered=%d\n",
-                 root ? root->statements.size() : 0, r.accepted,
-                 r.cst().recovered());
-    return false;
-  }
+  REQUIRE(root);
+  REQUIRE(root->statements.size() == 4);
   const auto* block =
       cursiv::ast_cast<smalltalk::ast::Block>(root->statements[0]);
   const auto* array =
@@ -160,22 +113,17 @@ inline bool run(const auto& language) {
       block && block->body && block->body->statements.size() == 1
           ? cursiv::ast_cast<smalltalk::ast::VarRef>(block->body->statements[0])
           : nullptr;
-  const bool okay =
-      block && block->params.size() == 1 && block->params[0] == "item" &&
-      block->body->parent == block && body && body->name == "item" && array &&
-      array->items.size() == 2 && dict && dict->items.size() == 1 && symbol &&
-      symbol->name == "at:put";
-  if (!okay)
-    std::fprintf(stderr,
-                 "smalltalk Amber script: combined readback block=%d "
-                 "params=%zu body=%d body-parent=%d var='%s' array-items=%zu "
-                 "dictionary-items=%zu symbol='%s'\n",
-                 block != nullptr, block ? block->params.size() : 0,
-                 body != nullptr,
-                 block && block->body && block->body->parent == block,
-                 body ? std::string(body->name).c_str() : "<null>",
-                 array ? array->items.size() : 0, dict ? dict->items.size() : 0,
-                 symbol ? std::string(symbol->name).c_str() : "<null>");
-  return okay;
+  REQUIRE(block);
+  REQUIRE(block->params.size() == 1);
+  CHECK(block->params[0] == "item");
+  REQUIRE(body);
+  CHECK(block->body->parent == block);
+  CHECK(body->name == "item");
+  REQUIRE(array);
+  CHECK(array->items.size() == 2);
+  REQUIRE(dict);
+  CHECK(dict->items.size() == 1);
+  REQUIRE(symbol);
+  CHECK(symbol->name == "at:put");
 }
 }  // namespace amber_script_cases

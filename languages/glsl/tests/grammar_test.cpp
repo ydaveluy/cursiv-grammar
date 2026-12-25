@@ -3,13 +3,12 @@
 // Two documents' values are also read back, so a converter that silently
 // drops or mis-converts a value would still fail this test.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <string_view>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -24,11 +23,6 @@ namespace {
 
 namespace fs = std::filesystem;
 namespace ast = glsl::ast;
-
-int fail(const fs::path& file, const char* what) {
-  std::fprintf(stderr, "glsl: %s: %s\n", file.string().c_str(), what);
-  return 1;
-}
 
 bool has_glsl_extension(const fs::path& p) {
   const std::string ext = p.extension().string();
@@ -50,31 +44,30 @@ ast::VarDeclStmt* find_var(const ast::TranslationUnit& unit,
 
 // `GL_ARB_gpu_shader5.u2i.vert`: version, extension, and a qualified
 // declaration read back field by field.
-int check_u2i_values(const fs::path& path, const cursiv::ParseResult& result) {
+void check_u2i_values(const cursiv::ParseResult& result) {
   const auto& unit = *static_cast<const ast::TranslationUnit*>(result.value);
-  if (unit.items.size() < 3) return fail(path, "too few top-level items");
+  REQUIRE(unit.items.size() >= 3);
 
   const auto* version = cursiv::ast_cast<ast::RawDirective>(unit.items[0]);
   const auto* extension = cursiv::ast_cast<ast::RawDirective>(unit.items[1]);
-  if (!version || glsl::read_directive(version->text).name != "version" ||
-      glsl::read_directive(version->text).arguments != "150" || !extension ||
-      glsl::read_directive(extension->text).arguments !=
-          "GL_ARB_gpu_shader5 : require")
-    return fail(path, "directive values did not read back");
+  REQUIRE(version);
+  CHECK(glsl::read_directive(version->text).name == "version");
+  CHECK(glsl::read_directive(version->text).arguments == "150");
+  REQUIRE(extension);
+  CHECK(glsl::read_directive(extension->text).arguments ==
+        "GL_ARB_gpu_shader5 : require");
 
   const ast::VarDeclStmt* const u1 = find_var(unit, "u1");
-  if (u1 == nullptr || u1->qualifier == nullptr ||
-      u1->qualifier->clauses.size() != 1 ||
-      u1->qualifier->clauses[0]->name != "uniform" || u1->type == nullptr ||
-      u1->type->name != "int")
-    return fail(path, "uniform int u1 did not read back");
-
-  return 0;
+  REQUIRE(u1 != nullptr);
+  REQUIRE(u1->qualifier != nullptr);
+  REQUIRE(u1->qualifier->clauses.size() == 1);
+  CHECK(u1->qualifier->clauses[0]->name == "uniform");
+  REQUIRE(u1->type != nullptr);
+  CHECK(u1->type->name == "int");
 }
 
 // `max_vertices_0.geom`: a `layout(...)` clause with a named id and a value.
-int check_max_vertices_values(const fs::path& path,
-                              const cursiv::ParseResult& result) {
+void check_max_vertices_values(const cursiv::ParseResult& result) {
   const auto& unit = *static_cast<const ast::TranslationUnit*>(result.value);
   for (ast::Item* const item : unit.items) {
     if (item == nullptr ||
@@ -85,15 +78,13 @@ int check_max_vertices_values(const fs::path& path,
     for (const auto* clause : decl.qualifier->clauses)
       for (const ast::LayoutQualifierId* const id : clause->layout) {
         if (id != nullptr && id->name == "max_vertices" && id->value != nullptr)
-          return 0;
+          return;
       }
   }
-  return fail(path, "layout(..., max_vertices = 0) did not read back");
+  CHECK(!"layout(..., max_vertices = 0) did not read back");
 }
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   {
     const auto audit_language =
         cursiv::createLanguage<glsl::GlslCoreServices,
@@ -106,25 +97,21 @@ int main() {
           "#define VALUE 1\nvoid main() {}\n",
           "#define FLAG \t\r\nvoid main() {}\r\n", "#define VALUE 1",
           "#define FLAG"}) {
-      const auto result =
-          audit_language.language.parser->parse(source, cursiv::kNoCancel);
-      if (!result.accepted || result.cst().recovered() ||
-          !result.diagnostics.empty() || !result.value) {
-        std::fprintf(stderr, "glsl audit: clean parse expected for %.*s\n",
-                     static_cast<int>(source.size()), source.data());
-        return 1;
-      }
+      const auto result = cursiv::test::expectCleanParse(
+          *audit_language.language.parser, source, source);
+
       const auto* unit = result.valueAs<ast::TranslationUnit>();
       const bool hasFunction = source.find("void") != std::string_view::npos;
-      if (!unit || unit->items.size() != (hasFunction ? 2 : 1)) return 1;
+      REQUIRE(unit);
+      REQUIRE(unit->items.size() == (hasFunction ? 2 : 1));
       const auto* define = cursiv::ast_cast<ast::RawDirective>(unit->items[0]);
-      if (!define || glsl::read_directive(define->text).name != "define" ||
-          (glsl::read_directive(define->text).arguments.find("FLAG") ==
-               std::string::npos &&
-           glsl::read_directive(define->text).arguments.find("VALUE") ==
-               std::string::npos) ||
-          (hasFunction && !cursiv::ast_cast<ast::FunctionDef>(unit->items[1])))
-        return 1;
+      REQUIRE(define);
+      CHECK(glsl::read_directive(define->text).name == "define");
+      REQUIRE(glsl::read_directive(define->text).arguments.find("FLAG") !=
+                  std::string::npos ||
+              glsl::read_directive(define->text).arguments.find("VALUE") !=
+                  std::string::npos);
+      CHECK(!hasFunction || cursiv::ast_cast<ast::FunctionDef>(unit->items[1]));
     }
   }
 
@@ -132,55 +119,41 @@ int main() {
                                                glsl::GlslSharedCoreServices,
                                                glsl::install_core_module>();
 
-  if (!glsl_native::run(language.language)) return 1;
-  if (!glsl_initializers::run(language.language)) return 1;
+  glsl_native::run(language.language);
+  glsl_initializers::run(language.language);
 
-  int failures = 0;
   int count = 0;
-  for (const char* const dir : {CURSIV_EXAMPLE_DIR "/example", CURSIV_TEST_DIR})
+  for (const char* const dir :
+       {CURSIV_EXAMPLE_DIR "/example", CURSIV_TEST_DIR}) {
     for (const fs::directory_entry& entry : fs::directory_iterator(dir)) {
       if (!entry.is_regular_file() || !has_glsl_extension(entry.path()))
         continue;
       ++count;
       const fs::path path = entry.path();
 
-      std::ifstream file(path, std::ios::binary);
-      if (!file) {
-        failures += fail(path, "not readable");
-        continue;
-      }
-      const std::string text((std::istreambuf_iterator<char>(file)),
-                             std::istreambuf_iterator<char>());
+      const std::string text = cursiv::test::readFile(path.string());
+      CHECK(!text.empty());
 
-      const cursiv::ParseResult result =
-          language.language.parser->parse(text, cursiv::kNoCancel);
-      if (result.cst().recovered()) {
-        failures += fail(path, "the document does not parse clean");
-        continue;
-      }
-      if (!result.diagnostics.empty()) {
-        failures += fail(path, "the document carries diagnostics");
-        continue;
-      }
-      const cursiv::AstNode* const root = result.value;
-      if (root == nullptr ||
-          root->type != &cursiv::kAstTypeTag<ast::TranslationUnit>) {
-        failures += fail(path, "the parse built no TranslationUnit");
-        continue;
-      }
+      const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+          *language.language.parser, text, path.filename().string());
+
+      const auto* const root = result.valueAs<ast::TranslationUnit>();
+      REQUIRE(root != nullptr);
 
       if (path.filename() == "GL_ARB_gpu_shader5.u2i.vert")
-        failures += check_u2i_values(path, result);
+        check_u2i_values(result);
       if (path.filename() == "max_vertices_0.geom")
-        failures += check_max_vertices_values(path, result);
+        check_max_vertices_values(result);
     }
-
-  if (count == 0) {
-    std::fprintf(stderr, "glsl: no example file found under example/\n");
-    return 1;
   }
-  if (failures > 0) return 1;
 
-  std::printf("glsl: %d example documents parse clean\n", count);
-  return 0;
+  CHECK(count != 0);
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("glsl_grammar_test");
 }

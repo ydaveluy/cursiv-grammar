@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <memory>
 #include <mutex>
 #include <span>
@@ -14,11 +15,9 @@
 
 namespace protobuf {
 
-class ProtobufImports final : public cursiv::DefaultCoreService,
-                              private cursiv::DocumentUpdateListener {
+class ProtobufImports final : public cursiv::DefaultCoreService {
  public:
   explicit ProtobufImports(const cursiv::CoreServices& services);
-  ~ProtobufImports() noexcept override;
 
   // Direct imports and their public re-exports, in lookup order.
   [[nodiscard]] std::vector<std::shared_ptr<const cursiv::Document>> load(
@@ -27,13 +26,13 @@ class ProtobufImports final : public cursiv::DefaultCoreService,
 
  private:
   void onUpdate(std::span<const std::string_view> changed,
-                std::span<const std::string_view> deleted) override;
-  void onReset(const cursiv::Document& document,
-               cursiv::DocumentState state) override;
+                std::span<const std::string_view> deleted);
+  void onReset(const cursiv::Document& document, cursiv::DocumentState state);
 
   mutable std::mutex _mutex;
   mutable std::unordered_map<cursiv::DocumentId, std::vector<std::string>>
       _candidates;
+  std::array<cursiv::Subscription, 2> _subscriptions;
 };
 
 }  // namespace protobuf

@@ -2,18 +2,16 @@
 // clean (recovered() false, no diagnostics, the right root type), and a few
 // real field values come back out of several documents' ASTs.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "audit_regressions.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/syntax-tree/ParseResult.hpp"
 #include "iri/ast.hpp"
 #include "iri/generated/Iri/Module.hpp"
@@ -22,21 +20,10 @@ namespace {
 
 namespace fs = std::filesystem;
 
-int fail(const std::string& what) {
-  std::fprintf(stderr, "iri: %s\n", what.c_str());
-  return 1;
-}
-
 const cursiv::Parser& engine() {
   static const std::unique_ptr<cursiv::Parser> p =
       iri::generated::Iri::createParser();
   return *p;
-}
-
-std::string read_file(const fs::path& path) {
-  std::ifstream file(path, std::ios::binary);
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
 }
 
 // Every document by name, so a readback check can find the one it wants
@@ -52,16 +39,14 @@ const iri::ast::Iri* iri_of(const cursiv::ParseResult& r) {
   return r.valueAs<iri::ast::Iri>();
 }
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   std::vector<fs::path> paths;
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
     for (const fs::directory_entry& entry :
          fs::recursive_directory_iterator(dir))
       if (entry.is_regular_file() && entry.path().extension() == ".iri")
         paths.push_back(entry.path());
-  if (paths.empty()) return fail("no example documents found");
+  REQUIRE(!paths.empty());
 
   // `reserve` up front, then parse `text` only once it sits at its final,
   // stable address: a short document fits `std::string`'s inline buffer, so
@@ -70,17 +55,12 @@ int main() {
   std::vector<Doc> docs;
   docs.reserve(paths.size());
   for (const fs::path& path : paths) {
-    docs.push_back(Doc{path, read_file(path), {}});
+    docs.push_back(Doc{path, cursiv::test::readFile(path.string()), {}});
     Doc& doc = docs.back();
-    doc.result = engine().parse(doc.text, cursiv::kNoCancel);
-    if (!doc.result.accepted)
-      return fail(path.string() + ": the parse was refused");
-    if (doc.result.cst().recovered())
-      return fail(path.string() + ": the parse needed repair");
-    if (!doc.result.diagnostics.empty())
-      return fail(path.string() + ": the parse left diagnostics");
-    if (iri_of(doc.result) == nullptr)
-      return fail(path.string() + ": the parse built no Iri");
+    CHECK(!doc.text.empty());
+    doc.result = cursiv::test::expectCleanParse(engine(), doc.text,
+                                                path.filename().string());
+    REQUIRE(iri_of(doc.result) != nullptr);
   }
 
   const auto find = [&](std::string_view name) -> const Doc* {
@@ -94,114 +74,122 @@ int main() {
   // rather than reading as one opaque run.
   if (const Doc* d = find("example1.iri")) {
     const auto& iri = *iri_of(d->result);
-    if (iri.scheme != "http") return fail("example1.iri: wrong scheme");
-    if (iri.authority == nullptr || iri.authority->raw != "www.example.org")
-      return fail("example1.iri: wrong authority");
-    if (iri.path != "/D&") return fail("example1.iri: wrong path");
-    if (!iri.has_fragment || iri.fragment != "xFC;rst")
-      return fail("example1.iri: wrong fragment");
-    if (iri.has_query) return fail("example1.iri: unexpected query");
+    CHECK(iri.scheme == "http");
+    REQUIRE(iri.authority != nullptr);
+    CHECK(iri.authority->raw == "www.example.org");
+    CHECK(iri.path == "/D&");
+    REQUIRE(iri.has_fragment);
+    CHECK(iri.fragment == "xFC;rst");
+    REQUIRE(!iri.has_query);
   } else {
-    return fail("example1.iri not found");
+    CHECK(!"example1.iri not found");
+    return;
   }
 
   // example2.iri: a percent-encoded octet is one path character, not three.
   if (const Doc* d = find("example2.iri")) {
     const auto& iri = *iri_of(d->result);
-    if (iri.path != "/D%FCrst") return fail("example2.iri: wrong path");
-    if (iri.has_fragment || iri.has_query)
-      return fail("example2.iri: unexpected query or fragment");
+    CHECK(iri.path == "/D%FCrst");
+    REQUIRE(!iri.has_fragment);
+    REQUIRE(!iri.has_query);
   } else {
-    return fail("example2.iri not found");
+    CHECK(!"example2.iri not found");
+    return;
   }
 
   if (const Doc* d = find("ipv6.iri")) {
     const auto& iri = *iri_of(d->result);
-    if (iri.authority == nullptr || iri.authority->raw != "[2001:db8::1]")
-      return fail("ipv6.iri: wrong authority");
-    if (iri.path != "/path") return fail("ipv6.iri: wrong path");
+    REQUIRE(iri.authority != nullptr);
+    CHECK(iri.authority->raw == "[2001:db8::1]");
+    CHECK(iri.path == "/path");
   } else {
-    return fail("ipv6.iri not found");
+    CHECK(!"ipv6.iri not found");
+    return;
   }
 
   if (const Doc* d = find("userinfo_port.iri")) {
     const auto& iri = *iri_of(d->result);
-    if (iri.scheme != "ftp") return fail("userinfo_port.iri: wrong scheme");
-    if (iri.authority == nullptr ||
-        iri.authority->raw != "user:pass@host.example.org:2121")
-      return fail("userinfo_port.iri: wrong authority");
-    if (iri.path != "/path") return fail("userinfo_port.iri: wrong path");
+    CHECK(iri.scheme == "ftp");
+    REQUIRE(iri.authority != nullptr);
+    CHECK(iri.authority->raw == "user:pass@host.example.org:2121");
+    CHECK(iri.path == "/path");
   } else {
-    return fail("userinfo_port.iri not found");
+    CHECK(!"userinfo_port.iri not found");
+    return;
   }
 
   // An empty authority ("//" with nothing before the next "/") is still an
   // authority: `Authority::raw` is empty, but the node exists.
   if (const Doc* d = find("empty_authority.iri")) {
     const auto& iri = *iri_of(d->result);
-    if (iri.authority == nullptr || !iri.authority->raw.empty())
-      return fail("empty_authority.iri: authority should be empty, not absent");
-    if (iri.path != "/etc/passwd")
-      return fail("empty_authority.iri: wrong path");
+    REQUIRE(iri.authority != nullptr);
+    CHECK(iri.authority->raw.empty());
+    CHECK(iri.path == "/etc/passwd");
   } else {
-    return fail("empty_authority.iri not found");
+    CHECK(!"empty_authority.iri not found");
+    return;
   }
 
   // No "//" at all: no authority node, and the colon inside the path is
   // ordinary path text (ipchar admits ':').
   if (const Doc* d = find("rootless_urn.iri")) {
     const auto& iri = *iri_of(d->result);
-    if (iri.scheme != "urn") return fail("rootless_urn.iri: wrong scheme");
-    if (iri.authority != nullptr)
-      return fail("rootless_urn.iri: unexpected authority");
-    if (iri.path != "isbn:0-486-27557-4")
-      return fail("rootless_urn.iri: wrong path");
+    CHECK(iri.scheme == "urn");
+    REQUIRE(iri.authority == nullptr);
+    CHECK(iri.path == "isbn:0-486-27557-4");
   } else {
-    return fail("rootless_urn.iri not found");
+    CHECK(!"rootless_urn.iri not found");
+    return;
   }
 
   if (const Doc* d = find("empty_hier.iri")) {
     const auto& iri = *iri_of(d->result);
-    if (iri.scheme != "a") return fail("empty_hier.iri: wrong scheme");
-    if (iri.authority != nullptr || !iri.path.empty() || iri.has_query ||
-        iri.has_fragment)
-      return fail("empty_hier.iri: expected nothing past the scheme");
+    CHECK(iri.scheme == "a");
+    REQUIRE(iri.authority == nullptr);
+    CHECK(iri.path.empty());
+    REQUIRE(!iri.has_query);
+    REQUIRE(!iri.has_fragment);
   } else {
-    return fail("empty_hier.iri not found");
+    CHECK(!"empty_hier.iri not found");
+    return;
   }
 
   if (const Doc* d = find("query_fragment.iri")) {
     const auto& iri = *iri_of(d->result);
-    if (!iri.has_query || iri.query != "a=1&b=2")
-      return fail("query_fragment.iri: wrong query");
-    if (!iri.has_fragment || iri.fragment != "frag")
-      return fail("query_fragment.iri: wrong fragment");
+    REQUIRE(iri.has_query);
+    CHECK(iri.query == "a=1&b=2");
+    REQUIRE(iri.has_fragment);
+    CHECK(iri.fragment == "frag");
   } else {
-    return fail("query_fragment.iri not found");
+    CHECK(!"query_fragment.iri not found");
+    return;
   }
 
   if (const Doc* d = find("ucschar.iri")) {
     const auto& iri = *iri_of(d->result);
-    if (iri.path != "/caf\xc3\xa9") return fail("ucschar.iri: wrong path");
+    CHECK(iri.path == "/caf\xc3\xa9");
   } else {
-    return fail("ucschar.iri not found");
+    CHECK(!"ucschar.iri not found");
+    return;
   }
 
   if (const Doc* d = find("dec_octet_ipv4.iri")) {
     const auto& iri = *iri_of(d->result);
-    if (iri.authority == nullptr || iri.authority->raw != "192.168.1.1")
-      return fail("dec_octet_ipv4.iri: wrong authority");
+    REQUIRE(iri.authority != nullptr);
+    CHECK(iri.authority->raw == "192.168.1.1");
   } else {
-    return fail("dec_octet_ipv4.iri not found");
+    CHECK(!"dec_octet_ipv4.iri not found");
+    return;
   }
 
   if (const Doc* d = find("pct_encoded.iri")) {
     const auto& iri = *iri_of(d->result);
-    if (iri.path != "/a%20b") return fail("pct_encoded.iri: wrong path");
-    if (!iri.has_query || iri.query != "x=%2F")
-      return fail("pct_encoded.iri: wrong query");
+    CHECK(iri.path == "/a%20b");
+    REQUIRE(iri.has_query);
+    CHECK(iri.query == "x=%2F");
   } else {
-    return fail("pct_encoded.iri not found");
+    CHECK(!"pct_encoded.iri not found");
+    return;
   }
 
   // A leading "//" past the authority is ordinary path text: the guard that
@@ -209,9 +197,10 @@ int main() {
   // does not reach here, since the authority is already behind us.
   if (const Doc* d = find("double_slash_path.iri")) {
     const auto& iri = *iri_of(d->result);
-    if (iri.path != "//a/b") return fail("double_slash_path.iri: wrong path");
+    CHECK(iri.path == "//a/b");
   } else {
-    return fail("double_slash_path.iri not found");
+    CHECK(!"double_slash_path.iri not found");
+    return;
   }
 
   // Two documents this port's own grammar must refuse: a raw space is no
@@ -219,11 +208,15 @@ int main() {
   for (const std::string_view text :
        {std::string_view("http://x/a b"), std::string_view("")}) {
     const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
-    if (r.accepted && !r.cst().recovered() && r.diagnostics.empty())
-      return fail("an invalid document parsed clean");
+    CHECK(!r.accepted || r.cst().recovered() || !r.diagnostics.empty());
   }
+}
 
-  std::printf("iri: %zu documents parse clean\n", docs.size());
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
   audit_regressions::run();
-  return cursiv::test::report("iri audit");
+  return cursiv::test::report("iri_grammar_test");
 }

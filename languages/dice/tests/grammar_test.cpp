@@ -1,12 +1,11 @@
 // The smoke test of the language: build the container the way a workspace
 // does, read the sample, and check the tree.
 
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <string>
 
 #include "audit_regressions.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -15,18 +14,9 @@
 
 namespace {
 
-int fail(const char* what) {
-  std::fprintf(stderr, "dice: %s\n", what);
-  return 1;
-}
-
-}  // namespace
-
-int main() {
-  std::ifstream file(CURSIV_SAMPLE);
-  if (!file) return fail("the sample document is not readable");
-  const std::string text((std::istreambuf_iterator<char>(file)),
-                         std::istreambuf_iterator<char>());
+void the_sample_parses() {
+  const std::string text = cursiv::test::readFile(CURSIV_SAMPLE);
+  CHECK(!text.empty());
 
   // The whole language in one call: the defaults, then `install_core_module`.
   const auto language = cursiv::createLanguage<dice::DiceCoreServices,
@@ -36,38 +26,35 @@ int main() {
   dice_regressions(language.language);
 
   const cursiv::ParseResult result =
-      language.language.parser->parse(text, cursiv::kNoCancel);
-  // `recovered()` is set when the parser had to repair the input to keep
-  // going: a clean document leaves it false.
-  if (result.cst().recovered()) return fail("the sample does not parse");
+      cursiv::test::expectCleanParse(*language.language.parser, text);
 
   // The sample is "(1d6+2)*3-1d4": tightest first, its root is the outermost
   // "-".
-  const cursiv::AstNode* const root = result.value;
-  if (root == nullptr ||
-      root->type != &cursiv::kAstTypeTag<dice::ast::BinaryNotation>)
-    return fail("the parse built no binary notation at its root");
+  const auto* const root = result.valueAs<dice::ast::BinaryNotation>();
+  REQUIRE(root != nullptr);
 
-  const auto& sub = *static_cast<const dice::ast::BinaryNotation*>(root);
-  if (sub.op != dice::ast::Operator::subtract)
-    return fail("the root operator is not '-'");
+  const auto& sub = *root;
+  CHECK(sub.op == dice::ast::Operator::subtract);
 
-  if (sub.left == nullptr ||
-      sub.left->type != &cursiv::kAstTypeTag<dice::ast::BinaryNotation>)
-    return fail("the left side is not the '(1d6+2)*3' product");
+  REQUIRE(sub.left != nullptr);
+  REQUIRE(sub.left->type == &cursiv::kAstTypeTag<dice::ast::BinaryNotation>);
   const auto& product =
       *static_cast<const dice::ast::BinaryNotation*>(sub.left);
-  if (product.op != dice::ast::Operator::multiply)
-    return fail("the left side operator is not '*'");
+  CHECK(product.op == dice::ast::Operator::multiply);
 
-  if (sub.right == nullptr ||
-      sub.right->type != &cursiv::kAstTypeTag<dice::ast::DiceRoll>)
-    return fail("the right side is not a dice roll");
+  REQUIRE(sub.right != nullptr);
+  REQUIRE(sub.right->type == &cursiv::kAstTypeTag<dice::ast::DiceRoll>);
   const auto& roll = *static_cast<const dice::ast::DiceRoll*>(sub.right);
-  if (roll.negative || !roll.count.has_value() || *roll.count != "1" ||
-      roll.sides != "4")
-    return fail("the '1d4' roll does not hold what the sample declares");
+  REQUIRE(!roll.negative);
+  REQUIRE(roll.count.has_value());
+  REQUIRE(*roll.count == "1");
+  CHECK(roll.sides == "4");
+}
 
-  std::puts("dice: the sample parses");
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_sample_parses();
   return cursiv::test::report("dice_grammar_test");
 }

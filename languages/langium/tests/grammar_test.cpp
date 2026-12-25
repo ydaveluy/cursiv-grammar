@@ -4,12 +4,11 @@
 // corpus document is read back field by field to catch a converter that
 // silently mismaps its value.
 
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <string_view>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -18,45 +17,29 @@
 
 namespace {
 
-int fail(const char* what) {
-  std::fprintf(stderr, "langium: %s\n", what);
-  return 1;
-}
-
-std::string read_file(const std::string& path) {
-  std::ifstream file(path);
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
-}
-
 const char* const kExamples[] = {
     "sql.langium",
     "langium-grammar.langium",
 };
 
-}  // namespace
-
-int main() {
-  if (!code_audit::run()) return 1;
+void the_examples_parse() {
   {
     const auto audit_language =
         cursiv::createLanguage<langium::LangiumCoreServices,
                                langium::LangiumSharedCoreServices,
                                langium::install_core_module>();
-    const auto audit_result = audit_language.language.parser->parse(
-        "grammar Test\nentry Model: =>\"a\" ->\"b\";\n", cursiv::kNoCancel);
-    if (!audit_result.accepted || audit_result.cst().recovered() ||
-        !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
-      std::fprintf(stderr, "audit regression: clean parse expected\n");
-      return 1;
-    }
+    const auto audit_result = cursiv::test::expectCleanParse(
+        *audit_language.language.parser,
+        "grammar Test\nentry Model: =>\"a\" ->\"b\";\n");
+
     bool full = false, first = false;
     for (const auto* node : audit_result.nodes())
       if (const auto* k = cursiv::ast_cast<langium::ast::Keyword>(node)) {
         full = full || k->predicate == "=>";
         first = first || k->predicate == "->";
       }
-    if (!full || !first) return 1;
+    REQUIRE(full);
+    CHECK(first);
   }
 
   const auto language =
@@ -69,15 +52,14 @@ int main() {
                             "R: \"a\\\nb\";", "terminal R: /a\\\nb/;"}) {
     const auto result =
         language.language.parser->parse(source, cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty())
-      return fail("native reserved word or escaped-newline form accepted");
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
   {
-    const auto result = language.language.parser->parse(
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
         "grammar ^grammar type X=string; interface I{entry:string;} R<a>: "
-        "<true> 'x';",
-        cursiv::kNoCancel);
+        "<true> 'x';");
     const auto* g = result.valueAs<langium::ast::Grammar>();
     const auto* type =
         g && g->types.size() == 1
@@ -94,73 +76,60 @@ int main() {
         group ? cursiv::ast_cast<langium::ast::BooleanLiteral>(
                     group->guardCondition)
               : nullptr;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !g || g->name != "grammar" || !type ||
-        type->primitiveType != "string" || !type->typeRef.empty() ||
-        !condition || !condition->value)
-      return fail("native primitive/Boolean/escaped-name AST was lost");
+
+    REQUIRE(g);
+    CHECK(g->name == "grammar");
+    REQUIRE(type);
+    CHECK(type->primitiveType == "string");
+    CHECK(type->typeRef.empty());
+    REQUIRE(condition);
+    CHECK(condition->value);
   }
   for (const char* const name : kExamples) {
     const std::string path = std::string(CURSIV_EXAMPLE_DIR) + "/" + name;
-    const std::string text = read_file(path);
-    if (text.empty())
-      return fail((std::string(name) + ": empty or unreadable").c_str());
+    const std::string text = cursiv::test::readFile(path);
+    REQUIRE(!text.empty());
 
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail((std::string(name) + ": does not parse clean").c_str());
-    if (!result.diagnostics.empty())
-      return fail((std::string(name) + ": has diagnostics").c_str());
+        cursiv::test::expectCleanParse(*language.language.parser, text, path);
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<langium::ast::Grammar>)
-      return fail((std::string(name) + ": built no Grammar").c_str());
+    const auto* const root = result.valueAs<langium::ast::Grammar>();
+    REQUIRE(root != nullptr);
 
-    const auto& grammar = *static_cast<const langium::ast::Grammar*>(root);
-    if (grammar.rules.empty() && grammar.interfaces.empty() &&
-        grammar.types.empty())
-      return fail((std::string(name) + ": Grammar holds no member").c_str());
+    const auto& grammar = *root;
+    CHECK(!grammar.rules.empty() || !grammar.interfaces.empty() ||
+          !grammar.types.empty());
   }
 
   // features.langium covers constructs the two corpus documents never use:
   // interface, import, the grammar/rule 'hidden(...)' clause, '&', named
   // arguments, predicated forms, and the terminal-rule EBNF shapes.
   {
-    const std::string text =
-        read_file(std::string(CURSIV_TEST_DIR) + "/features.langium");
-    if (text.empty()) return fail("features.langium: empty or unreadable");
+    const std::string text = cursiv::test::readFile(
+        std::string(CURSIV_TEST_DIR) + "/features.langium");
+    REQUIRE(!text.empty());
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail("features.langium: does not parse clean");
-    if (!result.diagnostics.empty())
-      return fail("features.langium: has diagnostics");
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<langium::ast::Grammar>)
-      return fail("features.langium: built no Grammar");
+        cursiv::test::expectCleanParse(*language.language.parser, text);
+
+    const auto* const root = result.valueAs<langium::ast::Grammar>();
+    CHECK(root != nullptr);
   }
 
   // sql.langium, read back field by field.
   const std::string sqlText =
-      read_file(std::string(CURSIV_EXAMPLE_DIR) + "/sql.langium");
+      cursiv::test::readFile(std::string(CURSIV_EXAMPLE_DIR) + "/sql.langium");
   const cursiv::ParseResult result =
       language.language.parser->parse(sqlText, cursiv::kNoCancel);
   const auto& sql = *static_cast<const langium::ast::Grammar*>(result.value);
-  if (sql.name != "Sql") return fail("sql.langium: wrong grammar name");
+  CHECK(sql.name == "Sql");
 
-  if (sql.rules.empty()) return fail("sql.langium: no rules");
+  REQUIRE(!sql.rules.empty());
   const auto* firstRule =
       cursiv::ast_cast<langium::ast::ParserRule>(sql.rules[0]);
-  if (firstRule == nullptr)
-    return fail("sql.langium: first rule is not a ParserRule");
+  REQUIRE(firstRule != nullptr);
   const langium::ast::ParserRule& sqlFile = *firstRule;
-  if (sqlFile.name != "SqlFile")
-    return fail("sql.langium: wrong first rule name");
-  if (!sqlFile.entry)
-    return fail("sql.langium: SqlFile should be the entry rule");
+  CHECK(sqlFile.name == "SqlFile");
+  REQUIRE(sqlFile.entry);
 
   bool foundCatalog = false;
   for (const auto& rule : sql.rules) {
@@ -170,11 +139,10 @@ int main() {
       break;
     }
   }
-  if (!foundCatalog) return fail("sql.langium: CatalogDefinition rule missing");
+  REQUIRE(foundCatalog);
 
-  if (sql.types.empty()) return fail("sql.langium: no type aliases");
-  if (sql.types[0]->name != "Definition")
-    return fail("sql.langium: wrong first type alias name");
+  REQUIRE(!sql.types.empty());
+  CHECK(sql.types[0]->name == "Definition");
 
   // A converter readback the two corpus documents never exercise: NUMBER,
   // and a default-value BooleanLiteral written `?=`-style on an interface
@@ -184,32 +152,27 @@ int main() {
         "grammar T\ninterface X {\n a: number = 3.14\n b?: string\n}\n"
         "entry R:\n 'x'\n;\n";
     const cursiv::ParseResult r =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (r.cst().recovered() || !r.diagnostics.empty())
-      return fail("inline interface: does not parse clean");
+        cursiv::test::expectCleanParse(*language.language.parser, text);
+
     const auto& g = *static_cast<const langium::ast::Grammar*>(r.value);
-    if (g.interfaces.size() != 1) return fail("inline interface: wrong count");
+    REQUIRE(g.interfaces.size() == 1);
     const langium::ast::Interface& iface = *g.interfaces[0];
-    if (iface.attributes.size() != 2)
-      return fail("inline interface: wrong attribute count");
+    REQUIRE(iface.attributes.size() == 2);
     const langium::ast::TypeAttribute& a = *iface.attributes[0];
-    if (a.isOptional)
-      return fail("inline interface: 'a' should not be optional");
-    if (a.defaultValue == nullptr ||
-        a.defaultValue->type !=
-            &cursiv::kAstTypeTag<langium::ast::NumberLiteral>)
-      return fail("inline interface: 'a' default is not a NumberLiteral");
+    REQUIRE(!a.isOptional);
+    REQUIRE(a.defaultValue != nullptr);
+    REQUIRE(a.defaultValue->type ==
+            &cursiv::kAstTypeTag<langium::ast::NumberLiteral>);
     const auto& num =
         *static_cast<const langium::ast::NumberLiteral*>(a.defaultValue);
-    if (num.value != 3.14) return fail("inline interface: wrong NUMBER value");
+    CHECK(num.value == 3.14);
     const langium::ast::TypeAttribute& b = *iface.attributes[1];
-    if (!b.isOptional) return fail("inline interface: 'b' should be optional");
+    CHECK(b.isOptional);
   }
 
   {
     auto guard_condition =
         [](const cursiv::ParseResult& r) -> const langium::ast::Condition* {
-      if (r.cst().recovered() || !r.diagnostics.empty()) return nullptr;
       const auto* g = r.valueAs<langium::ast::Grammar>();
       if (!g || g->rules.empty()) return nullptr;
       const auto* pr = cursiv::ast_cast<langium::ast::ParserRule>(g->rules[0]);
@@ -224,26 +187,32 @@ int main() {
     };
     const std::string chainText = "entry Model: <a & b & c> 'x';";
     const auto chainResult =
-        language.language.parser->parse(chainText, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, chainText);
     const auto* chain = cursiv::ast_cast<langium::ast::Conjunction>(
         guard_condition(chainResult));
-    if (!chain || !param_named(chain->right, "c"))
-      return fail("guard 'a & b & c': wrong top node");
+    REQUIRE(chain);
+    REQUIRE(param_named(chain->right, "c"));
     const auto* chainLeft =
         cursiv::ast_cast<langium::ast::Conjunction>(chain->left);
-    if (!chainLeft || !param_named(chainLeft->left, "a") ||
-        !param_named(chainLeft->right, "b"))
-      return fail("guard 'a & b & c': middle operand lost");
+    REQUIRE(chainLeft);
+    REQUIRE(param_named(chainLeft->left, "a"));
+    REQUIRE(param_named(chainLeft->right, "b"));
     const std::string mixText = "entry Model: <a & b | c> 'x';";
     const auto mixResult =
-        language.language.parser->parse(mixText, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, mixText);
     const auto* mix =
         cursiv::ast_cast<langium::ast::Disjunction>(guard_condition(mixResult));
-    if (!mix || !param_named(mix->right, "c") ||
-        !cursiv::ast_cast<langium::ast::Conjunction>(mix->left))
-      return fail("guard 'a & b | c': wrong precedence");
+    REQUIRE(mix);
+    REQUIRE(param_named(mix->right, "c"));
+    CHECK(cursiv::ast_cast<langium::ast::Conjunction>(mix->left));
   }
+}
 
-  std::puts("langium: the corpus parses");
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  code_audit::run();
+  the_examples_parse();
+  return cursiv::test::report("langium_grammar_test");
 }

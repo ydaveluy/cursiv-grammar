@@ -4,8 +4,7 @@
 cursiv_generate_language(ID oncrpc
     GRAMMAR    oncrpc/OncrpcGrammar.hpp
     NAMESPACE  oncrpc::Oncrpc
-    EXTENSIONS .x
-    OUT        oncrpc/generated)
+    EXTENSIONS .x)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

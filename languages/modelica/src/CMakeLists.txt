@@ -4,8 +4,7 @@
 cursiv_generate_language(ID modelica
     GRAMMAR    modelica/ModelicaGrammar.hpp
     NAMESPACE  modelica::Modelica
-    EXTENSIONS .mo
-    OUT        modelica/generated)
+    EXTENSIONS .mo)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

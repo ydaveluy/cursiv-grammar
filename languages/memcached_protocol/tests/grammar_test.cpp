@@ -1,12 +1,11 @@
 // The smoke test of the language: build the container the way a workspace
 // does, parse every document under example/, and check the tree.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -18,37 +17,27 @@
 
 namespace {
 
-int fail(const std::filesystem::path& file, const char* what) {
-  std::fprintf(stderr, "memcachedprotocol: %s: %s\n", file.string().c_str(),
-               what);
-  return 1;
-}
-
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   {
     const auto audit_language = cursiv::createLanguage<
         memcachedprotocol::MemcachedProtocolCoreServices,
         memcachedprotocol::MemcachedProtocolSharedCoreServices,
         memcachedprotocol::install_core_module>();
-    const auto audit_result = audit_language.language.parser->parse(
-        "get a\r\nversion\r\n", cursiv::kNoCancel);
-    if (!audit_result.accepted || audit_result.cst().recovered() ||
-        !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
-      std::fprintf(stderr, "audit regression: clean parse expected\n");
-      return 1;
-    }
+    const auto audit_result = cursiv::test::expectCleanParse(
+        *audit_language.language.parser, "get a\r\nversion\r\n");
+
     const auto* commands =
         audit_result.valueAs<memcachedprotocol::ast::CommandLine>();
-    if (!commands || commands->commands.size() != 2) return 1;
+    REQUIRE(commands);
+    REQUIRE(commands->commands.size() == 2);
     const auto* get =
         cursiv::ast_cast<memcachedprotocol::ast::RetrievalCommand>(
             commands->commands[0]);
-    if (!get || get->keys.size() != 1 || get->keys[0] != "a" ||
-        !cursiv::ast_cast<memcachedprotocol::ast::VersionCommand>(
-            commands->commands[1]))
-      return 1;
+    REQUIRE(get);
+    REQUIRE(get->keys.size() == 1);
+    CHECK(get->keys[0] == "a");
+    CHECK(cursiv::ast_cast<memcachedprotocol::ast::VersionCommand>(
+        commands->commands[1]));
   }
 
   // The whole language in one call: the defaults, then `install_core_module`.
@@ -57,10 +46,10 @@ int main() {
       memcachedprotocol::MemcachedProtocolSharedCoreServices,
       memcachedprotocol::install_core_module>();
 
-  if (!audit_regressions::run(language.language, *language.shared)) return 1;
+  audit_regressions::run(language.language, *language.shared);
 
   int total = 0;
-  int failures = 0;
+
   for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR}) {
     for (const std::filesystem::directory_entry& entry :
          std::filesystem::directory_iterator(dir)) {
@@ -70,42 +59,25 @@ int main() {
       const std::filesystem::path& file = entry.path();
       ++total;
 
-      std::ifstream in(file);
-      if (!in) {
-        failures += fail(file, "the document is not readable");
-        continue;
-      }
-      const std::string text((std::istreambuf_iterator<char>(in)),
-                             std::istreambuf_iterator<char>());
+      const std::string text = cursiv::test::readFile(file.string());
+      CHECK(!text.empty());
 
-      const cursiv::ParseResult result =
-          language.language.parser->parse(text, cursiv::kNoCancel);
-      // `recovered()` is set when the parser had to repair the input to keep
-      // going: a clean document leaves it false.
-      if (result.cst().recovered()) {
-        failures += fail(file, "the document does not parse clean");
-        continue;
-      }
-      if (!result.diagnostics.empty()) {
-        failures += fail(file, "the document carries a diagnostic");
-        continue;
-      }
+      const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+          *language.language.parser, text, file.filename().string());
 
-      const cursiv::AstNode* const root = result.value;
-      if (root == nullptr ||
-          root->type !=
-              &cursiv::kAstTypeTag<memcachedprotocol::ast::CommandLine>)
-        failures += fail(file, "the parse built no CommandLine");
+      const auto* const root =
+          result.valueAs<memcachedprotocol::ast::CommandLine>();
+      CHECK(root != nullptr);
     }
   }
 
   {
-    const auto result = language.language.parser->parse(
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
         "slabs reassign -1 2\nlru_crawler metadump all\nlru mode segmented\n"
         "watch fetchers mutations\ncache_memlimit 64 noreply\nshutdown "
         "graceful\n"
-        "version ignored arguments\nquit ignored\n",
-        cursiv::kNoCancel);
+        "version ignored arguments\nquit ignored\n");
     const auto* root = result.valueAs<memcachedprotocol::ast::CommandLine>();
     const auto* admin =
         root && root->commands.size() == 8
@@ -117,20 +89,19 @@ int main() {
             ? cursiv::ast_cast<memcachedprotocol::ast::VersionCommand>(
                   root->commands[6])
             : nullptr;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !admin || admin->operation != "slabs" ||
-        admin->arguments.size() != 3 || admin->arguments[1] != "-1" ||
-        !version || version->arguments.size() != 2)
-      return fail("native-followup",
-                  "native administrative/ignored-argument AST");
+
+    REQUIRE(admin);
+    CHECK(admin->operation == "slabs");
+    REQUIRE(admin->arguments.size() == 3);
+    CHECK(admin->arguments[1] == "-1");
+    REQUIRE(version);
+    CHECK(version->arguments.size() == 2);
   }
   for (const auto source : {"get-key\n", "version-extra\n"}) {
     const auto result =
         language.language.parser->parse(source, cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty())
-      return fail("native-followup",
-                  "a command prefix must occupy its whole native token");
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
   for (const auto source :
        {"set key 0-1 2\n", "incr key +-1\n", "stats detail invalid\n",
@@ -138,9 +109,7 @@ int main() {
         "slabs reassign 1\n", "lru mode invalid\n"}) {
     const auto validated =
         cursiv::test::validationHelper(language.language, source);
-    if (validated.diagnostics.empty())
-      return fail("native-followup",
-                  "native malformed command needs a diagnostic");
+    CHECK(!validated.diagnostics.empty());
   }
   for (const auto source :
        {"incr key -18446744073709551615\n", "touch key \t+30\n",
@@ -148,12 +117,15 @@ int main() {
         "slabs automove ratio 0.8\n", "lru_crawler enable\n"}) {
     const auto validated =
         cursiv::test::validationHelper(language.language, source);
-    if (!validated.diagnostics.empty())
-      return fail("native-followup", "native numeric/admin spelling rejected");
+    CHECK(validated.diagnostics.empty());
   }
-  if (total == 0) return fail(CURSIV_EXAMPLE_DIR, "no example documents");
-  if (failures > 0) return 1;
+  CHECK(total != 0);
+}
 
-  std::printf("memcachedprotocol: %d example(s) parse\n", total);
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("memcachedprotocol_grammar_test");
 }

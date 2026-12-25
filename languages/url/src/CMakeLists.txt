@@ -4,8 +4,7 @@
 cursiv_generate_language(ID url
     GRAMMAR    url/UrlGrammar.hpp
     NAMESPACE  url::Url
-    EXTENSIONS .url
-    OUT        url/generated)
+    EXTENSIONS .url)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

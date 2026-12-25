@@ -1,42 +1,35 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreServices.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/Document.hpp"
 #include "postalcode/ast.hpp"
 
-inline int postalcode_regressions(const cursiv::CoreServices& language) {
-  int failures = 0;
+inline void postalcode_regressions(const cursiv::CoreServices& language) {
   const auto check = [&](std::string_view source, bool valid) {
     cursiv::Document document(cursiv::TextDocument::create(
         "memory:postalcode", "postalcode", 0, std::string(source)));
     document.language = &language;
-    document.parseResult = language.parser->parse(source, cursiv::kNoCancel);
+    document.parseResult =
+        cursiv::test::expectCleanParse(*language.parser, source, source);
     const auto& result = document.parseResult;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !result.value ||
-        result.value->type !=
-            &cursiv::kAstTypeTag<postalcode::ast::PostalCode>) {
-      ++failures;
-      return;
-    }
-    const auto& code =
-        *static_cast<const postalcode::ast::PostalCode*>(result.value);
-    if (code.forwardSortationArea != source.substr(0, 3) ||
-        code.localDeliveryUnit != source.substr(source.size() - 3) ||
-        code.parent || result.nodes().size() != 1 ||
-        result.cst().text() != source)
-      ++failures;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.documentValidator->validateDocument(document, diagnostics,
-                                                 cursiv::kNoCancel);
-    if (diagnostics.empty() != valid) ++failures;
+    const auto* code = result.valueAs<postalcode::ast::PostalCode>();
+    REQUIRE(code);
+    CHECK(code->forwardSortationArea == source.substr(0, 3));
+    CHECK(code->localDeliveryUnit == source.substr(source.size() - 3));
+    CHECK(!code->parent);
+    CHECK(result.nodes().size() == 1);
+    CHECK(result.cst().text() == source);
+    const auto diagnostics = language.documentValidator->validateDocument(
+        document, cursiv::kNoCancel);
+    CHECK(diagnostics.empty() == valid);
   };
   for (const std::string_view source :
        {"k1a0b1", "k1a-0b1", "K1A\t0B1", "K1A\v0B1", "K1A\f0B1",
@@ -56,11 +49,7 @@ inline int postalcode_regressions(const cursiv::CoreServices& language) {
       "memory:partial-postalcode", "postalcode", 0, "K1A"));
   partial.language = &language;
   partial.parseResult = language.parser->parse("K1A", cursiv::kNoCancel);
-  std::vector<cursiv::Diagnostic> diagnostics;
-  language.documentValidator->validateDocument(partial, diagnostics,
-                                               cursiv::kNoCancel);
-  if (diagnostics.empty()) ++failures;
-  if (failures)
-    std::fprintf(stderr, "postalcode: %d regression failure(s)\n", failures);
-  return failures;
+  const auto diagnostics =
+      language.documentValidator->validateDocument(partial, cursiv::kNoCancel);
+  CHECK(!diagnostics.empty());
 }

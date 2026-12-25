@@ -4,8 +4,7 @@
 cursiv_generate_language(ID focal
     GRAMMAR    focal/FocalGrammar.hpp
     NAMESPACE  focal::Focal
-    EXTENSIONS .focal
-    OUT        focal/generated)
+    EXTENSIONS .focal)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

@@ -12,7 +12,7 @@ asset Boîte identified by id {
   o String participant
   o Integer count range=[,100]
   o Long total range=[0,1000]
-  o Integer [][] matrix
+  o Integer [] matrix
   o String label default = 'a\'b' regex=/^[a-z]+$/
   o Boolean flag default=true optional
   --> Base ref1

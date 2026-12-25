@@ -36,9 +36,9 @@ inline void run() {
       CHECK(root->authority->raw ==
             std::string_view(source).substr(4, source.size() - 7));
     CHECK(result.nodes().size() == 2);
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(document, diagnostics,
-                                                          cursiv::kNoCancel);
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            document, cursiv::kNoCancel);
     if (source == "x://[1:2:3:4:5:6:0.0.0.1]/?#" ||
         source == "x://[::1.2.3.4]/?#")
       CHECK(diagnostics.empty());

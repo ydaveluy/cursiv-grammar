@@ -4,8 +4,7 @@
 cursiv_generate_language(ID php
     GRAMMAR    php/PhpGrammar.hpp
     NAMESPACE  php::Php
-    EXTENSIONS .php
-    OUT        php/generated)
+    EXTENSIONS .php)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

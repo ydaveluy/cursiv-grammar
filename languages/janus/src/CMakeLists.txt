@@ -4,8 +4,7 @@
 cursiv_generate_language(ID janus
     GRAMMAR    janus/JanusGrammar.hpp
     NAMESPACE  janus::Janus
-    EXTENSIONS .janus
-    OUT        janus/generated)
+    EXTENSIONS .janus)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

@@ -68,13 +68,16 @@ struct Awk : cursiv::GrammarSpec {
                  many(ESCAPE | ERE_CLASS | (cr<"(|"> + !ERE_REPEAT) |
                       (!cr<R"(/\\\r\n[(|)"> + any)) +
                  lit<"/">> {};
-  struct ERE : rule<lit<"/"> + tight(ref<ERE_BODY>)> {};
+  struct ERE : rule<tight(lit<"/"> + ref<ERE_BODY>)> {};
 
   using ignored = list<WS, ESC_NEWLINE>;
   using hidden = list<COMMENT>;
 
   static constexpr auto NLOpt = many(ref<NEWLINE>);
-  static constexpr auto Terminator = some(lit<";"> | ref<NEWLINE>);
+  static constexpr auto Separator = lit<";"> | ref<NEWLINE>;
+  // Each reads its run of separators to the end.
+  static constexpr auto Terminator = some(Separator) + !Separator;
+  static constexpr auto TerminatorOpt = many(Separator) + !Separator;
   static constexpr auto StmtSep = Terminator | &lit<"}">;
 
   struct POW : terminal<as<ast::BinOp::Pow>(lit<"**"> | lit<"^">)> {};
@@ -118,9 +121,10 @@ struct Awk : cursiv::GrammarSpec {
           lit<"["> +
           some(append<&ast::IndexExpr::indices>(ref<Expr>), lit<","> + NLOpt) +
           lit<"]">);
+  // A name directly followed by `(` is a function, never a variable.
   struct ArrayRef
       : rule<create<ast::VarRef>(assign<&ast::VarRef::name>(ref<Name>)) +
-             many(IndexSuffix)> {};
+             !(gap::none + lit<"(">)+many(IndexSuffix)> {};
   struct Lvalue
       : rule<create<ast::FieldExpr>(
                  lit<"$"> + assign<&ast::FieldExpr::index>(ref<FieldOperand>)) |
@@ -131,8 +135,7 @@ struct Awk : cursiv::GrammarSpec {
                  option(flag<&ast::CallExpr::indirect>(lit<"@">)) +
                  ((assign<&ast::CallExpr::name>(ref<Builtin> | kw<"length">) +
                    (flag<&ast::CallExpr::spaced>(!gap::none) | gap::none)) |
-                  (!ref<Builtin> + assign<&ast::CallExpr::name>(ref<Name>) +
-                   gap::none)) +
+                  (assign<&ast::CallExpr::name>(ref<Name>) + gap::none)) +
                  lit<"("> +
                  option(some(append<&ast::CallExpr::args>(ref<Expr>),
                              lit<","> + NLOpt)) +
@@ -199,10 +202,12 @@ struct Awk : cursiv::GrammarSpec {
   struct MulAddLevel
       : infix<UnaryLevel, ast::BinaryExpr, levels(left(OpMul), left(OpAdd))> {};
 
-  struct ConcatLevel : rule<ref<MulAddLevel> +
-                            many(nest<ast::ConcatExpr, &ast::ConcatExpr::left>(
-                                !lit<"/"> + assign<&ast::ConcatExpr::right>(
-                                                ref<MulAddLevel>)))> {};
+  // A `+` or `-` after an operand is always binary: `a -b` subtracts.
+  struct ConcatLevel
+      : rule<ref<MulAddLevel> +
+             many(nest<ast::ConcatExpr, &ast::ConcatExpr::left>(
+                 !(lit<"/"> | lit<"+"> | lit<"-">)+assign<
+                     &ast::ConcatExpr::right>(ref<MulAddLevel>)))> {};
 
   struct RelMatchLevel : infix<ConcatLevel, ast::BinaryExpr,
                                levels(left(OpRel), left(OpMatchOnly))> {};
@@ -304,15 +309,15 @@ struct Awk : cursiv::GrammarSpec {
                            | create<ast::ExprStmt>(
                                  assign<&ast::ExprStmt::value>(ref<Expr>))> {};
 
-  struct BlockStmt : rule<lit<"{"> + option(Terminator) +
-                          many(append<&ast::BlockStmt::items>(ref<Stmt>) +
-                               option(Terminator)) +
-                          lit<"}">> {};
+  struct BlockStmt
+      : rule<lit<"{"> + TerminatorOpt +
+             many(append<&ast::BlockStmt::items>(ref<Stmt>) + TerminatorOpt) +
+             lit<"}">> {};
 
   struct IfStmt
       : rule<kw<"if"> + lit<"("> + assign<&ast::IfStmt::cond>(ref<Expr>) +
              lit<")"> + NLOpt + assign<&ast::IfStmt::thenBranch>(ref<Stmt>) +
-             option(Terminator) +
+             TerminatorOpt +
              option(kw<"else"> + NLOpt +
                     assign<&ast::IfStmt::elseBranch>(ref<Stmt>))> {};
 
@@ -322,7 +327,7 @@ struct Awk : cursiv::GrammarSpec {
 
   struct DoWhileStmt
       : rule<kw<"do"> + NLOpt + assign<&ast::DoWhileStmt::body>(ref<Stmt>) +
-             option(Terminator) + kw<"while"> + lit<"("> +
+             TerminatorOpt + kw<"while"> + lit<"("> +
              assign<&ast::DoWhileStmt::cond>(ref<Expr>) + lit<")">> {};
 
   struct ForStmt
@@ -343,7 +348,7 @@ struct Awk : cursiv::GrammarSpec {
              lit<":"> + NLOpt +
              many(!(kw<"case"> |
                     kw<"default">)+append<&ast::SwitchCase::items>(ref<Stmt>) +
-                  option(Terminator))> {};
+                  TerminatorOpt)> {};
   struct SwitchStmt
       : rule<kw<"switch"> + lit<"("> +
              assign<&ast::SwitchStmt::value>(ref<Expr>) + lit<")"> + NLOpt +
@@ -406,7 +411,7 @@ struct Awk : cursiv::GrammarSpec {
   };
 
   struct Program : rule<NLOpt + many(append<&ast::Program::items>(ref<Item>) +
-                                     option(Terminator))> {};
+                                     TerminatorOpt)> {};
 
   using entry = Program;
 };

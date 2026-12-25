@@ -1,12 +1,11 @@
 // The smoke test of the language: build the container the way a workspace
 // does, parse every document under example/, and check the tree.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -15,21 +14,14 @@
 
 namespace {
 
-int fail(const std::filesystem::path& file, const char* what) {
-  std::fprintf(stderr, "pii: %s: %s\n", file.string().c_str(), what);
-  return 1;
-}
-
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   // The whole language in one call: the defaults, then `install_core_module`.
   const auto language =
       cursiv::createLanguage<pii::PiiCoreServices, pii::PiiSharedCoreServices,
                              pii::install_core_module>();
 
   int total = 0;
-  int failures = 0;
+
   struct Case {
     const char* source;
     const char* identifier;
@@ -46,43 +38,35 @@ int main() {
         Case{"B978-0-323-01679-7.10003-8", "9780323016797", "", "10003", "8"},
         Case{"B0-323-01679-0/10027-7", "0323016790", "", "10027", "7"},
         Case{"B0-8044-2957-X/00001-0", "080442957X", "", "00001", "0"}}) {
-    const auto result =
-        language.language.parser->parse(test.source, cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, test.source, test.source);
     const auto* doc = result.valueAs<pii::ast::Doc>();
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !doc || !doc->id ||
-        doc->item != test.item || doc->check != test.check ||
-        result.cst().text() != test.source) {
-      failures += fail(test.source, "native identifier was lost or rejected");
-      continue;
-    }
+
+    REQUIRE(doc);
+    REQUIRE(doc->id);
+    CHECK(doc->item == test.item);
+    CHECK(doc->check == test.check);
+    CHECK(result.cst().text() == test.source);
     if (test.source[0] == 'S') {
-      if (doc->id->type != &cursiv::kAstTypeTag<pii::ast::Issn>) {
-        failures += fail(test.source, "wrong journal identifier type");
-        continue;
-      }
+      REQUIRE(doc->id->type == &cursiv::kAstTypeTag<pii::ast::Issn>);
       const auto& id = *static_cast<const pii::ast::Issn*>(doc->id);
-      if (id.digits != test.identifier || id.year != test.year)
-        failures += fail(test.source, "wrong ISSN/year capture");
+      CHECK(id.digits == test.identifier && id.year == test.year);
     } else {
-      if (doc->id->type != &cursiv::kAstTypeTag<pii::ast::Isbn> ||
-          static_cast<const pii::ast::Isbn*>(doc->id)->digits !=
-              test.identifier)
-        failures += fail(test.source, "wrong ISBN capture");
+      CHECK(doc->id->type == &cursiv::kAstTypeTag<pii::ast::Isbn> &&
+            static_cast<const pii::ast::Isbn*>(doc->id)->digits ==
+                test.identifier);
     }
-    if (doc->parent || doc->id->parent != doc || result.nodes().size() != 2)
-      failures += fail(test.source, "wrong identifier ownership");
+    CHECK(!doc->parent && doc->id->parent == doc && result.nodes().size() == 2);
   }
   for (const char* source :
        {"S001236AX15000898", "S0012365x15000898", "S99999994031X6072",
         "B978032301679X100038", "B0323016790/10027"}) {
     const auto result =
         language.language.parser->parse(source, cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty())
-      failures += fail(source, "malformed identifier parsed cleanly");
+    CHECK((!result.accepted || result.cst().recovered() ||
+           !result.diagnostics.empty()));
   }
-  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
+  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR}) {
     for (const std::filesystem::directory_entry& entry :
          std::filesystem::directory_iterator(dir)) {
       if (!entry.is_regular_file() || entry.path().extension() != ".pii")
@@ -90,31 +74,24 @@ int main() {
       const std::filesystem::path& file = entry.path();
       ++total;
 
-      std::ifstream in(file);
-      if (!in) {
-        failures += fail(file, "the document is not readable");
-        continue;
-      }
-      const std::string text((std::istreambuf_iterator<char>(in)),
-                             std::istreambuf_iterator<char>());
+      const std::string text = cursiv::test::readFile(file.string());
+      CHECK(!text.empty());
 
-      const cursiv::ParseResult result =
-          language.language.parser->parse(text, cursiv::kNoCancel);
-      // `recovered()` is set when the parser had to repair the input to keep
-      // going: a clean document leaves it false.
-      if (result.cst().recovered()) {
-        failures += fail(file, "the document does not parse clean");
-        continue;
-      }
+      const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+          *language.language.parser, text, file.filename().string());
 
-      const cursiv::AstNode* const root = result.value;
-      if (root == nullptr || root->type != &cursiv::kAstTypeTag<pii::ast::Doc>)
-        failures += fail(file, "the parse built no Doc");
+      const auto* const root = result.valueAs<pii::ast::Doc>();
+      CHECK(root != nullptr);
     }
+  }
 
-  if (total == 0) return fail(CURSIV_EXAMPLE_DIR, "no example documents");
-  if (failures > 0) return 1;
+  CHECK(total != 0);
+}
 
-  std::printf("pii: %d example(s) parse\n", total);
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("pii_grammar_test");
 }

@@ -18,6 +18,20 @@ struct Expr : cursiv::Extends<cursiv::AstNode> {};
 
 struct Type : cursiv::Extends<cursiv::AstNode> {};
 
+// `name`, `name: value` or `name(args)` in `@[...]`; `if condition ?` sets
+// `condition` instead.
+struct AttributeArgument : cursiv::Extends<cursiv::AstNode> {
+  string_view name;
+  string_view value;
+};
+struct Attribute : cursiv::Extends<cursiv::AstNode> {
+  string_view name;
+  string_view value;
+  vector<AttributeArgument*> args;
+  Expr* condition;
+  boolean optional;  // `if flag ?`
+};
+
 struct Block;
 struct IfStmt;
 struct IfExpr : cursiv::Extends<Expr> {
@@ -45,8 +59,10 @@ struct OrExpr : cursiv::Extends<Expr> {
 struct EnumMember : cursiv::Extends<cursiv::AstNode> {
   string_view name;
   Expr* value;
+  vector<Attribute*> attributes;
 };
 struct EnumDecl : cursiv::Extends<Item> {
+  vector<Attribute*> attributes;
   boolean isPub;
   string_view name;
   vector<EnumMember*> members;
@@ -139,7 +155,10 @@ struct SelectorExpr : cursiv::Extends<Expr> {
   string_view field;
 };
 
+// `a[i]`, or a slice where `index` is a RangeExpr. `isGated` is the `a#[..]`
+// spelling.
 struct IndexExpr : cursiv::Extends<Expr> {
+  boolean isGated;
   Expr* array;
   Expr* index;
 };
@@ -150,6 +169,20 @@ struct CallExpr : cursiv::Extends<Expr> {
   Expr* callee;
   Type* typeArg;
   vector<Expr*> args;
+};
+
+// `name: value` ending an argument list: a field of the last struct parameter.
+struct FieldArgument : cursiv::Extends<Expr> {
+  string_view name;
+  Expr* value;
+};
+
+// `sizeof(...)` or `isreftype(...)`: `type` for a type that no expression
+// spells, else `value`.
+struct SizeofExpr : cursiv::Extends<Expr> {
+  string_view op;
+  Type* type;
+  Expr* value;
 };
 
 struct PrefixExpr : cursiv::Extends<Expr> {
@@ -172,6 +205,7 @@ struct NamedType : cursiv::Extends<Type> {
 };
 
 struct QualifiedType : cursiv::Extends<Type> {
+  boolean pointer;  // a leading `&`
   string_view pkg;
   string_view name;
 };
@@ -189,11 +223,25 @@ struct MethodSpec;
 
 struct InterfaceType : cursiv::Extends<Type> {
   string_view name;
+  vector<string_view> typeParams;
   vector<MethodSpec*> methods;
 };
 
 struct MapType : cursiv::Extends<Type> {
   Type* key;
+  Type* element;
+};
+
+// `Vec2[int]`: a generic type with its arguments.
+struct GenericType : cursiv::Extends<Type> {
+  Type* base;
+  vector<Type*> args;
+};
+
+// `?T`, or `!T` when `isResult`. `element` is null for a bare `?` or `!`
+// result.
+struct OptionType : cursiv::Extends<Type> {
+  boolean isResult;
   Type* element;
 };
 
@@ -208,6 +256,7 @@ struct Param : cursiv::Extends<cursiv::AstNode> {
 // A signature's result: either a parenthesised parameter list (several
 // return values) or a single bare type.
 struct Result_ : cursiv::Extends<cursiv::AstNode> {
+  optional<string_view> marker;  // `!(int, int)` or `?(int, int)`
   boolean isParams;
   vector<Param*> params;
   Type* type;
@@ -231,12 +280,14 @@ struct MethodSpec : cursiv::Extends<cursiv::AstNode> {
 // -- Declarations ----
 
 struct ModuleClause : cursiv::Extends<cursiv::AstNode> {
+  vector<Attribute*> attributes;
   string_view name;
 };
 
 struct ImportSpec : cursiv::Extends<cursiv::AstNode> {
   optional<string_view> alias;
   string_view path;  // an identifier's or a string literal's raw text
+  vector<string_view> symbols;  // `import m { a, b }`
 };
 
 struct ConstSpec : cursiv::Extends<cursiv::AstNode> {
@@ -245,6 +296,7 @@ struct ConstSpec : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct ConstDecl : cursiv::Extends<Item> {
+  vector<Attribute*> attributes;
   boolean isPub;
   vector<ConstSpec*> specs;
 };
@@ -265,25 +317,40 @@ struct FieldDecl : cursiv::Extends<cursiv::AstNode> {
   vector<string_view> names;
   Type* type;
   Expr* defaultValue;
+  vector<Attribute*> attributes;
 };
 
 struct StructDecl : cursiv::Extends<Item> {
+  vector<Attribute*> attributes;
   boolean isPub;
   string_view name;
+  vector<string_view> typeParams;
   vector<FieldDecl*> fields;
+};
+
+// `type Name = T`, or a sum type `type Name = A | B`.
+struct TypeDecl : cursiv::Extends<Item> {
+  vector<Attribute*> attributes;
+  boolean isPub;
+  string_view name;
+  vector<string_view> typeParams;
+  vector<Type*> variants;
 };
 
 // A plain function (`receiver` empty) or a method (`receiver` the parameter
 // list V's grammar allows there) -- one class for both, matching how close
 // the two productions already are.
 struct InterfaceDecl : cursiv::Extends<Item> {
+  vector<Attribute*> attributes;
   boolean isPub;
   InterfaceType* type;
 };
 struct FunctionDecl : cursiv::Extends<Item> {
+  vector<Attribute*> attributes;
   boolean isPub;
   vector<Param*> receiver;
   string_view name;
+  vector<string_view> typeParams;
   Signature* signature;
   Block* body;  // null for a bare signature declaration
 };
@@ -319,6 +386,16 @@ struct ContinueStmt : cursiv::Extends<Stmt> {
 
 struct Block : cursiv::Extends<Stmt> {
   vector<Item*> stmts;
+};
+
+// `unsafe { ... }` around statements.
+struct UnsafeStmt : cursiv::Extends<Stmt> {
+  Block* body;
+};
+
+// `defer {}`: a block run when the enclosing scope ends.
+struct DeferStmt : cursiv::Extends<Stmt> {
+  Block* body;
 };
 
 struct IfStmt : cursiv::Extends<Stmt> {

@@ -1,0 +1,175 @@
+/* A small ontology of a lending library in the Common Logic Interchange
+   Format: people, works, copies, loans and the rules that bind them. */
+
+(cl-comment 'Ontology of a lending library. Time points are totally ordered
+and every loan is an individual with a borrower, a copy and a start date.'
+  (cl-module library
+    (cl-excludes owl:Thing rdf:type)
+
+    // imported theories
+    (cl-imports http://example.org/ontologies/time/instants.clif)
+    (cl-imports "http://example.org/ontologies/mereology/parts.clif")
+
+    (cl-comment "Taxonomy of the main kinds"
+      (forall (x)
+        (if (or (Member x) (Librarian x))
+            (Person x))))
+
+    (forall (x) (if (Librarian x) (Member x)))
+    (forall (x) (if (Person x) (not (Work x))))
+    (forall (x) (if (Copy x) (not (or (Person x) (Work x)))))
+
+    (cl-comment 'A work is a novel, a textbook or a periodical, and only one of them'
+      (forall (w)
+        (iff (Work w)
+             (or (Novel w) (Textbook w) (Periodical w)))))
+
+    (forall (w)
+      (and (not (and (Novel w) (Textbook w)))
+           (not (and (Novel w) (Periodical w)))
+           (not (and (Textbook w) (Periodical w)))))
+
+    (cl-comment 'Every copy is a copy of exactly one work'
+      (forall (c)
+        (if (Copy c)
+            (exists (w)
+              (and (Work w)
+                   (copyOf c w)
+                   (forall (v) (if (copyOf c v) (= v w))))))))
+
+    (forall (c w) (if (copyOf c w) (and (Copy c) (Work w))))
+
+    (cl-comment 'A loan links one member to one copy'
+      (forall ((l Loan))
+        (and (exists ((m Member)) (borrower l m))
+             (exists ((c Copy)) (lentCopy l c))
+             (exists ((d Instant)) (startsOn l d)))))
+
+    (forall (l m n)
+      (if (and (borrower l m) (borrower l n))
+          (= m n)))
+
+    (forall (l c e)
+      (if (and (lentCopy l c) (lentCopy l e))
+          (= c e)))
+
+    (forall (l)
+      (if (returnedOn l (returnDate l))
+          (exists (d)
+            (and (startsOn l d)
+                 (or (before d (returnDate l))
+                     (= d (returnDate l)))))))
+
+    (cl-comment "A copy is not lent twice at the same time"
+      (forall (c l k t)
+        (if (and (lentCopy l c)
+                 (lentCopy k c)
+                 (openAt l t)
+                 (openAt k t))
+            (= l k))))
+
+    (forall (l t)
+      (iff (openAt l t)
+           (and (Loan l)
+                (exists (s)
+                  (and (startsOn l s)
+                       (not (before t s))))
+                (not (exists (r)
+                       (and (returnedOn l r)
+                            (before r t)))))))
+
+    (cl-comment 'Lending periods, in days, depend on the kind of work'
+      (and
+        (= (lendingPeriod Novel) 28)
+        (= (lendingPeriod Textbook) 14)
+        (= (lendingPeriod Periodical) 7)
+        (= (maximumLoans Member) 5)
+        (= (maximumLoans Librarian) 12)
+        (= (finePerDay Novel) (cents 20))
+        (= (finePerDay Textbook) (cents 50))))
+
+    (forall (l c w k)
+      (if (and (lentCopy l c) (copyOf c w) (kind w k))
+          (= (dueDate l)
+             (addDays (startDate l) (lendingPeriod k)))))
+
+    (forall (l t)
+      (iff (overdue l t)
+           (and (openAt l t)
+                (before (dueDate l) t))))
+
+    (forall (l t)
+      (if (overdue l t)
+          (= (fine l t)
+             (times (daysBetween (dueDate l) t)
+                    (finePerDay (kindOfLoan l))))))
+
+    (cl-comment 'Nobody with an overdue loan may borrow'
+      (forall (m t)
+        (if (exists (l) (and (borrower l m) (overdue l t)))
+            (not (mayBorrow m t)))))
+
+    (forall (m t)
+      (if (and (Member m)
+               (lessThan (openLoanCount m t) (maximumLoans Member))
+               (not (exists (l) (and (borrower l m) (overdue l t)))))
+          (mayBorrow m t)))
+
+    (cl-comment 'Reservations form a queue for each work'
+      (forall (r s w)
+        (if (and (reservation r w)
+                 (reservation s w)
+                 (before (madeOn r) (madeOn s)))
+            (precedes r s w))))
+
+    (forall (r s q w)
+      (if (and (precedes r s w) (precedes s q w))
+          (precedes r q w)))
+
+    (forall (r w) (not (precedes r r w)))
+
+    (forall (w)
+      (if (exists (r) (reservation r w))
+          (exists (f)
+            (and (reservation f w)
+                 (forall (r)
+                   (if (and (reservation r w) (not (= r f)))
+                       (precedes f r w)))))))
+
+    (cl-comment 'Sequence markers: a list holds whatever its arguments say'
+      (and
+        (forall (x ...) (member x (list x ...)))
+        (forall (x y ...)
+          (if (member x (list ...))
+              (member x (list y ...))))
+        (= (length (list)) 0)
+        (forall (x ...)
+          (= (length (list x ...)) (plus 1 (length (list ...)))))))
+
+    (forall (...args)
+      (if (allAvailable ...args)
+          (not (anyLent ...args))))
+
+    (cl-comment 'Role-set form of particular acquisitions'
+      (and
+        (Acquisition (cl-roleset (item copy001) (price 1850) (source "Harbour Books")))
+        (Acquisition (cl-roleset (item copy002) (price 0) (source "anonymous donor")))))
+
+    (cl-comment 'Facts about the catalogue'
+      (and
+        (Novel mobyDick)
+        (Textbook "Introduction to Logic")
+        (copyOf copy001 mobyDick)
+        (copyOf copy002 mobyDick)
+        (title mobyDick 'Moby-Dick; or, The Whale')
+        (publicationYear mobyDick 1851)
+        (shelfMark copy001 '813.3 MEL')
+        (holds catalogue mobyDick "Introduction to Logic")))))
+
+(cl-text http://example.org/ontologies/library/queries.clif
+  (exists (m t) (and (Member m) (not (mayBorrow m t))))
+  (not (exists (c) (and (Copy c) (forall (w) (not (copyOf c w))))))
+  (forall (c)
+    ((cl-comment 'the relation is looked up through a term' statusRelation)
+     c
+     (currentStatus c))))

@@ -1,9 +1,10 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
 #include "cursiv/workspace/Document.hpp"
@@ -15,18 +16,10 @@ const T* as(const cursiv::AstNode* n) {
   return n && n->type == &cursiv::kAstTypeTag<T> ? static_cast<const T*>(n)
                                                  : nullptr;
 }
-inline bool modern_cases(zig::ZigCoreServices& services) {
+inline void modern_cases(zig::ZigCoreServices& services) {
   namespace ast = zig::ast;
   const auto& parser = *services.parser;
-  bool ok = true;
-  unsigned checks = 0;
-  auto check = [&](bool value, const char* message) {
-    ++checks;
-    if (!value) {
-      std::fprintf(stderr, "zig audit: %s\n", message);
-      ok = false;
-    }
-  };
+
   constexpr std::string_view valid[] = {
       R"ZIG(/// first
 /// second
@@ -95,10 +88,7 @@ const x = 1;
 )ZIG",
   };
   for (const auto source : valid) {
-    auto result = parser.parse(source, cursiv::kNoCancel);
-    check(result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty(),
-          "native-confirmed syntax");
+    cursiv::test::expectCleanParse(parser, source, source);
   }
   auto value = [](const cursiv::ParseResult& r) -> const ast::Expr* {
     auto root = as<ast::ContainerMembers>(r.value);
@@ -113,13 +103,10 @@ const x = 1;
     auto root = as<ast::ContainerMembers>(r.value);
     auto d = root && root->members.size() == 1 ? as<ast::Decl>(root->members[0])
                                                : nullptr;
-    check(root && root->docComment && *root->docComment == "//! one\n//! two",
-          "container doc lines");
-    check(d && d->docComment && *d->docComment == "/// first\n/// second" &&
-              d->pub,
-          "declaration doc lines");
-    check(d && d->parent == root && d->varDecl && d->varDecl->parent == d,
-          "declaration parents");
+    CHECK(root && root->docComment && *root->docComment == "//! one\n//! two");
+    CHECK(d && d->docComment && *d->docComment == "/// first\n/// second" &&
+          d->pub);
+    CHECK(d && d->parent == root && d->varDecl && d->varDecl->parent == d);
   }
   {
     auto r =
@@ -129,14 +116,13 @@ const x = 1;
                  ? as<ast::ContainerField>(c->body->members[0])
                  : nullptr;
     auto b = a ? as<ast::ContainerField>(c->body->members[1]) : nullptr;
-    check(c && c->kind == "enum" && c->body->parent == c, "enum container");
-    check(a && a->name && *a->name == "red" && !a->type && a->parent == c->body,
-          "bare enum name and parent");
-    check(b && b->name && *b->name == "blue" && !b->type &&
-              as<ast::NumberLiteral>(b->value) &&
-              as<ast::NumberLiteral>(b->value)->text == "3" &&
-              b->value->parent == b,
-          "enum value");
+    CHECK(c && c->kind == "enum" && c->body->parent == c);
+    CHECK(a && a->name && *a->name == "red" && !a->type &&
+          a->parent == c->body);
+    CHECK(b && b->name && *b->name == "blue" && !b->type &&
+          as<ast::NumberLiteral>(b->value) &&
+          as<ast::NumberLiteral>(b->value)->text == "3" &&
+          b->value->parent == b);
   }
   {
     auto r = parser.parse("const T = union(enum) { empty, number: i32, };",
@@ -146,12 +132,11 @@ const x = 1;
                  ? as<ast::ContainerField>(c->body->members[0])
                  : nullptr;
     auto b = a ? as<ast::ContainerField>(c->body->members[1]) : nullptr;
-    check(c && c->unionEnumTag && c->kind == "union", "tagged union");
-    check(a && a->name && *a->name == "empty" && !a->type, "bare union name");
-    check(
-        b && b->name && *b->name == "number" && as<ast::Identifier>(b->type) &&
-            as<ast::Identifier>(b->type)->name == "i32" && b->type->parent == b,
-        "typed union field");
+    CHECK(c && c->unionEnumTag && c->kind == "union");
+    CHECK(a && a->name && *a->name == "empty" && !a->type);
+    CHECK(b && b->name && *b->name == "number" &&
+          as<ast::Identifier>(b->type) &&
+          as<ast::Identifier>(b->type)->name == "i32" && b->type->parent == b);
   }
   {
     auto r = parser.parse("const T = struct { u32, []const u8, };",
@@ -160,37 +145,33 @@ const x = 1;
     auto a = c && c->body && c->body->members.size() == 2
                  ? as<ast::ContainerField>(c->body->members[0])
                  : nullptr;
-    check(a && !a->name && as<ast::Identifier>(a->type) &&
-              as<ast::Identifier>(a->type)->name == "u32",
-          "tuple field stays a type");
+    CHECK(a && !a->name && as<ast::Identifier>(a->type) &&
+          as<ast::Identifier>(a->type)->name == "u32");
   }
   {
     auto r = parser.parse("const T = **u32;", cursiv::kNoCancel);
     auto outer = as<ast::PtrType>(value(r));
     auto inner = outer ? as<ast::PtrType>(outer->base) : nullptr;
-    check(inner && inner->parent == outer && as<ast::Identifier>(inner->base) &&
-              as<ast::Identifier>(inner->base)->name == "u32" &&
-              inner->base->parent == inner,
-          "two pointer levels");
+    CHECK(inner && inner->parent == outer && as<ast::Identifier>(inner->base) &&
+          as<ast::Identifier>(inner->base)->name == "u32" &&
+          inner->base->parent == inner);
   }
   {
     auto r = parser.parse("const x = 0xff.p10;", cursiv::kNoCancel);
     auto n = as<ast::NumberLiteral>(value(r));
-    check(n && n->text == "0xff.p10", "hex float is one number");
+    CHECK(n && n->text == "0xff.p10");
   }
   {
     auto r = parser.parse("const x = 1e+2.foo;", cursiv::kNoCancel);
     auto m = as<ast::MemberExpr>(value(r));
     auto n = m ? as<ast::NumberLiteral>(m->object) : nullptr;
-    check(m && m->field == "foo" && n && n->text == "1e+2" && n->parent == m,
-          "number token boundary");
+    CHECK(m && m->field == "foo" && n && n->text == "1e+2" && n->parent == m);
   }
   {
     auto r = parser.parse("const s = \\\\one\n// gap\n  \\\\two\n;",
                           cursiv::kNoCancel);
     auto s = as<ast::StringLiteral>(value(r));
-    check(s && s->text == "\\\\one\n// gap\n  \\\\two",
-          "multiline string source");
+    CHECK(s && s->text == "\\\\one\n// gap\n  \\\\two");
   }
   {
     auto r = parser.parse("const x = foo() catch |err| fallback(err);",
@@ -200,10 +181,9 @@ const x = 1;
     auto arg = call && call->args.size() == 1
                    ? as<ast::Identifier>(call->args[0])
                    : nullptr;
-    check(b && b->op == "catch |err|" && as<ast::CallExpr>(b->left),
-          "catch operator source");
-    check(arg && arg->name == "err" && arg->parent == call && call->parent == b,
-          "catch expression parents");
+    CHECK(b && b->op == "catch |err|" && as<ast::CallExpr>(b->left));
+    CHECK(arg && arg->name == "err" && arg->parent == call &&
+          call->parent == b);
   }
   auto validate = [&](std::string source, std::string_view code,
                       unsigned expected) {
@@ -212,19 +192,18 @@ const x = 1;
     document.language = &services;
     document.parseResult =
         parser.parse(document.textDocument().getText(), cursiv::kNoCancel);
-    check(document.parseResult.accepted && !document.parseRecovered(),
-          "semantic error parses cleanly");
+    CHECK(document.parseResult.accepted && !document.parseRecovered());
     if (document.parseResult.value)
       document.parseResult.value->parent = &document;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(document, diagnostics,
-                                                 cursiv::kNoCancel);
+    const auto diagnostics = services.documentValidator->validateDocument(
+        document, cursiv::kNoCancel);
     unsigned count = 0;
-    for (const auto& diagnostic : diagnostics)
+    for (const auto& diagnostic : diagnostics) {
       if (diagnostic.code && diagnostic.code->isString() &&
           diagnostic.code->string() == code)
         ++count;
-    check(count == expected, "runtime diagnostic code and count");
+    }
+    CHECK(count == expected);
   };
   validate("const T = struct { a: u8, const A = 1; b: u8, };",
            "zig.field-order", 1);
@@ -239,8 +218,5 @@ const x = 1;
     validate("const x = " + std::string(number) + ";", "zig.number", 1);
   for (auto number : {"0", "0xff.p10", "0x1.fp-2", "1.25e+2", "0b10_10"})
     validate("const x = " + std::string(number) + ";", "zig.number", 0);
-  std::printf("zig audit: %zu native forms, %u checks\n", std::size(valid),
-              checks);
-  return ok;
 }
 }  // namespace zig_audit

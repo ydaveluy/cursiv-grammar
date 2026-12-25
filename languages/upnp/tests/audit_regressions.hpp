@@ -1,7 +1,8 @@
 #pragma once
-#include <cstdio>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "upnp/ast.hpp"
 #include "upnp/generated/Upnp/Module.hpp"
@@ -10,28 +11,18 @@ template <class T>
 T* as(cursiv::AstNode* p) {
   return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T*>(p) : nullptr;
 }
-inline bool run() {
+inline void run() {
   auto parser = upnp::generated::Upnp::createParser();
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "audit regression: %s\n", message);
-      ok = false;
-    }
-  };
+
   namespace ast = upnp::ast;
-  auto r = parser->parse(
+  auto r = cursiv::test::expectCleanParse(
+      *parser,
       "dc:title = \"a\" or dc:title = \"b\" and dc:title "
-      "doesNotContain \"2001: A Space Odyssey\"",
-      cursiv::kNoCancel);
-  check(r.accepted && !r.cst().recovered() && r.diagnostics.empty(),
-        "upnp valid syntax regression");
+      "doesNotContain \"2001: A Space Odyssey\"");
+
   auto* d = as<ast::SearchCrit>(r.value);
   auto* o = d ? as<ast::BinaryExpr>(d->expr) : nullptr;
-  check(o && o->op == ast::LogOp::or_ && as<ast::BinaryExpr>(o->right) &&
-            as<ast::BinaryExpr>(o->right)->op == ast::LogOp::and_,
-        "AND binds before OR");
-
-  return ok;
+  CHECK(o && o->op == ast::LogOp::or_ && as<ast::BinaryExpr>(o->right) &&
+        as<ast::BinaryExpr>(o->right)->op == ast::LogOp::and_);
 }
 }  // namespace audit_regressions

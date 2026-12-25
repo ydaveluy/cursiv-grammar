@@ -4,8 +4,7 @@
 cursiv_generate_language(ID gql
     GRAMMAR    gql/GqlGrammar.hpp
     NAMESPACE  gql::Gql
-    EXTENSIONS .gql
-    OUT        gql/generated)
+    EXTENSIONS .gql)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

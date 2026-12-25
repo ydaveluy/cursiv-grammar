@@ -13,4 +13,9 @@ struct Clade : cursiv::Extends<cursiv::AstNode> {
   vector<Clade*> children;
 };
 
+// The trees of a file, each closed by its `;`.
+struct Forest : cursiv::Extends<cursiv::AstNode> {
+  vector<Clade*> trees;
+};
+
 }  // namespace newick::ast

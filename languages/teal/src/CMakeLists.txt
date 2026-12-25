@@ -4,8 +4,7 @@
 cursiv_generate_language(ID teal
     GRAMMAR    teal/TealGrammar.hpp
     NAMESPACE  teal::Teal
-    EXTENSIONS .tl
-    OUT        teal/generated)
+    EXTENSIONS .tl)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

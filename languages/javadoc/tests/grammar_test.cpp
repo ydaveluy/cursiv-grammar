@@ -1,15 +1,13 @@
 // The smoke test of the language: every sample under example/ parses clean,
 // with no diagnostic and no repair, and builds a Documentation root.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include "javadoc/CoreServices.hpp"
 #include "javadoc/ast.hpp"
 #include "native_followup_cases.hpp"
@@ -17,48 +15,38 @@
 
 namespace {
 
-int fail(const std::string& what) {
-  std::fprintf(stderr, "javadoc: %s\n", what.c_str());
-  return 1;
-}
-
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<javadoc::JavadocCoreServices,
                              javadoc::JavadocSharedCoreServices,
                              javadoc::install_core_module>();
 
-  if (!javadoc_native_followup::run(language)) return 1;
-  if (!javadoc_nested::run(language)) return 1;
+  javadoc_native_followup::run(language);
+  javadoc_nested::run(language);
 
   int checked = 0;
-  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
+  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR}) {
     for (const auto& entry : std::filesystem::directory_iterator(dir)) {
       if (entry.path().extension() != ".javadoc") continue;
-      std::ifstream file(entry.path());
-      if (!file) return fail(entry.path().string() + ": not readable");
-      const std::string text((std::istreambuf_iterator<char>(file)),
-                             std::istreambuf_iterator<char>());
 
-      const cursiv::ParseResult result =
-          language.language.parser->parse(text, cursiv::kNoCancel);
-      if (result.cst().recovered())
-        return fail(entry.path().string() + ": the sample does not parse");
-      if (!result.diagnostics.empty())
-        return fail(entry.path().string() + ": the sample carries diagnostics");
+      const std::string text = cursiv::test::readFile(entry.path().string());
 
-      const cursiv::AstNode* const root = result.value;
-      if (root == nullptr ||
-          root->type != &cursiv::kAstTypeTag<javadoc::ast::Documentation>)
-        return fail(entry.path().string() +
-                    ": the parse built no Documentation");
+      const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+          *language.language.parser, text, entry.path().filename().string());
+
+      const auto* const root = result.valueAs<javadoc::ast::Documentation>();
+      REQUIRE(root != nullptr);
 
       ++checked;
     }
-  if (checked == 0) return fail("no .javadoc sample found");
+  }
+  CHECK(checked != 0);
+}
 
-  std::printf("javadoc: %d samples parse\n", checked);
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("javadoc_grammar_test");
 }

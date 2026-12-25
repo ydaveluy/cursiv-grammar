@@ -1,0 +1,175 @@
+% mailer.arg -- a mail repository guardian.
+% Each guardian keeps the mailboxes of some users in stable atomic storage.
+% Delivery to several boxes runs as one action, so that a message is either
+% in every box it was addressed to, or in none.
+
+user_id = string
+max_boxes = 500
+page_size = 20
+banner = "mail repository" || ", version 2"
+
+message = struct[sender: user_id, subject: string, body: string,
+                 sent: int, urgent: bool]
+msg_list = atomic_array[message]
+box = atomic_record[owner: user_id, mail: msg_list, unread: int]
+box_table = atomic_array[box]
+status = oneof[ok: null, full: int, closed: string]
+
+mailer = guardian is create handles add_user, deliver, read_mail, summary
+
+  stable boxes: box_table := box_table$new()
+  stable delivered: int := 0
+  stable refused: int := 0
+  log_lock: mutex[array[string]]
+  alive: bool := true
+
+  recover
+    log_lock := mutex[array[string]]$create(array[string]$new())
+    seize log_lock do
+      note(log_lock, "recovered " || int$unparse(box_table$size(boxes)))
+    end
+  end
+
+  background
+    while alive do
+      sleep(60)
+      enter topaction
+        total: int := 0
+        for b: box in box_table$elements(boxes) do
+          total := total + b.unread
+        end
+        if total > 1000 then
+          note(log_lock, "backlog of " || int$unparse(total))
+        elseif total = 0 then
+          continue
+        end
+      end
+    end
+  end
+
+  create = creator() returns(mailer)
+    log_lock := mutex[array[string]]$create(array[string]$new())
+    alive := true
+    return self
+  end create
+
+  add_user = handler(name: user_id) signals(exists, too_many(int))
+    if box_table$size(boxes) >= max_boxes then
+      signal too_many(max_boxes)
+    end
+    for b: box in box_table$elements(boxes) do
+      if b.owner = name then
+        signal exists
+      end
+    end
+    fresh: box := box${owner: name, mail: msg_list$new(), unread: 0}
+    box_table$addh(boxes, fresh)
+  end add_user
+
+  find = proc(name: user_id) returns(box) signals(no_such_user)
+    low: int := 1
+    high: int := box_table$size(boxes)
+    while low <= high do
+      mid: int := (low + high) // 2
+      current: box := boxes[mid]
+      if current.owner = name then
+        return current
+      elseif current.owner < name then
+        low := mid + 1
+      else
+        high := mid - 1
+      end
+    end
+    signal no_such_user
+  end find
+
+  % Deliver to every addressee concurrently, one subaction per box.
+  deliver = handler(m: message, to: array[user_id]) returns(int)
+            signals(no_such_user(user_id), box_full(user_id))
+    count: int := 0
+    coenter
+      action foreach name: user_id in array[user_id]$elements(to)
+        target: box := find(name)
+          except when no_such_user:
+            refused := refused + 1
+            abort signal no_such_user(name)
+          end
+        if msg_list$size(target.mail) >= 200 & ~m.urgent then
+          abort signal box_full(name)
+        end
+        msg_list$addh(target.mail, m)
+        target.unread := target.unread + 1
+        count := count + 1
+      process
+        note(log_lock, "delivery from " || m.sender)
+    end
+    delivered := delivered + count
+    return count
+  end deliver
+
+  read_mail = handler(name: user_id, from: int) returns(array[message])
+              signals(no_such_user, bad_page(int))
+    target: box := find(name)
+      resignal no_such_user
+    size: int := msg_list$size(target.mail)
+    if from < 1 cor from > size + 1 then
+      signal bad_page(from)
+    end
+    page: array[message] := array[message]$new()
+    i: int := from
+    while i <= size & array[message]$size(page) < page_size do
+      array[message]$addh(page, target.mail[i])
+      i := i + 1
+    end
+    target.unread := int$max(0, target.unread - array[message]$size(page))
+    return page
+  end read_mail
+
+  summary = handler() returns(string)
+    report: string := banner
+    urgent: int := 0
+    for b: box in box_table$elements(boxes) do
+      for m: message in msg_list$elements(b.mail) do
+        if m.urgent cand m.sent > 0 then
+          urgent := urgent + 1
+        end
+      end
+      report := report || "; " || b.owner || ": " || int$unparse(b.unread)
+    end
+    report := report || "; urgent: " || int$unparse(urgent)
+    report := report || "; delivered: " || int$unparse(delivered)
+    ratio: real := int$i2r(refused) / real$max(1.0, int$i2r(delivered))
+    if ratio > 0.25 then
+      report := report || "; too many refusals"
+    end
+    return report
+  end summary
+
+  note = proc(log: mutex[array[string]], line: string)
+    seize log do
+      lines: array[string] := log.value
+      array[string]$addh(lines, line)
+      if array[string]$size(lines) > 100 then
+        array[string]$reml(lines)
+      end
+      log.changed()
+    end
+  end note
+
+  describe = proc(s: status) returns(string)
+    tagcase s
+      tag ok: return "ok"
+      tag full n: int: return "full at " || int$unparse(n)
+      tag closed why: string: return why
+    end
+  end describe
+
+  usernames = iter() yields(user_id)
+    index: int := 0
+    while index < box_table$size(boxes) do
+      index := index + 1
+      yield boxes[index].owner
+    end
+  end usernames
+
+end mailer

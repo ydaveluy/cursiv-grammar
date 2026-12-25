@@ -1,9 +1,10 @@
 #pragma once
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "dart2/ast.hpp"
 
 namespace dart2_audit {
@@ -16,7 +17,7 @@ std::vector<const T*> nodes(const Result& result) {
   return found;
 }
 template <class Parser>
-bool modern_cases(const Parser& parser) {
+void modern_cases(const Parser& parser) {
   struct Case {
     std::string_view name;
     std::string_view source;
@@ -112,17 +113,17 @@ class C extends B { int value; C(int super.x, int this.value); }
       {"unsigned-shift", R"AUDIT(void f() { var x = value >>> 2; value >>>= 1; }
 )AUDIT"},
   };
-  bool all = true;
   for (const auto& test : cases) {
-    const auto result = parser.parse(test.source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(parser, test.source, test.name);
     using namespace ast;
     const auto* unit = cursiv::ast_cast<CompilationUnit>(result.value);
-    bool ok = result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty() && unit;
+    REQUIRE(unit);
     if (test.name == "implicit-mixin") {
       const auto values = nodes<ClassDecl>(result);
-      ok &= values.size() == 1 && !values[0]->superclass &&
-            values[0]->mixins.size() == 1;
+      REQUIRE(values.size() == 1);
+      CHECK(!values[0]->superclass);
+      CHECK(values[0]->mixins.size() == 1);
     } else if (test.name == "super-parameters" ||
                test.name == "typed-field-parameters") {
       bool super = false, field = false;
@@ -131,62 +132,75 @@ class C extends B { int value; C(int super.x, int this.value); }
                  (test.name != "typed-field-parameters" || p->type);
         field |= p->isThis && p->name == "value" && p->type;
       }
-      ok &= super && (test.name != "typed-field-parameters" || field);
+      CHECK(super);
+      if (test.name == "typed-field-parameters") CHECK(field);
     } else if (test.name == "field-function-parameter") {
       const auto values = nodes<Param>(result);
-      ok &= values.size() == 1 && values[0]->isThis && values[0]->name == "f" &&
-            values[0]->type && values[0]->functionSuffix &&
-            values[0]->functionSuffix->params;
+      REQUIRE(values.size() == 1);
+      CHECK(values[0]->isThis);
+      CHECK(values[0]->name == "f");
+      CHECK(values[0]->type);
+      REQUIRE(values[0]->functionSuffix);
+      CHECK(values[0]->functionSuffix->params);
     } else if (test.name == "enhanced-enum") {
       const auto values = nodes<EnumDecl>(result);
-      ok &= values.size() == 1;
-      if (values.size() == 1) {
-        const auto* e = values[0];
-        ok &= e->entries.size() == 2 && e->members.size() == 4;
-        if (e->entries.size() == 2)
-          ok &= e->entries[0]->name == "a" && e->entries[0]->args &&
-                e->entries[0]->args->items.size() == 1 &&
-                e->entries[1]->constructorName == "named" &&
-                e->entries[1]->args && e->entries[1]->args->items.size() == 1;
-      }
+      REQUIRE(values.size() == 1);
+      const auto* e = values[0];
+      CHECK(e->members.size() == 4);
+      REQUIRE(e->entries.size() == 2);
+      CHECK(e->entries[0]->name == "a");
+      REQUIRE(e->entries[0]->args);
+      CHECK(e->entries[0]->args->items.size() == 1);
+      CHECK(e->entries[1]->constructorName == "named");
+      REQUIRE(e->entries[1]->args);
+      CHECK(e->entries[1]->args->items.size() == 1);
     } else if (test.name == "generic-enum") {
       const auto values = nodes<EnumDecl>(result);
-      ok &= values.size() == 1 && values[0]->typeParameters.size() == 1 &&
-            values[0]->entries.size() == 1 &&
-            values[0]->entries[0]->typeArguments.size() == 1 &&
-            values[0]->entries[0]->args && values[0]->members.size() == 2;
+      REQUIRE(values.size() == 1);
+      CHECK(values[0]->typeParameters.size() == 1);
+      REQUIRE(values[0]->entries.size() == 1);
+      CHECK(values[0]->entries[0]->typeArguments.size() == 1);
+      CHECK(values[0]->entries[0]->args);
+      CHECK(values[0]->members.size() == 2);
     } else if (test.name == "enum-interfaces") {
       const auto values = nodes<EnumDecl>(result);
-      ok &= values.size() == 1 && values[0]->mixins.size() == 1 &&
-            values[0]->interfaces.size() == 1;
+      REQUIRE(values.size() == 1);
+      CHECK(values[0]->mixins.size() == 1);
+      CHECK(values[0]->interfaces.size() == 1);
     } else if (test.name == "enum-member-empty") {
       const auto values = nodes<EnumDecl>(result);
-      ok &= values.size() == 1 && values[0]->entries.size() == 1 &&
-            values[0]->members.empty();
+      REQUIRE(values.size() == 1);
+      CHECK(values[0]->entries.size() == 1);
+      CHECK(values[0]->members.empty());
     } else if (test.name == "legacy-typedef" ||
                test.name == "generic-typedef-returnless") {
       const auto values = nodes<TypedefDecl>(result);
-      ok &= values.size() == 1 && values[0]->typeParameters.size() == 1 &&
-            values[0]->functionParams &&
-            values[0]->functionParams->positional.size() == 1 &&
-            bool(values[0]->functionReturnType) ==
-                (test.name == "legacy-typedef");
+      REQUIRE(values.size() == 1);
+      CHECK(values[0]->typeParameters.size() == 1);
+      REQUIRE(values[0]->functionParams);
+      CHECK(values[0]->functionParams->positional.size() == 1);
+      CHECK(bool(values[0]->functionReturnType) ==
+            (test.name == "legacy-typedef"));
     } else if (test.name == "trailing-parameter-comma") {
       const auto functions = nodes<TopLevelFunction>(result);
       const auto types = nodes<ParamTypeList>(result);
-      ok &= functions.size() == 1 && functions[0]->params &&
-            functions[0]->params->positional.size() == 1 && types.size() == 1 &&
-            types[0]->positional.size() == 1;
+      REQUIRE(functions.size() == 1);
+      REQUIRE(functions[0]->params);
+      CHECK(functions[0]->params->positional.size() == 1);
+      REQUIRE(types.size() == 1);
+      CHECK(types[0]->positional.size() == 1);
     } else if (test.name == "script-tag" || test.name == "script-bom") {
-      ok &= unit && unit->scriptTag.starts_with("#!") &&
-            unit->declarations.size() == 1;
+      CHECK(unit->scriptTag.starts_with("#!"));
+      CHECK(unit->declarations.size() == 1);
     } else if (test.name == "bom") {
-      ok &= unit && unit->declarations.size() == 1;
+      CHECK(unit->declarations.size() == 1);
     } else if (test.name == "generic-lambda") {
       const auto values = nodes<FunctionExpr>(result);
-      ok &= values.size() == 1 && values[0]->typeParameters.size() == 1 &&
-            values[0]->params && values[0]->params->positional.size() == 1 &&
-            values[0]->bodyExpr;
+      REQUIRE(values.size() == 1);
+      CHECK(values[0]->typeParameters.size() == 1);
+      REQUIRE(values[0]->params);
+      CHECK(values[0]->params->positional.size() == 1);
+      CHECK(values[0]->bodyExpr);
     } else if (test.name == "constructor-tearoff" ||
                test.name == "generic-constructor-tearoff") {
       bool found = false;
@@ -194,21 +208,22 @@ class C extends B { int value; C(int super.x, int this.value); }
         found |= value->property == "new" && value->object &&
                  (test.name != "generic-constructor-tearoff" ||
                   cursiv::ast_cast<TypeApplyExpr>(value->object));
-      ok &= found;
+      CHECK(found);
     } else if (test.name == "type-arguments-function") {
       const auto values = nodes<TypeApplyExpr>(result);
-      ok &= values.size() == 1 && values[0]->typeArguments.size() == 1 &&
-            values[0]->expression;
+      REQUIRE(values.size() == 1);
+      CHECK(values[0]->typeArguments.size() == 1);
+      CHECK(values[0]->expression);
     } else if (test.name == "symbol-operator" || test.name == "symbol-spaced") {
       const auto values = nodes<SymbolLit>(result);
-      ok &= values.size() == (test.name == "symbol-operator" ? 1u : 4u);
-      for (const auto* value : values) ok &= value->text.starts_with("#");
+      CHECK(values.size() == (test.name == "symbol-operator" ? 1u : 4u));
+      for (const auto* value : values) CHECK(value->text.starts_with("#"));
     } else if (test.name == "generic-metadata") {
       bool found = false;
       for (const auto* value : nodes<Metadata>(result))
         found |= value->name == "A" && value->typeArguments.size() == 1 &&
                  value->args;
-      ok &= found;
+      CHECK(found);
     } else if (test.name == "parameter-forms") {
       bool optional = false, named = false, callback = false;
       for (const auto* value : nodes<ParamList>(result)) {
@@ -221,47 +236,44 @@ class C extends B { int value; C(int super.x, int this.value); }
         callback |= value->name == "callback" && value->type &&
                     value->functionSuffix && value->functionSuffix->params &&
                     value->functionSuffix->params->positional.size() == 1;
-      ok &= optional && named && callback;
+      CHECK(optional);
+      CHECK(named);
+      CHECK(callback);
     } else if (test.name == "unnamed-library") {
-      ok &= unit && unit->libraryName && unit->libraryName->parts.empty() &&
-            unit->libraryName->annotations.size() == 1 &&
-            unit->libraryName->annotations[0]->name == "deprecated" &&
-            unit->declarations.size() == 1;
+      REQUIRE(unit->libraryName);
+      CHECK(unit->libraryName->parts.empty());
+      REQUIRE(unit->libraryName->annotations.size() == 1);
+      CHECK(unit->libraryName->annotations[0]->name == "deprecated");
+      CHECK(unit->declarations.size() == 1);
     } else if (test.name == "external-fields") {
       const auto values = nodes<VarSpec>(result);
       bool staticField = false;
-      ok &= values.size() == 3;
+      CHECK(values.size() == 3);
       for (const auto* value : values) {
-        ok &= value->isExternal && value->type && value->vars.size() == 1;
+        CHECK(value->isExternal);
+        CHECK(value->type);
+        CHECK(value->vars.size() == 1);
         staticField |= value->isStatic;
       }
-      ok &= staticField;
+      CHECK(staticField);
     } else if (test.name == "unsigned-shift") {
       bool found = false;
       for (const auto* value : nodes<BinaryExpr>(result))
         found |= value->op == ">>>";
-      ok &= found;
+      CHECK(found);
     } else if (test.name == "string-dollar-boundary") {
       bool foo = false, bar = false;
       for (const auto* value : nodes<Ident>(result)) {
         foo |= value->name == "foo";
         bar |= value->name == "bar";
       }
-      ok &= foo && bar;
+      CHECK(foo);
+      CHECK(bar);
     } else if (test.name == "empty-unit") {
-      ok &= unit && unit->declarations.empty() && !unit->exprEntry &&
-            !unit->stmtEntry;
-    }
-    if (!ok) {
-      std::fprintf(stderr,
-                   "dart2 audit: %.*s failed (accepted=%d recovered=%d "
-                   "diagnostics=%zu)\n",
-                   static_cast<int>(test.name.size()), test.name.data(),
-                   result.accepted, result.cst().recovered(),
-                   result.diagnostics.size());
-      all = false;
+      CHECK(unit->declarations.empty());
+      CHECK(!unit->exprEntry);
+      CHECK(!unit->stmtEntry);
     }
   }
-  return all;
 }
 }  // namespace dart2_audit

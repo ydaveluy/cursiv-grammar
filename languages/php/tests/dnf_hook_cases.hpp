@@ -1,11 +1,11 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
@@ -47,14 +47,7 @@ inline std::string describe(const a::TypeRef* type) {
   return result;
 }
 
-inline bool run(const php::PhpCoreServices& services) {
-  bool ok = true;
-  const auto check = [&](bool value, const char* name, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "php DNF/hooks %s: %s\n", name, message);
-      ok = false;
-    }
-  };
+inline void run(const php::PhpCoreServices& services) {
   // Exact PHP8.5.11 TOKEN_PARSE verdicts. Validation checks cover the local
   // hook/type facts; constant value compatibility (-1) needs expression typing.
   struct Case {
@@ -176,35 +169,31 @@ inline bool run(const php::PhpCoreServices& services) {
     const auto parsed = services.parser->parse(test.source, cursiv::kNoCancel);
     const bool clean = parsed.accepted && !parsed.cst().recovered() &&
                        parsed.diagnostics.empty() && parsed.value;
-    check(clean == test.syntax, test.name, "native TOKEN_PARSE syntax verdict");
+    CHECK(clean == test.syntax);
     if (!clean) continue;
-    check(parsed.cst().text() == test.source, test.name,
-          "complete source preserved");
+    CHECK(parsed.cst().text() == test.source);
     std::unordered_set<const cursiv::AstNode*> seen;
     std::vector<const cursiv::AstNode*> work = {parsed.value};
     while (!work.empty()) {
       const auto* node = work.back();
       work.pop_back();
       if (!seen.insert(node).second) {
-        check(false, test.name, "unique AST ownership");
+        CHECK(!"unique AST ownership");
         continue;
       }
       services.astReflection->visitProperties(*node, [&](auto, auto,
                                                          const auto& child) {
-        check(child.parent == node && node->cstNodeId < parsed.cst().size() &&
-                  child.cstNodeId < parsed.cst().size() &&
-                  parsed.cst().contains(node->cstNodeId, child.cstNodeId),
-              test.name, "typed child owner and CST containment");
+        CHECK(child.parent == node && node->cstNodeId < parsed.cst().size() &&
+              child.cstNodeId < parsed.cst().size() &&
+              parsed.cst().contains(node->cstNodeId, child.cstNodeId));
         work.push_back(&child);
       });
     }
-    check(seen.size() == parsed.nodes().size() && !parsed.value->parent,
-          test.name, "all allocated nodes reachable once");
+    CHECK(seen.size() == parsed.nodes().size() && !parsed.value->parent);
     if (test.validation >= 0) {
       const auto validation =
           cursiv::test::validationHelper(services, std::string(test.source));
-      check(validation.diagnostics.empty() == (test.validation == 0), test.name,
-            "native local earlycompile verdict");
+      CHECK(validation.diagnostics.empty() == (test.validation == 0));
       if (test.validation == 1) {
         bool local = false;
         for (const auto& diagnostic : validation.diagnostics)
@@ -213,8 +202,7 @@ inline bool run(const php::PhpCoreServices& services) {
               (*diagnostic.code == std::string_view("php.property-hook") ||
                *diagnostic.code == std::string_view("php.property-promotion") ||
                *diagnostic.code == std::string_view("php.type-composition"));
-        check(local, test.name,
-              "diagnostic comes from the targeted local check");
+        CHECK(local);
       }
     }
     const std::string_view name(test.name);
@@ -240,40 +228,36 @@ inline bool run(const php::PhpCoreServices& services) {
                                    : name == "dnf-right"    ? "A|(B&C)"
                                    : name == "dnf-two"      ? "(A&B)|(C&D)"
                                                             : "static";
-      check(function && function->returnType &&
-                describe(function->returnType) == expected &&
-                function->returnType->parent == function,
-            test.name, "exact typed DNF structure, order and return owner");
+      CHECK(function && function->returnType &&
+            describe(function->returnType) == expected &&
+            function->returnType->parent == function);
     }
     for (const auto* node : parsed.nodes()) {
       if (const auto* hook = as<a::PropertyHook>(node)) {
         if (name == "hook-basic" || name == "hook-casefold")
-          check(!hook->hasParams && hook->params.empty(), test.name,
-                "absent parameters retained without invented implicit value");
+          CHECK(!hook->hasParams && hook->params.empty());
         if (name == "hook-get-params" || name == "hook-set-empty-params")
-          check(hook->hasParams && hook->params.empty(), test.name,
-                "explicit empty parameter list retained");
-        if (name == "hook-set-one-param")
-          check(hook->hasParams && hook->params.size() == 1 &&
-                    hook->params[0]->name &&
-                    hook->params[0]->name->name == "$value" &&
-                    describe(hook->params[0]->type) == "int" &&
-                    hook->params[0]->parent == hook,
-                test.name, "explicit typed set parameter retained");
+          CHECK(hook->hasParams && hook->params.empty());
+        if (name == "hook-set-one-param") {
+          CHECK(hook->hasParams && hook->params.size() == 1 &&
+                hook->params[0]->name &&
+                hook->params[0]->name->name == "$value" &&
+                describe(hook->params[0]->type) == "int" &&
+                hook->params[0]->parent == hook);
+        }
         if (name == "hook-reference-get" || name == "hook-reference-set")
-          check(hook->byRef, test.name, "native hook reference flag retained");
+          CHECK(hook->byRef);
       }
-      if (name == "qualified-builtin-prefix")
-        if (const auto* parameter = as<a::Param>(node))
-          check(describe(parameter->type) == "int\\A" &&
-                    as<a::NamedTypeRef>(parameter->type),
-                test.name, "qualified name is not cut into a primitive type");
+      if (name == "qualified-builtin-prefix") {
+        if (const auto* parameter = as<a::Param>(node)) {
+          CHECK(describe(parameter->type) == "int\\A" &&
+                as<a::NamedTypeRef>(parameter->type));
+        }
+      }
       if (name == "constant-static")
         if (const auto* constant = as<a::ConstMember>(node))
-          check(as<a::StaticTypeRef>(constant->type), test.name,
-                "constant types use the native static-enabled context");
+          CHECK(as<a::StaticTypeRef>(constant->type));
     }
   }
-  return ok;
 }
 }  // namespace dnf_hook_cases

@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstMetaData.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -46,10 +47,8 @@ T* as(cursiv::AstNode* n) {
 }
 
 cursiv::ParseResult build(std::string_view text) {
-  cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
-  CHECK(r.accepted);
-  CHECK(!r.cst().recovered());
-  CHECK(r.diagnostics.empty());
+  cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), text);
+
   return r;
 }
 
@@ -140,10 +139,9 @@ void corpus() {
         std::string(CURSIV_EXAMPLE_DIR) + "/example/" + name;
     const std::string text = read_file(path);
     CHECK(!text.empty());
-    const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
-    CHECK(r.accepted);
-    CHECK(!r.cst().recovered());
-    CHECK(r.diagnostics.empty());
+    const cursiv::ParseResult r =
+        cursiv::test::expectCleanParse(engine(), text);
+
     ast::Document* const doc = r.valueAs<ast::Document>();
     CHECK(doc != nullptr && !doc->units.empty());
   }
@@ -155,16 +153,14 @@ void corpus() {
       read_file(std::string(CURSIV_EXAMPLE_DIR) + "/example/test6.kquery");
   const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
   ast::Document* const doc = r.valueAs<ast::Document>();
-  CHECK(doc != nullptr && doc->units.size() == 4);
-  if (doc == nullptr || doc->units.size() != 4) return;
+  REQUIRE(doc != nullptr && doc->units.size() == 4);
 
   ast::ArrayDecl* const a0 = as<ast::ArrayDecl>(doc->units[0]);
   CHECK(a0 != nullptr && a0->name == "sample1_pse" && a0->size == "4" &&
         a0->domain == "w32" && a0->range == "w8" && a0->symbolic);
 
   ast::QueryCommand* const q = as<ast::QueryCommand>(doc->units[3]);
-  CHECK(q != nullptr && q->constraints.size() == 6);
-  if (q == nullptr || q->constraints.size() != 6) return;
+  REQUIRE(q != nullptr && q->constraints.size() == 6);
 
   ast::NamedExpr* const first = as<ast::NamedExpr>(q->constraints[0]);
   CHECK(first == nullptr);  // the first constraint is a bare Ule, unlabelled
@@ -196,17 +192,13 @@ void operator_fixture() {
   const std::string text =
       read_file(std::string(CURSIV_TEST_DIR) + "/fixtures/operators.kquery");
   CHECK(!text.empty());
-  const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
-  CHECK(r.accepted);
-  CHECK(!r.cst().recovered());
-  CHECK(r.diagnostics.empty());
+  const cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), text);
+
   ast::Document* const doc = r.valueAs<ast::Document>();
-  CHECK(doc != nullptr && doc->units.size() == 2);
-  if (doc == nullptr || doc->units.size() != 2) return;
+  REQUIRE(doc != nullptr && doc->units.size() == 2);
 
   ast::QueryCommand* const q = as<ast::QueryCommand>(doc->units[1]);
-  CHECK(q != nullptr);
-  if (q == nullptr) return;
+  REQUIRE(q != nullptr);
   CHECK(q->constraints.size() == 25);
   CHECK(q->evalExprs.size() == 1);
   CHECK(q->evalArrayNames.size() == 2 && q->evalArrayNames[0] == "x" &&
@@ -261,10 +253,8 @@ void native_klee_forms() {
                           : nullptr;
   CHECK(array && array->name == "const-array" && array->size.empty() &&
         array->values.size() == 2 && array->values[0]->text == "1_0");
-  CHECK(query && query->constraints.size() == 2 &&
-        query->evalExprs.size() == 5);
-  if (!query || query->evalExprs.size() != 5 || query->constraints.size() != 2)
-    return;
+  REQUIRE(query && query->constraints.size() == 2 &&
+          query->evalExprs.size() == 5);
   const auto* first = as<ast::BinaryExpr>(query->constraints[0]);
   const auto* negation = first ? as<ast::UnaryExpr>(first->left) : nullptr;
   CHECK(negation && negation->op == "Not" && negation->width.empty());
@@ -289,6 +279,7 @@ void native_klee_forms() {
 }  // namespace
 
 int main() {
+  cursiv::test::countExpectations();
   accepted_and_refused_texts();
   named_and_bare_are_one_class();
   array_declarations();

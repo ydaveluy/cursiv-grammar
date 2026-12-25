@@ -10,7 +10,7 @@ inline J lyric_view(const lrc::ast::Document& doc) {
                  {"author", ""}, {"lrc_creator", ""}, {"length", ""},
                  {"editor", ""}, {"version", ""}};
   std::int64_t offset = 0;
-  for (auto* r : doc.lines)
+  for (auto* r : doc.lines) {
     if (auto* m = cursiv::ast_cast<lrc::ast::Metadata>(r)) {
       std::string key;
       if (m->key == "ar")
@@ -34,10 +34,11 @@ inline J lyric_view(const lrc::ast::Document& doc) {
       if (m->key == "offset")
         if (auto x = lrc::integer(m->value)) offset = *x;
     }
+  }
   std::vector<std::pair<std::int64_t, std::string_view>> rows;
-  for (auto* r : doc.lines)
+  for (auto* r : doc.lines) {
     if (auto* l = cursiv::ast_cast<lrc::ast::Line>(r))
-      for (auto* t : l->timestamps)
+      for (auto* t : l->timestamps) {
         if (auto ms = lrc::milliseconds(*t)) {
           if (offset > 0 &&
               *ms > std::numeric_limits<std::int64_t>::max() - offset)
@@ -47,6 +48,8 @@ inline J lyric_view(const lrc::ast::Document& doc) {
             continue;
           rows.emplace_back(*ms + offset, l->text);
         }
+      }
+  }
   std::stable_sort(rows.begin(), rows.end(), [](const auto& a, const auto& b) {
     return a.first < b.first;
   });

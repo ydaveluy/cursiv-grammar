@@ -4,8 +4,7 @@
 cursiv_generate_language(ID yini
     GRAMMAR    yini/YiniGrammar.hpp
     NAMESPACE  yini::Yini
-    EXTENSIONS .yini
-    OUT        yini/generated)
+    EXTENSIONS .yini)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

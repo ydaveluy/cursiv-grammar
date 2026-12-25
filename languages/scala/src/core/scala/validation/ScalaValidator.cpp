@@ -201,9 +201,7 @@ void ScalaValidator::checkSpelling(const cursiv::AstNode& node,
     check_name(n->prefix, node, accept, "prefix");
   if (const auto* n = cursiv::ast_cast<ast::ClassDef>(&node))
     check_names(n->ctorModifiers, node, accept, "ctorModifiers");
-  check_modifiers<ast::Dcl, ast::ClassParam, ast::PatDef, ast::DefDef,
-                  ast::SecondaryCtorDef, ast::TypeDef, ast::ClassDef,
-                  ast::TraitDef, ast::ObjectDef>(node, accept);
+  check_modifiers<ast::Declaration, ast::ClassParam>(node, accept);
 }
 
 void register_validation_checks(ScalaCoreServices& services) {

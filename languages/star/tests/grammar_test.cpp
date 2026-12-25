@@ -1,54 +1,36 @@
 // The smoke test of the language: build the container the way a workspace
 // does, read the sample, and check the tree.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 
 #include "cursiv/Check.hpp"
 #include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include "star/CoreServices.hpp"
 #include "star/ast.hpp"
 
 namespace {
 
-int fail(const char* what) {
-  std::fprintf(stderr, "star: %s\n", what);
-  return 1;
-}
-
-int check(const char* path) {
-  std::ifstream file(path);
-  if (!file) return fail("a sample document is not readable");
-  const std::string text((std::istreambuf_iterator<char>(file)),
-                         std::istreambuf_iterator<char>());
+void check(const char* path) {
+  const std::string text = cursiv::test::readFile(path);
 
   const auto language = cursiv::createLanguage<star::StarCoreServices,
                                                star::StarSharedCoreServices,
                                                star::install_core_module>();
 
   const cursiv::ParseResult result =
-      language.language.parser->parse(text, cursiv::kNoCancel);
-  if (result.cst().recovered()) return fail("a sample does not parse");
+      cursiv::test::expectCleanParse(*language.language.parser, text, path);
 
-  const cursiv::AstNode* const root = result.value;
-  if (root == nullptr || root->type != &cursiv::kAstTypeTag<star::ast::Doc>)
-    return fail("the parse built no document");
+  const auto* const root = result.valueAs<star::ast::Doc>();
+  REQUIRE(root != nullptr);
 
-  const auto& doc = *static_cast<const star::ast::Doc*>(root);
-  if (doc.blocks.empty()) return fail("the document holds no data block");
-
-  return 0;
+  const auto& doc = *root;
+  CHECK(!doc.blocks.empty());
 }
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   {
     const auto language = cursiv::createLanguage<star::StarCoreServices,
                                                  star::StarSharedCoreServices,
@@ -61,12 +43,19 @@ int main() {
           cursiv::test::readFile(file.path().string()),
           file.path().filename().string());
   }
-  for (const char* const path : {CURSIV_EXAMPLE_DIR "/example1.star",
-                                 CURSIV_EXAMPLE_DIR "/example3.star",
-                                 CURSIV_EXAMPLE_DIR "/example4.star",
-                                 CURSIV_TEST_DIR "/coverage.star"}) {
-    if (const int rc = check(path); rc != 0) return rc;
+  for (const char* const path :
+       {CURSIV_EXAMPLE_DIR "/atp.star", CURSIV_EXAMPLE_DIR "/example1.star",
+        CURSIV_EXAMPLE_DIR "/example3.star",
+        CURSIV_EXAMPLE_DIR "/example4.star", CURSIV_EXAMPLE_DIR "/hem.star",
+        CURSIV_TEST_DIR "/coverage.star"}) {
+    check(path);
   }
-  std::puts("star: the samples parse");
-  return 0;
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("star_grammar_test");
 }

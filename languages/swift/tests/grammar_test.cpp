@@ -5,10 +5,7 @@
 // The smoke test of the language: every file under example/ parses clean (no
 // recovery) and roots at ast::File.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 
 #include "cursiv/Check.hpp"
@@ -21,21 +18,10 @@
 
 namespace {
 
-int fail(const std::string& what) {
-  std::fprintf(stderr, "swift: %s\n", what.c_str());
-  return 1;
-}
-
 template <class T>
 const T* as(const cursiv::AstNode* node) {
   if (node == nullptr || node->type != &cursiv::kAstTypeTag<T>) return nullptr;
   return static_cast<const T*>(node);
-}
-
-std::string read_file(const std::filesystem::path& path) {
-  std::ifstream file(path);
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
 }
 
 // Swift's default operator precedence is ordinary Swift source
@@ -44,13 +30,12 @@ std::string read_file(const std::filesystem::path& path) {
 // left to right, same as this campaign's `haskell` port. This
 // probe pins that shape down: it must not silently start grouping by
 // precedence (or stop being flat) without this assertion being revisited.
-bool check_precedence_stays_flat(const cursiv::Parser& parser) {
-  const std::string text = read_file(CURSIV_TEST_DIR "/precedence.swift");
-  const cursiv::ParseResult result = parser.parse(text, cursiv::kNoCancel);
-  if (result.cst().recovered()) {
-    std::fprintf(stderr, "swift: precedence.swift: did not parse clean\n");
-    return false;
-  }
+void check_precedence_stays_flat(const cursiv::Parser& parser) {
+  const std::string text =
+      cursiv::test::readFile(CURSIV_TEST_DIR "/precedence.swift");
+  const cursiv::ParseResult result =
+      cursiv::test::expectCleanParse(parser, text);
+
   const auto* file = as<swift::ast::File>(result.value);
   const auto* decl = file && !file->statements.empty()
                          ? as<swift::ast::VariableDecl>(file->statements[0])
@@ -59,62 +44,39 @@ bool check_precedence_stays_flat(const cursiv::Parser& parser) {
       decl && !decl->bindings.empty()
           ? as<swift::ast::BinaryChainExpr>(decl->bindings[0]->initializer)
           : nullptr;
-  if (chain == nullptr || chain->items.size() != 2) {
-    std::fprintf(stderr,
-                 "swift: precedence.swift: expected a flat two-item chain "
-                 "for `1 + 2 * 3`\n");
-    return false;
-  }
+  REQUIRE(chain != nullptr);
+  REQUIRE(chain->items.size() == 2);
   const auto* plus = as<swift::ast::BinaryOp>(chain->items[0]);
   const auto* times = as<swift::ast::BinaryOp>(chain->items[1]);
-  if (plus == nullptr || plus->op != "+" || times == nullptr ||
-      times->op != "*") {
-    std::fprintf(stderr,
-                 "swift: precedence.swift: expected items [+, *], not "
-                 "precedence-grouped\n");
-    return false;
-  }
-  return true;
+  REQUIRE(plus != nullptr);
+  CHECK(plus->op == "+");
+  REQUIRE(times != nullptr);
+  CHECK(times->op == "*");
 }
 
 // `(Int)` is `Int` in parentheses, a tuple type having none or at least two
 // elements (Types.md), and a bare `catch` has no pattern.
-bool check_parens_and_bare_catch(const cursiv::Parser& parser) {
-  const cursiv::ParseResult result =
-      parser.parse("var t: (Int) = 3\ndo {\n} catch {\n}\n", cursiv::kNoCancel);
-  if (result.cst().recovered()) {
-    std::fprintf(stderr,
-                 "swift: `(Int)` and `catch {}`: did not parse clean\n");
-    return false;
-  }
+void check_parens_and_bare_catch(const cursiv::Parser& parser) {
+  const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+      parser, "var t: (Int) = 3\ndo {\n} catch {\n}\n");
+
   const auto* file = as<swift::ast::File>(result.value);
-  if (file == nullptr || file->statements.size() != 2) {
-    std::fprintf(stderr, "swift: expected two statements\n");
-    return false;
-  }
+  REQUIRE(file != nullptr);
+  REQUIRE(file->statements.size() == 2);
   const auto* decl = as<swift::ast::VariableDecl>(file->statements[0]);
   const auto* pattern =
       decl && !decl->bindings.empty()
           ? as<swift::ast::IdentifierPattern>(decl->bindings[0]->pattern)
           : nullptr;
-  if (pattern == nullptr ||
-      as<swift::ast::NamedType>(pattern->type) == nullptr) {
-    std::fprintf(stderr, "swift: expected `(Int)` to read as the NamedType\n");
-    return false;
-  }
+  REQUIRE(pattern != nullptr);
+  REQUIRE(as<swift::ast::NamedType>(pattern->type) != nullptr);
   const auto* stmt = as<swift::ast::DoStmt>(file->statements[1]);
-  if (stmt == nullptr || stmt->catches.size() != 1 ||
-      !stmt->catches[0]->patterns.empty()) {
-    std::fprintf(stderr, "swift: expected one catch clause, with no pattern\n");
-    return false;
-  }
-  return true;
+  REQUIRE(stmt != nullptr);
+  REQUIRE(stmt->catches.size() == 1);
+  CHECK(stmt->catches[0]->patterns.empty());
 }
 
-}  // namespace
-
-int main() {
-  if (!audit_regressions::run()) return 1;
+void the_examples_parse() {
   const auto language = cursiv::createLanguage<swift::SwiftCoreServices,
                                                swift::SwiftSharedCoreServices,
                                                swift::install_core_module>();
@@ -122,20 +84,15 @@ int main() {
                             "struct while {}", "let (ok, let) = (1, 2)"}) {
     const auto parsed =
         language.language.parser->parse(source, cursiv::kNoCancel);
-    if (parsed.accepted && !parsed.cst().recovered() &&
-        parsed.diagnostics.empty())
-      return fail(std::string("reserved name accepted in ") + source);
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
   }
   for (const auto source :
        {"let `class` = 1\nlet value = `class`",
         "let actor = 1\nlet value = actor",
         "struct Box { let `class`: Int }\nlet x = box.class",
         "func f(in x: Int) {}\nf(in: 1)"}) {
-    const auto parsed =
-        language.language.parser->parse(source, cursiv::kNoCancel);
-    if (!parsed.accepted || parsed.cst().recovered() ||
-        !parsed.diagnostics.empty())
-      return fail(std::string("valid identifier rejected in ") + source);
+    cursiv::test::expectCleanParse(*language.language.parser, source, source);
   }
   // Inputs found by fuzzing that once broke the parser.
   for (const auto& file :
@@ -145,34 +102,36 @@ int main() {
                                   file.path().filename().string());
 
   {
-    const auto parsed = language.language.parser->parse(
-        "precedencegroup Flags {\nassignment: true\nassignment: false\n}\n",
-        cursiv::kNoCancel);
+    const auto parsed = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "precedencegroup Flags {\nassignment: true\nassignment: false\n}\n");
     const swift::ast::PrecedenceGroupDecl* group = nullptr;
-    for (const auto* node : parsed.nodes())
+    for (const auto* node : parsed.nodes()) {
       if (const auto* n =
               cursiv::ast_cast<swift::ast::PrecedenceGroupDecl>(node))
         group = n;
-    if (!parsed.accepted || parsed.cst().recovered() ||
-        !parsed.diagnostics.empty() || !group ||
-        group->assignments.size() != 2 || !group->assignments[0] ||
-        group->assignments[1] || group->isAssignment())
-      return fail("assignment attributes retain both Boolean values");
+    }
+
+    REQUIRE(group);
+    REQUIRE(group->assignments.size() == 2);
+    REQUIRE(group->assignments[0]);
+    REQUIRE(!group->assignments[1]);
+    CHECK(!group->isAssignment());
   }
 
   {
-    const auto parsed = language.language.parser->parse(
-        "let a: Int? = 1\nvar g = 0\nif let n = a { g = n }\nlet b = 1\n",
-        cursiv::kNoCancel);
+    const auto parsed = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "let a: Int? = 1\nvar g = 0\nif let n = a { g = n }\nlet b = 1\n");
     const auto* file = as<swift::ast::File>(parsed.value);
-    if (!parsed.accepted || !parsed.diagnostics.empty() || !file ||
-        file->statements.size() != 4)
-      return fail("expected four statements around the conditional binding");
+
+    REQUIRE(file);
+    CHECK(file->statements.size() == 4);
   }
 
-  if (!native_regressions::run(language.language)) return 1;
-  if (!native_followup::run(language.language)) return 1;
-  if (!swift_raw_escapes::run(language.language)) return 1;
+  native_regressions::run(language.language);
+  native_followup::run(language.language);
+  swift_raw_escapes::run(language.language);
 
   int seen = 0;
   for (const auto& entry :
@@ -180,27 +139,27 @@ int main() {
     if (!entry.is_regular_file() || entry.path().extension() != ".swift")
       continue;
     ++seen;
-    std::ifstream file(entry.path());
-    if (!file) return fail(entry.path().string() + ": not readable");
-    const std::string text((std::istreambuf_iterator<char>(file)),
-                           std::istreambuf_iterator<char>());
 
-    const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail(entry.path().string() + ": did not parse clean");
+    const std::string text = cursiv::test::readFile(entry.path().string());
+    CHECK(!text.empty());
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr || root->type != &cursiv::kAstTypeTag<swift::ast::File>)
-      return fail(entry.path().string() + ": wrong root type");
+    const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+        *language.language.parser, text, entry.path().filename().string());
+
+    const auto* const root = result.valueAs<swift::ast::File>();
+    CHECK(root != nullptr);
   }
-  if (seen == 0) return fail("no .swift file found under " CURSIV_EXAMPLE_DIR);
+  REQUIRE(seen != 0);
 
-  if (!check_precedence_stays_flat(*language.language.parser))
-    return fail("precedence.swift: AST shape check failed");
-  if (!check_parens_and_bare_catch(*language.language.parser))
-    return fail("`(Int)` and `catch {}`: AST shape check failed");
+  check_precedence_stays_flat(*language.language.parser);
+  check_parens_and_bare_catch(*language.language.parser);
+}
 
-  std::printf("swift: %d example(s) parse clean\n", seen);
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  audit_regressions::run();
+  the_examples_parse();
+  return cursiv::test::report("swift_grammar_test");
 }

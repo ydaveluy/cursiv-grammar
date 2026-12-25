@@ -4,8 +4,7 @@
 cursiv_generate_language(ID clojure
     GRAMMAR    clojure/ClojureGrammar.hpp
     NAMESPACE  clojure::Clojure
-    EXTENSIONS .clj
-    OUT        clojure/generated)
+    EXTENSIONS .clj)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

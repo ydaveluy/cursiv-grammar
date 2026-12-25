@@ -4,8 +4,7 @@
 cursiv_generate_language(ID pascal
     GRAMMAR    pascal/PascalGrammar.hpp
     NAMESPACE  pascal::Pascal
-    EXTENSIONS .pas
-    OUT        pascal/generated)
+    EXTENSIONS .pas)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

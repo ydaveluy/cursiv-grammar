@@ -1,10 +1,10 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <variant>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "protobuf/Numbers.hpp"
@@ -196,92 +196,77 @@ inline constexpr Case cases[] = {
      true, "protobuf.reserved-range"},
 };
 
-inline bool run(const auto& language) {
+inline void run(const auto& language) {
   namespace ast = protobuf::ast;
-  const auto fail = [](const char* name, const char* reason) {
-    std::fprintf(stderr, "protobuf proto2 %s: %s\n", name, reason);
-    return false;
-  };
+
   for (const auto& test : cases) {
     const auto result = language.parser->parse(test.source, cursiv::kNoCancel);
     const bool clean = result.accepted && !result.cst().recovered() &&
                        result.diagnostics.empty();
-    if (clean != test.clean) {
-      std::fprintf(stderr,
-                   "protobuf proto2 %s: accepted=%d recovered=%d "
-                   "diagnostics=%zu source=%.*s\n",
-                   test.name, result.accepted, result.cst().recovered(),
-                   result.diagnostics.size(),
-                   static_cast<int>(test.source.size()), test.source.data());
-      for (const auto& diagnostic : result.diagnostics)
-        std::fprintf(stderr, "  kind=%u begin=%u end=%u element=%u\n",
-                     unsigned(diagnostic.kind), unsigned(diagnostic.begin),
-                     unsigned(diagnostic.end), unsigned(diagnostic.element));
-      return fail(test.name, "unexpected syntactic acceptance");
-    }
+    CHECK(clean == test.clean);
     if (!clean) continue;
     const auto* document = cursiv::ast_cast<ast::Document>(result.value);
-    if (!document) return fail(test.name, "document AST missing");
+    REQUIRE(document);
     for (const auto* node : result.nodes())
-      if (node != document && !node->parent)
-        return fail(test.name, "unowned AST node");
+      CHECK(node == document || node->parent);
     const auto validation =
         cursiv::test::validationHelper(language, std::string(test.source));
     if (*test.validationCode) {
       bool found = false;
       for (const auto& diagnostic : validation.diagnostics)
         found |= diagnostic.code && *diagnostic.code == test.validationCode;
-      if (!found) return fail(test.name, test.validationCode);
-    } else if (!validation.diagnostics.empty()) {
-      for (const auto& diagnostic : validation.diagnostics)
-        std::fprintf(stderr, "  validation=%s\n", diagnostic.message.c_str());
-      return fail(test.name, "valid source produced validation diagnostics");
-    }
+      REQUIRE(found);
+    } else
+      CHECK(validation.diagnostics.empty());
     const auto name = std::string_view(test.name);
     if (name == "group-message") {
-      if (document->messages.size() != 1 ||
-          document->messages[0]->groups.size() != 1)
-        return fail(test.name, "message group missing");
+      REQUIRE(document->messages.size() == 1);
+      REQUIRE(document->messages[0]->groups.size() == 1);
       const auto* message = document->messages[0];
       const auto* group = message->groups[0];
-      if (group->parent != message || group->name != "Result" ||
-          group->number != "1" || group->label != ast::FieldLabel::optional_ ||
-          group->fieldOptions.size() != 1 || group->options.size() != 1 ||
-          group->fields.size() != 1 || group->messages.size() != 1 ||
-          group->enums.size() != 1 || group->extensions.size() != 1)
-        return fail(test.name, "group header or shared message body lost");
+      CHECK(group->parent == message);
+      CHECK(group->name == "Result");
+      CHECK(group->number == "1");
+      CHECK(group->label == ast::FieldLabel::optional_);
+      REQUIRE(group->fieldOptions.size() == 1);
+      REQUIRE(group->options.size() == 1);
+      REQUIRE(group->fields.size() == 1);
+      REQUIRE(group->messages.size() == 1);
+      REQUIRE(group->enums.size() == 1);
+      REQUIRE(group->extensions.size() == 1);
       const auto* fieldOption = group->fieldOptions[0];
       const auto* option = group->options[0];
-      if (fieldOption->parent != group || option->parent != group ||
-          !fieldOption->name || !option->name ||
-          fieldOption->name->parent != fieldOption ||
-          option->name->parent != option ||
-          fieldOption->name->name != "deprecated" ||
-          option->name->name != "deprecated" ||
-          !std::holds_alternative<bool>(fieldOption->value) ||
-          !std::get<bool>(fieldOption->value) ||
-          !std::holds_alternative<bool>(option->value) ||
-          !std::get<bool>(option->value))
-        return fail(test.name, "field and message options merged or unowned");
-      if (group->fields[0]->parent != group ||
-          group->fields[0]->name != "value" ||
-          group->messages[0]->parent != group ||
-          group->messages[0]->name != "Child" ||
-          group->enums[0]->parent != group || group->enums[0]->name != "E" ||
-          group->extensions[0]->parent != group ||
-          !group->extensions[0]->ranges[0]->toMax)
-        return fail(test.name, "group contents or parents changed");
+      CHECK(fieldOption->parent == group);
+      CHECK(option->parent == group);
+      REQUIRE(fieldOption->name);
+      REQUIRE(option->name);
+      CHECK(fieldOption->name->parent == fieldOption);
+      CHECK(option->name->parent == option);
+      CHECK(fieldOption->name->name == "deprecated");
+      CHECK(option->name->name == "deprecated");
+      REQUIRE(std::holds_alternative<bool>(fieldOption->value));
+      REQUIRE(std::get<bool>(fieldOption->value));
+      REQUIRE(std::holds_alternative<bool>(option->value));
+      REQUIRE(std::get<bool>(option->value));
+      CHECK(group->fields[0]->parent == group);
+      CHECK(group->fields[0]->name == "value");
+      CHECK(group->messages[0]->parent == group);
+      CHECK(group->messages[0]->name == "Child");
+      CHECK(group->enums[0]->parent == group);
+      CHECK(group->enums[0]->name == "E");
+      CHECK(group->extensions[0]->parent == group);
+      REQUIRE(group->extensions[0]->ranges[0]->toMax);
     } else if (name == "group-oneof") {
-      if (document->messages.size() != 1 ||
-          document->messages[0]->oneofs.size() != 1)
-        return fail(test.name, "oneof missing");
+      REQUIRE(document->messages.size() == 1);
+      REQUIRE(document->messages[0]->oneofs.size() == 1);
       const auto* oneof = document->messages[0]->oneofs[0];
-      if (oneof->groups.size() != 1 || oneof->fields.size() != 1 ||
-          oneof->groups[0]->parent != oneof ||
-          oneof->groups[0]->name != "Pick" || oneof->groups[0]->label ||
-          oneof->groups[0]->fields.size() != 1 ||
-          oneof->groups[0]->fields[0]->parent != oneof->groups[0])
-        return fail(test.name, "oneof group header or ownership lost");
+      REQUIRE(oneof->groups.size() == 1);
+      REQUIRE(oneof->fields.size() == 1);
+      CHECK(oneof->groups[0]->parent == oneof);
+      CHECK(oneof->groups[0]->name == "Pick");
+      REQUIRE(!oneof->groups[0]->label);
+      REQUIRE(oneof->groups[0]->fields.size() == 1);
+      CHECK(oneof->groups[0]->fields[0]->parent == oneof->groups[0]);
     } else if (name.starts_with("field-")) {
       const auto* extension =
           name == "field-required-nested-extension"
@@ -298,10 +283,12 @@ inline bool run(const auto& language) {
           name == "field-optional-extension"   ? ast::FieldLabel::optional_
           : name == "field-repeated-extension" ? ast::FieldLabel::repeated_
                                                : ast::FieldLabel::required_;
-      if (!field || extension->target != "M" || field->parent != extension ||
-          field->name != "extra" || field->number != "100" ||
-          field->label != label)
-        return fail(test.name, "extension field label or exact ownership lost");
+      REQUIRE(field);
+      CHECK(extension->target == "M");
+      CHECK(field->parent == extension);
+      CHECK(field->name == "extra");
+      CHECK(field->number == "100");
+      CHECK(field->label == label);
     } else if (name == "group-extend" || name == "group-nested-extend") {
       const auto* extension =
           name == "group-extend"
@@ -311,61 +298,66 @@ inline bool run(const auto& language) {
                          document->messages[1]->extends_.size() == 1
                      ? document->messages[1]->extends_[0]
                      : nullptr);
-      if (!extension || extension->target != "M" ||
-          extension->groups.size() != 1 ||
-          extension->groups[0]->parent != extension ||
-          extension->groups[0]->name != "Extra" ||
-          extension->groups[0]->fields.size() != 1 ||
-          extension->groups[0]->fields[0]->parent != extension->groups[0])
-        return fail(test.name, "extension group or shared body lost");
+      REQUIRE(extension);
+      CHECK(extension->target == "M");
+      REQUIRE(extension->groups.size() == 1);
+      CHECK(extension->groups[0]->parent == extension);
+      CHECK(extension->groups[0]->name == "Extra");
+      REQUIRE(extension->groups[0]->fields.size() == 1);
+      CHECK(extension->groups[0]->fields[0]->parent == extension->groups[0]);
     } else if (name == "group-nested") {
       const auto* outer = document->messages.size() == 1 &&
                                   document->messages[0]->groups.size() == 1
                               ? document->messages[0]->groups[0]
                               : nullptr;
-      if (!outer || outer->groups.size() != 1 ||
-          outer->groups[0]->name != "Inner" ||
-          outer->groups[0]->parent != outer ||
-          outer->groups[0]->fields.size() != 1 ||
-          outer->groups[0]->fields[0]->number != "3")
-        return fail(test.name, "recursive group body lost");
+      REQUIRE(outer);
+      REQUIRE(outer->groups.size() == 1);
+      CHECK(outer->groups[0]->name == "Inner");
+      CHECK(outer->groups[0]->parent == outer);
+      REQUIRE(outer->groups[0]->fields.size() == 1);
+      CHECK(outer->groups[0]->fields[0]->number == "3");
     } else if (name == "extensions-options") {
-      if (document->messages.size() != 1 ||
-          document->messages[0]->extensions.size() != 1)
-        return fail(test.name, "extensions declaration missing");
+      REQUIRE(document->messages.size() == 1);
+      REQUIRE(document->messages[0]->extensions.size() == 1);
       const auto* declaration = document->messages[0]->extensions[0];
-      if (declaration->parent != document->messages[0] ||
-          declaration->ranges.size() != 3 || declaration->options.size() != 1)
-        return fail(test.name, "range list or shared options lost");
+      CHECK(declaration->parent == document->messages[0]);
+      REQUIRE(declaration->ranges.size() == 3);
+      REQUIRE(declaration->options.size() == 1);
       const auto* first = declaration->ranges[0];
       const auto* middle = declaration->ranges[1];
       const auto* last = declaration->ranges[2];
       const auto* option = declaration->options[0];
       const auto* value = std::get_if<ast::IdentRef*>(&option->value);
-      if (first->from != "100" || first->to || first->toMax ||
-          middle->from != "200" || !middle->to || *middle->to != "210" ||
-          middle->toMax || last->from != "300" || !last->toMax ||
-          first->parent != declaration || middle->parent != declaration ||
-          last->parent != declaration || option->parent != declaration ||
-          !option->name || option->name->name != "verification" || !value ||
-          !*value || (*value)->name != "UNVERIFIED" ||
-          (*value)->parent != option)
-        return fail(test.name,
-                    "range bounds, option values or ownership changed");
+      CHECK(first->from == "100");
+      REQUIRE(!first->to);
+      REQUIRE(!first->toMax);
+      CHECK(middle->from == "200");
+      REQUIRE(middle->to);
+      CHECK(*middle->to == "210");
+      REQUIRE(!middle->toMax);
+      CHECK(last->from == "300");
+      REQUIRE(last->toMax);
+      CHECK(first->parent == declaration);
+      CHECK(middle->parent == declaration);
+      CHECK(last->parent == declaration);
+      CHECK(option->parent == declaration);
+      REQUIRE(option->name);
+      CHECK(option->name->name == "verification");
+      REQUIRE(value);
+      REQUIRE(*value);
+      CHECK((*value)->name == "UNVERIFIED");
+      CHECK((*value)->parent == option);
     } else if (name == "contextual-names") {
-      if (document->messages.size() != 3 ||
-          document->messages[0]->name != "group" ||
-          document->messages[1]->name != "extensions" ||
-          document->messages[2]->fields.size() != 3 ||
-          document->messages[2]->fields[0]->name != "group" ||
-          document->messages[2]->fields[1]->type != "extensions" ||
-          document->messages[2]->fields[1]->name != "extensions" ||
-          document->messages[2]->fields[2]->type != ".group")
-        return fail(test.name,
-                    "contextual group/extensions identifier changed");
+      REQUIRE(document->messages.size() == 3);
+      CHECK(document->messages[0]->name == "group");
+      CHECK(document->messages[1]->name == "extensions");
+      REQUIRE(document->messages[2]->fields.size() == 3);
+      CHECK(document->messages[2]->fields[0]->name == "group");
+      CHECK(document->messages[2]->fields[1]->type == "extensions");
+      CHECK(document->messages[2]->fields[1]->name == "extensions");
+      CHECK(document->messages[2]->fields[2]->type == ".group");
     }
   }
-  return true;
 }
 
 }  // namespace protobuf_proto2_extensions

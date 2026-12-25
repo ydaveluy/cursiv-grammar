@@ -47,6 +47,13 @@ struct FuncCall : cursiv::Extends<Expr> {
   vector<Expr*> args;
 };
 
+// `name(args)` between backticks: a search macro. Quoted arguments are
+// unquoted.
+struct MacroCall : cursiv::Extends<Expr> {
+  string_view name;
+  vector<string_view> args;
+};
+
 // A glob value: `*`, `*.html`, `*(a+b)*`. `inner` is absent for a bare `*`.
 struct Glob : cursiv::Extends<Expr> {
   boolean leadingStar;

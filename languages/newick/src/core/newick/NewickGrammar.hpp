@@ -54,7 +54,9 @@ struct Newick : cursiv::GrammarSpec {
                     lit<")">) +
              ((option(name) + option(length)) | (length + name))> {};
   struct Tree : rule<ref<Clade> + lit<";">> {};
-  using entry = Tree;
+  struct Forest : rule<create<ast::Forest> +
+                       some(append<&ast::Forest::trees>(ref<Tree>))> {};
+  using entry = Forest;
   using ignored = WS;
   using hidden = list<COMMENT>;
 };

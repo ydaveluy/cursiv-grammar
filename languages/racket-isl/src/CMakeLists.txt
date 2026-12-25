@@ -4,8 +4,7 @@
 cursiv_generate_language(ID racketisl
     GRAMMAR    racketisl/RacketIslGrammar.hpp
     NAMESPACE  racketisl::RacketIsl
-    EXTENSIONS .racketisl .rkt
-    OUT        racketisl/generated)
+    EXTENSIONS .racketisl .rkt)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

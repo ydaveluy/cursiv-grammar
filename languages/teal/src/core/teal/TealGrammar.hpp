@@ -121,6 +121,12 @@ struct Teal : cursiv::GrammarSpec {
   // whether a word starts a declaration or denotes an ordinary value.
   template <cursiv::str Word>
   struct ContextWord : rule<&lit<Word> + ref<ID>> {};
+  // Blanks and whole comments, as they stand between two tokens.
+  static constexpr auto Between =
+      some(ref<WS> | (lit<"--"> + Bracket) | (ref<COMMENT> + cr<R"(\r\n)">));
+  // A word followed by a name, as `type` in `type X`, always declares it.
+  template <cursiv::str Word>
+  static constexpr auto declares = lit<Word, &(Between + ref<ID>)>;
 
   static constexpr auto exponent = cr<"eE"> + option(cr<"+-">) + some(d);
   static constexpr auto hexExponent = cr<"pP"> + option(cr<"+-">) + some(d);
@@ -162,39 +168,50 @@ struct Teal : cursiv::GrammarSpec {
   struct Block;
   struct FuncBody;
   struct TableExpr;
-  struct PrefixExpr;
 
   struct TypeArgs
       : rule<create<ast::TypeArgs>(
             lit<"<"> + some(append<&ast::TypeArgs::names>(ref<ID>), lit<",">) +
             lit<">">)> {};
 
+  // `?` marks a parameter that a call may leave out.
+  static constexpr auto optional_mark = flag<&ast::Param::optional>(lit<"?">);
   // `partype`: an optional name ahead of a required type.
   struct Partype
-      : rule<create<ast::Param>((assign<&ast::Param::name>(ref<ID>) + lit<":"> +
-                                 assign<&ast::Param::type>(ref<Typ>)) |
-                                assign<&ast::Param::type>(ref<Typ>))> {};
+      : rule<create<ast::Param>(
+            (assign<&ast::Param::name>(ref<ID>) + option(optional_mark) +
+             lit<":"> + assign<&ast::Param::type>(ref<Typ>)) |
+            (option(optional_mark) + assign<&ast::Param::type>(ref<Typ>)))> {};
 
   // `parname`: a required name, optionally typed.
   struct Parname
       : rule<create<ast::Param>(
-            assign<&ast::Param::name>(ref<ID>) +
+            assign<&ast::Param::name>(ref<ID>) + option(optional_mark) +
             option(lit<":"> + assign<&ast::Param::type>(ref<Typ>)))> {};
 
   struct RetList
       : rule<create<ast::RetList>(
             (lit<"("> +
-             option(some(append<&ast::RetList::types>(ref<Typ>), lit<",">)) +
-             option(flag<&ast::RetList::vararg>(lit<"...">)) + lit<")">) |
+             option(some(append<&ast::RetList::types>(ref<Typ>), lit<",">) +
+                    option(flag<&ast::RetList::vararg>(lit<"...">))) +
+             lit<")">) |
             (some(append<&ast::RetList::types>(ref<Typ>), lit<",">) +
              option(flag<&ast::RetList::vararg>(lit<"...">))))> {};
+
+  // In a function type, `...` comes with its type, or follows the last one.
+  static constexpr auto SigVararg =
+      flag<&ast::FunctionSigType::vararg>(lit<"...">) + lit<":"> +
+      assign<&ast::FunctionSigType::varargType>(ref<Typ>);
 
   struct FunctionType
       : rule<create<ast::FunctionSigType>(
             option(assign<&ast::FunctionSigType::typeParams>(ref<TypeArgs>)) +
             lit<"("> +
-            option(some(append<&ast::FunctionSigType::params>(ref<Partype>),
-                        lit<",">)) +
+            option((some(append<&ast::FunctionSigType::params>(ref<Partype>),
+                         lit<",">) +
+                    option(flag<&ast::FunctionSigType::vararg>(lit<"...">) |
+                           (lit<","> + SigVararg))) |
+                   SigVararg) +
             lit<")"> +
             option(lit<":"> +
                    assign<&ast::FunctionSigType::rets>(ref<RetList>)))> {};
@@ -207,10 +224,20 @@ struct Teal : cursiv::GrammarSpec {
                    assign<&ast::MapType::value>(ref<Typ>) + lit<"}">)  //
              | create<ast::ArrayType>(
                    lit<"{"> + assign<&ast::ArrayType::element>(ref<Typ>) +
-                   lit<"}">)                         //
+                   lit<"}">)  //
+             |
+             create<ast::TupleType>(
+                 lit<"{"> + append<&ast::TupleType::elements>(ref<Typ>) +
+                 some(lit<","> + append<&ast::TupleType::elements>(ref<Typ>)) +
+                 lit<"}">)                           //
              | (kw<"function"> + ref<FunctionType>)  //
+             // Any function.
+             | create<ast::PrimitiveType>(
+                   assign<&ast::PrimitiveType::kind>(kw<"function">) +
+                   !(lit<"("> | lit<"<">))  //
              | create<ast::NamedType>(
-                   assign<&ast::NamedType::name>(ref<ID>) +
+                   assign<&ast::NamedType::name>(ref<ID> +
+                                                 many(lit<"."> + ref<ID>)) +
                    option(assign<&ast::NamedType::typeArgs>(ref<TypeArgs>)))> {
   };
 
@@ -223,20 +250,29 @@ struct Teal : cursiv::GrammarSpec {
                           many(lit<"|"> + append<&ast::UnionType::alternatives>(
                                               ref<BaseType>)))> {};
 
+  // Only a `\n` ends a line: a `(` after one never goes on with a call.
+  static constexpr auto NewLine = gap::has(lit<"\n">);
+  // A table or a string after an expression always is the argument of a call.
+  static constexpr auto NoArgument = !(lit<"{"> | StrText);
+  static constexpr auto NoCallHere = (NewLine | !lit<"(">)+NoArgument;
+
   struct RecordBody;
   struct InterfaceBody;
   struct EnumBody;
   struct AliasBody;
   template <auto Name, auto Value>
   static constexpr auto type_binding =
-      (ref<ContextWord<"record">> + assign<Name>(ref<ID>) +
+      (declares<"record"> + assign<Name>(ref<ID>) +
        assign<Value>(ref<RecordBody>)) |
-      (ref<ContextWord<"enum">> + assign<Name>(ref<ID>) +
+      (declares<"enum"> + assign<Name>(ref<ID>) +
        assign<Value>(ref<EnumBody>)) |
-      (ref<ContextWord<"type">> + assign<Name>(ref<ID>) +
+      (declares<"type"> + assign<Name>(ref<ID>) +
        assign<Value>(ref<AliasBody>)) |
-      (ref<ContextWord<"interface">> + assign<Name>(ref<ID>) +
+      (declares<"interface"> + assign<Name>(ref<ID>) +
        assign<Value>(ref<InterfaceBody>));
+  // After the `=` of a variable, these words open a type, never a value.
+  static constexpr auto newtype_word =
+      kw<"record"> | kw<"interface"> | kw<"enum"> | kw<"functiontype">;
 
   struct NamedNewType
       : rule<type_binding<&ast::NamedNewType::name, &ast::NamedNewType::value> |
@@ -259,10 +295,20 @@ struct Teal : cursiv::GrammarSpec {
       : rule<create<ast::RecordNewType>(
             flag<&ast::RecordNewType::isInterface>(record_body))> {};
   struct EnumBody : rule<create<ast::EnumNewType> + enum_body> {};
+  static constexpr auto module_name =
+      assign<&ast::RequiredType::module>(StrText);
+  // `require("shapes").Point`: a type that another module returns.
+  struct RequiredType
+      : rule<kw<"require"> +
+             ((lit<"("> + module_name + lit<")">) | module_name) +
+             many(lit<"."> + append<&ast::RequiredType::path>(ref<ID>)) +
+             NoCallHere> {};
   struct AliasBody
       : rule<create<ast::AliasNewType> +
              option(assign<&ast::AliasNewType::typeParams>(ref<TypeArgs>)) +
-             lit<"="> + assign<&ast::AliasNewType::type>(ref<Typ>)> {};
+             lit<"="> +
+             !(kw<"record"> | kw<"enum"> | kw<"interface">)+assign<
+                 &ast::AliasNewType::type>(ref<RequiredType> | ref<Typ>)> {};
   struct NewType
       : rule<create<ast::RecordNewType>(
                  flag<&ast::NewType::legacy>(ref<ContextWord<"record">>) +
@@ -274,34 +320,55 @@ struct Teal : cursiv::GrammarSpec {
                  flag<&ast::NewType::legacy>(ref<ContextWord<"functiontype">>) +
                  assign<&ast::FuncNewType::signature>(ref<FunctionType>))> {};
 
-  static constexpr auto ArgsBody =
-      (lit<"("> +
+  template <auto Open>
+  static constexpr auto Arguments =
+      (Open +
        option(some(append<&ast::Call::args>(ref<Expression>), lit<",">)) +
        lit<")">)                                  //
       | append<&ast::Call::args>(ref<TableExpr>)  //
       | append<&ast::Call::args>(ref<StringExpr>);
 
-  // A name or a parenthesized expression, followed by any run of suffixes:
-  // the shape settles once a suffix is fully seen, so no lookahead has to
-  // guess it upfront.
-  static constexpr auto prefix_expr =
-      (create<ast::NameExpr>(assign<&ast::NameExpr::name>(ref<ID>))  //
-       | create<ast::ParenExpr>(
-             lit<"("> + assign<&ast::ParenExpr::inner>(ref<Expression>) +
-             lit<")">)) +
-      many(nest<ast::IndexExpr, &ast::IndexExpr::object>(
-               lit<"["> + assign<&ast::IndexExpr::index>(ref<Expression>) +
-               lit<"]">)  //
-           | nest<ast::FieldExpr, &ast::FieldExpr::object>(
-                 lit<"."> + assign<&ast::FieldExpr::field>(ref<ID>))  //
-           | nest<ast::CallExpr, &ast::CallExpr::callee>(ArgsBody)    //
-           | nest<ast::MethodCallExpr, &ast::MethodCallExpr::object>(
-                 lit<":"> + assign<&ast::MethodCallExpr::method>(ref<ID>) +
-                 ArgsBody));
-  struct PrefixExpr : rule<prefix_expr> {};
+  struct Name
+      : rule<create<ast::NameExpr>(assign<&ast::NameExpr::name>(ref<ID>))> {};
+  struct Paren
+      : rule<create<ast::ParenExpr>(
+            lit<"("> + assign<&ast::ParenExpr::inner>(ref<Expression>) +
+            lit<")">)> {};
+  // A field, not a call or an index, can also be taken from a table or a
+  // string as written.
+  struct LiteralField
+      : rule<create<ast::FieldExpr>(
+            assign<&ast::FieldExpr::object>(ref<TableExpr> | ref<StringExpr>) +
+            lit<"."> + assign<&ast::FieldExpr::field>(ref<ID>))> {};
 
-  // A statement's own prefix expression: a following `(` is always a call.
-  struct StatPrefixExpr : rule<prefix_expr + !lit<"(">> {};
+  // Indexes, fields and calls, one after the other. `Start` is the expression
+  // they begin with: it tells which of them can be a statement.
+  template <class Start>
+  struct Prefix;
+  template <class Start>
+  struct Variable
+      : rule<create<ast::IndexExpr>(
+                 assign<&ast::IndexExpr::object>(ref<Prefix<Start>>) +
+                 lit<"["> + assign<&ast::IndexExpr::index>(ref<Expression>) +
+                 lit<"]">)  //
+             | create<ast::FieldExpr>(
+                   assign<&ast::FieldExpr::object>(ref<Prefix<Start>>) +
+                   lit<"."> + assign<&ast::FieldExpr::field>(ref<ID>))> {};
+  // The `(` of a call stands on the line of the called expression, unless it
+  // follows the name of a method.
+  template <class Start>
+  struct Call
+      : rule<create<ast::CallExpr>(
+                 assign<&ast::CallExpr::callee>(ref<Prefix<Start>>) +
+                 Arguments<!NewLine + lit<"(">>)  //
+             | create<ast::MethodCallExpr>(
+                   assign<&ast::MethodCallExpr::object>(ref<Prefix<Start>>) +
+                   lit<":"> + assign<&ast::MethodCallExpr::method>(ref<ID>) +
+                   Arguments<lit<"(">>)> {};
+  template <class Start>
+  struct Prefix : rule<ref<Start> | ref<Variable<Start>> | ref<Call<Start>>> {};
+  struct PrefixExpr : rule<(ref<Prefix<Name>> | ref<Prefix<Paren>> |
+                            ref<Prefix<LiteralField>>)+NoCallHere> {};
 
   struct Field
       : rule<create<ast::TableField>(
@@ -320,16 +387,18 @@ struct Teal : cursiv::GrammarSpec {
              | create<ast::TableField>(
                    assign<&ast::TableField::value>(ref<Expression>))> {};
 
+  // A `(` on a new line opens the next field, as it opens the next statement.
   struct TableExpr
       : rule<create<ast::TableExpr>(
             lit<"{"> +
             option(some(append<&ast::TableExpr::fields>(ref<Field>),
-                        (lit<","> | lit<";">)) +
+                        (lit<","> | lit<";"> | (NewLine + &lit<"(">))) +
                    option(lit<","> | lit<";">)) +
             lit<"}">)> {};
 
   static constexpr auto Vararg =
       flag<&ast::FuncBody::vararg>(lit<"...">) +
+      option(flag<&ast::FuncBody::varargOptional>(lit<"?">)) +
       option(lit<":"> + assign<&ast::FuncBody::varargType>(ref<Typ>));
 
   struct FuncBody
@@ -362,10 +431,11 @@ struct Teal : cursiv::GrammarSpec {
              | ref<PrefixExpr>> {};
 
   // `as` binds tighter than every other operator, including `^`.
-  struct AtomAs
-      : rule<ref<AtomPrimary> + many(nest<ast::AsExpr, &ast::AsExpr::expr>(
-                                    ref<ContextWord<"as">> +
-                                    assign<&ast::AsExpr::type>(ref<Typ>)))> {};
+  struct AtomAs : rule<ref<AtomPrimary> +
+                       many(nest<ast::AsExpr, &ast::AsExpr::expr>(
+                           ref<ContextWord<"as">> +
+                           assign<&ast::AsExpr::type>(ref<Typ>))) +
+                       NoArgument> {};
 
   // `^` binds tighter than the unary operators, which bind tighter than the
   // rest: `-2^2` is `-(2^2)`, `2^-2` is `2^(-2)`, `2^3^2` is `2^(3^2)`. The
@@ -404,15 +474,30 @@ struct Teal : cursiv::GrammarSpec {
             option(lit<"<"> + assign<&ast::AttribName::attrib>(ref<ID>) +
                    lit<">">))> {};
 
+  // A name or an expression in parentheses can also stand alone, with its
+  // fields and indexes, but no `(` at the start of a line opens such a
+  // statement.
+  struct LoneExpr
+      : rule<create<ast::CallStat>(
+            (assign<&ast::CallStat::call>(ref<Name> | ref<Variable<Name>>) |
+             (!NewLine + assign<&ast::CallStat::call>(ref<Paren> |
+                                                      ref<Variable<Paren>>))) +
+            !lit<"("> + NoArgument)> {};
   struct ExprStat
       : rule<create<ast::AssignStat>(
-                 some(append<&ast::AssignStat::targets>(ref<StatPrefixExpr>),
+                 some(append<&ast::AssignStat::targets>(
+                          ref<Name> | ref<Variable<Name>> |
+                          ref<Variable<Paren>> | ref<LiteralField> |
+                          ref<Variable<LiteralField>>),
                       lit<",">) +
                  lit<"="> +
                  some(append<&ast::AssignStat::values>(ref<Expression>),
                       lit<",">))  //
-             | create<ast::CallStat>(
-                   assign<&ast::CallStat::call>(ref<StatPrefixExpr>))> {};
+             | create<ast::CallStat>(assign<&ast::CallStat::call>(
+                                         ref<Call<Name>> | ref<Call<Paren>> |
+                                         ref<Call<LiteralField>>) +
+                                     NoCallHere)  //
+             | ref<LoneExpr>> {};
 
   struct IfClause
       : rule<create<ast::IfClause>(
@@ -475,35 +560,39 @@ struct Teal : cursiv::GrammarSpec {
             option(lit<":"> +
                    some(append<&ast::LocalAttrAssignStat::types>(ref<Typ>),
                         lit<",">)) +
-            option(lit<"="> + some(append<&ast::LocalAttrAssignStat::values>(
-                                       ref<Expression>),
-                                   lit<",">)))> {};
+            option(
+                lit<"="> + !newtype_word +
+                some(append<&ast::LocalAttrAssignStat::values>(ref<Expression>),
+                     lit<",">)))> {};
 
   struct GlobalAssignStat
       : rule<create<ast::GlobalAssignStat>(
-            ref<ContextWord<"global">> +
+            declares<"global"> +
             (type_binding<&ast::GlobalAssignStat::name,
                           &ast::GlobalAssignStat::value> |
+             (declares<"type"> +
+              assign<&ast::GlobalAssignStat::name>(ref<ID>)) |
              (assign<&ast::GlobalAssignStat::name>(ref<ID>) + lit<"="> +
               assign<&ast::GlobalAssignStat::value>(ref<NewType>))))> {};
 
   struct GlobalAttrStat
       : rule<create<ast::GlobalAttrStat>(
-            ref<ContextWord<"global">> +
+            declares<"global"> +
             some(append<&ast::GlobalAttrStat::vars>(ref<AttribName>),
                  lit<",">) +
-            lit<":"> +
-            some(append<&ast::GlobalAttrStat::types>(ref<Typ>), lit<",">))> {};
+            option(lit<":"> +
+                   some(append<&ast::GlobalAttrStat::types>(ref<Typ>),
+                        lit<",">)))> {};
 
   struct GlobalAttrAssignStat
       : rule<create<ast::GlobalAttrAssignStat>(
-            ref<ContextWord<"global">> +
+            declares<"global"> +
             some(append<&ast::GlobalAttrAssignStat::vars>(ref<AttribName>),
                  lit<",">) +
             option(lit<":"> +
                    some(append<&ast::GlobalAttrAssignStat::types>(ref<Typ>),
                         lit<",">)) +
-            lit<"="> +
+            lit<"="> + !newtype_word +
             some(append<&ast::GlobalAttrAssignStat::values>(ref<Expression>),
                  lit<",">))> {};
 

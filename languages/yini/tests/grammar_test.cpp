@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -158,7 +159,7 @@ void corpus_parses_clean() {
       }
     }
   }
-  CHECK(seen == 44);
+  CHECK(seen == 46);
 }
 
 void invalid_key_names_the_defect() {
@@ -166,8 +167,8 @@ void invalid_key_names_the_defect() {
   const auto language = cursiv::createLanguage<yini::YiniCoreServices,
                                                yini::YiniSharedCoreServices,
                                                yini::install_core_module>();
-  const auto r = language.language.parser->parse(text, cursiv::kNoCancel);
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+  cursiv::test::expectCleanParse(*language.language.parser, text);
+
   const auto validation =
       cursiv::test::validationHelper(language.language, text);
   CHECK(validation.diagnostics.size() == 1);
@@ -181,11 +182,10 @@ void invalid_key_names_the_defect() {
 void framework_coverage_values() {
   const std::string text = cursiv::test::readFile(
       (fs::path(CURSIV_TEST_DIR) / "framework-coverage.yini").string());
-  cursiv::ParseResult r = parse(text);
-  CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+  cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), text);
+
   auto d = document(r);
-  CHECK(d != nullptr);
-  if (d == nullptr) return;
+  REQUIRE(d != nullptr);
 
   CHECK(d->shebang);
 
@@ -238,11 +238,10 @@ void real_documents_read_back() {
         "^ String_Concatenation\n"
         "text1 = C\"The boat's name is \" + C\"\\\"Mare Stella\\\"\"\n"
         "text2 = C\"The boat's name is \" +\nC\"\\\"Mare Stella\\\"\"\n";
-    cursiv::ParseResult r = parse(text);
-    CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+    cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), text);
+
     auto d = document(r);
-    CHECK(d != nullptr);
-    if (d == nullptr) return;
+    REQUIRE(d != nullptr);
     SectionView* concat = find_section(d.get(), "String_Concatenation");
     CHECK(concat != nullptr);
     if (concat != nullptr) {
@@ -258,8 +257,7 @@ void real_documents_read_back() {
     // The native reader rejects the legacy colon-list syntax in this fixture.
     CHECK(r.accepted && r.cst().text() == text);
     auto d = document(r);
-    CHECK(d != nullptr);
-    if (d == nullptr) return;
+    REQUIRE(d != nullptr);
     SectionView* s = find_section(d.get(), "ListWithBrackets");
     CHECK(s != nullptr);
     if (s != nullptr) {
@@ -281,11 +279,10 @@ void real_documents_read_back() {
     const std::string text = cursiv::test::readFile(
         (fs::path(CURSIV_EXAMPLE_DIR) / "example" / "Nested-Objects.yini")
             .string());
-    cursiv::ParseResult r = parse(text);
-    CHECK(r.accepted && !r.cst().recovered() && r.diagnostics.empty());
+    cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), text);
+
     auto d = document(r);
-    CHECK(d != nullptr);
-    if (d == nullptr) return;
+    REQUIRE(d != nullptr);
     SectionView* s = find_section(d.get(), "Application");
     CHECK(s != nullptr);
     const ast::Member* database =
@@ -307,13 +304,39 @@ void real_documents_read_back() {
   }
 }
 
+// Blank lines and comments may stand between entries, and inside a colon list.
+void entries_and_blank_lines() {
+  cursiv::ParseResult r = cursiv::test::expectCleanParse(
+      engine(),
+      "\n\na = 1 // one\n\n\nb: 2\n\n, 3 # three\n\n; note\n\n"
+      "^ S\r\n\r\nc =\n\n");
+  const auto* const root = cursiv::ast_cast<ast::Document>(r.value);
+  REQUIRE(root != nullptr && root->entries.size() == 5);
+  const auto* const a = cursiv::ast_cast<ast::Member>(root->entries[0]);
+  CHECK(a != nullptr && a->key == "a" && integer(a->value) == 1);
+  const auto* const b = cursiv::ast_cast<ast::Member>(root->entries[1]);
+  REQUIRE(b != nullptr && b->colon && b->hasValue);
+  const auto* const list =
+      cursiv::ast_cast<ast::List>(std::get<ast::Value*>(b->value));
+  CHECK(list != nullptr && list->items.size() == 2 &&
+        integer(list->items[0]) == 2 && integer(list->items[1]) == 3);
+  const auto* const note = cursiv::ast_cast<ast::Comment>(root->entries[2]);
+  CHECK(note != nullptr && note->literal == "; note");
+  const auto* const section = cursiv::ast_cast<ast::Section>(root->entries[3]);
+  CHECK(section != nullptr && section->name == "S");
+  const auto* const c = cursiv::ast_cast<ast::Member>(root->entries[4]);
+  CHECK(c != nullptr && c->key == "c" && !c->hasValue);
+}
+
 }  // namespace
 
 int main() {
+  cursiv::test::countExpectations();
   native_regressions::run();
   corpus_parses_clean();
   invalid_key_names_the_defect();
   framework_coverage_values();
   real_documents_read_back();
+  entries_and_blank_lines();
   return cursiv::test::report("yini_grammar_test");
 }

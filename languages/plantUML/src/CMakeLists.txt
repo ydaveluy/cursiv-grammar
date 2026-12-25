@@ -4,8 +4,7 @@
 cursiv_generate_language(ID plantuml
     GRAMMAR    plantuml/PlantUMLGrammar.hpp
     NAMESPACE  plantuml::PlantUML
-    EXTENSIONS .plantuml
-    OUT        plantuml/generated)
+    EXTENSIONS .plantuml)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

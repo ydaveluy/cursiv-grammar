@@ -193,6 +193,28 @@ struct Hexpat : cursiv::GrammarSpec {
 
   struct ParExpr : rule<lit<"("> + ref<Expression> + lit<")">> {};
 
+  // An argument between `<` and `>`: the first `>` closes the list, so no
+  // operator here begins with one.
+  struct ArgumentInfix : infix<Unary, ast::BinaryExpr,
+                               levels(left(OpMul),                 //
+                                      left(OpAdd),                 //
+                                      left(lit<"<<">),             //
+                                      left(lit<"<="> | lit<"<">),  //
+                                      left(OpEq),                  //
+                                      left(OpXorXor),              //
+                                      left(OpBAnd),                //
+                                      left(OpBXor),                //
+                                      left(OpBOr),                 //
+                                      left(OpLAnd),                //
+                                      left(OpLOr))> {};
+  struct ArgumentExpr
+      : rule<create<ast::CondExpr>(
+                 assign<&ast::CondExpr::cond>(ref<ArgumentInfix>) + lit<"?"> +
+                 assign<&ast::CondExpr::thenValue>(ref<ArgumentExpr>) +
+                 lit<":"> +
+                 assign<&ast::CondExpr::elseValue>(ref<ArgumentExpr>))  //
+             | ref<ArgumentInfix>> {};
+
   // ---- types, attributes, addresses, patterns ----
 
   struct TypeName
@@ -206,7 +228,7 @@ struct Hexpat : cursiv::GrammarSpec {
                      some(append<&ast::TypeArg::typeArgs>(ref<TypeArg>),
                           lit<",">) +
                      lit<">">))  //
-             | assign<&ast::TypeArg::expr>(ref<Expression>)> {};
+             | assign<&ast::TypeArg::expr>(ref<ArgumentExpr>)> {};
 
   struct TypeParam : rule<option(flag<&ast::TypeParam::isAuto>(kw<"auto">)) +
                           assign<&ast::TypeParam::type>(ref<TypeName>)> {};

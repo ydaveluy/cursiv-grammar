@@ -1,10 +1,10 @@
 #pragma once
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
@@ -61,7 +61,7 @@ inline void collect(const cursiv::AstNode* value, Fields& out) {
   else
     out.push_back({"unknown"});
 }
-inline bool run(
+inline void run(
     const memcachedprotocol::MemcachedProtocolCoreServices& services,
     const memcachedprotocol::MemcachedProtocolSharedCoreServices& shared) {
   struct Case {
@@ -118,18 +118,19 @@ inline bool run(
          "<absent>", "0"}}},
   };
   for (const auto& test : cases) {
-    std::ifstream input(std::string(CURSIV_TEST_DIR) + "/native/" + test.file);
-    const std::string source((std::istreambuf_iterator<char>(input)), {});
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !result.value || result.value->parent)
-      return false;
+    const std::string source = cursiv::test::readFile(
+        std::string(CURSIV_TEST_DIR) + "/native/" + test.file);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, source);
+
+    REQUIRE(result.value);
+    CHECK(!result.value->parent);
     Fields actual;
     collect(result.value, actual);
-    if (actual != test.fields) return false;
+    CHECK(actual == test.fields);
     bool parents = true;
     std::unordered_set<const cursiv::AstNode*> seen;
-    const auto visit = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    const auto visit = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         parents = false;
         return;
@@ -142,13 +143,13 @@ inline bool run(
           });
     };
     visit(visit, *result.value);
-    if (!parents || seen.size() != result.nodes().size()) return false;
+    REQUIRE(parents);
+    REQUIRE(seen.size() == result.nodes().size());
     auto document = shared.documentFactory->fromString(
         source, "file:///audit.memcachedprotocol", cursiv::kNoCancel);
-    std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(*document, diagnostics,
-                                                 cursiv::kNoCancel);
-    if (!diagnostics.empty()) return false;
+    const auto diagnostics = services.documentValidator->validateDocument(
+        *document, cursiv::kNoCancel);
+    CHECK(diagnostics.empty());
   }
   struct Invalid {
     const char* source;
@@ -162,17 +163,14 @@ inline bool run(
     const std::string source(test.source);
     auto document = shared.documentFactory->fromString(
         source, "file:///audit.memcachedprotocol", cursiv::kNoCancel);
-    if (!document->parseResult.accepted ||
-        document->parseResult.cst().recovered())
-      return false;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(*document, diagnostics,
-                                                 cursiv::kNoCancel);
+    REQUIRE(document->parseResult.accepted);
+    REQUIRE(!document->parseResult.cst().recovered());
+    const auto diagnostics = services.documentValidator->validateDocument(
+        *document, cursiv::kNoCancel);
     bool found = false;
     for (const auto& d : diagnostics)
       found |= d.code && d.code->isString() && d.code->string() == test.code;
-    if (!found) return false;
+    CHECK(found);
   }
-  return true;
 }
 }  // namespace audit_regressions

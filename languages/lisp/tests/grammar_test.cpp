@@ -3,6 +3,7 @@
 #include <string>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -27,15 +28,18 @@ const cursiv::Parser& engine() { return *services().parser; }
 
 void examples() {
   int seen = 0;
-  for (const fs::directory_entry& entry :
-       fs::directory_iterator(fs::path(CURSIV_TEST_DIR))) {
-    if (!entry.is_regular_file() || entry.path().extension() != ".lisp")
-      continue;
-    ++seen;
-    const std::string text = cursiv::test::readFile(entry.path().string());
-    const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
-    CHECK(r.accepted && !r.cst().recovered());
-    CHECK(r.valueAs<lisp::ast::Doc>() != nullptr);
+  for (const char* dir : {CURSIV_TEST_DIR, CURSIV_EXAMPLE_DIR}) {
+    for (const fs::directory_entry& entry :
+         fs::directory_iterator(fs::path(dir))) {
+      if (!entry.is_regular_file() || entry.path().extension() != ".lisp")
+        continue;
+      ++seen;
+      const std::string text = cursiv::test::readFile(entry.path().string());
+      const cursiv::ParseResult r = cursiv::test::expectCleanParse(
+          engine(), text, entry.path().filename().string());
+
+      CHECK(r.valueAs<lisp::ast::Doc>() != nullptr);
+    }
   }
   CHECK(seen > 0);
 }
@@ -44,8 +48,8 @@ void reader_values() {
   namespace ast = lisp::ast;
   {
     const std::string text = "() (A0) (a b . c) 'foo `(a ,b ,@c) #(1 a) #3(1)";
-    const auto result = engine().parse(text, cursiv::kNoCancel);
-    CHECK(result.accepted && !result.cst().recovered());
+    const auto result = cursiv::test::expectCleanParse(engine(), text);
+
     const auto* doc = result.valueAs<ast::Doc>();
     CHECK(doc && doc->expressions.size() == 7);
     if (doc && doc->expressions.size() == 7) {
@@ -65,8 +69,8 @@ void reader_values() {
   {
     const std::string text =
         R"SRC(42 9007199254740993 5/9 1d3 #xFF #16rFF #C(1 2) "A\n" #\λ #*1010 #:foo |a b| a\ b)SRC";
-    const auto result = engine().parse(text, cursiv::kNoCancel);
-    CHECK(result.accepted && !result.cst().recovered());
+    const auto result = cursiv::test::expectCleanParse(engine(), text);
+
     const auto* doc = result.valueAs<ast::Doc>();
     CHECK(doc && doc->expressions.size() == 13);
     if (doc && doc->expressions.size() == 13) {
@@ -92,8 +96,8 @@ void reader_values() {
   {
     const std::string text =
         "#| a #| b |# c |# #+sbcl (yes) #-sbcl (no) #1=(a . #1#) ; final";
-    const auto result = engine().parse(text, cursiv::kNoCancel);
-    CHECK(result.accepted && !result.cst().recovered());
+    const auto result = cursiv::test::expectCleanParse(engine(), text);
+
     const auto* doc = result.valueAs<ast::Doc>();
     CHECK(doc && doc->expressions.size() == 3);
     if (doc && doc->expressions.size() == 3) {
@@ -109,8 +113,8 @@ void reader_values() {
     }
   }
   for (const std::string text : {"", " ; comment"}) {
-    const auto result = engine().parse(text, cursiv::kNoCancel);
-    CHECK(result.accepted && !result.cst().recovered());
+    const auto result = cursiv::test::expectCleanParse(engine(), text, text);
+
     const auto* doc = result.valueAs<ast::Doc>();
     CHECK(doc && doc->expressions.empty());
   }
@@ -140,9 +144,8 @@ void native_reader_constraints() {
                            {",x", "lisp.comma"},
                            {"',x", "lisp.comma"},
                            {"`(,,x)", "lisp.comma"}}) {
-    const auto parsed = engine().parse(item.text, cursiv::kNoCancel);
-    CHECK(parsed.accepted && !parsed.cst().recovered() &&
-          parsed.diagnostics.empty());
+    cursiv::test::expectCleanParse(engine(), item.text, item.text);
+
     bool found = false;
     const auto validated =
         cursiv::test::validationHelper(services(), item.text);
@@ -161,6 +164,7 @@ void native_reader_constraints() {
 }  // namespace
 
 int main() {
+  cursiv::test::countExpectations();
   examples();
   reader_values();
   native_reader_constraints();

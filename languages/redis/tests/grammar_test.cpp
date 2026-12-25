@@ -1,16 +1,19 @@
-#include <cstdio>
 #include <filesystem>
 #include <string>
 #include <vector>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "redis/Argument.hpp"
 #include "redis/CoreServices.hpp"
-int main() {
+
+namespace {
+
+void the_examples_parse() {
   const auto language = cursiv::createLanguage<redis::RedisCoreServices,
                                                redis::RedisSharedCoreServices,
                                                redis::install_core_module>();
@@ -72,11 +75,11 @@ int main() {
     CHECK(clean(s));
   const auto check = [&](std::string_view source,
                          std::initializer_list<std::string_view> expected) {
-    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
-    CHECK(r.accepted && !r.cst().recovered());
+    const auto r =
+        cursiv::test::expectCleanParse(*language.language.parser, source);
+
     auto* d = cursiv::ast_cast<redis::ast::Document>(r.value);
-    CHECK(d && d->commands.size() == 1);
-    if (!d || d->commands.size() != 1) return;
+    REQUIRE(d && d->commands.size() == 1);
     auto* c = d->commands[0];
     CHECK(c->arguments.size() + 1 == expected.size());
     std::size_t i = 0;
@@ -95,10 +98,9 @@ int main() {
   check("SET a \"b\"\v\fc", {"SET", "a", "b", "c"});
   {
     const auto whitespace =
-        language.language.parser->parse("\v\f", cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, "\v\f");
     const auto* document = whitespace.valueAs<redis::ast::Document>();
-    CHECK(whitespace.accepted && !whitespace.cst().recovered() &&
-          whitespace.diagnostics.empty());
+
     CHECK(document && document->commands.empty());
   }
   check("SET mykey myval NX GET EX 60",
@@ -128,5 +130,12 @@ int main() {
       ++files;
     }
   CHECK(files == 60);
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
   return cursiv::test::report("redis_grammar_test");
 }

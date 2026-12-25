@@ -3,6 +3,7 @@
 #include <string>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
 #include "ltl/CoreServices.hpp"
@@ -11,9 +12,8 @@
 inline void ltl_regressions(ltl::LtlCoreServices& services) {
   namespace ast = ltl::ast;
   const std::string source = "a1 || b_2 && c3 -> d_4 <-> e5";
-  const auto result = services.parser->parse(source, cursiv::kNoCancel);
-  CHECK(result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty());
+  const auto result = cursiv::test::expectCleanParse(*services.parser, source);
+
   const auto* equivalence = cursiv::ast_cast<ast::BinaryExpr>(result.value);
   const auto* implication =
       equivalence ? cursiv::ast_cast<ast::BinaryExpr>(equivalence->left)
@@ -53,36 +53,34 @@ inline void ltl_regressions(ltl::LtlCoreServices& services) {
   CHECK(result.nodes().size() == 9);
   {
     const auto parsed =
-        services.parser->parse("a -> b -> c", cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*services.parser, "a -> b -> c");
     const auto* top = cursiv::ast_cast<ast::BinaryExpr>(parsed.value);
     const auto* rhs =
         top ? cursiv::ast_cast<ast::BinaryExpr>(top->right) : nullptr;
-    CHECK(parsed.accepted && !parsed.cst().recovered() &&
-          parsed.diagnostics.empty());
+
     CHECK(top && top->op == ast::BinaryOp::implies && rhs &&
           rhs->op == ast::BinaryOp::implies && rhs->parent == top);
   }
   {
-    const auto parsed = services.parser->parse("a M b && c", cursiv::kNoCancel);
+    const auto parsed =
+        cursiv::test::expectCleanParse(*services.parser, "a M b && c");
     const auto* top = cursiv::ast_cast<ast::BinaryExpr>(parsed.value);
     const auto* lhs =
         top ? cursiv::ast_cast<ast::BinaryExpr>(top->left) : nullptr;
-    CHECK(parsed.accepted && !parsed.cst().recovered() &&
-          parsed.diagnostics.empty());
+
     CHECK(top && top->op == ast::BinaryOp::land && lhs &&
           lhs->op == ast::BinaryOp::strong_release && lhs->parent == top);
   }
 
   {
-    const auto parsed = services.parser->parse("aUb", cursiv::kNoCancel);
+    const auto parsed = cursiv::test::expectCleanParse(*services.parser, "aUb");
     const auto* atom = cursiv::ast_cast<ast::AtomicProp>(parsed.value);
-    CHECK(parsed.accepted && !parsed.cst().recovered() &&
-          parsed.diagnostics.empty());
+
     CHECK(atom && atom->name == "aUb" && parsed.nodes().size() == 1);
   }
   {
     const auto parsed =
-        services.parser->parse("X(¬p U <>q)", cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*services.parser, "X(¬p U <>q)");
     const auto* next = cursiv::ast_cast<ast::UnaryExpr>(parsed.value);
     const auto* until =
         next ? cursiv::ast_cast<ast::BinaryExpr>(next->operand) : nullptr;
@@ -90,8 +88,7 @@ inline void ltl_regressions(ltl::LtlCoreServices& services) {
         until ? cursiv::ast_cast<ast::UnaryExpr>(until->left) : nullptr;
     const auto* eventually =
         until ? cursiv::ast_cast<ast::UnaryExpr>(until->right) : nullptr;
-    CHECK(parsed.accepted && !parsed.cst().recovered() &&
-          parsed.diagnostics.empty());
+
     CHECK(next && next->op == ast::UnaryOp::next && until &&
           until->op == ast::BinaryOp::until && until->parent == next);
     CHECK(notP && notP->op == ast::UnaryOp::negate && notP->parent == until &&
@@ -100,12 +97,11 @@ inline void ltl_regressions(ltl::LtlCoreServices& services) {
   }
   {
     const auto parsed =
-        services.parser->parse("a && a || true", cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*services.parser, "a && a || true");
     const auto* top = cursiv::ast_cast<ast::BinaryExpr>(parsed.value);
     const auto* both =
         top ? cursiv::ast_cast<ast::BinaryExpr>(top->left) : nullptr;
-    CHECK(parsed.accepted && !parsed.cst().recovered() &&
-          parsed.diagnostics.empty());
+
     CHECK(top && top->op == ast::BinaryOp::lor && both &&
           both->op == ast::BinaryOp::land && both->left != both->right &&
           parsed.nodes().size() == 5);

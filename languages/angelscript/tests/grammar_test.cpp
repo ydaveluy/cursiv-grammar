@@ -1,10 +1,9 @@
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <string>
 
 #include "angelscript/CoreServices.hpp"
 #include "angelscript/ast.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -13,29 +12,18 @@ namespace {
 
 namespace ast = angelscript::ast;
 
-int fail(const char* what) {
-  std::fprintf(stderr, "angelscript: %s\n", what);
-  return 1;
-}
-
-std::string read(const char* path) {
-  std::ifstream file(path);
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
-}
-
-// The corpus is one four-line file; the three documents beside this test
+// The examples cover little; the three documents beside this test
 // carry everything else the grammar can say.
 const char* const kCleanExamples[] = {
+    CURSIV_EXAMPLE_DIR "/EditorGizmo.as",
+    CURSIV_EXAMPLE_DIR "/EditorTerrain.as",
     CURSIV_EXAMPLE_DIR "/example1.as",
     CURSIV_TEST_DIR "/declarations.as",
     CURSIV_TEST_DIR "/statements.as",
     CURSIV_TEST_DIR "/expressions.as",
 };
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<angelscript::AngelscriptCoreServices,
                              angelscript::AngelscriptSharedCoreServices,
@@ -48,50 +36,89 @@ int main() {
                            "class C { int value { get; set {} } }",
                            "void f() { a[0, 1, named: 2]; }",
                            "uint a=0xAF; uint b=0B101; uint c=0o77;"}) {
-    const auto result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty())
-      return fail(
-          "native empty declaration, attribute, index or bits form rejected");
+    cursiv::test::expectCleanParse(*language.language.parser, text, text);
+  }
+  // The script builder's directives: `#include` is an item, the others are
+  // skipped.
+  {
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "#!run\n#include \"a.as\"\n#pragma once\n"
+        "#if SERVER\nint n;\n#endif\n#include 'b.as'\n");
+    const auto* script = result.valueAs<ast::Script>();
+    REQUIRE(script != nullptr);
+    REQUIRE(script->items.size() == 3);
+    const auto* first = cursiv::ast_cast<ast::IncludeDecl>(script->items[0]);
+    const auto* last = cursiv::ast_cast<ast::IncludeDecl>(script->items[2]);
+    CHECK(first && first->path == "\"a.as\"");
+    CHECK(last && last->path == "'b.as'");
+    CHECK(cursiv::ast_cast<ast::VarDecl>(script->items[1]));
   }
   {
-    const auto result = language.language.parser->parse(
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
         "class C { void f() override final; int p { get final property; } } "
-        "import void f() explicit property from 'mod';",
-        cursiv::kNoCancel);
+        "import void f() explicit property from 'mod';");
     unsigned sequences = 0;
     for (const auto* node : result.nodes()) {
       if (const auto* f = cursiv::ast_cast<ast::FuncDecl>(node)) {
-        if (f->attr.size() != 2 || f->attr[0] != "override" ||
-            f->attr[1] != "final")
-          return fail("function attributes lost order or multiplicity");
+        REQUIRE(f->attr.size() == 2);
+        CHECK(f->attr[0] == "override");
+        CHECK(f->attr[1] == "final");
         ++sequences;
       }
       if (const auto* a = cursiv::ast_cast<ast::AccessorDecl>(node)) {
-        if (a->attr.size() != 2 || a->attr[0] != "final" ||
-            a->attr[1] != "property")
-          return fail("accessor attributes lost order or multiplicity");
+        REQUIRE(a->attr.size() == 2);
+        CHECK(a->attr[0] == "final");
+        CHECK(a->attr[1] == "property");
         ++sequences;
       }
       if (const auto* i = cursiv::ast_cast<ast::ImportDecl>(node)) {
-        if (i->attr.size() != 2 || i->attr[0] != "explicit" ||
-            i->attr[1] != "property")
-          return fail("import attributes lost order or multiplicity");
+        REQUIRE(i->attr.size() == 2);
+        CHECK(i->attr[0] == "explicit");
+        CHECK(i->attr[1] == "property");
         ++sequences;
       }
     }
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || sequences != 3)
-      return fail("native function attribute sequence rejected");
+    CHECK(sequences == 3);
+  }
+  // `name(...)` is a call even where the name is a type's: only a primitive,
+  // generic or array type is constructed.
+  {
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "void f() { g(1, 2); ::A::Vec(3); array<int>::h(); g(4)(5); x.y(6); "
+        "x.y = z == 7; int(8); array<int>(9); Vec[](10); Vec v(11); "
+        "w = array<int> = {12}; }");
+    std::string calls, types;
+    unsigned members = 0, values = 0;
+    for (const auto* node : result.nodes()) {
+      if (const auto* call = cursiv::ast_cast<ast::CallExpr>(node)) {
+        calls += call->rooted ? "::" : "";
+        for (const auto* segment : call->scope)
+          calls += std::string(segment->name) + "::";
+        calls += std::string(call->name) +
+                 std::to_string(call->args->items.size()) + " ";
+      }
+      if (const auto* made = cursiv::ast_cast<ast::ConstructExpr>(node))
+        types += std::string(made->type->name) + " ";
+      if (const auto* list = cursiv::ast_cast<ast::InitListExpr>(node))
+        types += "=" + std::string(list->type ? list->type->name : "") + " ";
+      members += cursiv::ast_cast<ast::MemberExpr>(node) != nullptr;
+      values += cursiv::ast_cast<ast::VarAccessExpr>(node) != nullptr;
+    }
+    CHECK(calls == "g2 ::A::Vec1 array::h0 g1 ");
+    CHECK(types == "int array Vec =array ");
+    CHECK(members == 1);
+    CHECK(values == 4);
   }
   for (const char* text :
-       {"uint a=0xG;", "uint a=0b2;", "uint a=0o8;", "uint a=0dA;"}) {
+       {"uint a=0xG;", "uint a=0b2;", "uint a=0o8;", "uint a=0dA;",
+        "void f() { const g(1); }", "void f() { const A::g(); }"}) {
     const auto result =
         language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty())
-      return fail("invalid radix digits accepted");
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
 
   // Native strings share their lexical form in expressions and imports.
@@ -102,96 +129,78 @@ int main() {
         "\"first\" /* join */ 'second'"}) {
     const std::string text = std::string("string value = ") + literal + ";";
     const auto result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty())
-      return fail("native escaped, heredoc or adjacent string does not parse");
+        cursiv::test::expectCleanParse(*language.language.parser, text, text);
+
     unsigned count = 0;
-    for (const auto* node : result.nodes())
+    for (const auto* node : result.nodes()) {
       if (const auto* value = cursiv::ast_cast<ast::LiteralExpr>(node)) {
         ++count;
-        if (std::string_view(literal).find("/*") == std::string_view::npos &&
-            value->text != literal)
-          return fail("native string literal lost its raw spelling");
-        if (std::string_view(literal).find("/*") != std::string_view::npos &&
-            value->text != "\"first\"'second'")
-          return fail("adjacent strings did not form one literal");
+        REQUIRE(std::string_view(literal).find("/*") !=
+                    std::string_view::npos ||
+                value->text == literal);
+        REQUIRE(std::string_view(literal).find("/*") ==
+                    std::string_view::npos ||
+                value->text == "\"first\"'second'");
       }
-    if (count != 1)
-      return fail("a native string did not form one literal node");
+    }
+    CHECK(count == 1);
   }
   for (const char* literal : {R"("\q")", R"("\u123")", "\"line\nline\""}) {
     const std::string text = std::string("string value = ") + literal + ";";
     const auto result =
         language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty())
-      return fail("invalid default string syntax accepted without diagnostics");
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
   {
-    const auto result = language.language.parser->parse(
-        "int value = 8 >> 1 >> 1 < 5;", cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, "int value = 8 >> 1 >> 1 < 5;");
     const ast::BinExpr* comparison = nullptr;
-    for (const auto* node : result.nodes())
+    for (const auto* node : result.nodes()) {
       if (const auto* binary = cursiv::ast_cast<ast::BinExpr>(node);
           binary && binary->op == "<")
         comparison = binary;
+    }
     const auto* shift =
         comparison ? cursiv::ast_cast<ast::BinExpr>(comparison->left) : nullptr;
     const auto* left =
         shift ? cursiv::ast_cast<ast::BinExpr>(shift->left) : nullptr;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !shift || shift->op != ">>" || !left ||
-        left->op != ">>")
-      return fail("shift associativity or precedence changed");
+
+    REQUIRE(shift);
+    CHECK(shift->op == ">>");
+    REQUIRE(left);
+    CHECK(left->op == ">>");
   }
   for (const char* op : {">>", ">>>", "<<"}) {
     const std::string text = std::string("int value = 8 ") + op + " 1;";
-    const auto result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty())
-      return fail("adjacent shift operator was rejected");
+    cursiv::test::expectCleanParse(*language.language.parser, text, text);
   }
   for (const char* op : {"> >", ">/* gap */>", ">> >", "< <"}) {
     const std::string text = std::string("int value = 8 ") + op + " 1;";
     const auto result =
         language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty())
-      return fail("separated angle brackets were accepted as a shift");
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
 
   for (const char* const path : kCleanExamples) {
-    const std::string text = read(path);
-    if (text.empty()) return fail(path);
+    const std::string text = cursiv::test::readFile(path);
+    REQUIRE(!text.empty());
 
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered()) {
-      std::fprintf(stderr, "angelscript: %s does not parse clean\n", path);
-      return 1;
-    }
-    if (!result.diagnostics.empty()) {
-      std::fprintf(stderr, "angelscript: %s carries a diagnostic\n", path);
-      return 1;
-    }
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr || root->type != &cursiv::kAstTypeTag<ast::Script>) {
-      std::fprintf(stderr, "angelscript: %s built no Script\n", path);
-      return 1;
-    }
-    const auto& script = *static_cast<const ast::Script*>(root);
-    if (script.items.empty()) {
-      std::fprintf(stderr, "angelscript: %s built an empty Script\n", path);
-      return 1;
-    }
+        cursiv::test::expectCleanParse(*language.language.parser, text, path);
+
+    const auto* const root = result.valueAs<ast::Script>();
+    REQUIRE(root != nullptr);
+    const auto& script = *root;
+    CHECK(!script.items.empty());
   }
 
   // Read real field values back out of declarations.as: a converter that
   // silently yields the wrong value passes every structural check above.
   {
-    const std::string text = read(CURSIV_TEST_DIR "/declarations.as");
+    const std::string text =
+        cursiv::test::readFile(CURSIV_TEST_DIR "/declarations.as");
     const cursiv::ParseResult result =
         language.language.parser->parse(text, cursiv::kNoCancel);
     const auto& script = *result.valueAs<ast::Script>();
@@ -204,12 +213,11 @@ int main() {
       if (item->type == &cursiv::kAstTypeTag<ast::NamespaceDecl>)
         game = static_cast<const ast::NamespaceDecl*>(item);
     }
-    if (import == nullptr || import->name != "notify")
-      return fail("declarations: import name");
-    if (import->source != "\"log.as\"")
-      return fail("declarations: import source");
-    if (game == nullptr || game->name != "Game")
-      return fail("declarations: namespace name");
+    REQUIRE(import != nullptr);
+    CHECK(import->name == "notify");
+    CHECK(import->source == "\"log.as\"");
+    REQUIRE(game != nullptr);
+    CHECK(game->name == "Game");
 
     const ast::EnumDecl* status = nullptr;
     const ast::ClassDecl* entity = nullptr;
@@ -223,16 +231,15 @@ int main() {
         if (c->name == "Entity") entity = c;
       }
     }
-    if (status == nullptr || status->values.size() != 3)
-      return fail("declarations: enum Status value count");
-    if (status->values[1]->name != "Running" ||
-        status->values[1]->value == nullptr)
-      return fail("declarations: enum Status.Running value");
+    REQUIRE(status != nullptr);
+    REQUIRE(status->values.size() == 3);
+    CHECK(status->values[1]->name == "Running");
+    REQUIRE(status->values[1]->value != nullptr);
 
-    if (entity == nullptr) return fail("declarations: class Entity not found");
-    if (entity->bases.size() != 2 || entity->bases[0] != "Base" ||
-        entity->bases[1] != "IUpdatable")
-      return fail("declarations: class Entity bases");
+    REQUIRE(entity != nullptr);
+    REQUIRE(entity->bases.size() == 2);
+    CHECK(entity->bases[0] == "Base");
+    CHECK(entity->bases[1] == "IUpdatable");
 
     bool sawDamage = false;
     bool sawHealth = false;
@@ -241,29 +248,28 @@ int main() {
         const auto& fn = *static_cast<const ast::FuncDecl*>(member);
         if (fn.name == "damage") {
           sawDamage = true;
-          if (fn.params == nullptr || fn.params->params.size() != 2)
-            return fail("declarations: damage() parameter count");
-          if (fn.params->params[1]->defaultValue == nullptr)
-            return fail("declarations: damage() default value");
+          REQUIRE(fn.params != nullptr);
+          REQUIRE(fn.params->params.size() == 2);
+          REQUIRE(fn.params->params[1]->defaultValue != nullptr);
         }
       }
       if (member->type == &cursiv::kAstTypeTag<ast::VirtPropDecl>) {
         const auto& vp = *static_cast<const ast::VirtPropDecl*>(member);
         if (vp.name == "health") {
           sawHealth = true;
-          if (vp.accessors.size() != 2)
-            return fail("declarations: health accessors");
+          REQUIRE(vp.accessors.size() == 2);
         }
       }
     }
-    if (!sawDamage) return fail("declarations: Entity::damage not found");
-    if (!sawHealth) return fail("declarations: Entity::health not found");
+    REQUIRE(sawDamage);
+    CHECK(sawHealth);
   }
 
   // Read a few values back out of expressions.as too: the shift operator
   // built from adjacent `<`/`>` tokens, and the precedence ladder.
   {
-    const std::string text = read(CURSIV_TEST_DIR "/expressions.as");
+    const std::string text =
+        cursiv::test::readFile(CURSIV_TEST_DIR "/expressions.as");
     const cursiv::ParseResult result =
         language.language.parser->parse(text, cursiv::kNoCancel);
     const auto& script = *result.valueAs<ast::Script>();
@@ -294,8 +300,7 @@ int main() {
         }
       }
     }
-    if (!sawShift)
-      return fail("expressions: shiftedLeft is not a '<<' BinExpr");
+    REQUIRE(sawShift);
 
     const auto isBin = [](const ast::Expr* e, const char* op) {
       return e != nullptr && e->type == &cursiv::kAstTypeTag<ast::BinExpr> &&
@@ -303,29 +308,34 @@ int main() {
     };
 
     // 1 + 2 * 3 reads as 1 + (2 * 3): the right operand of + is a * BinExpr.
-    if (precMulAdd == nullptr || precMulAdd->op != "+" ||
-        !isBin(precMulAdd->right, "*"))
-      return fail("expressions: 1 + 2 * 3 does not bind * tighter than +");
+    REQUIRE(precMulAdd != nullptr);
+    CHECK(precMulAdd->op == "+");
+    REQUIRE(isBin(precMulAdd->right, "*"));
 
     // 2 ** 3 ** 2 is left-associative: the left operand of the outer ** is
     // itself a ** BinExpr.
-    if (precPow == nullptr || precPow->op != "**" ||
-        !isBin(precPow->left, "**"))
-      return fail("expressions: 2 ** 3 ** 2 is not left-associative");
+    REQUIRE(precPow != nullptr);
+    CHECK(precPow->op == "**");
+    REQUIRE(isBin(precPow->left, "**"));
 
     // 1 & 3 == 3 reads as (1 & 3) == 3: AngelScript ranks & tighter than ==,
     // the reverse of C.
-    if (precBitEq == nullptr || precBitEq->op != "==" ||
-        !isBin(precBitEq->left, "&"))
-      return fail("expressions: 1 & 3 == 3 does not bind & tighter than ==");
+    REQUIRE(precBitEq != nullptr);
+    CHECK(precBitEq->op == "==");
+    REQUIRE(isBin(precBitEq->left, "&"));
 
     // 1 << 2 < 8 reads as (1 << 2) < 8, though << and < open on the same
     // token.
-    if (precShiftRel == nullptr || precShiftRel->op != "<" ||
-        !isBin(precShiftRel->left, "<<"))
-      return fail("expressions: 1 << 2 < 8 does not bind << tighter than <");
+    REQUIRE(precShiftRel != nullptr);
+    CHECK(precShiftRel->op == "<");
+    CHECK(isBin(precShiftRel->left, "<<"));
   }
+}
 
-  std::puts("angelscript: every example parses clean");
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("angelscript_grammar_test");
 }

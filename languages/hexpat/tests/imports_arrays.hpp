@@ -1,23 +1,18 @@
 #pragma once
 
-#include <cstdio>
 #include <string_view>
 #include <unordered_set>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "hexpat/ast.hpp"
 
 namespace hexpat_imports_arrays {
-inline bool run(const auto& language) {
+inline void run(const auto& language) {
   namespace a = hexpat::ast;
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "hexpat imports/arrays: %s\n", message);
-      ok = false;
-    }
-  };
+
   constexpr std::string_view source = R"P(import std.mem;
 import "types/base.hexpat" as local::types;
 import * from std.core as core;
@@ -33,43 +28,24 @@ namespace normal {
   };
 }
 )P";
-  const auto result = language.parser->parse(source, cursiv::kNoCancel);
+  const auto result = cursiv::test::expectCleanParse(*language.parser, source);
   const auto* root = cursiv::ast_cast<a::Document>(result.value);
-  const bool clean = result.accepted && !result.cst().recovered() &&
-                     result.diagnostics.empty() && root &&
-                     root->items.size() == 5;
-  check(clean,
-        "native import/namespace and declaration-only brace arrays parse "
-        "cleanly");
-  if (!clean) {
-    std::fprintf(stderr,
-                 "hexpat imports/arrays: accepted=%u recovered=%u items=%zu\n",
-                 unsigned(result.accepted), unsigned(result.cst().recovered()),
-                 root ? root->items.size() : 0);
-    for (const auto& d : result.diagnostics)
-      std::fprintf(stderr,
-                   "hexpat imports/arrays: kind=%u bytes=%u..%u element=%u\n",
-                   unsigned(d.kind), d.begin, d.end, unsigned(d.element));
-    return false;
-  }
+  REQUIRE(root && root->items.size() == 5);
   const auto* dotted = cursiv::ast_cast<a::Import>(root->items[0]);
   const auto* quoted = cursiv::ast_cast<a::Import>(root->items[1]);
   const auto* all = cursiv::ast_cast<a::Import>(root->items[2]);
-  check(dotted && dotted->parts.size() == 2 && dotted->parts[0] == "std" &&
-            dotted->parts[1] == "mem" && !dotted->source && !dotted->all &&
-            dotted->alias.empty() && quoted && quoted->parts.empty() &&
-            quoted->source && quoted->source->text == "\"types/base.hexpat\"" &&
-            quoted->alias == "local::types" && !quoted->all && all &&
-            all->all && all->parts.size() == 2 && all->parts[0] == "std" &&
-            all->parts[1] == "core" && !all->source && all->alias == "core",
-        "quoted/dotted path, wildcard and qualified alias are distinct typed "
-        "captures");
+  CHECK(dotted && dotted->parts.size() == 2 && dotted->parts[0] == "std" &&
+        dotted->parts[1] == "mem" && !dotted->source && !dotted->all &&
+        dotted->alias.empty() && quoted && quoted->parts.empty() &&
+        quoted->source && quoted->source->text == "\"types/base.hexpat\"" &&
+        quoted->alias == "local::types" && !quoted->all && all && all->all &&
+        all->parts.size() == 2 && all->parts[0] == "std" &&
+        all->parts[1] == "core" && !all->source && all->alias == "core");
   const auto* automatic = cursiv::ast_cast<a::Namespace>(root->items[3]);
   const auto* ordinary = cursiv::ast_cast<a::Namespace>(root->items[4]);
-  check(automatic && automatic->auto_ && automatic->name == "file::scope" &&
-            automatic->items.size() == 3 && ordinary && !ordinary->auto_ &&
-            ordinary->name == "normal",
-        "namespace auto marker and qualified name survive independently");
+  CHECK(automatic && automatic->auto_ && automatic->name == "file::scope" &&
+        automatic->items.size() == 3 && ordinary && !ordinary->auto_ &&
+        ordinary->name == "normal");
   bool memberArray = false, memberEmpty = false, localArray = false,
        localEmpty = false;
   bool unionArray = false, unionEmpty = false, unionUninit = false,
@@ -142,15 +118,19 @@ namespace normal {
                       !declaration->init;
     }
   }
-  check(memberArray && memberEmpty && localArray && localEmpty && unionArray &&
-            unionEmpty && unionUninit && unionScalar,
-        "struct/union/function array initializers keep empty/nonempty values, "
-        "size, order and node kinds");
+  CHECK(memberArray);
+  CHECK(memberEmpty);
+  CHECK(localArray);
+  CHECK(localEmpty);
+  CHECK(unionArray);
+  CHECK(unionEmpty);
+  CHECK(unionUninit);
+  CHECK(unionScalar);
   auto owned = [&](const cursiv::ParseResult& parsed) {
     if (!parsed.value) return false;
     bool valid = true;
     std::unordered_set<const cursiv::AstNode*> seen;
-    auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         valid = false;
         return;
@@ -165,22 +145,16 @@ namespace normal {
     walk(walk, *parsed.value);
     return valid && seen.size() == parsed.nodes().size();
   };
-  check(owned(result),
-        "all path/namespace/array children have unique parents and CST "
-        "ownership");
+  CHECK(owned(result));
   for (const auto source :
        {"import \"types/base.hexpat\";", "import std.mem as local;",
         "import * from \"types/base.hexpat\" as Types;",
         "namespace auto Root {}", "namespace a::b {}", "u8 a[] = {};",
         "u8 a[2] = {1,2};", "struct S { u8 a[1] = {1}; };",
         "fn f() { u8 a[1] = {1}; };"}) {
-    const auto r = language.parser->parse(source, cursiv::kNoCancel);
-    const bool clean =
-        r.accepted && !r.cst().recovered() && r.diagnostics.empty() && owned(r);
-    if (!clean)
-      std::fprintf(stderr, "hexpat imports/arrays: positive failed: %s\n",
-                   source);
-    check(clean, "native import/namespace/array control rejected");
+    const auto r =
+        cursiv::test::expectCleanParse(*language.parser, source, source);
+    CHECK(owned(r));
   }
   for (const auto source :
        {"import * \"types/base.hexpat\" as Types;", "import * from std.mem;",
@@ -191,14 +165,7 @@ namespace normal {
         "u8 a[1] = {x=1};", "u8 a[1] = {1} @ 0;", "u8 *p[1]:u32 = {1};",
         "fn f() { u8 a = {1}; };"}) {
     const auto r = language.parser->parse(source, cursiv::kNoCancel);
-    const bool rejected =
-        !r.accepted || r.cst().recovered() || !r.diagnostics.empty();
-    if (!rejected)
-      std::fprintf(stderr, "hexpat imports/arrays: unexpectedly clean: %s\n",
-                   source);
-    check(rejected,
-          "native import/array context or shape must not be bypassed");
+    CHECK(!r.accepted || r.cst().recovered() || !r.diagnostics.empty());
   }
-  return ok;
 }
 }  // namespace hexpat_imports_arrays

@@ -1,10 +1,9 @@
 #include <algorithm>
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <unordered_set>
 
 #include "NumberView.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
@@ -12,7 +11,10 @@
 #include "number_cases.hpp"
 #include "protobuf/CoreServices.hpp"
 #include "protobuf/generated/Protobuf/Module.hpp"
-int main() {
+
+namespace {
+
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<protobuf::ProtobufCoreServices,
                              protobuf::ProtobufSharedCoreServices,
@@ -20,17 +22,12 @@ int main() {
   const auto factory = protobuf::generated::Protobuf::createParser();
   unsigned natives = 0;
   for (const auto& c : cases) {
-    std::ifstream f(std::string(CURSIV_TEST_DIR) + "/numbers/" + c.file,
-                    std::ios::binary);
-    const std::string source((std::istreambuf_iterator<char>(f)), {});
-    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
-    const auto fail = [&](const char* m) {
-      std::fprintf(stderr, "%s: %s\n", c.file, m);
-      return 1;
-    };
-    if (!r.value || !r.accepted || r.cst().recovered() ||
-        !r.diagnostics.empty() || r.cst().text() != source)
-      return fail("parse");
+    const std::string source = cursiv::test::readFile(
+        std::string(CURSIV_TEST_DIR) + "/numbers/" + c.file);
+    const auto r =
+        cursiv::test::expectCleanParse(*language.language.parser, source);
+
+    CHECK(r.cst().text() == source);
     J::Array numbers;
     std::vector<std::string_view> raw;
     bool owned = true;
@@ -41,7 +38,7 @@ int main() {
         owned = false;
       raw.push_back(s);
     };
-    auto walk = [&](auto&& self, const cursiv::AstNode& n) -> void {
+    auto walk = [&](auto&& self, const cursiv::AstNode& n) {
       if (!seen.insert(&n).second) {
         owned = false;
         return;
@@ -69,34 +66,39 @@ int main() {
           });
     };
     walk(walk, *r.value);
-    if (!owned || seen.size() != r.nodes().size()) return fail("ownership");
+    REQUIRE(owned);
+    REQUIRE(seen.size() == r.nodes().size());
     std::sort(raw.begin(), raw.end(),
               [](auto a, auto b) { return a.data() < b.data(); });
-    if (raw != c.raw) return fail("raw numbers");
-    for (auto& n : numbers) n.object().erase("raw");
+    CHECK(raw == c.raw);
     if (!c.native.empty()) {
       ++natives;
-      if (J(numbers).toJsonString({.pretty = false}) != c.native)
-        return fail("native values");
+      CHECK(J(numbers) == J::parse(c.native));
     }
     const auto validation =
         cursiv::test::validationHelper(language.language, source);
     bool found = c.code.empty() && validation.diagnostics.empty();
-    for (auto& d : validation.diagnostics)
+    for (auto& d : validation.diagnostics) {
       if (d.code && d.code->isString() && d.code->string() == c.code) {
         found = true;
         auto text = std::string_view(source).substr(
             d.range.begin, d.range.end - d.range.begin);
-        if (std::find(raw.begin(), raw.end(), text) == raw.end())
-          return fail("diagnostic span");
+        REQUIRE(std::find(raw.begin(), raw.end(), text) != raw.end());
       }
-    if (!found) return fail("runtime");
-    const auto second = factory->parse(source, cursiv::kNoCancel);
-    if (!second.accepted || second.cst().recovered() || !second.value ||
-        !second.diagnostics.empty() || second.cst().text() != source)
-      return fail("factory");
+    }
+    REQUIRE(found);
+    const auto second = cursiv::test::expectCleanParse(*factory, source);
+
+    CHECK(second.cst().text() == source);
   }
-  std::printf("Protobuf: %zu numeric controls, %u complete native positives\n",
-              std::size(cases), natives);
-  return natives == 28 ? 0 : 1;
+
+  CHECK(natives == 28);
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("protobuf_number_test");
 }

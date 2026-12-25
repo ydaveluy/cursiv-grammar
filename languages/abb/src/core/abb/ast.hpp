@@ -139,6 +139,8 @@ struct Parameter : cursiv::Extends<cursiv::AstNode> {
   string_view name;
   string_view mode;
   boolean isOptional = false;
+  // Written after `|`: an optional parameter that excludes the one before it.
+  boolean excludesPrevious = false;
   Array* dimensions = nullptr;
 };
 struct Routine : cursiv::Extends<cursiv::AstNode> {

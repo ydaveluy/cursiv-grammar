@@ -4,8 +4,7 @@
 cursiv_generate_language(ID icon
     GRAMMAR    icon/IconGrammar.hpp
     NAMESPACE  icon::Icon
-    EXTENSIONS .icn
-    OUT        icon/generated)
+    EXTENSIONS .icn)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

@@ -4,12 +4,7 @@
 cursiv_generate_language(ID informix
     GRAMMAR    informix/InformixGrammar.hpp
     NAMESPACE  informix::Informix
-    EXTENSIONS .4gl
-    OUT        informix/generated)
-
-# The AST bindings exceed GCC's default constexpr evaluation budget.
-target_compile_options(informixGenerated PRIVATE
-    $<$<CXX_COMPILER_ID:GNU>:-fconstexpr-ops-limit=2147483647>)
+    EXTENSIONS .4gl)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

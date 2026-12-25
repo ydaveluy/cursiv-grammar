@@ -16,6 +16,7 @@ struct Spl : cursiv::GrammarSpec {
   struct WS : terminal<some(cr<R"( \t\r\n)">)> {};
   struct LINE_COMMENT : terminal<lit<"//"> + many(cr<R"(^\r\n)">)> {};
   struct BLOCK_COMMENT : terminal<through(lit<"/*">, lit<"*/">)> {};
+  struct SEARCH_COMMENT : terminal<through(lit<"```">, lit<"```">)> {};
 
   struct LIKE_KW : terminal<ikw<"LIKE">> {};
 
@@ -101,7 +102,9 @@ struct Spl : cursiv::GrammarSpec {
       ikw<"estdc"> | ikw<"max"> | ikw<"median"> | ikw<"min"> | ikw<"mode"> |
       ikw<"range"> | ikw<"stdev"> | ikw<"stdevp"> | ikw<"sum"> | ikw<"sumsq"> |
       ikw<"var"> | ikw<"varp"> | ikw<"first"> | ikw<"last"> | ikw<"values"> |
-      ikw<"earliest_time"> | ikw<"latest_time"> | ikw<"rate"> | percentile;
+      ikw<"earliest_time"> | ikw<"latest_time"> | ikw<"rate">;
+  // `p95`, `perc95`, `exactperc95`, `upperperc95`.
+  struct PERCENTILE : terminal<percentile> {};
   struct StatFunction : terminal<StatWords | ikw<"earliest"> | ikw<"latest">> {
   };
 
@@ -171,6 +174,11 @@ struct Spl : cursiv::GrammarSpec {
                       lit<"\"">)> {};
   struct IDENTIFIER : terminal<cr<"A-Za-z_.:"> + many(cr<"A-Za-z_.:0-9">)> {};
 
+  static constexpr auto macroWord = some(cr<R"(^,()` \t\r\n")">);
+  struct MacroName : terminal<some(cr<"A-Za-z0-9_">)> {};
+  struct MacroText
+      : terminal<macroWord + many(some(cr<R"( \t\r\n)">) + macroWord)> {};
+
   // Command and function keywords are ordinary names in value positions.
   static constexpr auto GenericCommand =
       ref<INIT_COMMAND> | ref<STD_COMMAND> | ref<STD_COMMAND_AND_FUNCTION>;
@@ -178,8 +186,9 @@ struct Spl : cursiv::GrammarSpec {
   static constexpr auto CommandWord =
       GenericCommand | GeneratingCommand | PipelineWord | ref<SEARCH_COMMAND>;
   static constexpr auto FunctionHead =
-      ref<FUNCTION> | ref<LOOKUP_KW> | ref<STD_COMMAND_AND_FUNCTION> |
-      ref<MODIFIER_AND_FUNCTION> | ref<TIME_AND_FUNCTION> | ref<LIKE_KW>;
+      ref<FUNCTION> | ref<PERCENTILE> | ref<LOOKUP_KW> |
+      ref<STD_COMMAND_AND_FUNCTION> | ref<MODIFIER_AND_FUNCTION> |
+      ref<TIME_AND_FUNCTION> | ref<LIKE_KW>;
   static constexpr auto IdWord = ref<IDENTIFIER> | CommandWord | FunctionHead;
 
   struct Expr;
@@ -196,6 +205,20 @@ struct Spl : cursiv::GrammarSpec {
   struct StringLit;
   struct NameExpr;
   struct NumberLit;
+
+  // A search macro between backticks, with the text of each argument.
+  struct MacroCall
+      : rule<create<ast::MacroCall>(
+            lit<"`"> + assign<&ast::MacroCall::name>(ref<MacroName>) +
+            option(lit<"("> +
+                   option(some(append<&ast::MacroCall::args>(ref<STRING> |
+                                                             ref<MacroText>),
+                               lit<",">)) +
+                   lit<")">) +
+            lit<"`">)> {};
+  struct MacroOperation : rule<create<ast::BareExpr>(
+                              assign<&ast::BareExpr::value>(ref<MacroCall>))> {
+  };
 
   static constexpr auto glob_operand =
       ref<FuncCall> | (lit<"("> + ref<Expr> + lit<")">) | ref<PathExpr> |
@@ -231,7 +254,7 @@ struct Spl : cursiv::GrammarSpec {
                                  as<ast::ArithOp::add>(lit<"+">)) +
                           assign<&ast::NumberLit::value>(ref<NUMBER>)> {};
 
-  struct Primary : rule<glob_operand | ref<Glob>> {};
+  struct Primary : rule<glob_operand | ref<Glob> | ref<MacroCall>> {};
 
   struct Expr : infix<Primary, ast::ArithExpr,
                       levels(right(as<ast::ArithOp::power>(lit<"^">)),  //
@@ -407,11 +430,18 @@ struct Spl : cursiv::GrammarSpec {
       many(!gap::none + append<&Command::operations>(ref<IntelligenceOption>));
   struct ByClause
       : rule<create<ast::ByClause>(
-            ref<BY_KW> + some(append<&ast::ByClause::fields>(IdWord)))> {};
+            ref<BY_KW> + append<&ast::ByClause::fields>(IdWord) +
+            many(option(lit<",">) + append<&ast::ByClause::fields>(IdWord)))> {
+  };
 
-  struct Alias : rule<create<ast::Alias>(assign<&ast::Alias::value>(ref<Expr>) +
-                                         ref<AS_KW> +
-                                         assign<&ast::Alias::name>(IdWord))> {};
+  // A field name with `*` wildcards, as `rename a.* AS *` writes it.
+  struct WildName
+      : terminal<many(LookupChar) + some(lit<"*"> + many(LookupChar))> {};
+  struct Alias
+      : rule<create<ast::Alias>(
+            assign<&ast::Alias::value>(ref<Expr>) + ref<AS_KW> +
+            assign<&ast::Alias::name>(IdWord | ref<STRING> | ref<WildName>))> {
+  };
 
   struct Comparison : rule<create<ast::Comparison>(
                           assign<&ast::Comparison::field>(IdWord) +
@@ -420,9 +450,17 @@ struct Spl : cursiv::GrammarSpec {
 
   struct BareExpr : rule<assign<&ast::BareExpr::value>(ref<Expr>)> {};
 
-  static constexpr auto SimpleOperation = ref<LikeTest> | ref<InTest> |
-                                          ref<ByClause> | ref<Alias> |
-                                          ref<Comparison> | ref<BareExpr>;
+  // A comparison whose left side is a call, as `where lower(a)=b` writes it.
+  struct CallComparison
+      : rule<create<ast::BareExpr>(
+            assign<&ast::BareExpr::value>(create<ast::ValueComparison>(
+                assign<&ast::ValueComparison::left>(ref<FuncCall>) +
+                assign<&ast::ValueComparison::op>(CompareOperator) +
+                assign<&ast::ValueComparison::right>(ref<Expr>))))> {};
+
+  static constexpr auto SimpleOperation =
+      ref<LikeTest> | ref<InTest> | ref<ByClause> | ref<Alias> |
+      ref<Comparison> | ref<CallComparison> | ref<BareExpr>;
   struct AtomOp
       : rule<SimpleOperation | (lit<"("> + ref<Operation> + lit<")">)> {};
   struct SearchAtom
@@ -471,7 +509,9 @@ struct Spl : cursiv::GrammarSpec {
                    !(ikw<"from"> | ikw<"where"> | ref<BY_KW> |
                      ref<AS_KW>)+append<&ast::FuncCall::args>(statField)))) |
              create<ast::FuncCall>(
-                 assign<&ast::FuncCall::name>(ref<StatFunction>) + lit<"("> +
+                 assign<&ast::FuncCall::name>(ref<StatFunction> |
+                                              ref<PERCENTILE>) +
+                 lit<"("> +
                  append<&ast::FuncCall::args>(ref<Prefix> | statField) +
                  lit<")">) |
              create<ast::NameExpr>(assign<&ast::NameExpr::name>(CountWord))> {};
@@ -505,7 +545,8 @@ struct Spl : cursiv::GrammarSpec {
   template <class Command>
   static constexpr auto tstats =
       assign<&Command::commandName>(ref<TSTATS>) +
-      many(!gap::none + append<&Command::operations>(ref<StatOption>)) +
+      many(!gap::none + append<&Command::operations>(ref<StatOption> |
+                                                     ref<MacroOperation>)) +
       !gap::none +
       some(append<&Command::operations>(ref<Aggregate>),
            lit<","> | !gap::none) +
@@ -554,6 +595,13 @@ struct Spl : cursiv::GrammarSpec {
   struct InitCommand;
   struct NextCommand;
 
+  // `search` opens a bare search as its command. It is a name before `AS`,
+  // `AND` or `OR`, and may be one before an operator or the end of the search.
+  static constexpr auto AfterSearchName = ref<AS_KW> | kw<"AND"> | kw<"OR">;
+  static constexpr auto MayFollowSearchName =
+      AfterSearchName | ref<IN_KW> | ref<LIKE_KW> | CompareOperator |
+      cr<"*/%^+-"> | lit<"|"> | lit<"["> | lit<"]"> | eof;
+
   struct Subquery
       : rule<lit<"["> + assign<&ast::Subquery::init>(ref<InitCommand>) +
              many(lit<"|"> +
@@ -566,8 +614,10 @@ struct Spl : cursiv::GrammarSpec {
              (option(lit<"|">) + generating<ast::InitCommand>) |
              (option(lit<"|"> + !PipelineWord) +
               ((!(ref<INIT_COMMAND> | GeneratingCommand) +
-                option(assign<&ast::InitCommand::commandName>(
-                    ref<SEARCH_COMMAND>)) +
+                ((assign<&ast::InitCommand::commandName>(ref<SEARCH_COMMAND>) +
+                  !(AfterSearchName)) |
+                 !ref<SEARCH_COMMAND> |
+                 &(ref<SEARCH_COMMAND> + (MayFollowSearchName))) +
                 some(append<&ast::InitCommand::operations>(
                     ref<SearchOperation>))) |
                (assign<&ast::InitCommand::commandName>(ref<INIT_COMMAND>) +
@@ -580,7 +630,12 @@ struct Spl : cursiv::GrammarSpec {
                 some(append<&ast::NextCommand::operations>(
                     ref<SearchOperation>))) |
                (assign<&ast::NextCommand::commandName>(GenericCommand) +
-                many(append<&ast::NextCommand::operations>(ref<Operation>)))) +
+                !lit<","> +
+                many(option(lit<",">) +
+                     append<&ast::NextCommand::operations>(ref<Operation>))) |
+               (append<&ast::NextCommand::operations>(ref<MacroOperation>) +
+                many(option(lit<",">) +
+                     append<&ast::NextCommand::operations>(ref<Operation>)))) +
               option(assign<&ast::NextCommand::subquery>(ref<Subquery>)))> {};
 
   struct Query
@@ -590,7 +645,7 @@ struct Spl : cursiv::GrammarSpec {
 
   using entry = Query;
   using ignored = WS;
-  using hidden = list<LINE_COMMENT, BLOCK_COMMENT>;
+  using hidden = list<LINE_COMMENT, BLOCK_COMMENT, SEARCH_COMMENT>;
 };
 
 }  // namespace spl

@@ -1,8 +1,3 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 add_executable(smtlibv2_grammar_test grammar_test.cpp)
 target_link_libraries(smtlibv2_grammar_test PRIVATE smtlibv2Core cursiv::test)
 target_compile_definitions(smtlibv2_grammar_test PRIVATE

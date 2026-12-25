@@ -90,14 +90,17 @@ struct LiteralAttr : cursiv::Extends<Attr> {
   Literal value;
 };
 
-struct SimpleAttr : cursiv::Extends<Attr> {
+// A `KEY=` pair, whatever its value.
+struct KeyedAttr : cursiv::Extends<Attr> {
   string_view key;
+};
+
+struct SimpleAttr : cursiv::Extends<KeyedAttr> {
   AttrValue value;
   ArrayDecl* array;  // null when the value carries no array declarator
 };
 
-struct NestedAttr : cursiv::Extends<Attr> {
-  string_view key;
+struct NestedAttr : cursiv::Extends<KeyedAttr> {
   vector<Attr*> items;
 };
 

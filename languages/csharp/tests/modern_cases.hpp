@@ -1,10 +1,11 @@
 #pragma once
 
-#include <cstdio>
 #include <string_view>
 #include <vector>
 
 #include "csharp/ast.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 
 namespace csharp_audit {
 namespace ast = csharp::ast;
@@ -18,7 +19,7 @@ std::vector<const T*> nodes(const Result& result) {
 }
 
 template <class Parser>
-bool modern_cases(const Parser& parser) {
+void modern_cases(const Parser& parser) {
   struct Case {
     std::string_view name;
     std::string_view source;
@@ -83,10 +84,10 @@ bool modern_cases(const Parser& parser) {
        R"AUDIT(class C { C M(C c) => c with { value = 2 }; int value; })AUDIT"},
   };
   for (const auto& test : cases) {
-    const auto result = parser.parse(test.source, cursiv::kNoCancel);
-    const auto unit = cursiv::ast_cast<ast::CompilationUnit>(result.value);
-    bool ok = result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty() && unit;
+    const auto result =
+        cursiv::test::expectCleanParse(parser, test.source, test.name);
+    const auto* unit = result.template valueAs<ast::CompilationUnit>();
+    REQUIRE(unit);
     using namespace ast;
     const auto classes = nodes<ClassDecl>(result);
     const auto lambdas = nodes<LambdaExpr>(result);
@@ -97,29 +98,36 @@ bool modern_cases(const Parser& parser) {
         test.name == "zero-parameter-increment" ||
         test.name == "checked-zero-parameter-increment") {
       const auto values = nodes<OperatorDecl>(result);
-      ok &= values.size() == 1;
-      if (values.size() == 1) {
-        const auto* value = values[0];
-        ok &= value->returnType && (value->body || value->exprBody);
-        if (test.name == "zero-parameter-increment" ||
-            test.name == "checked-zero-parameter-increment")
-          ok &= value->op == "++" && value->params.empty() &&
-                value->isChecked ==
-                    (test.name == "checked-zero-parameter-increment");
-        else if (test.name == "checked-operator")
-          ok &=
-              value->isChecked && value->op == "+" && value->params.size() == 2;
-        else if (test.name == "checked-conversion")
-          ok &= value->isChecked && value->opKind == "explicit" &&
-                value->op.empty() && value->params.size() == 1;
-        else if (test.name == "compound-operator")
-          ok &= !value->isChecked && value->op == "+=" &&
-                value->params.size() == 1;
-        else if (test.name == "compound-shift-operator")
-          ok &= !value->isChecked && value->op == ">>>=" &&
-                value->params.size() == 1;
-        else
-          ok &= value->modifiers.empty() && value->op == "+";
+      REQUIRE(values.size() == 1);
+      const auto* value = values[0];
+      CHECK(value->returnType);
+      CHECK(value->body || value->exprBody);
+      if (test.name == "zero-parameter-increment" ||
+          test.name == "checked-zero-parameter-increment") {
+        CHECK(value->op == "++");
+        CHECK(value->params.empty());
+        CHECK(value->isChecked ==
+              (test.name == "checked-zero-parameter-increment"));
+      } else if (test.name == "checked-operator") {
+        CHECK(value->isChecked);
+        CHECK(value->op == "+");
+        CHECK(value->params.size() == 2);
+      } else if (test.name == "checked-conversion") {
+        CHECK(value->isChecked);
+        CHECK(value->opKind == "explicit");
+        CHECK(value->op.empty());
+        CHECK(value->params.size() == 1);
+      } else if (test.name == "compound-operator") {
+        CHECK(!value->isChecked);
+        CHECK(value->op == "+=");
+        CHECK(value->params.size() == 1);
+      } else if (test.name == "compound-shift-operator") {
+        CHECK(!value->isChecked);
+        CHECK(value->op == ">>>=");
+        CHECK(value->params.size() == 1);
+      } else {
+        CHECK(value->modifiers.empty());
+        CHECK(value->op == "+");
       }
     } else if (test.name == "extended-property") {
       const auto values = nodes<Subpattern>(result);
@@ -138,70 +146,88 @@ bool modern_cases(const Parser& parser) {
                  cursiv::ast_cast<PropertyPattern>(value->value);
         inner |= value->name == "Value" && !value->expression && value->value;
       }
-      ok &= values.size() == 3 && path && other && inner;
+      CHECK(values.size() == 3);
+      CHECK(path);
+      CHECK(other);
+      CHECK(inner);
     } else if (test.name == "with-precedence") {
       const auto values = nodes<WithExpr>(result);
-      ok &=
-          values.size() == 1 && cursiv::ast_cast<PrefixExpr>(values[0]->target);
+      REQUIRE(values.size() == 1);
+      CHECK(cursiv::ast_cast<PrefixExpr>(values[0]->target));
     } else if (test.name == "switch-chain") {
       const auto values = nodes<SwitchExpr>(result);
       bool nested = false;
       for (const auto* value : values)
         nested |= cursiv::ast_cast<SwitchExpr>(value->value) != nullptr;
-      ok &= values.size() == 2 && nested;
+      CHECK(values.size() == 2);
+      CHECK(nested);
     } else if (test.name == "array-creation") {
       const auto values = nodes<ArrayCreationExpr>(result);
-      ok &= values.size() == 1 && values[0]->sizes.size() == 1 &&
-            nodes<IndexExpr>(result).empty() &&
-            nodes<ObjectCreationExpr>(result).empty();
+      REQUIRE(values.size() == 1);
+      CHECK(values[0]->sizes.size() == 1);
+      CHECK(nodes<IndexExpr>(result).empty());
+      CHECK(nodes<ObjectCreationExpr>(result).empty());
     } else if (test.name == "anonymous-object") {
       const auto values = nodes<AnonymousObjectCreationExpr>(result);
-      ok &= values.size() == 1 && values[0]->members.size() == 1 &&
-            values[0]->members[0]->name == "X" &&
-            nodes<ObjectCreationExpr>(result).empty();
+      REQUIRE(values.size() == 1);
+      REQUIRE(values[0]->members.size() == 1);
+      CHECK(values[0]->members[0]->name == "X");
+      CHECK(nodes<ObjectCreationExpr>(result).empty());
     } else if (test.name == "type-pattern-combination") {
       const auto values = nodes<TypePattern>(result);
-      ok &= values.size() == 1 && values[0]->typeRef &&
-            nodes<BinaryPattern>(result).size() == 1;
-    } else if (test.name == "record")
-      ok &= classes.size() == 1 && classes[0]->isRecord &&
-            classes[0]->name == "Point" &&
-            classes[0]->primaryParams.size() == 2;
-    else if (test.name == "record-struct") {
+      REQUIRE(values.size() == 1);
+      CHECK(values[0]->typeRef);
+      CHECK(nodes<BinaryPattern>(result).size() == 1);
+    } else if (test.name == "record") {
+      REQUIRE(classes.size() == 1);
+      CHECK(classes[0]->isRecord);
+      CHECK(classes[0]->name == "Point");
+      CHECK(classes[0]->primaryParams.size() == 2);
+    } else if (test.name == "record-struct") {
       const auto values = nodes<StructDecl>(result);
-      ok &= values.size() == 1 && values[0]->isRecord &&
-            values[0]->primaryParams.size() == 1;
-    } else if (test.name == "primary-constructor")
-      ok &= classes.size() == 1 && classes[0]->primaryParams.size() == 1 &&
-            classes[0]->primaryParams[0]->name == "x";
-    else if (test.name == "file-namespace") {
+      REQUIRE(values.size() == 1);
+      CHECK(values[0]->isRecord);
+      CHECK(values[0]->primaryParams.size() == 1);
+    } else if (test.name == "primary-constructor") {
+      REQUIRE(classes.size() == 1);
+      REQUIRE(classes[0]->primaryParams.size() == 1);
+      CHECK(classes[0]->primaryParams[0]->name == "x");
+    } else if (test.name == "file-namespace") {
       const auto values = nodes<NamespaceDecl>(result);
-      ok &= values.size() == 1 && values[0]->fileScoped &&
-            values[0]->members.size() == 1;
+      REQUIRE(values.size() == 1);
+      CHECK(values[0]->fileScoped);
+      CHECK(values[0]->members.size() == 1);
     } else if (test.name == "global-using") {
       const auto values = nodes<UsingDirective>(result);
-      ok &= values.size() == 1 && values[0]->isGlobal &&
-            values[0]->kind == "static";
+      REQUIRE(values.size() == 1);
+      CHECK(values[0]->isGlobal);
+      CHECK(values[0]->kind == "static");
     } else if (test.name == "target-new") {
       const auto values = nodes<ObjectCreationExpr>(result);
-      ok &=
-          values.size() == 1 && !values[0]->typeRef && values[0]->args.empty();
+      REQUIRE(values.size() == 1);
+      CHECK(!values[0]->typeRef);
+      CHECK(values[0]->args.empty());
     } else if (test.name == "required-init") {
       const auto values = nodes<PropertyDecl>(result);
-      ok &= values.size() == 1 && values[0]->modifiers.size() == 2 &&
-            values[0]->modifiers[1] == "required" &&
-            values[0]->accessors.size() == 2 &&
-            values[0]->accessors[1]->kind == "init";
+      REQUIRE(values.size() == 1);
+      REQUIRE(values[0]->modifiers.size() == 2);
+      CHECK(values[0]->modifiers[1] == "required");
+      REQUIRE(values[0]->accessors.size() == 2);
+      CHECK(values[0]->accessors[1]->kind == "init");
     } else if (test.name == "with") {
       const auto values = nodes<WithExpr>(result);
-      ok &= values.size() == 1 && values[0]->target && values[0]->init &&
-            values[0]->init->members.size() == 1 &&
-            values[0]->init->members[0]->name == "value";
+      REQUIRE(values.size() == 1);
+      CHECK(values[0]->target);
+      REQUIRE(values[0]->init);
+      REQUIRE(values[0]->init->members.size() == 1);
+      CHECK(values[0]->init->members[0]->name == "value");
     } else if (test.name == "unsigned-shift") {
       const auto binary = nodes<BinaryExpr>(result);
       const auto assign = nodes<AssignExpr>(result);
-      ok &= binary.size() == 1 && binary[0]->op == ">>>" &&
-            assign.size() == 1 && assign[0]->op == ">>>=";
+      REQUIRE(binary.size() == 1);
+      CHECK(binary[0]->op == ">>>");
+      REQUIRE(assign.size() == 1);
+      CHECK(assign[0]->op == ">>>=");
     } else if (test.name == "pattern-combination") {
       const auto binary = nodes<BinaryPattern>(result);
       const auto unary = nodes<UnaryPattern>(result);
@@ -211,65 +237,75 @@ bool modern_cases(const Parser& parser) {
         if (node->op == "or")
           if (const auto* left = cursiv::ast_cast<BinaryPattern>(node->left))
             precedence = left->op == "and";
-      ok &= binary.size() == 2 && unary.size() == 1 && unary[0]->op == "not" &&
-            relational.size() == 2 && precedence;
+      CHECK(binary.size() == 2);
+      REQUIRE(unary.size() == 1);
+      CHECK(unary[0]->op == "not");
+      CHECK(relational.size() == 2);
+      CHECK(precedence);
     } else if (test.name == "list-pattern") {
       const auto lists = nodes<ListPattern>(result);
       const auto slices = nodes<SlicePattern>(result);
       const auto vars = nodes<VarPattern>(result);
-      ok &= lists.size() == 1 && lists[0]->items.size() == 2 &&
-            slices.size() == 1 && slices[0]->pattern && vars.size() == 1 &&
-            vars[0]->designation && vars[0]->designation->name == "tail";
+      REQUIRE(lists.size() == 1);
+      CHECK(lists[0]->items.size() == 2);
+      REQUIRE(slices.size() == 1);
+      CHECK(slices[0]->pattern);
+      REQUIRE(vars.size() == 1);
+      REQUIRE(vars[0]->designation);
+      CHECK(vars[0]->designation->name == "tail");
     } else if (test.name == "collection-expression") {
       const auto values = nodes<CollectionExpr>(result);
-      ok &= values.size() == 1 && values[0]->elements.size() == 3 &&
-            !values[0]->elements[0]->spread && values[0]->elements[2]->spread;
-    } else if (test.name == "static-lambda")
-      ok &= lambdas.size() == 1 && lambdas[0]->isStatic() &&
-            lambdas[0]->params.size() == 1 &&
-            lambdas[0]->params[0]->name == "x";
-    else if (test.name == "lambda-return-default")
-      ok &= lambdas.size() == 1 && lambdas[0]->isStatic() &&
-            lambdas[0]->returnType && lambdas[0]->params.size() == 1 &&
-            lambdas[0]->params[0]->defaultValue;
-    else if (test.name == "function-pointer") {
-      bool found = false;
+      REQUIRE(values.size() == 1);
+      REQUIRE(values[0]->elements.size() == 3);
+      CHECK(!values[0]->elements[0]->spread);
+      CHECK(values[0]->elements[2]->spread);
+    } else if (test.name == "static-lambda") {
+      REQUIRE(lambdas.size() == 1);
+      CHECK(lambdas[0]->isStatic());
+      REQUIRE(lambdas[0]->params.size() == 1);
+      CHECK(lambdas[0]->params[0]->name == "x");
+    } else if (test.name == "lambda-return-default") {
+      REQUIRE(lambdas.size() == 1);
+      CHECK(lambdas[0]->isStatic());
+      CHECK(lambdas[0]->returnType);
+      REQUIRE(lambdas[0]->params.size() == 1);
+      CHECK(lambdas[0]->params[0]->defaultValue);
+    } else if (test.name == "function-pointer") {
+      const Type* pointer = nullptr;
       for (const auto* value : nodes<Type>(result))
-        if (value->functionPointer)
-          found = value->callingConvention == "unmanaged" &&
-                  value->callingConventions.size() == 1 &&
-                  value->callingConventions[0] == "Cdecl" &&
-                  value->functionParameters.size() == 2 &&
-                  value->functionParameters[0]->modifiers.size() == 1 &&
-                  value->functionParameters[0]->modifiers[0] == "ref";
-      ok &= found;
+        if (value->functionPointer) pointer = value;
+      REQUIRE(pointer);
+      CHECK(pointer->callingConvention == "unmanaged");
+      REQUIRE(pointer->callingConventions.size() == 1);
+      CHECK(pointer->callingConventions[0] == "Cdecl");
+      REQUIRE(pointer->functionParameters.size() == 2);
+      REQUIRE(pointer->functionParameters[0]->modifiers.size() == 1);
+      CHECK(pointer->functionParameters[0]->modifiers[0] == "ref");
     } else if (test.name == "unicode-char") {
       const auto values = nodes<LiteralExpr>(result);
-      ok &= values.size() == 1 && values[0]->text == "'é'";
+      REQUIRE(values.size() == 1);
+      CHECK(values[0]->text == "'é'");
     } else if (test.name == "utf8-string" || test.name == "raw-string" ||
                test.name == "raw-quote-run") {
       const auto values = nodes<LiteralExpr>(result);
-      ok &= values.size() == 1 &&
-            test.source.find(values[0]->text) != std::string_view::npos;
-      if (test.name == "utf8-string")
-        ok &= values.size() == 1 && values[0]->text.ends_with("u8");
-      if (test.name == "raw-quote-run")
-        ok &= values.size() == 1 && values[0]->text.starts_with("\"\"\"\"") &&
-              values[0]->text.ends_with("\"\"\"\"");
-    } else if (test.name == "top-level")
-      ok &= unit && unit->statements.size() == 1;
-    else if (test.name == "identifier-boundary") {
+      REQUIRE(values.size() == 1);
+      CHECK(test.source.find(values[0]->text) != std::string_view::npos);
+      if (test.name == "utf8-string") CHECK(values[0]->text.ends_with("u8"));
+      if (test.name == "raw-quote-run") {
+        CHECK(values[0]->text.starts_with("\"\"\"\""));
+        CHECK(values[0]->text.ends_with("\"\"\"\""));
+      }
+    } else if (test.name == "top-level") {
+      CHECK(unit->statements.size() == 1);
+    } else if (test.name == "identifier-boundary") {
       const auto values = nodes<Declarator>(result);
-      ok &= values.size() == 1 && values[0]->name == "classé";
+      REQUIRE(values.size() == 1);
+      CHECK(values[0]->name == "classé");
     } else if (test.name == "unicode-ws" || test.name == "unicode-comment" ||
-               test.name == "compat-ws")
-      ok &= classes.size() == 1 && classes[0]->name == "C";
-    if (!ok) {
-      std::fprintf(stderr, "csharp audit: %.*s failed\n",
-                   static_cast<int>(test.name.size()), test.name.data());
-      return false;
+               test.name == "compat-ws") {
+      REQUIRE(classes.size() == 1);
+      CHECK(classes[0]->name == "C");
     }
   }
-  return true;
 }
 }  // namespace csharp_audit

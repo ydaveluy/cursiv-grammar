@@ -235,19 +235,31 @@ struct Hypertalk : cursiv::GrammarSpec {
 
   // ---- Properties, menus -------------------------------------------
 
-  struct PropertyName
-      : rule<ref<ID> | ikw<"marked"> | ikw<"selectedtext"> |
-             ikw<"selectedchunk"> | ikw<"selectedfield"> | ikw<"selectedline"> |
-             ikw<"number"> | ikw<"id"> | ikw<"rect"> | ikw<"rectangle"> |
-             ikw<"bottom"> | ikw<"left"> | ikw<"right"> | ikw<"top"> |
-             ikw<"center"> | ikw<"scroll"> | ikw<"script"> | ikw<"pattern">> {};
+  static constexpr auto PropertyKw =
+      ikw<"marked"> | ikw<"selectedtext"> | ikw<"selectedchunk"> |
+      ikw<"selectedfield"> | ikw<"selectedline"> | ikw<"number"> | ikw<"id"> |
+      ikw<"rect"> | ikw<"rectangle"> | ikw<"bottom"> | ikw<"left"> |
+      ikw<"right"> | ikw<"top"> | ikw<"center"> | ikw<"scroll"> |
+      ikw<"script"> | ikw<"pattern">;
+  struct PropertyName : rule<ref<ID> | PropertyKw> {};
+  static constexpr auto PropertyLength =
+      assign<&ast::PropertyRef::length>(ref<LengthWord>);
+  static constexpr auto PropertyOwner =
+      Of + assign<&ast::PropertyRef::ofTarget>(ref<Factor>);
 
-  struct Property
+  struct Property : rule<create<ast::PropertyRef>(
+                        option(ikw<"the">) + option(PropertyLength) +
+                        assign<&ast::PropertyRef::name>(ref<PropertyName>) +
+                        option(PropertyOwner))> {};
+  // In an expression, an identifier alone is a variable, not a property.
+  struct PropertyFactor
       : rule<create<ast::PropertyRef>(
-            option(ikw<"the">) +
-            option(assign<&ast::PropertyRef::length>(ref<LengthWord>)) +
-            assign<&ast::PropertyRef::name>(ref<PropertyName>) +
-            option(Of + assign<&ast::PropertyRef::ofTarget>(ref<Factor>)))> {};
+            (((ikw<"the"> + option(PropertyLength)) | PropertyLength) +
+             assign<&ast::PropertyRef::name>(ref<PropertyName>) +
+             option(PropertyOwner))  //
+            | (assign<&ast::PropertyRef::name>(PropertyKw) +
+               option(PropertyOwner))  //
+            | (assign<&ast::PropertyRef::name>(ref<ID>) + PropertyOwner))> {};
 
   struct Menu
       : rule<create<ast::MenuRef>(
@@ -393,7 +405,7 @@ struct Hypertalk : cursiv::GrammarSpec {
              | create<ast::SelectionRef>(option(ikw<"the">) +
                                          ikw<"selection">)  //
              | create<ast::TargetRef>(ikw<"target">)        //
-             | ref<Property>                                //
+             | ref<PropertyFactor>                          //
              | ref<Menu>                                    //
              | ref<MenuItem>                                //
              | ref<Part>> {};
@@ -520,7 +532,6 @@ struct Hypertalk : cursiv::GrammarSpec {
   // `the number of <singular object>` is the property; only the counting
   // forms spelled out above are the function.
   static constexpr auto SingleArgFuncName = SingleArgFuncWords | ikw<"number">;
-  struct SingleArgFunc : rule<SingleArgFuncName> {};
   struct SingleArgOfFunc : rule<SingleArgFuncWords> {};
 
   struct MultiArgFunc : rule<SingleArgFuncName | ikw<"annuity"> |
@@ -534,10 +545,6 @@ struct Hypertalk : cursiv::GrammarSpec {
             | (option(ikw<"the">) +
                assign<&ast::FuncCall::name>(ref<SingleArgOfFunc>) + Of +
                assign<&ast::FuncCall::ofTarget>(ref<Factor>))  //
-            | (assign<&ast::FuncCall::name>(ref<SingleArgFunc>) + lit<"("> +
-               option(some(append<&ast::FuncCall::args>(ref<Expression>),
-                           lit<",">)) +
-               lit<")">)  //
             | (assign<&ast::FuncCall::name>(ref<MultiArgFunc>) + lit<"("> +
                option(some(append<&ast::FuncCall::args>(ref<Expression>),
                            lit<",">)) +

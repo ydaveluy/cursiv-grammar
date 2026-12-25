@@ -61,7 +61,7 @@ struct Css3 : cursiv::GrammarSpec {
       ikw<"dpcm"> | ikw<"dppx"> | ikw<"dpi">;
   struct DIMENSION : terminal<NumberBody + UnitSpelling> {};
   struct UNKNOWN_DIMENSION
-      : terminal<NumberBody + IdentStart + many(IdentCont)> {};
+      : terminal<NumberBody + !UnitSpelling + IdentStart + many(IdentCont)> {};
 
   struct HASH : terminal<lit<"#"> + some(IdentCont)> {};
 
@@ -69,8 +69,9 @@ struct Css3 : cursiv::GrammarSpec {
       many((lit<"\\"> + (lit<"\r\n"> | any)) | cr<R"(^"\\\r\n\f)">);
   static constexpr auto StringBody2 =
       many((lit<"\\"> + (lit<"\r\n"> | any)) | cr<R"(^'\\\r\n\f)">);
-  struct STRING : terminal<as<unquote>((lit<"\""> + StringBody1 + lit<"\"">) |
-                                       (lit<"'"> + StringBody2 + lit<"'">))> {};
+  static constexpr auto QuotedText = (lit<"\""> + StringBody1 + lit<"\"">) |
+                                     (lit<"'"> + StringBody2 + lit<"'">);
+  struct STRING : terminal<as<unquote>(QuotedText)> {};
 
   template <unsigned HexCount>
   static constexpr auto WildcardRange =
@@ -106,8 +107,12 @@ struct Css3 : cursiv::GrammarSpec {
 
   struct STAR : terminal<lit<"*">> {};
   struct PIPE : terminal<lit<"|">> {};
-  struct MINUS : terminal<lit<"-">> {};
-  struct PLUS : terminal<lit<"+">> {};
+  // A sign that touches a number belongs to it.
+  static constexpr auto NumberStart = option(lit<".">) + d;
+  struct MINUS_SIGN : terminal<lit<"-", &NumberStart>> {};
+  struct PLUS_SIGN : terminal<lit<"+", &NumberStart>> {};
+  struct MINUS : terminal<lit<"-", !NumberStart>> {};
+  struct PLUS : terminal<lit<"+", !NumberStart>> {};
 
   struct INCLUDES : terminal<as<ast::AttribOp::includes>(lit<"~=">)> {};
   struct DASHMATCH : terminal<as<ast::AttribOp::dashmatch>(lit<"|=">)> {};
@@ -117,7 +122,19 @@ struct Css3 : cursiv::GrammarSpec {
                                       ref<INCLUDES> | ref<DASHMATCH> |
                                       as<ast::AttribOp::equals>(lit<"=">);
 
-  struct COLON_TOK : terminal<lit<":">> {};
+  // The `:` of a selector or a value. It is a pattern: a literal goes first.
+  struct COLON : terminal<cr<":">> {};
+  // Text that reaches a `{` before the `;` or the `}` of a declaration.
+  static constexpr auto BlockAhead =
+      many(QuotedText | ref<ML_COMMENT> | IdentEscape | cr<R"(^{};"'\\)"> |
+           (lit<"("> + many(IdentEscape | cr<R"(^(){}"'\\)">) + lit<")">)) +
+      lit<"{">;
+  // The `:` of a declaration, where what follows cannot be a rule such as
+  // `a:hover {`.
+  struct DECLARATION_COLON
+      : terminal<lit<":", !((ref<ML_COMMENT> | IdentEscape |
+                             cr<R"(^ \t\r\n\f{};"'\\)">)+BlockAhead)>> {};
+  static constexpr auto DeclarationColon = ref<DECLARATION_COLON> | ref<COLON>;
   // Plain-text twins of INCLUDES/DASHMATCH: those carry an AttribOp
   // converter (needed for attribute selectors), which a string_view member
   // cannot also receive -- a bare `~=`/`|=` outside an attribute selector
@@ -125,20 +142,31 @@ struct Css3 : cursiv::GrammarSpec {
   struct INCLUDES_TXT : terminal<lit<"~=">> {};
   struct DASHMATCH_TXT : terminal<lit<"|=">> {};
 
+  // Where a statement without a block ends.
+  static constexpr auto StatementEnd =
+      &(lit<";"> | lit<"}"> | ref<AT_KEYWORD> | eof);
+
   // A name the language also uses as a fixed keyword in a few clauses
   // (media/supports/keyframe): spelled once, per the soft-keyword idiom --
   // IDENT already covers these bytes, the clauses below additionally read
   // them as keywords in their own states. A rule of its own (not a
   // `static constexpr auto` spliced at each of its many call sites): the
   // alternation would otherwise be recompiled once per site.
-  // `var`/`calc`/`url` are ALSO fixed introducers elsewhere (VarRef,
-  // CalcExpr, UrlRef, each `ikw<"...."> + lit<"(">`) -- spelled
-  // once here too, or the state offering both readings would commit to the
-  // keyword and never fall back to a plain name when no `(` follows.
-  struct IdentLike
-      : rule<ref<IDENT> | ikw<"only"> | ikw<"not"> | ikw<"and"> | ikw<"or"> |
-             ikw<"from"> | ikw<"to"> | ikw<"var"> | ikw<"calc"> | ikw<"url">> {
-  };
+  // `url` is also a fixed introducer elsewhere (UrlRef) -- spelled once here
+  // too, or the state offering both readings would commit to the keyword and
+  // never fall back to a plain name when no `(` follows.
+  struct IdentLike : rule<ref<IDENT> | ikw<"only"> | ikw<"not"> | ikw<"and"> |
+                          ikw<"or"> | ikw<"from"> | ikw<"to"> | ikw<"url">> {};
+
+  // A name and the `(` that touches it are one token, as in CSS: `rgba (0)` is
+  // a name followed by a group. `url(` stays apart, for its raw text.
+  struct FUNCTION : terminal<!ikw<"url"> + ref<IDENT> + lit<"(">> {};
+  struct FunctionName
+      : rule<as<function_name>(ref<FUNCTION> | ikw<"var("> | ikw<"calc(">)> {};
+  template <auto Name>
+  static constexpr auto FunctionHead =
+      assign<Name>(ref<FunctionName>) |
+      (assign<Name>(ikw<"url">) + gap::none + lit<"(">);
 
   struct ComponentValueAlt;
   struct RawBlock;
@@ -147,23 +175,24 @@ struct Css3 : cursiv::GrammarSpec {
   // font shorthands, function argument boundaries and custom property text.
   struct VALUE_SEP : terminal<lit<","> | lit<"/"> | lit<"=">> {};
 
-  struct NumberLit : rule<option((flag<&ast::NumberLit::negative>(ref<MINUS>) |
-                                  ref<PLUS>)+gap::none) +
-                          assign<&ast::NumberLit::magnitude>(ref<NUMBER>)> {};
+  struct NumberLit
+      : rule<option(flag<&ast::NumberLit::negative>(ref<MINUS_SIGN>) |
+                    ref<PLUS_SIGN>) +
+             assign<&ast::NumberLit::magnitude>(ref<NUMBER>)> {};
 
   struct PercentageLit
-      : rule<option((flag<&ast::PercentageLit::negative>(ref<MINUS>) |
-                     ref<PLUS>)+gap::none) +
+      : rule<option(flag<&ast::PercentageLit::negative>(ref<MINUS_SIGN>) |
+                    ref<PLUS_SIGN>) +
              assign<&ast::PercentageLit::text>(ref<PERCENTAGE>)> {};
 
   struct DimensionLit
-      : rule<option((flag<&ast::DimensionLit::negative>(ref<MINUS>) |
-                     ref<PLUS>)+gap::none) +
+      : rule<option(flag<&ast::DimensionLit::negative>(ref<MINUS_SIGN>) |
+                    ref<PLUS_SIGN>) +
              assign<&ast::DimensionLit::text>(ref<DIMENSION>)> {};
 
   struct UnknownDimensionLit
-      : rule<option((flag<&ast::UnknownDimensionLit::negative>(ref<MINUS>) |
-                     ref<PLUS>)+gap::none) +
+      : rule<option(flag<&ast::UnknownDimensionLit::negative>(ref<MINUS_SIGN>) |
+                    ref<PLUS_SIGN>) +
              assign<&ast::UnknownDimensionLit::text>(ref<UNKNOWN_DIMENSION>)> {
   };
 
@@ -182,8 +211,7 @@ struct Css3 : cursiv::GrammarSpec {
              lit<")">> {};
 
   struct VarRef
-      : rule<ikw<"var"> + gap::none + lit<"("> +
-             assign<&ast::VarRef::name>(ref<IdentLike>) +
+      : rule<ikw<"var("> + assign<&ast::VarRef::name>(ref<IdentLike>) +
              option(
                  flag<&ast::VarRef::hasFallback>(lit<",">) +
                  many(append<&ast::VarRef::fallback>(ref<ComponentValueAlt>))) +
@@ -221,20 +249,15 @@ struct Css3 : cursiv::GrammarSpec {
                              append<&ast::CalcSum::terms>(ref<CalcProduct>))> {
   };
 
-  struct CalcExpr : rule<ikw<"calc"> + gap::none + lit<"("> +
+  struct CalcExpr : rule<ikw<"calc("> +
                          assign<&ast::CalcExpr::sum>(ref<CalcSum>) + lit<")">> {
   };
 
-  // A function's name and its `(` must be adjacent -- `rgba (0,0,0,.5)`
-  // (with a space) is not a function call in CSS, it is a name followed by
-  // a parenthesized group. `gap::none` enforces that the ordinary trivia
-  // skip between tokens would otherwise hide.
   // An argument may itself be several juxtaposed values (a gradient
   // color-stop is "color percentage", one comma-separated argument) --
   // Arguments remain an ordered component stream with explicit punctuation,
   // matching Declaration::value.
-  struct FunctionCall : rule<assign<&ast::FunctionCall::name>(ref<IdentLike>) +
-                             gap::none + lit<"("> +
+  struct FunctionCall : rule<FunctionHead<&ast::FunctionCall::name> +
                              option(some(append<&ast::FunctionCall::args>(
                                  ref<ComponentValueAlt>))) +
                              lit<")">> {};
@@ -248,9 +271,10 @@ struct Css3 : cursiv::GrammarSpec {
 
   struct PunctValue
       : rule<assign<&ast::PunctValue::text>(
-            ref<COLON_TOK> | ref<INCLUDES_TXT> | ref<DASHMATCH_TXT> |
-            ref<PLUS> | ref<MINUS> | ref<VALUE_SEP> | lit<"."> | lit<">"> |
-            lit<"~"> | lit<"|"> | lit<"*"> | lit<"&"> | lit<"!">)> {};
+            ref<COLON> | ref<INCLUDES_TXT> | ref<DASHMATCH_TXT> | lit<"^="> |
+            lit<"$="> | ref<PLUS> | ref<MINUS> | ref<VALUE_SEP> | lit<"."> |
+            lit<">"> | lit<"~"> | lit<"|"> | lit<"*"> | lit<"&"> | lit<"!">)> {
+  };
 
   struct GroupValue
       : rule<create<ast::GroupValue> +
@@ -261,12 +285,15 @@ struct Css3 : cursiv::GrammarSpec {
                many(append<&ast::GroupValue::items>(ref<ComponentValueAlt>)) +
                lit<"]">))> {};
 
-  struct ComponentValueAlt
+  // Every component value but a `{ ... }` block, which ends a prelude.
+  struct InlineValueAlt
       : rule<ref<NumberLit> | ref<PercentageLit> | ref<DimensionLit> |
              ref<UnknownDimensionLit> | ref<StringLit> | ref<UnicodeRangeLit> |
              ref<UrlRef> | ref<VarRef> | ref<CalcExpr> | ref<FunctionCall> |
              ref<DxImageTransform> | ref<HashRef> | ref<GroupValue> |
-             ref<RawBlock> | ref<PunctValue> | ref<IdentValue>> {};
+             ref<PunctValue> | ref<IdentValue>> {};
+
+  struct ComponentValueAlt : rule<ref<InlineValueAlt> | ref<RawBlock>> {};
 
   // The two readings must be made disjoint AT THE FIRST TOKEN, not left for
   // the engine to referee: an ident-led prelude followed by
@@ -297,7 +324,7 @@ struct Css3 : cursiv::GrammarSpec {
 
   // Real whitespace after a colon excludes a pseudo; comment-only gaps
   // still belong to PseudoSelector. Keep the fallback disjoint.
-  struct BareColon : rule<assign<&ast::PunctValue::text>(ref<COLON_TOK>)> {};
+  struct BareColon : rule<assign<&ast::PunctValue::text>(ref<COLON>)> {};
 
   // Splices into DeclarationRule's own node rather than building its own
   // (a helper writing the enclosing node cannot be its own `rule<>`).
@@ -307,7 +334,7 @@ struct Css3 : cursiv::GrammarSpec {
       assign<&ast::Declaration::property>(ref<IdentLike>);
 
   struct DeclarationRule
-      : rule<PropertyClause + lit<":"> +
+      : rule<PropertyClause + ref<COLON> +
              many(append<&ast::Declaration::value>(ref<ComponentValueAlt>)) +
              option(flag<&ast::Declaration::important>(ref<IMPORTANT>))> {};
 
@@ -343,20 +370,21 @@ struct Css3 : cursiv::GrammarSpec {
   // an accident of trivia, so a colon WITH a following gap can never be a
   // pseudo -- see UnknownRuleset's `BareColon` alternative.
   struct PseudoSelector
-      : rule<lit<":"> + SelectorTight +
-             option(flag<&ast::PseudoSelector::isElement>(lit<":">) +
+      : rule<ref<COLON> + SelectorTight +
+             option(flag<&ast::PseudoSelector::isElement>(ref<COLON>) +
                     SelectorTight) +
-             ((assign<&ast::PseudoSelector::name>(ref<IdentLike>) + gap::none +
-               lit<"("> +
+             ((FunctionHead<&ast::PseudoSelector::name> +
                some(
                    append<&ast::PseudoSelector::args>(ref<ComponentValueAlt>)) +
                lit<")">) |
               assign<&ast::PseudoSelector::name>(ref<IdentLike>))> {};
 
+  struct NestingSelector : rule<create<ast::NestingSelector>(lit<"&">)> {};
+
   static constexpr auto SelectorQualifier =
       append<&ast::SimpleSelectorSequence::items>(
           ref<IdSelector> | ref<ClassSelector> | ref<AttribSelector> |
-          ref<PseudoSelector>);
+          ref<PseudoSelector> | ref<NestingSelector>);
 
   // A qualifier right after the type/previous qualifier (`div.foo`, a
   // compound selector) means AND; one after a real gap (`div .foo`) starts
@@ -367,7 +395,10 @@ struct Css3 : cursiv::GrammarSpec {
                  as<ast::Combinator::child>(lit<">">) |
                  as<ast::Combinator::adjacent_sibling>(lit<"+">) |
                  as<ast::Combinator::general_sibling>(lit<"~">))) +
-             ((assign<&ast::SimpleSelectorSequence::type>(ref<TypeRef>) +
+             ((option(append<&ast::SimpleSelectorSequence::items>(
+                          ref<NestingSelector>) +
+                      SelectorTight) +
+               assign<&ast::SimpleSelectorSequence::type>(ref<TypeRef>) +
                many(SelectorTight + SelectorQualifier)) |
               (SelectorQualifier + many(SelectorTight + SelectorQualifier)))> {
   };
@@ -384,10 +415,35 @@ struct Css3 : cursiv::GrammarSpec {
              some(append<&ast::SelectorGroup::selectors>(ref<Selector>),
                   lit<",">)> {};
 
+  // The name of a custom property whose value holds a block.
+  struct CUSTOM_PROPERTY
+      : terminal<lit<"--"> + many(IdentCont) +
+                 &(many(SpaceByte | ref<ML_COMMENT>) + lit<":"> + BlockAhead)> {
+  };
+
+  // A declaration among rules. A block is its whole value, since
+  // `a:hover { ... }` is a rule; only a custom property holds more.
+  struct BlockDeclaration
+      : rule<((PropertyClause + DeclarationColon +
+               (append<&ast::Declaration::value>(ref<RawBlock>) |
+                many(append<&ast::Declaration::value>(ref<InlineValueAlt>)))) |
+              (assign<&ast::Declaration::property>(ref<CUSTOM_PROPERTY>) +
+               lit<":"> +
+               many(
+                   append<&ast::Declaration::value>(ref<ComponentValueAlt>)))) +
+             option(flag<&ast::Declaration::important>(ref<IMPORTANT>))> {};
+
+  struct AtRuleAlt;
+
   struct Ruleset
       : rule<assign<&ast::Ruleset::selectors>(ref<SelectorGroup>) + lit<"{"> +
-             many(append<&ast::Ruleset::declarations>(ref<DeclarationRule>) |
-                  lit<";">) +
+             many((option(append<&ast::Ruleset::declarations>(
+                       ref<BlockDeclaration>)) +
+                   lit<";">) |
+                  append<&ast::Ruleset::statements>(ref<AtRuleAlt> |
+                                                    ref<Ruleset>)) +
+             option(
+                 append<&ast::Ruleset::declarations>(ref<BlockDeclaration>)) +
              lit<"}">> {};
 
   struct UnknownRuleset
@@ -396,7 +452,7 @@ struct Css3 : cursiv::GrammarSpec {
                      (append<&ast::UnknownRuleset::prelude>(ref<BareColon>) +
                       CssWhitespaceGap)) +
                     many(append<&ast::UnknownRuleset::prelude>(
-                        ref<ComponentValueAlt>))) +
+                        ref<InlineValueAlt>))) +
              lit<"{"> +
              many(append<&ast::UnknownRuleset::declarations>(
                       ref<DeclarationRule>) |
@@ -609,10 +665,7 @@ struct Css3 : cursiv::GrammarSpec {
              option(assign<&ast::AtNamespace::prefix>(ref<IdentLike>)) +
              NamespaceUrlClause + option(lit<";">)> {};
 
-  // The rare fallback for content nested inside an unrecognized at-rule or a
-  // malformed declaration value -- kept flat
-  // rather than as separately ordered runs of declarations, nested
-  // statements and bare tokens.
+  // A block inside a value: any balanced text.
   struct RawBlock
       : rule<create<ast::RawBlock> + lit<"{"> +
              many(append<&ast::RawBlock::items>(ref<DeclarationRule>) |
@@ -621,19 +674,37 @@ struct Css3 : cursiv::GrammarSpec {
                   lit<";">) +
              lit<"}">> {};
 
+  // The body of an unrecognized at-rule: declarations and statements, in the
+  // order of the text. A statement that is neither is kept as bare values,
+  // unless it starts as a selector does: `.a`, `:b`, `[c]`.
+  struct AtRuleBody
+      : rule<create<ast::RawBlock> + lit<"{"> +
+             many(
+                 (append<&ast::RawBlock::items>(ref<BlockDeclaration>) +
+                  StatementEnd) |
+                 append<&ast::RawBlock::items>(ref<StatementAlt>) |
+                 (append<&ast::RawBlock::items>(ref<IdentValue> | ref<HashRef> |
+                                                ref<UnknownRulesetHeadAlt>) +
+                  many(append<&ast::RawBlock::items>(ref<InlineValueAlt>)) +
+                  StatementEnd) |
+                 lit<";">) +
+             lit<"}">> {};
+
   struct UnknownAtRule
       : rule<assign<&ast::UnknownAtRule::name>(ref<AT_KEYWORD>) +
-             many(
-                 append<&ast::UnknownAtRule::prelude>(ref<ComponentValueAlt>)) +
-             option(assign<&ast::UnknownAtRule::body>(ref<RawBlock>)) +
+             many(append<&ast::UnknownAtRule::prelude>(ref<InlineValueAlt>)) +
+             (assign<&ast::UnknownAtRule::body>(ref<AtRuleBody>) |
+              StatementEnd) +
              option(lit<";">)> {};
 
-  struct StatementAlt
+  struct AtRuleAlt
       : rule<ref<AtCharset> | ref<AtImport> | ref<AtNamespace> | ref<AtMedia> |
              ref<AtPage> | ref<AtFontFace> | ref<AtKeyframes> |
              ref<AtSupports> | ref<AtViewport> | ref<AtCounterStyle> |
-             ref<AtFontFeatureValues> | ref<UnknownAtRule> | ref<Ruleset> |
-             ref<UnknownRuleset>> {};
+             ref<AtFontFeatureValues> | ref<UnknownAtRule>> {};
+
+  struct StatementAlt
+      : rule<ref<AtRuleAlt> | ref<Ruleset> | ref<UnknownRuleset>> {};
 
   struct Stylesheet
       : rule<create<ast::Stylesheet> +

@@ -1,5 +1,5 @@
-#include <cstdio>
 
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
@@ -36,10 +36,8 @@ T* as(cursiv::AstNode* n) {
 cursiv::ParseResult parse_clean(const std::string& path) {
   const std::string text = cursiv::test::readFile(path);
   CHECK(!text.empty());
-  cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
-  CHECK(static_cast<bool>(r));
-  CHECK(!r.cst().recovered());
-  CHECK(r.diagnostics.empty());
+  cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), text, path);
+
   return r;
 }
 
@@ -50,12 +48,11 @@ void corpus() {
   const std::string path = std::string(CURSIV_EXAMPLE_DIR) + "/example.pq";
   cursiv::ParseResult r = parse_clean(path);
   ast::Doc* const doc = r.valueAs<ast::Doc>();
-  CHECK(doc != nullptr && doc->section != nullptr);
-  if (doc == nullptr || doc->section == nullptr) return;
+  REQUIRE(doc != nullptr && doc->section != nullptr);
   ast::Section& section = *doc->section;
+  parse_clean(std::string(CURSIV_EXAMPLE_DIR) + "/soundex.pq");
   CHECK(section.name == "testSection");
-  CHECK(section.members.size() == 3);
-  if (section.members.size() != 3) return;
+  REQUIRE(section.members.size() == 3);
 
   CHECK(section.members[0]->name == "myrecord");
   ast::RecordExpr* const rec = as<ast::RecordExpr>(section.members[0]->value);
@@ -109,12 +106,10 @@ void coverage() {
   const std::string path = std::string(CURSIV_TEST_DIR) + "/coverage.pq";
   cursiv::ParseResult r = parse_clean(path);
   ast::Doc* const doc = r.valueAs<ast::Doc>();
-  CHECK(doc != nullptr && doc->section != nullptr);
-  if (doc == nullptr || doc->section == nullptr) return;
+  REQUIRE(doc != nullptr && doc->section != nullptr);
   ast::Section& section = *doc->section;
   CHECK(section.attributes != nullptr);
-  CHECK(section.members.size() == 3);
-  if (section.members.size() != 3) return;
+  REQUIRE(section.members.size() == 3);
   CHECK(section.members[0]->shared == true);
   ast::EachExpr* const each0 = as<ast::EachExpr>(section.members[0]->value);
   CHECK(each0 != nullptr);
@@ -151,8 +146,8 @@ void diagnostics() {
 // `a and (b and c)`.
 void precedence() {
   {
-    cursiv::ParseResult r = engine().parse("a<b<c", cursiv::kNoCancel);
-    CHECK(static_cast<bool>(r) && !r.cst().recovered());
+    cursiv::ParseResult r = cursiv::test::expectCleanParse(engine(), "a<b<c");
+
     ast::Doc* const doc = as<ast::Doc>(r.value);
     ast::BinaryExpr* const top =
         doc != nullptr ? as<ast::BinaryExpr>(doc->expr) : nullptr;
@@ -162,8 +157,9 @@ void precedence() {
     CHECK(right != nullptr && right->op == ast::Op::less);
   }
   {
-    cursiv::ParseResult r = engine().parse("a and b and c", cursiv::kNoCancel);
-    CHECK(static_cast<bool>(r) && !r.cst().recovered());
+    cursiv::ParseResult r =
+        cursiv::test::expectCleanParse(engine(), "a and b and c");
+
     ast::Doc* const doc = as<ast::Doc>(r.value);
     ast::BinaryExpr* const top =
         doc != nullptr ? as<ast::BinaryExpr>(doc->expr) : nullptr;
@@ -180,9 +176,10 @@ void precedence() {
 // literal one.
 void primitive_type_keywords() {
   for (const char* const text : {"type text", "type any", "type table",
-                                 "type function", "type number"}) {
-    cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
-    CHECK(static_cast<bool>(r) && !r.cst().recovered());
+                                 "type function", "type number", "type time"}) {
+    cursiv::ParseResult r =
+        cursiv::test::expectCleanParse(engine(), text, text);
+
     ast::Doc* const doc = as<ast::Doc>(r.value);
     ast::TypeValueExpr* const tv =
         doc != nullptr ? as<ast::TypeValueExpr>(doc->expr) : nullptr;
@@ -190,11 +187,19 @@ void primitive_type_keywords() {
         tv != nullptr ? as<ast::PrimitiveTypeNode>(tv->type) : nullptr;
     CHECK(prim != nullptr && !prim->name.empty());
   }
+
+  cursiv::ParseResult r =
+      cursiv::test::expectCleanParse(engine(), "x is nullable time");
+  ast::Doc* const doc = as<ast::Doc>(r.value);
+  ast::IsExpr* const is = doc != nullptr ? as<ast::IsExpr>(doc->expr) : nullptr;
+  ast::PrimitiveTypeNode* const tested =
+      is != nullptr ? as<ast::PrimitiveTypeNode>(is->type) : nullptr;
+  CHECK(tested != nullptr && tested->name == "time" && tested->nullable);
 }
 
 }  // namespace
 
-static int audit_regression() {
+static void audit_regression() {
   const auto language =
       cursiv::createLanguage<powerquery::PowerqueryCoreServices,
                              powerquery::PowerquerySharedCoreServices,
@@ -221,26 +226,18 @@ static int audit_regression() {
                             "let Ⅰ=1 in Ⅰ",
                             "//comment\r1",
                             "//comment\u20281"}) {
-    const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty()) {
-      std::fprintf(stderr, "powerquery: native form rejected: %s\n", source);
-      return 1;
-    }
+    cursiv::test::expectCleanParse(*language.language.parser, source, source);
   }
   for (const auto source : {"LET x=1 IN x", "type TEXT", "let if=1 in if",
                             "a meta b meta c", "type 5", "type true"}) {
     const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
-    if (r.accepted && !r.cst().recovered() && r.diagnostics.empty()) {
-      std::fprintf(stderr, "powerquery: native-invalid form accepted: %s\n",
-                   source);
-      return 1;
-    }
+    CHECK(!r.accepted || r.cst().recovered() || !r.diagnostics.empty());
   }
   // These violate the published escape BNF; the Microsoft syntax package
   // currently accepts them without evaluating the literal.
   for (const auto source : {"\"#(bad)\"", "\"#(cr,lf,)\""}) {
     const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
-    if (r.accepted && !r.cst().recovered() && r.diagnostics.empty()) return 1;
+    CHECK(!r.accepted || r.cst().recovered() || !r.diagnostics.empty());
   }
   {
     const auto r =
@@ -249,9 +246,10 @@ static int audit_regression() {
     const auto* left = p ? cursiv::ast_cast<ast::BinaryExpr>(p->expr) : nullptr;
     const auto* right =
         left ? cursiv::ast_cast<ast::BinaryExpr>(left->right) : nullptr;
-    if (!left || left->op != ast::Op::coalesce || !right ||
-        right->op != ast::Op::coalesce)
-      return 1;
+    REQUIRE(left);
+    CHECK(left->op == ast::Op::coalesce);
+    REQUIRE(right);
+    CHECK(right->op == ast::Op::coalesce);
   }
   {
     const auto r =
@@ -260,9 +258,11 @@ static int audit_regression() {
     const auto* call = p ? cursiv::ast_cast<ast::Invoke>(p->expr) : nullptr;
     const auto* name =
         call ? cursiv::ast_cast<ast::NameExpr>(call->callee) : nullptr;
-    if (!call || call->args.size() != 3 || !name || name->name != "#date" ||
-        name->inclusive)
-      return 1;
+    REQUIRE(call);
+    REQUIRE(call->args.size() == 3);
+    REQUIRE(name);
+    CHECK(name->name == "#date");
+    CHECK(!name->inclusive);
   }
   {
     const auto r = language.language.parser->parse(
@@ -270,11 +270,11 @@ static int audit_regression() {
     const auto* p = r.valueAs<ast::Doc>();
     const auto* record =
         p ? cursiv::ast_cast<ast::RecordExpr>(p->expr) : nullptr;
-    if (!record || record->fields.size() != 3 ||
-        record->fields[0]->name != "Base Line" ||
-        record->fields[1]->name != "true" ||
-        record->fields[2]->name != "12Name")
-      return 1;
+    REQUIRE(record);
+    REQUIRE(record->fields.size() == 3);
+    CHECK(record->fields[0]->name == "Base Line");
+    CHECK(record->fields[1]->name == "true");
+    CHECK(record->fields[2]->name == "12Name");
   }
   {
     const auto r = language.language.parser->parse(
@@ -284,74 +284,68 @@ static int audit_regression() {
         p ? cursiv::ast_cast<ast::TypeValueExpr>(p->expr) : nullptr;
     const auto* record =
         type ? cursiv::ast_cast<ast::RecordTypeNode>(type->type) : nullptr;
-    if (!record || record->fields.size() != 1 || !record->fields[0]->optional ||
-        record->fields[0]->name != "Base Line")
-      return 1;
+    REQUIRE(record);
+    REQUIRE(record->fields.size() == 1);
+    REQUIRE(record->fields[0]->optional);
+    CHECK(record->fields[0]->name == "Base Line");
   }
   {
     const auto r = language.language.parser->parse(
         "try error \"x\" catch (e)=>e", cursiv::kNoCancel);
     const auto* p = r.valueAs<ast::Doc>();
     const auto* t = p ? cursiv::ast_cast<ast::TryExpr>(p->expr) : nullptr;
-    if (!t || t->otherwiseExpr || !t->catchFunction ||
-        t->catchFunction->params.size() != 1 ||
-        t->catchFunction->params[0]->name != "e")
-      return 1;
+    REQUIRE(t);
+    REQUIRE(!t->otherwiseExpr);
+    REQUIRE(t->catchFunction);
+    REQUIRE(t->catchFunction->params.size() == 1);
+    CHECK(t->catchFunction->params[0]->name == "e");
   }
   {
-    const auto r = language.language.parser->parse("\"#(lf,0041,0001F600)\"",
-                                                   cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        r.value == nullptr)
-      return 1;
+    const auto r = cursiv::test::expectCleanParse(*language.language.parser,
+                                                  "\"#(lf,0041,0001F600)\"");
+
     const auto* doc = r.valueAs<powerquery::ast::Doc>();
     const auto* str =
         doc ? cursiv::ast_cast<powerquery::ast::TextLit>(doc->expr) : nullptr;
-    if (!str || str->value != "\nA😀") return 1;
+    REQUIRE(str);
+    CHECK(str->value == "\nA😀");
   }
   {
-    const auto r =
-        language.language.parser->parse("(optional x) => x", cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        r.value == nullptr)
-      return 1;
+    cursiv::test::expectCleanParse(*language.language.parser,
+                                   "(optional x) => x");
   }
   {
     auto doc = language.shared->documentFactory->fromString(
         "(optional x, y) => y", "file:///audit.pq", cursiv::kNoCancel);
-    if (!doc->parseResult.accepted || doc->parseResult.cst().recovered() ||
-        !doc->parseResult.diagnostics.empty())
-      return 1;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(*doc, diagnostics,
-                                                          cursiv::kNoCancel);
-    if (diagnostics.empty()) return 1;
+    REQUIRE(doc->parseResult.accepted);
+    REQUIRE(!doc->parseResult.cst().recovered());
+    CHECK(doc->parseResult.diagnostics.empty());
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            *doc, cursiv::kNoCancel);
+    CHECK(!diagnostics.empty());
   }
   {
-    const auto r = language.language.parser->parse("#!\"unparsed #(lf) code\"",
-                                                   cursiv::kNoCancel);
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty()) return 1;
+    cursiv::test::expectCleanParse(*language.language.parser,
+                                   "#!\"unparsed #(lf) code\"");
   }
   {
     auto doc = language.shared->documentFactory->fromString(
         "type function (optional x as number, y as number) as number",
         "file:///audit.pq", cursiv::kNoCancel);
-    if (!doc->parseResult.accepted || doc->parseResult.cst().recovered() ||
-        !doc->parseResult.diagnostics.empty())
-      return 1;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    language.language.documentValidator->validateDocument(*doc, diagnostics,
-                                                          cursiv::kNoCancel);
-    if (diagnostics.empty()) return 1;
+    REQUIRE(doc->parseResult.accepted);
+    REQUIRE(!doc->parseResult.cst().recovered());
+    CHECK(doc->parseResult.diagnostics.empty());
+    const auto diagnostics =
+        language.language.documentValidator->validateDocument(
+            *doc, cursiv::kNoCancel);
+    CHECK(!diagnostics.empty());
   }
-  return 0;
 }
 
 int main() {
-  if (audit_regression()) {
-    std::fputs("audit regression failed\n", stderr);
-    return 1;
-  }
+  cursiv::test::countExpectations();
+  audit_regression();
   corpus();
   coverage();
   diagnostics();

@@ -112,7 +112,7 @@ struct Clu : cursiv::GrammarSpec {
   struct Unary;
   struct Primary;
   struct AtomBase;
-  struct Invocation;
+  struct Call;
   struct Field;
   struct TypeSpec;
   struct FieldSpec;
@@ -200,24 +200,19 @@ struct Clu : cursiv::GrammarSpec {
   // primary immediately followed by another expression, so an unbracketed
   // reading forks every statement boundary.
   struct Primary
-      : rule<ref<AtomBase> +
-             many(nest<ast::Select, &ast::Select::object>(
-                      lit<"."> + assign<&ast::Select::name>(ref<ID>))  //
-                  | nest<ast::Index, &ast::Index::object>(
-                        lit<"["> + assign<&ast::Index::index>(ref<Expression>) +
-                        lit<"]">)  //
-                  | nest<ast::Call, &ast::Call::callee>(
-                        lit<"("> +
-                        option(some(append<&ast::Call::args>(ref<Expression>),
-                                    lit<",">)) +
-                        lit<")">))> {};
+      : rule<(ref<AtomBase> | ref<Call>)+many(
+            nest<ast::Select, &ast::Select::object>(
+                lit<"."> + assign<&ast::Select::name>(ref<ID>))  //
+            | nest<ast::Index, &ast::Index::object>(
+                  lit<"["> + assign<&ast::Index::index>(ref<Expression>) +
+                  lit<"]">))> {};
 
   struct Unary
       : rule<create<ast::UnaryExpr>(
                  assign<&ast::UnaryExpr::op>(as<ast::UnOp::not_>(lit<"~">) |
                                              as<ast::UnOp::neg>(lit<"-">)) +
                  assign<&ast::UnaryExpr::operand>(ref<Unary>))  //
-             | ref<Primary>> {};
+             | (ref<Primary> + !lit<"(">)> {};
 
   struct Expression : infix<Unary, ast::BinaryExpr,
                             levels(right(as<ast::BinOp::power>(lit<"**">)),
@@ -242,12 +237,13 @@ struct Clu : cursiv::GrammarSpec {
                                    left(as<ast::BinOp::or_>(lit<"|">) |
                                         as<ast::BinOp::cor>(ikw<"cor">)))> {};
 
-  // A call (including an empty argument list), rather than any Primary.
-  struct Invocation
-      : rule<create<ast::Call>(
-            assign<&ast::Call::callee>(ref<Primary>) + lit<"("> +
-            many(append<&ast::Call::args>(ref<Expression>), lit<",">) +
-            lit<")">)> {};
+  // A call (including an empty argument list), rather than any Primary. A `(`
+  // after a primary always is a call, so none follows an invocation.
+  struct Invocation : rule<ref<Call> + !lit<"(">> {};
+  struct Call : rule<create<ast::Call>(
+                    assign<&ast::Call::callee>(ref<Primary>) + lit<"("> +
+                    many(append<&ast::Call::args>(ref<Expression>), lit<",">) +
+                    lit<")">)> {};
 
   // ---- type specs ----
 
@@ -335,11 +331,13 @@ struct Clu : cursiv::GrammarSpec {
                  some(append<&ast::Exception::types>(ref<TypeSpec>), lit<",">) +
                  lit<")">)> {};
 
-  struct Equate : rule<create<ast::Equate> +
-                       assign<&ast::Equate::name>(ref<ID>) + lit<"="> +
-                       assign<&ast::Equate::value>(
-                           ref<Expression> | ref<TypeSpec> | ref<TypeSet>) +
-                       option(lit<";">)> {};
+  // A value that starts with a name is read as an expression, not as a type.
+  struct Equate
+      : rule<create<ast::Equate> + assign<&ast::Equate::name>(ref<ID>) +
+             lit<"="> +
+             assign<&ast::Equate::value>(
+                 ref<Expression> | (!ref<ID> + ref<TypeSpec>) | ref<TypeSet>) +
+             option(lit<";">)> {};
 
   struct OpName
       : rule<create<ast::OpName> + assign<&ast::OpName::name>(ref<ID>) +
@@ -372,9 +370,12 @@ struct Clu : cursiv::GrammarSpec {
               (ikw<"in"> + (assign<&ast::Restriction::inTypeSet>(ref<TypeSet>) |
                             assign<&ast::Restriction::inName>(ref<ID>))))> {};
 
+  // A lone `;` is an empty body.
   struct Body : rule<create<ast::Body> +
-                     many(append<&ast::Body::equates>(ref<Equate>)) +
-                     many(append<&ast::Body::statements>(ref<Statement>))> {};
+                     (lit<";"> |
+                      (many(append<&ast::Body::equates>(ref<Equate>)) +
+                       many(append<&ast::Body::statements>(ref<Statement>))))> {
+  };
 
   // ---- statements ----
 
@@ -471,23 +472,23 @@ struct Clu : cursiv::GrammarSpec {
              create<ast::ReturnStmt>(
                  (ikw<"return">  //
                   | flag<&ast::ReturnStmt::isYield>(ikw<"yield">)) +
-                 option(lit<"("> +
-                        some(append<&ast::ReturnStmt::values>(ref<Expression>),
-                             lit<",">) +
-                        lit<")">))  //
+                 option(commit(lit<"(">, some(append<&ast::ReturnStmt::values>(
+                                                  ref<Expression>),
+                                              lit<",">) +
+                                             lit<")">)))  //
              |
              create<ast::SignalStmt>(
                  ikw<"signal"> + assign<&ast::SignalStmt::name>(ref<ID>) +
-                 option(lit<"("> +
-                        some(append<&ast::SignalStmt::values>(ref<Expression>),
-                             lit<",">) +
-                        lit<")">))  //
+                 option(commit(lit<"(">, some(append<&ast::SignalStmt::values>(
+                                                  ref<Expression>),
+                                              lit<",">) +
+                                             lit<")">)))  //
              | create<ast::ExitStmt>(
                    ikw<"exit"> + assign<&ast::ExitStmt::name>(ref<ID>) +
-                   option(lit<"("> +
-                          some(append<&ast::ExitStmt::values>(ref<Expression>),
-                               lit<",">) +
-                          lit<")">))  //
+                   option(commit(lit<"(">, some(append<&ast::ExitStmt::values>(
+                                                    ref<Expression>),
+                                                lit<",">) +
+                                               lit<")">)))  //
              | create<ast::BreakStmt>(ikw<"break">) |
              create<ast::ContinueStmt>(ikw<"continue">)  //
              | create<ast::BeginStmt>(ikw<"begin"> +
@@ -573,10 +574,14 @@ struct Clu : cursiv::GrammarSpec {
             some(append<&ast::Cluster::routines>(ref<Routine>)) + ikw<"end"> +
             assign<&ast::Cluster::endName>(ref<ID>) + option(lit<";">))> {};
 
+  // A file holds equates and one or more procedures, iterators and clusters.
   struct Module
       : rule<create<ast::Module> +
              many(append<&ast::Module::equates>(ref<Equate>)) +
-             assign<&ast::Module::routine>(ref<Routine> | ref<Cluster>)> {};
+             append<&ast::Module::routines>(ref<Routine> | ref<Cluster>) +
+             many(append<&ast::Module::equates>(ref<Equate>) |
+                  append<&ast::Module::routines>(ref<Routine> |
+                                                 ref<Cluster>))> {};
 
   using entry = Module;
   using ignored = WS;

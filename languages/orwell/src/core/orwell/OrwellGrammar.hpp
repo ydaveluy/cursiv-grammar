@@ -82,8 +82,6 @@ struct Orwell : cursiv::GrammarSpec {
   // it here because only DIGIT is legal in this position.
   struct DIGIT : terminal<as<std::int8_t>(d)> {};
 
-  struct OP : terminal<some(Sym) | (lit<"$"> + cr<"a-zA-Z"> + many(IdTail))> {};
-
   static constexpr auto Eq = lit<"==", !Sym>;
   static constexpr auto ConEq = lit<":==", !Sym>;
   static constexpr auto DColon = lit<"::", !Sym>;
@@ -93,12 +91,11 @@ struct Orwell : cursiv::GrammarSpec {
   static constexpr auto LArrow = lit<"<-", !Sym>;
   static constexpr auto DotDot = lit<"..", !Sym>;
 
-  // The reference's punctuation is never an operator: its literal tokens
-  // win a tie against OP. Read as one, the `=` of an equation lets the next
-  // equation run on inside a pattern or a term, to the end of input.
-  struct Op
-      : rule<!(Eq | ConEq | DColon | Assign | Semi | Bar | LArrow | DotDot) +
-             ref<OP>> {};
+  // The punctuation above is never an operator.
+  struct OP : terminal<(!(Eq | ConEq | DColon | Assign | Semi | Bar | LArrow |
+                          DotDot) +
+                        some(Sym)) |
+                       (lit<"$"> + cr<"a-zA-Z"> + many(IdTail))> {};
 
   // A bare `%` cannot open a prefix PATTERN: `%else` also precedes a full
   // `pat = rhs`, so nothing downstream ever tells the two apart by
@@ -107,8 +104,8 @@ struct Orwell : cursiv::GrammarSpec {
   // unaffected. Its own rule, not a bare expression: a guard spliced ahead
   // of `ref<OP>` in an `assign<>` produces no value on its own.
   // Equality is an expression operator as well as an equation delimiter.
-  struct TermOp : rule<Assign | ref<Op>> {};
-  struct PatPrefixOp : rule<!lit<"%", !Sym> + ref<Op>> {};
+  struct TermOp : rule<Assign | ref<OP>> {};
+  struct PatPrefixOp : rule<!lit<"%", !Sym> + ref<OP>> {};
 
   struct Term;
   struct Term1;
@@ -185,10 +182,10 @@ struct Orwell : cursiv::GrammarSpec {
 
   // `(+)` and `(1 +)`; `(+ 1)` is a PrefixTerm.
   struct Section
-      : rule<create<ast::Section>(assign<&ast::Section::op>(ref<Op>))  //
+      : rule<create<ast::Section>(assign<&ast::Section::op>(ref<OP>))  //
              | create<ast::Section>(
                    assign<&ast::Section::leftOperand>(ref<Term1>) +
-                   assign<&ast::Section::op>(ref<Op>))> {};
+                   assign<&ast::Section::op>(ref<OP>))> {};
 
   struct PrimaryName
       : rule<ref<VarRef> | (lit<"("> + (ref<Term> | ref<Section>)+lit<")">)> {};
@@ -209,7 +206,7 @@ struct Orwell : cursiv::GrammarSpec {
              | ref<Primary>> {};
 
   struct Term1 : rule<create<ast::PrefixTerm>(
-                          assign<&ast::PrefixTerm::op>(ref<Op>) +
+                          assign<&ast::PrefixTerm::op>(ref<OP>) +
                           assign<&ast::PrefixTerm::operand>(ref<Term1>))  //
                       | ref<Term2>> {};
 
@@ -232,11 +229,11 @@ struct Orwell : cursiv::GrammarSpec {
 
   struct PatSection
       : rule<create<ast::PatSection>(
-                 assign<&ast::PatSection::op>(ref<Op>) +
+                 assign<&ast::PatSection::op>(ref<OP>) +
                  option(assign<&ast::PatSection::rightOperand>(ref<Pat1>)))  //
              | create<ast::PatSection>(
                    assign<&ast::PatSection::leftOperand>(ref<Pat1>) +
-                   assign<&ast::PatSection::op>(ref<Op>))> {};
+                   assign<&ast::PatSection::op>(ref<OP>))> {};
 
   struct PatPrimaryName
       : rule<ref<PatVar> | (lit<"("> + (ref<Pat> | ref<PatSection>)+lit<")">)> {
@@ -267,7 +264,7 @@ struct Orwell : cursiv::GrammarSpec {
 
   struct Pat : rule<create<ast::PatBinary>(
                         assign<&ast::PatBinary::left>(ref<Pat1>) +
-                        assign<&ast::PatBinary::op>(ref<Op>) +
+                        assign<&ast::PatBinary::op>(ref<OP>) +
                         assign<&ast::PatBinary::right>(ref<Pat>))  //
                     | ref<Pat1>> {};
 
@@ -283,10 +280,10 @@ struct Orwell : cursiv::GrammarSpec {
   // `(+)` and `(a +)`; `(+ a)` is a TypePrefix.
   struct TySection
       : rule<create<ast::TypeSection>(
-                 assign<&ast::TypeSection::op>(ref<Op>))  //
+                 assign<&ast::TypeSection::op>(ref<OP>))  //
              | create<ast::TypeSection>(
                    assign<&ast::TypeSection::leftOperand>(ref<TyTerm1>) +
-                   assign<&ast::TypeSection::op>(ref<Op>))> {};
+                   assign<&ast::TypeSection::op>(ref<OP>))> {};
 
   struct TyPrimaryName
       : rule<ref<TypeName> |
@@ -308,13 +305,13 @@ struct Orwell : cursiv::GrammarSpec {
                         | ref<TyPrimary>> {};
 
   struct TyTerm1 : rule<create<ast::TypePrefix>(
-                            assign<&ast::TypePrefix::op>(ref<Op>) +
+                            assign<&ast::TypePrefix::op>(ref<OP>) +
                             assign<&ast::TypePrefix::operand>(ref<TyTerm1>))  //
                         | ref<TyTerm2>> {};
 
   struct Type : rule<create<ast::TypeBinary>(
                          assign<&ast::TypeBinary::left>(ref<TyTerm1>) +
-                         assign<&ast::TypeBinary::op>(ref<Op>) +
+                         assign<&ast::TypeBinary::op>(ref<OP>) +
                          assign<&ast::TypeBinary::right>(ref<Type>))  //
                      | ref<TyTerm1>> {};
 
@@ -324,10 +321,10 @@ struct Orwell : cursiv::GrammarSpec {
   // `(+)` and `(a +)`; `(+ a)` is a TypePrefix.
   struct TyLhsSection
       : rule<create<ast::TypeSection>(
-                 assign<&ast::TypeSection::op>(ref<Op>))  //
+                 assign<&ast::TypeSection::op>(ref<OP>))  //
              | create<ast::TypeSection>(
                    assign<&ast::TypeSection::leftOperand>(ref<TypeName>) +
-                   assign<&ast::TypeSection::op>(ref<Op>))> {};
+                   assign<&ast::TypeSection::op>(ref<OP>))> {};
 
   struct TyLhsPrimary
       : rule<create<ast::TyLhsPrimary>(
@@ -344,10 +341,10 @@ struct Orwell : cursiv::GrammarSpec {
   struct TyLhs
       : rule<create<ast::TypeBinary>(
                  assign<&ast::TypeBinary::left>(ref<TypeName>) +
-                 assign<&ast::TypeBinary::op>(ref<Op>) +
+                 assign<&ast::TypeBinary::op>(ref<OP>) +
                  assign<&ast::TypeBinary::right>(ref<TypeName>))  //
              | create<ast::TypePrefix>(
-                   assign<&ast::TypePrefix::op>(ref<Op>) +
+                   assign<&ast::TypePrefix::op>(ref<OP>) +
                    assign<&ast::TypePrefix::operand>(ref<TypeName>))  //
              | ref<TyLhs1Rule>> {};
 
@@ -364,10 +361,10 @@ struct Orwell : cursiv::GrammarSpec {
   };
   struct ConBinary : rule<create<ast::ConBinary>(
                          assign<&ast::ConBinary::left>(ref<TyPrimary>) +
-                         assign<&ast::ConBinary::op>(ref<Op>) +
+                         assign<&ast::ConBinary::op>(ref<OP>) +
                          assign<&ast::ConBinary::right>(ref<TyPrimary>))> {};
   struct ConPrefix : rule<create<ast::ConPrefix>(
-                         assign<&ast::ConPrefix::op>(ref<Op>) +
+                         assign<&ast::ConPrefix::op>(ref<OP>) +
                          assign<&ast::ConPrefix::operand>(ref<TyPrimary>))> {};
   struct Construct : rule<ref<ConApply> | ref<ConBinary> | ref<ConPrefix>> {};
 
@@ -398,7 +395,7 @@ struct Orwell : cursiv::GrammarSpec {
       | assign<&ast::OpDecl::kind>(kw<"%prefixcon">);
 
   struct OpDecl : rule<create<ast::OpDecl>(
-                      OpKind + some(append<&ast::OpDecl::ops>(ref<Op>)))> {};
+                      OpKind + some(append<&ast::OpDecl::ops>(ref<OP>)))> {};
 
   // ---- equations
   // -------------------------------------------------------------
@@ -415,14 +412,12 @@ struct Orwell : cursiv::GrammarSpec {
             option(Assign + assign<&ast::Rhs::otherwise>(ref<Term>) + lit<","> +
                    kw<"otherwise">))> {};
 
-  // A `where` block has no end marker: the reference's greedy `def_+` gives
-  // it every declaration that follows, so a block runs to the end of the one
-  // that encloses it, and a declaration that opens one is the last of its
-  // own. Read any other way, each enclosing block is a reading of its own to
-  // the end of input.
+  // A declaration starts a line of its own. A `where` block runs to the end of
+  // the one that encloses it, so a declaration that opens a block is the last
+  // of its own.
   template <auto Into>
   static constexpr auto Decls =
-      many(append<Into>(ref<Decl>)) + append<Into>(ref<LastDecl>);
+      many(append<Into>(ref<Decl>) + gap::line) + append<Into>(ref<LastDecl>);
 
   static constexpr auto RhsBody =
       create<ast::Rhs>(assign<&ast::Rhs::simple>(ref<Term>)) | ref<Conditional>;

@@ -1,9 +1,9 @@
 #pragma once
-#include <cstdio>
 #include <string_view>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "kirikiritjs/CoreServices.hpp"
@@ -71,30 +71,20 @@ inline constexpr Case cases[] = {
     {"octet-CR-closes-before-EOF", "var value = <%41 // ignored\r42%>;",
      "<%41 // ignored\r42%>", true, false},
 };
-inline bool run(const kirikiritjs::KirikiriTjsCoreServices& services) {
+inline void run(const kirikiritjs::KirikiriTjsCoreServices& services) {
   namespace a = kirikiritjs::ast;
-  unsigned failures = 0;
-  auto check = [&](bool ok, const char* name, const char* what) {
-    if (!ok) {
-      std::fprintf(stderr, "tjs octet/regexp %s: %s\n", name, what);
-      ++failures;
-    }
-  };
+
   for (const auto& test : cases) {
-    if (std::string_view(test.name).find("CR") != std::string_view::npos)
-      check(test.source.find('\r') != std::string_view::npos &&
-                test.literal.find('\r') != std::string_view::npos,
-            test.name,
-            "runtime input really retains physical CR, not compiler-normalized "
-            "LF");
+    if (std::string_view(test.name).find("CR") != std::string_view::npos) {
+      CHECK(test.source.find('\r') != std::string_view::npos &&
+            test.literal.find('\r') != std::string_view::npos);
+    }
     const auto parsed = services.parser->parse(test.source, cursiv::kNoCancel);
     const bool clean = parsed.accepted && !parsed.cst().recovered() &&
                        parsed.diagnostics.empty() && parsed.value;
-    check(clean == test.valid, test.name,
-          "complete source verdict, not helper prefix acceptance");
+    CHECK(clean == test.valid);
     if (!test.valid || !clean) continue;
-    check(parsed.cst().text() == test.source, test.name,
-          "all physical source bytes retained");
+    CHECK(parsed.cst().text() == test.source);
     unsigned octets = 0, regexps = 0;
     const a::Expr* literal = nullptr;
     std::string_view text;
@@ -112,59 +102,46 @@ inline bool run(const kirikiritjs::KirikiriTjsCoreServices& services) {
     }
     const auto* owner =
         literal ? cursiv::ast_cast<a::Declarator>(literal->parent) : nullptr;
-    check(octets == (test.regexp ? 0u : 1u) &&
-              regexps == (test.regexp ? 1u : 0u) && text == test.literal &&
-              literal && parsed.cst().text(literal->cstNodeId) == test.literal,
-          test.name,
-          "one correctly typed literal with exact delimiters/body/flags");
-    check(owner && owner->id && owner->id->name == "value" &&
-              owner->init == literal,
-          test.name, "literal belongs to the variable initializer");
+    CHECK(octets == (test.regexp ? 0u : 1u) &&
+          regexps == (test.regexp ? 1u : 0u) && text == test.literal &&
+          literal && parsed.cst().text(literal->cstNodeId) == test.literal);
+    CHECK(owner && owner->id && owner->id->name == "value" &&
+          owner->init == literal);
     std::unordered_set<const cursiv::AstNode*> seen;
     std::vector<const cursiv::AstNode*> work = {parsed.value};
     while (!work.empty()) {
       const auto* node = work.back();
       work.pop_back();
       if (!seen.insert(node).second) {
-        check(false, test.name, "unique AST owner");
+        CHECK(!"unique AST owner");
         continue;
       }
       services.astReflection->visitProperties(*node, [&](auto, auto,
                                                          const auto& child) {
-        check(child.parent == node && node->cstNodeId < parsed.cst().size() &&
-                  child.cstNodeId < parsed.cst().size() &&
-                  parsed.cst().contains(node->cstNodeId, child.cstNodeId),
-              test.name, "immediate parent and CST containment");
+        CHECK(child.parent == node && node->cstNodeId < parsed.cst().size() &&
+              child.cstNodeId < parsed.cst().size() &&
+              parsed.cst().contains(node->cstNodeId, child.cstNodeId));
         work.push_back(&child);
       });
     }
-    check(seen.size() == parsed.nodes().size() && !parsed.value->parent,
-          test.name, "complete tree reachability");
+    CHECK(seen.size() == parsed.nodes().size() && !parsed.value->parent);
   }
   // NUL ends the native lexer input. It cannot hide an unfinished octet
   // behind a line comment. This is a primary-source control, not a fresh
   // native helper execution on embedded-NUL input.
   constexpr char nul[] = "var value = <%//\0\n%>;";
-  check(std::string_view(nul, sizeof(nul) - 1).find('\0') !=
-            std::string_view::npos,
-        "octet-NUL-comment", "runtime input really contains NUL");
+  CHECK(std::string_view(nul, sizeof(nul) - 1).find('\0') !=
+        std::string_view::npos);
   const auto broken = services.parser->parse(
       std::string_view(nul, sizeof(nul) - 1), cursiv::kNoCancel);
-  check(!broken.accepted || broken.cst().recovered() ||
-            !broken.diagnostics.empty(),
-        "octet-NUL-comment",
-        "line comment does not carry source past native terminator");
+  CHECK(!broken.accepted || broken.cst().recovered() ||
+        !broken.diagnostics.empty());
   constexpr char blockNul[] = "var value = <%/*\0*/%>;";
   const std::string_view blockInput(blockNul, sizeof(blockNul) - 1);
-  check(blockInput.find('\0') != std::string_view::npos,
-        "octet-NUL-block-comment",
-        "runtime input really contains NUL inside the block comment");
+  CHECK(blockInput.find('\0') != std::string_view::npos);
   const auto brokenBlock =
       services.parser->parse(blockInput, cursiv::kNoCancel);
-  check(!brokenBlock.accepted || brokenBlock.cst().recovered() ||
-            !brokenBlock.diagnostics.empty(),
-        "octet-NUL-block-comment",
-        "block comment does not carry source past native terminator");
-  return !failures;
+  CHECK(!brokenBlock.accepted || brokenBlock.cst().recovered() ||
+        !brokenBlock.diagnostics.empty());
 }
 }  // namespace tjs_octet_regexp_cases

@@ -4,8 +4,7 @@
 cursiv_generate_language(ID swift
     GRAMMAR    swift/SwiftGrammar.hpp
     NAMESPACE  swift::Swift
-    EXTENSIONS .swift
-    OUT        swift/generated)
+    EXTENSIONS .swift)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

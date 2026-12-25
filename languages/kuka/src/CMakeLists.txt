@@ -4,8 +4,7 @@
 cursiv_generate_language(ID kuka
     GRAMMAR    kuka/KukaGrammar.hpp
     NAMESPACE  kuka::Kuka
-    EXTENSIONS .kuka
-    OUT        kuka/generated)
+    EXTENSIONS .kuka)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

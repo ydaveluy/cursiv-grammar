@@ -240,16 +240,19 @@ struct IndexExpr : cursiv::Extends<Expr> {
   Expr* index;
 };
 
-struct CallExpr : cursiv::Extends<Expr> {
-  Expr* callee;
+// An expression that may take type arguments: `f<T>`, `f<T>(x)`.
+struct GenericExpr : cursiv::Extends<Expr> {
   vector<Type*> typeArguments;
+};
+
+struct CallExpr : cursiv::Extends<GenericExpr> {
+  Expr* callee;
   ArgumentList* args;
 };
 
 // `x!` -- null assertion.
-struct TypeApplyExpr : cursiv::Extends<Expr> {
+struct TypeApplyExpr : cursiv::Extends<GenericExpr> {
   Expr* expression;
-  vector<Type*> typeArguments;
 };
 
 struct NullAssertExpr : cursiv::Extends<Expr> {

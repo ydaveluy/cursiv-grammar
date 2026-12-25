@@ -4,8 +4,7 @@
 cursiv_generate_language(ID xml
     GRAMMAR    xml/XmlGrammar.hpp
     NAMESPACE  xml::Xml
-    EXTENSIONS .xml
-    OUT        xml/generated)
+    EXTENSIONS .xml)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

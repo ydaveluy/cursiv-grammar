@@ -1,12 +1,11 @@
 // The smoke test of the language: parse every file in example/, and check each
 // tree.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -17,24 +16,13 @@
 
 namespace {
 
-void fail(const std::filesystem::path& file, const char* what) {
-  std::fprintf(stderr, "gml: %s: %s\n", file.string().c_str(), what);
-}
-
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   {
     const auto audit_language =
         cursiv::createLanguage<gml::GmlCoreServices, gml::GmlSharedCoreServices,
                                gml::install_core_module>();
-    const auto audit_result =
-        audit_language.language.parser->parse("graph []\n", cursiv::kNoCancel);
-    if (!audit_result.accepted || audit_result.cst().recovered() ||
-        !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
-      std::fprintf(stderr, "audit regression: clean parse expected\n");
-      return 1;
-    }
+    cursiv::test::expectCleanParse(*audit_language.language.parser,
+                                   "graph []\n");
   }
 
   const auto language =
@@ -44,7 +32,7 @@ int main() {
   {
     const std::string source = "graph [\rtext \"alpha\r beta\r gamma\"\r]\r";
     const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(*language.language.parser, source);
     const auto* root = result.valueAs<gml::ast::List>();
     const auto* nested =
         root && root->entries.size() == 1
@@ -54,15 +42,14 @@ int main() {
         nested && (*nested)->entries.size() == 1
             ? std::get_if<std::string>(&(*nested)->entries[0]->value)
             : nullptr;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !text || *text != "alpha beta gamma")
-      return 1;
+
+    REQUIRE(text);
+    CHECK(*text == "alpha beta gamma");
     for (const auto source : {"graph [ value -NAN ]", "graph [ value +NAN ]"}) {
       const auto invalid =
           language.language.parser->parse(source, cursiv::kNoCancel);
-      if (invalid.accepted && !invalid.cst().recovered() &&
-          invalid.diagnostics.empty())
-        return 1;
+      CHECK(!invalid.accepted || invalid.cst().recovered() ||
+            !invalid.diagnostics.empty());
     }
   }
 
@@ -79,33 +66,29 @@ graph [
 ]
 )GML";
   const auto parsed =
-      language.language.parser->parse(source, cursiv::kNoCancel);
+      cursiv::test::expectCleanParse(*language.language.parser, source, source);
   const auto* root = cursiv::ast_cast<gml::ast::List>(parsed.value);
-  if (!root || parsed.cst().recovered() || !parsed.diagnostics.empty() ||
-      root->entries.size() != 1)
-    return 1;
+  REQUIRE(root);
+
+  REQUIRE(root->entries.size() == 1);
   const auto* const list = std::get<gml::ast::List*>(root->entries[0]->value);
-  if (!list || list->entries.size() != 6 ||
-      list->entries[0]->key != "sample_value" ||
-      std::get<gml::ast::Number*>(list->entries[0]->value)->literal !=
-          "1.E+12" ||
-      std::get<gml::ast::Number*>(list->entries[1]->value)->literal !=
-          "1234567890123456789012345678901234567890" ||
-      std::get<std::string>(list->entries[2]->value) != "A \"x\" & 🚀" ||
-      !list->entries[2]->quoted ||
-      std::get<std::string>(list->entries[3]->value) != "alpha beta gamma" ||
-      std::get<gml::ast::Number*>(list->entries[4]->value)->literal != "-INF" ||
-      std::get<std::string>(list->entries[5]->value) !=
-          "&bogus;&#99999999999999999999999999;") {
-    std::fprintf(stderr, "gml: source number or decoded string was lost\n");
-    return 1;
-  }
+  REQUIRE(list);
+  REQUIRE(list->entries.size() == 6);
+  CHECK(list->entries[0]->key == "sample_value");
+  CHECK(std::get<gml::ast::Number*>(list->entries[0]->value)->literal ==
+        "1.E+12");
+  CHECK(std::get<gml::ast::Number*>(list->entries[1]->value)->literal ==
+        "1234567890123456789012345678901234567890");
+  CHECK(std::get<std::string>(list->entries[2]->value) == "A \"x\" & 🚀");
+  REQUIRE(list->entries[2]->quoted);
+  CHECK(std::get<std::string>(list->entries[3]->value) == "alpha beta gamma");
+  CHECK(std::get<gml::ast::Number*>(list->entries[4]->value)->literal ==
+        "-INF");
+  CHECK(std::get<std::string>(list->entries[5]->value) ==
+        "&bogus;&#99999999999999999999999999;");
   const std::string invalid = "graph [ 2bad 1 text bare ]";
-  const auto permissive =
-      language.language.parser->parse(invalid, cursiv::kNoCancel);
-  if (!permissive.accepted || permissive.cst().recovered() ||
-      !permissive.diagnostics.empty())
-    return 1;
+  cursiv::test::expectCleanParse(*language.language.parser, invalid);
+
   const auto validation =
       cursiv::test::validationHelper(language.language, invalid);
   bool key = false, value = false;
@@ -116,48 +99,36 @@ graph [
     value |= diagnostic.code->string() == "gml.value" &&
              diagnostic.range.begin == 20 && diagnostic.range.end == 24;
   }
-  if (!key || !value) return 1;
+  REQUIRE(key);
+  REQUIRE(value);
 
   int total = 0;
-  int failures = 0;
-  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR})
+
+  for (const char* const dir : {CURSIV_EXAMPLE_DIR, CURSIV_TEST_DIR}) {
     for (const auto& entry : std::filesystem::directory_iterator(dir)) {
       if (!entry.is_regular_file() || entry.path().extension() != ".gml")
         continue;
       ++total;
       const std::filesystem::path path = entry.path();
-      std::ifstream file(path);
-      if (!file) {
-        fail(path, "not readable");
-        ++failures;
-        continue;
-      }
-      const std::string text((std::istreambuf_iterator<char>(file)),
-                             std::istreambuf_iterator<char>());
 
-      // `recovered()` is set when the parser had to repair the input to keep
-      // going: a clean document leaves it false.
-      const cursiv::ParseResult result =
-          language.language.parser->parse(text, cursiv::kNoCancel);
-      if (result.cst().recovered()) {
-        fail(path, "the parse was recovered");
-        ++failures;
-        continue;
-      }
+      const std::string text = cursiv::test::readFile(path.string());
+      CHECK(!text.empty());
 
-      const cursiv::AstNode* const root = result.value;
-      if (root == nullptr ||
-          root->type != &cursiv::kAstTypeTag<gml::ast::List>) {
-        fail(path, "the parse built no List");
-        ++failures;
-      }
+      const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+          *language.language.parser, text, path.filename().string());
+
+      const auto* const root = result.valueAs<gml::ast::List>();
+      CHECK(root != nullptr);
     }
-
-  if (total == 0) {
-    std::fprintf(stderr, "gml: no example files found\n");
-    return 1;
   }
-  if (failures > 0) return 1;
-  std::printf("gml: %d example(s) parse\n", total);
-  return 0;
+
+  CHECK(total != 0);
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("gml_grammar_test");
 }

@@ -1,9 +1,9 @@
 #pragma once
-#include <cstdio>
 #include <string_view>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
@@ -11,7 +11,7 @@
 #include "vba/CoreServices.hpp"
 #include "vba/ast.hpp"
 namespace vba_ccconst {
-inline bool run(const vba::VbaCoreServices& services,
+inline void run(const vba::VbaCoreServices& services,
                 const vba::VbaSharedCoreServices& shared) {
   namespace ast = vba::ast;
   struct Case {
@@ -78,50 +78,43 @@ inline bool run(const vba::VbaCoreServices& services,
     auto document = shared.documentFactory->fromString(
         test.source, "file:///ccconst.bas", cursiv::kNoCancel);
     const auto& r = document->parseResult;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(*document, diagnostics,
-                                                 cursiv::kNoCancel);
-    const auto fail = [&](const char* reason) {
-      std::fprintf(stderr, "vba #Const: %s %s\n%s\n", test.id, reason,
-                   test.source);
-      for (const auto& d : r.diagnostics)
-        std::fprintf(stderr, "  parse kind=%d bytes=%zu..%zu\n", int(d.kind),
-                     std::size_t(d.begin), std::size_t(d.end));
-      for (const auto& d : diagnostics)
-        std::fprintf(stderr, "  %s\n", d.message.c_str());
-      return false;
-    };
-    if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-        !diagnostics.empty())
-      return fail("specification-positive rejected");
+    const auto diagnostics = services.documentValidator->validateDocument(
+        *document, cursiv::kNoCancel);
+
+    REQUIRE(r.accepted);
+    REQUIRE(!r.cst().recovered());
+    CHECK(r.diagnostics.empty());
+    CHECK(diagnostics.empty());
     std::unordered_set<const cursiv::AstNode*> seen;
     const ast::CompilationConst* directive = nullptr;
     std::size_t count = 0;
-    bool parents = cursiv::ast_cast<ast::Module>(r.value) != nullptr;
-    const auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
-      if (!seen.insert(&node).second) {
-        parents = false;
-        return;
-      }
+    CHECK(cursiv::ast_cast<ast::Module>(r.value));
+    const auto walk = [&](auto&& self, const cursiv::AstNode& node) {
+      const bool unseen = seen.insert(&node).second;
+      CHECK(unseen);
+      if (!unseen) return;
       if (const auto* n = cursiv::ast_cast<ast::CompilationConst>(&node)) {
         directive = n;
         ++count;
       }
       services.astReflection->visitProperties(
           node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-            parents &= child.parent == &node &&
-                       r.cst().contains(node.cstNodeId, child.cstNodeId);
+            CHECK(child.parent == &node);
+            CHECK(r.cst().contains(node.cstNodeId, child.cstNodeId));
             self(self, child);
           });
     };
     if (r.value) walk(walk, *r.value);
-    if (!parents || seen.size() != r.nodes().size() || count != 1 ||
-        !directive || directive->name != test.name || !directive->parent ||
-        directive->parent->type != test.parentType || !directive->value ||
-        directive->value->type != test.valueType ||
-        (directive->typeChar ? *directive->typeChar : std::string_view{}) !=
-            test.suffix)
-      return fail("directive/value/owner/spelling AST");
+    REQUIRE(seen.size() == r.nodes().size());
+    REQUIRE(count == 1);
+    REQUIRE(directive);
+    CHECK(directive->name == test.name);
+    REQUIRE(directive->parent);
+    CHECK(directive->parent->type == test.parentType);
+    REQUIRE(directive->value);
+    CHECK(directive->value->type == test.valueType);
+    CHECK((directive->typeChar ? *directive->typeChar : std::string_view{}) ==
+          test.suffix);
   }
   struct Invalid {
     const char* id;
@@ -149,24 +142,16 @@ inline bool run(const vba::VbaCoreServices& services,
     auto document = shared.documentFactory->fromString(
         test.source, "file:///bad-ccconst.bas", cursiv::kNoCancel);
     const auto& r = document->parseResult;
-    std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(*document, diagnostics,
-                                                 cursiv::kNoCancel);
+    const auto diagnostics = services.documentValidator->validateDocument(
+        *document, cursiv::kNoCancel);
     const bool parsed =
         r.accepted && !r.cst().recovered() && r.diagnostics.empty();
     bool precise = false;
     for (const auto& d : diagnostics)
       precise |=
           d.code && d.code->isString() && d.code->string() == test.localCode;
-    if ((parsed && diagnostics.empty()) ||
-        (parsed && std::string_view(test.localCode).size() && !precise)) {
-      std::fprintf(stderr,
-                   "vba #Const: %s missing rejection/local diagnostic "
-                   "parsed=%d precise=%d\n%s\n",
-                   test.id, parsed, precise, test.source);
-      return false;
-    }
+    REQUIRE(!parsed || !diagnostics.empty());
+    CHECK(!parsed || !std::string_view(test.localCode).size() || precise);
   }
-  return true;
 }
 }  // namespace vba_ccconst

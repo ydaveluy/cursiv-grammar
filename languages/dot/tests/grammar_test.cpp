@@ -1,11 +1,10 @@
 // The smoke test of the language: parse every sample under example/ and
 // check each one built a clean Graph.
 
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -14,44 +13,20 @@
 
 namespace {
 
-int fail(const char* what) {
-  std::fprintf(stderr, "dot: %s\n", what);
-  return 1;
-}
-
-bool parse_one(const cursiv::CoreLanguage<dot::DotCoreServices,
+void parse_one(const cursiv::CoreLanguage<dot::DotCoreServices,
                                           dot::DotSharedCoreServices>& language,
                const char* path) {
-  std::ifstream file(path);
-  if (!file) {
-    std::fprintf(stderr, "dot: %s is not readable\n", path);
-    return false;
-  }
-  const std::string text((std::istreambuf_iterator<char>(file)),
-                         std::istreambuf_iterator<char>());
+  const std::string text = cursiv::test::readFile(path);
+  CHECK(!text.empty());
 
   const cursiv::ParseResult result =
-      language.language.parser->parse(text, cursiv::kNoCancel);
-  if (result.cst().recovered()) {
-    std::fprintf(stderr, "dot: %s did not parse clean\n", path);
-    return false;
-  }
-  if (!result.diagnostics.empty()) {
-    std::fprintf(stderr, "dot: %s carries diagnostics\n", path);
-    return false;
-  }
+      cursiv::test::expectCleanParse(*language.language.parser, text, path);
 
-  const cursiv::AstNode* const root = result.value;
-  if (root == nullptr || root->type != &cursiv::kAstTypeTag<dot::ast::Graph>) {
-    std::fprintf(stderr, "dot: %s did not build a Graph\n", path);
-    return false;
-  }
-  return true;
+  const auto* const root = result.valueAs<dot::ast::Graph>();
+  CHECK(root != nullptr);
 }
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<dot::DotCoreServices, dot::DotSharedCoreServices,
                              dot::install_core_module>();
@@ -63,10 +38,8 @@ int main() {
       label=<<I>title</I>>;
     })DOT";
     const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty())
-      return fail("native HTML attribute fixture does not parse clean");
+        cursiv::test::expectCleanParse(*language.language.parser, source);
+
     bool html = false, ordinary = false, concatenated = false,
          assignment = false;
     for (const auto* node : result.nodes()) {
@@ -82,18 +55,20 @@ int main() {
         assignment |= assign->name == "label" &&
                       assign->value == "<I>title</I>" && assign->valueIsHtml;
     }
-    if (!html || !ordinary || !concatenated || !assignment)
-      return fail("native HTML/text attribute distinction was lost");
+    REQUIRE(html);
+    REQUIRE(ordinary);
+    REQUIRE(concatenated);
+    CHECK(assignment);
   }
   {
-    const auto result = language.language.parser->parse(
-        R"DOT(digraph "a" + /* " */ "b" { é [label="x\"" + "y"]; })DOT",
-        cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty())
-      return 1;
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        R"DOT(digraph "a" + /* " */ "b" { é [label="x\"" + "y"]; })DOT");
+
     const auto* graph = result.valueAs<dot::ast::Graph>();
-    if (!graph || !graph->id || *graph->id != "ab") return 1;
+    REQUIRE(graph);
+    REQUIRE(graph->id);
+    CHECK(*graph->id == "ab");
     bool label = false, unicode = false;
     for (const auto* node : result.nodes()) {
       if (const auto* attr = cursiv::ast_cast<dot::ast::AttrPair>(node))
@@ -101,7 +76,8 @@ int main() {
       if (const auto* id = cursiv::ast_cast<dot::ast::NodeId>(node))
         unicode |= id->id == "é";
     }
-    if (!label || !unicode) return 1;
+    REQUIRE(label);
+    CHECK(unicode);
   }
 
   static constexpr const char* kExamples[] = {
@@ -112,10 +88,13 @@ int main() {
       CURSIV_TEST_DIR "/features.dot",
   };
 
-  bool ok = true;
-  for (const char* const path : kExamples) ok = parse_one(language, path) && ok;
-  if (!ok) return fail("some example did not parse clean");
+  for (const char* const path : kExamples) parse_one(language, path);
+}
 
-  std::puts("dot: every example parses");
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("dot_grammar_test");
 }

@@ -1,17 +1,21 @@
 #pragma once
 
 #include <cstdint>
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 #include <variant>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
+#include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
+#include "restructuredtext/CoreServices.hpp"
+#include "restructuredtext/ast.hpp"
 #include "restructuredtext/generated/Restructuredtext/Module.hpp"
 
 // Docutils 0.23 Parser.parse controls; expectations are embedded for CI.
-inline int native_inline_regressions() {
+inline void native_inline_regressions() {
   namespace ast = restructuredtext::ast;
   const auto language = cursiv::createLanguage<
       restructuredtext::RestructuredtextCoreServices,
@@ -46,19 +50,20 @@ inline int native_inline_regressions() {
     const std::string source(sample.source);
     const auto check = [&](const cursiv::ParseResult& r) {
       const auto* doc = r.valueAs<ast::Document>();
-      if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() ||
-          !doc || r.cst().text() != source || doc->blocks.size() != 1)
-        return false;
+      REQUIRE(doc);
+      CHECK(r.cst().text() == source);
+      REQUIRE(doc->blocks.size() == 1);
       const auto* p = std::get_if<ast::Paragraph*>(&doc->blocks[0]);
-      if (!p || !*p || (*p)->spans.size() != 1) return false;
+      REQUIRE(p && *p);
+      REQUIRE((*p)->spans.size() == 1);
       std::string_view text, role;
       if (sample.literal) {
         const auto* n = std::get_if<ast::Literal*>(&(*p)->spans[0]);
-        if (!n || !*n) return false;
+        REQUIRE(n && *n);
         text = (*n)->text;
       } else {
         const auto* n = std::get_if<ast::InterpretedText*>(&(*p)->spans[0]);
-        if (!n || !*n) return false;
+        REQUIRE(n && *n);
         text = (*n)->text;
         role = (*n)->role;
       }
@@ -70,49 +75,51 @@ inline int native_inline_regressions() {
                v.size() <= source.size() - (at - begin);
       };
       // Interpreted text owns its bytes, since it may hold decoded escapes.
-      if (text != sample.text || role != sample.role ||
-          (sample.literal && !captured(text)) || !captured(role))
-        return false;
-      bool owned = !doc->parent;
+      CHECK(text == sample.text);
+      CHECK(role == sample.role);
+      if (sample.literal) CHECK(captured(text));
+      CHECK(captured(role));
+      CHECK(!doc->parent);
       std::unordered_set<const cursiv::AstNode*> seen;
-      const auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+      const auto walk = [&](auto&& self, const cursiv::AstNode& node) {
         if (!seen.insert(&node).second || node.cstNodeId >= r.cst().size()) {
-          owned = false;
+          CHECK(!"unique typed ownership within the CST");
           return;
         }
         const auto& span = r.cst()[node.cstNodeId];
-        owned &= span.begin <= span.end && span.end <= source.size();
+        CHECK(span.begin <= span.end);
+        CHECK(span.end <= source.size());
         language.language.astReflection->visitProperties(
             node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-              owned &= child.parent == &node &&
-                       r.cst().contains(node.cstNodeId, child.cstNodeId);
+              CHECK(child.parent == &node);
+              CHECK(r.cst().contains(node.cstNodeId, child.cstNodeId));
               self(self, child);
             });
       };
       walk(walk, *doc);
-      return owned && seen.size() == r.nodes().size();
+      CHECK(seen.size() == r.nodes().size());
     };
-    const auto service =
-        language.language.parser->parse(source, cursiv::kNoCancel);
-    const auto generated = factory->parse(source, cursiv::kNoCancel);
-    if (!check(service) || !check(generated)) {
-      std::fprintf(stderr, "restructuredtext: native inline regression: %.*s",
-                   int(sample.source.size()), sample.source.data());
-      return 1;
-    }
+    check(cursiv::test::expectCleanParse(*language.language.parser, source,
+                                         source));
+    check(cursiv::test::expectCleanParse(*factory, source, source));
   }
   const std::string source = "`first` and `second`.\n";
-  const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
+  const auto r =
+      cursiv::test::expectCleanParse(*language.language.parser, source);
   const auto* doc = r.valueAs<ast::Document>();
-  if (!r.accepted || r.cst().recovered() || !r.diagnostics.empty() || !doc ||
-      doc->blocks.size() != 1)
-    return 1;
+
+  REQUIRE(doc);
+  REQUIRE(doc->blocks.size() == 1);
   const auto* p = std::get_if<ast::Paragraph*>(&doc->blocks[0]);
-  if (!p || !*p || (*p)->spans.size() != 4) return 1;
+  REQUIRE(p);
+  REQUIRE(*p);
+  REQUIRE((*p)->spans.size() == 4);
   const auto* first = std::get_if<ast::InterpretedText*>(&(*p)->spans[0]);
   const auto* second = std::get_if<ast::InterpretedText*>(&(*p)->spans[2]);
-  if (!first || !*first || !second || !*second || (*first)->text != "first" ||
-      (*second)->text != "second")
-    return 1;
-  return 0;
+  REQUIRE(first);
+  REQUIRE(*first);
+  REQUIRE(second);
+  REQUIRE(*second);
+  CHECK((*first)->text == "first");
+  CHECK((*second)->text == "second");
 }

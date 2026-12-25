@@ -1,24 +1,18 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <string_view>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreServices.hpp"
 #include "sharc/ast.hpp"
 
 namespace sharc_precision_cases {
-inline bool run(const cursiv::CoreServices& language) {
+inline void run(const cursiv::CoreServices& language) {
   namespace ast = sharc::ast;
-  bool ok = true;
-  const auto check = [&](bool value, const char* why) {
-    if (!value) {
-      std::fprintf(stderr, "sharc precision: %s\n", why);
-      ok = false;
-    }
-  };
+
   const auto clean = [](const auto& result) {
     return result.accepted && !result.cst().recovered() &&
            result.diagnostics.empty();
@@ -51,31 +45,24 @@ inline bool run(const cursiv::CoreServices& language) {
           directive && directive->values.size() == 1
               ? cursiv::ast_cast<ast::NumberLit>(directive->values[0])
               : nullptr;
-      check(clean(parsed) && parsed.cst().text() == source && statement &&
-                statement->parent == root && directive &&
-                directive->parent == statement &&
-                directive->keyword == std::string_view(prefix).substr(0, 10) &&
-                directive->attributes.empty() && directive->names.empty() &&
-                directive->strings.empty() && number &&
-                number->value == test.value && number->parent == directive,
-            "numeric spelling, directive identity or AST ownership lost");
+      CHECK(clean(parsed) && parsed.cst().text() == source && statement &&
+            statement->parent == root && directive &&
+            directive->parent == statement &&
+            directive->keyword == std::string_view(prefix).substr(0, 10) &&
+            directive->attributes.empty() && directive->names.empty() &&
+            directive->strings.empty() && number &&
+            number->value == test.value && number->parent == directive);
       const auto checked = cursiv::test::validationHelper(language, source);
-      check(
-          test.valid ? checked.diagnostics.empty()
-                     : checked.diagnostics.size() == 1 &&
-                           checked.diagnostics[0].code == "sharc.precision",
-          "integer precision validation must accept only the values 32 and 40");
+      CHECK(test.valid ? checked.diagnostics.empty()
+                       : checked.diagnostics.size() == 1 &&
+                             checked.diagnostics[0].code == "sharc.precision");
     }
   }
   for (const auto* source :
        {".precision;", ".precision 16+16;", ".precision (32);",
         ".precision setting;", ".precision -32;"})
-    check(!clean(language.parser->parse(source, cursiv::kNoCancel)),
-          "precision still requires a literal rather than a missing value, "
-          "expression or symbol");
-  check(cursiv::test::validationHelper(language, ".align 24;")
-            .diagnostics.empty(),
-        "precision restriction must not apply to another directive");
-  return ok;
+    CHECK(!clean(language.parser->parse(source, cursiv::kNoCancel)));
+  CHECK(cursiv::test::validationHelper(language, ".align 24;")
+            .diagnostics.empty());
 }
 }  // namespace sharc_precision_cases

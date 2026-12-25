@@ -1,8 +1,3 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 # The grammar itself: every upstream example parses clean, my own documents
 # (exercising constructs the one-file corpus never reaches) parse clean too,
 # and real field values read back correctly.

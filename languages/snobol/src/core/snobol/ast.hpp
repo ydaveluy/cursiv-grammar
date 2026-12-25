@@ -25,12 +25,19 @@ struct IntegerLiteral : cursiv::Extends<Expr> {
   std::int64_t value;
 };
 
-// `&name` denotes a keyword. Subscripts in this subset retain plain names;
-// native indirect references use `$` and are a separate expression family.
+// Expressions side by side are concatenated; none gives the null string.
+struct Subscript : cursiv::Extends<cursiv::AstNode> {
+  vector<Expr*> value;
+};
+
+// `&name` denotes a keyword. Native indirect references use `$` and are a
+// separate expression family.
 struct Subject : cursiv::Extends<Expr> {
   bool keyword = false;
   string_view name;
-  vector<string_view> subscript;
+  // What the subscripts select from when it is not `name`: `A[1]` in `A[1][2]`.
+  Expr* element = nullptr;
+  vector<Subscript*> subscript;
 };
 
 enum class Builtin : std::uint8_t {

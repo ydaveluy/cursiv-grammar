@@ -24,11 +24,14 @@ struct Operator : cursiv::Extends<Item> {
   OpKind kind;
 };
 
-enum class Suffix : std::uint8_t { none, pi, M, k, h, c, m, u };
+// `@`, `@@`, `@2`, `@01`: maps the next word over the lists it takes.
+struct EachOp : cursiv::Extends<Item> {
+  string_view marks;
+};
 
+// The whole number, its unit suffix and divisor applied: `4c` is 0.04.
 struct NumberLiteral : cursiv::Extends<Expression> {
   float64 value;
-  Suffix suffix = Suffix::none;
 };
 
 // The body spelling is retained, as for function documentation strings.
@@ -68,8 +71,14 @@ struct FormLiteral : cursiv::Extends<Expression> {
   Word* name = nullptr;
 };
 
+// A parameter of a function, with its `takes.leaves` stack effect if written.
+struct Param : cursiv::Extends<cursiv::AstNode> {
+  string_view name;
+  string_view effect;
+};
+
 struct FunctionLiteral : cursiv::Extends<Expression> {
-  vector<string_view> params;
+  vector<Param*> params;
   string_view doc;  // empty when the function carries no doc string
   ListLiteral* body;
   Word* name = nullptr;

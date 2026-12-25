@@ -4,13 +4,12 @@
 // precedence probe read back at AST level), and example1.less is read back
 // field by field to catch a converter that silently mismaps its value.
 
-#include <cstdio>
-#include <fstream>
 #include <initializer_list>
-#include <iterator>
 #include <string>
 #include <variant>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -21,17 +20,6 @@
 #include "selector_order_cases.hpp"
 
 namespace {
-
-int fail(const std::string& what) {
-  std::fprintf(stderr, "less: %s\n", what.c_str());
-  return 1;
-}
-
-std::string read_file(const std::string& path) {
-  std::ifstream file(path);
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
-}
 
 // A CommandStatement carrying exactly one bare atom: no `+`/`-`, no
 // `*`/`/`/`%`. Returns it, or null if the shape does not hold.
@@ -44,9 +32,10 @@ const less::ast::Expr* bare_atom(const less::ast::CommandStatement& cmd) {
   return mul->terms[0]->items[0];
 }
 
-const char* const kExamples[] = {"example1.less"};
+const char* const kExamples[] = {"example1.less", "theme.less",
+                                 "variables.less"};
 
-bool adjacency_candidates(const cursiv::Parser& parser) {
+void adjacency_candidates(const cursiv::Parser& parser) {
   struct Case {
     const char* source;
     unsigned calls;
@@ -56,44 +45,20 @@ bool adjacency_candidates(const cursiv::Parser& parser) {
                         {"@x( );", 0, 1},
                         {"@x();", 1, 0},
                         {"@x(); @x ();", 1, 1}};
-  bool ok = true;
   for (const auto& test : cases) {
-    const auto result = parser.parse(test.source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(parser, test.source, test.source);
     unsigned calls = 0, atRules = 0;
     for (const auto* node : result.nodes()) {
       calls += cursiv::ast_cast<less::ast::DetachedCall>(node) != nullptr;
       atRules += cursiv::ast_cast<less::ast::AtRule>(node) != nullptr;
     }
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty() && calls == test.calls &&
-        atRules == test.atRules)
-      continue;
-    ok = false;
-    std::fprintf(
-        stderr,
-        "less candidate [%s]: accepted=%d recovered=%d diagnostics=%zu "
-        "calls=%u expected=%u atRules=%u expected=%u\n",
-        test.source, result.accepted, result.cst().recovered(),
-        result.diagnostics.size(), calls, test.calls, atRules, test.atRules);
-    for (const auto& diagnostic : result.diagnostics)
-      std::fprintf(
-          stderr,
-          "less candidate diagnostic: kind=%u element=%u bytes=%u..%u\n",
-          static_cast<unsigned>(diagnostic.kind),
-          static_cast<unsigned>(diagnostic.element),
-          static_cast<unsigned>(diagnostic.begin),
-          static_cast<unsigned>(diagnostic.end));
+    CHECK(calls == test.calls);
+    CHECK(atRules == test.atRules);
   }
-  return ok;
 }
 
-bool guarded_rulesets(const cursiv::Parser& parser) {
-  bool ok = true;
-  const auto check = [&](bool value, const char* source, const char* message) {
-    if (value) return;
-    std::fprintf(stderr, "less guard [%s]: %s\n", source, message);
-    ok = false;
-  };
+void guarded_rulesets(const cursiv::Parser& parser) {
   struct Case {
     const char* source;
     bool negated;
@@ -110,10 +75,9 @@ bool guarded_rulesets(const cursiv::Parser& parser) {
         Case{"a when (1=<2){x:1;}", false, true, less::ast::CompareOp::le},
         Case{"outer{inner when (@size>0){x:1;}}", false, true,
              less::ast::CompareOp::gt}}) {
-    const auto result = parser.parse(test.source, cursiv::kNoCancel);
-    check(result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty(),
-          test.source, "clean guarded ruleset expected");
+    const auto result =
+        cursiv::test::expectCleanParse(parser, test.source, test.source);
+
     unsigned guards = 0;
     for (const auto* node : result.nodes()) {
       const auto* selector = cursiv::ast_cast<less::ast::Selector>(node);
@@ -125,79 +89,66 @@ bool guarded_rulesets(const cursiv::Parser& parser) {
       const auto* ruleset =
           selectors ? cursiv::ast_cast<less::ast::Ruleset>(selectors->parent)
                     : nullptr;
-      check(guard->parent == selector && guard->test &&
-                guard->test->parent == guard && guard->test->left &&
-                guard->test->left->parent == guard->test &&
-                (test.comparison ? guard->test->right &&
-                                       guard->test->right->parent == guard->test
-                                 : !guard->test->right) &&
-                selectors && selectors->items.size() == 1 &&
-                selectors->items[0] == selector && ruleset &&
-                ruleset->selectors == selectors && ruleset->body &&
-                ruleset->body->parent == ruleset,
-            test.source, "selector/condition/block ownership lost");
-      check(guard->negated == test.negated && guard->test &&
-                guard->test->op.has_value() == test.comparison &&
-                (!test.comparison || *guard->test->op == test.op),
-            test.source, "guard negation/comparison capture lost");
+      CHECK(guard->parent == selector && guard->test &&
+            guard->test->parent == guard && guard->test->left &&
+            guard->test->left->parent == guard->test &&
+            (test.comparison ? guard->test->right &&
+                                   guard->test->right->parent == guard->test
+                             : !guard->test->right) &&
+            selectors && selectors->items.size() == 1 &&
+            selectors->items[0] == selector && ruleset &&
+            ruleset->selectors == selectors && ruleset->body &&
+            ruleset->body->parent == ruleset);
+      CHECK(guard->negated == test.negated && guard->test &&
+            guard->test->op.has_value() == test.comparison &&
+            (!test.comparison || *guard->test->op == test.op));
     }
-    check(guards == 1, test.source, "exactly one selector guard expected");
+    CHECK(guards == 1);
   }
   {
-    const auto result = parser.parse("a,b{color:red;}", cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(parser, "a,b{color:red;}");
     const auto* sheet = cursiv::ast_cast<less::ast::Stylesheet>(result.value);
     const auto* ruleset =
         sheet && sheet->statements.size() == 1
             ? cursiv::ast_cast<less::ast::Ruleset>(sheet->statements[0])
             : nullptr;
-    check(result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty() && ruleset && ruleset->selectors &&
-              ruleset->selectors->items.size() == 2 &&
-              !ruleset->selectors->items[0]->guard &&
-              !ruleset->selectors->items[1]->guard,
-          "a,b{color:red;}", "ordinary selector list changed");
+    CHECK(ruleset && ruleset->selectors &&
+          ruleset->selectors->items.size() == 2 &&
+          !ruleset->selectors->items[0]->guard &&
+          !ruleset->selectors->items[1]->guard);
   }
   {
     const auto result =
-        parser.parse(".m(@x) when (@x>0){x:@x;}", cursiv::kNoCancel);
+        cursiv::test::expectCleanParse(parser, ".m(@x) when (@x>0){x:@x;}");
     const less::ast::MixinDef* mixin = nullptr;
     for (const auto* node : result.nodes())
       if (const auto* value = cursiv::ast_cast<less::ast::MixinDef>(node))
         mixin = value;
-    check(result.accepted && !result.cst().recovered() &&
-              result.diagnostics.empty() && mixin && mixin->guard.size() == 1 &&
-              mixin->guard[0]->parent == mixin,
-          "mixin guard", "existing mixin guard changed");
+    CHECK(mixin && mixin->guard.size() == 1 &&
+          mixin->guard[0]->parent == mixin);
   }
   for (const auto* source :
        {"a,b when (1=1){x:1;}", "a when (1=1),b{x:1;}",
         "a when (1=1),b when (1=1){x:1;}", "a when (){x:1;}",
         "a when (1=>){x:1;}", "a when (1=<){x:1;}", "a when (1=1) b{x:1;}"}) {
     const auto result = parser.parse(source, cursiv::kNoCancel);
-    check(!result.accepted || result.cst().recovered() ||
-              !result.diagnostics.empty(),
-          source, "invalid guard selector list or condition accepted");
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
-  return ok;
 }
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   {
     const auto audit_language =
         cursiv::createLanguage<less::LessCoreServices,
                                less::LessSharedCoreServices,
                                less::install_core_module>();
-    const auto audit_result = audit_language.language.parser->parse(
+    const auto audit_result = cursiv::test::expectCleanParse(
+        *audit_language.language.parser,
         "@base : 10px; @media screen and (min-width: 10px) { a { width: (1 + "
-        "1); } } @custom \"a;b\";",
-        cursiv::kNoCancel);
-    if (!audit_result.accepted || audit_result.cst().recovered() ||
-        !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
-      std::fprintf(stderr, "audit regression: clean parse expected\n");
-      return 1;
-    }
+        "1); } } @custom \"a;b\";");
+
     bool group = false, media = false, variable = false, quoted = false;
     for (const auto* node : audit_result.nodes()) {
       if (const auto* e = cursiv::ast_cast<less::ast::ParenExpr>(node))
@@ -213,22 +164,23 @@ int main() {
         quoted = quoted || (a->name == "custom" &&
                             a->prelude.find("a;b") != std::string_view::npos);
     }
-    if (!group || !media || !variable || !quoted) return 1;
+    REQUIRE(group);
+    REQUIRE(media);
+    REQUIRE(variable);
+    CHECK(quoted);
   }
 
   const auto language = cursiv::createLanguage<less::LessCoreServices,
                                                less::LessSharedCoreServices,
                                                less::install_core_module>();
 
-  const bool candidatesOk = adjacency_candidates(*language.language.parser);
-  const bool guardsOk = guarded_rulesets(*language.language.parser);
+  adjacency_candidates(*language.language.parser);
+  guarded_rulesets(*language.language.parser);
 
-  if (!less_resume::run(language.language)) return fail("native regressions");
-  if (!less_selector_order_cases::run(language.language))
-    return fail("selector order/combinators");
-  if (!less_lookup_cases::run(language.language)) return 1;
-  if (!less_detached_arguments::run(language.language))
-    return fail("detached argument regressions");
+  less_resume::run(language.language);
+  less_selector_order_cases::run(language.language);
+  less_lookup_cases::run(language.language);
+  less_detached_arguments::run(language.language);
   for (const auto source :
        {"@dr:{color:red;};a{@dr();}", "@dr:{color:red;}a{@dr()}",
         ".m(){a{color:red;}}.m();", ".m(@a;@b){x:@a;y:@b;}a{.m(1;2)}",
@@ -240,18 +192,14 @@ int main() {
         "[a^=b][a$=c][a*=d]{color:red;}", ".a[attr].b{color:red;}",
         "[a=b i]{color:red;}", "@import (optional) \"x.less\";",
         "@import \"x.css\" screen and (min-width:600px);"}) {
-    const auto result =
-        language.language.parser->parse(source, cursiv::kNoCancel);
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty())
-      return fail(std::string("native form rejected: ") + source);
+    cursiv::test::expectCleanParse(*language.language.parser, source, source);
   }
   {
-    const auto result = language.language.parser->parse(
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
         "@dr:{color:red;};a{@dr()} .x:extend(.b all){} "
         "a:nth-child(2n+1)[attr].b{color:red;} @import (optional) \"x.css\" "
-        "screen and (min-width:600px);",
-        cursiv::kNoCancel);
+        "screen and (min-width:600px);");
     bool detached = false, call = false, extension = false, pseudo = false,
          attribute = false, media = false;
     for (const auto* node : result.nodes()) {
@@ -283,138 +231,76 @@ int main() {
                  value->options[0] == less::ast::ImportOption::optional_ &&
                  value->mediaQuery == "screen and (min-width:600px)";
     }
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !detached || !call || !extension ||
-        !pseudo || !attribute || !media) {
-      std::fprintf(stderr,
-                   "native AST flags: detached=%d call=%d extend=%d pseudo=%d "
-                   "attribute=%d media=%d\n",
-                   detached, call, extension, pseudo, attribute, media);
-      for (const auto* n : result.nodes()) {
-        if (const auto* v = cursiv::ast_cast<less::ast::Import>(n))
-          std::fprintf(stderr, "mediaQuery=[%.*s]\n",
-                       static_cast<int>(v->mediaQuery.size()),
-                       v->mediaQuery.data());
-      }
-      return fail(
-          "native detached/extend/pseudo/attribute/import AST was lost");
-    }
+
+    REQUIRE(detached);
+    REQUIRE(call);
+    REQUIRE(extension);
+    REQUIRE(pseudo);
+    REQUIRE(attribute);
+    CHECK(media);
   }
   {
-    const auto result = language.language.parser->parse(
-        "@x(); @x (); @x( ); @1-x:1; a{x:@1-x;}", cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, "@x(); @x (); @x( ); @1-x:1; a{x:@1-x;}");
     unsigned calls = 0, atRules = 0;
     for (const auto* node : result.nodes()) {
       calls += cursiv::ast_cast<less::ast::DetachedCall>(node) != nullptr;
       atRules += cursiv::ast_cast<less::ast::AtRule>(node) != nullptr;
     }
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || calls != 1 || atRules != 2) {
-      std::fprintf(stderr,
-                   "less adjacency: accepted=%d recovered=%d diagnostics=%zu "
-                   "calls=%u atRules=%u\n",
-                   result.accepted, result.cst().recovered(),
-                   result.diagnostics.size(), calls, atRules);
-      for (const auto& diagnostic : result.diagnostics)
-        std::fprintf(stderr,
-                     "less diagnostic: kind=%u element=%u bytes=%u..%u\n",
-                     static_cast<unsigned>(diagnostic.kind),
-                     static_cast<unsigned>(diagnostic.element),
-                     static_cast<unsigned>(diagnostic.begin),
-                     static_cast<unsigned>(diagnostic.end));
-      for (const auto* node : result.nodes()) {
-        if (const auto* call = cursiv::ast_cast<less::ast::DetachedCall>(node))
-          std::fprintf(
-              stderr, "less call target=[%.*s]\n",
-              call->target ? static_cast<int>(call->target->name.size()) : 0,
-              call->target && !call->target->name.empty()
-                  ? call->target->name.data()
-                  : "");
-        if (const auto* atRule = cursiv::ast_cast<less::ast::AtRule>(node))
-          std::fprintf(stderr, "less at-rule name=[%.*s] prelude=[%.*s]\n",
-                       static_cast<int>(atRule->name.size()),
-                       atRule->name.empty() ? "" : atRule->name.data(),
-                       static_cast<int>(atRule->prelude.size()),
-                       atRule->prelude.empty() ? "" : atRule->prelude.data());
-      }
-      return fail(
-          "native variable-call adjacency or digit-start variable AST was "
-          "lost");
-    }
+
+    CHECK(calls == 1);
+    CHECK(atRules == 2);
   }
   for (const auto source :
        {"@ x:1;", "@@x:1;", "@@x();", "a{x:@@@x;}", ".@{ x }{}", "[a i]{}"}) {
     const auto result =
         language.language.parser->parse(source, cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty())
-      return fail("non-native variable spelling or attribute flag accepted");
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
   {
-    const auto result =
-        language.language.parser->parse("a{.m(1,2;3);}", cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, "a{.m(1,2;3);}");
     bool groups = false;
-    for (const auto* node : result.nodes())
+    for (const auto* node : result.nodes()) {
       if (const auto* value = cursiv::ast_cast<less::ast::MixinRef>(node))
         groups |= value->args.empty() && value->argumentGroups.size() == 2 &&
                   value->argumentGroups[0]->items.size() == 2 &&
                   value->argumentGroups[1]->items.size() == 1;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !groups)
-      return fail("native semicolon argument grouping lost");
+    }
+
+    CHECK(groups);
   }
   {
     const auto result =
         language.language.parser->parse(".a:extend(all){}", cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty())
-      return fail("extend option without a target selector accepted");
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
 
   for (const char* const name : kExamples) {
     const std::string path = std::string(CURSIV_EXAMPLE_DIR) + "/" + name;
-    const std::string text = read_file(path);
-    if (text.empty()) return fail(std::string(name) + ": empty or unreadable");
+    const std::string text = cursiv::test::readFile(path);
+    REQUIRE(!text.empty());
 
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered())
-      return fail(std::string(name) + ": does not parse clean");
-    if (!result.diagnostics.empty())
-      return fail(std::string(name) + ": has diagnostics");
+        cursiv::test::expectCleanParse(*language.language.parser, text, path);
 
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<less::ast::Stylesheet>)
-      return fail(std::string(name) + ": built no Stylesheet");
+    const auto* const root = result.valueAs<less::ast::Stylesheet>();
+    CHECK(root != nullptr);
   }
 
   // features.less: every construct not in the corpus.
   {
-    const std::string text = read_file(CURSIV_FEATURES_SAMPLE);
-    if (text.empty()) return fail("features.less: empty or unreadable");
+    const std::string text = cursiv::test::readFile(CURSIV_FEATURES_SAMPLE);
+    REQUIRE(!text.empty());
     const cursiv::ParseResult result =
-        language.language.parser->parse(text, cursiv::kNoCancel);
-    if (result.cst().recovered()) {
-      for (const auto& diagnostic : result.diagnostics) {
-        const auto start = diagnostic.begin > 25 ? diagnostic.begin - 25 : 0;
-        const auto context = text.substr(start, 100);
-        std::fprintf(stderr,
-                     "features diagnostic kind=%u begin=%u end=%u near=[%s]\n",
-                     static_cast<unsigned>(diagnostic.kind), diagnostic.begin,
-                     diagnostic.end, context.c_str());
-      }
-      return fail("features.less: does not parse clean");
-    }
-    if (!result.diagnostics.empty())
-      return fail("features.less: has diagnostics");
-    const cursiv::AstNode* const root = result.value;
-    if (root == nullptr ||
-        root->type != &cursiv::kAstTypeTag<less::ast::Stylesheet>)
-      return fail("features.less: built no Stylesheet");
-    const auto& sheet = *static_cast<const less::ast::Stylesheet*>(root);
-    if (sheet.statements.size() < 5)
-      return fail("features.less: too few top-level statements");
+        cursiv::test::expectCleanParse(*language.language.parser, text);
+
+    const auto* const root = result.valueAs<less::ast::Stylesheet>();
+    REQUIRE(root != nullptr);
+    const auto& sheet = *root;
+    REQUIRE(sheet.statements.size() >= 5);
 
     // .precedence: 2 + 3*4, 10 - 2*3, 2-3-4 -- confirms `*` binds tighter
     // than `+`/`-`, and `+`/`-` chain left-associatively.
@@ -436,10 +322,9 @@ int main() {
         break;
       }
     }
-    if (precedence == nullptr)
-      return fail("features.less: no .precedence ruleset found");
-    if (precedence->body == nullptr || precedence->body->items.size() != 3)
-      return fail("features.less: .precedence should hold three properties");
+    REQUIRE(precedence != nullptr);
+    REQUIRE(precedence->body != nullptr);
+    REQUIRE(precedence->body->items.size() == 3);
 
     auto property_value = [&](int i) -> const less::ast::CommandStatement* {
       const auto* const p =
@@ -453,92 +338,160 @@ int main() {
     // a: 2 + 3 * 4 -- one "+" term, whose operand is a two-term MulExpr
     // (3, *4): `*` nests inside `+`, not a flat sibling of it.
     const less::ast::CommandStatement* const a = property_value(0);
-    if (a == nullptr || a->terms.size() != 2 || a->terms[0]->op.has_value() ||
-        a->terms[1]->op != less::ast::MathOp::plus ||
-        a->terms[0]->operand == nullptr ||
-        a->terms[0]->operand->terms.size() != 1 ||
-        a->terms[1]->operand == nullptr ||
-        a->terms[1]->operand->terms.size() != 2 ||
-        a->terms[1]->operand->terms[1]->op != less::ast::MathOp::times)
-      return fail("features.less: 2 + 3 * 4 does not bind * tighter");
+    REQUIRE(a != nullptr);
+    REQUIRE(a->terms.size() == 2);
+    REQUIRE(!a->terms[0]->op.has_value());
+    CHECK(a->terms[1]->op == less::ast::MathOp::plus);
+    REQUIRE(a->terms[0]->operand != nullptr);
+    REQUIRE(a->terms[0]->operand->terms.size() == 1);
+    REQUIRE(a->terms[1]->operand != nullptr);
+    REQUIRE(a->terms[1]->operand->terms.size() == 2);
+    CHECK(a->terms[1]->operand->terms[1]->op == less::ast::MathOp::times);
 
     // b: 10 - 2 * 3 -- symmetric, "-" instead of "+".
     const less::ast::CommandStatement* const b = property_value(1);
-    if (b == nullptr || b->terms.size() != 2 ||
-        b->terms[1]->op != less::ast::MathOp::minus ||
-        b->terms[1]->operand == nullptr ||
-        b->terms[1]->operand->terms.size() != 2 ||
-        b->terms[1]->operand->terms[1]->op != less::ast::MathOp::times)
-      return fail("features.less: 10 - 2 * 3 does not bind * tighter");
+    REQUIRE(b != nullptr);
+    REQUIRE(b->terms.size() == 2);
+    CHECK(b->terms[1]->op == less::ast::MathOp::minus);
+    REQUIRE(b->terms[1]->operand != nullptr);
+    REQUIRE(b->terms[1]->operand->terms.size() == 2);
+    CHECK(b->terms[1]->operand->terms[1]->op == less::ast::MathOp::times);
 
     // c: 2 - 3 - 4 -- three flat, left-associative "-" terms: nesting on
     // the right would instead read 2 - (3 - 4), a different value.
     const less::ast::CommandStatement* const c = property_value(2);
-    if (c == nullptr || c->terms.size() != 3 || c->terms[0]->op.has_value() ||
-        c->terms[1]->op != less::ast::MathOp::minus ||
-        c->terms[2]->op != less::ast::MathOp::minus)
-      return fail(
-          "features.less: 2 - 3 - 4 is not a flat, left-associative chain");
+    REQUIRE(c != nullptr);
+    REQUIRE(c->terms.size() == 3);
+    REQUIRE(!c->terms[0]->op.has_value());
+    CHECK(c->terms[1]->op == less::ast::MathOp::minus);
+    CHECK(c->terms[2]->op == less::ast::MathOp::minus);
+  }
+
+  // What follows a name tells a rule, a mixin, a call, a property or an
+  // at-rule.
+  {
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "h1, #a > .b { w: 10px } h1:hover { h: 10 px } .m(@x) { a: 1 } .m(2);"
+        "@media print { .c { .m(3); @r(); @r() } } @a.b(); @-.b c; @r ();");
+
+    unsigned rules = 0, mixins = 0, calls = 0, properties = 0, detached = 0;
+    std::string units, atRules;
+    for (const auto* node : result.nodes()) {
+      rules += cursiv::ast_cast<less::ast::Ruleset>(node) != nullptr;
+      mixins += cursiv::ast_cast<less::ast::MixinDef>(node) != nullptr;
+      calls += cursiv::ast_cast<less::ast::MixinRef>(node) != nullptr;
+      properties += cursiv::ast_cast<less::ast::Property>(node) != nullptr;
+      detached += cursiv::ast_cast<less::ast::DetachedCall>(node) != nullptr;
+      if (const auto* m = cursiv::ast_cast<less::ast::Measurement>(node))
+        units += "[" + std::string(m->unit) + "]";
+      if (const auto* rule = cursiv::ast_cast<less::ast::AtRule>(node))
+        atRules += std::string(rule->name) + "|" + std::string(rule->prelude) +
+                   (rule->body != nullptr ? "{} " : "; ");
+    }
+    CHECK(rules == 3);
+    CHECK(mixins == 1);
+    CHECK(calls == 2);
+    CHECK(properties == 3);
+    CHECK(detached == 2);
+    CHECK(units == "[px][][][][]");
+    CHECK(atRules == "media|print {} a.b|(); -.b|c; r|(); ");
+    cursiv::test::expectCleanParse(*language.language.parser, "a:b when (@x);");
+  }
+
+  // Leading-dot numbers, negated values, escapes and name tails.
+  {
+    const auto result =
+        cursiv::test::expectCleanParse(*language.language.parser,
+                                       "mark { p: .2em; m: 0 -@x; s: 3px - @x; "
+                                       "t: (1)-@x; n: -(1); h: 1px \\9; "
+                                       "k: 2px\\9; u: 4px-@x; c: 5 /**/-@x; "
+                                       "l: #a.2b[c] -@r[c] }"
+                                       ".col-@{c}-1 { a: b }");
+
+    std::string units, escapes;
+    unsigned negatives = 0, subtractions = 0, nameParts = 0, lookups = 0;
+    for (const auto* node : result.nodes()) {
+      if (const auto* m = cursiv::ast_cast<less::ast::Measurement>(node))
+        units +=
+            std::to_string(m->value).substr(0, 3) + std::string(m->unit) + " ";
+      negatives += cursiv::ast_cast<less::ast::Negative>(node) != nullptr;
+      lookups += cursiv::ast_cast<less::ast::NamespaceValue>(node) != nullptr;
+      if (const auto* term = cursiv::ast_cast<less::ast::AddTerm>(node))
+        subtractions += term->op == less::ast::MathOp::minus;
+      if (const auto* name = cursiv::ast_cast<less::ast::Name>(node)) {
+        if (name->parts.size() == 3)
+          nameParts += std::get<std::string_view>(name->parts[2]) == "-1";
+        if (const auto* text = std::get_if<std::string_view>(&name->parts[0]);
+            text != nullptr && text->starts_with('\\'))
+          escapes += std::string(*text) + " ";
+      }
+    }
+    CHECK(units == "0.2em 0.0 3.0px 1.0 1.0 1.0px 2.0px 4.0px 5.0 ");
+    CHECK(negatives == 3);
+    CHECK(subtractions == 4);
+    CHECK(lookups == 2);
+    CHECK(nameParts == 1);
+    CHECK(escapes == "\\9 \\9 ");
   }
 
   // example1.less, read back field by field: two variable declarations,
   // then two rulesets whose property values reference them.
-  const std::string text =
-      read_file(std::string(CURSIV_EXAMPLE_DIR) + "/example1.less");
+  const std::string text = cursiv::test::readFile(
+      std::string(CURSIV_EXAMPLE_DIR) + "/example1.less");
   const cursiv::ParseResult result =
       language.language.parser->parse(text, cursiv::kNoCancel);
   const auto& sheet = *static_cast<const less::ast::Stylesheet*>(result.value);
-  if (sheet.statements.size() != 4)
-    return fail("example1.less: expected four statements");
+  REQUIRE(sheet.statements.size() == 4);
 
-  if (sheet.statements[0]->type !=
-      &cursiv::kAstTypeTag<less::ast::VariableDecl>)
-    return fail("example1.less: statement 0 is not a VariableDecl");
+  REQUIRE(sheet.statements[0]->type ==
+          &cursiv::kAstTypeTag<less::ast::VariableDecl>);
   const auto& decl0 =
       *static_cast<const less::ast::VariableDecl*>(sheet.statements[0]);
-  if (decl0.name == nullptr || decl0.name->name != "primarycolor")
-    return fail("example1.less: wrong variable name");
-  if (decl0.value == nullptr || decl0.value->items.size() != 1)
-    return fail("example1.less: expected one value in the list");
+  REQUIRE(decl0.name != nullptr);
+  CHECK(decl0.name->name == "primarycolor");
+  REQUIRE(decl0.value != nullptr);
+  REQUIRE(decl0.value->items.size() == 1);
   const less::ast::CommandStatement& cmd0 = *decl0.value->items[0];
   const less::ast::Expr* const atom0 = bare_atom(cmd0);
-  if (atom0 == nullptr ||
-      atom0->type != &cursiv::kAstTypeTag<less::ast::ColorLit>)
-    return fail("example1.less: variable value is not a color");
+  REQUIRE(atom0 != nullptr);
+  REQUIRE(atom0->type == &cursiv::kAstTypeTag<less::ast::ColorLit>);
   const auto& color0 = *static_cast<const less::ast::ColorLit*>(atom0);
-  if (color0.value != "#FF7F50") return fail("example1.less: wrong color");
+  CHECK(color0.value == "#FF7F50");
 
-  if (sheet.statements[2]->type != &cursiv::kAstTypeTag<less::ast::Ruleset>)
-    return fail("example1.less: statement 2 is not a Ruleset");
+  REQUIRE(sheet.statements[2]->type ==
+          &cursiv::kAstTypeTag<less::ast::Ruleset>);
   const auto& h1 = *static_cast<const less::ast::Ruleset*>(sheet.statements[2]);
-  if (h1.selectors == nullptr || h1.selectors->items.size() != 1 ||
-      h1.selectors->items[0]->elements.size() != 1)
-    return fail("example1.less: h1 selector shape is wrong");
+  REQUIRE(h1.selectors != nullptr);
+  REQUIRE(h1.selectors->items.size() == 1);
+  REQUIRE(h1.selectors->items[0]->elements.size() == 1);
   const auto& h1Elem = *static_cast<const less::ast::NamedElement*>(
       h1.selectors->items[0]->elements[0]);
-  if (h1Elem.name == nullptr || h1Elem.name->parts.size() != 1 ||
-      std::get<std::string_view>(h1Elem.name->parts[0]) != "h1")
-    return fail("example1.less: wrong selector name");
+  REQUIRE(h1Elem.name != nullptr);
+  REQUIRE(h1Elem.name->parts.size() == 1);
+  CHECK(std::get<std::string_view>(h1Elem.name->parts[0]) == "h1");
 
-  if (h1.body == nullptr || h1.body->items.size() != 1)
-    return fail("example1.less: h1 block should hold one property");
+  REQUIRE(h1.body != nullptr);
+  REQUIRE(h1.body->items.size() == 1);
   const auto* const propPtr =
       std::get_if<less::ast::Property*>(&h1.body->items[0]);
-  if (propPtr == nullptr || *propPtr == nullptr)
-    return fail("example1.less: h1 block item is not a property");
+  REQUIRE(propPtr != nullptr);
+  REQUIRE(*propPtr != nullptr);
   const less::ast::Property& color = **propPtr;
-  if (color.value == nullptr || color.value->items.size() != 1)
-    return fail("example1.less: color property value shape is wrong");
+  REQUIRE(color.value != nullptr);
+  REQUIRE(color.value->items.size() == 1);
   const less::ast::Expr* const valueNode = bare_atom(*color.value->items[0]);
-  if (valueNode == nullptr ||
-      valueNode->type != &cursiv::kAstTypeTag<less::ast::VarValue>)
-    return fail("example1.less: color value is not a variable reference");
+  REQUIRE(valueNode != nullptr);
+  REQUIRE(valueNode->type == &cursiv::kAstTypeTag<less::ast::VarValue>);
   const auto& varRef = *static_cast<const less::ast::VarValue*>(valueNode);
-  if (varRef.name == nullptr || varRef.name->name != "primarycolor")
-    return fail("example1.less: color references the wrong variable");
+  REQUIRE(varRef.name != nullptr);
+  CHECK(varRef.name->name == "primarycolor");
+}
 
-  std::puts("less: the corpus parses");
-  return candidatesOk && guardsOk
-             ? 0
-             : fail("adjacency/guard syntax or AST checks failed");
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("less_grammar_test");
 }

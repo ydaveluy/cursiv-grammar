@@ -1,11 +1,12 @@
 #pragma once
 
 #include <algorithm>
-#include <cstdio>
 #include <string>
 #include <unordered_set>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "deep_projection_tests.hpp"
@@ -23,19 +24,19 @@ inline std::string joined(const std::vector<std::string>& values) {
 }
 
 template <class Language>
-bool run(const Language& language) {
+void run(const Language& language) {
   namespace ast = javadoc::ast;
-  if (!javadoc_deep::run(language)) return false;
-  bool ok = true;
+  javadoc_deep::run(language);
+
   for (const auto& test : cases) {
-    const auto parsed =
-        language.language.parser->parse(test.source, cursiv::kNoCancel);
+    const auto parsed = cursiv::test::expectCleanParse(
+        *language.language.parser, test.source, test.source);
     const auto* doc = parsed.template valueAs<ast::Documentation>();
     std::unordered_set<const cursiv::AstNode*> seen;
     std::vector<std::string> names, edges;
     unsigned braces = 0;
     bool owned = true, raw = true;
-    const auto walk = [&](auto&& self, const cursiv::AstNode& node) -> void {
+    const auto walk = [&](auto&& self, const cursiv::AstNode& node) {
       if (!seen.insert(&node).second) {
         owned = false;
         return;
@@ -85,35 +86,15 @@ bool run(const Language& language) {
     };
     if (doc) walk(walk, *doc);
     std::sort(edges.begin(), edges.end());
-    const bool valid = parsed.accepted && !parsed.cst().recovered() &&
-                       parsed.diagnostics.empty() &&
-                       parsed.cst().text() == test.source && doc && raw &&
-                       owned && seen.size() == parsed.nodes().size() &&
-                       joined(names) == test.names &&
-                       joined(edges) == test.edges && braces == test.braces;
-    if (!valid) {
-      std::fprintf(
-          stderr,
-          "javadoc nested [%.*s]: accepted=%d recovered=%d diagnostics=%zu "
-          "names=[%s] edges=[%s] braces=%u raw=%d parents=%d nodes=%zu/%zu\n",
-          int(test.name.size()), test.name.data(), parsed.accepted,
-          parsed.cst().recovered(), parsed.diagnostics.size(),
-          joined(names).c_str(), joined(edges).c_str(), braces, raw, owned,
-          seen.size(), parsed.nodes().size());
-      ok = false;
-    }
+    CHECK(parsed.cst().text() == test.source && doc && raw && owned &&
+          seen.size() == parsed.nodes().size() && joined(names) == test.names &&
+          joined(edges) == test.edges && braces == test.braces);
   }
   for (const auto source : invalid) {
     const auto parsed =
         language.language.parser->parse(source, cursiv::kNoCancel);
-    if (parsed.accepted && !parsed.cst().recovered() &&
-        parsed.diagnostics.empty()) {
-      std::fprintf(
-          stderr,
-          "javadoc nested: invalid structured header/escape accepted\n");
-      ok = false;
-    }
+    CHECK((!parsed.accepted || parsed.cst().recovered() ||
+           !parsed.diagnostics.empty()));
   }
-  return ok;
 }
 }  // namespace javadoc_nested

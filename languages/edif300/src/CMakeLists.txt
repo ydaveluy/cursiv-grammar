@@ -4,8 +4,7 @@
 cursiv_generate_language(ID edif300
     GRAMMAR    edif300/Edif300Grammar.hpp
     NAMESPACE  edif300::Edif300
-    EXTENSIONS .edf
-    OUT        edif300/generated)
+    EXTENSIONS .edf)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

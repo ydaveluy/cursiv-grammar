@@ -4,8 +4,7 @@
 cursiv_generate_language(ID argus
     GRAMMAR    argus/ArgusGrammar.hpp
     NAMESPACE  argus::Argus
-    EXTENSIONS .arg
-    OUT        argus/generated)
+    EXTENSIONS .arg)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

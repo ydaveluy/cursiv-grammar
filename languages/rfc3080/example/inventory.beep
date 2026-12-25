@@ -1,0 +1,126 @@
+RPY 1 7 . 4096 4714
+Content-Type: application/beep+xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<inventory xmlns="http://example.org/beep/inventory" generated="2024-03-18T09:30:00Z">
+  <!-- Reply to the daily stock synchronisation request. -->
+  <warehouse code="LYS-2" city="Lyon">
+    <item sku="SKU-1007" category="hardware">
+      <name>bolt M6 x 20</name>
+      <quantity unit="piece">1200</quantity>
+      <price currency="EUR">0.04</price>
+      <reorder-level>240</reorder-level>
+    </item>
+    <item sku="SKU-1014" category="hardware">
+      <name>bolt M8 x 40</name>
+      <quantity unit="piece">860</quantity>
+      <price currency="EUR">0.09</price>
+      <reorder-level>172</reorder-level>
+    </item>
+    <item sku="SKU-1021" category="hardware">
+      <name>washer 6 mm</name>
+      <quantity unit="piece">5400</quantity>
+      <price currency="EUR">0.01</price>
+      <reorder-level>1080</reorder-level>
+    </item>
+    <item sku="SKU-1028" category="hardware">
+      <name>hinge, brass 50 mm</name>
+      <quantity unit="piece">310</quantity>
+      <price currency="EUR">0.72</price>
+      <reorder-level>62</reorder-level>
+    </item>
+    <item sku="SKU-1035" category="hardware">
+      <name>drawer runner 450 mm</name>
+      <quantity unit="piece">142</quantity>
+      <price currency="EUR">4.35</price>
+      <reorder-level>28</reorder-level>
+    </item>
+    <item sku="SKU-1042" category="timber">
+      <name>oak board 22 x 200</name>
+      <quantity unit="piece">96</quantity>
+      <price currency="EUR">18.50</price>
+      <reorder-level>19</reorder-level>
+    </item>
+    <item sku="SKU-1049" category="timber">
+      <name>birch plywood 12 mm</name>
+      <quantity unit="piece">44</quantity>
+      <price currency="EUR">27.90</price>
+      <reorder-level>8</reorder-level>
+    </item>
+    <item sku="SKU-1056" category="timber">
+      <name>pine batten 27 x 40</name>
+      <quantity unit="piece">280</quantity>
+      <price currency="EUR">2.15</price>
+      <reorder-level>56</reorder-level>
+    </item>
+    <item sku="SKU-1063" category="finishing">
+      <name>wood glue D3, 750 ml</name>
+      <quantity unit="piece">65</quantity>
+      <price currency="EUR">6.80</price>
+      <reorder-level>13</reorder-level>
+    </item>
+    <item sku="SKU-1070" category="finishing">
+      <name>clear varnish, 2.5 l</name>
+      <quantity unit="piece">23</quantity>
+      <price currency="EUR">24.00</price>
+      <reorder-level>5</reorder-level>
+    </item>
+    <item sku="SKU-1077" category="finishing">
+      <name>sanding sheet P120</name>
+      <quantity unit="piece">900</quantity>
+      <price currency="EUR">0.35</price>
+      <reorder-level>180</reorder-level>
+    </item>
+    <item sku="SKU-1084" category="finishing">
+      <name>linseed oil, 1 l</name>
+      <quantity unit="piece">37</quantity>
+      <price currency="EUR">9.40</price>
+      <reorder-level>7</reorder-level>
+    </item>
+    <item sku="SKU-1091" category="tools">
+      <name>cordless drill 18 V</name>
+      <quantity unit="piece">12</quantity>
+      <price currency="EUR">129.00</price>
+      <reorder-level>5</reorder-level>
+    </item>
+    <item sku="SKU-1098" category="tools">
+      <name>chisel set, 6 pieces</name>
+      <quantity unit="piece">18</quantity>
+      <price currency="EUR">42.50</price>
+      <reorder-level>5</reorder-level>
+    </item>
+    <item sku="SKU-1105" category="tools">
+      <name>marking gauge</name>
+      <quantity unit="piece">25</quantity>
+      <price currency="EUR">14.20</price>
+      <reorder-level>5</reorder-level>
+    </item>
+    <item sku="SKU-1112" category="tools">
+      <name>bar clamp 600 mm</name>
+      <quantity unit="piece">48</quantity>
+      <price currency="EUR">11.90</price>
+      <reorder-level>9</reorder-level>
+    </item>
+    <item sku="SKU-1119" category="hardware">
+      <name>cabinet knob, 30 mm</name>
+      <quantity unit="piece">420</quantity>
+      <price currency="EUR">0.95</price>
+      <reorder-level>84</reorder-level>
+    </item>
+    <item sku="SKU-1126" category="finishing">
+      <name>masking tape 36 mm</name>
+      <quantity unit="piece">150</quantity>
+      <price currency="EUR">2.40</price>
+      <reorder-level>30</reorder-level>
+    </item>
+    <item sku="SKU-1133" category="tools">
+      <name>try square 250 mm</name>
+      <quantity unit="piece">16</quantity>
+      <price currency="EUR">9.75</price>
+      <reorder-level>5</reorder-level>
+    </item>
+  </warehouse>
+  <note>Counts were taken before the morning delivery. Items below their
+        reorder level are ordered automatically at noon.</note>
+</inventory>
+END

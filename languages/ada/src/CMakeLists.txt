@@ -4,8 +4,7 @@
 cursiv_generate_language(ID ada
     GRAMMAR    ada/AdaGrammar.hpp
     NAMESPACE  ada::Ada
-    EXTENSIONS .ada
-    OUT        ada/generated)
+    EXTENSIONS .ada)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

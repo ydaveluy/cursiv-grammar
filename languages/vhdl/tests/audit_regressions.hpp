@@ -1,7 +1,8 @@
 #pragma once
-#include <cstdio>
 #include <string>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "vhdl/ast.hpp"
 #include "vhdl/generated/Vhdl/Module.hpp"
@@ -10,28 +11,19 @@ template <class T>
 T* as(cursiv::AstNode* p) {
   return p && p->type == &cursiv::kAstTypeTag<T> ? static_cast<T*>(p) : nullptr;
 }
-inline bool run() {
+inline void run() {
   auto parser = vhdl::generated::Vhdl::createParser();
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "audit regression: %s\n", message);
-      ok = false;
-    }
-  };
+
   namespace ast = vhdl::ast;
-  auto r = parser->parse(
-      "package p is constant x : integer := -2 ** 2; end package p;",
-      cursiv::kNoCancel);
-  check(r.accepted && !r.cst().recovered(), "signed power expression");
+  auto r = cursiv::test::expectCleanParse(
+      *parser, "package p is constant x : integer := -2 ** 2; end package p;");
+
   auto* d = as<ast::DesignFile>(r.value);
   auto* u = d && !d->units.empty() ? as<ast::DesignUnit>(d->units[0]) : nullptr;
   auto* p = u ? as<ast::PackageDecl>(u->unit) : nullptr;
   auto* c = p && !p->decls.empty() ? as<ast::ObjectDecl>(p->decls[0]) : nullptr;
   auto* neg = c ? as<ast::UnaryExpr>(c->defaultValue) : nullptr;
-  check(neg && neg->op == "-" && as<ast::BinaryExpr>(neg->operand) &&
-            as<ast::BinaryExpr>(neg->operand)->op == "**",
-        "minus wraps power");
-  return ok;
+  CHECK(neg && neg->op == "-" && as<ast::BinaryExpr>(neg->operand) &&
+        as<ast::BinaryExpr>(neg->operand)->op == "**");
 }
 }  // namespace audit_regressions

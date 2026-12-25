@@ -1,18 +1,15 @@
 #pragma once
 
-#include <cstdio>
 #include <string_view>
 
 #include "clu/ast.hpp"
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 
 namespace clu_representation_cases {
 
-inline bool run(const cursiv::Parser& parser) {
-  const auto fail = [](const char* message) {
-    std::fprintf(stderr, "clu representation: %s\n", message);
-    return false;
-  };
+inline void run(const cursiv::Parser& parser) {
   for (const bool represented : {false, true}) {
     const std::string_view source =
         represented
@@ -20,33 +17,33 @@ inline bool run(const cursiv::Parser& parser) {
               "own n: int := 1 ping = proc () end ping end utility"
             : "utility = cluster is ping before = int own n: int := 1 ping = "
               "proc () end ping end utility";
-    const auto result = parser.parse(source, cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(parser, source);
     const auto* module = cursiv::ast_cast<clu::ast::Module>(result.value);
     const auto* cluster =
-        module ? cursiv::ast_cast<clu::ast::Cluster>(module->routine) : nullptr;
-    if (!result.accepted || result.cst().recovered() ||
-        !result.diagnostics.empty() || !cluster || cluster->name != "utility" ||
-        cluster->parent != module || cluster->isNames.size() != 1 ||
-        cluster->isNames[0] != "ping" || cluster->preRepEquates.size() != 1 ||
-        cluster->preRepEquates[0]->name != "before" ||
-        cluster->preRepEquates[0]->parent != cluster ||
-        cluster->postRepEquates.size() != (represented ? 1u : 0u) ||
-        cluster->ownVars.size() != 1 ||
-        cluster->ownVars[0]->parent != cluster ||
-        cluster->routines.size() != 1 || cluster->routines[0]->name != "ping" ||
-        cluster->routines[0]->parent != cluster ||
-        cluster->endName != "utility")
-      return fail(
-          "optional representation changes equates/body/order/ownership");
+        module ? cursiv::ast_cast<clu::ast::Cluster>(module->routines[0])
+               : nullptr;
+
+    REQUIRE(cluster);
+    CHECK(cluster->name == "utility");
+    CHECK(cluster->parent == module);
+    REQUIRE(cluster->isNames.size() == 1);
+    CHECK(cluster->isNames[0] == "ping");
+    REQUIRE(cluster->preRepEquates.size() == 1);
+    CHECK(cluster->preRepEquates[0]->name == "before");
+    CHECK(cluster->preRepEquates[0]->parent == cluster);
+    REQUIRE(cluster->postRepEquates.size() == (represented ? 1u : 0u));
+    REQUIRE(cluster->ownVars.size() == 1);
+    CHECK(cluster->ownVars[0]->parent == cluster);
+    REQUIRE(cluster->routines.size() == 1);
+    CHECK(cluster->routines[0]->name == "ping");
+    CHECK(cluster->routines[0]->parent == cluster);
+    CHECK(cluster->endName == "utility");
     const auto* rep = cursiv::ast_cast<clu::ast::BuiltinTypeSpec>(cluster->rep);
-    if (represented ? !rep || rep->kind != clu::ast::Builtin::int_ ||
-                          rep->parent != cluster ||
-                          cluster->postRepEquates[0]->name != "after" ||
-                          cluster->postRepEquates[0]->parent != cluster
-                    : cluster->rep != nullptr)
-      return fail(
-          "absent representation must remain null; explicit rep type must be "
-          "retained");
+    CHECK(!(represented ? !rep || rep->kind != clu::ast::Builtin::int_ ||
+                              rep->parent != cluster ||
+                              cluster->postRepEquates[0]->name != "after" ||
+                              cluster->postRepEquates[0]->parent != cluster
+                        : cluster->rep != nullptr));
   }
   for (const std::string_view source :
        {"utility = cluster is ping rep int ping = proc () end ping end utility",
@@ -56,11 +53,9 @@ inline bool run(const cursiv::Parser& parser) {
         "utility = cluster is ping end utility",
         "utility = cluster is ping rep = int end utility"}) {
     const auto result = parser.parse(source, cursiv::kNoCancel);
-    if (result.accepted && !result.cst().recovered() &&
-        result.diagnostics.empty())
-      return fail("malformed or late representation unexpectedly parses clean");
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
-  return true;
 }
 
 }  // namespace clu_representation_cases

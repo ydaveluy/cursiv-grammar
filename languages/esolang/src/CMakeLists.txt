@@ -4,8 +4,7 @@
 cursiv_generate_language(ID lolcode
     GRAMMAR    lolcode/LolcodeGrammar.hpp
     NAMESPACE  lolcode::Lolcode
-    EXTENSIONS .lol
-    OUT        lolcode/generated)
+    EXTENSIONS .lol)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

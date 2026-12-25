@@ -189,7 +189,7 @@ struct AssignStmt : cursiv::Extends<Stmt> {
 };
 
 struct PrintItem : cursiv::Extends<cursiv::AstNode> {
-  string_view separator;  // empty for the first item, otherwise ',' or ';'
+  string_view separator;  // ',' or ';'; empty when none is written before it
   Expr* value;            // null for an empty or trailing slot
 };
 struct PrintStmt : cursiv::Extends<Stmt> {

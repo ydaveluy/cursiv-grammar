@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/validation/DocumentValidator.hpp"
@@ -18,10 +19,10 @@ inline void muparser_regressions() {
   const auto& services = language.language;
   {
     const std::string source = "+2^-3";
-    const auto result = services.parser->parse(source, cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, source);
     const auto* root = cursiv::ast_cast<ast::Program>(result.value);
-    CHECK(result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty());
+
     const auto* plus = root && root->exprs.size() == 1
                            ? cursiv::ast_cast<ast::UnaryExpr>(root->exprs[0])
                            : nullptr;
@@ -43,22 +44,22 @@ inline void muparser_regressions() {
     CHECK(result.nodes().size() == 6);
   }
   {
-    const auto result = services.parser->parse("1==2<3", cursiv::kNoCancel);
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, "1==2<3");
     const auto* root = cursiv::ast_cast<ast::Program>(result.value);
     const auto* outer = root && root->exprs.size() == 1
                             ? cursiv::ast_cast<ast::BinaryExpr>(root->exprs[0])
                             : nullptr;
     const auto* inner =
         outer ? cursiv::ast_cast<ast::BinaryExpr>(outer->left) : nullptr;
-    CHECK(result.accepted && !result.cst().recovered() && outer && inner &&
-          outer->op == ast::Operator::lt && inner->op == ast::Operator::eq);
+    CHECK(outer && inner && outer->op == ast::Operator::lt &&
+          inner->op == ast::Operator::eq);
   }
   {
-    const auto result =
-        services.parser->parse("1e3,atan2(1,2),custom0()", cursiv::kNoCancel);
+    const auto result = cursiv::test::expectCleanParse(
+        *services.parser, "1e3,atan2(1,2),custom0()");
     const auto* root = cursiv::ast_cast<ast::Program>(result.value);
-    CHECK(result.accepted && !result.cst().recovered() &&
-          result.diagnostics.empty());
+
     CHECK(root && root->exprs.size() == 3);
     if (root && root->exprs.size() == 3) {
       const auto* number = cursiv::ast_cast<ast::NumberLiteral>(root->exprs[0]);
@@ -75,9 +76,8 @@ inline void muparser_regressions() {
         cursiv::TextDocument::create("memory:rnd", "muparser", 0, "rnd()"));
     document.language = &services;
     document.parseResult = services.parser->parse("rnd()", cursiv::kNoCancel);
-    std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(document, diagnostics,
-                                                 cursiv::kNoCancel);
+    const auto diagnostics = services.documentValidator->validateDocument(
+        document, cursiv::kNoCancel);
     CHECK(document.parseResult.accepted &&
           !document.parseResult.cst().recovered() && diagnostics.empty());
   }
@@ -87,9 +87,8 @@ inline void muparser_regressions() {
         cursiv::TextDocument::create("memory:muparser", "muparser", 0, source));
     document.language = &services;
     document.parseResult = services.parser->parse(source, cursiv::kNoCancel);
-    std::vector<cursiv::Diagnostic> diagnostics;
-    services.documentValidator->validateDocument(document, diagnostics,
-                                                 cursiv::kNoCancel);
+    const auto diagnostics = services.documentValidator->validateDocument(
+        document, cursiv::kNoCancel);
     CHECK(document.parseResult.accepted &&
           !document.parseResult.cst().recovered() &&
           document.parseResult.diagnostics.empty());

@@ -1,3 +1,5 @@
+
+#include "cursiv/Check.hpp"
 void native_regressions() {
   {
     const std::string source = "GCS a42 a0000000000000000000000000000001";
@@ -19,8 +21,7 @@ void native_regressions() {
   const auto parsed = build(source);
   const auto* file = parsed.valueAs<ast::File>();
   CHECK(file && file->header == "GCS" && file->version == "3.12");
-  CHECK(file && file->tuples.size() == 8);
-  if (!file || file->tuples.size() != 8) return;
+  REQUIRE(file && file->tuples.size() == 8);
   const auto* unixKind = std::get<ast::Unix*>(file->tuples[0]->kind);
   CHECK(unixKind && unixKind->variants.size() == 1 &&
         unixKind->variants[0] == 'B');

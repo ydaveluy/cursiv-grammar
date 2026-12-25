@@ -312,14 +312,24 @@ struct Nasm : cursiv::GrammarSpec {
   struct MacroParam : rule<ref<StringLiteral> | ref<NameRef> |
                            ref<IntegerLiteral> | ref<FloatLiteral>> {};
 
-  static constexpr auto MacroArgs =
-      option(append<&ast::MacroCall::args>(ref<MacroParam>) +
-             many(lit<","> + append<&ast::MacroCall::args>(ref<MacroParam>)));
+  // A size word or `strict` with no operand after it is a name.
+  struct MacroWord : rule<assign<&ast::NameRef::name>(SizeKw | ikw<"strict">)> {
+  };
 
+  static constexpr auto MacroArg =
+      append<&ast::MacroCall::args>(ref<MacroParam>);
+  static constexpr auto MacroWordArg =
+      append<&ast::MacroCall::args>(ref<MacroWord>);
+
+  // `foo a, b` and `foo (a)` are read as an instruction. Only a macro takes
+  // `foo ()`, `foo (a, b)` or a size word alone, as in `foo a, byte`.
   struct MacroCall
       : rule<create<ast::MacroCall>(
             TimesPrefix + assign<&ast::MacroCall::name>(ref<NAME>) +
-            ((lit<"("> + MacroArgs + lit<")">) | MacroArgs))> {};
+            ((lit<"("> + option(MacroArg + some(lit<","> + MacroArg)) +
+              lit<")">) |
+             (some(MacroArg + lit<",">) + MacroWordArg +
+              many(lit<","> + (MacroArg | MacroWordArg)))))> {};
 
   struct DataDecl
       : rule<create<ast::DataDecl>(

@@ -1,10 +1,5 @@
-# Unit tests skip Binaryen; CLI tools and benchmarks keep their normal flags.
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  add_link_options(--no-wasm-opt)
-endif()
-
 add_executable(awk_grammar_test grammar_test.cpp)
-target_link_libraries(awk_grammar_test PRIVATE awkCore)
+target_link_libraries(awk_grammar_test PRIVATE awkCore cursiv::test)
 target_compile_definitions(awk_grammar_test PRIVATE
     CURSIV_EXAMPLE_DIR="${PROJECT_SOURCE_DIR}")
 add_test(NAME awk_grammar_test COMMAND awk_grammar_test)

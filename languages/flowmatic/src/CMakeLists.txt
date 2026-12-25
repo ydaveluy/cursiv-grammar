@@ -4,8 +4,7 @@
 cursiv_generate_language(ID flowmatic
     GRAMMAR    flowmatic/FlowmaticGrammar.hpp
     NAMESPACE  flowmatic::Flowmatic
-    EXTENSIONS .flowmatic
-    OUT        flowmatic/generated)
+    EXTENSIONS .flowmatic)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

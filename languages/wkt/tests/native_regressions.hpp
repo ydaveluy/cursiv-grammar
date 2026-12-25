@@ -4,12 +4,13 @@
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "wkt/CoreServices.hpp"
 #include "wkt/Numbers.hpp"
 
-inline bool native_regressions() {
+inline void native_regressions() {
   namespace ast = wkt::ast;
   auto language =
       cursiv::createLanguage<wkt::WktCoreServices, wkt::WktSharedCoreServices,
@@ -30,47 +31,51 @@ inline bool native_regressions() {
                                                        {"ZM", ast::Dim::zm}}) {
       const auto source = type + suffix + " EMPTY";
       const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
-      if (!clean(r)) return false;
+      REQUIRE(clean(r));
       const auto* doc = cursiv::ast_cast<ast::Document>(r.value);
-      if (!doc || doc->geometries.size() != 1 ||
-          doc->geometries[0]->dim != dim || doc->geometries[0]->parent != doc)
-        return false;
+      REQUIRE(doc);
+      REQUIRE(doc->geometries.size() == 1);
+      CHECK(doc->geometries[0]->dim == dim);
+      CHECK(doc->geometries[0]->parent == doc);
     }
   }
   const auto r = language.language.parser->parse(
       "POINTZM(1e999 -1e-999 0x1p+3 +.25)", cursiv::kNoCancel);
-  if (!clean(r)) return false;
+  REQUIRE(clean(r));
   const auto* g = cursiv::ast_cast<ast::PointGeom>(
       cursiv::ast_cast<ast::Document>(r.value)->geometries[0]);
-  if (!g || !g->value || g->value->ordinates.size() != 4 ||
-      g->value->ordinates[0] != "1e999" ||
-      g->value->ordinates[1] != "-1e-999" ||
-      g->value->ordinates[2] != "0x1p+3" || g->value->ordinates[3] != "+.25" ||
-      *wkt::ordinate_value(g->value->ordinates[0]) != INFINITY ||
-      !std::signbit(*wkt::ordinate_value(g->value->ordinates[1])) ||
-      *wkt::ordinate_value(g->value->ordinates[2]) != 8 ||
-      *wkt::ordinate_value(g->value->ordinates[3]) != .25)
-    return false;
+  REQUIRE(g);
+  REQUIRE(g->value);
+  REQUIRE(g->value->ordinates.size() == 4);
+  CHECK(g->value->ordinates[0] == "1e999");
+  CHECK(g->value->ordinates[1] == "-1e-999");
+  CHECK(g->value->ordinates[2] == "0x1p+3");
+  CHECK(g->value->ordinates[3] == "+.25");
+  CHECK(*wkt::ordinate_value(g->value->ordinates[0]) == INFINITY);
+  REQUIRE(std::signbit(*wkt::ordinate_value(g->value->ordinates[1])));
+  CHECK(*wkt::ordinate_value(g->value->ordinates[2]) == 8);
+  CHECK(*wkt::ordinate_value(g->value->ordinates[3]) == .25);
   const auto typed = language.language.parser->parse(
       "COMPOUNDCURVE(LINESTRING(0 0,1 1),CIRCULARSTRING(1 1,2 2,3 1))",
       cursiv::kNoCancel);
-  if (!clean(typed)) return false;
+  REQUIRE(clean(typed));
   const auto* compound = cursiv::ast_cast<ast::CompoundCurveGeom>(
       cursiv::ast_cast<ast::Document>(typed.value)->geometries[0]);
-  if (!compound || compound->members.size() != 2) return false;
+  REQUIRE(compound);
+  REQUIRE(compound->members.size() == 2);
   const auto* first = std::get_if<ast::Geometry*>(&compound->members[0]);
-  if (!first || !cursiv::ast_cast<ast::LineStringGeom>(*first) ||
-      (*first)->parent != compound)
-    return false;
+  REQUIRE(first);
+  REQUIRE(cursiv::ast_cast<ast::LineStringGeom>(*first));
+  CHECK((*first)->parent == compound);
   for (const std::string source :
        {"POINT (Infinity -Infinity)", "LINESTRING(+NaN -NaN,0x1p2 1e999)",
         "LINEARRING(0 0,1 1,0 0)", "CIRCULARSTRING(0 0)",
         "CIRCULARSTRING(0 0,1 1,2 2,3 3)",
         "MULTISURFACE(POLYGON((0 0,1 0,1 1,0 0)),EMPTY)"}) {
     const auto p = language.language.parser->parse(source, cursiv::kNoCancel);
-    if (!clean(p) || !cursiv::test::validationHelper(language.language, source)
-                          .diagnostics.empty())
-      return false;
+    REQUIRE(clean(p));
+    CHECK(cursiv::test::validationHelper(language.language, source)
+              .diagnostics.empty());
   }
   struct Invalid {
     std::string source;
@@ -93,17 +98,15 @@ inline bool native_regressions() {
            {"COMPOUNDCURVE((0 0,1 1),(2 2,3 3))", "wkt.curve-continuity"},
            {"POLYGON(EMPTY,(0 0,1 0,1 1,0 0))", "wkt.empty-shell"}}) {
     const auto p = language.language.parser->parse(c.source, cursiv::kNoCancel);
-    if (!clean(p)) return false;
+    REQUIRE(clean(p));
     const auto v = cursiv::test::validationHelper(language.language, c.source);
-    if (v.diagnostics.size() != 1 || !v.diagnostics[0].code ||
-        v.diagnostics[0].code->string() != c.code)
-      return false;
+    REQUIRE(v.diagnostics.size() == 1);
+    REQUIRE(v.diagnostics[0].code);
+    CHECK(v.diagnostics[0].code->string() == c.code);
   }
   const auto location =
       cursiv::test::validationHelper(language.language, "POINT(1e 2)");
-  if (location.diagnostics.size() != 1 ||
-      location.diagnostics[0].range.begin != 6 ||
-      location.diagnostics[0].range.end != 8)
-    return false;
-  return true;
+  REQUIRE(location.diagnostics.size() == 1);
+  CHECK(location.diagnostics[0].range.begin == 6);
+  CHECK(location.diagnostics[0].range.end == 8);
 }

@@ -1,23 +1,16 @@
 #pragma once
 
-#include <cstdio>
 #include <string_view>
 #include <vector>
 
+#include "cursiv/Check.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "scss/ExtendOptional.hpp"
 #include "scss/ast.hpp"
 
 namespace scss_extend_cases {
 namespace ast = scss::ast;
-inline bool run(const cursiv::Parser& parser) {
-  bool ok = true;
-  const auto check = [&](bool valid, const char* reason, const char* source) {
-    if (!valid) {
-      ok = false;
-      std::fprintf(stderr, "scss extend: %s source=[%s]\n", reason, source);
-    }
-  };
+inline void run(const cursiv::Parser& parser) {
   struct Case {
     const char* name;
     const char* source;
@@ -56,29 +49,21 @@ inline bool run(const cursiv::Parser& parser) {
     const auto parsed = parser.parse(test.source, cursiv::kNoCancel);
     const bool clean = parsed.accepted && !parsed.cst().recovered() &&
                        parsed.diagnostics.empty();
-    check(clean == test.clean, test.name, test.source);
-    if (clean != test.clean)
-      for (const auto& d : parsed.diagnostics)
-        std::fprintf(stderr, "  kind=%d begin=%zu end=%zu element=%u\n",
-                     int(d.kind), std::size_t(d.begin), std::size_t(d.end),
-                     unsigned(d.element));
+    CHECK(clean == test.clean);
+
     if (!clean || !test.clean) continue;
     const auto* sheet = parsed.valueAs<ast::Stylesheet>();
-    check(sheet && parsed.cst().text() == test.source,
-          "stylesheet and exact source", test.source);
+    CHECK(sheet && parsed.cst().text() == test.source);
     if (!sheet) continue;
     if (std::string_view(test.kind) == "unknown") {
-      check(sheet->statements.size() == 4, "four unknown at-rules retained",
-            test.source);
+      CHECK(sheet->statements.size() == 4);
       const std::string_view names[] = {"EXTEND", "extended", "extendé",
                                         "extend\\z"};
       if (sheet->statements.size() != 4) continue;
       for (unsigned i = 0; i < 4; ++i) {
         const auto* generic =
             cursiv::ast_cast<ast::AtStatementDeclaration>(sheet->statements[i]);
-        check(generic && generic->name == names[i] && generic->parent == sheet,
-              "case and identifier continuations do not become @extend",
-              test.source);
+        CHECK(generic && generic->name == names[i] && generic->parent == sheet);
       }
       continue;
     }
@@ -91,40 +76,33 @@ inline bool run(const cursiv::Parser& parser) {
             ? cursiv::ast_cast<ast::ExtendDeclaration>(
                   rule->body->statements[0])
             : nullptr;
-    check(rule && rule->parent == sheet && rule->body &&
-              rule->body->parent == rule && extend &&
-              extend->parent == rule->body &&
-              extend->isOptional == test.optional &&
-              extend->targets.size() == 1 && !extend->targetGroup &&
-              !extend->hasParentRefPrefix,
-          "typed declaration/optional flag/targets/owners", test.source);
+    CHECK(rule && rule->parent == sheet && rule->body &&
+          rule->body->parent == rule && extend &&
+          extend->parent == rule->body && extend->isOptional == test.optional &&
+          extend->targets.size() == 1 && !extend->targetGroup &&
+          !extend->hasParentRefPrefix);
     if (!extend || extend->targets.size() != 1) continue;
     const auto* target = extend->targets[0];
-    check(target && target->parent == extend,
-          "selector target belongs to extend", test.source);
+    CHECK(target && target->parent == extend);
     if (std::string_view(test.kind) == "attribute") {
       const auto* attribute = cursiv::ast_cast<ast::AttribSelector>(target);
-      check(attribute && attribute->name == "data-note" &&
-                attribute->value == "!optional" && !extend->isPlaceholder &&
-                !extend->isOptional,
-            "quoted selector content is not an optional suffix", test.source);
+      CHECK(attribute && attribute->name == "data-note" &&
+            attribute->value == "!optional" && !extend->isPlaceholder &&
+            !extend->isOptional);
     } else if (std::string_view(test.kind) == "placeholder") {
       const auto* type = cursiv::ast_cast<ast::TypeRef>(target);
       const auto* name =
           type ? cursiv::ast_cast<ast::IdentValue>(type->name) : nullptr;
-      check(extend->isPlaceholder && type && name && name->name == "base" &&
-                name->parent == type,
-            "placeholder target and optional flag are independent",
-            test.source);
+      CHECK(extend->isPlaceholder && type && name && name->name == "base" &&
+            name->parent == type);
     } else {
       const auto* selector = cursiv::ast_cast<ast::ClassSelector>(target);
       const auto* name =
           selector && selector->parts.size() == 1
               ? cursiv::ast_cast<ast::IdentValue>(selector->parts[0])
               : nullptr;
-      check(!extend->isPlaceholder && selector && name &&
-                name->name == "base" && name->parent == selector,
-            "class target and its name remain structured", test.source);
+      CHECK(!extend->isPlaceholder && selector && name &&
+            name->name == "base" && name->parent == selector);
     }
   }
   struct GroupCase {
@@ -165,30 +143,22 @@ inline bool run(const cursiv::Parser& parser) {
     const auto parsed = parser.parse(test.source, cursiv::kNoCancel);
     const bool clean = parsed.accepted && !parsed.cst().recovered() &&
                        parsed.diagnostics.empty();
-    check(clean == test.clean, test.name, test.source);
-    if (clean != test.clean)
-      for (const auto& d : parsed.diagnostics)
-        std::fprintf(stderr, "  kind=%d begin=%zu end=%zu element=%u\n",
-                     int(d.kind), std::size_t(d.begin), std::size_t(d.end),
-                     unsigned(d.element));
+    CHECK(clean == test.clean);
+
     if (!clean || !test.clean) continue;
     std::vector<const ast::ExtendDeclaration*> extensions;
     for (const auto* node : parsed.nodes())
       if (const auto* extend = cursiv::ast_cast<ast::ExtendDeclaration>(node))
         extensions.push_back(extend);
-    check(extensions.size() == 1 && parsed.cst().text() == test.source,
-          "one typed extend and exact source", test.source);
+    CHECK(extensions.size() == 1 && parsed.cst().text() == test.source);
     if (extensions.size() != 1) continue;
     const auto* extend = extensions[0];
     const auto* body = cursiv::ast_cast<ast::Block>(extend->parent);
     const auto* rule =
         body ? cursiv::ast_cast<ast::Ruleset>(body->parent) : nullptr;
-    check(rule && rule->body == body && extend->isOptional == test.optional &&
-              extend->targets.size() == test.legacy &&
-              bool(extend->targetGroup) == (test.selectors != 0),
-          "legacy first, selector-group fallback, optional flag and "
-          "declaration owners",
-          test.source);
+    CHECK(rule && rule->body == body && extend->isOptional == test.optional &&
+          extend->targets.size() == test.legacy &&
+          bool(extend->targetGroup) == (test.selectors != 0));
     const auto className =
         [](const ast::ComponentValue* value) -> const ast::IdentValue* {
       const auto* cls = cursiv::ast_cast<ast::ClassSelector>(value);
@@ -200,33 +170,25 @@ inline bool run(const cursiv::Parser& parser) {
       for (std::size_t i = 0; i < extend->targets.size(); ++i) {
         const auto* target = extend->targets[i];
         const auto* name = className(target);
-        check(target && target->parent == extend && name &&
-                  name->parent == target && name->name == (i == 0 ? "a" : "b"),
-              "legacy compound retains its two named class targets",
-              test.source);
+        CHECK(target && target->parent == extend && name &&
+              name->parent == target && name->name == (i == 0 ? "a" : "b"));
       }
       continue;
     }
     const auto* group = extend->targetGroup;
-    check(group && group->parent == extend &&
-              group->selectors.size() == test.selectors,
-          "selector group owns exact list", test.source);
+    CHECK(group && group->parent == extend &&
+          group->selectors.size() == test.selectors);
     if (!group || group->selectors.size() != test.selectors) continue;
     for (const auto* selector : group->selectors) {
-      check(
-          selector && selector->parent == group && !selector->sequences.empty(),
-          "selector belongs to group", test.source);
+      CHECK(selector && selector->parent == group &&
+            !selector->sequences.empty());
       if (!selector) continue;
       for (const auto* sequence : selector->sequences) {
-        check(sequence && sequence->parent == selector,
-              "sequence belongs to selector", test.source);
+        CHECK(sequence && sequence->parent == selector);
         if (!sequence) continue;
-        if (sequence->type)
-          check(sequence->type->parent == sequence, "type selector owner",
-                test.source);
+        if (sequence->type) CHECK(sequence->type->parent == sequence);
         for (const auto* item : sequence->items)
-          check(item && item->parent == sequence, "selector fragment owner",
-                test.source);
+          CHECK(item && item->parent == sequence);
       }
     }
     const auto* first = group->selectors[0];
@@ -241,9 +203,8 @@ inline bool run(const cursiv::Parser& parser) {
         const auto* target =
             seq && seq->items.size() == 1 ? seq->items[0] : nullptr;
         const auto* name = className(target);
-        check(name && name->name == (i == 0 ? "a" : "b") &&
-                  name->parent == target,
-              "comma list retains both named class selectors", test.source);
+        CHECK(name && name->name == (i == 0 ? "a" : "b") &&
+              name->parent == target);
       }
     } else if (std::string_view(test.kind) == "interpolation") {
       const auto* cls =
@@ -258,49 +219,37 @@ inline bool run(const cursiv::Parser& parser) {
           interpolation
               ? cursiv::ast_cast<ast::VariableRef>(interpolation->inner)
               : nullptr;
-      check(interpolation && interpolation->parent == cls && variable &&
-                variable->name == "target" && variable->parent == interpolation,
-            "interpolated target stays structured inside list", test.source);
+      CHECK(interpolation && interpolation->parent == cls && variable &&
+            variable->name == "target" && variable->parent == interpolation);
     } else if (std::string_view(test.kind) == "pseudo") {
       const auto* pseudo =
           sequence && sequence->items.size() == 1
               ? cursiv::ast_cast<ast::PseudoSelector>(sequence->items[0])
               : nullptr;
-      check(pseudo && pseudo->name == "is" && pseudo->args.size() == 2,
-            "functional pseudo retains nested compound target", test.source);
-      if (pseudo)
+      CHECK(pseudo && pseudo->name == "is" && pseudo->args.size() == 2);
+      if (pseudo) {
         for (std::size_t i = 0; i < pseudo->args.size(); ++i) {
           const auto* arg = pseudo->args[i];
           const auto* name = className(arg);
-          check(arg && arg->parent == pseudo && name &&
-                    name->name == (i == 0 ? "a" : "b") && name->parent == arg,
-                "pseudo compound arguments retain names and owners",
-                test.source);
+          CHECK(arg && arg->parent == pseudo && name &&
+                name->name == (i == 0 ? "a" : "b") && name->parent == arg);
         }
+      }
     } else if (std::string_view(test.kind) == "complex") {
       const auto* tail =
           first && first->sequences.size() == 2 ? first->sequences[1] : nullptr;
-      check(tail && tail->combinator == ast::Combinator::child,
-            "selector syntax is retained independently of Sass evaluation "
-            "restriction",
-            test.source);
+      CHECK(tail && tail->combinator == ast::Combinator::child);
     }
   }
   for (const std::string_view text :
        {"", "!", "optional", "!op\\", "! optional", "!optionalx"}) {
     const auto result = scss::extend_optional(text);
-    check(!result &&
-              result.error.kind == cursiv::DiagnosticKind::ConversionError &&
-              !result.error.message.empty(),
-          "partial/invalid conversion returns an error",
-          "direct converter fragment");
+    CHECK(!result && !result.error.empty());
   }
   for (const std::string_view text : {"!optional", "!OPTIONAL", "!\\6f ptional",
                                       "!\\00006fptional", "!\\oPtiO\\nal"}) {
     const auto result = scss::extend_optional(text);
-    check(result && result.value && *result.value,
-          "decoded keyword converts to true", "direct converter fragment");
+    CHECK(result && result.value && *result.value);
   }
-  return ok;
 }
 }  // namespace scss_extend_cases

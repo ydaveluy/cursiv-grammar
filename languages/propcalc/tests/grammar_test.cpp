@@ -2,13 +2,12 @@
 // The smoke test of the language: build the container the way a workspace
 // does, read every file of example/, and check each tree.
 
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -19,32 +18,18 @@ namespace {
 
 namespace fs = std::filesystem;
 
-bool checkFile(
+void checkFile(
     const cursiv::CoreLanguage<propcalc::PropcalcCoreServices,
                                propcalc::PropcalcSharedCoreServices>& language,
     const fs::path& path) {
-  std::ifstream file(path);
-  if (!file) {
-    std::fprintf(stderr, "propcalc: %s is not readable\n", path.c_str());
-    return false;
-  }
-  const std::string text((std::istreambuf_iterator<char>(file)),
-                         std::istreambuf_iterator<char>());
+  const std::string text = cursiv::test::readFile(path.string());
+  CHECK(!text.empty());
 
-  const cursiv::ParseResult result =
-      language.language.parser->parse(text, cursiv::kNoCancel);
-  if (result.cst().recovered()) {
-    std::fprintf(stderr, "propcalc: %s does not parse clean\n", path.c_str());
-    return false;
-  }
+  const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+      *language.language.parser, text, path.filename().string());
 
-  const cursiv::AstNode* const root = result.value;
-  if (root == nullptr ||
-      root->type != &cursiv::kAstTypeTag<propcalc::ast::Proposition>) {
-    std::fprintf(stderr, "propcalc: %s built no proposition\n", path.c_str());
-    return false;
-  }
-  return true;
+  const auto* const root = result.valueAs<propcalc::ast::Proposition>();
+  CHECK(root != nullptr);
 }
 
 bool isEmptyVariable(const propcalc::ast::Expr* const expr) {
@@ -55,48 +40,41 @@ bool isEmptyVariable(const propcalc::ast::Expr* const expr) {
 
 // An operand left out is an empty variable, never a null.
 template <class Language>
-bool checkEmptyOperands(const Language& language) {
+void checkEmptyOperands(const Language& language) {
   using propcalc::ast::Proposition;
   const cursiv::Parser& parser = *language.language.parser;
 
-  const cursiv::ParseResult bare = parser.parse("|-", cursiv::kNoCancel);
+  const cursiv::ParseResult bare = cursiv::test::expectCleanParse(parser, "|-");
   const Proposition* const sequent = bare.valueAs<Proposition>();
-  if (!bare.accepted || bare.cst().recovered() || sequent == nullptr ||
-      sequent->premises == nullptr || sequent->conclusion == nullptr ||
-      !isEmptyVariable(sequent->premises) ||
-      !isEmptyVariable(sequent->conclusion)) {
-    std::fprintf(stderr, "propcalc: `|-` lost its empty operands\n");
-    return false;
-  }
 
-  const cursiv::ParseResult negated = parser.parse("! |- p", cursiv::kNoCancel);
+  REQUIRE(sequent != nullptr);
+  REQUIRE(sequent->premises != nullptr);
+  REQUIRE(sequent->conclusion != nullptr);
+  REQUIRE(isEmptyVariable(sequent->premises));
+  REQUIRE(isEmptyVariable(sequent->conclusion));
+
+  const cursiv::ParseResult negated =
+      cursiv::test::expectCleanParse(parser, "! |- p");
   const Proposition* const negation = negated.valueAs<Proposition>();
   const auto* const not_ = negation == nullptr ? nullptr : negation->premises;
-  if (!negated.accepted || negated.cst().recovered() || not_ == nullptr ||
-      not_->type != &cursiv::kAstTypeTag<propcalc::ast::Negation> ||
-      !isEmptyVariable(
-          static_cast<const propcalc::ast::Negation*>(not_)->operand)) {
-    std::fprintf(stderr, "propcalc: `!` lost its empty operand\n");
-    return false;
-  }
 
-  const cursiv::ParseResult chain = parser.parse("p ^ |- q", cursiv::kNoCancel);
+  REQUIRE(not_ != nullptr);
+  REQUIRE(not_->type == &cursiv::kAstTypeTag<propcalc::ast::Negation>);
+  REQUIRE(isEmptyVariable(
+      static_cast<const propcalc::ast::Negation*>(not_)->operand));
+
+  const cursiv::ParseResult chain =
+      cursiv::test::expectCleanParse(parser, "p ^ |- q");
   const Proposition* const open = chain.valueAs<Proposition>();
   const auto* binary =
       open ? cursiv::ast_cast<propcalc::ast::Binary>(open->premises) : nullptr;
-  if (!chain.accepted || chain.cst().recovered() || !binary ||
-      binary->op != propcalc::ast::Connective::conjunction ||
-      !isEmptyVariable(binary->right)) {
-    std::fprintf(stderr, "propcalc: `p ^` lost its empty operand\n");
-    return false;
-  }
-  return true;
+
+  REQUIRE(binary);
+  CHECK(binary->op == propcalc::ast::Connective::conjunction);
+  CHECK(isEmptyVariable(binary->right));
 }
 
-}  // namespace
-
-int main() {
-  if (!audit_regressions::run()) return 1;
+void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<propcalc::PropcalcCoreServices,
                              propcalc::PropcalcSharedCoreServices,
@@ -107,16 +85,17 @@ int main() {
     for (const fs::directory_entry& entry : fs::directory_iterator(dir))
       if (entry.is_regular_file() && entry.path().extension() == ".propcalc")
         files.push_back(entry.path());
-  if (files.empty()) {
-    std::fprintf(stderr, "propcalc: no example found in %s\n",
-                 CURSIV_EXAMPLE_DIR);
-    return 1;
-  }
+  REQUIRE(!files.empty());
 
-  bool ok = checkEmptyOperands(language);
-  for (const fs::path& path : files) ok = checkFile(language, path) && ok;
-  if (!ok) return 1;
+  checkEmptyOperands(language);
+  for (const fs::path& path : files) checkFile(language, path);
+}
 
-  std::printf("propcalc: %zu examples parse\n", files.size());
-  return 0;
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  audit_regressions::run();
+  the_examples_parse();
+  return cursiv::test::report("propcalc_grammar_test");
 }

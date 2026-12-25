@@ -95,12 +95,14 @@ struct GenericTypeSpec : cursiv::Extends<TypeSpec> {
   vector<Specifiers*> args;
 };
 
-// `class`/`struct`/`enum` naming a tag without defining it:
-// `struct S`, `enum NS::Color`.
-struct ElaboratedTypeSpec : cursiv::Extends<TypeSpec> {
-  string_view keyword;
+// How a class begins, declared or defined.
+struct ClassHead : cursiv::Extends<TypeSpec> {
+  string_view keyword;  // "class" | "struct"
   string_view name;
 };
+
+// `class`/`struct` naming a tag without defining it: `struct S`.
+struct ElaboratedTypeSpec : cursiv::Extends<ClassHead> {};
 
 // -- Classes and enums, stored in a declaration's specifier container ----
 
@@ -108,10 +110,8 @@ struct BaseSpecifier : cursiv::Extends<cursiv::AstNode> {
   string_view name;
 };
 
-struct ClassDef : cursiv::Extends<TypeSpec> {
+struct ClassDef : cursiv::Extends<ClassHead> {
   UType* utype;
-  string_view keyword;  // "class" | "struct"
-  string_view name;     // empty for an inline anonymous use, if any
   boolean isFinal;
   vector<BaseSpecifier*> bases;
   vector<Item*> members;
@@ -140,6 +140,7 @@ struct EnumForwardDecl : cursiv::Extends<Item> {
 struct Annotation : cursiv::Extends<cursiv::AstNode> {
   string_view name;
   Expr* value;
+  vector<Annotation*> items;  // `name = (a, b = c)`
 };
 
 struct UType : cursiv::Extends<cursiv::AstNode> {
@@ -196,12 +197,10 @@ struct InitDeclarator : cursiv::Extends<cursiv::AstNode> {
   vector<Initializer*> callArgs;  // direct-init: `Name(args)`
 };
 
-// A function-shaped declarator or a property with an optional initializer.
-struct MemberDeclarator : cursiv::Extends<cursiv::AstNode> {
+// A property, or a function-shaped declarator.
+struct MemberDeclarator : cursiv::Extends<InitDeclarator> {
   Declarator* declarator;
   vector<string_view> postSpecifiers;
-  Initializer* init;
-  string_view name;
 };
 
 // -- Expressions -----------------------------------------------------------
@@ -365,21 +364,23 @@ struct VarDecl : cursiv::Extends<Stmt> {
   Expr* expr;
 };
 
-struct FunctionDef : cursiv::Extends<Item> {
-  UFunctionAnno* ufunction;
+// How a function and a property both begin.
+struct Member : cursiv::Extends<Item> {
   string_view access;
-  boolean isMixin;
   Specifiers* specifiers;
+};
+
+struct FunctionDef : cursiv::Extends<Member> {
+  UFunctionAnno* ufunction;
+  boolean isMixin;
   Declarator* declarator;
   vector<string_view> postSpecifiers;
   CompoundStmt* body;
 };
 
-struct PropertyDef : cursiv::Extends<Item> {
+struct PropertyDef : cursiv::Extends<Member> {
   UPropertyAnno* uproperty;
-  string_view access;
   boolean isDefault;
-  Specifiers* specifiers;
   vector<MemberDeclarator*> declarators;
   Expr* expr;
 };

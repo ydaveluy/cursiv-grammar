@@ -3,12 +3,11 @@
 // upstream) exercises every component kind, folding, lists, periods,
 // durations and a trigger, since one corpus file cannot.
 
-#include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
@@ -23,23 +22,13 @@ namespace {
 
 namespace ast = icalendar::ast;
 
-int fail(const std::string& what) {
-  std::fprintf(stderr, "icalendar: %s\n", what.c_str());
-  return 1;
-}
-
-std::string read_file(const std::string& path) {
-  std::ifstream file(path);
-  return std::string((std::istreambuf_iterator<char>(file)),
-                     std::istreambuf_iterator<char>());
-}
-
 bool ieq(std::string_view a, std::string_view b) {
   if (a.size() != b.size()) return false;
-  for (std::size_t i = 0; i < a.size(); ++i)
+  for (std::size_t i = 0; i < a.size(); ++i) {
     if (std::tolower(static_cast<unsigned char>(a[i])) !=
         std::tolower(static_cast<unsigned char>(b[i])))
       return false;
+  }
   return true;
 }
 
@@ -57,9 +46,7 @@ const ast::Component* find_component(const std::vector<ast::Component*>& comps,
   return nullptr;
 }
 
-}  // namespace
-
-int main() {
+void the_examples_parse() {
   {
     const auto language =
         cursiv::createLanguage<icalendar::IcalendarCoreServices,
@@ -69,10 +56,9 @@ int main() {
         language.language,
         "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:x\r\nBEGIN:X-A\r\nEND:X-"
         "B\r\nEND:VCALENDAR\r\n");
-    if (invalid.diagnostics.size() != 1 ||
-        invalid.diagnostics[0].message.find("different component") ==
-            std::string::npos)
-      return 1;
+    REQUIRE(invalid.diagnostics.size() == 1);
+    CHECK(invalid.diagnostics[0].message.find("different component") !=
+          std::string::npos);
   }
 
   {
@@ -80,21 +66,18 @@ int main() {
         cursiv::createLanguage<icalendar::IcalendarCoreServices,
                                icalendar::IcalendarSharedCoreServices,
                                icalendar::install_core_module>();
-    const auto audit_result = audit_language.language.parser->parse(
+    const auto audit_result = cursiv::test::expectCleanParse(
+        *audit_language.language.parser,
         "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//"
-        "EN\r\nBEGIN:X-FOO\r\nEND:X-BAR\r\nEND:VCALENDAR\r\n",
-        cursiv::kNoCancel);
-    if (!audit_result.accepted || audit_result.cst().recovered() ||
-        !audit_result.diagnostics.empty() || audit_result.value == nullptr) {
-      std::fprintf(stderr, "audit regression: clean parse expected\n");
-      return 1;
-    }
+        "EN\r\nBEGIN:X-FOO\r\nEND:X-BAR\r\nEND:VCALENDAR\r\n");
+
     bool found = false;
-    for (const auto* node : audit_result.nodes())
+    for (const auto* node : audit_result.nodes()) {
       if (const auto* c = cursiv::ast_cast<icalendar::ast::Component>(node);
           c && c->name == "X-FOO")
         found = c->closeName == "X-BAR";
-    if (!found) return 1;
+    }
+    CHECK(found);
   }
 
   const auto language =
@@ -102,146 +85,136 @@ int main() {
                              icalendar::IcalendarSharedCoreServices,
                              icalendar::install_core_module>();
 
+  {
+    const char* const path = CURSIV_EXAMPLE_DIR "/thunderbird_alarm.ics";
+    const std::string text = cursiv::test::readFile(path);
+    REQUIRE(!text.empty());
+    cursiv::test::expectCleanParse(*language.language.parser, text, path);
+  }
+
   // -- the upstream corpus: example1.ics --
   const std::string corpusPath =
       std::string(CURSIV_EXAMPLE_DIR) + "/example1.ics";
-  const std::string corpusText = read_file(corpusPath);
-  if (corpusText.empty()) return fail("example1.ics: empty or unreadable");
+  const std::string corpusText = cursiv::test::readFile(corpusPath);
+  REQUIRE(!corpusText.empty());
 
-  const cursiv::ParseResult corpus =
-      language.language.parser->parse(corpusText, cursiv::kNoCancel);
-  if (corpus.cst().recovered())
-    return fail("example1.ics: does not parse clean");
-  if (!corpus.diagnostics.empty()) return fail("example1.ics: has diagnostics");
+  const cursiv::ParseResult corpus = cursiv::test::expectCleanParse(
+      *language.language.parser, corpusText, corpusPath);
 
-  const cursiv::AstNode* const corpusRoot = corpus.value;
-  if (corpusRoot == nullptr ||
-      corpusRoot->type != &cursiv::kAstTypeTag<ast::Document>)
-    return fail("example1.ics: built no Document");
-  const auto& corpusDoc = *static_cast<const ast::Document*>(corpusRoot);
-  if (corpusDoc.components.size() != 1)
-    return fail("example1.ics: expected one VCALENDAR");
+  const auto* const corpusRoot = corpus.valueAs<ast::Document>();
+  REQUIRE(corpusRoot != nullptr);
+  const auto& corpusDoc = *corpusRoot;
+  REQUIRE(corpusDoc.components.size() == 1);
   const ast::Component& cal = *corpusDoc.components[0];
-  if (cal.subcomponents.size() != 1)
-    return fail("example1.ics: expected one component");
+  REQUIRE(cal.subcomponents.size() == 1);
 
   const ast::Property* prodid = find_property(cal.properties, "PRODID");
-  if (prodid == nullptr ||
-      prodid->value != "-//xyz Corp//NONSGML PDA Calendar Version 1.0//EN")
-    return fail("example1.ics: wrong PRODID value");
+  REQUIRE(prodid != nullptr);
+  CHECK(prodid->value == "-//xyz Corp//NONSGML PDA Calendar Version 1.0//EN");
 
   const ast::Component& event = *cal.subcomponents[0];
-  if (!ieq(event.name, "VEVENT"))
-    return fail("example1.ics: expected a VEVENT");
+  REQUIRE(ieq(event.name, "VEVENT"));
 
   const ast::Property* summary = find_property(event.properties, "SUMMARY");
-  if (summary == nullptr || summary->value != "Networld+Interop Conference")
-    return fail("example1.ics: wrong SUMMARY value");
+  REQUIRE(summary != nullptr);
+  CHECK(summary->value == "Networld+Interop Conference");
 
   // DESCRIPTION folds across three physical lines; the fold bytes (CRLF plus
   // one leading WSP) must vanish from the joined value, escapes stay raw.
   const ast::Property* description =
       find_property(event.properties, "DESCRIPTION");
-  if (description == nullptr) return fail("example1.ics: no DESCRIPTION");
+  REQUIRE(description != nullptr);
   const std::string_view descValue = description->value;
-  if (descValue.find("\r\n") != std::string_view::npos ||
-      descValue.find('\n') != std::string_view::npos)
-    return fail("example1.ics: DESCRIPTION keeps a fold artifact");
-  if (descValue !=
-      "Networld+Interop Conference and Exhibit\\nAtlanta World Congress "
-      "Center\\nAtlanta\\, Georgia")
-    return fail("example1.ics: DESCRIPTION did not unfold correctly");
+  CHECK(descValue.find("\r\n") == std::string_view::npos);
+  CHECK(descValue.find('\n') == std::string_view::npos);
+  CHECK(descValue ==
+        "Networld+Interop Conference and Exhibit\\nAtlanta World Congress "
+        "Center\\nAtlanta\\, Georgia");
 
   const ast::Property* attach = find_property(event.properties, "ATTACH");
-  if (attach == nullptr || attach->params.size() != 3)
-    return fail("example1.ics: ATTACH should carry three parameters");
+  REQUIRE(attach != nullptr);
+  REQUIRE(attach->params.size() == 3);
   bool sawEncoding = false;
-  for (const ast::Param* const p : attach->params)
+  for (const ast::Param* const p : attach->params) {
     if (p != nullptr && ieq(p->name, "ENCODING")) {
       sawEncoding = true;
-      if (icalendar::parameter_values(p->rawValue) !=
-          std::vector<std::string>{"BASE64"})
-        return fail("example1.ics: ENCODING param has the wrong value");
+      CHECK(icalendar::parameter_values(p->rawValue) ==
+            std::vector<std::string>{"BASE64"});
     }
-  if (!sawEncoding) return fail("example1.ics: ATTACH missing ENCODING param");
+  }
+  REQUIRE(sawEncoding);
 
   // -- coverage.ics (ours): every component kind, folding, lists, periods --
   const std::string covText =
-      read_file(std::string(CURSIV_TEST_DIR) + "/coverage.ics");
-  if (covText.empty()) return fail("coverage.ics: empty or unreadable");
+      cursiv::test::readFile(std::string(CURSIV_TEST_DIR) + "/coverage.ics");
+  REQUIRE(!covText.empty());
 
   const cursiv::ParseResult cov =
-      language.language.parser->parse(covText, cursiv::kNoCancel);
-  if (cov.cst().recovered()) return fail("coverage.ics: does not parse clean");
-  if (!cov.diagnostics.empty()) return fail("coverage.ics: has diagnostics");
+      cursiv::test::expectCleanParse(*language.language.parser, covText);
 
   const auto& covDoc = *static_cast<const ast::Document*>(cov.value);
-  if (covDoc.components.size() != 1)
-    return fail("coverage.ics: expected one calendar");
+  REQUIRE(covDoc.components.size() == 1);
   const ast::Component& covCal = *covDoc.components[0];
-  if (covCal.subcomponents.size() != 5)
-    return fail(
-        "coverage.ics: expected VTIMEZONE/VEVENT/VTODO/VFREEBUSY/VJOURNAL");
+  REQUIRE(covCal.subcomponents.size() == 5);
 
   const ast::Component* tz = find_component(covCal.subcomponents, "VTIMEZONE");
-  if (tz == nullptr || tz->subcomponents.size() != 2)
-    return fail("coverage.ics: VTIMEZONE should hold STANDARD and DAYLIGHT");
-  if (!find_component(tz->subcomponents, "STANDARD") ||
-      !find_component(tz->subcomponents, "DAYLIGHT"))
-    return fail("coverage.ics: VTIMEZONE subcomponents misnamed");
+  REQUIRE(tz != nullptr);
+  REQUIRE(tz->subcomponents.size() == 2);
+  REQUIRE(find_component(tz->subcomponents, "STANDARD"));
+  REQUIRE(find_component(tz->subcomponents, "DAYLIGHT"));
 
   const ast::Component* ev = find_component(covCal.subcomponents, "VEVENT");
-  if (ev == nullptr || ev->subcomponents.size() != 1 ||
-      !ieq(ev->subcomponents[0]->name, "VALARM"))
-    return fail("coverage.ics: VEVENT should hold one VALARM");
+  REQUIRE(ev != nullptr);
+  REQUIRE(ev->subcomponents.size() == 1);
+  REQUIRE(ieq(ev->subcomponents[0]->name, "VALARM"));
 
   // The folded SUMMARY: two leading bytes on the continuation line are
   // "one WSP the fold consumes, one WSP that is real content" -- the joined
   // value keeps exactly one space at the fold point.
   const ast::Property* covSummary = find_property(ev->properties, "SUMMARY");
-  if (covSummary == nullptr ||
-      covSummary->value !=
-          "Long description folded across two physical lines to test line "
-          "unfolding")
-    return fail("coverage.ics: SUMMARY did not unfold correctly");
+  REQUIRE(covSummary != nullptr);
+  CHECK(covSummary->value ==
+        "Long description folded across two physical lines to test line "
+        "unfolding");
 
   const ast::Property* categories = find_property(ev->properties, "CATEGORIES");
-  if (categories == nullptr || categories->value != "WORK,MEETING,IMPORTANT")
-    return fail("coverage.ics: wrong CATEGORIES value");
+  REQUIRE(categories != nullptr);
+  CHECK(categories->value == "WORK,MEETING,IMPORTANT");
 
   const ast::Property* geo = find_property(ev->properties, "GEO");
-  if (geo == nullptr) return fail("coverage.ics: no GEO");
+  REQUIRE(geo != nullptr);
   {
     const std::string geoText(geo->value);
     const std::size_t scol = geoText.find(';');
-    if (scol == std::string::npos)
-      return fail("coverage.ics: GEO value has no separator");
+    REQUIRE(scol != std::string::npos);
     const double lat = std::stod(geoText.substr(0, scol));
     const double lon = std::stod(geoText.substr(scol + 1));
-    if (lat < 37.3 || lat > 37.4 || lon > -122.0 || lon < -122.2)
-      return fail("coverage.ics: GEO value parsed to the wrong numbers");
+    REQUIRE(lat >= 37.3);
+    REQUIRE(lat <= 37.4);
+    REQUIRE(lon <= -122.0);
+    CHECK(lon >= -122.2);
   }
 
   const ast::Component* fb = find_component(covCal.subcomponents, "VFREEBUSY");
-  if (fb == nullptr) return fail("coverage.ics: no VFREEBUSY");
+  REQUIRE(fb != nullptr);
   const ast::Property* freebusy = find_property(fb->properties, "FREEBUSY");
-  if (freebusy == nullptr ||
-      freebusy->value !=
-          "20240101T090000Z/20240101T100000Z,20240101T140000Z/PT1H")
-    return fail("coverage.ics: wrong FREEBUSY value");
+  REQUIRE(freebusy != nullptr);
+  CHECK(freebusy->value ==
+        "20240101T090000Z/20240101T100000Z,20240101T140000Z/PT1H");
 
   const ast::Component* todo = find_component(covCal.subcomponents, "VTODO");
-  if (todo == nullptr) return fail("coverage.ics: no VTODO");
+  REQUIRE(todo != nullptr);
   const ast::Property* due = find_property(todo->properties, "DUE");
-  if (due == nullptr || due->value != "20240201" || due->params.size() != 1)
-    return fail("coverage.ics: wrong DUE value/params");
+  REQUIRE(due != nullptr);
+  CHECK(due->value == "20240201");
+  REQUIRE(due->params.size() == 1);
 
   const ast::Component* jr = find_component(covCal.subcomponents, "VJOURNAL");
-  if (jr == nullptr) return fail("coverage.ics: no VJOURNAL");
+  REQUIRE(jr != nullptr);
 
   const ast::Property* attendee = find_property(ev->properties, "ATTENDEE");
-  if (attendee == nullptr || attendee->params.size() != 3)
-    return fail("coverage.ics: ATTENDEE should carry three parameters");
+  REQUIRE(attendee != nullptr);
+  REQUIRE(attendee->params.size() == 3);
 
   // A calendar missing VERSION/PRODID, and an event missing DTSTAMP/UID, are
   // syntactically valid but not legal RFC 5545 -- the parser alone would not
@@ -252,19 +225,22 @@ int main() {
           "BEGIN:VCALENDAR\r\nPRODID:-//t//t//EN\r\nBEGIN:VEVENT\r\n"
           "UID:x@example.com\r\nDTSTAMP:20240101T000000Z\r\n"
           "END:VEVENT\r\nEND:VCALENDAR\r\n");
-  if (noVersion.diagnostics.empty())
-    return fail("<missing VERSION>: the validator did not object");
+  REQUIRE(!noVersion.diagnostics.empty());
 
   const cursiv::test::ValidationResult noUid = cursiv::test::validationHelper(
       language.language,
       "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//t//t//EN\r\n"
       "BEGIN:VEVENT\r\nDTSTAMP:20240101T000000Z\r\n"
       "END:VEVENT\r\nEND:VCALENDAR\r\n");
-  if (noUid.diagnostics.empty())
-    return fail("<missing UID>: the validator did not object");
+  REQUIRE(!noUid.diagnostics.empty());
 
-  if (const int code = native_regressions(language.language))
-    return fail("native regression " + std::to_string(code));
-  std::puts("icalendar: the corpus and coverage documents parse");
-  return 0;
+  native_regressions(language.language);
+}
+
+}  // namespace
+
+int main() {
+  cursiv::test::countExpectations();
+  the_examples_parse();
+  return cursiv::test::report("icalendar_grammar_test");
 }

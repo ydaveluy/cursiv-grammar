@@ -4,8 +4,7 @@
 cursiv_generate_language(ID tcpheader
     GRAMMAR    tcpheader/TcpheaderGrammar.hpp
     NAMESPACE  tcpheader::Tcpheader
-    EXTENSIONS .tcpheader
-    OUT        tcpheader/generated)
+    EXTENSIONS .tcpheader)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

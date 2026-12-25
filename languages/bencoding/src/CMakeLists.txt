@@ -4,8 +4,7 @@
 cursiv_generate_language(ID bencoding
     GRAMMAR    bencoding/BencodingGrammar.hpp
     NAMESPACE  bencoding::Bencoding
-    EXTENSIONS .torrent
-    OUT        bencoding/generated)
+    EXTENSIONS .torrent)
 
 file(GLOB_RECURSE _core CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

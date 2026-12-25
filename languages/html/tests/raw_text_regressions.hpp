@@ -1,24 +1,19 @@
 #pragma once
 
-#include <cstdio>
 #include <string>
 #include <string_view>
 #include <variant>
 
+#include "cursiv/Check.hpp"
+#include "cursiv/ParseHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "html/ast.hpp"
 #include "html/generated/Html/Module.hpp"
 
 namespace html_raw_text_regressions {
-inline bool run() {
+inline void run() {
   auto parser = html::generated::Html::createParser();
-  bool ok = true;
-  auto check = [&](bool value, const char* message) {
-    if (!value) {
-      std::fprintf(stderr, "html raw text: %s\n", message);
-      ok = false;
-    }
-  };
+
   auto raw = [&](std::string_view source, bool script) {
     auto result = parser->parse(source, cursiv::kNoCancel);
     const auto* doc = result.valueAs<html::ast::Document>();
@@ -34,7 +29,7 @@ inline bool run() {
       correct =
           node && *node && (*node)->text == source && (*node)->parent == doc;
     }
-    check(correct, "clean raw node must preserve the entire source");
+    CHECK(correct);
   };
   for (const char* source :
        {"<ScRiPt>if (a < b) x()</sCrIpT>", "<script>if (a < b) x()</script >",
@@ -73,7 +68,7 @@ inline bool run() {
         correct = correct && node && *node && (*node)->text == raw_source;
       }
     }
-    check(correct, "a raw-text name prefix must remain an ordinary element");
+    CHECK(correct);
   }
 
   auto adjacent_result =
@@ -89,7 +84,7 @@ inline bool run() {
     adjacent_ok = first && *first && (*first)->text == "<style>one</STYLE>" &&
                   second && *second && (*second)->text == "<style>two</style>";
   }
-  check(adjacent_ok, "first matching closer separates adjacent raw-text nodes");
+  CHECK(adjacent_ok);
 
   auto fragment_result =
       parser->parse("hello <b>world</b> !", cursiv::kNoCancel);
@@ -108,8 +103,7 @@ inline bool run() {
                   (*last)->text == " !" && (*first)->parent == fragment &&
                   (*last)->parent == fragment;
   }
-  check(fragment_ok,
-        "document mixed content preserves top-level text around elements");
+  CHECK(fragment_ok);
 
   auto declaration_result = parser->parse(
       " \n<!--before--><!DOCTYPE html>hello <br>", cursiv::kNoCancel);
@@ -126,28 +120,21 @@ inline bool run() {
       saw_text |= text && *text && (*text)->text == "hello ";
     }
   }
-  check(declaration_ok && saw_text,
-        "a comment before the doctype preserves metadata and following text");
+  CHECK(declaration_ok && saw_text);
 
-  auto duplicate_result =
-      parser->parse("<!DOCTYPE html><!DOCTYPE html><br>", cursiv::kNoCancel);
+  auto duplicate_result = cursiv::test::expectCleanParse(
+      *parser, "<!DOCTYPE html><!DOCTYPE html><br>");
   const auto* duplicate = duplicate_result.valueAs<html::ast::Document>();
-  check(duplicate_result.accepted && !duplicate_result.cst().recovered() &&
-            duplicate_result.diagnostics.empty() && duplicate &&
-            duplicate->doctypes.size() == 2 &&
-            duplicate->doctypes[0] == "<!DOCTYPE html>" &&
-            duplicate->doctypes[1] == "<!DOCTYPE html>",
-        "duplicate declarations remain available for runtime validation");
+  CHECK(duplicate && duplicate->doctypes.size() == 2 &&
+        duplicate->doctypes[0] == "<!DOCTYPE html>" &&
+        duplicate->doctypes[1] == "<!DOCTYPE html>");
 
-  auto xml_result = parser->parse(
-      "<?xml version='1.0'?><?xml version='1.1'?><br>", cursiv::kNoCancel);
+  auto xml_result = cursiv::test::expectCleanParse(
+      *parser, "<?xml version='1.0'?><?xml version='1.1'?><br>");
   const auto* xml_doc = xml_result.valueAs<html::ast::Document>();
-  check(xml_result.accepted && !xml_result.cst().recovered() &&
-            xml_result.diagnostics.empty() && xml_doc &&
-            xml_doc->xmlDeclarations.size() == 2 &&
-            xml_doc->xmlDeclarations[0] == "<?xml version='1.0'?>" &&
-            xml_doc->xmlDeclarations[1] == "<?xml version='1.1'?>",
-        "XML declaration extension retains repeated values for validation");
+  CHECK(xml_doc && xml_doc->xmlDeclarations.size() == 2 &&
+        xml_doc->xmlDeclarations[0] == "<?xml version='1.0'?>" &&
+        xml_doc->xmlDeclarations[1] == "<?xml version='1.1'?>");
 
   auto cdata_result = parser->parse("<![CDATA[<tag>]]>", cursiv::kNoCancel);
   const auto* cdata_doc = cdata_result.valueAs<html::ast::Document>();
@@ -159,7 +146,7 @@ inline bool run() {
     cdata_ok = cdata && *cdata && (*cdata)->text == "<![CDATA[<tag>]]>" &&
                (*cdata)->parent == cdata_doc;
   }
-  check(cdata_ok, "CDATA extension retains document-level raw text and parent");
+  CHECK(cdata_ok);
   auto source_result = parser->parse(
       "<div title='&amp;\r\nx'> \r\n&amp;<br> </div>", cursiv::kNoCancel);
   const auto* source_doc = source_result.valueAs<html::ast::Document>();
@@ -179,10 +166,8 @@ inline bool run() {
                   *last && (*last)->text == " ";
     }
   }
-  check(source_ok,
-        "source AST keeps references and whitespace while normalizing CRLF");
+  CHECK(source_ok);
 
   raw("<ScRiPt>" + std::string(100000, 'x') + "</SCRIPT >", true);
-  return ok;
 }
 }  // namespace html_raw_text_regressions
