@@ -162,8 +162,8 @@ struct Rust : cursiv::GrammarSpec {
       as<ast::Operator::remainder>(lit<"%", !cr<"=">>) |
       as<ast::Operator::add>(lit<"+", !cr<"=">>) | ref<MINUS> | ref<AND> |
       as<ast::Operator::bit_xor>(lit<"^", !cr<"=">>) |
-      as<ast::Operator::bit_or>(lit<"|", !cr<"|=">>) | ref<ANDAND> | ref<OROR> |
-      ref<EQ> | as<ast::Operator::add_assign>(lit<"+=">) |
+      as<ast::Operator::bit_or>(lit<"|">) | ref<ANDAND> | ref<OROR> | ref<EQ> |
+      as<ast::Operator::add_assign>(lit<"+=">) |
       as<ast::Operator::sub_assign>(lit<"-=">) |
       as<ast::Operator::mul_assign>(lit<"*=">) |
       as<ast::Operator::div_assign>(lit<"/=">) |
@@ -206,6 +206,7 @@ struct Rust : cursiv::GrammarSpec {
 
   // Forward declarations: the grammar is heavily mutually recursive.
   struct Expression;
+  struct BlockLike;
   struct ExpressionWithBlock;
   struct BlockExpr;
   struct Statement;
@@ -271,7 +272,7 @@ struct Rust : cursiv::GrammarSpec {
                       option(lit<",">)) +
                   lit<")"> +
                   option(ref<RARROW> + assign<&ast::PathSegment::fnSugarReturn>(
-                                           ref<Type>))))> {};
+                                           ref<TypeNoBounds>))))> {};
   struct TypePath : rule<option(flag<&ast::Path::leadingSep>(ref<PATHSEP>)) +
                          append<&ast::Path::segments>(ref<TypePathSegment>) +
                          many(ref<PATHSEP> + append<&ast::Path::segments>(
@@ -724,15 +725,16 @@ struct Rust : cursiv::GrammarSpec {
 
   struct PrimaryExpr
       : rule<ref<LiteralExpr>  //
-             | create<ast::AttrExpr>(
-                   some(append<&ast::AttrExpr::attrs>(ref<OuterAttribute>)) +
-                   assign<&ast::AttrExpr::value>(ref<Expression>))  //
-             | ref<ClosureExpr>                                     //
-             | ref<StructExpr>                                      //
-             | ref<GroupedExpr>                                     //
-             | ref<ArrayExpr>                                       //
-             | ref<TupleExpr>                                       //
-             | ref<ExpressionWithBlock>                             //
+             | ref<BlockLike>  //
+             |
+             create<ast::AttrExpr>(
+                 some(append<&ast::AttrExpr::attrs>(ref<OuterAttribute>)) +
+                 !lit<"#"> + assign<&ast::AttrExpr::value>(ref<Expression>))  //
+             | ref<ClosureExpr>                                               //
+             | ref<StructExpr>                                                //
+             | ref<GroupedExpr>                                               //
+             | ref<ArrayExpr>                                                 //
+             | ref<TupleExpr>                                                 //
              | (ref<SimplePath> + lit<"!"> +
                 nest<ast::MacroExpr, &ast::MacroExpr::path>(
                     assign<&ast::MacroExpr::tokens>(ref<DelimTokenTree>)))  //
@@ -832,7 +834,7 @@ struct Rust : cursiv::GrammarSpec {
                   left(as<ast::Operator::add>(lit<"+", !cr<"=">>) | ref<MINUS>),
                   left(ref<ShlOp> | ref<ShrOp>), left(ref<AND>),
                   left(as<ast::Operator::bit_xor>(lit<"^", !cr<"=">>)),
-                  left(as<ast::Operator::bit_or>(lit<"|", !cr<"|=">>)),
+                  left(as<ast::Operator::bit_or>(lit<"|">)),
                   left(as<ast::Operator::eq>(lit<"==">) |
                        as<ast::Operator::ne>(lit<"!=">) | ref<LT> | ref<GT> |
                        as<ast::Operator::le>(lit<"<=">) |
@@ -963,11 +965,12 @@ struct Rust : cursiv::GrammarSpec {
   struct AttrExpressionWithBlock
       : rule<create<ast::AttrExpr>(
             some(append<&ast::AttrExpr::attrs>(ref<OuterAttribute>)) +
-            assign<&ast::AttrExpr::value>(ref<ExpressionWithBlock>))> {};
+            assign<&ast::AttrExpr::value>(ref<BlockLike>))> {};
+  struct BlockLike : rule<ref<BlockExpr> | ref<AsyncBlockExpr> |
+                          ref<UnsafeBlockExpr> | ref<LoopExprDispatch> |
+                          ref<IfLetExpr> | ref<IfExpr> | ref<MatchExpr>> {};
   struct ExpressionWithBlock
-      : rule<ref<BlockExpr> | ref<AsyncBlockExpr> | ref<UnsafeBlockExpr> |
-             ref<LoopExprDispatch> | ref<IfLetExpr> | ref<IfExpr> |
-             ref<MatchExpr> | ref<AttrExpressionWithBlock>> {};
+      : rule<ref<BlockLike> | ref<AttrExpressionWithBlock>> {};
 
   // Statements.
   struct LetStatement
@@ -979,12 +982,13 @@ struct Rust : cursiv::GrammarSpec {
                    option(kw<"else"> +
                           assign<&ast::LetStmt::elseBranch>(ref<BlockExpr>))) +
             lit<";">)> {};
+  // A block ends its statement where the text reads on after it.
   struct ExpressionStatement
       : rule<create<ast::ExprStmt>(
-                 assign<&ast::ExprStmt::value>(ref<Expression>) + lit<";">)  //
-             | create<ast::ExprStmt>(
-                   assign<&ast::ExprStmt::value>(ref<ExpressionWithBlock>) +
-                   option(lit<";">))> {};
+                 assign<&ast::ExprStmt::value>(ref<ExpressionWithBlock>) +
+                 option(lit<";">)) |
+             create<ast::ExprStmt>(
+                 assign<&ast::ExprStmt::value>(ref<Expression>) + lit<";">)> {};
 
   struct Statement
       : rule<ref<Item> | ref<LetStatement> | ref<ExpressionStatement>> {};

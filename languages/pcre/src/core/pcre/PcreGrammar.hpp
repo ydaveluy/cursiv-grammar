@@ -228,17 +228,17 @@ struct Pcre : cursiv::GrammarSpec {
                               (cr<"1-7"> + repeat<0, 2>(cr<"0-7">)) |
                               cr<"^QECdDhHNRsSvVwWX">)> {};
   struct ClassPlainTerm : terminal<cr<R"(^\\\]\[-)">> {};
+  static constexpr auto PosixTail = some(cr<"a-zA-Z_">) + lit<":]">;
   // After a literal, a dash and another literal always make a range. The dash
   // can still be an atom before a set such as `\d` or `[:alpha:]` and at the
   // end of the class.
   static constexpr auto AfterLoneDash =
-      lit<"]"> | lit<"[:"> | (lit<"\\"> + (cr<"CdDhHNpPQERsSvVwWX"> | eof)) |
-      eof;
+      lit<"]"> | (lit<"[:"> + option(lit<"^">) + PosixTail) |
+      (lit<"\\"> + ((!lit<"N{U+"> + cr<"CdDhHNpPQERsSvVwWX">) | eof)) | eof;
   struct RangeDashTerm : terminal<lit<"-"> + !AfterLoneDash> {};
   struct LoneDashTerm : terminal<lit<"-"> + &AfterLoneDash> {};
   static constexpr auto ClassDash = ref<RangeDashTerm> | ref<LoneDashTerm>;
   struct PosixNameTerm : terminal<some(cr<"a-zA-Z_">)> {};
-  static constexpr auto PosixTail = some(cr<"a-zA-Z_">) + lit<":]">;
   struct PosixOpenTerm : terminal<lit<"[:"> + &PosixTail> {};
   struct PosixNegOpenTerm : terminal<lit<"[:^"> + &PosixTail> {};
   struct ClassLiteral : rule<assign<&ast::Literal::text>(
@@ -252,7 +252,7 @@ struct Pcre : cursiv::GrammarSpec {
              lit<":]">> {};
   static constexpr auto ClassRangeTail =
       nest<ast::CharacterClassRange, &ast::CharacterClassRange::from>(
-          ClassDash +
+          ref<RangeDashTerm> +
           assign<&ast::CharacterClassRange::to>(ref<ClassLiteral>)) |
       !ref<RangeDashTerm>;
   struct ClassAtom : rule<(ref<ClassLiteral> + ClassRangeTail) |
@@ -288,7 +288,7 @@ struct Pcre : cursiv::GrammarSpec {
                                          ClassDash | lit<"[">)> {};
   static constexpr auto ExtendedClassRangeTail =
       option(nest<ast::CharacterClassRange, &ast::CharacterClassRange::from>(
-          ExtendedPadding + ClassDash + ExtendedPadding +
+          ExtendedPadding + ref<RangeDashTerm> + ExtendedPadding +
           assign<&ast::CharacterClassRange::to>(ref<ExtendedClassLiteral>)));
   struct ExtendedClassAtom
       : rule<(ref<ExtendedClassLiteral> + ExtendedClassRangeTail) |

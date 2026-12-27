@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <string>
 
 #include "c/ast.hpp"
@@ -237,30 +238,47 @@ inline void run() {
   {
     const auto result = cursiv::test::expectCleanParse(
         *parser,
-        "void f(void) { a: g(x, y); b: T * x; c: T (*p)(int); d: T * sizeof; "
-        "case 1: T (alignof); e: T x, y; }");
+        "void f(void) { a: g(x, y); b: T * x; c: T (*p)(int); "
+        "case 1: g(x)->y = 1; d: int (*q)(int); e: T x, y; }");
     const auto* unit = as<ast::TranslationUnit>(result.value);
     REQUIRE(unit && unit->items.size() == 1);
     const auto* f = as<ast::FunctionDef>(unit->items[0]);
-    REQUIRE(f && f->body && f->body->items.size() == 10);
+    REQUIRE(f && f->body && f->body->items.size() == 9);
     const auto& items = f->body->items;
     const auto* a = as<ast::Label>(items[0]);
     const auto* b = as<ast::Label>(items[1]);
     CHECK(a && as<ast::ExprStmt>(a->body) && b && as<ast::ExprStmt>(b->body));
     const auto* c = as<ast::Label>(items[2]);
-    const auto* e = as<ast::Label>(items[8]);
-    CHECK(c && !c->body && as<ast::Declaration>(items[3]) && e && !e->body &&
-          as<ast::Declaration>(items[9]));
-    // A reserved word is no operand here: the validator reports it.
-    const auto* d = as<ast::Label>(items[4]);
-    const auto* star = as<ast::AmbiguousStmt>(items[5]);
-    CHECK(d && !d->body && star && star->form == "*" &&
-          star->rightName == "sizeof");
-    const auto* one = as<ast::CaseLabel>(items[6]);
-    const auto* paren = as<ast::AmbiguousStmt>(items[7]);
-    CHECK(one && !one->body && paren && paren->form == "(" &&
-          paren->rightName == "alignof");
+    CHECK(c && !c->body && as<ast::Declaration>(items[3]));
+    const auto* one = as<ast::CaseLabel>(items[4]);
+    CHECK(one && as<ast::ExprStmt>(one->body));
+    for (const std::size_t at : {5u, 7u}) {
+      const auto* alone = as<ast::Label>(items[at]);
+      CHECK(alone && !alone->body && as<ast::Declaration>(items[at + 1]));
+    }
   }
+  // A reserved word is no name between parentheses or after a star.
+  for (const auto source :
+       {"void f(void) { h(true); }", "void f(void) { h(sizeof(a)); }",
+        "void f(void) { puts(__FUNCTION__); }", "void f(void) { x * true; }",
+        "int x = (true) & b;", "int x = (true) + 1;", "int x = (true)(b);",
+        "void f(void) { if ((__func__) + 1) b; }"}) {
+    const auto result = cursiv::test::expectCleanParse(*parser, source, source);
+    CHECK(std::ranges::none_of(result.nodes(), [](const auto* node) {
+      return cursiv::ast_cast<ast::AmbiguousStmt>(node) != nullptr;
+    }));
+  }
+  for (const std::string_view declaration :
+       {"T (*g)(U, int);", "T *g(U, int);", "T (*g[3])(int);",
+        "T (*g(void))(int);", "T *const *g;", "T *h, (*g)(int);"})
+    for (const std::string_view label : {"a:", "case 1:", "default:"}) {
+      const auto result = cursiv::test::expectCleanParse(
+          *parser, "void f(void) { " + std::string(label) + " " +
+                       std::string(declaration) + " }");
+      CHECK(std::ranges::count_if(result.nodes(), [](const auto* node) {
+              return cursiv::ast_cast<ast::Declaration>(node) != nullptr;
+            }) == 1);
+    }
   // The label of a branch or of a loop's body also stands alone.
   {
     const auto result = cursiv::test::expectCleanParse(

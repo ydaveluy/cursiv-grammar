@@ -191,6 +191,58 @@ inline void run() {
           items[0]->usages.size() == 1);
     CHECK(items[1]->values.size() == 4);
   }
+  // A name alone is a condition, unless an operator makes it an operand.
+  struct Condition {
+    const char* statement;
+    std::size_t names, relations, abbreviated;
+  };
+  for (const auto& [statement, names, relations, abbreviated] :
+       {Condition{"IF C(1) - E = 2 CONTINUE", 0, 1, 0},
+        Condition{"IF C(1)*2 = 4 CONTINUE", 0, 1, 0},
+        Condition{"IF C -D = 1 CONTINUE", 0, 1, 0},
+        Condition{"IF C ** 2 = 4 CONTINUE", 0, 1, 0},
+        Condition{"IF A = 1 OR NULL CONTINUE", 0, 1, 1},
+        Condition{"IF A = 1 OR C(1) CONTINUE", 1, 1, 0},
+        Condition{"IF A = 1 OR C(1) - E CONTINUE", 0, 1, 1},
+        Condition{"IF C OR D CONTINUE", 2, 0, 0},
+        Condition{"EVALUATE TRUE WHEN C OR D CONTINUE END-EVALUATE", 2, 0, 0},
+        Condition{"EVALUATE C WHEN D CONTINUE END-EVALUATE", 0, 0, 0},
+        Condition{"EVALUATE TRUE WHEN C - D > 1 CONTINUE END-EVALUATE", 0, 1,
+                  0}}) {
+    const std::string source =
+        std::string(
+            "       IDENTIFICATION DIVISION.\n       PROGRAM-ID. A.\n"
+            "       PROCEDURE DIVISION.\n           ") +
+        statement + ".\n";
+    const auto parsed =
+        cursiv::test::expectCleanParse(*parser, source, statement);
+    std::size_t found[3] = {};
+    for (const auto* node : parsed.nodes()) {
+      found[0] += cursiv::ast_cast<ast::CondNameRef>(node) != nullptr;
+      found[1] += cursiv::ast_cast<ast::RelationCond>(node) != nullptr;
+      found[2] += cursiv::ast_cast<ast::AbbrevCond>(node) != nullptr;
+    }
+    CHECK(found[0] == names && found[1] == relations &&
+          found[2] == abbreviated);
+  }
+  // A subject is a value, or a condition where `NOT` stands before a name.
+  for (const auto& [subjects, conditions] :
+       {std::pair{"C", 0u}, std::pair{"NOT C", 1u},
+        std::pair{"NOT C ALSO D", 1u}, std::pair{"TRUE ALSO NOT C", 1u},
+        std::pair{"NOT CT(1)", 1u}, std::pair{"NOT C OF R", 1u}}) {
+    const std::string source =
+        std::string(
+            "       IDENTIFICATION DIVISION.\n       PROGRAM-ID. A.\n"
+            "       PROCEDURE DIVISION.\n           EVALUATE ") +
+        subjects + " WHEN TRUE CONTINUE END-EVALUATE.\n";
+    const auto parsed =
+        cursiv::test::expectCleanParse(*parser, source, subjects);
+    std::size_t found = 0;
+    for (const auto* node : parsed.nodes())
+      if (const auto* subject = cursiv::ast_cast<ast::EvaluateSubject>(node))
+        found += subject->cond != nullptr;
+    CHECK(found == conditions);
+  }
   for (const char* statement :
        {"COMPUTE X = FUNCTION MAX(1, , 2)", "MOVE U(1, , 2) TO X",
         "MOVE U(, 1) TO X", "IF X = Y AND ARE EQUAL TO 2 STOP RUN",

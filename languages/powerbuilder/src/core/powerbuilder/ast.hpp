@@ -436,11 +436,13 @@ struct SqlInsertStmt : cursiv::Extends<Stmt> {
   Path* table;
   vector<Path*> columns;
   vector<Expression*> values;
+  Path* usingConn;
 };
 
 struct SqlDeleteStmt : cursiv::Extends<Stmt> {
   Path* table;
   WhereClause* where;
+  Path* usingConn;
 };
 
 struct SqlSelectStmt : cursiv::Extends<Stmt> {
@@ -458,6 +460,7 @@ struct SqlUpdateStmt : cursiv::Extends<Stmt> {
   Path* table;
   vector<Expression*> setValues;
   WhereClause* where;
+  Path* usingConn;
 };
 
 struct SqlConnectStmt : cursiv::Extends<Stmt> {

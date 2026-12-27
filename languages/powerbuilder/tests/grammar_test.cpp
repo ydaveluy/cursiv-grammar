@@ -436,6 +436,40 @@ void the_examples_parse() {
     CHECK(!inner->blockForm);
     CHECK(inner->elseBody.size() == 1);
   }
+  // An SQL statement goes on to its semicolon.
+  {
+    const auto parsed = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "on w.open\n"
+        "select a into :b from t where c = :d\nand e = :f;\n"
+        "update t set a = :b where c = :d\nand e = :f;\n"
+        "delete from t where c = :d\nand e = :f;\n"
+        "insert into t (a, b) values (:c, :d) using sqlca;\n"
+        "delete from t where a = :b using sqlca;\n"
+        "update t set a = :b where c = :d using sqlca;\n"
+        "end on\n");
+    const auto* const doc = parsed.valueAs<powerbuilder::ast::Document>();
+    REQUIRE(doc != nullptr);
+    REQUIRE(doc->items.size() == 1);
+    const auto* const on = as<powerbuilder::ast::OnBody>(doc->items[0]);
+    REQUIRE(on != nullptr);
+    REQUIRE(on->body.size() == 6);
+    const auto* const select =
+        as<powerbuilder::ast::SqlSelectStmt>(on->body[0]);
+    REQUIRE(select != nullptr);
+    REQUIRE(select->where != nullptr);
+    CHECK(select->where->cond != nullptr);
+    CHECK(as<powerbuilder::ast::SqlUpdateStmt>(on->body[1]) != nullptr);
+    CHECK(as<powerbuilder::ast::SqlDeleteStmt>(on->body[2]) != nullptr);
+    const auto* const insert =
+        as<powerbuilder::ast::SqlInsertStmt>(on->body[3]);
+    CHECK(insert != nullptr && insert->usingConn != nullptr);
+    const auto* const erase = as<powerbuilder::ast::SqlDeleteStmt>(on->body[4]);
+    CHECK(erase != nullptr && erase->usingConn != nullptr);
+    const auto* const update =
+        as<powerbuilder::ast::SqlUpdateStmt>(on->body[5]);
+    CHECK(update != nullptr && update->usingConn != nullptr);
+  }
   for (const std::string_view line :
        {"x = create", "x = create\nreturn", "create if", "create.x = 1",
         "goto create", "if a then\nb()", "if a then if b then c(); else"}) {

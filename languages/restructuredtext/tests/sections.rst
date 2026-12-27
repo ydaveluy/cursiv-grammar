@@ -26,7 +26,8 @@ A paragraph right before a comment, no blank line between them.
    Indented by exactly three spaces.
    And a second body line.
 
-Trailing prose runs right into the next heading, no blank line needed.
+Trailing prose, and a blank line before the next heading.
+
 Nested Section
 --------------
 

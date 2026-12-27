@@ -248,6 +248,23 @@ void the_examples_parse() {
     CHECK((*section)->underline == "~" || (*section)->underline == "#");
   }
 
+  // An overline is as short as its title; without an underline, it is text.
+  for (const auto& [sample, title] :
+       {std::pair{"==\nGo\n==\n", true}, std::pair{"=\nA\n=", true},
+        std::pair{"==\nb\n", false}, std::pair{"|\n| b\n", false},
+        std::pair{"|\n| b\n|\n| c\n", false},
+        std::pair{"-\n- a\n-\n- b\n", false},
+        std::pair{"..\nGo\n..\n", false}}) {
+    const std::string text = sample;
+    const cursiv::ParseResult result =
+        cursiv::test::expectCleanParse(*language.language.parser, text);
+    const auto* const doc = static_cast<const Document*>(result.value);
+
+    REQUIRE(doc != nullptr);
+    REQUIRE(!doc->blocks.empty());
+    CHECK(std::holds_alternative<Section*>(doc->blocks[0]) == title);
+  }
+
   // Indentation nests: an item's second paragraph, a definition, and a quote
   // indented past the definition, inside it.
   {

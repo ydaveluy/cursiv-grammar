@@ -227,6 +227,56 @@ void modern_statements(const cursiv::Parser& parser) {
     REQUIRE(closure->isAsync);
     CHECK(closure->isMove);
   }
+  // A statement that is a block ends with it.
+  {
+    const auto result = cursiv::test::expectCleanParse(
+        parser, "fn f(){ {g} (a, b); if a {b} else {c} -1 }");
+    const auto* root = result.valueAs<rust::ast::Crate>();
+    REQUIRE(root && root->items.size() == 1);
+    const auto* function =
+        cursiv::ast_cast<rust::ast::Function>(root->items[0]);
+    REQUIRE(function && function->body);
+    const auto& statements = function->body->statements;
+    REQUIRE(statements.size() == 3);
+    const auto* tuple = cursiv::ast_cast<rust::ast::ExprStmt>(statements[1]);
+    REQUIRE(tuple);
+    CHECK(cursiv::ast_cast<rust::ast::TupleExpr>(tuple->value));
+    CHECK(cursiv::ast_cast<rust::ast::UnaryExpr>(function->body->tailExpr));
+  }
+  for (const auto source : {"fn f(){ #[cfg(x)] { return a; } &b }",
+                            "fn f(){ if a { return; } |x| x + 1 }"}) {
+    const auto result = cursiv::test::expectCleanParse(parser, source, source);
+    const auto* root = result.valueAs<rust::ast::Crate>();
+    REQUIRE(root && root->items.size() == 1);
+    const auto* function =
+        cursiv::ast_cast<rust::ast::Function>(root->items[0]);
+    REQUIRE(function && function->body);
+    CHECK(function->body->statements.size() == 1);
+    CHECK(function->body->tailExpr);
+  }
+  // Attributes cover the calls behind their block.
+  {
+    const auto result = cursiv::test::expectCleanParse(
+        parser, "fn f(){ let x = #[inline] #[cold] {b}.c(); }");
+    const auto* attributed =
+        cursiv::ast_cast<rust::ast::AttrExpr>(initializer(result));
+    REQUIRE(attributed && attributed->attrs.size() == 2);
+    CHECK(cursiv::ast_cast<rust::ast::MethodCallExpr>(attributed->value));
+  }
+  // The `+` after a function's result adds a bound to the function.
+  {
+    const auto result = cursiv::test::expectCleanParse(
+        parser, "fn f(g: impl Fn(u8) -> u8 + Send){}");
+    const auto* root = result.valueAs<rust::ast::Crate>();
+    REQUIRE(root && root->items.size() == 1);
+    const auto* function =
+        cursiv::ast_cast<rust::ast::Function>(root->items[0]);
+    REQUIRE(function && function->params.size() == 1);
+    const auto* type =
+        cursiv::ast_cast<rust::ast::ImplTraitTy>(function->params[0]->type);
+    REQUIRE(type);
+    CHECK(type->bounds.size() == 2);
+  }
   const std::string text =
       "struct S<const N: usize = 4>; "
       "fn main(){ let Some(x) = Some(1) else { return; }; }";

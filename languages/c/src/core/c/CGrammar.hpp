@@ -35,9 +35,6 @@ struct C : cursiv::GrammarSpec {
          "\U00070000-\U0007FFFD\U00080000-\U0008FFFD\U00090000-\U0009FFFD"
          "\U000A0000-\U000AFFFD\U000B0000-\U000BFFFD\U000C0000-\U000CFFFD"
          "\U000D0000-\U000DFFFD\U000E0000-\U000EFFFD">;
-  struct ID : terminal<(uc::XID_Start | cr<"_"> | LegacyID | UCN) +
-                       many(uc::XID_Continue | LegacyID | UCN)> {};
-
   static constexpr auto ESCAPE =
       lit<"\\"> + (cr<R"(abfnrtv\\"'?)">               //
                    | (lit<"x"> + some(HEXDIGIT))       //
@@ -139,6 +136,11 @@ struct C : cursiv::GrammarSpec {
       kw<"__builtin_offsetof"> | kw<"__builtin_choose_expr"> |
       kw<"__builtin_types_compatible_p"> | kw<"__builtin_tgmath"> |
       kw<"__builtin_complex">;
+  struct ID : terminal<!(ReservedWord + !UCN) +
+                       (uc::XID_Start | cr<"_"> | LegacyID | UCN) +
+                       many(uc::XID_Continue | LegacyID | UCN)> {};
+  // An attribute may use any word as a name.
+  static constexpr auto AnyWord = ref<ID> | ReservedWord;
 
   static constexpr auto OpMul = lit<"*"> | lit<"/"> | lit<"%">;
   static constexpr auto OpAdd = lit<"+"> | lit<"-">;
@@ -200,7 +202,7 @@ struct C : cursiv::GrammarSpec {
   // Literal terminals keep quoted delimiters intact; comments remain trivia.
   // An incomplete comment cannot fall back to a slash operator.
   static constexpr auto AttrAtom =
-      ref<ID> | ref<INT_LIT> | ref<FLOAT_LIT> | ref<STRING_LIT> |
+      AnyWord | ref<INT_LIT> | ref<FLOAT_LIT> | ref<STRING_LIT> |
       ref<CHAR_LIT> | OpAssign | OpLogOr | OpLogAnd | OpBitOr | OpBitXor |
       OpEq | OpRel | OpShift | OpUnary | lit<"%"> | lit<"/", !cr<"/*">> |
       lit<"++"> | lit<"--"> | lit<"->"> | lit<","> | lit<"::"> | lit<"..."> |
@@ -224,7 +226,7 @@ struct C : cursiv::GrammarSpec {
                  as<ast::AttributeKind::Gnu>(AttributeWord)) +
              assign<&ast::AttributeSpecifier::arguments>(ref<BalancedParens>)> {
   };
-  static constexpr auto AttrName = ref<ID> + option(lit<"::"> + ref<ID>);
+  static constexpr auto AttrName = AnyWord + option(lit<"::"> + AnyWord);
   struct StdAttribute
       : rule<assign<&ast::Attribute::name>(AttrName) +
              option(assign<&ast::Attribute::arguments>(ref<BalancedParens>))> {
@@ -567,10 +569,11 @@ struct C : cursiv::GrammarSpec {
                 lit<"&&"> + assign<&ast::AddrOfLabelExpr::label>(ref<ID>)) |
             ref<PostfixExpression>> {};
 
+  // `(a) && b` joins two values, where `&&b` alone is the address of a label.
   struct CastExpression
       : rule<create<ast::CastExpr>(
-                 lit<"("> + assign<&ast::CastExpr::type>(ref<TypeName>) +
-                 lit<")"> +
+                 !(lit<"("> + ref<ID> + lit<")"> + lit<"&&">)+lit<"("> +
+                 assign<&ast::CastExpr::type>(ref<TypeName>) + lit<")"> +
                  assign<&ast::CastExpr::operand>(ref<CastExpression>))  //
              | ref<UnaryExpression>> {};
 
@@ -752,19 +755,16 @@ struct C : cursiv::GrammarSpec {
   // What follows the name in `T(x);` and `T * x;`, which a label takes as its
   // statement.
   static constexpr auto CallOrProductEnd =
-      ((lit<"("> + !ReservedWord + ref<ID> + lit<")">) |
-       (lit<"*"> + !ReservedWord + ref<ID>)) +
-      lit<";">;
+      ((lit<"("> + ref<ID> + lit<")">) | (lit<"*"> + ref<ID>)) + lit<";">;
   // C23 permits any label before a declaration or at a compound block's end.
   // A name begins a declaration when a specifier or a declarator follows it.
   static constexpr auto LabelAloneInBlock =
       &(RBrace | LBracket | DeclarationWord | kw<"_Static_assert"> |
         kw<"static_assert"> |
-        (!StatementWord + ref<ID> +
-         (DeclarationWord | (LBracket + LBracket) |
-          (!CallOrProductEnd + ref<Declarator>))));
+        (ref<ID> + (DeclarationWord | (LBracket + LBracket) |
+                    (!CallOrProductEnd + ref<Declarator>))));
   // The label of a branch or a loop's body also stands alone before any word.
-  static constexpr auto LabelAloneInBody = &(RBrace | LBracket | ref<ID>);
+  static constexpr auto LabelAloneInBody = &(RBrace | LBracket | AnyWord);
 
   static constexpr auto CaseHead =
       StatementAttrs + kw<"case"> +

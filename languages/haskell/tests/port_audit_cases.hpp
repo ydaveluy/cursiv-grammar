@@ -189,6 +189,19 @@ inline void run(const cursiv::Parser& parser) {
     const auto result = cursiv::test::expectCleanParse(parser, source, source);
     CHECK(sum(value(result), op));
   }
+  // No splice starts with a keyword: the `$` before one is the operator.
+  for (const std::string block :
+       {"do x", "mdo x", "if x then x else x", "case x of y -> y"}) {
+    const std::string source = "f g x = g $" + block + "\n";
+    const auto result = cursiv::test::expectCleanParse(parser, source, source);
+    CHECK(sum(value(result), "$"));
+  }
+  // A comment before an argument is a blank, not the end of the equation.
+  for (const std::string argument : {"$x", "!x", "$(x)"}) {
+    const std::string source = "f = a{- c -}" + argument + "\n";
+    const auto result = cursiv::test::expectCleanParse(parser, source, source);
+    CHECK(as<ast::App>(value(result)));
+  }
   {
     const auto result = cursiv::test::expectCleanParse(parser, "f !x = x\n");
     const auto* module = as<ast::Module>(result.value);

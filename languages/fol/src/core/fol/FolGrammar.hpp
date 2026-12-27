@@ -49,40 +49,49 @@ struct Fol : cursiv::GrammarSpec {
              some(append<&ast::FuncCall::args>(ref<Term>), lit<",">) +
              lit<")">> {};
 
-  struct PrimaryFormula;
+  static constexpr auto Connective = ref<CONJ> | ref<DISJ> |
+                                     as<ast::BinOp::impl>(lit<"->">) |
+                                     as<ast::BinOp::bicond>(lit<"<->">);
+  template <class Right>
+  static constexpr auto Joined =
+      nest<ast::BinaryFormula, &ast::BinaryFormula::left>(
+          assign<&ast::BinaryFormula::op>(Connective) +
+          assign<&ast::BinaryFormula::right>(ref<Right>));
 
+  template <class Scope>
+  static constexpr auto Quantified =
+      create<ast::ForallFormula>(
+          kw<"Forall"> + lit<"("> +
+          assign<&ast::ForallFormula::variable>(ref<Variable>) + lit<")"> +
+          assign<&ast::ForallFormula::formula>(ref<Scope>)) |
+      create<ast::ExistsFormula>(
+          kw<"Exists"> + lit<"("> +
+          assign<&ast::ExistsFormula::variable>(ref<Variable>) + lit<")"> +
+          assign<&ast::ExistsFormula::formula>(ref<Scope>));
+  template <class Scope>
+  static constexpr auto Negated = create<ast::Negation>(
+      lit<"!"> + assign<&ast::Negation::formula>(ref<Scope>));
+
+  struct Atom;
+  struct Formula;
+
+  // An operand that no connective splits.
+  struct Single : rule<Negated<Single> | Quantified<Single> | ref<Atom>> {};
+  // What goes on to the end of the formula around it. The last connective after
+  // a `!` stands outside the negation: `!a^b->c` is `(!(a^b))->c`.
+  struct Tail : rule<(Negated<Formula> + Joined<Single>) | Negated<Single> |
+                     Quantified<Formula>> {};
   struct Formula
-      : infix<PrimaryFormula, ast::BinaryFormula,
-              left(ref<CONJ> | ref<DISJ> | as<ast::BinOp::impl>(lit<"->">) |
-                   as<ast::BinOp::bicond>(lit<"<->">))> {};
+      : rule<(ref<Atom> + many(Joined<Atom>) + option(Joined<Tail>)) |
+             ref<Tail>> {};
 
-  struct PrimaryFormula
-      : rule<create<ast::BinaryFormula>(
-                 assign<&ast::BinaryFormula::left>(create<ast::Negation>(
-                     lit<"!"> +
-                     assign<&ast::Negation::formula>(ref<Formula>))) +
-                 assign<&ast::BinaryFormula::op>(
-                     ref<CONJ> | ref<DISJ> | as<ast::BinOp::impl>(lit<"->">) |
-                     as<ast::BinOp::bicond>(lit<"<->">)) +
-                 assign<&ast::BinaryFormula::right>(ref<Formula>)) |
-             create<ast::Negation>(
-                 lit<"!"> + assign<&ast::Negation::formula>(ref<Formula>))  //
-             | create<ast::ForallFormula>(
-                   kw<"Forall"> + lit<"("> +
-                   assign<&ast::ForallFormula::variable>(ref<Variable>) +
-                   lit<")"> +
-                   assign<&ast::ForallFormula::formula>(ref<Formula>))  //
-             | create<ast::ExistsFormula>(
-                   kw<"Exists"> + lit<"("> +
-                   assign<&ast::ExistsFormula::variable>(ref<Variable>) +
-                   lit<")"> +
-                   assign<&ast::ExistsFormula::formula>(ref<Formula>))  //
-             | create<ast::PredicateAtom>(
-                   assign<&ast::PredicateAtom::pred>(ref<PRED_CONSTANT>) +
-                   lit<"("> +
-                   some(append<&ast::PredicateAtom::args>(ref<Term>),
-                        lit<",">) +
-                   lit<")">)  //
+  struct Atom
+      : rule<create<ast::PredicateAtom>(
+                 assign<&ast::PredicateAtom::pred>(ref<PRED_CONSTANT>) +
+                 lit<"("> +
+                 some(append<&ast::PredicateAtom::args>(ref<Term>),
+                      lit<",">) +
+                 lit<")">)  //
              | create<ast::EqualityAtom>(
                    assign<&ast::EqualityAtom::left>(ref<Term>) + lit<"="> +
                    assign<&ast::EqualityAtom::right>(ref<Term>))> {};

@@ -352,9 +352,8 @@ struct Fortran : cursiv::GrammarSpec {
               lit<")">)> {};
 
   struct Dim : rule<(assign<&ast::Dim::lower>(ref<Expression>) + lit<":"> +
-                     assign<&ast::Dim::upper>(ref<Expression>))  //
-                    | (assign<&ast::Dim::lower>(ref<Expression>) + lit<":"> +
-                       flag<&ast::Dim::assumedSize>(lit<"*">))                //
+                     (flag<&ast::Dim::assumedSize>(lit<"*">) |
+                      assign<&ast::Dim::upper>(ref<Expression>)))             //
                     | (lit<":"> + flag<&ast::Dim::assumedSize>(lit<"*">))     //
                     | flag<&ast::Dim::assumedSize>(lit<"*">)                  //
                     | (create<ast::Dim> + lit<":">)                           //

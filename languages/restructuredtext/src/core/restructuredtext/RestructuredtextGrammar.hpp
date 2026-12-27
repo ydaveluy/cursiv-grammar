@@ -83,12 +83,23 @@ struct Restructuredtext : cursiv::GrammarSpec {
   template <char... Cs>
   static constexpr auto title_runs =
       ((lit<cursiv::str(kOne<Cs>)> + many(lit<cursiv::str(kOne<Cs>)>)) | ...);
+  static constexpr auto title_adornment =
+      title_runs<'!', '"', '#', '$', '%', '&', '\'', '(', ')', '*', '+', ',',
+                 '-', '.', '/', ':', ';', '<', '=', '>', '?', '@', '[', '\\',
+                 ']', '^', '_', '`', '{', '|', '}', '~'> +
+      many(cr<R"( \t)">);
   struct TITLE_ADORN
+      : terminal<as<first_byte>(title_adornment + (line_break | eof))> {};
+  // The line over a title of one or two characters, underlined, may be as short
+  // unless alone it is an item, a comment or a target.
+  struct OVERLINE
       : terminal<as<first_byte>(
-            title_runs<'!', '"', '#', '$', '%', '&', '\'', '(', ')', '*', '+',
-                       ',', '-', '.', '/', ':', ';', '<', '=', '>', '?', '@',
-                       '[', '\\', ']', '^', '_', '`', '{', '|', '}', '~'> +
-            many(cr<R"( \t)">) + (line_break | eof))> {};
+            !((cr<"*+-"> | lit<".."> | lit<"__">)+many(cr<R"( \t)">) +
+              line_break) +
+            title_adornment + line_break +
+            &(cr<R"(^ \t\r\n)"> + option(cr<R"(^ \t\r\n)">) +
+              many(cr<R"( \t)">) + line_break + title_adornment +
+              (line_break | eof)))> {};
   struct SepRun : terminal<repeat<1, 2>(sepchar)> {};
 
   static constexpr auto word_body = some(cr<"A-Za-z0-9">);
@@ -180,10 +191,8 @@ struct Restructuredtext : cursiv::GrammarSpec {
       ref<PUNCT> | ref<SepRun> | ref<ESCAPED> | ref<BARE_US> | ref<BARE_STAR> |
       ref<BARE_TICK>;
 
-  // Named so a guard can ask of the token in hand; also spliced into the
-  // first read of a continuation line, so the marker is a live candidate
-  // there for the guard to see -- the guard already refuses it, so that
-  // branch is never actually taken.
+  // What the guard below asks of the token in hand, so a continuation line
+  // reads these too. It refuses them all but a long run of an adornment.
   static constexpr auto block_start_marker =
       ref<BULLET_MARK> | ref<ENUM_MARK> | ref<BLOCK_MARK> | ref<COMMENT_MARK> |
       ref<BARE_COMMENT> | ref<SectionSep>;
@@ -194,8 +203,7 @@ struct Restructuredtext : cursiv::GrammarSpec {
   static constexpr auto block_start_guard =
       ref<BULLET_MARK> |
       ref<terminal<repeat<1, 9>(d) + lit<".", !cr<R"(^ \t\r\n)">>>> |
-      ref<BLOCK_MARK> | ref<COMMENT_MARK> | lit<"..", !cr<R"(^ \t\r\n)">> |
-      ref<terminal<sepchar + sepchar + sepchar>>;
+      ref<BLOCK_MARK> | ref<COMMENT_MARK> | lit<"..", !cr<R"(^ \t\r\n)">>;
 
   template <auto Spans>
   static constexpr auto text_line = some(append<Spans>(span));
@@ -233,7 +241,8 @@ struct Restructuredtext : cursiv::GrammarSpec {
       : rule<ref<BLOCK_MARK> + text_line<&ast::LineBlockLine::spans>> {};
   struct LineBlock
       : rule<some(append<&ast::LineBlock::lines>(ref<LineBlockLine>),
-                  ref<EOL>)> {};
+                  ref<EOL>) +
+             !(ref<EOL> + ref<BLOCK_MARK>)> {};
 
   // A comment's body is the indented block that follows. Its lines at the
   // block's own indentation are kept; deeper ones stay in the CST only.
@@ -452,23 +461,20 @@ struct Restructuredtext : cursiv::GrammarSpec {
   struct Section
       : rule<((ref<ADORN> + ref<INDENT> + text_line<&ast::Section::title> +
                ref<EOL> + ref<DEDENT>) |
-              (ref<ADORN> + text_line<&ast::Section::title> + ref<EOL>) |
+              ((ref<ADORN> | ref<OVERLINE>)+text_line<&ast::Section::title> +
+               ref<EOL>) |
               (text_line<&ast::Section::title> + ref<EOL>)) +
              assign<&ast::Section::underline>(ref<TITLE_ADORN>)> {};
 
   // The document may open on a block quote or a transition. The section comes
   // before the unit: text over an adornment line that a paragraph could take
   // as prose is a title, whatever the adornment byte.
-  struct Doc
-      : rule<create<ast::Document> + option(ref<EOL> | ref<BLANK>) +
-             after_blank<&ast::Document::blocks> +
-             many((append<&ast::Document::blocks>(ref<Section>) +
-                   after_line<&ast::Document::blocks>) |
-                  unit<&ast::Document::blocks> |
-                  (append<&ast::Document::blocks>(ref<Paragraph>) + ref<EOL> +
-                   append<&ast::Document::blocks>(ref<Section>) +
-                   after_line<&ast::Document::blocks>)) +
-             option(last<&ast::Document::blocks>)> {};
+  struct Doc : rule<create<ast::Document> + option(ref<EOL> | ref<BLANK>) +
+                    after_blank<&ast::Document::blocks> +
+                    many((append<&ast::Document::blocks>(ref<Section>) +
+                          after_line<&ast::Document::blocks>) |
+                         unit<&ast::Document::blocks>) +
+                    option(last<&ast::Document::blocks>)> {};
 
   using entry = Doc;
   using hidden = list<SP>;

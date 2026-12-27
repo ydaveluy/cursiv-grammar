@@ -33,6 +33,12 @@ void the_examples_parse() {
           cut.diagnostics.size() == 1);
   }
 
+  // A string out of place is one error, whatever it holds.
+  const auto stray =
+      parser->parse("struct S {\n  int a;\n  \"x } y } z\" int b;\n};\nint d;",
+                    cursiv::kNoCancel);
+  CHECK(stray.accepted && stray.diagnostics.size() == 1);
+
   const std::string comment =
       "int f() { int x; /* " + std::string(200'000, 'a');
   const auto open = parser->parse(comment, cursiv::kNoCancel);

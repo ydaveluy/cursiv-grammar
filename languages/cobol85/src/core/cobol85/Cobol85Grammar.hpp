@@ -260,9 +260,6 @@ struct Cobol85 : cursiv::GrammarSpec {
   struct CicsLit;
   struct Literal;
   struct ConditionRule;
-  struct AndCondition;
-  struct CombinableCondition;
-  struct SimpleCondition;
   struct RelationCond;
   struct AbbrevAndChain;
   struct ClassCond;
@@ -519,14 +516,16 @@ struct Cobol85 : cursiv::GrammarSpec {
                             assign<&ast::CondNameRef::name>(ref<Identifier>)> {
   };
 
-  struct SimpleCondition
-      : rule<(lit<"("> + ref<ConditionRule> + lit<")">) | ref<RelationCond> |
-             ref<ClassCond> | ref<CondNameRef>> {};
+  struct StatedCondition : rule<(lit<"("> + ref<ConditionRule> + lit<")">) |
+                                ref<RelationCond> | ref<ClassCond>> {};
+  struct SimpleCondition : rule<ref<StatedCondition> | ref<CondNameRef>> {};
 
-  struct CombinableCondition
-      : rule<(create<ast::CondNot> + ikw<"NOT"> +
-              assign<&ast::CondNot::operand>(ref<SimpleCondition>)) |
-             ref<SimpleCondition>> {};
+  template <class Condition>
+  static constexpr auto maybeNegated =
+      create<ast::CondNot>(ikw<"NOT"> +
+                           assign<&ast::CondNot::operand>(ref<Condition>)) |
+      ref<Condition>;
+  struct CombinableCondition : rule<maybeNegated<SimpleCondition>> {};
 
   // `IS` is written before a relational operator or ZERO.
   struct AbbrevCond
@@ -546,21 +545,25 @@ struct Cobol85 : cursiv::GrammarSpec {
   // must sit inline after the node it buries, not behind a separate ref<>.
   // Two tiers, not one: AND binds tighter than OR, so `a OR b AND c` reads
   // `a OR (b AND c)`.
-  static constexpr auto andSteps =
-      many(nest<ast::CondBinary, &ast::CondBinary::left>(
-          assign<&ast::CondBinary::op>(ikw<"AND">) +
-          (assign<&ast::CondBinary::right>(ref<CombinableCondition>) |
-           assign<&ast::CondBinary::right>(ref<AbbrevCond>))));
-  struct AndCondition : rule<ref<CombinableCondition> + andSteps> {};
-  struct AbbrevAndCondition : rule<ref<AbbrevCond> + andSteps> {};
+  static constexpr auto andStep = nest<ast::CondBinary, &ast::CondBinary::left>(
+      assign<&ast::CondBinary::op>(ikw<"AND">) +
+      (assign<&ast::CondBinary::right>(ref<CombinableCondition>) |
+       assign<&ast::CondBinary::right>(ref<AbbrevCond>)));
+  struct AndCondition : rule<ref<CombinableCondition> + many(andStep)> {};
+  struct AbbrevAndCondition : rule<ref<AbbrevCond> + many(andStep)> {};
 
-  struct ConditionRule
-      : rule<ref<AndCondition> +
-             many(nest<ast::CondBinary, &ast::CondBinary::left>(
-                 assign<&ast::CondBinary::op>(ikw<"OR">) +
-                 (assign<&ast::CondBinary::right>(ref<AndCondition>) |
-                  assign<&ast::CondBinary::right>(ref<AbbrevAndCondition>))))> {
-  };
+  static constexpr auto orStep = nest<ast::CondBinary, &ast::CondBinary::left>(
+      assign<&ast::CondBinary::op>(ikw<"OR">) +
+      (assign<&ast::CondBinary::right>(ref<AndCondition>) |
+       assign<&ast::CondBinary::right>(ref<AbbrevAndCondition>)));
+  struct ConditionRule : rule<ref<AndCondition> + many(orStep)> {};
+
+  // In an EVALUATE a name alone is a value: `AND` or `OR` follows the one that
+  // starts a condition.
+  struct EvaluateCondition
+      : rule<(maybeNegated<StatedCondition> + many(andStep) + many(orStep)) |
+             (maybeNegated<CondNameRef> +
+              ((some(andStep) + many(orStep)) | some(orStep)))> {};
 
   // =========================== data division ===========================
 
@@ -1521,7 +1524,11 @@ struct Cobol85 : cursiv::GrammarSpec {
   struct EvalSubjectValue
       : rule<create<ast::EvaluateSubject> +
              (assign<&ast::EvaluateSubject::value>(ref<ArithExpr>) |
-              assign<&ast::EvaluateSubject::cond>(ref<ConditionRule>))> {};
+              assign<&ast::EvaluateSubject::cond>(
+                  ref<EvaluateCondition> |
+                  create<ast::CondNot>(
+                      ikw<"NOT"> +
+                      assign<&ast::CondNot::operand>(ref<CondNameRef>))))> {};
   struct EvalValueOne
       : rule<create<ast::EvaluateValue> +
              (flag<&ast::EvaluateValue::any>(ikw<"ANY">) |
@@ -1531,7 +1538,7 @@ struct Cobol85 : cursiv::GrammarSpec {
                assign<&ast::EvaluateValue::value>(ref<ArithExpr>) +
                option((ikw<"THROUGH"> | ikw<"THRU">)+assign<
                       &ast::EvaluateValue::through>(ref<ArithExpr>))) |
-              assign<&ast::EvaluateValue::cond>(ref<ConditionRule>))> {};
+              assign<&ast::EvaluateValue::cond>(ref<EvaluateCondition>))> {};
   struct EvalWhen : rule<create<ast::EvaluateWhen> + ikw<"WHEN"> +
                          append<&ast::EvaluateWhen::values>(ref<EvalValueOne>) +
                          many(ikw<"ALSO"> + append<&ast::EvaluateWhen::values>(

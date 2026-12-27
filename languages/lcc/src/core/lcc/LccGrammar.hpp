@@ -46,8 +46,8 @@ struct Lcc : cursiv::GrammarSpec {
       : rule<as<std::string_view>(some(ref<Letters> | ref<Digits> | lit<"."> |
                                        ref<Punctuation> | s))> {};
 
-  // An item starts where neither an edition nor cutters do.
-  static constexpr auto item = assign<&ast::CallNumber::item>(ref<Item>);
+  // An item starts past the blanks, where neither an edition nor cutters do.
+  static constexpr auto item = !s + assign<&ast::CallNumber::item>(ref<Item>);
   static constexpr auto date =
       assign<&ast::CallNumber::date>(ref<Edition>) + ((SP + item) | option(SP));
   static constexpr auto dateOrItem =

@@ -78,6 +78,26 @@ void the_examples_parse() {
     CHECK(right.op == "AND");
   }
 
+  // A name alone after `AND` or `OR` is a condition name, whatever comes next;
+  // an operator makes it part of the relation before.
+  for (const std::string_view next : {"", "THEN ", "AND D > 0 "})
+    for (const std::string_view name : {"C", "NOT C", "C + 1", "> C"}) {
+      const std::string text =
+          "IDENTIFICATION DIVISION.\nPROGRAM-ID. Probe.\n"
+          "PROCEDURE DIVISION.\nIF A > B OR " +
+          std::string(name) + " " + std::string(next) +
+          "IF X = 1 STOP RUN END-IF END-IF.\n";
+      const cursiv::ParseResult result =
+          cursiv::test::expectCleanParse(*language.language.parser, text);
+      std::size_t names = 0, relations = 0;
+      for (const auto* node : result.nodes()) {
+        names += cursiv::ast_cast<cobol85::ast::CondNameRef>(node) ? 1 : 0;
+        relations += cursiv::ast_cast<cobol85::ast::AbbrevCond>(node) ? 1 : 0;
+      }
+      CHECK(names == (name.ends_with("C") && !name.starts_with(">") ? 1 : 0));
+      CHECK(names + relations == 1);
+    }
+
   // Abbreviated combined relation condition: `A > (B AND C)` is short for
   // `A > B AND A > C` -- the parenthesized list distributes the same left
   // operand and relational operator over each element.

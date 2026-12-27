@@ -1,5 +1,7 @@
 #pragma once
+#include <algorithm>
 #include <string>
+#include <tuple>
 
 #include "cursiv/Check.hpp"
 #include "cursiv/ParseHelper.hpp"
@@ -227,6 +229,73 @@ inline void run() {
     const auto* compare =
         test ? as<ast::ValueComparison>(test->value) : nullptr;
     CHECK(compare && compare->op == ast::CompareOp::eq);
+  }
+  // A star glued to a name ends a glob in a search or a table, a spaced one
+  // multiplies, and so does any in an expression.
+  for (const auto& [stage, operations, products] :
+       {std::tuple{"table host* source* user", 3u, 0u},
+        std::tuple{"search a* b", 2u, 0u},
+        std::tuple{"search host=a* 404", 2u, 0u},
+        std::tuple{"search a * b", 1u, 1u}, std::tuple{"eval x=a * b", 1u, 1u},
+        std::tuple{"eval x=a*b", 1u, 1u},
+        std::tuple{"eval x=round(a* b, 2)", 1u, 1u},
+        std::tuple{"eval x=(a/b)* 100, y=2* a", 2u, 2u},
+        std::tuple{"eval x=a* -1", 1u, 1u},
+        std::tuple{"eval x=round(a* -1, 2)", 1u, 1u},
+        std::tuple{"where a > b* 2", 1u, 1u}}) {
+    const auto result = cursiv::test::expectCleanParse(
+        *parser, "index=a | " + std::string(stage));
+    const auto* query = result.valueAs<ast::Query>();
+    REQUIRE(query && query->pipeline.size() == 1);
+    CHECK(query->pipeline[0]->operations.size() == operations);
+    std::size_t found = 0;
+    for (const auto* node : result.nodes()) {
+      const auto* arithmetic = cursiv::ast_cast<ast::ArithExpr>(node);
+      if (arithmetic && arithmetic->op == ast::ArithOp::multiply) ++found;
+    }
+    CHECK(found == products);
+  }
+  // A dot joins two values where a name does not go on.
+  for (const auto& [value, dots] :
+       {std::pair{"first.\" \".last", 2u}, std::pair{"a.\"-\".b.\"-\".c", 4u},
+        std::pair{"count.\"%\"", 1u}, std::pair{"a.b", 0u}}) {
+    const auto result = cursiv::test::expectCleanParse(
+        *parser, "index=a | eval x=" + std::string(value));
+    const auto* query = result.valueAs<ast::Query>();
+    REQUIRE(query && query->pipeline.size() == 1);
+    std::size_t found = 0;
+    for (const auto* node : result.nodes()) {
+      const auto* name = cursiv::ast_cast<ast::NameExpr>(node);
+      if (name && name->name == ".") ++found;
+    }
+    CHECK(found == dots);
+  }
+  cursiv::test::expectCleanParse(*parser, "index=a | rename a.* AS b.*");
+  // Any value may stand on the left of a comparison.
+  for (const auto source : {"a*b>c", "a/b>c", "len(a)*b>5", "NOT a*b>c"}) {
+    const auto result = cursiv::test::expectCleanParse(
+        *parser, "index=a | where " + std::string(source));
+    const auto* query = result.valueAs<ast::Query>();
+    REQUIRE(query && query->pipeline.size() == 1);
+    CHECK(query->pipeline[0]->operations.size() == 1);
+    CHECK(std::ranges::any_of(result.nodes(), [](const auto* node) {
+      const auto* test = cursiv::ast_cast<ast::ValueComparison>(node);
+      return test && cursiv::ast_cast<ast::ArithExpr>(test->left);
+    }));
+  }
+  // The last dot of a word of a search is its own.
+  for (const auto& [search, operations] :
+       {std::pair{"host=a.b. c", 2u}, std::pair{"(a.b. OR c)", 1u},
+        std::pair{"a.b.", 1u}, std::pair{"query IN (a.b., c)", 1u}}) {
+    const auto result = cursiv::test::expectCleanParse(
+        *parser, "index=a | search " + std::string(search));
+    const auto* query = result.valueAs<ast::Query>();
+    REQUIRE(query && query->pipeline.size() == 1);
+    CHECK(query->pipeline[0]->operations.size() == operations);
+    CHECK(std::ranges::any_of(result.nodes(), [](const auto* node) {
+      const auto* name = cursiv::ast_cast<ast::NameExpr>(node);
+      return name && name->name == "a.b.";
+    }));
   }
   for (const auto source :
        {"index=web earliest=\"-24h", "index=web earliest=-24h\"",

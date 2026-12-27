@@ -53,11 +53,11 @@ struct Spl : cursiv::GrammarSpec {
             ikw<"concurrency"> | ikw<"contingency"> | ikw<"convert"> |
             ikw<"correlate"> | ikw<"ctable"> | ikw<"dbxquery"> | ikw<"dedup"> |
             ikw<"delete"> | ikw<"delta"> | ikw<"diff"> | ikw<"entitymerge"> |
-            ikw<"erex"> | ikw<"eval"> | ikw<"eventstats"> | ikw<"extract"> |
-            ikw<"fieldformat"> | ikw<"fieldsummary"> | ikw<"filldown"> |
-            ikw<"fillnull"> | ikw<"findtypes"> | ikw<"folderize"> |
-            ikw<"foreach"> | ikw<"format"> | ikw<"fromjson"> | ikw<"gauge"> |
-            ikw<"geom"> | ikw<"geomfilter"> | ikw<"geostats"> | ikw<"head"> |
+            ikw<"erex"> | ikw<"eventstats"> | ikw<"extract"> |
+            ikw<"fieldsummary"> | ikw<"filldown"> | ikw<"fillnull"> |
+            ikw<"findtypes"> | ikw<"folderize"> | ikw<"foreach"> |
+            ikw<"format"> | ikw<"fromjson"> | ikw<"gauge"> | ikw<"geom"> |
+            ikw<"geomfilter"> | ikw<"geostats"> | ikw<"head"> |
             ikw<"highlight"> | ikw<"iconify"> | ikw<"iplocation"> |
             ikw<"join"> | ikw<"kmeans"> | ikw<"kvform"> | ikw<"loadjob"> |
             ikw<"localize"> | ikw<"localop"> | ikw<"makecontinuous"> |
@@ -80,9 +80,12 @@ struct Spl : cursiv::GrammarSpec {
             ikw<"top"> | ikw<"transaction"> | ikw<"transpose"> |
             ikw<"trendline"> | ikw<"tscollect"> | ikw<"typeahead"> |
             ikw<"typelearner"> | ikw<"typer"> | ikw<"union"> | ikw<"uniq"> |
-            ikw<"untable"> | ikw<"walklex"> | ikw<"where"> | ikw<"x11"> |
-            ikw<"xmlkv"> | ikw<"xmlunescape"> | ikw<"xpath"> |
-            ikw<"xyseries">> {};
+            ikw<"untable"> | ikw<"walklex"> | ikw<"x11"> | ikw<"xmlkv"> |
+            ikw<"xmlunescape"> | ikw<"xpath"> | ikw<"xyseries">> {};
+
+  // The commands that take expressions, which a comma or a `.` separates.
+  struct EVAL_COMMAND
+      : terminal<ikw<"eval"> | ikw<"fieldformat"> | ikw<"where">> {};
 
   struct MODIFIER_AND_FUNCTION : terminal<ikw<"earliest"> | ikw<"latest">> {};
   struct TIME_AND_FUNCTION : terminal<ikw<"now">> {};
@@ -172,7 +175,12 @@ struct Spl : cursiv::GrammarSpec {
   struct STRING : terminal<as<unquote>(
                       lit<"\""> + many((lit<"\\"> + any) | cr<R"(^"\\\r\n)">) +
                       lit<"\"">)> {};
-  struct IDENTIFIER : terminal<cr<"A-Za-z_.:"> + many(cr<"A-Za-z_.:0-9">)> {};
+  // A dot belongs to a name where the name goes on, else it joins two values.
+  static constexpr auto Name =
+      cr<"A-Za-z_.:"> + many(cr<"A-Za-z_:0-9"> | lit<".", cr<"A-Za-z_.:0-9*">>);
+  struct IDENTIFIER : terminal<Name> {};
+  // A word of a search may end in a dot, as `host=example.com.` does.
+  struct DottedWord : terminal<Name + lit<".", cr<R"( \t\r\n|)\],)"> | eof>> {};
 
   static constexpr auto macroWord = some(cr<R"(^,()` \t\r\n")">);
   struct MacroName : terminal<some(cr<"A-Za-z0-9_">)> {};
@@ -183,13 +191,15 @@ struct Spl : cursiv::GrammarSpec {
   static constexpr auto GenericCommand =
       ref<INIT_COMMAND> | ref<STD_COMMAND> | ref<STD_COMMAND_AND_FUNCTION>;
   static constexpr auto PipelineWord = ref<LOOKUP_KW> | ref<FIELDS_KW>;
-  static constexpr auto CommandWord =
-      GenericCommand | GeneratingCommand | PipelineWord | ref<SEARCH_COMMAND>;
+  static constexpr auto CommandWord = GenericCommand | ref<EVAL_COMMAND> |
+                                      GeneratingCommand | PipelineWord |
+                                      ref<SEARCH_COMMAND>;
   static constexpr auto FunctionHead =
       ref<FUNCTION> | ref<PERCENTILE> | ref<LOOKUP_KW> |
       ref<STD_COMMAND_AND_FUNCTION> | ref<MODIFIER_AND_FUNCTION> |
       ref<TIME_AND_FUNCTION> | ref<LIKE_KW>;
-  static constexpr auto IdWord = ref<IDENTIFIER> | CommandWord | FunctionHead;
+  // A function's name goes first: `p95(t)` is a call.
+  static constexpr auto IdWord = FunctionHead | ref<IDENTIFIER> | CommandWord;
 
   struct Expr;
   struct EvalExpr;
@@ -225,16 +235,18 @@ struct Spl : cursiv::GrammarSpec {
       ref<DateLit> | ref<StringLit> | ref<NameExpr> | ref<NumberLit>;
 
   // A glob: an opening star, a closing star, or both, wrapping an optional
-  // expression -- either star alone stands for the whole thing. The trailing
-  // form wraps an operand, not an expression: it must not be a turn of
-  // `Primary`'s own loop, which would take the `*` of `2/3*4`.
-  struct Glob
-      : rule<create<ast::Glob>(
-                 flag<&ast::Glob::leadingStar>(lit<"*">) +
-                 option(assign<&ast::Glob::inner>(ref<Expr>)) +
-                 option(flag<&ast::Glob::trailingStar>(lit<"*">))) |
-             create<ast::Glob>(assign<&ast::Glob::inner>(glob_operand) +
-                               flag<&ast::Glob::trailingStar>(lit<"*">))> {};
+  // expression -- either star alone stands for the whole thing. A closing star
+  // is glued to an operand and to nothing else, not even a signed one:
+  // `a*b` and `a* -1` are products.
+  struct Glob : rule<create<ast::Glob>(
+                         flag<&ast::Glob::leadingStar>(lit<"*">) +
+                         option(assign<&ast::Glob::inner>(ref<Expr>)) +
+                         option(flag<&ast::Glob::trailingStar>(lit<"*">))) |
+                     create<ast::Glob>(
+                         assign<&ast::Glob::inner>(glob_operand) + gap::none +
+                         flag<&ast::Glob::trailingStar>(
+                             lit<"*", !(some(cr<R"( \t\r\n)">) + cr<"+-">)+(
+                                          cr<R"( \t\r\n,|)])"> | eof)>))> {};
 
   // One segment: a further `/` is a division.
   struct PathExpr : rule<create<ast::PathExpr>(
@@ -254,7 +266,8 @@ struct Spl : cursiv::GrammarSpec {
                                  as<ast::ArithOp::add>(lit<"+">)) +
                           assign<&ast::NumberLit::value>(ref<NUMBER>)> {};
 
-  struct Primary : rule<glob_operand | ref<Glob> | ref<MacroCall>> {};
+  // The glob first: `a* b` is a glob and a name where both may stand.
+  struct Primary : rule<ref<Glob> | glob_operand | ref<MacroCall>> {};
 
   struct Expr : infix<Primary, ast::ArithExpr,
                       levels(right(as<ast::ArithOp::power>(lit<"^">)),  //
@@ -292,10 +305,13 @@ struct Spl : cursiv::GrammarSpec {
             assign<&ast::LikeTest::subject>(ref<Expr>) + ref<LIKE_KW> +
             assign<&ast::LikeTest::pattern>(ref<Expr>))> {};
 
+  struct DottedName;
   struct InTest
       : rule<create<ast::InTest>(
             assign<&ast::InTest::subject>(ref<Expr>) + ref<IN_KW> + lit<"("> +
-            option(some(append<&ast::InTest::options>(ref<Expr>), lit<",">)) +
+            option(
+                some(append<&ast::InTest::options>(ref<Expr> | ref<DottedName>),
+                     lit<",">)) +
             lit<")">)> {};
 
   static constexpr auto LookupChar =
@@ -450,21 +466,30 @@ struct Spl : cursiv::GrammarSpec {
 
   struct BareExpr : rule<assign<&ast::BareExpr::value>(ref<Expr>)> {};
 
-  // A comparison whose left side is a call, as `where lower(a)=b` writes it.
-  struct CallComparison
+  // A comparison of two values, as `where a*b>c` writes it.
+  struct ExprComparison
       : rule<create<ast::BareExpr>(
             assign<&ast::BareExpr::value>(create<ast::ValueComparison>(
-                assign<&ast::ValueComparison::left>(ref<FuncCall>) +
+                assign<&ast::ValueComparison::left>(ref<Expr>) +
                 assign<&ast::ValueComparison::op>(CompareOperator) +
                 assign<&ast::ValueComparison::right>(ref<Expr>))))> {};
 
   static constexpr auto SimpleOperation =
       ref<LikeTest> | ref<InTest> | ref<ByClause> | ref<Alias> |
-      ref<Comparison> | ref<CallComparison> | ref<BareExpr>;
+      ref<Comparison> | ref<ExprComparison> | ref<BareExpr>;
   struct AtomOp
       : rule<SimpleOperation | (lit<"("> + ref<Operation> + lit<")">)> {};
+  struct DottedName : rule<create<ast::NameExpr>(
+                          assign<&ast::NameExpr::name>(ref<DottedWord>))> {};
+  struct DottedOperation
+      : rule<create<ast::Comparison>(
+                 assign<&ast::Comparison::field>(IdWord) +
+                 assign<&ast::Comparison::op>(CompareOperator) +
+                 assign<&ast::Comparison::value>(ref<DottedName>)) |
+             create<ast::BareExpr>(
+                 assign<&ast::BareExpr::value>(ref<DottedName>))> {};
   struct SearchAtom
-      : rule<SimpleOperation |
+      : rule<SimpleOperation | ref<DottedOperation> |
              (lit<"("> + ref<SearchOperation> +
               many(nest<ast::BoolCombine, &ast::BoolCombine::left>(
                   assign<&ast::BoolCombine::op>(
@@ -623,19 +648,26 @@ struct Spl : cursiv::GrammarSpec {
                (assign<&ast::InitCommand::commandName>(ref<INIT_COMMAND>) +
                 many(append<&ast::InitCommand::operations>(ref<Operation>)))) +
               option(assign<&ast::InitCommand::subquery>(ref<Subquery>)))> {};
+  static constexpr auto NextOperations = many(
+      option(lit<",">) + append<&ast::NextCommand::operations>(ref<Operation>));
+  struct Concatenation
+      : rule<create<ast::BareExpr>(assign<&ast::BareExpr::value>(
+            create<ast::NameExpr>(assign<&ast::NameExpr::name>(lit<".">))))> {};
   struct NextCommand
       : rule<lookup_command<ast::NextCommand> | fields<ast::NextCommand> |
              generating<ast::NextCommand> |
              (((assign<&ast::NextCommand::commandName>(ref<SEARCH_COMMAND>) +
                 some(append<&ast::NextCommand::operations>(
                     ref<SearchOperation>))) |
+               (assign<&ast::NextCommand::commandName>(ref<EVAL_COMMAND>) +
+                option(
+                    some(append<&ast::NextCommand::operations>(ref<Operation>),
+                         lit<","> | append<&ast::NextCommand::operations>(
+                                        ref<Concatenation>)))) |
                (assign<&ast::NextCommand::commandName>(GenericCommand) +
-                !lit<","> +
-                many(option(lit<",">) +
-                     append<&ast::NextCommand::operations>(ref<Operation>))) |
+                !lit<","> + NextOperations) |
                (append<&ast::NextCommand::operations>(ref<MacroOperation>) +
-                many(option(lit<",">) +
-                     append<&ast::NextCommand::operations>(ref<Operation>)))) +
+                NextOperations)) +
               option(assign<&ast::NextCommand::subquery>(ref<Subquery>)))> {};
 
   struct Query

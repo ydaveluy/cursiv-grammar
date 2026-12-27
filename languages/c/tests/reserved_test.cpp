@@ -1,6 +1,4 @@
-// A reserved word is never a declarator's name. Anywhere else a state that
-// reads names alone reads it as one, and the validator refuses it there,
-// leaving keywords, strings and comments alone.
+// A reserved word is a name in an attribute only.
 
 #include <string>
 #include <string_view>
@@ -57,11 +55,12 @@ void the_sample_parses() {
   expect("__attribute__((const)) int f(void);\n", 0);
   expect("[[gnu::const]] int f(void);\n", 0);
   expect("[[v::tokens(const, return, if)]] int n;\n", 0);
-  expect("struct alignas { int value; };\n", 1);
+  expect_refused("struct alignas { int value; };\n");
   expect_refused("int while;\n");
-  expect("struct if { int a; };\n", 1);
-  expect("enum E { for };\n", 1);
-  expect("enum F { const };\n", 1);
+  expect_refused("struct if { int a; };\n");
+  expect_refused("enum E { for };\n");
+  expect_refused("enum F { const };\n");
+  expect("int int\\u00e9 = 1;\n", 0);
 }
 
 }  // namespace

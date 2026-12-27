@@ -39,6 +39,20 @@ void run(const Parser& parser) {
                as<NameRef>(a->target) &&
                as<NameRef>(a->target)->name == "abc" && a->target->parent == a;
       });
+  inspect(parser, "program p\ninteger::x(*),y(10:*),z(2:3*4)\nend\n",
+          [](const Model& m) {
+            const auto* p =
+                m.units.size() == 1 ? as<MainProgramUnit>(m.units[0]) : nullptr;
+            const auto* d =
+                p && p->body.size() == 1 ? as<TypeDecl>(p->body[0]) : nullptr;
+            if (!d || d->declarators.size() != 3) return false;
+            const auto dim = [&](std::size_t i) {
+              return d->declarators[i]->shape->dims[0];
+            };
+            return dim(0)->assumedSize && !dim(0)->upper &&
+                   dim(1)->assumedSize && dim(1)->lower && !dim(1)->upper &&
+                   !dim(2)->assumedSize && dim(2)->upper;
+          });
   // Every spelling of the type gives one keyword: the words joined, without
   // the layout between them or inside them.
   inspect(parser,

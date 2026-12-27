@@ -377,17 +377,17 @@ void the_examples_parse() {
     REQUIRE(matched_ago != nullptr);
     CHECK(matched_ago->func == "ago");
 
-    const auto* matches_ago =
-        as<arden::ast::FuncApply>(probe("x matches pattern y days ago"));
-    const auto* ago_match =
-        matches_ago != nullptr
-            ? as<arden::ast::MatchesPattern>(matches_ago->operand)
+    const auto* pattern_match =
+        as<arden::ast::MatchesPattern>(probe("x matches pattern y days ago"));
+    const auto* pattern_ago =
+        pattern_match != nullptr
+            ? as<arden::ast::FuncApply>(pattern_match->pattern)
             : nullptr;
     const auto* pattern_days =
-        ago_match != nullptr ? as<arden::ast::FuncApply>(ago_match->pattern)
-                             : nullptr;
-    REQUIRE(matches_ago != nullptr);
-    CHECK(matches_ago->func == "ago");
+        pattern_ago != nullptr ? as<arden::ast::FuncApply>(pattern_ago->operand)
+                               : nullptr;
+    REQUIRE(pattern_ago != nullptr);
+    CHECK(pattern_ago->func == "ago");
     REQUIRE(pattern_days != nullptr);
     CHECK(pattern_days->func == "days");
 

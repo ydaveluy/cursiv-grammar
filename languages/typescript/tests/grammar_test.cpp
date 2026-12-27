@@ -397,6 +397,22 @@ void the_examples_parse() {
     REQUIRE(eq != nullptr);
     CHECK(eq->op == "==");
     REQUIRE(as<ast::AsExpr>(eq->right) != nullptr);
+    // The type after `as` goes on where the text does.
+    for (const char* text : {"let x = a as B | C;", "let x = a as string & C;",
+                             "let x = a as (B) | C;", "let x = a as B[] | C;",
+                             "let x = a satisfies {} | C;"}) {
+      const auto* const value = init_of(text);
+      const auto* const assertion = as<ast::AsExpr>(value);
+      const auto* const satisfied = as<ast::SatisfiesExpr>(value);
+      CHECK((assertion && as<ast::TypeBinExpr>(assertion->target)) ||
+            (satisfied && as<ast::TypeBinExpr>(satisfied->target)));
+    }
+    {
+      const auto result = cursiv::test::expectCleanParse(
+          *language.language.parser, "x = a as B<C, D>\ny = c;");
+      const auto* const program = as<ast::Program>(result.value);
+      CHECK(program && program->body.size() == 2);
+    }
     const auto* const land =
         as<ast::BinaryExpr>(init_of("let x = a && b satisfies T;"));
     REQUIRE(land != nullptr);

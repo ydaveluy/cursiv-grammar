@@ -44,6 +44,27 @@ inline void run(const objc::ObjcCoreServices& services) {
 
   REQUIRE(declarations.size() == 1);
   CHECK(declarations[0]->declarators.empty());
+  // A name alone in parentheses is a type before an operand, a value as an
+  // argument or before what may only follow one.
+  for (const auto& [text, casts] :
+       std::initializer_list<std::pair<std::string_view, std::size_t>>{
+           {"(b)(c)", 1},
+           {"(b)([c d])", 1},
+           {"(b)-c", 1},
+           {"(b)*c", 1},
+           {"(b)&c", 1},
+           {"g((b)(c), b)", 1},
+           {"g(b)", 0},
+           {"(b) && c", 0},
+           {"(b) += c", 0},
+           {"(b)->c", 0},
+           {"(b)--", 0},
+           {"(b)[0]", 0},
+           {"(b + c)(d)", 0}}) {
+    const auto cast = cursiv::test::expectCleanParse(
+        *services.parser, "void f(void) { a = " + std::string(text) + "; }");
+    CHECK(objc_native::nodes<objc::ast::CastExpr>(cast).size() == casts);
+  }
   // A name before a body belongs to the enum, one before parameters to a
   // function, an ownership word after a declarator is a macro; `self`, `super`
   // and the property words are names as any other.
@@ -78,6 +99,25 @@ inline void run(const objc::ObjcCoreServices& services) {
   CHECK(enums == " +_Kind _Kind +E");
   CHECK(names == " A a super self");
   CHECK(words == " nonatomic direct nullable copy");
+  // `(a)` is a type where an operand follows it, else a value.
+  struct Shape {
+    std::string_view expression;
+    std::size_t casts, calls;
+  };
+  for (const auto& [expression, casts, calls] :
+       {Shape{"(a)()", 0, 1}, Shape{"x = (a)()", 0, 1},
+        Shape{"(void)(a)()", 1, 1}, Shape{"[(a)() foo]", 0, 1},
+        Shape{"(a)(b)->x = 3", 0, 1}, Shape{"(a)(b)[1] = 3", 0, 1},
+        Shape{"++(a) - b", 0, 0}, Shape{"--(a) * b", 0, 0},
+        Shape{"sizeof (a)(b)", 0, 1}, Shape{"sizeof (a)()", 0, 1},
+        Shape{"x = (a) && b", 0, 0}, Shape{"x = (a) - b", 1, 0},
+        Shape{"x = (a)(b)", 1, 0}}) {
+    const auto source = "void f(void) { " + std::string(expression) + "; }";
+    const auto result =
+        cursiv::test::expectCleanParse(*services.parser, source, expression);
+    CHECK(objc_native::nodes<objc::ast::CastExpr>(result).size() == casts);
+    CHECK(objc_native::nodes<objc::ast::CallExpr>(result).size() == calls);
+  }
   for (const auto* invalid :
        {"int if;", "int \\u0069f;", "enum E { }", "enum __strong { A };",
         "typedef enum __attribute__ { A } E;"}) {

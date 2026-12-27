@@ -390,6 +390,9 @@ struct CSharp : cursiv::GrammarSpec {
                    option(lit<",">)) +
             lit<"}">)> {};
 
+  static constexpr auto ObjectOrCollectionInit =
+      ref<ObjectInitializerExpr_> | ref<ArrayInitializerExpr_>;
+
   struct ObjectInitMember_
       : rule<create<ast::ObjectInitMember>(
             (assign<&ast::ObjectInitMember::name>(ref<Ident>) |
@@ -398,9 +401,8 @@ struct CSharp : cursiv::GrammarSpec {
                    lit<",">) +
               lit<"]">)) +
             lit<"="> + option(flag<&ast::ObjectInitMember::isRef>(kw<"ref">)) +
-            assign<&ast::ObjectInitMember::value>(
-                ref<Expression_> | ref<ArrayInitializerExpr_> |
-                ref<ObjectInitializerExpr_>))> {};
+            assign<&ast::ObjectInitMember::value>(ref<Expression_> |
+                                                  ObjectOrCollectionInit))> {};
 
   struct ObjectInitializerExpr_
       : rule<create<ast::ObjectInitializerExpr>(
@@ -410,9 +412,6 @@ struct CSharp : cursiv::GrammarSpec {
                         lit<",">) +
                    option(lit<",">)) +
             lit<"}">)> {};
-
-  static constexpr auto ObjectOrCollectionInit =
-      ref<ObjectInitializerExpr_> | ref<ArrayInitializerExpr_>;
 
   // -- Patterns ----
   struct DiscardPattern_ : rule<create<ast::DiscardPattern>(ref<Underscore>)> {

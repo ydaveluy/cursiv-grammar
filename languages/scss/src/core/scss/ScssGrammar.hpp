@@ -265,6 +265,10 @@ struct Scss : cursiv::GrammarSpec {
             kw<"format"> + gap::none + lit<"("> +
             assign<&ast::FormatRef::value>(ref<STRING>) + lit<")">)> {};
 
+  template <auto Member>
+  static constexpr auto Arguments =
+      option(some(append<Member>(ref<Parameter>), lit<",">) + option(lit<",">));
+
   // A generic call: `ns.name(args)`. Also covers `var()`/`rotate()`, whose
   // arguments already fit this shape once per-state lexing removes the need
   // for merged lookahead tokens.
@@ -272,10 +276,7 @@ struct Scss : cursiv::GrammarSpec {
       : rule<option(assign<&ast::FunctionCall::nsPrefix>(ref<IDENT>) +
                     lit<".">) +
              assign<&ast::FunctionCall::name>(IdentLike) + gap::none +
-             lit<"("> +
-             many(append<&ast::FunctionCall::args>(ref<Parameter>) +
-                  option(lit<",">)) +
-             lit<")">> {};
+             lit<"("> + Arguments<&ast::FunctionCall::args> + lit<")">> {};
 
   struct PrioValue : rule<create<ast::PrioValue>(
                          flag<&ast::PrioValue::isDefault>(
@@ -346,10 +347,11 @@ struct Scss : cursiv::GrammarSpec {
 
   // -- Lists and maps -------------------------------------------------
 
-  // An item inside a list: a nested bracketed/parenthesised list, or a
-  // plain value. Excludes the bare (unwrapped) list form to keep this
+  // An item inside a list: a map, a nested bracketed or parenthesised list, or
+  // a plain value. Excludes the bare (unwrapped) list form to keep this
   // left-recursion-free -- only the outermost list may be unwrapped.
-  struct NestedListItem : rule<BracketList | ParenList | Value> {};
+  struct NestedListItem
+      : rule<ref<MapDeclaration> | BracketList | ParenList | Value> {};
 
   // A bare, unwrapped list needs 2+ items: with exactly one, `Value` alone
   // already matches, and requiring a second item here keeps the two from
@@ -364,7 +366,7 @@ struct Scss : cursiv::GrammarSpec {
   struct SpaceListValue
       : rule<create<ast::ListValue>(ListItem + some(SpaceNext + ListItem))> {};
   static constexpr auto ValueUntilComma =
-      ref<MapDeclaration> | ref<SpaceListValue> | ref<NestedListItem>;
+      ref<SpaceListValue> | ref<NestedListItem>;
 
   struct MapEntry
       : rule<create<ast::MapEntry>(
@@ -801,10 +803,7 @@ struct Scss : cursiv::GrammarSpec {
                      (flag<&ast::ImportDeclaration::asModule>(lit<"*">) |
                       assign<&ast::ImportDeclaration::asName>(IdentLike))) +
               option(flag<&ast::ImportDeclaration::hasWith>(kw<"with">) +
-                     lit<"("> +
-                     many(append<&ast::ImportDeclaration::withArgs>(
-                              ref<Parameter>) +
-                          option(lit<",">)) +
+                     lit<"("> + Arguments<&ast::ImportDeclaration::withArgs> +
                      lit<")">) +
               LineStatementEnd)> {};
 
@@ -849,20 +848,14 @@ struct Scss : cursiv::GrammarSpec {
 
   struct MixinDeclaration
       : rule<kw<"@mixin"> + assign<&ast::MixinDeclaration::name>(IdentLike) +
-             option(
-                 flag<&ast::MixinDeclaration::hasParams>(lit<"(">) +
-                 many(append<&ast::MixinDeclaration::params>(ref<Parameter>) +
-                      option(lit<",">)) +
-                 lit<")">) +
+             option(flag<&ast::MixinDeclaration::hasParams>(lit<"(">) +
+                    Arguments<&ast::MixinDeclaration::params> + lit<")">) +
              assign<&ast::MixinDeclaration::body>(ref<BlockRule>)> {};
 
   struct ContentDeclaration
       : rule<kw<"@content"> +
-             option(
-                 flag<&ast::ContentDeclaration::hasArgs>(lit<"(">) +
-                 many(append<&ast::ContentDeclaration::args>(ref<Parameter>) +
-                      option(lit<",">)) +
-                 lit<")">) +
+             option(flag<&ast::ContentDeclaration::hasArgs>(lit<"(">) +
+                    Arguments<&ast::ContentDeclaration::args> + lit<")">) +
              StatementEnd> {};
 
   struct FunctionDeclaration
@@ -871,9 +864,7 @@ struct Scss : cursiv::GrammarSpec {
                                ref<IDENT>) +
                            lit<".">) +
                     assign<&ast::FunctionDeclaration::name>(IdentLike)) +
-             lit<"("> +
-             many(append<&ast::FunctionDeclaration::params>(ref<Parameter>) +
-                  option(lit<",">)) +
+             lit<"("> + Arguments<&ast::FunctionDeclaration::params> +
              lit<")"> +
              assign<&ast::FunctionDeclaration::body>(ref<FunctionBlock>)> {};
 
@@ -897,16 +888,11 @@ struct Scss : cursiv::GrammarSpec {
              option(assign<&ast::IncludeDeclaration::nsPrefix>(ref<IDENT>) +
                     lit<".">) +
              assign<&ast::IncludeDeclaration::name>(IdentLike) +
-             option(
-                 flag<&ast::IncludeDeclaration::hasArgs>(lit<"(">) +
-                 many(append<&ast::IncludeDeclaration::args>(ref<Parameter>) +
-                      option(lit<",">)) +
-                 lit<")">) +
+             option(flag<&ast::IncludeDeclaration::hasArgs>(lit<"(">) +
+                    Arguments<&ast::IncludeDeclaration::args> + lit<")">) +
              option(flag<&ast::IncludeDeclaration::hasUsing>(kw<"using">) +
                     lit<"("> +
-                    many(append<&ast::IncludeDeclaration::usingParams>(
-                             ref<Parameter>) +
-                         option(lit<",">)) +
+                    Arguments<&ast::IncludeDeclaration::usingParams> +
                     lit<")">) +
              (assign<&ast::IncludeDeclaration::body>(ref<BlockRule>) |
               LineStatementEnd)> {};

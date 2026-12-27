@@ -13,7 +13,6 @@ if(TARGET c_cli)
            ${PROJECT_SOURCE_DIR}/example/add.c)
 endif()
 
-# A reserved word read as a name is the validator's to refuse.
 add_executable(c_reserved_test reserved_test.cpp)
 target_link_libraries(c_reserved_test PRIVATE cCore cursiv::test)
 add_test(NAME c_reserved_test COMMAND c_reserved_test)

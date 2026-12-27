@@ -1,8 +1,11 @@
 // The smoke test of the language: parse every file under example/, the way a
 // workspace would.
 
+#include <algorithm>
 #include <filesystem>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "csharp/CoreServices.hpp"
 #include "csharp/ast.hpp"
@@ -365,6 +368,28 @@ void the_examples_parse() {
     }
   }
 
+  // Braces of assignments initialize an object, others a collection.
+  {
+    const auto parsed = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "class C { object a = new A { X = { y = 3 }, Y = { 1, 2 }, Z = { } }; "
+        "}");
+    std::vector<const csharp::ast::ObjectInitMember*> members;
+    for (const auto* node : parsed.nodes())
+      if (const auto* member =
+              cursiv::ast_cast<csharp::ast::ObjectInitMember>(node))
+        members.push_back(member);
+    const auto initializes = [&](std::string_view name) {
+      const auto member = std::ranges::find(
+          members, name, &csharp::ast::ObjectInitMember::name);
+      return member != members.end() &&
+             cursiv::ast_cast<csharp::ast::ObjectInitializerExpr>(
+                 (*member)->value) != nullptr;
+    };
+    CHECK(initializes("X"));
+    CHECK(!initializes("Y"));
+    CHECK(initializes("Z"));
+  }
   {
     const auto parsed = cursiv::test::expectCleanParse(
         *language.language.parser,

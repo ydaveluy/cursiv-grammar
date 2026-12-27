@@ -94,12 +94,16 @@ struct Haskell : cursiv::GrammarSpec {
       lit<"->", NoMoreSym> | lit<"<-", NoMoreSym> | lit<"=>", NoMoreSym> |
       lit<"..", NoMoreSym> | lit<"=", NoMoreSym> | lit<"\\", NoMoreSym> |
       lit<"@", NoMoreSym> | lit<"~", NoMoreSym> | lit<"|", NoMoreSym>;
+  // The `$` of a splice: before these words it is the operator.
+  static constexpr auto SpliceSign =
+      lit<"$", !(kw<"do"> | kw<"mdo"> | kw<"if"> | kw<"let"> |
+                 kw<"case">)+openingToken>;
   // `-`, `!x` and `$x` also start an operand: `!` and `$` do after a gap, and
   // are operators right behind one.
+  static constexpr auto PrefixOp = lit<"!", openingToken> | SpliceSign;
   struct GeneralVarSym
-      : rule<(!ReservedOpExact + ref<VARSYM_TOK>) | lit<"-"> |
-             (gap::none + (lit<"!", openingToken> | lit<"$", openingToken>))> {
-  };
+      : rule<(!(ReservedOpExact | PrefixOp) + ref<VARSYM_TOK>) | lit<"-"> |
+             (gap::none + PrefixOp)> {};
   struct GeneralConSym : rule<!lit<"::", NoMoreSym> + ref<CONSYM_TOK>> {};
 
   static constexpr auto DCOLON = lit<"::", NoMoreSym>;
@@ -250,7 +254,8 @@ struct Haskell : cursiv::GrammarSpec {
   // which closed on its own line end -- no byte but a comment between.
   static constexpr auto ItemSep =
       (some(lit<";">) + many(ref<NEWLINE>)) | some(ref<NEWLINE>) | gap::none |
-      gap::is(lit<"{-"> + many(any) + lit<"-}"> + many(cr<R"( \t)">));
+      gap::is(lit<"{-"> + many(any) + eol + many(any) + lit<"-}"> +
+              many(cr<R"( \t)">));
   // Holds where an item with no layout block at its end is complete.
   static constexpr auto ItemEnd =
       &(lit<";"> | lit<"}"> | ref<NEWLINE> | dedent | eof);
@@ -674,10 +679,10 @@ struct Haskell : cursiv::GrammarSpec {
                   lit<"["> +
                   some(append<&ast::ListExpr::items>(element), lit<",">) +
                   lit<"]">)  //
-            | create<ast::Splice>((
-                  flag<&ast::Splice::isTyped>(lit<"$$", openingToken>) |
-                  lit<"$",
-                      openingToken>)+assign<&ast::Splice::value>(ref<Aexp>))  //
+            | create<ast::Splice>(
+                  (flag<&ast::Splice::isTyped>(lit<"$$", openingToken>) |
+                   SpliceSign) +
+                  assign<&ast::Splice::value>(ref<Aexp>))  //
             | create<ast::Quote>(flag<&ast::Quote::isTyped>(lit<"[||">) +
                                  assign<&ast::Quote::exprBody>(ref<Exp>) +
                                  lit<"||]">)  //

@@ -389,11 +389,13 @@ struct Objc : cursiv::GrammarSpec {
                   lit<">">) +
              many(append<&ast::IdType::qualifiers>(ArcNullQual))> {};
 
-  struct GenericTypeSpecifier
-      : rule<assign<&ast::ClassRef::name>(NameText) +
-             many(lit<"<"> + append<&ast::ClassRef::clauses>(ref<AngleClause>) +
-                  lit<">">) +
-             many(append<&ast::ClassRef::qualifiers>(ArcNullQual))> {};
+  static constexpr auto ClassClause =
+      lit<"<"> + append<&ast::ClassRef::clauses>(ref<AngleClause>) + lit<">">;
+  static constexpr auto ClassQualifier =
+      append<&ast::ClassRef::qualifiers>(ArcNullQual);
+  struct GenericTypeSpecifier : rule<assign<&ast::ClassRef::name>(NameText) +
+                                     many(ClassClause) + many(ClassQualifier)> {
+  };
 
   struct AtomicTypeSpecifier
       : rule<kw<"_Atomic"> + lit<"("> +
@@ -407,12 +409,13 @@ struct Objc : cursiv::GrammarSpec {
              assign<&ast::Alignment::operand>(
                  ref<TypeOrExpression<AssignmentExpression>>) +
              lit<")">> {};
+  static constexpr auto KeywordTypeSpecifier =
+      ref<BuiltinTypeSpecifier> | ref<AtomicTypeSpecifier> |
+      ref<BitIntTypeSpecifier> | ref<TypeofSpecifier> |
+      ref<StructOrUnionSpecifier> | ref<EnumSpecifier> |
+      ref<NsEnumOrOptionSpecifier> | ref<IdTypeSpecifier>;
   struct TypeSpecifier
-      : rule<ref<BuiltinTypeSpecifier> | ref<AtomicTypeSpecifier> |
-             ref<BitIntTypeSpecifier> | ref<TypeofSpecifier> |
-             ref<StructOrUnionSpecifier> | ref<EnumSpecifier> |
-             ref<NsEnumOrOptionSpecifier> | ref<IdTypeSpecifier> |
-             ref<GenericTypeSpecifier>> {};
+      : rule<KeywordTypeSpecifier | ref<GenericTypeSpecifier>> {};
   static constexpr auto DeclSpecifierItem =
       append<&ast::Specifiers::qualifiers>(StorageClass | ArcBehaviour |
                                            NullabilitySpec | K_ns_noescape |
@@ -589,10 +592,15 @@ struct Objc : cursiv::GrammarSpec {
              ref<BoxedExpression> | ref<BlockExpression> |
              ref<AvailableExpression> | ref<Identifier>> {};
 
+  // A name alone is a value there.
+  struct ArgumentClassRef
+      : rule<create<ast::ClassRef>(assign<&ast::ClassRef::name>(NameText) +
+                                   ((some(ClassClause) + many(ClassQualifier)) |
+                                    some(ClassQualifier)))> {};
   struct ArgumentExpression
       : rule<ref<AssignmentExpression> |
-             create<ast::ArgumentTypeExpr>(
-                 assign<&ast::ArgumentTypeExpr::type>(ref<TypeSpecifier>))> {};
+             create<ast::ArgumentTypeExpr>(assign<&ast::ArgumentTypeExpr::type>(
+                 KeywordTypeSpecifier | ref<ArgumentClassRef>))> {};
 
   struct PostfixExpression
       : rule<(ref<PrimaryExpression> |
@@ -640,10 +648,11 @@ struct Objc : cursiv::GrammarSpec {
                  assign<&ast::LabelAddrExpr::label>(ref<IDENTIFIER>)) |
              ref<PostfixExpression>> {};
 
+  // `(a) && b` joins two values, where `&&b` alone is the address of a label.
   struct CastExpression
       : rule<create<ast::CastExpr>(
-                 lit<"("> + assign<&ast::CastExpr::type>(ref<TypeName>) +
-                 lit<")"> +
+                 !(lit<"("> + NameText + lit<")"> + lit<"&&">)+lit<"("> +
+                 assign<&ast::CastExpr::type>(ref<TypeName>) + lit<")"> +
                  assign<&ast::CastExpr::operand>(ref<CastExpression>)) |
              ref<UnaryExpression>> {};
 

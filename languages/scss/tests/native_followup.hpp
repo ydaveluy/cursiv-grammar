@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -245,7 +246,7 @@ inline void run(const auto& services) {
     CHECK(at && at->name == "forwarded");
   }
   {
-    enum class ValueKind { important, list, conditional, conditionalImportant };
+    enum class ValueKind { important, list, conditional };
     struct ConfigurationCase {
       const char* source;
       ValueKind value;
@@ -268,8 +269,7 @@ inline void run(const auto& services) {
               ValueKind::list, ast::Prio::none, ast::Prio::none},
           ConfigurationCase{
               "@forward \"mod\" with ($tone: if(true, red, blue) !important);",
-              ValueKind::conditionalImportant, ast::Prio::none,
-              ast::Prio::none},
+              ValueKind::conditional, ast::Prio::none, ast::Prio::important},
           ConfigurationCase{
               "@forward \"mod\" with ($tone: if(true, red, blue) !default);",
               ValueKind::conditional, ast::Prio::default_, ast::Prio::none},
@@ -294,29 +294,11 @@ inline void run(const auto& services) {
               variable->name == "tone" && variable->parent == parameter &&
               parameter->defaultValue &&
               parameter->defaultValue->parent == parameter);
-      if (probe.value == ValueKind::conditional ||
-          probe.value == ValueKind::conditionalImportant) {
-        const bool hasImportant =
-            probe.value == ValueKind::conditionalImportant;
-        const auto* list = hasImportant
-                               ? as<ast::ListValue>(parameter->defaultValue)
-                               : nullptr;
-        const auto* value = hasImportant
-                                ? list && list->items.size() == 2
-                                      ? as<ast::IfExpr>(list->items[0])
-                                      : nullptr
-                                : as<ast::IfExpr>(parameter->defaultValue);
-        const auto* important = list && list->items.size() == 2
-                                    ? as<ast::PrioValue>(list->items[1])
-                                    : nullptr;
-        const bool shapeRetained =
-            hasImportant
-                ? list && !list->commaSeparated() && value &&
-                      value->parent == list && important &&
-                      !important->isDefault && important->parent == list
-                : value && value->parent == parameter;
-        CHECK(shapeRetained && value->prio == probe.ifPriority &&
-              value->condition && value->thenValue && value->elseValue &&
+      if (probe.value == ValueKind::conditional) {
+        const auto* value = as<ast::IfExpr>(parameter->defaultValue);
+        CHECK(value && value->parent == parameter &&
+              value->prio == probe.ifPriority && value->condition &&
+              value->thenValue && value->elseValue &&
               value->condition->parent == value &&
               value->thenValue->parent == value &&
               value->elseValue->parent == value);
@@ -412,6 +394,36 @@ inline void run(const auto& services) {
     CHECK(flat && flat->value.size() == 1 && !flat->nestedBlock);
     CHECK(nested && nested->value.size() == 1 && nested->nestedBlock &&
           nested->nestedBlock->statements.size() == 1);
+  }
+  // Arguments are apart by commas: a sign between two blanks subtracts.
+  {
+    const auto parsed = cursiv::test::expectCleanParse(
+        *services.language.parser,
+        "a { b: f($i - 1, 1 -1, 2 $i - 1,); @include m($i - 1); }");
+    std::string values;
+    for (const auto* node : parsed.nodes())
+      if (const auto* parameter = cursiv::ast_cast<ast::Parameter>(node))
+        values += as<ast::BinaryExpr>(parameter->value)  ? "- "
+                  : as<ast::ListValue>(parameter->value) ? "list "
+                                                         : "? ";
+    CHECK(values == "- list list - ");
+    for (const auto* source :
+         {"a { b: f($x: 1 $y: 2); }", "a { @include m($x: 1 $y: 2); }",
+          "@function f($a:1 $b:2) { }"})
+      CHECK(!services.language.parser->parse(source, cursiv::kNoCancel)
+                 .diagnostics.empty());
+  }
+  // A map is an item of a list wherever a list may stand.
+  for (const auto* source :
+       {"a { b: f($a (b: c)); }", "a { b: f((b: c) 1); }",
+        "a { b: f((b: c) (d: e)); }", "a { @include m(1 (a: b)); }",
+        "@mixin m($a: a b (c: d)) { x: y }", "$x: 1, (b: c);",
+        "$x: ((b: c), (d: e));"}) {
+    const auto parsed =
+        cursiv::test::expectCleanParse(*services.language.parser, source);
+    CHECK(std::ranges::any_of(parsed.nodes(), [](const auto* node) {
+      return as<ast::MapValue>(node) && as<ast::ListValue>(node->parent);
+    }));
   }
   // A comma ends the value of a map entry: what follows needs its own `:`.
   CHECK(!services.language.parser->parse("$m: (a: b, c);", cursiv::kNoCancel)

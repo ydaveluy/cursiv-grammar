@@ -436,15 +436,15 @@ struct Css3 : cursiv::GrammarSpec {
   struct AtRuleAlt;
 
   struct Ruleset
-      : rule<assign<&ast::Ruleset::selectors>(ref<SelectorGroup>) + lit<"{"> +
-             many((option(append<&ast::Ruleset::declarations>(
-                       ref<BlockDeclaration>)) +
-                   lit<";">) |
-                  append<&ast::Ruleset::statements>(ref<AtRuleAlt> |
-                                                    ref<Ruleset>)) +
-             option(
-                 append<&ast::Ruleset::declarations>(ref<BlockDeclaration>)) +
-             lit<"}">> {};
+      : rule<
+            assign<&ast::Ruleset::selectors>(ref<SelectorGroup>) + lit<"{"> +
+            many((option(append<&ast::Ruleset::declarations>(
+                      ref<BlockDeclaration>)) +
+                  lit<";">) |
+                 append<&ast::Ruleset::statements>(
+                     ref<AtRuleAlt> | (!ref<CUSTOM_PROPERTY> + ref<Ruleset>))) +
+            option(append<&ast::Ruleset::declarations>(ref<BlockDeclaration>)) +
+            lit<"}">> {};
 
   struct UnknownRuleset
       : rule<option((append<&ast::UnknownRuleset::prelude>(
@@ -682,7 +682,8 @@ struct Css3 : cursiv::GrammarSpec {
              many(
                  (append<&ast::RawBlock::items>(ref<BlockDeclaration>) +
                   StatementEnd) |
-                 append<&ast::RawBlock::items>(ref<StatementAlt>) |
+                 (!ref<CUSTOM_PROPERTY> +
+                  append<&ast::RawBlock::items>(ref<StatementAlt>)) |
                  (append<&ast::RawBlock::items>(ref<IdentValue> | ref<HashRef> |
                                                 ref<UnknownRulesetHeadAlt>) +
                   many(append<&ast::RawBlock::items>(ref<InlineValueAlt>)) +

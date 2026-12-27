@@ -735,14 +735,19 @@ struct Powerbuilder : cursiv::GrammarSpec {
             some(append<&ast::SqlInsertStmt::values>(ref<Expression> |
                                                      ref<BindParam>),
                  lit<",">) +
-            lit<")"> + Semicolon)> {};
+            lit<")"> +
+            option(ikw<"USING"> +
+                   assign<&ast::SqlInsertStmt::usingConn>(ref<Path>)) +
+            lit<";">)> {};
 
   struct SqlDeleteStmt
       : rule<create<ast::SqlDeleteStmt>(
             ikw<"DELETE"> + ikw<"FROM"> +
             assign<&ast::SqlDeleteStmt::table>(ref<Path>) +
-            assign<&ast::SqlDeleteStmt::where>(ref<WhereClause>) + Semicolon)> {
-  };
+            assign<&ast::SqlDeleteStmt::where>(ref<WhereClause>) +
+            option(ikw<"USING"> +
+                   assign<&ast::SqlDeleteStmt::usingConn>(ref<Path>)) +
+            lit<";">)> {};
 
   struct SqlSelectStmt
       : rule<create<ast::SqlSelectStmt>(
@@ -757,7 +762,7 @@ struct Powerbuilder : cursiv::GrammarSpec {
             option(assign<&ast::SqlSelectStmt::where>(ref<WhereClause>)) +
             option(ikw<"USING"> +
                    assign<&ast::SqlSelectStmt::usingConn>(ref<Path>)) +
-            Semicolon)> {};
+            lit<";">)> {};
 
   struct SqlUpdateStmt
       : rule<create<ast::SqlUpdateStmt>(
@@ -766,7 +771,10 @@ struct Powerbuilder : cursiv::GrammarSpec {
             assign<&ast::SqlUpdateStmt::table>(ref<Path>) + ikw<"SET"> +
             some(append<&ast::SqlUpdateStmt::setValues>(ref<SqlSetItem>),
                  lit<",">) +
-            option(assign<&ast::SqlUpdateStmt::where>(ref<WhereClause>)))> {};
+            option(assign<&ast::SqlUpdateStmt::where>(ref<WhereClause>)) +
+            option(ikw<"USING"> +
+                   assign<&ast::SqlUpdateStmt::usingConn>(ref<Path>)) +
+            lit<";">)> {};
 
   struct SqlConnectStmt
       : rule<create<ast::SqlConnectStmt>(
@@ -783,7 +791,7 @@ struct Powerbuilder : cursiv::GrammarSpec {
             option(flag<&ast::SqlCommitStmt::usingClause>(ikw<"USING">)) +
             option(flag<&ast::SqlCommitStmt::usingSqlca>(ikw<"SQLCA">) |
                    assign<&ast::SqlCommitStmt::usingName>(ref<Path>)) +
-            Semicolon)> {};
+            lit<";">)> {};
 
   struct ExecuteStmt
       : rule<create<ast::ExecuteStmt>(
